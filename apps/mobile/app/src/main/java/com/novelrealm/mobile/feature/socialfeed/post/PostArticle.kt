@@ -28,6 +28,7 @@ import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostActionRow
 import com.novelrealm.mobile.core.ui.activity.PostActionScale
 import com.novelrealm.mobile.core.ui.activity.PostAvatar
+import com.novelrealm.mobile.core.ui.activity.PostModerationLabel
 import com.novelrealm.mobile.core.ui.activity.PostBody
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostDeletionLabel
@@ -52,6 +53,7 @@ internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents,
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.md)) {
             FocusedHeader(post, events)
+            PostModerationLabel(post, Modifier.padding(top = NrSpace.sm))
             FocusedBody(post, events, veil)
 
             post.bookCard()?.let { book ->
@@ -79,7 +81,7 @@ private fun FocusedBody(post: SocialPostResponse, events: ArticleEvents, veil: N
             stringResource(com.novelrealm.mobile.R.string.feed_hidden_replies_message),
             Modifier.padding(top = NrSpace.xs))
     } else if (!post.deleted) {
-        SelectionContainer(inset) { Column { PostBody(post, events, focused = true) } }
+        SelectionContainer(inset) { Column { PostBody(post, events.attachments, focused = true) } }
     }
 }
 

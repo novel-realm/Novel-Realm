@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -17,7 +18,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -40,8 +40,8 @@ import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
+import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
-import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -53,6 +53,7 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 
 /** How a face of the grid stands: picked, sent at an earlier try, or refused at the last one. */
 private enum class Mark { None, Picked, Sent, Failed }
@@ -65,7 +66,8 @@ internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Uni
     val rows = remember(state.query, state.recents, state.people, state.picked) { state.rows() }
     val grid = rememberLazyGridState()
 
-    LoadMoreEffect(grid) { onAction(SendToAction.More) }
+    if (state.nextPage.canStart()) LoadMoreEffect(grid, rows.size) { onAction(SendToAction.More) }
+
     LazyVerticalGrid(GridCells.Adaptive(CELL), modifier.fillMaxWidth(), grid,
         PaddingValues(horizontal = NrSpace.sm, vertical = NrSpace.sm),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
@@ -73,16 +75,29 @@ internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Uni
             RecipientCell(person, state.mark(person)) { onAction(SendToAction.Toggle(person)) }
         }
 
-        if (state.loading) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { NrLoadingFooter() }
+        recipientFeedback(state, onAction)
 
-        if (!state.loading && rows.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            val retry = EmptyScreenCommand(stringResource(com.novelrealm.mobile.R.string.common_retry),
-                Icons.Outlined.Refresh) { onAction(SendToAction.Retry) }
+        val emptyGrid = rows.isEmpty() && !state.loading && !state.nextPage.showFooter && state.error == null
+
+        if (emptyGrid) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
             val empty = stringResource(
                 if (state.query.isBlank()) com.novelrealm.mobile.R.string.messages_compose_search_reader_message
                 else com.novelrealm.mobile.R.string.messages_compose_search_no_reader_message)
-            EmptyContent(state.error?.resolve() ?: empty, Modifier.padding(vertical = NrSpace.section),
-                actions = state.error?.let { listOf(retry) })
+            EmptyContent(empty, Modifier.padding(vertical = NrSpace.section))
+        }
+    }
+}
+
+private fun LazyGridScope.recipientFeedback(state: SendToUiState, onAction: (SendToAction) -> Unit) {
+    if (state.loading) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { NrLoadingFooter() }
+
+    if (state.nextPage.showFooter) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+        NextPageFooter(state.nextPage, { onAction(SendToAction.RetryMore) })
+    }
+
+    state.error?.let { error ->
+        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+            NrPageError(error.resolve(), { onAction(SendToAction.Retry) })
         }
     }
 }

@@ -3,6 +3,8 @@ package com.novelrealm.mobile.feature.review.overview
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,7 +28,15 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.ScrollFloatingActionButton
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.ui.noticequeue.notices
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
@@ -48,8 +58,9 @@ import com.novelrealm.mobile.feature.review.list.ReviewList
 fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
     viewModel: ReviewsViewModel = reviewsViewModel(navigation)) {
     val page by viewModel.uiState.collectAsStateWithLifecycle()
-    ReloadEffect(returnsOnly = true) { viewModel.onAction(ReviewsAction.Returned) }
+    ReloadEffect { viewModel.onAction(ReviewsAction.Returned) }
 
+    val deleting = page.deleting.isNotEmpty()
     val editorRoute = navigation.route?.edit ?: page.editorRoute
     var editing by rememberSaveable { mutableStateOf(editorRoute) }
     val close = {
@@ -60,8 +71,10 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
 
     val list = rememberLazyListState()
     Column(modifier) {
-        Scaffold(Modifier.weight(1f), bars = ScaffoldBars(topBar = { AppBar(page.title(editing), options =
-            AppBarOptions(navigateUp = back)) }, floatingActionButton = {
+        Scaffold(Modifier.weight(1f), bars = ScaffoldBars(topBar = { AppBar(page.title(editing && !deleting), options =
+            AppBarOptions(navigateUp = back)) }, snackbarHost = {
+            ReviewDeletionNotice(page, viewModel::onAction)
+        }, floatingActionButton = {
             if (!editing && page.hasLoaded) {
                 ScrollFloatingActionButton(stringResource(page.editButtonLabel), Icons.Outlined.RateReview,
                     { editing = true }, list)
@@ -72,7 +85,18 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
             }
         }
 
-        page.publicationSource()?.let { navigation.publication(it) }
+        page.shareable?.let { review ->
+            ReviewPublication(review.postId, page, navigation.openPost, viewModel::onAction)
+        }
+    }
+}
+
+@Composable
+private fun ReviewDeletionNotice(page: ReviewsUiState, onAction: (ReviewsAction) -> Unit) {
+    if (!page.isSaving) {
+        NrSnackbarHost(NrNoticeQueue(page.deleting.notices()) { id, result ->
+            onAction(ReviewsAction.FinishDeletion(id, result == NrNoticeResult.Performed))
+        })
     }
 }
 
@@ -84,6 +108,10 @@ private fun ReviewsUiState.ReviewBody(editing: Boolean, navigation: ReviewsNavig
     when {
         isLoading -> LoadingScreen()
         !hasLoaded && error != null -> NrScreen(NrFrame.Detail(), feedback) {}
+        deleting.isNotEmpty() -> {
+            val visible = myReview?.let { withoutMyReview(it) } ?: this
+            ReviewList(visible, list, showReviewText || navigation.route?.caughtUp == true, onAction)
+        }
         editing -> MyReviewCard(this, onAction, Modifier.verticalScroll(rememberScrollState()))
         else -> ReviewList(this, list, showReviewText || navigation.route?.caughtUp == true, onAction)
     }
@@ -112,9 +140,14 @@ private fun ReviewsUiState.title(editing: Boolean): String = when {
 private fun reviewEditorBack(page: ReviewsUiState, editing: Boolean, close: () -> Unit,
     onAction: (ReviewsAction) -> Unit): () -> Unit {
     val back = {
-        if (!page.isSaving) {
-            onAction(ReviewsAction.DiscardDraft)
-            close()
+        val removal = page.deleting.firstOrNull()
+
+        when {
+            removal != null -> onAction(ReviewsAction.FinishDeletion(removal.notice.id, false))
+            !page.isSaving -> {
+                onAction(ReviewsAction.DiscardDraft)
+                close()
+            }
         }
     }
 
@@ -148,4 +181,18 @@ private fun editorFeedback(page: ReviewsUiState, onAction: (ReviewsAction) -> Un
     return NrScreenFeedback(phase, banner = message.takeIf { page.hasLoaded && page.error != null && !offline })
 }
 
-private fun ReviewsUiState.publicationSource(): Long? = myReview?.id?.takeUnless { dirty || isSaving }
+@Composable
+private fun ReviewPublication(postId: Long?, page: ReviewsUiState, open: (Long) -> Unit,
+    send: (ReviewsAction) -> Unit) {
+    val label = when {
+        postId != null -> R.string.feed_published_view_label
+        page.publishFailed -> R.string.feed_publish_retry_label
+        else -> R.string.feed_publish_to_feed_label
+    }
+
+    val status = if (page.publishing) NrButtonStatus.Loading else NrButtonStatus.Ready
+
+    NrButton(NrButtonSpec(stringResource(label), NrButtonKind.Text, status), {
+        if (postId != null) open(postId) else send(ReviewsAction.Publish)
+    }, Modifier.fillMaxWidth().navigationBarsPadding())
+}

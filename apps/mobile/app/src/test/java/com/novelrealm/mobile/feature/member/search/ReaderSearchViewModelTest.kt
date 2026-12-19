@@ -52,6 +52,27 @@ class ReaderSearchViewModelTest {
     }
 
     @Test
+    fun mutingAfterAReportRemovesOnlyAutomaticSuggestions() = runTest {
+        api.suggested = listOf(suggestion(MEMBER_ID))
+
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Query("Noé"))
+        advanceUntilIdle()
+        model.onAction(ReaderSearchAction.Opened(PersonIdentity(MEMBER_ID, "Noé", null)))
+        api.relationships.report(MEMBER_ID, "Spam")
+        advanceUntilIdle()
+
+        assertEquals(listOf(MEMBER_ID), model.uiState.value.suggestions.rows.map { it.member.id })
+
+        api.relationships.change(MEMBER_ID, MemberCommand.Mute)
+        advanceUntilIdle()
+
+        assertTrue(model.uiState.value.suggestions.rows.isEmpty())
+        assertEquals(listOf(MEMBER_ID), model.uiState.value.results.rows.map { it.id })
+        assertEquals(listOf(MEMBER_ID), model.uiState.value.recents.map { it.id })
+    }
+
+    @Test
     fun aDismissedSuggestionLeavesWithoutAnUndoNotice() = runTest {
         api.suggested = listOf(suggestion(2), suggestion(3), suggestion(4))
 

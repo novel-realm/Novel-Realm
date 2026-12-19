@@ -15,6 +15,8 @@ sealed interface GifPickerAction {
 
     data object LoadMore : GifPickerAction
 
+    data object RetryMore : GifPickerAction
+
     data class ToggleFavorite(val gif: GifResponse) : GifPickerAction
 
     data object NoticeShown : GifPickerAction

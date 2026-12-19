@@ -6,7 +6,7 @@ Members write to each other privately, from the envelope of the **Fil** tab (the
 
 A conversation is a row of `dm_conversation` with a row of `dm_member` for each of its members. Each member row keeps that member's view of the conversation: its state, whether they muted, pinned or archived it and the last message they received, read and saw. The schema knows two kinds of conversation, `DIRECT` and `GROUP`, but the API only opens direct ones, and a unique pair of members guarantees one direct conversation per pair. `POST /api/messaging/conversations` returns that conversation, opening it on first use, and `GET /api/messaging/conversations` lists the conversations of a member, pinned first.
 
-A member chooses who may write to them, and the API checks it before the first message of a conversation (`ConversationService.canWrite`). The following table gives the four audiences:
+A member chooses who may write to them. The API checks that choice when opening an empty conversation and on every new message (`ConversationService.canWrite`). It locks both accounts in id order and reads accepted follows directly from `social_follow` by member id. A pending follow request grants no messaging rights.
 
 | Audience | Label in the app | Who may write |
 |---|---|---|
@@ -59,6 +59,8 @@ The app keeps the first page of the inbox and the latest thirty messages of the 
 
 A member can send a novel, a chapter, a quote or a post into a conversation, from the share button of each (`feature/messages/sendto`). A novel, a chapter or a quote travels as a snapshot. The message copies the title, the chapter number, the cover, the quoted text and the paragraph it shows, so that it still reads the same after the original changes. The message query checks the recipient's [reading progress](reading.md#the-spoiler-gate) for each shared chapter or quote.
 
+`QuoteService.forSharing` reads the anchor and text together from a quote owned by the sender. The lookup and the message write share a transaction. Retrying a delivered message with the same key and content returns the stored message even after the quote is deleted.
+
 A quote follows the sender's spoiler mark while it exists. When the sender deletes it, each message retains the last mark with its excerpt. If the source disappeared before the mark could be recorded, the recipient sees a spoiler veil and can tap to reveal the excerpt. The app offers Copy only while the words are visible. A reveal in the conversation leaves the cached page in its original state.
 
 When a sender closes their account, a quote in a message that has not been withdrawn keeps its anchor and spoiler flag. The server removes the private card design and photo unless a feed post also uses that quote. Sharing a quote in a conversation gives no access to the sender's private collection.
@@ -93,6 +95,8 @@ Viewing a message request suppresses another alert for the messages actually see
 The first refresh at sign-in skips existing unread history. The phone remembers message numbers per conversation so a dismissed notification stays dismissed until another message arrives. It keeps no preview text in these preferences. A push, a live update, a return to the foreground or a [catch-up](notifications.md#catch-up-in-the-app) can refresh the notifications. If the device is offline, changes appear after the next successful refresh. `MessageDeliveryWorker` acknowledges newly displayed alerts.
 
 ## Settings and reports
+
+**Couper les notifications** (mute notifications) silences alerts for one conversation through the recipient's `dm_member.muted` setting. [Muting a member's social content](social.md#follows-and-suggestions) and reporting a member leave direct messages and their alerts unchanged. Blocking a member from the inbox, a conversation or their profile prevents messaging in both directions and removes the pair's follows and pending follow requests.
 
 The messaging settings of a member live in `dm_settings` and the screen `feature/messages/settings`. **Qui peut vous écrire** (who can write to you) sets the audience. **Confirmations de lecture** (read receipts) says whether to send read receipts, and **Aperçu dans les notifications** (preview in notifications) whether the push shows a preview. Read receipts work both ways: a member who stops sending them also stops seeing those of others.
 

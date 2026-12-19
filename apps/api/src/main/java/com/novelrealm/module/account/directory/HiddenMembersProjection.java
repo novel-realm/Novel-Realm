@@ -7,7 +7,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The members a reader does not see in the discussions: those the reader blocked, muted or reported, and those who
+ * The members a reader does not see in the discussions: those the reader blocked or muted, and those who
  * blocked the reader. An anonymous reader hides nobody.
  */
 public record HiddenMembersProjection(Set<Long> ids) {

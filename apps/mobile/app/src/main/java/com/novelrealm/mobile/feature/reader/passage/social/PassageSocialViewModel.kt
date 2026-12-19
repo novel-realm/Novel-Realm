@@ -9,20 +9,20 @@ import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.data.submission.SubmissionKeys
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
 import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
-import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
+import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraftRecovery
 import com.novelrealm.mobile.feature.reader.live.ANY_BLOCK
 import com.novelrealm.mobile.feature.reader.live.followDiscussion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +46,7 @@ class PassageSocialViewModel internal constructor(
     private val updates: DiscussionUpdatesRepository,
     private val composerStore: DiscussionComposerStore,
     private val anchorRepository: AnchorRepository,
+    folder: DraftFolder? = null,
 ) : ViewModel() {
 
     private var anchors = anchorRepository.cached(chapterId)
@@ -66,9 +67,10 @@ class PassageSocialViewModel internal constructor(
 
     private var threadRequest = 0L
     private var activityRequest = 0L
-    private val submissions = SubmissionKeys<CreatePassageCommentRequest>()
     private val sendingBlocks = mutableSetOf<Int>()
-    private val drafts = PassageDrafts(uiState, mentions, mutableUiState::update)
+    private val recovery = CommentDraftRecovery(folder, chapterId, viewModelScope,
+        CreatePassageCommentRequest.serializer())
+    private val drafts = PassageDrafts(uiState, mentions, mutableUiState::update, recovery)
     private var refreshAfterSend = false
 
     init {
@@ -114,8 +116,7 @@ class PassageSocialViewModel internal constructor(
             PassageSocialAction.CloseThread -> {
                 removals.commitAll()
                 threadRequest++
-                mentions.cancelSearch()
-                mutableUiState.update { it.withThreadClosed() }
+                drafts.close()
             }
             PassageSocialAction.Send -> send()
             is PassageSocialAction.FinishRemoval -> removals.resolve(action.noticeId, action.undo)
@@ -125,7 +126,7 @@ class PassageSocialViewModel internal constructor(
                 onSuccess = { state, reactions -> state.copy(thread = state.thread.withReactions(reactions)) },
             )
             is PassageSocialAction.VoteComment -> vote(action)
-            is PassageSocialAction.Draft -> drafts.edit(action)
+            is PassageSocialAction.Draft -> drafts.edit(action, anchors)
             is PassageSocialAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
                 mutableUiState.update { it.copy(error = refusal.toUiText()) }
             }
@@ -177,7 +178,7 @@ class PassageSocialViewModel internal constructor(
     }
 
     private fun openThread(action: PassageSocialAction.OpenThread) {
-        drafts.open(action.blockIndex, action.blockIndex in sendingBlocks, action.moved)
+        drafts.open(action.blockIndex, action.blockIndex in sendingBlocks, action.moved, anchors)
 
         mutableUiState.update {
             it.copy(landed = action.landed, highlightedCommentId = action.highlight ?: it.highlightedCommentId)
@@ -192,26 +193,21 @@ class PassageSocialViewModel internal constructor(
 
         if (!current.canSend || !sendingBlocks.add(blockIndex)) return
 
-        val mentionedUserIds = mentions.mentionedUserIds(current.draft.trim())
-
+        val request = drafts.beginSend(blockIndex, anchors)
+        val draft = current.toCommentDraft(mentions.pickedMentions)
         threadRequest++
         activityRequest++
-        mentions.cancelSearch()
-        mutableUiState.update {
-            it.copy(isSending = true, editing = false, error = null, highlightedCommentId = null,
-                mentions = MentionSuggestionsUiState.Closed)
-        }
 
         viewModelScope.launch {
-            val request = current.commentRequest(blockIndex, mentionedUserIds, anchors)
-            val retry = submissions.isRetry(request, blockIndex.toLong())
-            val result = submissions.send(request, blockIndex.toLong()) { key ->
+            val slot = passageSlot(blockIndex, request.textHash)
+            val retry = recovery.isRetry(slot, request)
+            val result = recovery.send(slot, request, draft) { key ->
                 passageRepository.comment(chapterId, request, key)
             }
 
             sendingBlocks.remove(blockIndex)
 
-            drafts.finishSend(result, blockIndex, current.replyTo?.id)
+            drafts.finishSend(result, request)
 
             if (retry && result is ApiResult.Success && !refreshAfterSend) loadActivity()
 
@@ -289,7 +285,8 @@ class PassageSocialViewModel internal constructor(
                 val container = appContainer()
                 container.readerDiscussions.create(this) { composer ->
                     PassageSocialViewModel(chapterId, container.passageRepository,
-                        container.discussionUpdates, composer, container.anchorRepository)
+                        container.discussionUpdates, composer, container.anchorRepository,
+                        container.composer.localDrafts.open())
                 }
             }
         }

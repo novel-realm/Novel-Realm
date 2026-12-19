@@ -34,29 +34,29 @@ private fun MemberProfileResponse.afterChange(command: MemberCommand,
     if (command in reloadedCommands || (command == MemberCommand.Unfollow && privateProfile)) return null
 
     val nextRelation = relation ?: member.relation
-    val nextMuted = muted && command != MemberCommand.Unmute
+    val nextMuted = when (command) {
+        MemberCommand.Mute -> true
+        MemberCommand.Unmute -> false
+        else -> muted
+    }
 
     val safety = if (nextMuted) MemberAction.UNMUTE else MemberAction.MUTE
-    val follow = followAction(nextRelation, nextMuted)
+    val follow = followAction(nextRelation)
     val nextActions = actions.filterNot { it in relationshipActions } + listOfNotNull(safety, follow)
     val delta = accepted(nextRelation) - accepted(member.relation)
 
-    return copy(member = member.copy(relation = nextRelation), muted = nextMuted, actions = nextActions,
-        followerCount = followerCount?.let { (it + delta).coerceAtLeast(0) })
+    return copy(member = member.copy(relation = nextRelation, muted = nextMuted), muted = nextMuted,
+        actions = nextActions, followerCount = followerCount?.let { (it + delta).coerceAtLeast(0) })
 }
 
 /** What changes the profile beyond the relation: the server's next read draws it. */
-private val reloadedCommands = setOf(MemberCommand.Block, MemberCommand.Unblock, MemberCommand.Mute)
+private val reloadedCommands = setOf(MemberCommand.Block, MemberCommand.Unblock)
 
-private fun MemberProfileResponse.followAction(relation: MemberRelationStatus, muted: Boolean): MemberAction? =
+private fun MemberProfileResponse.followAction(relation: MemberRelationStatus): MemberAction? =
     when (relation) {
         MemberRelationStatus.FOLLOWING -> MemberAction.UNFOLLOW
         MemberRelationStatus.REQUESTED -> MemberAction.CANCEL_REQUEST
-        MemberRelationStatus.NONE -> when {
-            muted || reported -> null
-            privateProfile -> MemberAction.REQUEST_FOLLOW
-            else -> MemberAction.FOLLOW
-        }
+        MemberRelationStatus.NONE -> if (privateProfile) MemberAction.REQUEST_FOLLOW else MemberAction.FOLLOW
         else -> null
     }
 
@@ -71,6 +71,19 @@ internal fun ProfileUiState.afterCommand(command: MemberCommand, relation: Membe
 
     return copy(profile = profile?.afterChange(command, relation), loading = true, busy = false,
         unavailable = false, error = null, similar = (similar || followed) && !left && command != MemberCommand.Block)
+}
+
+internal fun ProfileUiState.reported(): ProfileUiState {
+    val current = profile ?: return this
+
+    return copy(profile = current.copy(reported = true, actions = current.actions - MemberAction.REPORT))
+}
+
+internal fun ProfileUiState.muted(value: Boolean): ProfileUiState {
+    val current = profile?.takeUnless { it.blocked } ?: return this
+    val command = if (value) MemberCommand.Mute else MemberCommand.Unmute
+
+    return copy(profile = current.afterChange(command, null))
 }
 
 /** The month and year a member joined, in the app locale and device zone; null when the server hides the date. */

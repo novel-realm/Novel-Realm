@@ -27,5 +27,5 @@ class FakeReviewApi : ReviewApi {
     override suspend fun upsert(novelId: Long, upsertReviewRequest: UpsertReviewRequest): ReviewResponse =
         onUpsert(upsertReviewRequest)
 
-    override suspend fun deleteMine(novelId: Long) = onDeleteMine(novelId)
+    override suspend fun deleteMine(novelId: Long, reviewId: Long?) = onDeleteMine(novelId)
 }

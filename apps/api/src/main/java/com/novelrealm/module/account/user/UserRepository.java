@@ -53,7 +53,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query(value = """
             SELECT u.* FROM users u JOIN users v ON lower(v.email) = lower(:email)
-            WHERE u.id = :id AND u.deleted_at IS NULL AND social_can_read(v.id, u.id)
+            WHERE u.id = :id AND u.deleted_at IS NULL AND social_can_visit(v.id, u.id)
             """, nativeQuery = true)
     Optional<UserEntity> visibleProfile(String email, Long id);
 
@@ -63,53 +63,54 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
             """, nativeQuery = true)
     List<UserEntity> visibleMentions(Collection<Long> ids, @Nullable Long viewer, boolean writing);
 
-    /** The members {@code social_hidden(:viewer, member)} holds for, read once rather than per row of a discussion. */
     @Query(value = """
-            SELECT member_id FROM social_restriction WHERE owner_id = :viewer
-            UNION SELECT owner_id FROM social_restriction WHERE member_id = :viewer AND kind = 'BLOCK'
-            UNION SELECT member_id FROM social_report WHERE reporter_id = :viewer AND kind = 'MEMBER'
+            SELECT u.* FROM users u WHERE u.id IN (:ids) AND u.deleted_at IS NULL AND NOT social_blocked(:viewer, u.id)
             """, nativeQuery = true)
+    List<UserEntity> visibleDirectMentions(Collection<Long> ids, long viewer);
+
+    /** The members {@code social_hidden(:viewer, member)} holds for, read once rather than per row of a discussion. */
+    @Query(value = "SELECT DISTINCT member_id FROM social_restrictions_for(:viewer)", nativeQuery = true)
     List<Long> hiddenFrom(@Param("viewer") Long viewer);
 
     @Query(value = "SELECT social_blocked(:member, :other)", nativeQuery = true)
     boolean blocked(@Param("member") Long member, @Param("other") Long other);
 
     default List<UserEntity> findMentionCandidates(String query, List<Long> closestFirst, Long excludedId, int limit) {
-        String pattern = query.strip()
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
+        return searchByPseudo(query.strip(), closestFirst.toArray(Long[]::new), excludedId, limit, true);
+    }
 
-        return searchMentionCandidates(pattern, closestFirst.toArray(Long[]::new), excludedId, limit);
+    default List<UserEntity> findMembers(String query, Long excludedId, int limit) {
+        return searchByPseudo(query.strip(), new Long[0], excludedId, limit, false);
     }
 
     /** Clients highlight matches using the same canonical decomposition and combining-mark removal. */
     @Query(value = """
             SELECT u.* FROM users u
-            CROSS JOIN LATERAL (
-                SELECT regexp_replace(normalize(u.pseudo, NFD), '[\\u0300-\\u036f]', '', 'g') AS plain) p
+            CROSS JOIN LATERAL (SELECT search_plain(u.pseudo) AS plain) p
             CROSS JOIN LATERAL (
                 SELECT lower(p.plain) AS name,
                        ' ' || lower(regexp_replace(regexp_replace(p.plain, '([a-z0-9])([A-Z])', '\\1 \\2', 'g'),
                                                    '\\W+|_+', ' ', 'g')) AS words,
-                       lower(regexp_replace(normalize(:pattern, NFD), '[\\u0300-\\u036f]', '', 'g')) AS query,
+                       search_fold(:pattern) AS query,
                        array_position(CAST(:closest AS bigint[]), u.id) AS closeness) f
-            WHERE u.id <> :excludedId AND u.deleted_at IS NULL AND NOT social_hidden(:excludedId, u.id)
+            WHERE u.id <> :excludedId AND u.deleted_at IS NULL
+              AND NOT CASE WHEN :mentioning THEN social_hidden(:excludedId, u.id) ELSE social_blocked(:excludedId, u.id) END
               AND CASE WHEN f.query = '' THEN f.closeness IS NOT NULL
-                       ELSE f.name LIKE '%' || f.query || '%' ESCAPE '\\' END
-            ORDER BY CASE WHEN f.name LIKE f.query || '%' ESCAPE '\\' THEN 0
-                          WHEN f.words LIKE '% ' || f.query || '%' ESCAPE '\\' THEN 1
+                       ELSE strpos(f.name, f.query) > 0 END
+            ORDER BY CASE WHEN starts_with(f.name, f.query) THEN 0
+                          WHEN strpos(f.words, ' ' || f.query) > 0 THEN 1
                           ELSE 2 END,
                      f.closeness NULLS LAST,
                      f.name,
                      u.id
             LIMIT :limit
             """, nativeQuery = true)
-    List<UserEntity> searchMentionCandidates(
+    List<UserEntity> searchByPseudo(
             @Param("pattern") String pattern,
             @Param("closest") Long[] closestFirst,
             @Param("excludedId") Long excludedId,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("mentioning") boolean mentioning);
 
     /** Files still needed by publications, including private posts and those a moderator may restore. */
     @Query(value = """

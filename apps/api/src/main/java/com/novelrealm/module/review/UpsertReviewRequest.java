@@ -1,6 +1,7 @@
 package com.novelrealm.module.review;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,10 +19,18 @@ record UpsertReviewRequest(
 
         @Size(max = UpsertReviewRequest.MAX_BODY_LENGTH,
                 message = "{REVIEW_TOO_LONG}")
-        @Nullable String body
+        @Nullable String body,
+
+        @Schema(description = "The review being edited. Zero creates only when absent. Omit for a legacy upsert.")
+        @PositiveOrZero(message = "{INVALID_ID}")
+        @Nullable Long expectedReviewId
 ) {
     static final int LOWEST_RATING = 1;
     static final int HIGHEST_RATING = 5;
 
     private static final int MAX_BODY_LENGTH = 2_000;
+
+    UpsertReviewRequest(Integer rating, @Nullable String body) {
+        this(rating, body, null);
+    }
 }

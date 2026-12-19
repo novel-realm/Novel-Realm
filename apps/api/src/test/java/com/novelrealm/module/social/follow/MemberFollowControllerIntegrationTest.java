@@ -92,7 +92,7 @@ public class MemberFollowControllerIntegrationTest {
     }
 
     @Test
-    void theViewerSeesTheRequestsSentAndASummaryWithoutHiddenMembers() throws Exception {
+    void theViewerSeesTheRequestsSentAndASummaryIncludingMutedMembers() throws Exception {
         SocialMembers.Member closed = members.member("Closed");
         SocialMembers.Member first = members.member("First");
         SocialMembers.Member second = members.member("Second");
@@ -108,9 +108,9 @@ public class MemberFollowControllerIntegrationTest {
         assertThat(sent.get(0).get("relation").asString()).isEqualTo("REQUESTED");
 
         JsonNode summary = members.get(viewer, "/api/me/follow-requests/summary");
-        assertThat(summary.get("received").asLong()).isEqualTo(2);
+        assertThat(summary.get("received").asLong()).isEqualTo(3);
         assertThat(summary.get("sent").asLong()).isEqualTo(1);
-        assertThat(SocialMembers.pseudos(summary.get("faces"), null)).containsExactly(second.pseudo(), first.pseudo());
+        assertThat(SocialMembers.pseudos(summary.get("faces"), null)).containsExactly(muted.pseudo(), second.pseudo(), first.pseudo());
         assertThat(members.get(closed, "/api/me/follow-requests/summary").get("received").asLong()).isEqualTo(1);
     }
 

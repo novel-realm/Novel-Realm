@@ -85,6 +85,7 @@ private data class MemberListEvents(val page: MemberListPage, val send: (MemberL
             MemberMenuItem.Report -> navigation.onReport(person.id, person.pseudo)
             MemberMenuItem.RemoveFollower -> send(MemberListAction.RemoveFollower(person.id))
             MemberMenuItem.Mute -> send(MemberListAction.Mute(person.id))
+            MemberMenuItem.Unmute -> send(MemberListAction.Mute(person.id, muted = false))
             MemberMenuItem.StopSuggesting -> send(MemberListAction.DismissSuggestion(person.id))
             MemberMenuItem.ForgetRecent -> Unit
         }
@@ -202,7 +203,8 @@ private fun ListRow(member: MemberSummaryResponse, look: ListRowLook, events: Me
         if (events.page.tab == MemberListTab.Received) it.copy(trailing = PersonTrailing.Answers(look.busy)) else it
     }
 
-    val menu = MemberMenuSpec(if (self) emptyList() else look.tab.menu) { events.pick(member.identity(), it) }
+    val items = if (self) emptyList() else look.tab.menu(member.muted)
+    val menu = MemberMenuSpec(items) { events.pick(member.identity(), it) }
 
     MemberRow(spec, events.row(member), menu,
         modifier.then(flash.modifier).drawBehind { drawRect(accent.copy(alpha = FLASH_ALPHA * flash.level)) })

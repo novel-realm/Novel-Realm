@@ -11,6 +11,7 @@ import com.novelrealm.client.api.SocialMediaApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.DraftImageEncoder
+import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
 import com.novelrealm.mobile.core.data.outbox.OutboxSteps
@@ -52,9 +53,14 @@ class PublishingGraph internal constructor(
     }
 
     val drafts by lazy { PostDraftStore(folder, account, "draft") }
+    internal val localDrafts by lazy {
+        LocalDraftStore(scope, { File(context.noBackupFilesDir, "drafts") }, sessions::userId)
+    }
+
     private val queued by lazy { PostDraftStore(folder, account, "outbox") }
 
     internal fun forget(id: Long) {
+        localDrafts.erase(id)
         drafts.erase(id.toString())
         queued.erase(id.toString())
     }

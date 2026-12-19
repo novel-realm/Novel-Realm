@@ -12,7 +12,6 @@ import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.MessageKind;
-import com.novelrealm.module.messaging.projection.MemberProjectionClient;
 import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
 import com.novelrealm.module.passage.quote.QuoteService;
 import com.novelrealm.module.social.feed.SocialFeedService;
@@ -24,15 +23,12 @@ public class MessageShareService {
     private final NovelCatalogService novels;
     private final ChapterLookupService chapters;
     private final QuoteService quotes;
-    private final MemberProjectionClient projections;
     private final SocialFeedService feed;
 
-    MessageShareService(NovelCatalogService novels, ChapterLookupService chapters, QuoteService quotes,
-            MemberProjectionClient projections, SocialFeedService feed) {
+    MessageShareService(NovelCatalogService novels, ChapterLookupService chapters, QuoteService quotes, SocialFeedService feed) {
         this.novels = novels;
         this.chapters = chapters;
         this.quotes = quotes;
-        this.projections = projections;
         this.feed = feed;
     }
 
@@ -58,10 +54,11 @@ public class MessageShareService {
                     false, null, null);
         }
 
-        var anchor = kind == MessageKind.QUOTE ? quotes.resolveAnchor(sender, objectId) : null;
+        var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId) : null;
+        var anchor = quote == null ? null : quote.anchor();
         var chapter = chapters.requireChapter(anchor == null ? objectId : anchor.chapterId());
         var novel = novels.requireNovel(chapter.novelId());
-        String excerpt = anchor == null ? null : projections.quote(novel.id(), objectId);
+        String excerpt = quote == null ? null : quote.text();
 
         return new MessageShareResponse(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
                 anchor == null ? null : objectId, anchor != null && anchor.alive() ? anchor.blockIndex() : null, excerpt, false,

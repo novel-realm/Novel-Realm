@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.LocalContentColor
@@ -41,11 +40,6 @@ internal fun PrivateProfileNotice(profile: MemberProfileResponse, onUnblock: () 
         profile.blocked -> Triple(Icons.Outlined.Block,
             stringResource(R.string.profile_blocked_notice_title, pseudo),
             stringResource(R.string.profile_blocked_notice_message, pseudo))
-        profile.muted -> Triple(Icons.AutoMirrored.Outlined.VolumeOff,
-            stringResource(R.string.profile_muted_notice_title),
-            stringResource(R.string.profile_muted_notice_message, pseudo))
-        profile.reported -> Triple(Icons.Outlined.Lock, stringResource(R.string.profile_reported_notice_title),
-            stringResource(R.string.profile_reported_notice_message, pseudo))
         else -> Triple(Icons.Outlined.Lock, stringResource(R.string.member_private_profile_title),
             stringResource(R.string.profile_private_notice_message, pseudo))
     }

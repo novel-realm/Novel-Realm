@@ -66,7 +66,14 @@ class ProfileQuotesViewModel(
         load(true)
         edits.pinned(member.pinnedPostId)
 
-        if (member.owner) edits.follow(prints::reprint)
+        if (member.owner) edits.follow(prints::reprint) else viewModelScope.launch {
+            content.visibility.collect { change ->
+                if (change.authorId != member.memberId || change.kind != SocialPostKind.QUOTE) return@collect
+                published.visibility(change.id, change.hidden)
+
+                if (edits.pinnedPost == change.id) edits.pinned(change.id, refresh = true)
+            }
+        }
     }
 
     fun onAction(action: ProfileQuotesAction) {

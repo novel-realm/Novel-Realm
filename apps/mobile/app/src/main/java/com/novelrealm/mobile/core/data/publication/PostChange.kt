@@ -6,6 +6,11 @@ import com.novelrealm.client.model.SocialPostResponse
 
 sealed interface PostChange {
     data class Reacted(val id: Long, val reacted: Boolean, val count: Long) : PostChange
+    data class Visibility(val id: Long, val authorId: Long, val kind: SocialPostKind,
+        val hidden: Boolean) : PostChange {
+        constructor(post: SocialPostResponse, hidden: Boolean) : this(post.id, post.author.id, post.kind, hidden)
+    }
+
     data class Replied(val id: Long, val count: Long) : PostChange
 
     sealed interface Removal : PostChange {

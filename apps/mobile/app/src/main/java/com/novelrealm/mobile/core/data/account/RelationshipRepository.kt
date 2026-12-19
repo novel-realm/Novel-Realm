@@ -21,10 +21,14 @@ enum class MemberListTab { Known, Followers, Following, Received, Sent }
 /** A follow, an unfollow or a cancelled request that succeeded, so every list showing [memberId] can follow it. */
 data class RelationChange(val memberId: Long, val relation: MemberRelationStatus)
 
+data class MuteChange(val memberId: Long, val muted: Boolean)
+
 class RelationshipRepository(private val follows: MemberFollowApi, private val safety: MemberSafetyApi,
     private val suggestionApi: MemberSuggestionApi, private val forgetRecent: (Long) -> Unit = {}) {
-    private val reports = MutableSharedFlow<Long>()
+    private val reports = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
     val reportedMembers = reports.asSharedFlow()
+    private val mutes = MutableSharedFlow<MuteChange>(extraBufferCapacity = CHANGE_BUFFER)
+    val muteChanges = mutes.asSharedFlow()
     private val changes = MutableSharedFlow<RelationChange>(extraBufferCapacity = CHANGE_BUFFER)
     val relationChanges = changes.asSharedFlow()
     private val hidden = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
@@ -65,8 +69,9 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
         if (it is ApiResult.Success) hidden.tryEmit(memberId)
     }
 
-    /** The members the viewer blocked, the last blocked first. */
-    suspend fun blocked(cursor: String?) = safeApiCall { safety.blocks(cursor) }
+    suspend fun restricted(cursor: String?, muted: Boolean) = safeApiCall {
+        if (muted) safety.mutes(cursor) else safety.blocks(cursor)
+    }
 
     suspend fun requestSummary() = safeApiCall { follows.requestSummary() }
 
@@ -87,13 +92,22 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
 
         if (relation != null) changes.tryEmit(RelationChange(memberId, relation))
 
-        if (result is ApiResult.Success) {
-            if (command == MemberCommand.Block) {
+        if (result is ApiResult.Success) announceRestriction(memberId, command)
+    }
+
+    private suspend fun announceRestriction(memberId: Long, command: MemberCommand) {
+        when (command) {
+            MemberCommand.Block -> {
                 blocks.emit(memberId)
                 profileUnavailable(memberId)
             }
+            MemberCommand.Mute, MemberCommand.Unmute -> {
+                val muted = command == MemberCommand.Mute
+                mutes.emit(MuteChange(memberId, muted))
 
-            if (command == MemberCommand.Mute) hidden.emit(memberId)
+                if (muted) hidden.emit(memberId)
+            }
+            else -> Unit
         }
     }
 

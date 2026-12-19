@@ -2151,6 +2151,10 @@
                 "args": [],
                 "status": 400
               },
+              "MEMBER_ALREADY_REPORTED": {
+                "args": [],
+                "status": 409
+              },
               "MENTION_MEMBER_REQUIRED": {
                 "args": [],
                 "status": 400
@@ -3169,6 +3173,10 @@
               "MALFORMED_BODY": {
                 "args": [],
                 "status": 400
+              },
+              "MEMBER_ALREADY_REPORTED": {
+                "args": [],
+                "status": 409
               },
               "MENTION_MEMBER_REQUIRED": {
                 "args": [],
@@ -4594,6 +4602,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "muted": {
+            "default": false,
+            "type": "boolean"
+          },
           "privateProfile": {
             "type": "boolean"
           },
@@ -4609,6 +4621,7 @@
           "bio",
           "followsYou",
           "id",
+          "muted",
           "privateProfile",
           "pseudo",
           "relation"
@@ -6515,6 +6528,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "postId": {
+            "description": "The current publication, returned only on the author's own review endpoint.",
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "pseudo": {
             "type": "string"
           },
@@ -6537,6 +6556,7 @@
           "body",
           "createdAt",
           "id",
+          "postId",
           "pseudo",
           "rating",
           "updatedAt",
@@ -8761,6 +8781,14 @@
             "maxLength": 2000,
             "minLength": 0,
             "type": "string"
+          },
+          "mentionedUserIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
@@ -8799,6 +8827,13 @@
             "minLength": 0,
             "nullable": true,
             "type": "string"
+          },
+          "expectedReviewId": {
+            "description": "The review being edited. Zero creates only when absent. Omit for a legacy upsert.",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
           },
           "rating": {
             "format": "int32",
@@ -9260,6 +9295,10 @@
               "MALFORMED_BODY": {
                 "args": [],
                 "status": 400
+              },
+              "MEMBER_ALREADY_REPORTED": {
+                "args": [],
+                "status": 409
               },
               "MENTION_MEMBER_REQUIRED": {
                 "args": [],
@@ -12471,6 +12510,59 @@
         },
         "tags": [
           "GifFavorite"
+        ]
+      }
+    },
+    "/api/me/mutes": {
+      "get": {
+        "operationId": "MemberSafety_mutes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageResponseMemberSummaryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberSafety"
         ]
       }
     },
@@ -15924,6 +16016,15 @@
             "in": "path",
             "name": "novelId",
             "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewId",
+            "required": false,
             "schema": {
               "format": "int64",
               "type": "integer"

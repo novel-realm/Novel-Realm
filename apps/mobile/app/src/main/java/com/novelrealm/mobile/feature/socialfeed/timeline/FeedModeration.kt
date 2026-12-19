@@ -62,28 +62,21 @@ internal class FeedModeration(
         }
     }
 
-    private fun hide(post: SocialPostResponse) = act({ services.publications.hidePost(post.id, true) }) {
-        change { it.copy(removed = it.removed + post.id) }
+    private fun hide(post: SocialPostResponse) = act({ services.publications.hidePost(post, true) }) {
         say(UiText.Resource(R.string.feed_post_hidden_message), {
-            act({ services.publications.hidePost(post.id, false) }) {
-                change { it.copy(removed = it.removed - post.id) }
-            }
+            act({ services.publications.hidePost(post, false) })
         }, UiText.Resource(R.string.common_undo))
     }
 
     private fun mute(post: SocialPostResponse) {
-        act({ services.relationships.change(post.author.id, MemberCommand.Mute) }) {
-            change { it.copy(silenced = it.silenced + post.author.id) }
-        }
+        act({ services.relationships.change(post.author.id, MemberCommand.Mute) })
     }
 
     private fun report(reason: ReportReason) {
         val post = state.value.reporting ?: return
 
         change { it.copy(reporting = null) }
-        act({ services.publications.reportPost(post.id, reason) }) {
-            change { it.copy(removed = it.removed + post.id) }
-        }
+        act({ services.publications.reportPost(post, reason) })
     }
 
     private fun block() {

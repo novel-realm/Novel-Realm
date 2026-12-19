@@ -19,6 +19,7 @@ import jakarta.persistence.Table;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.discussion.message.CommentProjection;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 
 /**
@@ -31,7 +32,7 @@ import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
  */
 @Entity
 @Table(name = "passage_annotation")
-public class PassageAnnotationEntity {
+public class PassageAnnotationEntity implements CommentProjection {
 
     public static final int MAX_QUOTED_LENGTH = 500;
     public static final int MAX_EXCERPT_LENGTH = 150;

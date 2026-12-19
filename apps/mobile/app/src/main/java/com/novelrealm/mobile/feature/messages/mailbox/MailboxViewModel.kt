@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.info.ReportStep
@@ -26,6 +27,7 @@ import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -72,7 +74,9 @@ internal class MailboxViewModel(
                 state.update { it.copy(writeError = null) }
                 load()
             }
-            MailboxAction.More -> if (state.value.canLoadMore) load(more = true)
+            MailboxAction.More, MailboxAction.RetryMore -> with(state.value) {
+                if (pagingEnabled && nextPage.canStart(action == MailboxAction.RetryMore)) load(more = true)
+            }
             is MailboxAction.Search -> search(action.value)
             is MailboxAction.Change -> change(action)
             is MailboxAction.MarkRead -> markRead(action.chat)
@@ -83,7 +87,11 @@ internal class MailboxViewModel(
     private fun start() {
         if (state.value.rows.isEmpty() && cacheable) viewModelScope.launch {
             repository.cachedInbox()?.let { cached ->
-                state.update { if (it.rows.isEmpty()) it.copy(rows = cached.rows, next = cached.next) else it }
+                state.update {
+                    if (it.loading && it.query.isEmpty() && it.rows.isEmpty()) {
+                        it.copy(rows = cached.rows, nextPage = NextPage(cached.next))
+                    } else it
+                }
             }
         }
 
@@ -112,7 +120,7 @@ internal class MailboxViewModel(
 
     private fun search(query: String?) {
         saved["query"] = query.orEmpty()
-        state.update { it.copy(query = query.orEmpty(), searching = query != null, next = null) }
+        state.update { it.copy(query = query.orEmpty(), searching = query != null, nextPage = NextPage()) }
         depth = 1
         load(wait = true)
     }
@@ -121,32 +129,28 @@ internal class MailboxViewModel(
         loading?.cancel()
 
         val current = state.value
-        state.update { if (more) it.copy(loadingMore = true) else it.copy(loading = true, error = null) }
+        state.update { it.started(more) }
         loading = viewModelScope.launch {
             if (wait) delay(SEARCH_DELAY)
 
-            val result = if (more) repository.list(folder, current.query, current.next)
+            val result = if (more) repository.list(folder, current.query, current.nextPage.cursor)
             else repository.firstPages(folder, current.query, depth)
+            ensureActive()
 
             when (result) {
-                is ApiResult.Error -> state.update {
-                    it.copy(loading = false, loadingMore = false, error = result.wording())
-                }
-                is ApiResult.Success -> loaded(result.data, current.rows.takeIf { more })
+                is ApiResult.Error -> state.update { it.failed(more, result.wording()) }
+                is ApiResult.Success -> loaded(result.data, more)
             }
         }
     }
 
-    /** Shows [page] after the rows it follows, [before], or alone as the first page, which refreshes the counts. */
-    private suspend fun loaded(page: CursorPageResponseDirectConversationResponse,
-        before: List<DirectConversationResponse>?) {
-        val rows = (before.orEmpty() + page.items).distinctBy { it.id }
+    /** Append to the current rows, including read and request changes made while this page was on its way. */
+    private suspend fun loaded(page: CursorPageResponseDirectConversationResponse, more: Boolean) {
+        if (more) depth++
 
-        if (before != null) depth++
+        state.update { it.loaded(more, page.items, page.nextCursor) }
 
-        state.update { it.copy(rows = rows, next = page.nextCursor, loading = false, loadingMore = false) }
-
-        val unread = if (before == null) liveRepository.unread().dataOrNull() else null
+        val unread = if (more) null else liveRepository.unread().dataOrNull()
 
         if (unread != null) {
             state.update { it.withSummary(unread) }
@@ -154,7 +158,7 @@ internal class MailboxViewModel(
             if (cacheable) repository.cacheInbox(CachedInbox(page.items, page.nextCursor, unread))
         }
 
-        seekUnread(more = before != null)
+        seekUnread(more)
     }
 
     /** Under « Non lues », reads the next page by itself while unread conversations are still to be found. */
@@ -189,9 +193,7 @@ internal class MailboxViewModel(
     private fun markRead(chat: DirectConversationResponse) {
         val last = chat.lastMessage ?: return
 
-        state.update {
-            it.copy(rows = it.rows.map { row -> if (row.id == chat.id) row.copy(unreadCount = 0) else row })
-        }
+        state.update { it.markedRead(chat.id) }
 
         viewModelScope.launch {
             if (repository.read(chat.id, last.id) is ApiResult.Error) load()

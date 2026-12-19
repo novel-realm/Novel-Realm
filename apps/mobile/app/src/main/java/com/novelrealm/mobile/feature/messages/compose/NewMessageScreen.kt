@@ -66,6 +66,7 @@ import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 
 private val RowHeight = NrSocialGeometry.identityTile
@@ -84,7 +85,7 @@ internal fun NewMessageScreen(navigation: NewMessageNavigation, modifier: Modifi
         feedback, modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             RecipientField(state.query) { viewModel.onAction(NewMessageAction.Search(it)) }
-            PickerList(state, rows, navigation) { viewModel.onAction(NewMessageAction.More) }
+            PickerList(state, rows, navigation, viewModel::onAction)
         }
     }
 }
@@ -119,13 +120,19 @@ private fun RecipientField(query: String, search: (String) -> Unit) {
 
 @Composable
 private fun PickerList(state: NewMessageUiState, rows: List<NewMessageRow>, nav: NewMessageNavigation,
-    more: () -> Unit) {
+    send: (NewMessageAction) -> Unit) {
     val list = rememberLazyListState()
 
-    LoadMoreEffect(list, more)
+    if (state.nextPage.canStart()) LoadMoreEffect(list, state.nextPage.cursor) { send(NewMessageAction.More) }
+
     LazyColumn(Modifier.fillMaxSize(), list) {
         items(rows, key = { it.key }) { row -> PickerRow(row, nav) }
-        pickerStatus(state, rows.isEmpty())
+
+        if (state.nextPage.showFooter) item(key = "more") {
+            NextPageFooter(state.nextPage, { send(NewMessageAction.RetryMore) })
+        } else {
+            pickerStatus(state, rows.isEmpty())
+        }
     }
 }
 
@@ -139,7 +146,7 @@ private fun PickerRow(row: NewMessageRow, nav: NewMessageNavigation) {
 
 /** The spinner while people load, or what to do when none is found. */
 private fun LazyListScope.pickerStatus(state: NewMessageUiState, empty: Boolean) {
-    if (state.loading || state.loadingMore) item(key = "loading") { NrLoadingFooter() }
+    if (state.loading) item(key = "loading") { NrLoadingFooter() }
 
     if (!state.loading && empty && state.error == null) item(key = "empty") {
         val message = stringResource(if (state.query.isBlank()) R.string.messages_compose_search_reader_message

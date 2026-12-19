@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.socialfeed.interaction
 
-import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyResponse
@@ -25,7 +24,6 @@ sealed interface PostAction {
 
     /** The notice of the deletion ended, with « Annuler » when [undo]. */
     data class ResolveWithdrawal(val noticeId: String, val undo: Boolean) : PostAction
-    data class Publish(val key: String, val request: CreateSocialPostRequest) : PostAction
     data object ClearError : PostAction
     data object ClearNotice : PostAction
 }

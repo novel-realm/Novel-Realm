@@ -172,6 +172,8 @@ internal fun FeedUiState.hearted(id: Long, reacted: Boolean, count: Long): FeedU
 internal fun FeedUiState.applied(change: PostChange): FeedUiState = when (change) {
     is PostChange.Reacted -> hearted(change.id, change.reacted, change.count)
     is PostChange.Replied -> edit(change.id) { it.copy(replyCount = change.count) }
+    is PostChange.Visibility -> if (change.hidden) copy(removed = removed + change.id,
+        pending = pending.filterNot { it.id == change.id }) else copy(removed = removed - change.id)
     is PostChange.Removal -> afterRemoval(change)
 }
 
@@ -203,7 +205,9 @@ internal fun FeedUiState.refreshed(rows: List<SocialPostResponse>, next: String?
     val tail = rows.lastOrNull()
     val older = if (next != null && tail != null) posts.filter { tail.isLaterThan(it) } else emptyList()
 
-    return copy(posts = visible + older, pending = arrivals, cursor = if (older.isEmpty()) next else cursor)
+    val pendingRows = arrivals.filterNot { it.id in removed || it.author.id in silenced }
+
+    return copy(posts = visible + older, pending = pendingRows, cursor = if (older.isEmpty()) next else cursor)
 }
 
 sealed interface FeedAction {

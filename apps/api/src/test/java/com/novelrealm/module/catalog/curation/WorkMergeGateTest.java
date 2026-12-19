@@ -3,8 +3,10 @@ package com.novelrealm.module.catalog.curation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -102,6 +104,58 @@ class WorkMergeGateTest {
         assertThat(read(get("/api/novels/" + absorbed + "/reviews/me")).get("rating").asInt()).isEqualTo(4);
         assertThat(read(get("/api/novels/" + absorbed + "/reviews")).get("content").size()).isOne();
         assertThat(read(get("/api/novels/" + absorbed + "/comment-counts")).isObject()).isTrue();
+    }
+
+    @Test
+    void theOriginalLinkEditsTheSharedReviewThroughTwoMergesAndDeletesOnlyThatReadersReview() throws Exception {
+        long first = work("First");
+        long next = work("Next");
+        long kept = work("Kept");
+        long review = read(writeReview(first, 0, 3)).get("id").asLong();
+        long postId = jdbc.sql("""
+                INSERT INTO social_post (author_id, kind, novel_id, review_id, rating)
+                VALUES (?, 'REVIEW', ?, ?, 3) RETURNING id
+                """).params(users.getLast(), first, review).query(Long.class).single();
+        mvc.perform(writeReview(kept, 0, 2).with(user(ADMIN))).andExpect(status().isOk());
+
+        merge(ADMIN, next, first, 200);
+        merge(ADMIN, kept, next, 200);
+        JsonNode edited = read(writeReview(first, review, 5));
+
+        assertThat(edited.get("id").asLong()).isEqualTo(review);
+        assertThat(edited.get("postId").asLong()).isEqualTo(postId);
+        assertThat(read(get("/api/novels/" + kept + "/reviews/me")).get("rating").asInt()).isEqualTo(5);
+        mvc.perform(delete("/api/novels/{id}/reviews/me", first).param("reviewId", Long.toString(review))
+                .with(csrf()).with(user(reader))).andExpect(status().isNoContent());
+        assertThat(read(get("/api/novels/" + next + "/reviews")).at("/content/0/userId").asLong()).isEqualTo(users.getFirst());
+        assertThat(count("SELECT count(*) FROM review WHERE novel_id = ?", kept)).isOne();
+    }
+
+    @Test
+    void neitherAnOldEditNorADelayedDeleteCanReplaceTheReviewKeptByTheMerge() throws Exception {
+        long absorbed = work("Absorbed");
+        long kept = work("Kept");
+        long lost = read(writeReview(absorbed, 0, 2)).get("id").asLong();
+        long winner = read(writeReview(kept, 0, 5)).get("id").asLong();
+
+        merge(ADMIN, kept, absorbed, 200);
+
+        mvc.perform(writeReview(absorbed, lost, 1).with(user(reader))).andExpect(status().isConflict());
+        mvc.perform(writeReview(absorbed, 0, 3).with(user(reader))).andExpect(status().isConflict());
+        mvc.perform(put("/api/novels/{id}/reviews", absorbed).with(csrf()).with(user(reader))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":1}")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/novels/{id}/reviews/me", absorbed).with(csrf()).with(user(reader)))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/novels/{id}/reviews/me", absorbed).param("reviewId", Long.toString(lost))
+                .with(csrf()).with(user(reader))).andExpect(status().isNotFound());
+        JsonNode current = read(get("/api/novels/" + absorbed + "/reviews/me"));
+        assertThat(current.get("id").asLong()).isEqualTo(winner);
+        assertThat(current.get("rating").asInt()).isEqualTo(5);
+    }
+
+    private static MockHttpServletRequestBuilder writeReview(long work, long expected, int rating) {
+        return put("/api/novels/{id}/reviews", work).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":%d,\"expectedReviewId\":%d}".formatted(rating, expected));
     }
 
     @Test

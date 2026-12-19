@@ -58,3 +58,9 @@ internal fun MemberListUiState.withRows(rows: List<MemberSummaryResponse>) = cop
 
 internal fun MemberListUiState.withRelation(id: Long, relation: MemberRelationStatus) =
     withRows(page.rows.map { if (it.id == id) it.copy(relation = relation) else it })
+
+internal fun MemberListUiState.withMutes(mutes: Map<Long, Boolean>): MemberListUiState {
+    if (mutes.isEmpty()) return this
+
+    return withRows(page.rows.map { row -> mutes[row.id]?.let { row.copy(muted = it) } ?: row })
+}

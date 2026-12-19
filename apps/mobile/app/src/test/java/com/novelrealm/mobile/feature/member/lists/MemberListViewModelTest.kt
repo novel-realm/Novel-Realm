@@ -75,6 +75,10 @@ class MemberListViewModelTest {
         override suspend fun mute(memberId: Long) {
             writes += "mute $memberId"
         }
+
+        override suspend fun unmute(memberId: Long) {
+            writes += "unmute $memberId"
+        }
     }
 
     private val relationships = RelationshipRepository(follows, safety, suggestions)
@@ -156,16 +160,23 @@ class MemberListViewModelTest {
     }
 
     @Test
-    fun mutingRemovesTheRowWithoutAnUndoNotice() = runTest {
+    fun mutingKeepsTheFollowAndTheRowWithoutAnUndoNotice() = runTest {
         val model = viewModel(MemberListTab.Followers)
         advanceUntilIdle()
 
         model.onAction(MemberListAction.Mute(2))
         advanceUntilIdle()
 
-        assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
+        assertEquals(listOf(2L, 3L), model.uiState.value.rows.map { it.id })
         assertTrue(model.uiState.value.notices.isEmpty())
         assertEquals(listOf("mute 2"), writes)
+        assertTrue(model.uiState.value.rows.first().muted)
+
+        model.onAction(MemberListAction.Mute(2, muted = false))
+        advanceUntilIdle()
+
+        assertEquals(listOf("mute 2", "unmute 2"), writes)
+        assertEquals(false, model.uiState.value.rows.first().muted)
     }
 
     @Test

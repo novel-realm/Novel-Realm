@@ -85,11 +85,7 @@ class NotificationListener {
         MessagePostedEvent reactedTo = event.message();
         Long recipientId = reactedTo.authorId();
 
-        if (recipientId.equals(event.reactorId()) || notificationRepository.hides(recipientId, event.reactorId())) {
-            return;
-        }
-
-        if (!lockActiveBell(recipientId)) {
+        if (!lockActiveBell(recipientId, event.reactorId())) {
             return;
         }
 
@@ -103,7 +99,12 @@ class NotificationListener {
     }
 
     private void notifyOf(NotificationType type, Long recipientId, MessagePostedEvent message) {
-        if (recipientId.equals(message.authorId()) || !lockActiveBell(recipientId)) {
+        if (!lockActiveBell(recipientId, message.authorId())) {
+            return;
+        }
+
+        if (type == NotificationType.MENTION
+                && notificationRepository.alreadyNotified(message.kind().name(), message.messageId(), recipientId)) {
             return;
         }
 
@@ -115,14 +116,14 @@ class NotificationListener {
     }
 
     /** Take the user's key before the bell, in deletion order. A late reply cannot recreate an erased inbox. */
-    private boolean lockActiveBell(Long recipientId) {
-        if (!notificationRepository.lockActiveRecipient(recipientId)) {
+    private boolean lockActiveBell(Long recipientId, Long actorId) {
+        if (recipientId.equals(actorId) || !notificationRepository.lockActiveRecipient(recipientId)) {
             return false;
         }
 
         notificationRepository.lockBellOf(recipientId);
 
-        return true;
+        return !notificationRepository.hides(recipientId, actorId);
     }
 
     private Long openReactionGroup(Long reactorId, MessagePostedEvent reactedTo) {

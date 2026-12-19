@@ -36,7 +36,7 @@ class UserService {
         Long requesterId = userRepository.findByEmail(requesterEmail)
                 .orElseThrow(() -> new UserNotFoundException(requesterEmail))
                 .getId();
-        return userRepository.findMentionCandidates(cleaned, List.of(), requesterId, MAX_SUGGESTIONS).stream()
+        return userRepository.findMembers(cleaned, requesterId, MAX_SUGGESTIONS).stream()
                 .map(UserSearchResponse::from)
                 .toList();
     }

@@ -86,7 +86,7 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
 }
 
 /** True once [text] replaced what [file] held, through a temporary file so that a crash never leaves half. */
-private fun write(file: File, text: String): Boolean = try {
+internal fun write(file: File, text: String): Boolean = try {
     file.parentFile?.mkdirs()
 
     val temporary = File(file.path + ".tmp")
@@ -97,14 +97,14 @@ private fun write(file: File, text: String): Boolean = try {
 }
 
 /** What [file] holds, or null when it does not exist or cannot be read. */
-private fun read(file: File): String? = try {
+internal fun read(file: File): String? = try {
     if (file.exists()) file.readText() else null
 } catch (_: IOException) {
     null
 }
 
 /** What [decode] reads, or null for a text it cannot: a [SerializationException] is an [IllegalArgumentException]. */
-private fun <T> decoded(decode: () -> T): T? = try {
+internal fun <T> decoded(decode: () -> T): T? = try {
     decode()
 } catch (_: IllegalArgumentException) {
     null

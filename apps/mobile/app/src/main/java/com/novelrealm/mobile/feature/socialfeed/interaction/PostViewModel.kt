@@ -9,7 +9,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
@@ -20,18 +19,21 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.socialfeed.timeline.feedMessage
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * A post and its replies. A heart answers at once and rolls back with a notice if the server refuses it. The deletion
  * of the post or of a reply waits for its « Annuler » to expire, and is sent when the page goes first.
  */
-class PostViewModel(private val posts: SocialPublicationRepository, private val members: MemberRepository,
+class PostViewModel(private val posts: SocialPublicationRepository,
     private val relationships: RelationshipRepository, private val users: UserRepository? = null,
     private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
     private val state = MutableStateFlow(PostUiState())
@@ -47,8 +49,17 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
     }
 
     private var reacting = false
+    private var read: Job? = null
+    private val blockedDuringRead = mutableSetOf<Long>()
 
     init {
+        viewModelScope.launch {
+            relationships.blockedMembers.collect { id ->
+                if (read?.isActive == true) blockedDuringRead += id
+                state.update { it.afterBlock(setOf(id)) }
+            }
+        }
+
         viewModelScope.launch {
             posts.changes.filterIsInstance<PostChange.Removal>().collect { change ->
                 state.update { it.afterRemoval(change) }
@@ -57,6 +68,8 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
     }
 
     fun onAction(action: PostAction) {
+        if (state.value.removed != null) return
+
         when (action) {
             is PostAction.Withdraw -> removals.stage(action.post.id,
                 UiText.Resource(R.string.feed_post_deleted_message)) {
@@ -70,58 +83,62 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
             is PostAction.ReplyRemoval -> resolveReplyRemoval(action)
             PostAction.ClearError -> state.update { it.copy(error = null, failed = null) }
             PostAction.ClearNotice -> state.update { it.copy(notice = null) }
-            else -> {
-                if (state.value.busy) return
-
-                val failed = state.value.failed
-                state.update {
-                    it.copy(busy = true, sendingReply = action is PostAction.Reply, error = null, failed = null)
-                }
-
-                viewModelScope.launch {
-                    try {
-                        execute(action, action == failed)
-                    } finally {
-                        state.update { it.copy(busy = false, sendingReply = false) }
-                    }
-                }
-            }
+            else -> submit(action)
         }
     }
 
-    private suspend fun execute(action: PostAction, retry: Boolean) {
+    /** A safety action takes priority over a slow read. It never interrupts a write already sent. */
+    private fun submit(action: PostAction) {
+        if (state.value.busy) {
+            if (action !is PostAction.Moderate && action !is PostAction.ReportReply) return
+
+            read?.cancel() ?: return
+        }
+
+        blockedDuringRead.clear()
+        state.update { it.copy(busy = true, sendingReply = action is PostAction.Reply, error = null, failed = null) }
+
+        val job = viewModelScope.launch {
+            try {
+                execute(action)
+            } finally {
+                if (isActive) state.update { it.copy(busy = false, sendingReply = false) }
+            }
+        }
+
+        read = job.takeIf { action is PostAction.Read || action is PostAction.Replies }
+    }
+
+    private suspend fun execute(action: PostAction) {
         when (action) {
             is PostAction.Read -> {
                 action.applyResult(posts.socialPost(action.id, action.reveal)) { post ->
                     copy(post = excludingPendingReplies(post), revealed = action.reveal,
-                        revealedContent = post.content.takeIf { action.reveal })
+                        revealedContent = post.content.takeIf { action.reveal }).afterBlock(blockedDuringRead)
                 }
 
                 viewModelScope.launch { loadMe() }
             }
-            else -> write(action, retry)
+            else -> write(action)
         }
     }
 
-    private suspend fun write(action: PostAction, retry: Boolean) {
+    private suspend fun write(action: PostAction) {
         when (action) {
             is PostAction.Replies -> action.applyResult(
                 posts.postReplies(action.id, action.reveal, action.cursor)) { page ->
                 copy(replies = (replies + page.items).distinctBy { it.id }, nextCursor = page.nextCursor,
-                    repliesLoaded = true)
+                    repliesLoaded = true).afterBlock(blockedDuringRead)
             }
             is PostAction.Reply -> reply(action)
-            is PostAction.Moderate -> action.applyResult(moderate(action, retry)) {
+            is PostAction.Moderate -> action.applyResult(moderate(action)) {
                 if (action.command == PostModeration.Delete) this else copy(removed = action.command)
             }
             is PostAction.ReportReply -> {
-                val result = posts.reportPost(action.postId, action.reason, action.reply.id)
+                val result = posts.reportReply(action.postId, action.reason, action.reply.id)
                 action.applyResult(result) { removing(action.reply) }
 
                 if (result is ApiResult.Success) state.value.replyChange(action.reply.id)?.let(posts::announce)
-            }
-            is PostAction.Publish -> action.applyResult(posts.publishPost(action.key, action.request)) {
-                copy(published = it.id)
             }
             else -> Unit
         }
@@ -157,25 +174,15 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         (users?.getMe() as? ApiResult.Success)?.let { me -> state.update { it.copy(me = me.data) } }
     }
 
-    private suspend fun moderate(action: PostAction.Moderate, retry: Boolean): ApiResult<*> {
+    private suspend fun moderate(action: PostAction.Moderate): ApiResult<*> {
         val author = action.post.author.id
 
         return when (action.command) {
-            PostModeration.Mute -> mute(author, retry)
+            PostModeration.Mute -> relationships.change(author, MemberCommand.Mute)
             PostModeration.Block -> relationships.change(author, MemberCommand.Block)
-            PostModeration.Report -> posts.reportPost(action.post.id, action.reason ?: ReportReason.OTHER)
-            PostModeration.Hide -> posts.hidePost(action.post.id, true)
+            PostModeration.Report -> posts.reportPost(action.post, action.reason ?: ReportReason.OTHER)
+            PostModeration.Hide -> posts.hidePost(action.post, true)
             PostModeration.Delete -> posts.withdrawPost(action.post.id)
-        }
-    }
-
-    private suspend fun mute(author: Long, retry: Boolean): ApiResult<*> {
-        if (!retry) return relationships.change(author, MemberCommand.Mute)
-
-        return when (val profile = members.profile(author)) {
-            is ApiResult.Error -> profile
-            is ApiResult.Success ->
-                if (profile.data.muted) profile else relationships.change(author, MemberCommand.Mute)
         }
     }
 
@@ -216,7 +223,9 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         }
     }
 
-    private fun <T> PostAction.applyResult(result: ApiResult<T>, change: PostUiState.(T) -> PostUiState) {
+    private suspend fun <T> PostAction.applyResult(result: ApiResult<T>, change: PostUiState.(T) -> PostUiState) {
+        if (!currentCoroutineContext().isActive || state.value.removed != null) return
+
         when (result) {
             is ApiResult.Success -> state.update { it.change(result.data) }
             is ApiResult.Error -> state.update { it.copy(error = result.feedMessage(), failed = this) }
@@ -227,7 +236,7 @@ class PostViewModel(private val posts: SocialPublicationRepository, private val 
         val Factory = viewModelFactory {
             initializer {
                 val graph = appContainer()
-                PostViewModel(graph.socialPublicationRepository, graph.memberRepository, graph.relationshipRepository,
+                PostViewModel(graph.socialPublicationRepository, graph.relationshipRepository,
                     graph.userRepository, createSavedStateHandle())
             }
         }

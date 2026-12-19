@@ -36,6 +36,7 @@ data class QuoteTile(
     val spoiler: Boolean = false,
     val design: QuoteCard? = null,
     val photoUrl: String? = null,
+    val takenDown: Boolean = false,
 ) {
     val key: String get() = if (saved) "quote/$id" else "post/$id"
 
@@ -55,7 +56,8 @@ data class QuoteTile(
                 book?.novelRef)
 
             return QuoteTile(post.id, passage, content?.quoteId, post.id, false, post.spoilerHidden, post.spoiler,
-                content?.card?.design?.toCard(), content?.card?.photoUrl)
+                content?.card?.design?.toCard(), content?.card?.photoUrl,
+                takenDown = post.mine && post.takenDown && !post.deleted)
         }
     }
 }

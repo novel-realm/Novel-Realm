@@ -46,18 +46,19 @@ internal class QuoteEdits(
     private val grid: QuoteGrid,
 ) {
     private val state = grid.state
-    private var pinnedPost: Long? = null
+    var pinnedPost: Long? = null
+        private set
     private val removals = DeferredCommits<QuoteTile>(scope) { pending ->
         grid.change { it.copy(removals = pending) }
     }
 
     /** Follows the pin the profile reports, which may come from the Fil or from the page of the pinned quote. */
-    fun pinned(postId: Long?) {
-        if (postId == pinnedPost) return
+    fun pinned(postId: Long?, refresh: Boolean = false) {
+        if (postId == pinnedPost && !refresh) return
 
         pinnedPost = postId
 
-        if (postId == null) {
+        if (postId == null || grid.published.isHidden(postId)) {
             grid.change { it.copy(pinned = null) }
 
             return
@@ -66,7 +67,9 @@ internal class QuoteEdits(
         scope.launch {
             val post = (content.post(postId) as? ApiResult.Success)?.data ?: return@launch
 
-            if (pinnedPost == postId && !post.deleted && !post.attachmentDeleted) {
+            if (pinnedPost != postId || grid.published.isHidden(postId)) return@launch
+
+            if (!post.deleted && !post.attachmentDeleted) {
                 grid.change { it.copy(pinned = QuoteTile.of(post)) }
             }
         }

@@ -10,11 +10,11 @@ import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
 
@@ -48,8 +48,10 @@ internal fun NrAppearance.GifGrid(uiState: GifPickerUiState, events: GifTileEven
             GifCell(GifTile(gif, uiState.isFavorite(gif), position), events, appearance)
         }
 
-        if (uiState.loadingMore) {
-            item(key = LOADING_MORE_KEY, span = StaggeredGridItemSpan.FullLine) { NrLoadingFooter(owner = appearance) }
+        if (uiState.nextPage.showFooter) {
+            item(key = LOADING_MORE_KEY, span = StaggeredGridItemSpan.FullLine) {
+                NextPageFooter(uiState.nextPage, { events.onAction(GifPickerAction.RetryMore) }, owner = appearance)
+            }
         }
     }
 }

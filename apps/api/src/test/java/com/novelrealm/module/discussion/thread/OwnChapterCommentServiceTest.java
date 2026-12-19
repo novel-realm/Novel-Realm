@@ -24,6 +24,8 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
+import com.novelrealm.module.discussion.feedback.CommentSummaryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -49,8 +51,8 @@ class OwnChapterCommentServiceTest {
     private final OwnChapterCommentService service = new OwnChapterCommentService(
             commentRepository,
             userDirectory,
-            new ChapterCommentResponseService(userDirectory, mentions, reactions, votes),
-            new ChapterCommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)),
+            new ChapterCommentResponseService(new CommentSummaryService(userDirectory, mentions, reactions, votes)),
+            new CommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)),
             events);
 
     @BeforeEach
@@ -67,7 +69,7 @@ class OwnChapterCommentServiceTest {
         when(commentRepository.findVisibleRepliesOf(List.of(10L), HiddenMembersProjection.none().asParameter()))
                 .thenReturn(List.of(reply));
 
-        ChapterCommentResponse response = service.update(EMAIL, 10L, "  New text  ");
+        ChapterCommentResponse response = service.update(EMAIL, 10L, new UpdateChapterCommentRequest("  New text  ", null));
 
         assertThat(root.getBody()).isEqualTo("New text");
         assertThat(response.body()).isEqualTo("New text");
@@ -80,7 +82,7 @@ class OwnChapterCommentServiceTest {
     void forbidsEditingTheMessageOfAnotherUser() {
         when(commentRepository.findById(10L)).thenReturn(Optional.of(comment(10L, 8L, null)));
 
-        assertThatThrownBy(() -> service.update(EMAIL, 10L, "Text"))
+        assertThatThrownBy(() -> service.update(EMAIL, 10L, new UpdateChapterCommentRequest("Text", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_OWNED);
                     assertThat(error.args()).isEqualTo(Map.of());

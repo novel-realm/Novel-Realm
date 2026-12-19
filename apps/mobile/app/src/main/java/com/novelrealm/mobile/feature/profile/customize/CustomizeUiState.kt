@@ -34,6 +34,7 @@ data class CustomizeUiState(
     val saving: Boolean = false,
     val saved: Boolean = false,
     val error: UiText? = null,
+    val loadFailed: Boolean = false,
 ) {
     val changes: SocialPreferencesRequest? get() = preferences?.let { draft?.patch(it) }
 

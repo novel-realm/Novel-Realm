@@ -179,6 +179,17 @@ class ChapterCommentsViewModelMentionTest {
     }
 
     @Test
+    fun onlyDistinctWholeHandlesSurviveAnEditToALongerName() = runTest {
+        val autocomplete = autocomplete()
+
+        autocomplete.remember(2, "Jean")
+        autocomplete.remember(3, "Jean Pierre")
+
+        assertEquals(listOf(3L), autocomplete.mentionedUserIds("@Jean Pierre, mail@Jean et @Jeanne"))
+        assertEquals(listOf(2L, 3L), autocomplete.mentionedUserIds("@Jean Pierre, @Jean et @Jean"))
+    }
+
+    @Test
     fun onlyTheMentionsStillInTheTextAreSent() = runTest {
         val autocomplete = autocomplete()
 

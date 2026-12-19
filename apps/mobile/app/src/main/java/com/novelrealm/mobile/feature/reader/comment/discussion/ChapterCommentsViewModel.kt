@@ -11,9 +11,9 @@ import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.MentionPlace
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.data.submission.SubmissionKeys
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
@@ -22,6 +22,10 @@ import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.composer.ChapterCommentComposer
+import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraft
+import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraftRecovery
+import com.novelrealm.mobile.feature.reader.comment.composer.slot
+import com.novelrealm.mobile.feature.reader.comment.composer.withRecovered
 import com.novelrealm.mobile.feature.reader.comment.paging.ChapterCommentPages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +44,7 @@ class ChapterCommentsViewModel internal constructor(
     private val commentRepository: CommentRepository,
     private val updates: DiscussionUpdatesRepository,
     private val composerStore: DiscussionComposerStore,
+    drafts: DraftFolder? = null,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(ChapterCommentsUiState())
@@ -59,7 +64,8 @@ class ChapterCommentsViewModel internal constructor(
 
     private val pages = ChapterCommentPages(chapterId, commentRepository, viewModelScope, mutableUiState::update)
     private val composer = ChapterCommentComposer(uiState, mentions, ::refreshGifs, mutableUiState::update)
-    private val submissions = SubmissionKeys<CreateChapterCommentRequest>()
+    private val recovery = CommentDraftRecovery(drafts, chapterId, viewModelScope,
+        CreateChapterCommentRequest.serializer())
     private var revealed = false
 
     init {
@@ -105,7 +111,7 @@ class ChapterCommentsViewModel internal constructor(
                 onSuccess = { state, reactions -> state.copy(threads = state.threads.withReactions(reactions)) },
             )
             is ChapterCommentsAction.Vote -> vote(action)
-            is ChapterCommentsAction.Composer -> composer.edit(action)
+            is ChapterCommentsAction.Composer -> editComposer(action)
             is ChapterCommentsAction.Reveal -> reveal(action.commentId)
             is ChapterCommentsAction.ToggleGifFavorite -> composerStore.toggleGifFavorite(action.gif) { refusal ->
                 mutableUiState.update { it.copy(actionError = refusal.toUiText()) }
@@ -114,11 +120,40 @@ class ChapterCommentsViewModel internal constructor(
         }
     }
 
+    private fun editComposer(action: ChapterCommentsAction.Composer) {
+        val before = uiState.value
+
+        if (before.isSending) return
+
+        composer.edit(action)
+
+        val next = uiState.value
+
+        when (action) {
+            ChapterCommentsAction.CloseComposer -> {
+                recovery.stopReading()
+
+                if (before.target is ComposerTarget.Edit) recovery.clear(before.target.slot)
+            }
+
+            ChapterCommentsAction.StartNewThread, is ChapterCommentsAction.StartReply,
+            is ChapterCommentsAction.StartEdit -> recovery.resume(next.target.slot) { restored ->
+                mentions.restore(restored.mentions)
+                mutableUiState.update { it.withRecovered(restored) }
+            }
+            is ChapterCommentsAction.ChangeDraft, is ChapterCommentsAction.PickMention,
+            is ChapterCommentsAction.AttachGif, ChapterCommentsAction.RemoveGif ->
+                recovery.keep(next.target.slot, CommentDraft(next.draft, mentions.pickedMentions, next.attachedGif))
+            else -> Unit
+        }
+    }
+
     private fun send() {
         val current = mutableUiState.value
 
         if (!current.canSend) return
 
+        recovery.stopReading()
         pages.beginSend()
         composer.prepareSend()
 
@@ -204,7 +239,9 @@ class ChapterCommentsViewModel internal constructor(
             gifHeight = gif?.height,
         )
 
-        val result = submissions.send(request, reply?.toCommentId) { key ->
+        val current = uiState.value
+        val draft = CommentDraft(current.draft, mentions.pickedMentions, gif)
+        val result = recovery.send(current.target.slot, request, draft) { key ->
             commentRepository.create(chapterId, request, key)
         }
 
@@ -219,8 +256,12 @@ class ChapterCommentsViewModel internal constructor(
     }
 
     private suspend fun saveEdit(target: ComposerTarget.Edit, body: String) {
-        when (val result = commentRepository.update(target.comment.id, body)) {
-            is ApiResult.Success -> mutableUiState.update { it.withEdited(result.data, target.rootId) }
+        when (val result = commentRepository.update(target.comment.id, body, composer.mentionedUserIds(body))) {
+            is ApiResult.Success -> {
+                recovery.clear(target.slot)
+                composer.published()
+                mutableUiState.update { it.withEdited(result.data, target.rootId) }
+            }
             is ApiResult.Error -> showSendError(result)
         }
     }
@@ -235,7 +276,7 @@ class ChapterCommentsViewModel internal constructor(
                 val container = appContainer()
                 container.readerDiscussions.create(this) { composer ->
                     ChapterCommentsViewModel(chapterId, container.commentRepository,
-                        container.discussionUpdates, composer)
+                        container.discussionUpdates, composer, container.composer.localDrafts.open())
                 }
             }
         }

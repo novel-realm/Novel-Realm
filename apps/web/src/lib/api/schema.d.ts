@@ -642,6 +642,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MemberSafety_mutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/mutes/{memberId}": {
         parameters: {
             query?: never;
@@ -2800,6 +2816,8 @@ export interface components {
             followsYou: boolean;
             /** Format: int64 */
             id: number;
+            /** @default false */
+            muted: boolean;
             privateProfile: boolean;
             pseudo: string;
             relation: components["schemas"]["MemberRelationStatus"];
@@ -3308,6 +3326,11 @@ export interface components {
             createdAt: string;
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description The current publication, returned only on the author's own review endpoint.
+             */
+            postId: number | null;
             pseudo: string;
             /** Format: int32 */
             rating: number;
@@ -3872,6 +3895,7 @@ export interface components {
         };
         UpdateChapterCommentRequest: {
             body: string;
+            mentionedUserIds?: number[] | null;
         };
         UpdateProfileRequest: {
             bio?: string | null;
@@ -3881,6 +3905,11 @@ export interface components {
         };
         UpsertReviewRequest: {
             body?: string | null;
+            /**
+             * Format: int64
+             * @description The review being edited. Zero creates only when absent. Omit for a legacy upsert.
+             */
+            expectedReviewId?: number | null;
             /** Format: int32 */
             rating: number;
         };
@@ -6206,6 +6235,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberSafety_mutes: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageResponseMemberSummaryResponse"];
+                };
             };
             /** @description Not authenticated */
             401: {
@@ -8961,7 +9029,9 @@ export interface operations {
     };
     Review_deleteMine: {
         parameters: {
-            query?: never;
+            query?: {
+                reviewId?: number;
+            };
             header?: never;
             path: {
                 novelId: number;

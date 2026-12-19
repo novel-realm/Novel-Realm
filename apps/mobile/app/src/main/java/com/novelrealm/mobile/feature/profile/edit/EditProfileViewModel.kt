@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.data.account.UserRepository
+import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -17,6 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.serializer
+
+private const val PROFILE_TEXT = "profile-text"
 
 /**
  * The pseudo, the bio and the pictures wait for the save, which sends them in turn and stops at the first failure:
@@ -24,6 +28,7 @@ import kotlinx.coroutines.launch
  */
 class EditProfileViewModel(
     private val userRepository: UserRepository,
+    private val drafts: DraftFolder? = null,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(EditProfileUiState())
@@ -36,15 +41,27 @@ class EditProfileViewModel(
     fun onAction(action: EditProfileAction) {
         when (action) {
             EditProfileAction.Refresh -> refresh()
-            is EditProfileAction.EditDraft -> mutableUiState.update { it.withDraft(action.draft) }
+            is EditProfileAction.EditDraft -> change(action.draft)
             EditProfileAction.Save -> save()
             is EditProfileAction.UploadImage -> pick(action.kind, action.image)
             is EditProfileAction.DeleteImage -> mutableUiState.update {
                 if (it.isSaving) it else it.removed(action.kind)
             }
-            // The screen handles it.
-            EditProfileAction.Back -> Unit
+            EditProfileAction.Back -> {
+                val state = uiState.value
+
+                if (state.dirty && !state.isSaving) drafts?.clear(PROFILE_TEXT)
+            }
         }
+    }
+
+    private fun change(edited: ProfileDraft) {
+        mutableUiState.update { it.withDraft(edited) }
+
+        val state = uiState.value
+        val user = state.user ?: return
+        val folder = drafts?.takeIf { it.owner == user.id } ?: return
+        folder.save(PROFILE_TEXT, serializer<ProfileText>(), state.pendingText)
     }
 
     private fun refresh() {
@@ -52,7 +69,16 @@ class EditProfileViewModel(
             mutableUiState.update { it.copy(error = null) }
 
             when (val account = userRepository.getMe()) {
-                is ApiResult.Success -> mutableUiState.update { it.withAccount(account.data) }
+                is ApiResult.Success -> {
+                    val stored = drafts?.takeIf { it.owner == account.data.id }
+                        ?.load(PROFILE_TEXT, serializer<ProfileText>()) { it.pending(account.data) }
+                    mutableUiState.update {
+                        val fresh = it.withAccount(account.data)
+
+                        if (stored == null || it.user?.id == account.data.id) fresh
+                        else fresh.withDraft(stored.applyTo(fresh.draft))
+                    }
+                }
                 is ApiResult.Error -> mutableUiState.update { it.copy(error = account.toUiText()) }
             }
         }
@@ -70,12 +96,11 @@ class EditProfileViewModel(
     }
 
     private suspend fun saveDraft(current: EditProfileUiState): Boolean {
-        val draft = current.draft
+        val changes = current.pendingText ?: return true
 
-        if (current.user?.let(draft::differsFrom) != true) return true
-
-        return when (val result = userRepository.updateProfile(pseudo = draft.pseudo.trim(), bio = draft.bio)) {
+        return when (val result = userRepository.updateProfile(pseudo = changes.pseudo?.trim(), bio = changes.bio)) {
             is ApiResult.Success -> {
+                drafts?.clear(PROFILE_TEXT)
                 mutableUiState.update { it.stored(result.data) }
                 true
             }
@@ -116,7 +141,10 @@ class EditProfileViewModel(
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { EditProfileViewModel(appContainer().userRepository) }
+            initializer {
+                val container = appContainer()
+                EditProfileViewModel(container.userRepository, container.composer.localDrafts.open())
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -42,7 +44,8 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
         when (action) {
             is SendToAction.Open -> open(action.item)
             is SendToAction.Search -> if (action.query != state.value.query) load(action.query)
-            SendToAction.More -> if (state.value.canLoadMore) more()
+            SendToAction.More -> more(retry = false)
+            SendToAction.RetryMore -> more(retry = true)
             SendToAction.Retry -> load(state.value.query)
             is SendToAction.Toggle -> toggle(action.person)
             is SendToAction.Note -> note(action.text)
@@ -81,20 +84,27 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
     /** People followed before typing; while typing, the conversations found first, then everyone else found. */
     private fun load(query: String) {
         search?.cancel()
-        state.update { it.copy(query = query, people = emptyList(), next = null, loading = true, error = null) }
+        state.update {
+            it.copy(query = query, people = emptyList(), nextPage = NextPage(), loading = true, error = null)
+        }
+
         search = viewModelScope.launch {
             if (query.isNotBlank()) delay(SEARCH_DELAY)
 
             val chats = async { if (query.isBlank()) null else conversationRepository.list(Mailbox.Inbox, query) }
 
-            when (val page = directory.candidates(query)) {
+            val page = directory.candidates(query)
+            ensureActive()
+
+            when (page) {
                 is ApiResult.Success -> {
                     val found = chats.await()?.dataOrNull()?.items.orEmpty()
                         .filterNot { it.member.deleted }
                         .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
                     val people = merged(found, page.data.items.map { it.recipient() })
                     state.update {
-                        it.copy(people = people, next = page.data.nextCursor, loading = false).withFreshPicks()
+                        it.copy(people = people, nextPage = NextPage(page.data.nextCursor), loading = false)
+                            .withFreshPicks()
                     }
                 }
                 is ApiResult.Error -> state.update { it.copy(loading = false, error = page.wording()) }
@@ -102,16 +112,23 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
         }
     }
 
-    private fun more() {
+    private fun more(retry: Boolean) {
         val current = state.value
-        state.update { it.copy(loading = true) }
-        search = viewModelScope.launch {
-            val page = directory.candidates(current.query, current.next).dataOrNull()
-            val found = page?.items.orEmpty().map { it.recipient() }
 
-            state.update { now ->
-                now.copy(people = (now.people + found).distinctBy { it.id }, next = page?.nextCursor ?: now.next,
-                    loading = false).withFreshPicks()
+        if (current.loading || !current.nextPage.canStart(retry)) return
+
+        state.update { it.copy(nextPage = current.nextPage.started()) }
+        search = viewModelScope.launch {
+            val result = directory.candidates(current.query, current.nextPage.cursor)
+            ensureActive()
+
+            when (result) {
+                is ApiResult.Error -> state.update { it.copy(nextPage = it.nextPage.failed(result.wording())) }
+                is ApiResult.Success -> state.update { now ->
+                    val rows = (now.people + result.data.items.map { it.recipient() }).distinctBy { it.id }
+
+                    now.copy(people = rows, nextPage = now.nextPage.advanced(result.data.nextCursor)).withFreshPicks()
+                }
             }
         }
     }

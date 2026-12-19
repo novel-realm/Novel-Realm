@@ -128,7 +128,20 @@ public class QuoteService {
     /** The caller must authorize access to the publication before resolving its owner's private quote. */
     @Transactional(readOnly = true)
     public QuoteAnchorResponse resolveAnchor(long owner, long quoteId) {
-        PassageAnnotationEntity quote = findOwn(owner, quoteId);
+        return anchor(findOwn(owner, quoteId));
+    }
+
+    /** A sender can share an excerpt only from their own collection. */
+    @Transactional(readOnly = true)
+    public QuoteShareProjection forSharing(long sender, long quoteId) {
+        var quote = findOwn(sender, quoteId);
+
+        return new QuoteShareProjection(anchor(quote), quote.getQuotedText());
+    }
+
+    public record QuoteShareProjection(QuoteAnchorResponse anchor, String text) {}
+
+    private QuoteAnchorResponse anchor(PassageAnnotationEntity quote) {
         ChapterResponse chapter = chapterCatalog.requireChapter(quote.getChapterId());
 
         return QuoteAnchorResponse.of(chapter, quote,

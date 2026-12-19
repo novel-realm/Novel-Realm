@@ -4,11 +4,12 @@ import androidx.compose.runtime.Immutable
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.core.ui.paging.NextPage
 
 enum class GifPickerContent { LOADING, ERROR, EMPTY, NO_FAVORITES, GRID }
 
 /**
- * The GIF picker: the GIFs of the chosen [shelf] or the results of the typed [query], paged by the [nextPosition]
+ * The GIF picker: the GIFs of the chosen [shelf] or the results of the typed [query], paged by the [nextPage]
  * cursor of the server, and the member's favourites, kept by the server and cached on the device. A typed query
  * deselects the chips. [notice] says why the server refused a favourite, which was undone.
  */
@@ -17,9 +18,8 @@ data class GifPickerUiState(
     val query: String = "",
     val shelf: GifShelf = GifShelf.TRENDING,
     val results: List<GifResponse> = emptyList(),
-    val nextPosition: String = "",
+    val nextPage: NextPage = NextPage(),
     val loading: Boolean = false,
-    val loadingMore: Boolean = false,
     val error: UiText? = null,
     val favorites: List<GifResponse> = emptyList(),
     val notice: UiText? = null,
@@ -38,7 +38,7 @@ data class GifPickerUiState(
 
     val shownGifs: List<GifResponse> get() = if (showingFavorites) favorites else results
 
-    val canLoadMore: Boolean get() = !showingFavorites && nextPosition.isNotBlank()
+    val canLoadMore: Boolean get() = !showingFavorites && !loading && nextPage.canStart()
 
     val content: GifPickerContent
         get() = when {
@@ -59,7 +59,7 @@ data class GifPickerUiState(
         if (page == selectedShelf) {
             this
         } else {
-            copy(query = "", shelf = page, results = emptyList(), nextPosition = "", loading = true,
-                loadingMore = false, error = null)
+            copy(query = "", shelf = page, results = emptyList(), nextPage = NextPage(),
+                loading = true, error = null)
         }
 }

@@ -87,11 +87,11 @@ class MemberSuggestionService {
 
     private static final String CANDIDATES = """
             SELECT u.id, u.pseudo, u.avatar_url, CASE WHEN r.allowed THEN u.bio END AS bio, 'NONE' AS relation,
-                fa.user_id IS NOT NULL AS follows_you, coalesce(p.private_profile, false) AS private_profile,
+                fa.user_id IS NOT NULL AS follows_you, coalesce(p.private_profile, false) AS private_profile, false AS muted,
                 coalesce(s.novel_count, 0) AS novel_count, s.novels, coalesce(v.face_count, 0) AS face_count, v.faces,
                 coalesce(r.allowed AND a.latest > now() - interval '30 days', false) AS active
             FROM pool JOIN users u ON u.id = pool.user_id
-            CROSS JOIN LATERAL (SELECT social_can_read(:viewer, u.id) AS allowed) r
+            CROSS JOIN LATERAL (SELECT social_in_audience(:viewer, u.id) AS allowed OFFSET 0) r
             LEFT JOIN social_preference p ON p.user_id = u.id
             LEFT JOIN shared s ON s.user_id = u.id AND r.allowed
             LEFT JOIN via v ON v.user_id = u.id

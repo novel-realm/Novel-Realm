@@ -106,7 +106,7 @@ private fun safetyItems(allowed: List<MemberAction>, change: (MemberCommand) -> 
 
     for (action in allowed) {
         val item = when (action) {
-            MemberAction.MUTE -> NrMenuItemSpec(stringResource(R.string.profile_mute_label),
+            MemberAction.MUTE -> NrMenuItemSpec(stringResource(R.string.common_mute),
                 { change(MemberCommand.Mute) }, Icons.AutoMirrored.Outlined.VolumeOff)
             MemberAction.UNMUTE -> NrMenuItemSpec(stringResource(R.string.profile_unmute_label),
                 { change(MemberCommand.Unmute) }, Icons.AutoMirrored.Outlined.VolumeOff)

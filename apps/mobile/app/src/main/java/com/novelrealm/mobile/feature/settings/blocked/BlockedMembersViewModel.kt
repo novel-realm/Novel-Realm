@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.settings.blocked
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -17,17 +19,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Unblocks members in tap order and restores a row if its request fails. */
-class BlockedMembersViewModel(private val relationships: RelationshipRepository) : ViewModel() {
-    private val state = MutableStateFlow(BlockedMembersUiState())
+/** Restores members in tap order and puts a row back if its request fails. */
+class BlockedMembersViewModel(private val relationships: RelationshipRepository,
+    handle: SavedStateHandle = SavedStateHandle()) : ViewModel() {
+    private val muted = handle.get<Boolean>("muted") == true
+    private val state = MutableStateFlow(BlockedMembersUiState(muted = muted))
     val uiState: StateFlow<BlockedMembersUiState> = state.asStateFlow()
     private var changes: Job? = null
+    private var read: Job? = null
 
     fun onAction(action: BlockedMembersAction) {
         when (action) {
             BlockedMembersAction.More -> state.value.cursor?.takeUnless { state.value.loading }?.let(::load)
             BlockedMembersAction.Load -> load(null)
-            is BlockedMembersAction.Unblock -> unblock(action.member)
+            is BlockedMembersAction.Restore -> restoreMember(action.member)
             is BlockedMembersAction.NoticeHandled -> state.update { current ->
                 current.copy(notices = current.notices.filterNot { it.id == action.id })
             }
@@ -35,9 +40,16 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
     }
 
     private fun load(cursor: String?) {
-        state.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
-            when (val result = relationships.blocked(cursor)) {
+        read?.cancel()
+        state.update { it.copy(loading = true, error = null, cursor = cursor) }
+
+        val pending = changes
+        read = viewModelScope.launch {
+            pending?.join()
+
+            val result = relationships.restricted(cursor, muted)
+
+            when (result) {
                 is ApiResult.Error -> state.update { it.copy(loading = false, error = result) }
                 is ApiResult.Success -> state.update { current ->
                     val kept = if (cursor == null) emptyList() else current.members
@@ -48,20 +60,25 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
         }
     }
 
-    private fun unblock(member: MemberSummaryResponse) {
+    private fun restoreMember(member: MemberSummaryResponse) {
         val index = state.value.members.indexOfFirst { it.id == member.id }
 
         if (index < 0) return
 
+        read?.cancel()
         state.update { it.copy(members = it.members - member) }
 
         val previous = changes
         changes = viewModelScope.launch {
             previous?.join()
 
-            val result = relationships.change(member.id, MemberCommand.Unblock)
+            val command = if (muted) MemberCommand.Unmute else MemberCommand.Unblock
+            val result = relationships.change(member.id, command)
 
             if (result is ApiResult.Error) restore(member, index, result)
+
+            // Removing a row shifts the offset of every page after it.
+            if (state.value.loading || state.value.cursor != null) load(null)
         }
     }
 
@@ -77,7 +94,7 @@ class BlockedMembersViewModel(private val relationships: RelationshipRepository)
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { BlockedMembersViewModel(appContainer().relationshipRepository) }
+            initializer { BlockedMembersViewModel(appContainer().relationshipRepository, createSavedStateHandle()) }
         }
     }
 }

@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.discussion.message.CommentProjection;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 
 /**
@@ -28,7 +29,7 @@ import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
  */
 @Entity
 @Table(name = "chapter_comment")
-public class ChapterCommentEntity {
+public class ChapterCommentEntity implements CommentProjection {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

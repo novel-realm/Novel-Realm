@@ -2,7 +2,9 @@ package com.novelrealm.mobile.feature.profile.activity
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import com.novelrealm.client.model.PostMediaResponse
 import androidx.compose.ui.test.performClick
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.publication.socialPost
@@ -28,6 +30,7 @@ class ActivityTimelineItemTest {
     private val marked = socialPost(7, text = "The ending").copy(spoiler = true)
     private val current = mutableStateOf(marked)
     private var requests = 0
+    private var opened: Int? = null
 
     @Test
     fun anOpenPostWithAMarkWaitsForOneLocalTapAndOnlyOpensThatPost() {
@@ -65,10 +68,36 @@ class ActivityTimelineItemTest {
         compose.onNodeWithText("Ordinary words").assertIsDisplayed()
     }
 
+    @Test
+    fun aVeiledPhotoOnlyPostOpensTheSelectedImageAfterReveal() {
+        val media = listOf("Left", "Right").map {
+            PostMediaResponse(alt = it, colour = 0, height = 300, width = 400, url = "/photos/$it")
+        }
+
+        current.value = marked.copy(content = checkNotNull(marked.content).copy(text = null, media = media))
+        show()
+        compose.onNodeWithContentDescription("Right").assertDoesNotExist()
+        reveal()
+        compose.onNodeWithContentDescription("Right", useUnmergedTree = true).assertIsDisplayed().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun aModeratedPostTellsTheAuthorWhyOthersCannotSeeIt() {
+        current.value = marked.copy(mine = true, takenDown = true)
+        show()
+
+        val message = compose.activity.getString(R.string.feed_post_moderated_message)
+        compose.onNodeWithText(message).assertIsDisplayed()
+        current.value = marked.copy(mine = true)
+        compose.onNodeWithText(message).assertDoesNotExist()
+    }
+
     private fun show() {
         val place = TimelinePlace(RailSpan(above = false, below = false), SpoilerStatus())
 
-        screen.show { ActivityTimelineItem(current.value, place, TimelineEvents({}, {}, { requests++ })) }
+        val events = TimelineEvents({}, {}, { requests++ }, { opened = it })
+        screen.show { ActivityTimelineItem(current.value, place, events) }
     }
 
     private fun reveal() {

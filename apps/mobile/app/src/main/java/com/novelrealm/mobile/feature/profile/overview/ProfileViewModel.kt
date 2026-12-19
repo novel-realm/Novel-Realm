@@ -41,14 +41,33 @@ class ProfileViewModel(
     private var read: Job? = null
 
     init {
-        if (requestedId != null && !preview) viewModelScope.launch {
+        if (requestedId != null && !preview) observeSafety(requestedId)
+    }
+
+    private fun observeSafety(memberId: Long) {
+        viewModelScope.launch {
             relationships.reportedMembers.collect { id ->
-                if (id == requestedId) {
-                    read?.cancel()
-                    state.update { it.copy(profile = null, loading = true, error = null) }
-                }
+                if (id == memberId) state.update { it.reported() }
             }
         }
+
+        viewModelScope.launch {
+            relationships.muteChanges.collect { change ->
+                if (change.memberId == memberId) state.update { it.muted(change.muted) }
+            }
+        }
+
+        viewModelScope.launch {
+            relationships.blockedMembers.collect { id ->
+                if (id == memberId) afterBlock()
+            }
+        }
+    }
+
+    private fun afterBlock() {
+        state.update { it.copy(profile = null, reach = null, loading = true, error = null) }
+
+        if (!state.value.busy) refresh()
     }
 
     fun onAction(action: ProfileAction) {

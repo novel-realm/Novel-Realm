@@ -33,6 +33,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     var privateAccount = false
     var writes = 0
     var muted = false
+    var muteFailure: Exception? = null
     var blocked = false
     var unblockFailure: Exception? = null
     private val reported = mutableSetOf<Long>()
@@ -46,21 +47,25 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     val reads = mutableListOf<Pair<Long, Boolean>>()
     val searches = mutableListOf<Pair<String, String?>>()
     val reader get() = MemberSummaryResponse(avatarUrl = null, bio = "Une bio", followsYou = false, id = MEMBER_ID,
-        privateProfile = privateAccount, pseudo = "Noé", relation = relation)
+        muted = muted, privateProfile = privateAccount, pseudo = "Noé", relation = relation)
     var suggested = emptyList<MemberSuggestionResponse>()
     val dismissals = mutableListOf<Pair<Long, Boolean>>()
     var searchPage: suspend (String, String?) -> CursorPageResponseMemberSummaryResponse =
         { _, _ -> CursorPageResponseMemberSummaryResponse(listOf(reader), null) }
 
-    private val visitorActions = listOf(MemberAction.FOLLOW, MemberAction.MUTE, MemberAction.BLOCK)
+    var mutedPage: suspend (String?) -> CursorPageResponseMemberSummaryResponse = {
+        CursorPageResponseMemberSummaryResponse(listOf(reader).filter { muted && !blocked }, null)
+    }
+
+    private val visitorActions get() = listOf(MemberAction.FOLLOW, MemberAction.BLOCK,
+        if (muted) MemberAction.UNMUTE else MemberAction.MUTE)
 
     private val profiles = object : MemberProfileApi by unusedApi() {
         override suspend fun profile(id: Long, preview: Boolean?): MemberProfileResponse {
             reads += id to (preview == true)
             failure?.let { throw it }
 
-            val limited = muted || blocked || id in reported ||
-                (privateAccount && relation != MemberRelationStatus.FOLLOWING)
+            val limited = blocked || (privateAccount && relation != MemberRelationStatus.FOLLOWING)
 
             return MemberProfileResponse(
                 actions = visitorActions.takeUnless { blocked }.orEmpty(),
@@ -122,7 +127,10 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     }
 
     private val safety = object : MemberSafetyApi by unusedApi() {
-        override suspend fun mute(memberId: Long) { muted = true }
+        override suspend fun mute(memberId: Long) {
+            muted = true
+            muteFailure?.let { throw it }
+        }
 
         override suspend fun unmute(memberId: Long) { muted = false }
 
@@ -138,6 +146,8 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
 
         override suspend fun blocks(cursor: String?, limit: Int?) =
             CursorPageResponseMemberSummaryResponse(listOf(reader).filter { blocked }, null)
+
+        override suspend fun mutes(cursor: String?, limit: Int?) = mutedPage(cursor)
 
         override suspend fun reportMember(id: Long, socialReportRequest: SocialReportRequest) { reported.add(id) }
     }

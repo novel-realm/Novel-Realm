@@ -11,9 +11,11 @@ import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +52,8 @@ class GifPickerViewModel(
             GifPickerAction.Retry -> loadFirstPage(debounce = false)
             is GifPickerAction.ChangeQuery -> setQuery(action.query)
             is GifPickerAction.SelectShelf -> selectShelf(action.shelf)
-            GifPickerAction.LoadMore -> loadMore()
+            GifPickerAction.LoadMore -> loadMore(retry = false)
+            GifPickerAction.RetryMore -> loadMore(retry = true)
             is GifPickerAction.ToggleFavorite -> toggleFavorite(action.gif)
             GifPickerAction.NoticeShown -> browsing.update { it.copy(notice = null) }
             // The panel hands it to the composer that opened the picker.
@@ -82,7 +85,7 @@ class GifPickerViewModel(
         browsing.update { picker ->
             val shelf = if (query.isNotBlank()) GifShelf.TRENDING else picker.shelf
 
-            picker.copy(query = query, shelf = shelf, nextPosition = "", loadingMore = false)
+            picker.copy(query = query, shelf = shelf, nextPage = NextPage())
         }
 
         if (!browsing.value.showingFavorites) {
@@ -96,7 +99,7 @@ class GifPickerViewModel(
         if (current.selectedShelf == shelf) return
 
         nextPageJob?.cancel()
-        browsing.update { it.copy(query = "", shelf = shelf, nextPosition = "", loadingMore = false) }
+        browsing.update { it.copy(query = "", shelf = shelf, nextPage = NextPage()) }
 
         if (shelf == GifShelf.FAVORITES) {
             pageJob?.cancel()
@@ -106,15 +109,17 @@ class GifPickerViewModel(
         }
     }
 
-    private fun loadMore() {
+    private fun loadMore(retry: Boolean) {
         val current = browsing.value
 
-        if (current.nextPosition.isBlank() || current.loadingMore) return
+        if (current.loading || current.showingFavorites || !current.nextPage.canStart(retry)) return
 
-        browsing.update { it.copy(loadingMore = true) }
+        browsing.update { it.copy(nextPage = it.nextPage.started()) }
         nextPageJob = viewModelScope.launch {
-            val result = fetchPage(current.searchTerm, current.nextPosition)
-            browsing.update { picker -> appendPage(picker, result).copy(loadingMore = false) }
+            val result = fetchPage(current.searchTerm, current.nextPage.cursor)
+            ensureActive()
+
+            browsing.update { picker -> appendPage(picker, result) }
         }
     }
 
@@ -128,6 +133,8 @@ class GifPickerViewModel(
             browsing.update { it.copy(loading = true, error = null) }
 
             val result = fetchPage(term, position = null)
+            ensureActive()
+
             browsing.update { picker -> replacePage(picker, result).copy(loading = false) }
         }
     }
@@ -141,7 +148,7 @@ class GifPickerViewModel(
 
     private fun replacePage(picker: GifPickerUiState, result: ApiResult<GifPageResponse>): GifPickerUiState =
         when (result) {
-            is ApiResult.Success -> picker.copy(results = result.data.results, nextPosition = result.data.next)
+            is ApiResult.Success -> picker.copy(results = result.data.results, nextPage = NextPage(result.data.next))
             is ApiResult.Error -> picker.copy(error = result.toUiText())
         }
 
@@ -149,9 +156,9 @@ class GifPickerViewModel(
         when (result) {
             is ApiResult.Success -> picker.copy(
                 results = (picker.results + result.data.results).distinctBy { it.id },
-                nextPosition = result.data.next,
+                nextPage = picker.nextPage.advanced(result.data.next),
             )
-            is ApiResult.Error -> picker
+            is ApiResult.Error -> picker.copy(nextPage = picker.nextPage.failed(result.toUiText()))
         }
 
     companion object {

@@ -12,6 +12,9 @@ import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MemberSummaryResponse
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -31,7 +34,7 @@ import com.novelrealm.mobile.core.ui.person.PersonRowSpec
 import com.novelrealm.mobile.core.ui.person.PersonTrailing
 import com.novelrealm.mobile.core.ui.person.identity
 
-/** « Membres bloqués », from the privacy settings: each member with « Débloquer », as Instagram lists them. */
+/** Blocks and mutes share one list, with an independent action for each restriction. */
 @Composable
 internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier: Modifier = Modifier,
     viewModel: BlockedMembersViewModel = viewModel(factory = BlockedMembersViewModel.Factory)) {
@@ -41,26 +44,38 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
     val queue = memberErrors(state.notices) { id -> send(BlockedMembersAction.NoticeHandled(id)) }
     ReloadEffect { send(BlockedMembersAction.Load) }
 
-    if (state.cursor != null && !state.loading) LoadMoreEffect(list) { send(BlockedMembersAction.More) }
+    if (state.canLoadMore) {
+        LoadMoreEffect(list) { send(BlockedMembersAction.More) }
+    }
 
-    NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.settings_blocked_members_title), navigation.onBack)),
+    val muted = state.muted
+    val title = if (muted) R.string.settings_muted_members_title else R.string.settings_blocked_members_title
+
+    NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(title), navigation.onBack)),
         NrScreenFeedback(blockedPhase(state) { send(BlockedMembersAction.Load) }, notices = queue), modifier) {
         LazyColumn(Modifier.fillMaxSize(), list, it) {
             items(state.members, key = { member -> member.id }) { member ->
-                BlockedRow(member, { navigation.onProfile(member.id) }) {
-                    send(BlockedMembersAction.Unblock(member))
+                BlockedRow(member, muted, { navigation.onProfile(member.id) }) {
+                    send(BlockedMembersAction.Restore(member))
                 }
+            }
+
+            if (state.error != null && state.members.isNotEmpty()) item {
+                NrButton(NrButtonSpec(stringResource(R.string.common_retry), NrButtonKind.Text), {
+                    send(state.retry)
+                })
             }
         }
     }
 }
 
 @Composable
-private fun BlockedRow(member: MemberSummaryResponse, open: () -> Unit, unblock: () -> Unit) {
-    val trailing = PersonTrailing.Pill(stringResource(R.string.settings_unblock_label),
-        stringResource(R.string.settings_unblock_member_label, member.pseudo))
+private fun BlockedRow(member: MemberSummaryResponse, muted: Boolean, open: () -> Unit, restore: () -> Unit) {
+    val label = if (muted) R.string.settings_unmute_label else R.string.settings_unblock_label
+    val action = if (muted) R.string.settings_unmute_member_label else R.string.settings_unblock_member_label
+    val trailing = PersonTrailing.Pill(stringResource(label), stringResource(action, member.pseudo))
 
-    PersonRow(PersonRowSpec(member.identity(), trailing = trailing), PersonRowEvents(open, follow = unblock))
+    PersonRow(PersonRowSpec(member.identity(), trailing = trailing), PersonRowEvents(open, follow = restore))
 }
 
 @Composable
@@ -72,6 +87,8 @@ private fun blockedPhase(state: BlockedMembersUiState, retry: () -> Unit): NrPha
         state.loading -> NrPhase.Loading(NrSkeletonPattern.Row)
         error != null -> NrPhase.Error(NrMessage(stringResource(R.string.settings_blocked_load_error),
             error.toUiText().resolve(), NrMessageActionSpec(stringResource(R.string.common_retry), retry)))
+        state.muted -> NrPhase.Empty(NrMessage(stringResource(R.string.settings_muted_empty_title),
+            stringResource(R.string.settings_muted_empty_message)))
         else -> NrPhase.Empty(NrMessage(stringResource(R.string.settings_blocked_empty_title),
             stringResource(R.string.settings_blocked_empty_message)))
     }

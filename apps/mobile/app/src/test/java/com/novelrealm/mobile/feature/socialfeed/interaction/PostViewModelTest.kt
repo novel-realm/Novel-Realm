@@ -113,7 +113,7 @@ class PostViewModelTest {
 
     private val posts = SocialPublicationRepository(feed, conversation, publication, safety, unusedApi())
     private val saved = SavedStateHandle()
-    private val model by lazy { PostViewModel(posts, members.members, members.relationships, saved = saved) }
+    private val model by lazy { PostViewModel(posts, members.relationships, saved = saved) }
 
     @Test
     fun aWithdrawalKeepsThePageOpenUntilTheLastVisibleReplyIsRemoved() {
@@ -214,7 +214,7 @@ class PostViewModelTest {
     @Test
     fun theRepliesAreServedWhileTheAccountIsStillBeingRead() {
         val account = FakeProfileApi().apply { onMe = { awaitCancellation() } }
-        val waiting = PostViewModel(posts, members.members, members.relationships, userRepository(account))
+        val waiting = PostViewModel(posts, members.relationships, userRepository(account))
         offline = false
         stored = true
 
@@ -307,7 +307,7 @@ class PostViewModelTest {
         val send = PostAction.Reply(post.id, true, reply.body)
         model.onAction(send)
 
-        val restored = PostViewModel(posts, members.members, members.relationships, saved = saved)
+        val restored = PostViewModel(posts, members.relationships, saved = saved)
         restored.onAction(PostAction.Read(post.id, true))
         restored.onAction(PostAction.Replies(post.id, true, null))
         restored.onAction(send)

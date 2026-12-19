@@ -32,7 +32,7 @@
     <!-- Blocks a member. -->
     <string name="common_block">Block</string>
     <!-- Mutes a member: their activity is hidden, they are not told. -->
-    <string name="common_mute">Mute</string>
+    <string name="common_mute">Hide their content</string>
     <string name="common_accept">Accept</string>
     <string name="common_decline">Decline</string>
     <!-- Accepts a follow or message request. -->
@@ -1009,6 +1009,7 @@
     <!-- Spoken hint explaining how to link a novel to a post. -->
     <string name="feed_link_novel_hint">Tap once to link the last chapter you read. You can change the chapter or link the whole novel from the card.</string>
     <string name="feed_post_hidden_message">Post hidden</string>
+    <string name="feed_post_moderated_message">Hidden by moderation · Only you can see this post</string>
     <string name="feed_post_deleted_message">Post deleted</string>
     <string name="feed_review_deleted_message">Review deleted</string>
     <string name="feed_like_failed_message">Couldn’t save your like.</string>
@@ -1020,7 +1021,7 @@
     <string name="feed_pin_profile_label">Pin to profile</string>
     <string name="feed_hide_label">Hide</string>
     <!-- %1$s: the member’s name. -->
-    <string name="feed_mute_member_label">Mute %1$s</string>
+    <string name="feed_mute_member_label">Hide content from %1$s</string>
     <!-- %1$s: the member’s name. -->
     <string name="feed_block_member_label">Block %1$s</string>
     <!-- %1$s: the member’s name. -->
@@ -1466,6 +1467,7 @@
     <string name="messages_mailbox_search_empty">No conversations found</string>
     <string name="messages_mailbox_requests_empty">No requests</string>
     <string name="messages_mailbox_unread_empty">No unread conversations</string>
+    <string name="messages_mailbox_older_label">Check older conversations</string>
     <string name="messages_mailbox_archived_empty">No archived conversations</string>
     <string name="messages_mailbox_empty">No messages yet. Write to a reader to talk about a chapter or share a quote.</string>
     <string name="messages_mailbox_accept_label">Accept</string>
@@ -1477,7 +1479,7 @@
     <string name="messages_mailbox_delete_label">Delete conversation</string>
     <string name="messages_mailbox_archive_label">Archive</string>
     <string name="messages_mailbox_unarchive_label">Unarchive</string>
-    <string name="messages_mailbox_mute_label">Mute</string>
+    <string name="messages_mailbox_mute_label">Turn off notifications</string>
     <string name="messages_mailbox_unmute_label">Turn notifications on</string>
     <string name="messages_mailbox_pin_label">Pin</string>
     <string name="messages_mailbox_unpin_label">Unpin</string>
@@ -1533,7 +1535,6 @@
     <string name="messages_compose_reply_to_you">Reply to your message</string>
     <string name="messages_outbox_request_one_message">A request can only contain one message. Send the card or text.</string>
     <string name="messages_outbox_character_limit">2,000 characters maximum</string>
-    <string name="messages_conversation_mute_label">Mute</string>
     <string name="messages_conversation_settings_label">Messaging settings</string>
     <string name="messages_conversation_report_label">Report conversation</string>
     <!-- %1$s is the member’s handle. -->
@@ -1871,11 +1872,6 @@
     <!-- %1$s: localized join date. -->
     <string name="profile_member_since_message">Member since %1$s</string>
     <string name="profile_message_label">Message</string>
-    <string name="profile_mute_label">Mute</string>
-    <!-- %1$s: member display name. -->
-    <string name="profile_muted_notice_title">Profile muted</string>
-    <!-- %1$s: member display name. -->
-    <string name="profile_muted_notice_message">Unmute to see @%1$s’s quotes and activity again.</string>
     <string name="profile_none_label">None</string>
     <string name="profile_only_you_notice">Visible only to you</string>
     <string name="profile_options_label">Profile options</string>
@@ -1901,10 +1897,6 @@
     <string name="profile_quotes_published_label">Published</string>
     <string name="profile_remove_avatar_label">Remove profile photo</string>
     <string name="profile_remove_banner_label">Remove banner</string>
-    <!-- %1$s: member display name. -->
-    <string name="profile_reported_notice_title">Profile reported</string>
-    <!-- %1$s: member display name. -->
-    <string name="profile_reported_notice_message">You can no longer see @%1$s’s quotes and activity.</string>
     <string name="profile_settings_label">Settings</string>
     <string name="profile_shared_shelves_label">Shared categories</string>
     <string name="profile_show_tab_label">Show on my profile</string>
@@ -1912,7 +1904,7 @@
     <string name="profile_unblock_label">Unblock</string>
     <!-- %1$s: member display name. -->
     <string name="profile_unblock_member_label">Unblock @%1$s</string>
-    <string name="profile_unmute_label">Unmute</string>
+    <string name="profile_unmute_label">Show their content again</string>
     <!-- %1$d: likes. -->
     <plurals name="profile_like_count"><item quantity="one">%1$d like</item><item quantity="other">%1$d likes</item></plurals>
     <!-- %1$d: replies. -->
@@ -1980,6 +1972,9 @@
     <string name="profile_report_title">Report @%1$s</string>
     <string name="profile_report_reason_label">Reason</string>
     <string name="profile_report_submit_label">Send report</string>
+    <string name="profile_report_success_title">Report sent</string>
+    <string name="profile_report_success_message">Our team will review your report. You can also hide this member’s content or block them to stop messages.</string>
+    <string name="profile_report_done_label">Done</string>
     <string name="profile_showcase_title">Favorite novels</string>
     <string name="profile_showcase_search_hint">Search novels</string>
     <string name="profile_showcase_empty_choose">No novels to choose from</string>
@@ -2432,6 +2427,10 @@
     <string name="review_editor_publish_label">Post my review</string>
     <!-- Action that deletes the member’s review. -->
     <string name="review_editor_delete_label">Delete my review</string>
+    <!-- An edit is based on a review that another review has replaced. -->
+    <string name="review_editor_conflict">Your review has changed. Copy any text you want to keep before reloading.</string>
+    <!-- Reloading explicitly discards the old draft once the new review is available. -->
+    <string name="review_editor_reload_label">Discard draft and reload</string>
     <!-- Title of the reviews section. -->
     <string name="review_overview_title">Reviews</string>
     <!-- Action that opens a new review form. -->
@@ -2626,6 +2625,11 @@
     <string name="webview_unavailable_title">WebView is required</string>
     <string name="webview_unavailable_message">Install or turn on Android System WebView to open this page.</string>
     <string name="settings_blocked_members_title">Blocked members</string>
+    <string name="settings_muted_members_title">Muted members</string>
+    <string name="settings_unmute_label">Show again</string>
+    <string name="settings_unmute_member_label">Show content from @%1$s again</string>
+    <string name="settings_muted_empty_title">No muted members</string>
+    <string name="settings_muted_empty_message">Hiding a member’s content silences their social notifications. Direct messages keep their own notification settings.</string>
     <string name="settings_unblock_label">Unblock</string>
     <!-- Button for the member being unblocked. %1$s: the member’s username. -->
     <string name="settings_unblock_member_label">Unblock @%1$s</string>
@@ -2716,9 +2720,10 @@
     <string name="settings_library_update_tab_badge_label">Show the count of new chapters on the Recents tab</string>
     <string name="settings_profile_title">Profile</string>
     <string name="settings_private_profile_label">Private profile</string>
-    <string name="settings_private_profile_summary">Only approved followers can see your quotes and activity</string>
+    <string name="settings_private_profile_summary">Only approved followers see your posts, quotes and profile activity. Reviews and comments are public. New replies are visible to readers of the post.</string>
     <string name="settings_view_as_member_label">View my profile as a member</string>
     <string name="settings_profile_visibility_label">Profile visibility</string>
+    <string name="settings_profile_comments_label">Comments tab on my profile</string>
     <string name="settings_profile_visibility_summary">Comments, statistics, shared library</string>
     <string name="settings_members_title">Members</string>
     <string name="settings_shared_shelves_title">Shared categories</string>
@@ -3020,6 +3025,7 @@
     <string name="error_api_invalid_comment_cursor">The comment cursor is invalid.</string>
     <string name="error_api_unknown_time_zone">Unknown time zone.</string>
     <string name="error_api_report_reason_required">Enter a reason for your report.</string>
+    <string name="error_api_member_already_reported">You already reported this member. Your new reason was not sent.</string>
     <string name="error_api_cannot_report_own_post">Delete your own post instead.</string>
     <string name="error_api_chapter_not_in_post_novel">Choose a chapter from the novel in this post.</string>
     <!-- %1$d (max) is the upper bound. -->

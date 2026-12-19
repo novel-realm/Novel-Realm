@@ -2,21 +2,16 @@ package com.novelrealm.module.passage.comment;
 
 import java.util.List;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
-import com.novelrealm.module.discussion.message.EmojiValidator;
+import com.novelrealm.module.discussion.feedback.CommentFeedbackService;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
-import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
-import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
-import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
@@ -35,40 +30,26 @@ class PassageCommentFeedbackService {
 
     private final PassageAnnotationRepository annotationRepository;
     private final UserDirectoryService userDirectory;
-    private final CommentReactionService reactions;
+    private final CommentFeedbackService feedback;
     private final CommentReactorService reactors;
-    private final CommentVoteService votes;
-    private final ApplicationEventPublisher events;
 
     PassageCommentFeedbackService(
             PassageAnnotationRepository annotationRepository,
             UserDirectoryService userDirectory,
-            CommentReactionService reactions,
-            CommentReactorService reactors,
-            CommentVoteService votes,
-            ApplicationEventPublisher events) {
+            CommentFeedbackService feedback,
+            CommentReactorService reactors) {
         this.annotationRepository = annotationRepository;
         this.userDirectory = userDirectory;
-        this.reactions = reactions;
+        this.feedback = feedback;
         this.reactors = reactors;
-        this.votes = votes;
-        this.events = events;
     }
 
     @Transactional
     CommentReactionsResponse react(String email, Long annotationId, String emoji) {
         Long readerId = userDirectory.requireIdByEmail(email);
         PassageAnnotationEntity comment = requireReachableComment(annotationId, readerId);
-        CommentReactionsResponse after = reactions.toggle(SourceKind.PASSAGE_COMMENT, annotationId, readerId, emoji);
 
-        if (EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent()) {
-            announceReaction(readerId, comment);
-        }
-
-        events.publishEvent(new DiscussionChangedEvent(
-                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, comment.getBlockIndex()));
-
-        return after;
+        return feedback.react(readerId, MessagePostedEvent.passage(comment, comment.getBlockIndex()), emoji);
     }
 
     @Transactional(readOnly = true)
@@ -82,16 +63,8 @@ class PassageCommentFeedbackService {
     CommentVotesResponse vote(String email, Long annotationId, int value) {
         Long readerId = userDirectory.requireIdByEmail(email);
         PassageAnnotationEntity comment = requireReachableComment(annotationId, readerId);
-        CommentVotesResponse after = votes.vote(SourceKind.PASSAGE_COMMENT, annotationId, readerId, value);
 
-        if (after.myVote() == CommentVotesResponse.VOTE_FOR) {
-            announceReaction(readerId, comment);
-        }
-
-        events.publishEvent(new DiscussionChangedEvent(
-                comment.getChapterId(), SourceKind.PASSAGE_COMMENT, comment.getBlockIndex()));
-
-        return after;
+        return feedback.vote(readerId, MessagePostedEvent.passage(comment, comment.getBlockIndex()), value);
     }
 
     private PassageAnnotationEntity requireReachableComment(Long annotationId, Long readerId) {
@@ -113,17 +86,5 @@ class PassageCommentFeedbackService {
         return annotationRepository.findByIdAndKind(annotationId, PassageAnnotationKind.COMMENT)
                 .filter(candidate -> !candidate.isDeleted())
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
-    }
-
-    /** The notification opens the block where the comment was posted. */
-    private void announceReaction(Long readerId, PassageAnnotationEntity comment) {
-        if (readerId.equals(comment.getUserId())) {
-            return;
-        }
-
-        MessagePostedEvent reactedTo = new MessagePostedEvent(
-                SourceKind.PASSAGE_COMMENT, comment.getId(), comment.getUserId(), comment.getChapterId(),
-                comment.getBlockIndex(), comment.getBody());
-        events.publishEvent(new ReactionPostedEvent(readerId, reactedTo));
     }
 }

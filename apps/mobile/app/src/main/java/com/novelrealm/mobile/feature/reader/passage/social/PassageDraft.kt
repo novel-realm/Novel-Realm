@@ -10,7 +10,10 @@ import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
+import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraft
+import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraftRecovery
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import kotlinx.coroutines.flow.StateFlow
 
@@ -55,11 +58,40 @@ internal fun PassageSocialUiState.afterPost(block: Int, created: PassageCommentR
 
 internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
     private val mentions: MentionAutocomplete,
-    private val update: ((PassageSocialUiState) -> PassageSocialUiState) -> Unit) {
+    private val update: ((PassageSocialUiState) -> PassageSocialUiState) -> Unit,
+    private val recovery: CommentDraftRecovery<CreatePassageCommentRequest>) {
     private val drafts = mutableMapOf<Int, PassageDraft>()
 
+    private fun keep(anchors: ChapterAnchors?) {
+        val draft = state.value
+        val block = draft.threadBlock ?: return
+
+        val slot = passageSlot(block, anchors.anchorOf(block)?.textHash)
+        recovery.keep(slot, draft.toCommentDraft(mentions.pickedMentions))
+    }
+
+    private fun resume(anchors: ChapterAnchors?) {
+        recovery.stopReading()
+
+        val current = state.value
+        val block = current.threadBlock ?: return
+
+        val hasDraft = current.draft.isNotEmpty() || current.attachedGif != null
+
+        if (current.isSending || current.moved != null || hasDraft) return
+
+        recovery.resume(passageSlot(block, anchors.anchorOf(block)?.textHash)) { saved ->
+            mentions.restore(saved.mentions)
+            update { opened ->
+                val target = saved.reply?.let { opened.thread.currentReplyTarget(it) }
+                opened.copy(draft = saved.text, caret = saved.text.length, spoiler = saved.spoiler,
+                    replyTo = target, attachedGif = saved.gif)
+            }
+        }
+    }
+
     /** A passage gone from the text takes no comment: its thread shows no composer, and opens none. */
-    fun edit(action: PassageSocialAction.Draft) {
+    fun edit(action: PassageSocialAction.Draft, anchors: ChapterAnchors?) {
         if (state.value.isSending || state.value.moved != null) return
 
         when (action) {
@@ -76,12 +108,14 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
 
         update { it.afterDraft(action) }
 
+        if (action.changesContent) keep(anchors)
+
         if (action is PassageSocialAction.ChangeDraft || action == PassageSocialAction.InsertMentionTrigger) {
             mentions.suggest(state.value.draft, state.value.caret)
         }
     }
 
-    fun open(blockIndex: Int, sending: Boolean, moved: MovedPassage?) {
+    fun open(blockIndex: Int, sending: Boolean, moved: MovedPassage?, anchors: ChapterAnchors?) {
         val previous = state.value
         val saved = drafts.remove(blockIndex)
 
@@ -99,9 +133,32 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
             val opened = it.withThreadOpened(blockIndex, moved).copy(isSending = sending)
             saved?.restore(opened) ?: opened
         }
+
+        resume(anchors)
     }
 
-    fun finishSend(result: ApiResult<PassageCommentResponse>, block: Int, parent: Long?) {
+    fun close() {
+        recovery.stopReading()
+        mentions.cancelSearch()
+        update { it.withThreadClosed() }
+    }
+
+    fun beginSend(block: Int, anchors: ChapterAnchors?): CreatePassageCommentRequest {
+        recovery.stopReading()
+
+        val current = state.value
+        val users = mentions.mentionedUserIds(current.draft.trim())
+        mentions.cancelSearch()
+        update {
+            it.copy(isSending = true, editing = false, error = null, highlightedCommentId = null,
+                mentions = MentionSuggestionsUiState.Closed)
+        }
+
+        return current.commentRequest(block, users, anchors)
+    }
+
+    fun finishSend(result: ApiResult<PassageCommentResponse>, request: CreatePassageCommentRequest) {
+        val block = request.blockIndex
         val current = state.value.draftBlock == block
 
         when (result) {
@@ -109,7 +166,7 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
                 drafts.remove(block)
 
                 if (current) mentions.forget()
-                update { it.afterPost(block, result.data, parent) }
+                update { it.afterPost(block, result.data, request.parentId) }
             }
             is ApiResult.Error -> {
                 val message = result.toUiText()
@@ -161,3 +218,16 @@ internal fun PassageSocialUiState.mentionPlace(chapterId: Long, anchors: Chapter
 /** The anchor of the paragraph at [block] as hashed now; null without the hashes of the chapter, or past its end. */
 internal fun ChapterAnchors?.anchorOf(block: Int): AnchorTrio? =
     this?.takeIf { block in it.hashes.indices }?.anchorAt(block)
+
+internal fun passageSlot(block: Int, hash: String?) = "passage-$block-${hash.orEmpty()}"
+
+internal fun PassageSocialUiState.toCommentDraft(mentions: Map<Long, String>) = CommentDraft(
+    draft, mentions, attachedGif, spoiler, replyTo?.tombstone()?.copy(replies = emptyList()),
+)
+
+private val PassageSocialAction.Draft.changesContent: Boolean
+    get() = when (this) {
+        is PassageSocialAction.SetEditing, PassageSocialAction.DismissMentions,
+        PassageSocialAction.OpenGifPicker, PassageSocialAction.CloseGifPicker -> false
+        else -> true
+    }

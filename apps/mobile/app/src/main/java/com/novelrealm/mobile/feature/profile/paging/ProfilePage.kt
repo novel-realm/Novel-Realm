@@ -39,6 +39,19 @@ internal class ProfilePager<T>(
     private var request: Job? = null
     private var revision = 0L
     private var depth = 0
+    private val hidden = mutableSetOf<Long>()
+
+    fun isHidden(id: Long) = id in hidden
+
+    fun visibility(id: Long, hide: Boolean) {
+        if (hide) {
+            hidden.add(id)
+            change { items -> items.filterNot { key(it) == id } }
+        } else {
+            hidden.remove(id)
+            refresh()
+        }
+    }
 
     fun load(first: Boolean) {
         val cursor = if (first) null else current.value.cursor ?: return
@@ -107,8 +120,11 @@ internal class ProfilePager<T>(
     }
 
     private fun ProfilePage<T>.withPage(result: ApiResult<ProfileSlice<T>>, first: Boolean) = when (result) {
-        is ApiResult.Success -> copy(items = ((if (first) emptyList() else items) + result.data.items).distinctBy(key),
-            cursor = result.data.cursor, loading = false, error = null, refreshing = false)
+        is ApiResult.Success -> {
+            val incoming = result.data.items.filterNot { key(it) in hidden }
+            copy(items = ((if (first) emptyList() else items) + incoming).distinctBy(key),
+                cursor = result.data.cursor, loading = false, error = null, refreshing = false)
+        }
         is ApiResult.Error -> when {
             result.code in accessDenied -> ProfilePage(loading = false, error = result)
             refreshing -> copy(loading = false, refreshing = false)

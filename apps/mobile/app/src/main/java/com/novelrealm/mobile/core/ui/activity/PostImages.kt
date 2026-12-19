@@ -33,7 +33,7 @@ import com.novelrealm.mobile.core.network.resolveImageUrl
  * out. A tap opens the viewer at the one tapped; a long press reaches the post's menu, which the row owns.
  */
 @Composable
-fun PostImages(media: List<PostMediaResponse>, events: ArticleEvents, modifier: Modifier = Modifier) {
+fun PostImages(media: List<PostMediaResponse>, events: PostMediaActions, modifier: Modifier = Modifier) {
     MediaGrid(imagesRatio(media.map { it.width to it.height }), media.size, modifier) { index, place ->
         val item = media[index]
 
@@ -47,7 +47,7 @@ fun PostImages(media: List<PostMediaResponse>, events: ArticleEvents, modifier: 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 @ReadOnlyComposable
-internal fun Modifier.mediaTap(label: String, events: ArticleEvents, open: () -> Unit): Modifier =
+internal fun Modifier.mediaTap(label: String, events: PostMediaActions, open: () -> Unit): Modifier =
     combinedClickable(onClickLabel = label,
         onLongClickLabel = events.menu?.let { stringResource(R.string.ui_post_actions_description) },
         onLongClick = events.menu, onClick = open)

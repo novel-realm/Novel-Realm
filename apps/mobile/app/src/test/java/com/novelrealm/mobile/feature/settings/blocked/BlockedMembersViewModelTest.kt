@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.settings.blocked
 
+import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.CursorPageResponseMemberSummaryResponse
+import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.data.account.MEMBER_ID
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
@@ -28,7 +31,7 @@ class BlockedMembersViewModelTest {
         val list = shownList()
         assertEquals(listOf(MEMBER_ID), list.ids())
 
-        list.onAction(BlockedMembersAction.Unblock(list.uiState.value.members.single()))
+        list.onAction(BlockedMembersAction.Restore(list.uiState.value.members.single()))
         assertEquals(emptyList<Long>(), list.ids())
         assertFalse(api.blocked)
 
@@ -42,13 +45,51 @@ class BlockedMembersViewModelTest {
     }
 
     @Test
+    fun restoringMutedContentLeavesTheFollowIntact() = runTest {
+        api.muted = true
+        api.relation = MemberRelationStatus.FOLLOWING
+
+        val list = BlockedMembersViewModel(api.relationships, SavedStateHandle(mapOf("muted" to true)))
+        list.onAction(BlockedMembersAction.Load)
+        assertEquals(listOf(MEMBER_ID), list.ids())
+
+        list.onAction(BlockedMembersAction.Restore(list.uiState.value.members.single()))
+        list.onAction(BlockedMembersAction.Load)
+
+        assertTrue(list.ids().isEmpty())
+        assertFalse(api.muted)
+        assertEquals(MemberRelationStatus.FOLLOWING, api.relation)
+    }
+
+    @Test
+    fun unmutingOnAPagedListDoesNotSkipTheNextMember() = runTest {
+        api.muted = true
+
+        val next = api.reader.copy(id = 9)
+        api.mutedPage = { cursor ->
+            when {
+                cursor != null -> CursorPageResponseMemberSummaryResponse(emptyList(), null)
+                api.muted -> CursorPageResponseMemberSummaryResponse(listOf(api.reader), "more")
+                else -> CursorPageResponseMemberSummaryResponse(listOf(next), null)
+            }
+        }
+
+        val list = BlockedMembersViewModel(api.relationships, SavedStateHandle(mapOf("muted" to true)))
+        list.onAction(BlockedMembersAction.Load)
+        list.onAction(BlockedMembersAction.Restore(list.uiState.value.members.single()))
+
+        assertEquals(listOf(next.id), list.ids())
+        assertNull(list.uiState.value.cursor)
+    }
+
+    @Test
     fun aRefusedUnblockPutsTheRowBackAndReportsTheFailureOnce() = runTest {
         api.blocked = true
         api.unblockFailure = IOException("offline")
 
         val list = shownList()
 
-        list.onAction(BlockedMembersAction.Unblock(list.uiState.value.members.single()))
+        list.onAction(BlockedMembersAction.Restore(list.uiState.value.members.single()))
 
         assertEquals(listOf(MEMBER_ID), list.ids())
         assertTrue(api.blocked)

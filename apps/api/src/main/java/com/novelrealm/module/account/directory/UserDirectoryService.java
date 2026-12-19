@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -96,6 +97,16 @@ public class UserDirectoryService {
 
     @Transactional
     public Map<Long, UserCardProjection> mentionCards(Collection<Long> ids, @Nullable Long viewer, boolean writing) {
+        return resolveMentions(ids, writing, () -> userRepository.visibleMentions(ids, viewer, writing));
+    }
+
+    /** In a direct message a mention links to a member's profile even if their social posts are muted. */
+    @Transactional
+    public Map<Long, UserCardProjection> directMentionCards(Collection<Long> ids, long viewer, boolean writing) {
+        return resolveMentions(ids, writing, () -> userRepository.visibleDirectMentions(ids, viewer));
+    }
+
+    private Map<Long, UserCardProjection> resolveMentions(Collection<Long> ids, boolean writing, Supplier<List<UserEntity>> visible) {
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -104,7 +115,7 @@ public class UserDirectoryService {
             userRepository.lockMentionTargets(ids);
         }
 
-        return userRepository.visibleMentions(ids, viewer, writing).stream()
+        return visible.get().stream()
                 .map(UserDirectoryService::toCard)
                 .collect(Collectors.toUnmodifiableMap(UserCardProjection::id, Function.identity()));
     }

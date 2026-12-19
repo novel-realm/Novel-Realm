@@ -2,6 +2,7 @@
 package com.novelrealm.mobile.feature.settings.privacy
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
@@ -33,7 +34,7 @@ internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = M
 
     val links = PrivacyLinks({
         viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = it)))
-    }, navigation.onPreview, navigation.onCustomize, navigation.onBlocked)
+    }, navigation.onPreview, navigation.onCustomize, navigation.onBlocked, navigation.onMuted)
 
     val items = privacyPreferences(state, links, privacySettingsLabels()) + messages(state.preferences?.privateProfile)
 
@@ -48,26 +49,23 @@ internal fun privacySearchScreen(viewModel: PrivacyViewModel = viewModel(factory
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ReloadEffect { viewModel.onAction(PrivacyAction.Load()) }
 
-    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}), privacySettingsLabels())
+    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}, {}), privacySettingsLabels())
 }
 
-/**
- * What the rows do: make the profile private, see it as a member does, edit what its tabs show, and list the blocked
- * members.
- */
+/** Settings for profile visibility, blocks and muted content. */
 internal data class PrivacyLinks(val onPrivate: (Boolean) -> Unit, val onPreview: (Long) -> Unit,
-    val onCustomize: () -> Unit, val onBlocked: () -> Unit)
+    val onCustomize: () -> Unit, val onBlocked: () -> Unit, val onMuted: () -> Unit)
 
 internal data class PrivacySettingsLabels(val profile: String, val privateProfile: String, val privateSummary: String,
     val viewAsMember: String, val visibility: String, val visibilitySummary: String, val members: String,
-    val blockedMembers: String)
+    val blockedMembers: String, val mutedMembers: String)
 
 @Composable
 private fun privacySettingsLabels() = PrivacySettingsLabels(stringResource(R.string.settings_profile_title),
     stringResource(R.string.settings_private_profile_label), stringResource(R.string.settings_private_profile_summary),
     stringResource(R.string.settings_view_as_member_label), stringResource(R.string.settings_profile_visibility_label),
     stringResource(R.string.settings_profile_visibility_summary), stringResource(R.string.settings_members_title),
-    stringResource(R.string.settings_blocked_members_title))
+    stringResource(R.string.settings_blocked_members_title), stringResource(R.string.settings_muted_members_title))
 
 internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks,
     labels: PrivacySettingsLabels): List<Preference> {
@@ -86,5 +84,7 @@ internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks,
     )), Preference.Group(labels.members, listOf(
         Preference.Text(labels.blockedMembers,
             PreferenceOptions(icon = Icons.Outlined.Block), onClick = links.onBlocked),
+        Preference.Text(labels.mutedMembers,
+            PreferenceOptions(icon = Icons.AutoMirrored.Outlined.VolumeOff), onClick = links.onMuted),
     )))
 }

@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.feature.profile.quotes.panel
 
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.passage.quote
+import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.quotecard.CardLook
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
@@ -53,6 +56,18 @@ class ProfileQuotesUiStateTest {
 
         assertNotEquals(saved.key, publication.key)
         assertNotEquals(cardKey(publication, pinned = true), cardKey(publication, pinned = false))
+    }
+
+    @Test
+    fun moderationIsShownOnlyOnTheOwnersHiddenPublication() {
+        val hidden = socialPost(5, kind = SocialPostKind.QUOTE).copy(mine = true, takenDown = true)
+        val saved = quote(1, 2, 3).copy(publishedPostId = hidden.id)
+
+        assertEquals(true, QuoteTile.of(hidden).takenDown)
+        assertEquals(false, QuoteTile.of(hidden.copy(mine = false)).takenDown)
+        assertEquals(false, QuoteTile.of(hidden.copy(takenDown = false)).takenDown)
+        assertEquals(false, QuoteTile.of(hidden.copy(deleted = true)).takenDown)
+        assertEquals(false, QuoteTile.of(saved).takenDown)
     }
 
     @Test

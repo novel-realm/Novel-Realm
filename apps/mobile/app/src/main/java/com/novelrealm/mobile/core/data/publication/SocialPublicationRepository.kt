@@ -6,6 +6,7 @@ import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CreateSocialPostRequest
+import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyRequest
 import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.ReportReason
@@ -27,7 +28,7 @@ class SocialPublicationRepository(
 ) {
     private val mutableChanges = MutableSharedFlow<PostChange>(extraBufferCapacity = CHANGES_BUFFER)
 
-    /** The hearts, replies and deletions of posts, as the server confirmed them. */
+    /** Post changes across all tabs and the detail page, as the server confirmed them. */
     val changes: SharedFlow<PostChange> = mutableChanges.asSharedFlow()
 
     fun announce(change: PostChange) {
@@ -54,18 +55,23 @@ class SocialPublicationRepository(
         postConversation.reply(id, SocialReplyRequest(body.trim()), reveal = reveal, idempotencyKey = key)
     }
 
-    /** Reports the post [id], or its reply [replyId] when one is given. */
-    suspend fun reportPost(id: Long, reason: ReportReason, replyId: Long? = null) = safeApiCall {
-        val request = SocialReportRequest(reasonCode = reason)
+    suspend fun reportPost(post: SocialPostResponse, reason: ReportReason) = safeApiCall {
+        memberSafety.reportPost(post.id, SocialReportRequest(reasonCode = reason))
+    }.also { result ->
+        if (result is ApiResult.Success) mutableChanges.emit(PostChange.Visibility(post, true))
+    }
 
-        if (replyId == null) memberSafety.reportPost(id, request) else memberSafety.reportReply(id, replyId, request)
+    suspend fun reportReply(id: Long, reason: ReportReason, replyId: Long) = safeApiCall {
+        memberSafety.reportReply(id, replyId, SocialReportRequest(reasonCode = reason))
     }
 
     suspend fun removeReply(id: Long, replyId: Long) = safeApiCall { postConversation.removeReply(id, replyId) }
 
     /** « Masquer »: the post leaves the member's Fil, or comes back when [hidden] is false. */
-    suspend fun hidePost(id: Long, hidden: Boolean) = safeApiCall {
-        if (hidden) moderation.hide(id) else moderation.unhide(id)
+    suspend fun hidePost(post: SocialPostResponse, hidden: Boolean) = safeApiCall {
+        if (hidden) moderation.hide(post.id) else moderation.unhide(post.id)
+    }.also { result ->
+        if (result is ApiResult.Success) mutableChanges.emit(PostChange.Visibility(post, hidden))
     }
 
     suspend fun publishPost(key: String, request: CreateSocialPostRequest) = safeApiCall {

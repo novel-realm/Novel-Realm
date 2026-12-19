@@ -39,6 +39,7 @@ class ProfileContentRepository(
     suspend fun revealPost(postId: Long) = safeApiCall { feed.reveal(postId) }
 
     val removals: Flow<PostChange.Removal> = publications.changes.filterIsInstance<PostChange.Removal>()
+    val visibility: Flow<PostChange.Visibility> = publications.changes.filterIsInstance<PostChange.Visibility>()
 
     suspend fun withdraw(postId: Long) = publications.withdrawPost(postId)
 

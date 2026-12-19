@@ -14,6 +14,7 @@ import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentSummaryService;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
@@ -25,8 +26,8 @@ class ChapterCommentResponseServiceTest {
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
 
     private final ChapterCommentResponseService service = new ChapterCommentResponseService(
-            mock(UserDirectoryService.class), mock(MentionService.class), mock(CommentReactionService.class),
-            mock(CommentVoteService.class));
+            new CommentSummaryService(mock(UserDirectoryService.class), mock(MentionService.class),
+                    mock(CommentReactionService.class), mock(CommentVoteService.class)));
 
     @Test
     void showsTheMessageOfAnAuthorDeletedMeanwhileWithoutPseudo() {

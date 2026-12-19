@@ -26,7 +26,7 @@
     <string name="common_copy">Copier</string>
     <string name="common_send">Envoyer</string>
     <string name="common_block">Bloquer</string>
-    <string name="common_mute">Mettre en sourdine</string>
+    <string name="common_mute">Masquer ses contenus</string>
     <string name="common_accept">Accepter</string>
     <string name="common_decline">Refuser</string>
     <string name="common_accept_request">Accepter la demande</string>
@@ -854,6 +854,7 @@
     <string name="feed_novel_chapter_author_line">Ch. %1$d · %2$s</string>
     <string name="feed_link_novel_hint">Un toucher lie le dernier chapitre lu. Vous pourrez changer de chapitre, ou lier le roman entier, depuis la carte.</string>
     <string name="feed_post_hidden_message">Publication masquée</string>
+    <string name="feed_post_moderated_message">Masquée par la modération · Vous seul voyez cette publication</string>
     <string name="feed_post_deleted_message">Publication supprimée</string>
     <string name="feed_review_deleted_message">Avis supprimé</string>
     <string name="feed_like_failed_message">Impossible d’enregistrer votre j’aime.</string>
@@ -863,7 +864,7 @@
     <string name="feed_post_actions_description">Actions de la publication</string>
     <string name="feed_pin_profile_label">Épingler au profil</string>
     <string name="feed_hide_label">Masquer</string>
-    <string name="feed_mute_member_label">Mettre en sourdine %1$s</string>
+    <string name="feed_mute_member_label">Masquer les contenus de %1$s</string>
     <string name="feed_block_member_label">Bloquer %1$s</string>
     <string name="feed_block_confirm">Bloquer %1$s ?</string>
     <string name="feed_block_consequence">Vos abonnements réciproques seront supprimés.</string>
@@ -1196,6 +1197,7 @@
     <string name="messages_mailbox_search_empty">Aucune conversation trouvée</string>
     <string name="messages_mailbox_requests_empty">Aucune demande</string>
     <string name="messages_mailbox_unread_empty">Aucune conversation non lue</string>
+    <string name="messages_mailbox_older_label">Chercher dans les conversations plus anciennes</string>
     <string name="messages_mailbox_archived_empty">Aucune conversation archivée</string>
     <string name="messages_mailbox_empty">Aucun message. Écrivez à un lecteur pour parler d’un chapitre ou partager une citation.</string>
     <string name="messages_mailbox_accept_label">Accepter</string>
@@ -1207,7 +1209,7 @@
     <string name="messages_mailbox_delete_label">Supprimer la conversation</string>
     <string name="messages_mailbox_archive_label">Archiver</string>
     <string name="messages_mailbox_unarchive_label">Désarchiver</string>
-    <string name="messages_mailbox_mute_label">Mettre en sourdine</string>
+    <string name="messages_mailbox_mute_label">Couper les notifications</string>
     <string name="messages_mailbox_unmute_label">Réactiver les notifications</string>
     <string name="messages_mailbox_pin_label">Épingler</string>
     <string name="messages_mailbox_unpin_label">Désépingler</string>
@@ -1251,7 +1253,6 @@
     <string name="messages_compose_reply_to_you">Réponse à votre message</string>
     <string name="messages_outbox_request_one_message">Une demande tient en un message : envoyez la carte ou le texte.</string>
     <string name="messages_outbox_character_limit">2 000 caractères maximum</string>
-    <string name="messages_conversation_mute_label">Mettre en sourdine</string>
     <string name="messages_conversation_settings_label">Paramètres des messages</string>
     <string name="messages_conversation_report_label">Signaler la conversation</string>
     <string name="messages_conversation_block_member_label">Bloquer %1$s</string>
@@ -1528,9 +1529,6 @@
     <string name="profile_image_too_large_error">%1$s ne doit pas dépasser %2$d Mo.</string>
     <string name="profile_member_since_message">Membre depuis %1$s</string>
     <string name="profile_message_label">Message</string>
-    <string name="profile_mute_label">Mettre en sourdine</string>
-    <string name="profile_muted_notice_title">Profil en sourdine</string>
-    <string name="profile_muted_notice_message">Désactivez la sourdine pour revoir les citations et l’activité de @%1$s.</string>
     <string name="profile_none_label">Aucune</string>
     <string name="profile_only_you_notice">Visible par vous seul</string>
     <string name="profile_options_label">Options du profil</string>
@@ -1553,15 +1551,13 @@
     <string name="profile_quotes_published_label">Publiées</string>
     <string name="profile_remove_avatar_label">Retirer la photo de profil</string>
     <string name="profile_remove_banner_label">Retirer la bannière</string>
-    <string name="profile_reported_notice_title">Profil signalé</string>
-    <string name="profile_reported_notice_message">Vous ne voyez plus les citations et l’activité de @%1$s.</string>
     <string name="profile_settings_label">Paramètres</string>
     <string name="profile_shared_shelves_label">Catégories partagées</string>
     <string name="profile_show_tab_label">Afficher sur mon profil</string>
     <string name="profile_statistics_label">Statistiques</string>
     <string name="profile_unblock_label">Débloquer</string>
     <string name="profile_unblock_member_label">Débloquer @%1$s</string>
-    <string name="profile_unmute_label">Désactiver la sourdine</string>
+    <string name="profile_unmute_label">Réafficher ses contenus</string>
     <plurals name="profile_like_count"><item quantity="one">%1$d j’aime</item><item quantity="many">%1$d j’aime</item><item quantity="other">%1$d j’aime</item></plurals>
     <plurals name="profile_reply_count"><item quantity="one">%1$d réponse</item><item quantity="many">%1$d réponses</item><item quantity="other">%1$d réponses</item></plurals>
     <plurals name="profile_shared_shelf_count"><item quantity="one">%1$d catégorie</item><item quantity="many">%1$d catégories</item><item quantity="other">%1$d catégories</item></plurals>
@@ -1612,6 +1608,9 @@
     <string name="profile_report_title">Signaler @%1$s</string>
     <string name="profile_report_reason_label">Motif</string>
     <string name="profile_report_submit_label">Envoyer le signalement</string>
+    <string name="profile_report_success_title">Signalement envoyé</string>
+    <string name="profile_report_success_message">Notre équipe examinera votre signalement. Vous pouvez aussi masquer les contenus de ce membre ou le bloquer pour empêcher les messages privés.</string>
+    <string name="profile_report_done_label">Terminé</string>
     <string name="profile_showcase_title">Romans favoris</string>
     <string name="profile_showcase_search_hint">Rechercher un roman</string>
     <string name="profile_showcase_empty_choose">Aucun roman à choisir</string>
@@ -1861,6 +1860,8 @@
     <string name="review_editor_save_label">Enregistrer les modifications</string>
     <string name="review_editor_publish_label">Publier mon avis</string>
     <string name="review_editor_delete_label">Supprimer mon avis</string>
+    <string name="review_editor_conflict">Votre avis a changé. Copiez le texte à conserver avant de recharger.</string>
+    <string name="review_editor_reload_label">Abandonner le brouillon et recharger</string>
     <string name="review_overview_title">Avis</string>
     <string name="review_overview_write_label">Écrire un avis</string>
     <string name="review_overview_edit_label">Modifier mon avis</string>
@@ -2038,6 +2039,11 @@
     <string name="webview_unavailable_title">WebView est requis</string>
     <string name="webview_unavailable_message">Installez ou activez Android System WebView pour ouvrir cette page.</string>
     <string name="settings_blocked_members_title">Membres bloqués</string>
+    <string name="settings_muted_members_title">Membres en sourdine</string>
+    <string name="settings_unmute_label">Réafficher</string>
+    <string name="settings_unmute_member_label">Réafficher les contenus de @%1$s</string>
+    <string name="settings_muted_empty_title">Aucun membre en sourdine</string>
+    <string name="settings_muted_empty_message">Masquer les contenus d’un membre coupe ses notifications sociales. Les notifications des messages privés se règlent dans chaque conversation.</string>
     <string name="settings_unblock_label">Débloquer</string>
     <string name="settings_unblock_member_label">Débloquer @%1$s</string>
     <string name="settings_blocked_load_error">Impossible de charger la liste</string>
@@ -2124,9 +2130,10 @@
     <string name="settings_library_update_tab_badge_label">Afficher le nombre de nouveaux chapitres sur l’onglet Récents</string>
     <string name="settings_profile_title">Profil</string>
     <string name="settings_private_profile_label">Profil privé</string>
-    <string name="settings_private_profile_summary">Seuls vos abonnés approuvés voient vos citations et votre activité</string>
+    <string name="settings_private_profile_summary">Seuls vos abonnés approuvés voient vos publications, vos citations et votre activité sur votre profil. Vos avis et commentaires restent publics. Vos nouvelles réponses sont visibles par les lecteurs de la publication.</string>
     <string name="settings_view_as_member_label">Voir mon profil comme un membre</string>
     <string name="settings_profile_visibility_label">Visibilité du profil</string>
+    <string name="settings_profile_comments_label">Onglet Commentaires de mon profil</string>
     <string name="settings_profile_visibility_summary">Commentaires, statistiques, bibliothèque partagée</string>
     <string name="settings_members_title">Membres</string>
     <string name="settings_shared_shelves_title">Catégories partagées</string>
@@ -2418,6 +2425,7 @@
     <string name="error_api_invalid_comment_cursor">Curseur de commentaire invalide.</string>
     <string name="error_api_unknown_time_zone">Fuseau horaire inconnu.</string>
     <string name="error_api_report_reason_required">Renseignez le motif du signalement.</string>
+    <string name="error_api_member_already_reported">Vous avez déjà signalé ce membre. Votre nouveau motif n’a pas été envoyé.</string>
     <string name="error_api_cannot_report_own_post">Supprimez plutôt votre publication.</string>
     <string name="error_api_chapter_not_in_post_novel">Choisissez un chapitre du roman de la publication.</string>
     <plurals name="error_api_post_too_long">

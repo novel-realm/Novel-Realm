@@ -53,6 +53,13 @@ import com.novelrealm.mobile.core.designsystem.theme.post
 import com.novelrealm.mobile.core.designsystem.theme.postFocus
 
 @Composable
+fun PostModerationLabel(post: SocialPostResponse, modifier: Modifier = Modifier) {
+    if (post.mine && post.takenDown && !post.deleted) {
+        NrText(NrTextRole.Secondary, stringResource(R.string.feed_post_moderated_message), modifier)
+    }
+}
+
+@Composable
 fun PostDeletionLabel(post: SocialPostResponse, modifier: Modifier = Modifier) {
     val label = when {
         !post.attachmentDeleted -> R.string.feed_post_deleted_message
@@ -68,7 +75,7 @@ fun PostDeletionLabel(post: SocialPostResponse, modifier: Modifier = Modifier) {
  * post a page is about: its words in the larger size and never cut, its media across the page.
  */
 @Composable
-fun PostBody(post: SocialPostResponse, events: ArticleEvents, focused: Boolean = false) {
+fun PostBody(post: SocialPostResponse, events: PostMediaActions, focused: Boolean = false) {
     val content = post.content ?: return
     val words = post.words()
     val space = if (focused) NrSpace.md else NrSpace.sm
@@ -121,7 +128,7 @@ private fun PostText(text: String, focused: Boolean, modifier: Modifier = Modifi
  * not. A tap opens it in the viewer.
  */
 @Composable
-private fun PostCard(post: SocialPostResponse, events: ArticleEvents, focused: Boolean,
+private fun PostCard(post: SocialPostResponse, events: PostMediaActions, focused: Boolean,
     modifier: Modifier = Modifier) {
     val quoted = post.content?.quotedText.orEmpty()
     val ratio = cardRatio(post.content?.card?.design?.ratio)

@@ -90,6 +90,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
 
     private var read: Job? = null
     private var summaryRead: Job? = null
+    private val mutesDuringLoad = mutableMapOf<Long, Boolean>()
 
     init {
         load(first = true, debounce = false)
@@ -100,6 +101,12 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         }
 
         viewModelScope.launch { relationships.unavailableProfiles.collect(::forget) }
+        viewModelScope.launch {
+            relationships.muteChanges.collect { change ->
+                if (state.value.page.loading) mutesDuringLoad[change.memberId] = change.muted
+                state.update { it.withMutes(mapOf(change.memberId to change.muted)) }
+            }
+        }
     }
 
     private fun forget(id: Long) {
@@ -129,7 +136,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             is MemberListAction.Answer -> if (action.accept) accept(action.memberId)
                 else defer(action.memberId, MemberCommand.Refuse)
             is MemberListAction.RemoveFollower -> defer(action.memberId, MemberCommand.RemoveFollower)
-            is MemberListAction.Mute -> mute(action.memberId)
+            is MemberListAction.Mute -> mute(action)
             is MemberListAction.NoticeHandled -> resolve(action)
             else -> deck?.handle(action)
         }
@@ -165,6 +172,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         val cursor = if (first) null else state.value.page.cursor ?: return
         val query = state.value.query.trim()
         read?.cancel()
+        mutesDuringLoad.clear()
         state.update { it.copy(page = it.page.started(first)) }
 
         read = viewModelScope.launch {
@@ -175,6 +183,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
                 when (result) {
                     is ApiResult.Success -> current.copy(refreshing = false, privateList = false,
                         page = current.page.arrived(result.data.items, result.data.nextCursor, first) { it.id })
+                        .withMutes(mutesDuringLoad)
                     is ApiResult.Error -> current.copy(refreshing = false, page = current.page.failed(result, first),
                         privateList = result.code == HTTP_FORBIDDEN || result.code == HTTP_NOT_FOUND)
                 }
@@ -206,12 +215,10 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         }
     }
 
-    private fun mute(id: Long) {
-        if (state.value.page.rows.none { it.id == id }) return
+    private fun mute(action: MemberListAction.Mute) {
+        if (state.value.page.rows.none { it.id == action.memberId }) return
 
-        run(id, MemberCommand.Mute) {
-            state.update { current -> current.withRows(current.page.rows.filterNot { it.id == id }) }
-        }
+        run(action.memberId, if (action.muted) MemberCommand.Mute else MemberCommand.Unmute) {}
     }
 
     private fun run(id: Long, command: MemberCommand, done: (MemberRelationStatus?) -> Unit) {

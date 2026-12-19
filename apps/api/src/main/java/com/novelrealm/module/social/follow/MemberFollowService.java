@@ -32,7 +32,7 @@ class MemberFollowService {
         long viewer = access.viewer(email);
         access.lockOther(viewer, member);
 
-        if (jdbc.sql("SELECT social_hidden(?, ?)").params(viewer, member).query(Boolean.class).single()) {
+        if (jdbc.sql("SELECT social_blocked(?, ?)").params(viewer, member).query(Boolean.class).single()) {
             throw SocialAccessService.unavailable();
         }
 
@@ -71,7 +71,7 @@ class MemberFollowService {
 
         var accepted = jdbc.sql("""
                 UPDATE social_follow SET status = 'FOLLOWING'
-                WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED' AND NOT social_hidden(?, ?)
+                WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED' AND NOT social_blocked(?, ?)
                 RETURNING id
                 """).params(requester, viewer, viewer, requester).query(Long.class).optional();
 
@@ -83,7 +83,7 @@ class MemberFollowService {
     }
 
     /**
-     * A profile that turns public accepts its pending requests, the members it hides aside, in the same transaction. The
+     * A profile that turns public accepts its pending requests, blocked members aside, in the same transaction. The
      * notices go out in the order of their recipients, the order in which the writers of several bells lock them.
      */
     @EventListener
@@ -94,7 +94,7 @@ class MemberFollowService {
                 WITH requests AS (
                     SELECT f.id FROM social_follow f JOIN users u ON u.id = f.follower_id
                     WHERE f.followed_id = :member AND f.status = 'REQUESTED'
-                      AND u.deleted_at IS NULL AND NOT social_hidden(:member, u.id)
+                      AND u.deleted_at IS NULL AND NOT social_blocked(:member, u.id)
                     ORDER BY u.id FOR KEY SHARE OF u
                 )
                 UPDATE social_follow f SET status = 'FOLLOWING'

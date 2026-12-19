@@ -63,6 +63,9 @@ class WorkMergeService {
             throw new WorkMergeRefusedException(CatalogErrorKind.WORK_MERGE_SAME_WORK);
         }
 
+        // An administrator can also contribute to the same work. Every path locks the writer before the work.
+        Long adminId = userDirectory.requireIdByEmail(adminEmail);
+        userDirectory.lockWriter(adminId);
         Optional<String> absorbedTitle = novels.lockForMerge(keptId, absorbedId);
         Optional<WorkMergeResponse> done = mergeLog.mergeThatAbsorbed(absorbedId);
 
@@ -70,13 +73,10 @@ class WorkMergeService {
             return repeated(done.get(), keptId);
         }
 
-        return apply(adminEmail, keptId, absorbedId, absorbedTitle.orElseThrow(() -> missing(keptId, absorbedId)));
+        return apply(adminId, keptId, absorbedId, absorbedTitle.orElseThrow(() -> missing(keptId, absorbedId)));
     }
 
-    private WorkMergeResponse apply(String adminEmail, Long keptId, Long absorbedId, String absorbedTitle) {
-        Long adminId = userDirectory.requireIdByEmail(adminEmail);
-        userDirectory.lockWriter(adminId);
-
+    private WorkMergeResponse apply(Long adminId, Long keptId, Long absorbedId, String absorbedTitle) {
         editions.moveEditions(absorbedId, keptId);
         chapters.moveToWork(absorbedId, keptId);
         events.publishEvent(new WorksMergedEvent(keptId, absorbedId));

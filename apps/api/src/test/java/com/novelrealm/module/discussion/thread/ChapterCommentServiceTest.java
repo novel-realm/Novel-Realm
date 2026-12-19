@@ -28,6 +28,7 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.mention.MentionService;
@@ -56,7 +57,7 @@ class ChapterCommentServiceTest {
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ChapterCommentService service = new ChapterCommentService(
             commentRepository, mock(ChapterLookupService.class), userDirectory,
-            new ChapterCommentDiscussionService(
+            new CommentDiscussionService(
                     mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events),
             new CreationReceiptService(mock(JdbcClient.class)), events);
 

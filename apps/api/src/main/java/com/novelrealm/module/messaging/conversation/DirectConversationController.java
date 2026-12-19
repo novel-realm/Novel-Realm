@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.messaging.access.MessagingAccessService;
-import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.delivery.DirectAlertResponse;
 import com.novelrealm.module.messaging.delivery.MessagingPushService;
 import com.novelrealm.platform.web.CursorPageResponse;
@@ -59,12 +58,7 @@ class DirectConversationController {
     DirectConversationResponse open(@Valid @RequestBody DirectConversationRequest request, Authentication auth) {
         long viewer = access.viewer(auth.getName());
 
-        if (viewer == request.memberId()) {
-            throw MessagingAccessService.invalid(MessagingErrorKind.MESSAGE_SELF_TARGET);
-        }
-
-        var relation = conversations.followDirections(viewer, request.memberId());
-        long conversation = conversations.open(viewer, request.memberId(), relation);
+        long conversation = conversations.open(viewer, request.memberId());
 
         return inbox.one(viewer, conversation);
     }

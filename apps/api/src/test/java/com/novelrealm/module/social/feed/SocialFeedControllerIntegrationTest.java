@@ -1,81 +1,20 @@
 package com.novelrealm.module.social.feed;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
-@SpringBootTest(properties = "app.admin-emails=safety@example.test")
-@AutoConfigureMockMvc
-@Import(PostgresContainerConfiguration.class)
-class SocialFeedControllerIntegrationTest {
-
-    private static final String PREFERENCES = "/api/me/social-preferences";
-    private static final String INBOX = "/api/social/notifications";
-    private static final String POSTS = "/api/social/posts";
-    private static final String COMMUNITY = "/api/social/feed?scope=community";
-    private static final JsonMapper JSON = JsonMapper.shared();
-
-    @Autowired private JdbcClient jdbc;
-    @Autowired private MockMvc mvc;
-
-    private final List<Long> users = new ArrayList<>();
-    private Member author;
-    private Member viewer;
-    private Member neighbor;
-    private long novel;
-    private long chapter;
-
-    @BeforeEach
-    void prepare() {
-        author = member("Author");
-        viewer = member("Viewer");
-        neighbor = member("Neighbor");
-        novel = jdbc.sql("""
-                WITH novel AS (
-                    INSERT INTO novels(title, author, cover_image_url, created_at, updated_at)
-                    VALUES ('Book', 'Writer', '/cover-spoiler.jpg', now(), now()) RETURNING id)
-                INSERT INTO novel_editions (novel_id, source, address, language)
-                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
-                """).query(Long.class).single();
-        chapter = chapter(1);
-        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) SELECT unnest(?::bigint[]), now()")
-                .param(new Long[] {author.id(), viewer.id(), neighbor.id()}).update();
-    }
-
-    @AfterEach
-    void clean() {
-        jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
-        Works.remove(jdbc, List.of(novel));
-    }
+class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTest {
 
     @Test
     void privateProfilesAndSharedShelvesAreProjectedForTheActualVisitor() throws Exception {
@@ -223,8 +162,24 @@ class SocialFeedControllerIntegrationTest {
         assertThat(get(author, INBOX).get("items").toString()).doesNotContain(viewer.pseudo());
 
         call(viewer, "POST", "/api/members/" + author.id() + "/reports", Map.of("reason", "Unwanted contact"), 204);
-        assertThat(get(viewer, author.profile()).get("sections").size()).isZero();
-        assertThat(get(viewer, "/api/users/search?q=" + author.pseudo()).size()).isZero();
+        assertThat(get(viewer, author.profile()).get("sections").toString()).contains("ACTIVITY");
+        assertThat(get(viewer, "/api/users/search?q=" + author.pseudo()).size()).isOne();
+        assertThat(get(viewer, author.profile()).get("reported").asBoolean()).isTrue();
+        assertThat(get(viewer, author.profile()).get("muted").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aMemberReportCanBeRetriedWithoutConfirmingDifferentEvidence() throws Exception {
+        String reports = "/api/members/" + author.id() + "/reports";
+        Map<String, String> reason = Map.of("reason", "Unwanted contact");
+        call(viewer, "POST", reports, reason, 204);
+        call(viewer, "POST", reports, reason, 204);
+
+        JsonNode conflict = call(viewer, "POST", reports, Map.of("reason", "Other evidence"), 409);
+
+        assertThat(conflict.get("code").asString()).isEqualTo("MEMBER_ALREADY_REPORTED");
+        call(viewer, "POST", reports, Map.of("reasonCode", "SPAM", "reason", "Unwanted contact"), 409);
+        call(viewer, "POST", reports, reason, 204);
     }
 
     @Test
@@ -457,13 +412,6 @@ class SocialFeedControllerIntegrationTest {
         assertThat(get(neighbor, path + "/replies?reveal=true").at("/items/0/body").asString()).isEqualTo("Secret reply");
     }
 
-    private String publishReview(String body) throws Exception {
-        String reviews = "/api/novels/" + novel + "/reviews";
-        long review = call(author, "PUT", reviews, Map.of("body", body, "rating", 4), 200).get("id").asLong();
-
-        return POSTS + "/" + publish(author, "review", Map.of("reviewId", review), 201).get("id").asLong();
-    }
-
     @Test
     void aRatingWithoutWordsStaysVisibleUntilTheAuthorAddsAReviewBody() throws Exception {
         String reviews = "/api/novels/" + novel + "/reviews";
@@ -581,6 +529,7 @@ class SocialFeedControllerIntegrationTest {
     @Test
     void aProfileThatTurnsPublicAcceptsItsPendingFollowRequests() throws Exception {
         call(author, "PATCH", PREFERENCES, Map.of("privateProfile", true), 200);
+        call(author, "PUT", "/api/me/mutes/" + viewer.id(), null, 204);
         assertThat(call(viewer, "PUT", author.follow(), null, 200).get("relation").asString()).isEqualTo("REQUESTED");
         call(neighbor, "PUT", author.follow(), null, 200);
         assertThat(get(author, "/api/me/follow-requests").get("items").size()).isEqualTo(2);
@@ -932,84 +881,7 @@ class SocialFeedControllerIntegrationTest {
                 """).params(conversation, novel, withdrawn, shared, withdrawn).update();
     }
 
-    private Member member(String name) {
-        String pseudo = name + UUID.randomUUID().toString().substring(0, 8);
-
-        return member(pseudo, pseudo + "@example.test");
-    }
-
-    private Member member(String pseudo, String email) {
-        long id = jdbc.sql("INSERT INTO users(pseudo, email, bio, created_at, updated_at) VALUES (?, ?, 'Biography', now(), now()) RETURNING id")
-                .params(pseudo, email).query(Long.class).single();
-        users.add(id);
-
-        return new Member(id, email, pseudo);
-    }
-
-    private long chapter(int number) {
-        return jdbc.sql("""
-                INSERT INTO chapters(novel_id, edition_id, chapter_number, title, created_at, address)
-                SELECT novel_id, id, ?, 'Title', now(), '/c/' || ? FROM novel_editions WHERE novel_id = ?
-                RETURNING id
-                """).params(number, number, novel).query(Long.class).single();
-    }
-
     private long shelf(Member member, String name) {
         return new MemberRows(jdbc).category(member.id(), name);
-    }
-
-    private long privateQuote(long place) {
-        return jdbc.sql("""
-                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind, quoted_text, created_at)
-                VALUES (?, ?, 0, 'hash', 0, 14, 'QUOTE', 'Secret passage', now()) RETURNING id
-                """).params(place, author.id()).query(Long.class).single();
-    }
-
-    private Map<String, Object> recap(String body) {
-        return Map.of("novelId", novel, "text", body);
-    }
-
-    private JsonNode get(Member member, String path) throws Exception {
-        return call(member, "GET", path, null, 200);
-    }
-
-    private JsonNode publish(Member member, String key, Object body, int expected) throws Exception {
-        return exchange(member, "POST", POSTS, body, expected, key);
-    }
-
-    private JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
-        return exchange(member, method, path, body, expected, null);
-    }
-
-    private JsonNode exchange(Member member, String method, String path, @Nullable Object body, int expected,
-            @Nullable String key) throws Exception {
-        var builder = request(HttpMethod.valueOf(method), path).with(user(member.email()));
-
-        if (body != null) {
-            builder.contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(body));
-        }
-
-        if (key != null) {
-            builder.header("Idempotency-Key", key);
-        }
-
-        String response = mvc.perform(builder).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        return response.isEmpty() ? JSON.nullNode() : JSON.readTree(response);
-    }
-
-    private record Member(long id, String email, String pseudo) {
-
-        String profile() {
-            return "/api/members/" + id + "/profile";
-        }
-
-        String follow() {
-            return "/api/me/following/" + id;
-        }
-
-        String accept() {
-            return "/api/me/follow-requests/" + id + "/accept";
-        }
     }
 }

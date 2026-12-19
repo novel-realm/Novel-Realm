@@ -6,6 +6,7 @@ import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import java.util.UUID
@@ -53,7 +54,7 @@ internal data class SendToUiState(
     val query: String = "",
     val recents: List<Recipient> = emptyList(),
     val people: List<Recipient> = emptyList(),
-    val next: String? = null,
+    val nextPage: NextPage = NextPage(),
     val loading: Boolean = true,
     val error: UiText? = null,
     val picked: List<Recipient> = emptyList(),
@@ -66,8 +67,6 @@ internal data class SendToUiState(
 
     /** The people who did not get everything at the last try. */
     val failed: List<Recipient> get() = picked.filter { deliveries[it.id]?.error != null }
-
-    val canLoadMore: Boolean get() = !loading && next != null
 
     val canSend: Boolean get() = !sending && picked.isNotEmpty()
 
@@ -83,6 +82,7 @@ internal sealed interface SendToAction {
     data class Open(val item: SendItem) : SendToAction
     data class Search(val query: String) : SendToAction
     data object More : SendToAction
+    data object RetryMore : SendToAction
     data object Retry : SendToAction
     data class Toggle(val person: Recipient) : SendToAction
     data class Note(val text: String) : SendToAction

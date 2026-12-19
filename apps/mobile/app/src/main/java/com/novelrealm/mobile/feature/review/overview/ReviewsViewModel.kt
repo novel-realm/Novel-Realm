@@ -9,17 +9,23 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.PageResponseReviewResponse
 import com.novelrealm.client.model.ReviewResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
+import java.util.UUID
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
-import com.novelrealm.mobile.core.network.hasReason
+import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.review.isMissingReview
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -30,9 +36,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val FIRST_PAGE = 0
-private const val DRAFT_RATING = "draft-rating"
-private const val DRAFT_BODY = "draft-body"
+private const val SHARE_KEY = "review-share-key"
+private const val SHARE_REVIEW = "review-share-source"
 private const val EDITOR_ROUTE = "review-editor-route"
+
+private fun SavedStateHandle.reviewLoaded(review: ReviewResponse?, replaceDraft: Boolean) {
+    if (review?.postId != null || review?.id != get<Long>(SHARE_REVIEW)) remove<String>(SHARE_KEY)
+
+    if (replaceDraft) reviewDraft = null
+}
 
 class ReviewsViewModel(
     private val novelId: Long,
@@ -41,13 +53,25 @@ class ReviewsViewModel(
     chapterRepository: ChapterRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ReviewsUiState(editorRoute = savedState[EDITOR_ROUTE] ?: false,
-        dirty = savedState.contains(DRAFT_BODY), myBody = savedState[DRAFT_BODY] ?: "",
-        myRating = savedState[DRAFT_RATING] ?: 0))
+        draft = savedState.reviewDraft))
     val uiState: StateFlow<ReviewsUiState> = mutableUiState.asStateFlow()
+    private val deletions = DeferredCommits<Long>(viewModelScope) { pending ->
+        mutableUiState.update { it.copy(deleting = pending) }
+    }
+
     private var nextPage = FIRST_PAGE
     private var request: Job? = null
 
+    private var withdrawn: Long? = null
+
     init {
+        viewModelScope.launch {
+            reviewRepository.changes.filterIsInstance<PostChange.Withdrawn>().collect { change ->
+                withdrawn = change.id
+                mutableUiState.update { state -> state.copy(myReview = state.myReview?.withoutPost(withdrawn)) }
+            }
+        }
+
         viewModelScope.launch {
             chapterRepository.finishedEdition(novelId).collect { finished ->
                 mutableUiState.update { it.copy(finishedLocally = finished) }
@@ -62,34 +86,33 @@ class ReviewsViewModel(
 
         when (action) {
             ReviewsAction.Retry, ReviewsAction.Returned -> load()
+            ReviewsAction.ReloadCurrent -> load(replaceDraft = true)
             ReviewsAction.LoadMore -> loadMore()
-            is ReviewsAction.Rate -> editDraft(action.rating, current.myBody)
-            is ReviewsAction.ChangeBody -> editDraft(current.myRating, action.body)
+            is ReviewsAction.Rate -> setDraft(ReviewDraft(current.myReview?.id, action.rating, current.myBody))
+            is ReviewsAction.ChangeBody -> setDraft(ReviewDraft(current.myReview?.id, current.myRating, action.body))
             ReviewsAction.Save -> saveMyReview()
-            ReviewsAction.Delete -> deleteMyReview()
-            ReviewsAction.DiscardDraft -> {
-                savedState.remove<Int>(DRAFT_RATING)
-                savedState.remove<String>(DRAFT_BODY)
-                mutableUiState.update { it.copy(dirty = false, myBody = it.myReview?.body.orEmpty(),
-                    myRating = it.myReview?.rating ?: 0, formError = null) }
-            }
+            ReviewsAction.Publish -> publishMyReview(current)
+            ReviewsAction.Delete -> deleteMyReview(current)
+            is ReviewsAction.FinishDeletion -> if (!current.isSaving) deletions.resolve(action.noticeId, action.undo)
+            ReviewsAction.DiscardDraft -> setDraft(null)
             ReviewsAction.AcknowledgeSave -> mutableUiState.update { it.copy(saved = false) }
         }
     }
 
-    private fun editDraft(rating: Int, body: String) {
-        if (mutableUiState.value.isSaving) return
+    private fun setDraft(draft: ReviewDraft?) {
+        if (draft != null && !mutableUiState.value.writable) return
 
-        savedState[DRAFT_RATING] = rating
-        savedState[DRAFT_BODY] = body
-        mutableUiState.update { it.copy(myRating = rating, myBody = body, dirty = true, formError = null) }
+        savedState.reviewDraft = draft
+        mutableUiState.update { it.copy(draft = draft, rejected = false, formError = null) }
     }
 
-    private fun load() {
-        if (mutableUiState.value.isSaving) return
+    private fun load(replaceDraft: Boolean = false) {
+        val state = mutableUiState.value
+
+        if (state.busy || (state.isLoading && request?.isActive == true)) return
 
         request?.cancel()
-        mutableUiState.update { it.reloading().copy(isLoadingMore = false) }
+        mutableUiState.update { it.reloading(replaceDraft) }
         request = viewModelScope.launch {
             val summary = async { reviewRepository.getSummary(novelId) }
             val mine = async { reviewRepository.getMyReview(novelId) }
@@ -97,11 +120,15 @@ class ReviewsViewModel(
             val personal = mine.await()
             val aggregate = summary.await()
             val error = (page as? ApiResult.Error) ?: (
-                personal as? ApiResult.Error)?.takeUnless { it.hasReason("REVIEW_NOT_FOUND", HTTP_NOT_FOUND) }
+                personal as? ApiResult.Error)?.takeUnless { it.isMissingReview }
 
             if (page is ApiResult.Success && error == null) {
                 nextPage = page.data.page + 1
-                mutableUiState.update { it.loaded(page.data, aggregate.dataOrNull(), personal.dataOrNull()) }
+
+                val review = personal.dataOrNull()?.withoutPost(withdrawn)
+
+                savedState.reviewLoaded(review, replaceDraft)
+                mutableUiState.update { it.loaded(page.data, aggregate.dataOrNull(), review, replaceDraft) }
             } else if (error != null) {
                 mutableUiState.update { it.copy(isLoading = false, error = error.toUiText(ServerUnavailable),
                     connectionFailed = error.isConnectionFailure) }
@@ -133,33 +160,58 @@ class ReviewsViewModel(
         startWrite()
         viewModelScope.launch {
             val body = current.myBody.trim().ifBlank { null }
+            val result = reviewRepository.upsertMyReview(novelId, current.myReview?.id, current.myRating, body)
 
-            when (val result = reviewRepository.upsertMyReview(novelId, current.myRating, body)) {
+            when (result) {
                 is ApiResult.Error -> failWrite(result)
                 is ApiResult.Success -> {
-                    mutableUiState.update { it.copy(myReview = result.data,
-                        myBody = result.data.body.orEmpty(), dirty = false) }
+                    mutableUiState.update { it.copy(myReview = result.data.withoutPost(withdrawn), draft = null) }
                     finishWrite()
                 }
             }
         }
     }
 
-    private fun deleteMyReview() {
-        val current = mutableUiState.value
+    private fun publishMyReview(current: ReviewsUiState) {
+        val review = current.shareable ?: return
 
-        if (current.myReview == null || current.isSaving) return
+        if (!current.writable || review.postId != null) return
 
-        startWrite()
+        request?.cancel()
+
+        savedState[SHARE_REVIEW] = review.id
+
+        val key = savedState.get<String>(SHARE_KEY) ?: UUID.randomUUID().toString().also { savedState[SHARE_KEY] = it }
+        mutableUiState.update { it.copy(publishing = true, isLoadingMore = false, publishFailed = false) }
+
         viewModelScope.launch {
-            when (val result = reviewRepository.deleteMyReview(novelId, current.myReview.id)) {
+            val result = reviewRepository.share(novelId, review, key)
+
+            if (result !is ApiResult.Error || !result.isTransient) savedState.remove<String>(SHARE_KEY)
+
+            val linked = (result.dataOrNull() ?: review).withoutPost(withdrawn)
+            mutableUiState.update { it.copy(myReview = linked, publishing = false,
+                publishFailed = result is ApiResult.Error) }
+        }
+    }
+
+    private fun deleteMyReview(current: ReviewsUiState) {
+        val review = current.myReview ?: return
+
+        if (!current.writable) return
+
+        request?.cancel()
+        mutableUiState.update { it.copy(isLoadingMore = false, formError = null) }
+        deletions.stage(review.id, UiText.Resource(R.string.feed_review_deleted_message)) {
+            startWrite()
+
+            when (val result = reviewRepository.deleteMyReview(novelId, review.id)) {
                 is ApiResult.Error -> failWrite(result)
                 is ApiResult.Success -> {
-                    val review = current.myReview
-                    savedState[DRAFT_RATING] = review.rating
-                    savedState[DRAFT_BODY] = review.body.orEmpty()
-                    mutableUiState.update { it.withoutMyReview(review) }
-                    finishWrite(keepDraft = true)
+                    savedState.remove<String>(SHARE_KEY)
+
+                    mutableUiState.update { it.withoutMyReview(review, result.data) }
+                    finishWrite()
                 }
             }
         }
@@ -171,14 +223,13 @@ class ReviewsViewModel(
     }
 
     private fun failWrite(error: ApiResult.Error) {
-        mutableUiState.update { it.copy(isSaving = false, formError = error.toUiText(ServerUnavailable)) }
+        val conflict = error.reason == "REQUEST_CONFLICT"
+        mutableUiState.update { it.copy(isSaving = false, rejected = conflict,
+            formError = if (conflict) null else error.toUiText(ServerUnavailable)) }
     }
 
-    private suspend fun finishWrite(keepDraft: Boolean = false) = coroutineScope {
-        if (!keepDraft) {
-            savedState.remove<Int>(DRAFT_RATING)
-            savedState.remove<String>(DRAFT_BODY)
-        }
+    private suspend fun finishWrite() = coroutineScope {
+        savedState.reviewDraft = mutableUiState.value.draft
 
         val summary = async { reviewRepository.getSummary(novelId) }
         val page = readShown()

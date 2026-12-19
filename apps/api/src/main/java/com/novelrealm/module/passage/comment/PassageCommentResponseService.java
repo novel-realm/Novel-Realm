@@ -10,14 +10,10 @@ import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
-import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentSummaryService;
+import com.novelrealm.module.discussion.feedback.CommentSummaryService.Feedback;
 import com.novelrealm.module.discussion.mention.MentionResponse;
-import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.message.SourceKind;
-import com.novelrealm.module.discussion.reaction.CommentReactionService;
-import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
-import com.novelrealm.module.discussion.vote.CommentVoteService;
-import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 
 /**
@@ -27,20 +23,10 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 @Service
 class PassageCommentResponseService {
 
-    private final UserDirectoryService userDirectory;
-    private final MentionService mentions;
-    private final CommentReactionService reactions;
-    private final CommentVoteService votes;
+    private final CommentSummaryService summaries;
 
-    PassageCommentResponseService(
-            UserDirectoryService userDirectory,
-            MentionService mentions,
-            CommentReactionService reactions,
-            CommentVoteService votes) {
-        this.userDirectory = userDirectory;
-        this.mentions = mentions;
-        this.reactions = reactions;
-        this.votes = votes;
+    PassageCommentResponseService(CommentSummaryService summaries) {
+        this.summaries = summaries;
     }
 
     /**
@@ -50,14 +36,7 @@ class PassageCommentResponseService {
      */
     List<PassageCommentResponse> threads(
             List<PassageAnnotationEntity> comments, @Nullable Long readerId, HiddenMembersProjection hidden) {
-        List<Long> ids = comments.stream().map(PassageAnnotationEntity::getId).toList();
-        List<Long> authorIds = comments.stream().map(PassageAnnotationEntity::getUserId).distinct().toList();
-        Feedback feedback = new Feedback(
-                readerId,
-                userDirectory.cardsByIds(authorIds),
-                mentions.mentionsOf(SourceKind.PASSAGE_COMMENT, ids, readerId),
-                reactions.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId, hidden),
-                votes.summarize(SourceKind.PASSAGE_COMMENT, ids, readerId, hidden));
+        Feedback feedback = summaries.load(SourceKind.PASSAGE_COMMENT, comments, readerId, hidden);
 
         Map<Long, List<PassageAnnotationEntity>> repliesByRoot = comments.stream()
                 .filter(comment -> !comment.isRoot())
@@ -72,19 +51,12 @@ class PassageCommentResponseService {
     /** A comment just posted by {@code author}, which carries no reaction nor vote yet. */
     static PassageCommentResponse posted(
             PassageAnnotationEntity comment, UserCardProjection author, List<MentionResponse> kept) {
-        Feedback feedback = new Feedback(
-                author.id(), Map.of(author.id(), author), Map.of(comment.getId(), kept), Map.of(), Map.of());
-        return toResponse(comment, List.of(), feedback);
+        return toResponse(comment, List.of(), Feedback.posted(comment.getId(), author, kept));
     }
 
     private static PassageCommentResponse toResponse(
             PassageAnnotationEntity comment, List<PassageAnnotationEntity> replies, Feedback feedback) {
         Long id = comment.getId();
-        Long authorId = comment.getUserId();
-        UserCardProjection author = feedback.authors().get(authorId);
-        CommentReactionsResponse commentReactions =
-                feedback.reactions().getOrDefault(id, CommentReactionsResponse.none(id));
-        CommentVotesResponse commentVotes = feedback.votes().getOrDefault(id, CommentVotesResponse.none(id));
         List<PassageCommentResponse> replyResponses = replies.stream()
                 .sorted(Comparator.comparing(PassageAnnotationEntity::getCreatedAt))
                 .map(reply -> toResponse(reply, List.of(), feedback))
@@ -96,36 +68,29 @@ class PassageCommentResponseService {
                     null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replyResponses, false, true);
         }
 
+        var summary = feedback.of(comment);
+
         return new PassageCommentResponse(
                 id,
-                authorId,
-                author == null ? null : author.pseudo(),
-                author == null ? null : author.avatarUrl(),
+                comment.getUserId(),
+                summary.pseudo(),
+                summary.avatarUrl(),
                 comment.getBody(),
                 comment.isSpoiler(),
-                authorId.equals(feedback.readerId()),
+                summary.mine(),
                 comment.getCreatedAt(),
-                feedback.mentions().getOrDefault(id, List.of()),
+                summary.mentions(),
                 comment.getGifUrl(),
                 comment.getGifPreviewUrl(),
                 comment.getGifFavoriteKey(),
                 comment.getGifWidth(),
                 comment.getGifHeight(),
-                commentReactions.reactions(),
-                commentReactions.myReactions(),
-                commentVotes.likes(),
-                commentVotes.dislikes(),
-                commentVotes.myVote(),
+                summary.reactions().reactions(),
+                summary.reactions().myReactions(),
+                summary.votes().likes(),
+                summary.votes().dislikes(),
+                summary.votes().myVote(),
                 replyResponses,
-                author == null || author.deleted(), false);
-    }
-
-    /** @param authors the cards of the authors, without those deleted between the two reads, who show blank */
-    private record Feedback(
-            @Nullable Long readerId,
-            Map<Long, UserCardProjection> authors,
-            Map<Long, List<MentionResponse>> mentions,
-            Map<Long, CommentReactionsResponse> reactions,
-            Map<Long, CommentVotesResponse> votes) {
+                summary.deletedAuthor(), false);
     }
 }

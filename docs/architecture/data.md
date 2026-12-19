@@ -175,6 +175,10 @@ Before a review or quote is deleted, including during a work merge, `social_deta
 
 A post of the feed is a note, a quote or a review, its `kind`, and a check constraint ties each kind to its anchor: a quote post names its `passage_annotation` and chapter, a review post its `review`, and every post but a note names its novel. A quote or a review is posted once, which two partial unique indexes hold. Moderation hides a post by setting `hidden_at`, and a member hides a post from their own feed with `social_hidden_post`. The images of a post are uploaded before it exists, so `social_media.post_id` stays null until the post is published, and an hourly job purges the media nobody posted. `social_post_receipt` records the key of each publishing request, so that the app's outbox can send a post again without creating it twice. [The feed and members](../features/social.md) explains the feed itself.
 
+Migration `2026-12-19_32_social_visibility.sql` marks existing replies with `social_reply.legacy_private` when their author's profile is private at migration time, including closed private accounts. Those replies keep the additional check against the reply author's audience. The column defaults to true for writes from an older API during rollout or rollback. The current API writes false so new replies inherit the post's audience. Replaying the migration preserves these choices.
+
+Within the post's audience, `social_post_allowed` checks moderation, personal hides and reports of the post. `social_reply_visible` filters replies and their counts for each reader. `social_post_listed` keeps a withdrawn thread visible only while that reader can see a reply. A retry of a report on the last visible reply can still reach that exact reply under the same audience and member restrictions.
+
 ```mermaid
 erDiagram
   accTitle: Tables of the feed
@@ -222,6 +226,7 @@ erDiagram
     bigint id PK
     bigint post_id FK
     bigint author_id FK
+    boolean legacy_private "also check the reply author's audience"
   }
   social_hidden_post {
     bigint owner_id PK, FK
@@ -240,7 +245,9 @@ erDiagram
 
 What a member shows of themselves lives in `social_preference`: a private profile, a shared library, the comments and statistics shown, the accent, the pinned post and the `spoiler_mode` the spoiler gate reads. A member shares chosen categories of their synced library through `social_shared_shelf`, whose composite foreign key to `member_category (user_id, id)` limits it to their own, and which loses a category its member deletes or merges into another, and shows up to three novels in `social_showcase`. A follow is `REQUESTED` while a private member has not accepted it and `FOLLOWING` after. `social_restriction` holds the blocks and mutes, and `social_suggestion_dismissal` the members a member no longer wants suggested.
 
-`social_blocked` checks for blocks in either direction. `social_hidden` also checks the viewer's mutes and member reports. `social_can_read` applies these restrictions and the audience rules to [retained publications](security.md#privacy-and-blocking).
+`social_restrictions_for` gathers blocks in either direction and the viewer's own mutes. `social_blocked` checks blocks alone and `social_hidden` checks both restrictions. Member reports stay in `social_report` for moderation.
+
+`social_in_audience` checks profile privacy, including access to [retained publications](security.md#privacy-and-blocking). `social_can_visit` adds the block check for deliberate visits. `social_can_read` also excludes muted authors from feeds and keeps the previous API's filter for posts and replies during a rollback.
 
 Before removing follows, requests and their notices, the server copies a private author's approved followers into `social_retained_reader`. It keeps `private_profile` even when the approved audience is empty. Each grant belongs to the original viewer id and disappears when that viewer closes their account. Pending requests confer no access. The grants allow readers to see existing posts and replies without adding anyone to their follow lists.
 
