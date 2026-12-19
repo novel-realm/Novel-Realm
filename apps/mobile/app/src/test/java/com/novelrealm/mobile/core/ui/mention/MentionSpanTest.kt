@@ -17,6 +17,13 @@ class MentionSpanTest {
     }
 
     @Test
+    fun aLinkDoesNotExtendToPartOfAnotherHandleOrEmail() {
+        val body = "(@Jean), @Jean-Pierre @Jeanne @Jean_2 @Jean2 @Jean’s @Jean's mail@Jean"
+
+        assertEquals(listOf(MentionSpan(1, 6, JEAN_ID)), findMentionSpans(body, listOf(mention(JEAN_ID, "Jean"))))
+    }
+
+    @Test
     fun findMentionSpansGivesTheLongerHandleTheOverlappingText() {
         val mentions = listOf(
             mention(JEAN_ID, "Jean"),

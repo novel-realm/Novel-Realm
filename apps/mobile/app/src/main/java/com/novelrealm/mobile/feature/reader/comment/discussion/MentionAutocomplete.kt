@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.account.MentionPlace
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.mention.MentionToken
 import com.novelrealm.mobile.core.ui.mention.activeMentionToken
+import com.novelrealm.mobile.core.ui.mention.findMentionSpans
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.mentionpicker.narrowSuggestions
 import kotlinx.coroutines.CoroutineScope
@@ -56,8 +57,11 @@ internal class MentionAutocomplete(
     }
 
     /** The users picked whose `@pseudo` is still in [body]; the server checks them again. */
-    fun mentionedUserIds(body: String): List<Long> =
-        pickedMentions.filterValues { pseudo -> body.contains("@$pseudo") }.keys.toList()
+    fun mentionedUserIds(body: String): List<Long> {
+        val matched = findMentionSpans(body, pickedMentions).mapTo(mutableSetOf()) { it.userId }
+
+        return pickedMentions.keys.filter { it in matched }
+    }
 
     fun suggest(draft: String, caret: Int = draft.length) {
         val token = activeMentionToken(draft, caret)
