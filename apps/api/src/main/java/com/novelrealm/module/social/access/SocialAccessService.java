@@ -56,7 +56,7 @@ public class SocialAccessService {
 
     public void requireProfile(long viewer, long member) {
         boolean allowed = jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND social_can_read(?, id))
+                SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND social_can_visit(?, id))
                 """).params(member, viewer).query(Boolean.class).single();
 
         if (!allowed) {
@@ -65,7 +65,7 @@ public class SocialAccessService {
     }
 
     public void requireReadable(long viewer, long author) {
-        if (!jdbc.sql("SELECT social_can_read(?, ?)").params(viewer, author).query(Boolean.class).single()) {
+        if (!jdbc.sql("SELECT social_can_visit(?, ?)").params(viewer, author).query(Boolean.class).single()) {
             throw unavailable();
         }
     }

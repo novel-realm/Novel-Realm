@@ -95,7 +95,7 @@ class MemberSuggestionControllerIntegrationTest {
     }
 
     @Test
-    void followedRequestedBlockedMutedReportedAndDismissedReadersAreNeverSuggested() throws Exception {
+    void reportingAloneKeepsSuggestionsWhileFollowingRequestingBlockingMutingOrDismissingRemovesThem() throws Exception {
         Member followed = reader("Followed");
         Member requested = reader("Requested");
         Member blocker = reader("Blocker");
@@ -113,11 +113,11 @@ class MemberSuggestionControllerIntegrationTest {
         members.call(viewer, "PUT", dismissal, 204);
         members.call(viewer, "PUT", dismissal, 204);
 
-        assertThat(reasons().keySet()).containsExactly(kept.pseudo());
+        assertThat(reasons().keySet()).containsExactlyInAnyOrder(kept.pseudo(), reported.pseudo());
 
         members.call(viewer, "DELETE", dismissal, 204);
         members.call(viewer, "DELETE", dismissal, 204);
-        assertThat(reasons().keySet()).containsExactlyInAnyOrder(kept.pseudo(), dismissed.pseudo());
+        assertThat(reasons().keySet()).containsExactlyInAnyOrder(kept.pseudo(), reported.pseudo(), dismissed.pseudo());
         members.call(viewer, "PUT", "/api/me/suggestion-dismissals/0", 404);
     }
 

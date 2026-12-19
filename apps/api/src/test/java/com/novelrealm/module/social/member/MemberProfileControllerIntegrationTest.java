@@ -129,7 +129,8 @@ class MemberProfileControllerIntegrationTest {
         call(owner, "PUT", PINNED, Map.of("postId", theirs), 404);
         assertThat(call(owner, "PUT", PINNED, Map.of("postId", mine), 200).get("pinnedPostId").asLong()).isEqualTo(mine);
         assertThat(get(visitor, owner.profile()).get("pinnedPostId").asLong()).isEqualTo(mine);
-        assertThat(get(visitor, owner.profile()).get("postCount").asLong()).isEqualTo(1);
+        assertThat(get(visitor, owner.profile()).get("postCount").asLong()).isZero();
+        assertThat(get(visitor, "/api/members/" + owner.id() + "/posts?kind=QUOTE").at("/items/0/id").asLong()).isEqualTo(mine);
         assertThat(call(owner, "DELETE", PINNED, null, 200).get("pinnedPostId").isNull()).isTrue();
     }
 

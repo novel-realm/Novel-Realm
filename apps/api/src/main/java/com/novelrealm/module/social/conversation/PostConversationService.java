@@ -56,9 +56,7 @@ class PostConversationService {
         requireOpen(feed.post(viewer, post, reveal));
 
         var rows = jdbc.sql(REPLY + """
-                WHERE r.post_id = :post AND social_can_read(:viewer, u.id) AND r.id < :before
-                  AND NOT EXISTS (SELECT 1 FROM social_report s WHERE s.reporter_id = :viewer AND s.reply_id = r.id
-                      AND s.kind = 'REPLY')
+                WHERE r.post_id = :post AND social_reply_visible(:viewer, r) AND r.id < :before
                 ORDER BY r.id DESC LIMIT :limit
                 """).param("viewer", viewer).param("admin", reader.admin()).param("post", post)
                 .param("before", CursorPageResponse.before(cursor))
@@ -78,8 +76,9 @@ class PostConversationService {
     }
 
     private SocialReplyResponse publish(Reader reader, long viewer, long post, SocialReplyRequest request) {
-        long reply = jdbc.sql("INSERT INTO social_reply(post_id, author_id, body) VALUES (?, ?, ?) RETURNING id")
-                .params(post, viewer, request.body().strip()).query(Long.class).single();
+        long reply = jdbc.sql("""
+                INSERT INTO social_reply(post_id, author_id, body, legacy_private) VALUES (?, ?, ?, false) RETURNING id
+                """).params(post, viewer, request.body().strip()).query(Long.class).single();
 
         return ownReply(reader, viewer, reply);
     }
@@ -101,7 +100,7 @@ class PostConversationService {
         boolean removable = jdbc.sql("""
                 SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
                 WHERE r.id = :reply AND r.post_id = :post
-                  AND (:admin OR r.author_id = :viewer OR (p.author_id = :viewer AND social_can_read(:viewer, r.author_id)))
+                  AND (:admin OR r.author_id = :viewer OR (p.author_id = :viewer AND social_reply_visible(:viewer, r)))
                 FOR UPDATE OF r
                 """).param("reply", reply).param("post", post).param("viewer", viewer).param("admin", reader.admin())
                 .query(Long.class).optional().isPresent();

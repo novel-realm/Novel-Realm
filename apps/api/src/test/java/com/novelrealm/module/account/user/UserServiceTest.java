@@ -55,7 +55,7 @@ class UserServiceTest {
         UserEntity other = withId(new UserEntity("Alicia", "alicia@example.com", "hash", AuthProviderType.LOCAL), 2L);
         other.setAvatarUrl("/uploads/avatars/a.png");
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(requester));
-        when(userRepository.findMentionCandidates("ali", List.of(), 1L, 8)).thenReturn(List.of(other));
+        when(userRepository.findMembers("ali", 1L, 8)).thenReturn(List.of(other));
 
         List<UserSearchResponse> suggestions = service.search(EMAIL, "  ali ");
 

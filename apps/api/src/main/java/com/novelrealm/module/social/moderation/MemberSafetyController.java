@@ -35,7 +35,13 @@ class MemberSafetyController {
     @GetMapping("/me/blocks")
     CursorPageResponse<MemberSummaryResponse> blocks(@RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "20") int limit, Authentication auth) {
-        return safety.blocked(auth.getName(), cursor, limit);
+        return safety.restricted(auth.getName(), MemberSafetyService.RestrictionKind.BLOCK, cursor, limit);
+    }
+
+    @GetMapping("/me/mutes")
+    CursorPageResponse<MemberSummaryResponse> mutes(@RequestParam(required = false) @Nullable String cursor,
+            @RequestParam(defaultValue = "20") int limit, Authentication auth) {
+        return safety.restricted(auth.getName(), MemberSafetyService.RestrictionKind.MUTE, cursor, limit);
     }
 
     @PutMapping("/me/blocks/{memberId}")

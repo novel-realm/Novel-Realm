@@ -60,7 +60,7 @@ class MemberProfileService {
                     coalesce(p.private_profile, false) AS private_profile, coalesce(p.share_library, false) AS share,
                     coalesce(p.show_comments, false) AS show_comments, coalesce(p.show_stats, false) AS show_stats,
                     p.accent, p.pinned_post_id, u.created_at, rights.allowed,
-                    EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = :viewer AND member_id = u.id AND kind = 'MUTE') AS muted,
+                    social_muted(:viewer, u.id) AS muted,
                     EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND member_id = u.id AND kind = 'MEMBER') AS reported,
                     EXISTS (SELECT 1 FROM social_follow WHERE follower_id = u.id AND followed_id = :viewer
                         AND status = 'FOLLOWING') AS follows_you,
@@ -68,7 +68,7 @@ class MemberProfileService {
                         AND kind = 'BLOCK') AS blocked
                 FROM users u LEFT JOIN social_preference p ON p.user_id = u.id
                 LEFT JOIN social_follow f ON f.followed_id = u.id AND f.follower_id = :viewer
-                CROSS JOIN LATERAL (SELECT social_can_read(:viewer, u.id) AS allowed) rights
+                CROSS JOIN LATERAL (SELECT social_can_visit(:viewer, u.id) AS allowed OFFSET 0) rights
                 WHERE u.id = :member AND u.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = u.id
                     AND member_id = :viewer AND kind = 'BLOCK')
                 """).param("member", member).param("viewer", viewer)
@@ -111,7 +111,7 @@ class MemberProfileService {
                 counts.followers(), counts.following(), profile.muted(), profile.reported(), sections,
                 profile.actions(), showcase, shelves, tabs, ownerOnly, profile.allowed() ? look.accent() : null,
                 profile.allowed() ? look.pinnedPostId() : null, profile.allowed() ? look.memberSince() : null,
-                profile.allowed() ? postCount(member) : null, profile.followsYou(), known.faces(), known.count(),
+                profile.allowed() ? postCount(viewer, member) : null, profile.followsYou(), known.faces(), known.count(),
                 profile.blocked());
     }
 
@@ -138,9 +138,12 @@ class MemberProfileService {
         };
     }
 
-    private long postCount(long member) {
-        return jdbc.sql("SELECT count(*) FROM social_post WHERE author_id = ? AND deleted_at IS NULL")
-                .param(member).query(Long.class).single();
+    /** The header opens Activity. Quotes have their own tab, and withdrawn threads stay off the profile. */
+    private long postCount(long viewer, long member) {
+        return jdbc.sql("""
+                SELECT count(*) FROM social_post p WHERE p.author_id = ? AND p.kind IN ('NOTE', 'REVIEW')
+                    AND p.deleted_at IS NULL AND social_post_listed(?, p)
+                """).params(member, viewer).query(Long.class).single();
     }
 
     CursorPageResponse<SharedShelfNovelResponse> shelf(String email, long member, long shelf, @Nullable String cursor,
@@ -214,9 +217,9 @@ class MemberProfileService {
     private Counts counts(long viewer, long member) {
         return jdbc.sql("""
                 SELECT (SELECT count(*) FROM social_follow WHERE followed_id = :member AND status = 'FOLLOWING'
-                        AND NOT social_hidden(:viewer, follower_id)) AS followers,
+                        AND NOT social_blocked(:viewer, follower_id)) AS followers,
                        (SELECT count(*) FROM social_follow WHERE follower_id = :member AND status = 'FOLLOWING'
-                        AND NOT social_hidden(:viewer, followed_id)) AS following
+                        AND NOT social_blocked(:viewer, followed_id)) AS following
                 """).param("member", member).param("viewer", viewer).query(Counts.class).single();
     }
 
@@ -226,7 +229,7 @@ class MemberProfileService {
                 SELECT u.id, u.pseudo, u.avatar_url, count(*) OVER () AS total
                 FROM social_follow f JOIN users u ON u.id = f.follower_id
                 JOIN social_follow mine ON mine.follower_id = :viewer AND mine.followed_id = u.id AND mine.status = 'FOLLOWING'
-                WHERE f.followed_id = :member AND f.status = 'FOLLOWING' AND NOT social_hidden(:viewer, u.id)
+                WHERE f.followed_id = :member AND f.status = 'FOLLOWING' AND NOT social_blocked(:viewer, u.id)
                 ORDER BY f.id DESC LIMIT 3
                 """).param("viewer", viewer).param("member", member)
                 .query((r, i) -> new KnownFace(new MemberFaceResponse(r.getLong("id"), r.getString("pseudo"), r.getString("avatar_url")),
@@ -275,11 +278,7 @@ class MemberProfileService {
             switch (identity.relation()) {
                 case FOLLOWING -> actions.add(MemberAction.UNFOLLOW);
                 case REQUESTED -> actions.add(MemberAction.CANCEL_REQUEST);
-                case NONE -> {
-                    if (!muted && !reported) {
-                        actions.add(privateProfile ? MemberAction.REQUEST_FOLLOW : MemberAction.FOLLOW);
-                    }
-                }
+                case NONE -> actions.add(privateProfile ? MemberAction.REQUEST_FOLLOW : MemberAction.FOLLOW);
                 default -> { }
             }
 

@@ -112,7 +112,7 @@ class MemberCommentsService {
     private boolean shown(long viewer, long member) {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM users u JOIN social_preference p ON p.user_id = u.id
-                    WHERE u.id = :member AND u.deleted_at IS NULL AND p.show_comments AND social_can_read(:viewer, u.id))
+                    WHERE u.id = :member AND u.deleted_at IS NULL AND p.show_comments AND social_can_visit(:viewer, u.id))
                 """).param("member", member).param("viewer", viewer).query(Boolean.class).single();
     }
 

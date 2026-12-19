@@ -37,20 +37,12 @@ import com.novelrealm.platform.web.CursorPageResponse;
 @Transactional(readOnly = true)
 public class SocialFeedService {
 
-    // Apply this before the per-author limit too. A private or reported reply cannot disclose an empty thread.
-    private static final String HAS_DISCUSSION = """
-            AND (%1$s.deleted_at IS NULL OR EXISTS (
-                SELECT 1 FROM social_reply rp WHERE rp.post_id = %1$s.id AND social_can_read(:viewer, rp.author_id)
-                AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND reply_id = rp.id
-                    AND kind = 'REPLY')))
-            """;
-
     /**
      * A post anchored to a chapter passes the spoiler gate of the database, {@code spoiler_open}, unless the viewer asked
      * to reveal it. A written review also needs a whole edition read, as on the novel page. A rating alone stays
      * public. OFFSET 0 keeps PostgreSQL from repeating the gate for every column that uses it.
      */
-    private static final String VISIBLE_AMONG = """
+    private static final String POST_ROWS = """
             FROM %s JOIN users u ON u.id = p.author_id
             LEFT JOIN novels n ON n.id = p.novel_id
             LEFT JOIN chapters c ON c.id = p.chapter_id
@@ -65,14 +57,13 @@ public class SocialFeedService {
                         OR social_review_open(:viewer, p.novel_id, mark.marked))
                 )) AS open OFFSET 0
             ) gate
-            WHERE social_can_read(:viewer, p.author_id)
-              AND (p.hidden_at IS NULL OR p.author_id = :viewer)
-              AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = p.id AND kind = 'POST')
-              AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = :viewer AND post_id = p.id)
-            """ + HAS_DISCUSSION.formatted("p");
+            """;
 
     private static final String ALL_POSTS = "social_post p";
-    private static final String VISIBLE = VISIBLE_AMONG.formatted(ALL_POSTS);
+    private static final String VISIBLE = POST_ROWS.formatted(ALL_POSTS) + """
+            WHERE social_post_listed(:viewer, p) AND CASE WHEN u.deleted_at IS NULL
+                THEN social_can_visit(:viewer, p.author_id) ELSE social_can_read(:viewer, p.author_id) END
+            """;
 
     private static final String PROJECTION = """
             SELECT p.id, coalesce(p.removed_attachment, p.kind) AS kind, p.author_id, u.pseudo, u.avatar_url,
@@ -92,9 +83,7 @@ public class SocialFeedService {
                     FROM social_media m WHERE m.post_id = p.id)::text AS media,
                 EXISTS (SELECT 1 FROM social_reaction WHERE post_id = p.id AND user_id = :viewer) AS reacted,
                 (SELECT count(*) FROM social_reaction WHERE post_id = p.id AND NOT social_hidden(:viewer, user_id)) AS reaction_count,
-                (SELECT count(*) FROM social_reply rp WHERE rp.post_id = p.id AND social_can_read(:viewer, rp.author_id)
-                    AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND reply_id = rp.id
-                        AND kind = 'REPLY')) AS reply_count
+                (SELECT count(*) FROM social_reply rp WHERE rp.post_id = p.id AND social_reply_visible(:viewer, rp)) AS reply_count
             """;
 
     /**
@@ -102,8 +91,8 @@ public class SocialFeedService {
      * of each past the cursor, through social_post_author, then the newest of all. Scanning every post of the site and
      * testing each with social_can_read made the page cost grow with the site rather than with the follows: 200 ms for
      * 21 posts out of 4,000 in the load test. social_can_read depends on the author alone, so it runs once per member
-     * here; the other tests of {@link #VISIBLE_AMONG} hold a post, and run before each member's cut, so that a post
-     * they drop never pushes out an older one the page should show. The posts come first in the FROM list, so that the
+     * here. The post filter runs before each member's cut so a hidden post never pushes an older one off the page.
+     * The posts come first in the FROM list, so that the
      * planner joins the rest to this page rather than to every post.
      */
     private static final String FOLLOWED = """
@@ -111,16 +100,12 @@ public class SocialFeedService {
                 FROM (SELECT followed_id AS id FROM social_follow WHERE follower_id = :viewer AND status = 'FOLLOWING'
                     UNION ALL SELECT :viewer) member
                 CROSS JOIN LATERAL (SELECT own.id, own.published_at FROM social_post own
-                    WHERE own.author_id = member.id AND (own.hidden_at IS NULL OR own.author_id = :viewer)
-                      AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND post_id = own.id
-                          AND kind = 'POST')
-                      AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = :viewer AND post_id = own.id)
-                      %s
+                    WHERE own.author_id = member.id AND social_post_listed(:viewer, own)
                       AND (cast(:time AS timestamptz) IS NULL OR (own.published_at, own.id) < (:time, :id))
                     ORDER BY own.published_at DESC, own.id DESC LIMIT :limit) newest
                 WHERE social_can_read(:viewer, member.id)
                 ORDER BY newest.published_at DESC, newest.id DESC LIMIT :limit) page
-            JOIN social_post p ON p.id = page.id""".formatted(HAS_DISCUSSION.formatted("own"));
+            JOIN social_post p ON p.id = page.id""";
 
     /** The tallest and the widest a single image is drawn, 4:5 and 1.91:1, as Instagram clamps them. */
     private static final float TALLEST = 0.8f;
@@ -143,13 +128,15 @@ public class SocialFeedService {
 
     /** « Abonnements » holds the members followed and the viewer's own posts; « Communauté » every readable post. */
     CursorPageResponse<SocialPostResponse> feed(String email, String scope, @Nullable String cursor, int limit) {
-        String posts = switch (scope.toLowerCase(Locale.ROOT)) {
-            case "community" -> ALL_POSTS;
-            case "following" -> FOLLOWED;
+        long viewer = access.viewer(email);
+        var query = switch (scope.toLowerCase(Locale.ROOT)) {
+            case "community" -> new PageQuery(viewer, ALL_POSTS,
+                    " AND social_can_read(:viewer, p.author_id) AND social_post_listed(:viewer, p) ", 0, ALL_KINDS);
+            case "following" -> new PageQuery(viewer, FOLLOWED, "", 0, ALL_KINDS);
             default -> throw SocialAccessService.invalid(SocialErrorKind.UNKNOWN_FEED);
         };
 
-        return page(new PageQuery(access.viewer(email), posts, "", 0, ALL_KINDS), cursor, limit);
+        return page(query, cursor, limit);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -157,7 +144,9 @@ public class SocialFeedService {
         long viewer = access.viewer(email);
         access.requireProfile(viewer, member);
 
-        String filter = " AND p.author_id = :member AND p.kind IN (:kinds) AND p.deleted_at IS NULL ";
+        String filter = """
+                 AND p.author_id = :member AND p.kind IN (:kinds) AND p.deleted_at IS NULL AND social_post_listed(:viewer, p)
+                """;
 
         return page(new PageQuery(viewer, ALL_POSTS, filter, member, request.kinds()),
                 request.cursor(), request.limit());
@@ -188,8 +177,9 @@ public class SocialFeedService {
 
     private CursorPageResponse<SocialPostResponse> page(PageQuery query, @Nullable String cursor, int limit) {
         var before = FeedCursorRequest.parse(cursor);
-        var rows = jdbc.sql(PROJECTION + VISIBLE_AMONG.formatted(query.posts()) + query.filter() + """
-                 AND (cast(:time AS timestamptz) IS NULL OR (p.published_at, p.id) < (:time, :id))
+        var rows = jdbc.sql(PROJECTION + POST_ROWS.formatted(query.posts()) + """
+                 WHERE (cast(:time AS timestamptz) IS NULL OR (p.published_at, p.id) < (:time, :id))
+                """ + query.filter() + """
                  ORDER BY p.published_at DESC, p.id DESC LIMIT :limit
                 """).param("time", before.time()).param("id", before.id()).param("member", query.member())
                 .param("kinds", query.kinds()).param("viewer", query.viewer()).param("reveal", false)

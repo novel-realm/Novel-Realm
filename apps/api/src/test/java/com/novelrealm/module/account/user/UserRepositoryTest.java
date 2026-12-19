@@ -121,6 +121,20 @@ class UserRepositoryTest {
     }
 
     @Test
+    void aMutedMemberAppearsOnRequestButStaysOutOfMentionSuggestions() {
+        long requester = user("Requester");
+        long muted = user("Muted");
+        entities.getEntityManager().createNativeQuery("""
+                INSERT INTO social_restriction(owner_id, member_id, kind) VALUES (:viewer, :member, 'MUTE')
+                """).setParameter("viewer", requester).setParameter("member", muted).executeUpdate();
+
+        assertThat(pseudos(users.findMembers("Mute", requester, 8))).containsExactly("Muted");
+        assertThat(users.findMentionCandidates("Mute", List.of(muted), requester, 8)).isEmpty();
+        assertThat(users.hiddenFrom(requester)).containsExactly(muted);
+        assertThat(users.hiddenFrom(muted)).isEmpty();
+    }
+
+    @Test
     void theMentionCandidatesIgnoreTheAccentsOfThePseudoAndOfTheQuery() {
         long requester = user("Requester");
         user("Élodie");
@@ -162,15 +176,20 @@ class UserRepositoryTest {
     }
 
     @Test
-    void aWildcardOfLikeInTheQueryMatchesOnlyItself() {
+    void memberSearchTreatsWildcardsAndBackslashesAsLiteralCharacters() {
         long requester = user("Requester");
         user("snake_case");
         user("snakeXcase");
         user("100%");
         user("1000");
+        user("Écho\\Page");
+        user("ÉchoPage");
 
         assertThat(pseudos(users.findMentionCandidates("e_c", List.of(), requester, 8))).containsExactly("snake_case");
         assertThat(pseudos(users.findMentionCandidates("0%", List.of(), requester, 8))).containsExactly("100%");
+        assertThat(pseudos(users.findMembers("É_C", requester, 8))).containsExactly("snake_case");
+        assertThat(pseudos(users.findMembers("0%", requester, 8))).containsExactly("100%");
+        assertThat(pseudos(users.findMembers("echo\\p", requester, 8))).containsExactly("Écho\\Page");
     }
 
     private long user(String pseudo) {
