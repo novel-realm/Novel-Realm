@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -33,9 +35,8 @@ internal data class NewMessageUiState(
     val recents: List<DirectConversationResponse> = emptyList(),
     val recentDetails: Map<Long, MessagingCandidateResponse> = emptyMap(),
     val candidates: List<MessagingCandidateResponse> = emptyList(),
-    val next: String? = null,
+    val nextPage: NextPage = NextPage(),
     val loading: Boolean = true,
-    val loadingMore: Boolean = false,
     val error: UiText? = null,
 )
 
@@ -102,6 +103,7 @@ internal sealed interface NewMessageAction {
     data class Search(val query: String) : NewMessageAction
     data object Retry : NewMessageAction
     data object More : NewMessageAction
+    data object RetryMore : NewMessageAction
 }
 
 internal class NewMessageViewModel(private val directory: MessageDirectoryRepository,
@@ -127,34 +129,49 @@ internal class NewMessageViewModel(private val directory: MessageDirectoryReposi
         when (action) {
             is NewMessageAction.Search -> if (action.query != state.value.query) load(action.query)
             NewMessageAction.Retry -> load(state.value.query)
-            NewMessageAction.More -> with(state.value) { if (!loading && !loadingMore && next != null) more() }
+            NewMessageAction.More -> more(retry = false)
+            NewMessageAction.RetryMore -> more(retry = true)
         }
     }
 
     private fun load(query: String) {
         job?.cancel()
-        state.update { it.copy(query = query, candidates = emptyList(), next = null, loading = true, error = null) }
+        state.update {
+            it.copy(query = query, candidates = emptyList(), nextPage = NextPage(), loading = true, error = null)
+        }
+
         job = viewModelScope.launch {
             if (query.isNotEmpty()) delay(SEARCH_DELAY)
 
-            when (val page = directory.candidates(query)) {
+            val page = directory.candidates(query)
+            ensureActive()
+
+            when (page) {
                 is ApiResult.Success -> state.update {
-                    it.copy(candidates = page.data.items, next = page.data.nextCursor, loading = false)
+                    it.copy(candidates = page.data.items, nextPage = NextPage(page.data.nextCursor), loading = false)
                 }
                 is ApiResult.Error -> state.update { it.copy(loading = false, error = page.wording()) }
             }
         }
     }
 
-    private fun more() {
+    private fun more(retry: Boolean) {
         val current = state.value
-        state.update { it.copy(loadingMore = true) }
+
+        if (current.loading || !current.nextPage.canStart(retry)) return
+
+        state.update { it.copy(nextPage = current.nextPage.started()) }
         job = viewModelScope.launch {
-            val page = directory.candidates(current.query, current.next).dataOrNull()
-            state.update {
-                if (page == null) it.copy(loadingMore = false)
-                else it.copy(candidates = (it.candidates + page.items).distinctBy { row -> row.member.id },
-                    next = page.nextCursor, loadingMore = false)
+            val result = directory.candidates(current.query, current.nextPage.cursor)
+            ensureActive()
+
+            when (result) {
+                is ApiResult.Error -> state.update { it.copy(nextPage = it.nextPage.failed(result.wording())) }
+                is ApiResult.Success -> state.update { now ->
+                    val rows = (now.candidates + result.data.items).distinctBy { it.member.id }
+
+                    now.copy(candidates = rows, nextPage = now.nextPage.advanced(result.data.nextCursor))
+                }
             }
         }
     }

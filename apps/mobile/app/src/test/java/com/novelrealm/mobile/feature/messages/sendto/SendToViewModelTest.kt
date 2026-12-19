@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
+import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.session.SessionStore
@@ -73,6 +74,32 @@ class SendToViewModelTest {
     private val kenji = Recipient(3, "Kenji", null, reach = MessagingReach.OPEN)
     private val server = MessagingServer()
     private val viewModel = viewModel()
+
+    @Test
+    fun aRecipientPageRetryKeepsPicksAndStopsAtTheFinalCursor() = runTest {
+        val pages = MessagePagingFixture()
+        val model = SendToViewModel(pages.directory, pages.conversations, pages.messages)
+        model.onAction(SendToAction.Open(SendItem.Share(book)))
+        model.onAction(SendToAction.Toggle(model.uiState.value.people.single()))
+        model.onAction(SendToAction.More)
+
+        val failed = model.uiState.value
+        assertTrue(failed.nextPage.canStart(retry = true))
+        assertEquals(listOf(margaux.id), failed.people.map { it.id })
+
+        pages.beforeAppend = {}
+        model.onAction(SendToAction.More)
+        assertEquals(listOf(null, "second"), pages.cursors)
+
+        model.onAction(SendToAction.RetryMore)
+        model.onAction(SendToAction.More)
+
+        val restored = model.uiState.value
+        assertEquals(listOf(null, "second", "second"), pages.cursors)
+        assertEquals(setOf(margaux.id), restored.pickedIds)
+        assertEquals(listOf(margaux.id, kenji.id), restored.people.map { it.id })
+        assertNull(restored.nextPage.cursor)
+    }
 
     @Test
     fun theItemGoesToOnePersonInTheirConversationAndTheSheetGivesWayToTheReceipt() = runTest {

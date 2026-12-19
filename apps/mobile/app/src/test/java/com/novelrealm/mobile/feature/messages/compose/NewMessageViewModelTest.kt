@@ -6,14 +6,23 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class NewMessageViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
     private val margaux = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
     private val kenji = DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Kenji")
     private val recent = DirectConversationResponse(false, 9, null, margaux, false, false,
@@ -21,6 +30,48 @@ class NewMessageViewModelTest {
 
     private fun candidate(member: DirectMemberResponse, reach: MessagingReach) =
         MessagingCandidateResponse(null, null, null, true, false, member, reach)
+
+    @Test
+    fun aFailedAppendKeepsThePeopleAndRetriesOnlyItsCursor() = runTest {
+        val pages = MessagePagingFixture()
+        val model = NewMessageViewModel(pages.directory, pages.conversations)
+        model.onAction(NewMessageAction.More)
+
+        val failed = model.uiState.value
+        assertEquals(listOf(margaux), failed.candidates.map { it.member })
+        assertNull(failed.error)
+        assertTrue(failed.nextPage.canStart(retry = true))
+
+        pages.beforeAppend = {}
+        model.onAction(NewMessageAction.More)
+        assertEquals(listOf(null, "second"), pages.cursors)
+
+        model.onAction(NewMessageAction.RetryMore)
+        assertEquals(listOf(null, "second", "second"), pages.cursors)
+        assertEquals(listOf(margaux, kenji), model.uiState.value.candidates.map { it.member })
+        assertFalse(model.uiState.value.nextPage.showFooter)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun changingTheSearchCancelsTheAppendAndClearsItsFooter() = runTest {
+        val pages = MessagePagingFixture()
+        val pending = CompletableDeferred<Unit>()
+        pages.beforeAppend = { pending.await() }
+
+        val model = NewMessageViewModel(pages.directory, pages.conversations)
+        model.onAction(NewMessageAction.More)
+        assertTrue(model.uiState.value.nextPage.loading)
+
+        model.onAction(NewMessageAction.Search("Ken"))
+        pending.complete(Unit)
+        advanceUntilIdle()
+
+        val state = model.uiState.value
+        assertEquals(listOf(kenji), state.candidates.map { it.member })
+        assertFalse(state.nextPage.showFooter)
+        assertNull(state.nextPage.cursor)
+    }
 
     @Test
     fun recentsComeFirstAndNobodyShowsTwice() {
