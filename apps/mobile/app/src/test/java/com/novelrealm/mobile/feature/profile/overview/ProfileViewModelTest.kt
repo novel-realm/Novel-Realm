@@ -170,13 +170,15 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun mutingClearsTheOldProjectionEvenWhenTheNextReadFails() = runTest {
+    fun mutingPreservesTheProfileEvenWhenTheNextReadFails() = runTest {
         val page = profile("userId" to MEMBER_ID)
         page.onAction(ProfileAction.Refresh)
 
         api.failure = IOException("offline")
         page.onAction(ProfileAction.Change(MemberCommand.Mute))
-        assertNull(page.uiState.value.profile)
+        assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+        assertEquals(true, page.uiState.value.profile?.muted)
+        assertEquals(true, page.uiState.value.profile?.member?.muted)
 
         api.failure = null
         page.onAction(ProfileAction.Refresh)
@@ -206,7 +208,7 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun anAcknowledgedReportClearsOnlyItsProfileBeforeReturningFromTheForm() = runTest {
+    fun reportingKeepsTheProfileVisibleAndDoesNotMuteOrBlock() = runTest {
         val page = profile("userId" to MEMBER_ID)
         page.onAction(ProfileAction.Refresh)
         api.relationships.report(MEMBER_ID + 1, "Other member")
@@ -215,12 +217,28 @@ class ProfileViewModelTest {
         api.relationships.report(MEMBER_ID, "Offensive content")
         api.failure = IOException("offline")
         page.onAction(ProfileAction.Refresh)
-        assertNull(page.uiState.value.profile)
+        assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
         assertTrue(page.uiState.value.notices.isEmpty())
 
         api.failure = null
         page.onAction(ProfileAction.Refresh)
-        assertEquals(MemberAudience.LIMITED, page.uiState.value.profile?.audience)
+        assertEquals(MemberAudience.MEMBERS, page.uiState.value.profile?.audience)
+        assertEquals(true, page.uiState.value.profile?.reported)
+        assertFalse(api.blocked)
+        assertFalse(api.muted)
+    }
+
+    @Test
+    fun aBlockFromTheReportSheetClosesTheProfileStillOnScreen() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        api.relationships.report(MEMBER_ID, "Spam")
+        assertEquals(true, page.uiState.value.profile?.reported)
+
+        api.relationships.change(MEMBER_ID, MemberCommand.Block)
+
+        assertEquals(true, page.uiState.value.profile?.blocked)
+        assertFalse(page.uiState.value.loading)
         assertNull(page.uiState.value.profile?.member?.bio)
     }
 

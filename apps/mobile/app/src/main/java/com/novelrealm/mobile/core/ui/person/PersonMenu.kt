@@ -28,6 +28,7 @@ enum class MemberMenuItem(@param:StringRes val label: Int, val icon: ImageVector
     ForgetRecent(R.string.ui_person_remove_from_recents_label, Icons.Outlined.Close),
     RemoveFollower(R.string.ui_person_remove_follower_label, Icons.Outlined.PersonRemove, destructive = true),
     Mute(R.string.common_mute, Icons.AutoMirrored.Outlined.VolumeOff),
+    Unmute(R.string.profile_unmute_label, Icons.AutoMirrored.Outlined.VolumeOff),
     Report(R.string.common_report, Icons.Outlined.Flag),
 }
 

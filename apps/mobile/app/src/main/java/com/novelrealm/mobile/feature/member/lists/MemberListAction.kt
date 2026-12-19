@@ -9,7 +9,7 @@ sealed interface MemberListAction {
     data class Follow(val memberId: Long) : MemberListAction
     data class Answer(val memberId: Long, val accept: Boolean) : MemberListAction
     data class RemoveFollower(val memberId: Long) : MemberListAction
-    data class Mute(val memberId: Long) : MemberListAction
+    data class Mute(val memberId: Long, val muted: Boolean = true) : MemberListAction
     data class NoticeHandled(val id: String, val undo: Boolean) : MemberListAction
     data class FollowSuggestion(val memberId: Long) : MemberListAction
     data class DismissSuggestion(val memberId: Long) : MemberListAction

@@ -11,7 +11,12 @@ import com.novelrealm.mobile.core.ui.person.MemberMenuItem
  * What the rows of one tab show: the items of their menu, whether “Follows you” marks a follower (never in the owner's
  * own Followers tab, where everyone does) and the message of the empty tab.
  */
-internal data class MemberTabLook(val menu: List<MemberMenuItem>, val followsYouMark: Boolean, val empty: NrMessage)
+internal data class MemberTabLook(private val items: List<MemberMenuItem>, val followsYouMark: Boolean,
+    val empty: NrMessage) {
+    fun menu(muted: Boolean) = if (muted) items.map {
+        if (it == MemberMenuItem.Mute) MemberMenuItem.Unmute else it
+    } else items
+}
 
 private val Visiting = listOf(MemberMenuItem.Message, MemberMenuItem.Mute, MemberMenuItem.Report)
 private val Requests = listOf(MemberMenuItem.Message, MemberMenuItem.Report)

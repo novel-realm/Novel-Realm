@@ -52,7 +52,7 @@ internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions
     if (state.preview || MemberAction.EDIT in profile.actions) return
 
     val command = profile.member.relation.followCommand()
-    val writes = !profile.muted && !profile.reported && profile.audience != MemberAudience.LIMITED
+    val writes = !profile.blocked && profile.audience != MemberAudience.LIMITED
 
     if (writes && state.reach?.reach != MessagingReach.CLOSED) {
         NrOutlinedIconButton(
