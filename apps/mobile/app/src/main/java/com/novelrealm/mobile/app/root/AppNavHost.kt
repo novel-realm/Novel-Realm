@@ -17,8 +17,6 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.mobile.app.cardprinter.printingCards
-import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.navigation.book.BookOpenerPanel
 import com.novelrealm.mobile.app.navigation.book.BookTap
 import com.novelrealm.mobile.app.navigation.book.rememberBookTap
@@ -26,6 +24,7 @@ import com.novelrealm.mobile.app.navigation.composer.composerDestinations
 import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
 import com.novelrealm.mobile.app.navigation.inbox.routeOf
 import com.novelrealm.mobile.app.navigation.library.libraryDestinations
+import com.novelrealm.mobile.app.navigation.member.memberDestinations
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
 import com.novelrealm.mobile.app.navigation.novel.novelDestinations
 import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
@@ -43,8 +42,6 @@ import com.novelrealm.mobile.app.shell.SHOW_FEED
 import com.novelrealm.mobile.app.shell.ShellNavigation
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.app.shell.ShellScreen
-import com.novelrealm.mobile.app.shell.feedNavigation
-import com.novelrealm.mobile.app.shell.profileNavigation
 import com.novelrealm.mobile.app.statebanner.AppStatePanel
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -71,13 +68,6 @@ import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
-import com.novelrealm.mobile.feature.member.lists.MemberListsNavigation
-import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
-import com.novelrealm.mobile.feature.member.lists.MemberListsScreen
-import com.novelrealm.mobile.feature.member.search.ReaderSearchNavigation
-import com.novelrealm.mobile.feature.member.search.ReaderSearchRoute
-import com.novelrealm.mobile.feature.member.search.ReaderSearchScreen
-import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.profile.customize.CustomizeNavigation
 import com.novelrealm.mobile.feature.profile.edit.EditProfileNavigation
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
@@ -85,18 +75,8 @@ import com.novelrealm.mobile.feature.profile.edit.EditProfileScreen
 import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteNavigation
 import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteRoute
 import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteScreen
-import com.novelrealm.mobile.feature.profile.report.ReportMemberNavigation
-import com.novelrealm.mobile.feature.profile.report.ReportMemberRoute
-import com.novelrealm.mobile.feature.profile.report.ReportMemberScreen
-import com.novelrealm.mobile.feature.profile.shelf.SharedShelfNavigation
-import com.novelrealm.mobile.feature.profile.shelf.SharedShelfRoute
-import com.novelrealm.mobile.feature.profile.shelf.SharedShelfScreen
-import com.novelrealm.mobile.feature.profile.showcase.ShowcaseNavigation
 import com.novelrealm.mobile.feature.profile.showcase.ShowcaseRoute
-import com.novelrealm.mobile.feature.profile.showcase.ShowcaseScreen
-import com.novelrealm.mobile.feature.profile.visit.PublicProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
-import com.novelrealm.mobile.feature.profile.visit.PublicProfileScreen
 import com.novelrealm.mobile.feature.quote.forge.ForgeRoute
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNavigation
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
@@ -107,9 +87,7 @@ import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsRoute
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsScreen
 import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
-import com.novelrealm.mobile.feature.socialfeed.post.PostNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
-import com.novelrealm.mobile.feature.socialfeed.post.PostScreen
 
 @Composable
 internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier = Modifier) {
@@ -270,41 +248,6 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
     }
 
     inboxDestinations(stack) { inputs.value.books(it) }
-}
-
-private fun EntryProviderScope<NavKey>.memberDestinations(stack: RouteStack, send: (SendItem) -> Unit,
-    books: (CommunityBook) -> Unit) {
-    screen<PostRoute>(stack) { nav ->
-        val open: (Any) -> Unit = { nav.openOrSend(it, send, books) }
-        val feed = feedNavigation(open) { open(it) }.printingCards()
-        PostScreen(nav.route(), PostNavigation(feed, nav.back))
-    }
-
-    screen<PublicProfileRoute>(stack) { nav ->
-        PublicProfileScreen(PublicProfileNavigation(profileNavigation({ nav.openOrSend(it, send, books) }, nav.back)))
-    }
-
-    screen<ReaderSearchRoute>(stack) { nav ->
-        ReaderSearchScreen(ReaderSearchNavigation(nav.back, { id -> nav.navigate(PublicProfileRoute(id)) },
-            { id -> nav.navigate(ConversationRoute(memberId = id)) },
-            { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }))
-    }
-
-    screen<MemberListsRoute>(stack) { nav ->
-        MemberListsScreen(nav.route(), MemberListsNavigation(nav.back,
-            { nav.navigate(PublicProfileRoute(it)) }, { nav.navigate(ConversationRoute(memberId = it)) },
-            { id, pseudo -> nav.navigate(ReportMemberRoute(id, pseudo)) }, { nav.openOrSend(it, send, books) },
-            { nav.navigate(ReaderSearchRoute()) }))
-    }
-
-    screen<ShowcaseRoute>(stack) { nav -> ShowcaseScreen(ShowcaseNavigation(nav.back)) }
-    screen<SharedShelfRoute>(stack) { nav ->
-        SharedShelfScreen(nav.route(), SharedShelfNavigation(nav.back) { nav.openBook(it, books) })
-    }
-
-    screen<ReportMemberRoute>(stack) { nav ->
-        ReportMemberScreen(nav.route(), ReportMemberNavigation(nav.back))
-    }
 }
 
 /**
