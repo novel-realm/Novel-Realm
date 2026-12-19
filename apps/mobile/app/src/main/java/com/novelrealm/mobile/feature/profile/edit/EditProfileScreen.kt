@@ -43,7 +43,6 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
@@ -68,7 +67,18 @@ fun EditProfileScreen(navigation: EditProfileNavigation, modifier: Modifier = Mo
     val customize = CustomizePart(customization, customizer::onAction, navigation.customize)
     val onAction: (EditProfileAction) -> Unit = { action ->
         when (action) {
-            EditProfileAction.Back -> navigation.onBack()
+            EditProfileAction.Back -> {
+                if (!editSave(state, customization).saving) {
+                    viewModel.onAction(action)
+                    customizer.discard()
+                }
+
+                navigation.onBack()
+            }
+            EditProfileAction.Refresh -> {
+                if (state.user == null) viewModel.onAction(action)
+                customizer.onAction(CustomizeAction.Load)
+            }
             EditProfileAction.Save -> {
                 viewModel.onAction(action)
                 customizer.onAction(CustomizeAction.Save)
@@ -119,7 +129,7 @@ internal fun EditProfileContent(state: EditProfileUiState, customize: CustomizeP
         if (state.user != null) SaveProfileButton(save) { onAction(EditProfileAction.Save) }
     })
 
-    NrScreen(frame, editFeedback(state, customize.state.error, onAction), modifier) { padding ->
+    NrScreen(frame, editFeedback(state, customize.state, onAction), modifier) { padding ->
         state.user?.let { user ->
             Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
                 ProfileImageHeader(user, state, customize.state.draft?.accent, choices)
@@ -161,16 +171,18 @@ private fun imagePickers(onPick: (ImageKind, Uri) -> Unit): Map<ImageKind, Image
     }
 
 @Composable
-private fun editFeedback(state: EditProfileUiState, customizeError: UiText?,
+private fun editFeedback(state: EditProfileUiState, customize: CustomizeUiState,
     onAction: (EditProfileAction) -> Unit): NrScreenFeedback {
     val ready = state.user != null
     val retry = NrMessageActionSpec(stringResource(R.string.common_retry), { onAction(EditProfileAction.Refresh) })
-    val message = state.error?.resolve()?.let { NrMessage(it, "", retry.takeUnless { ready }) }
-        ?: customizeError?.resolve()?.let { NrMessage(it, "", retry.takeUnless { ready }) }
+    val error = if (ready && customize.loadFailed) customize.error else state.error
+    val message = (error ?: customize.error)?.resolve()?.let {
+        NrMessage(it, "", retry.takeIf { !ready || customize.loadFailed })
+    }
 
     return when {
-        !profileOnline() -> NrScreenFeedback(NrPhase.Offline(
-            NrMessage(stringResource(R.string.common_offline_title), "", retry), ready))
+        !ready && state.error != null && !profileOnline() -> NrScreenFeedback(NrPhase.Offline(
+            NrMessage(stringResource(R.string.common_offline_title), "", retry), hasContent = false))
         ready -> NrScreenFeedback(banner = message)
         message != null -> NrScreenFeedback(NrPhase.Error(message))
         else -> NrScreenFeedback(NrPhase.Loading(NrSkeletonPattern.Row))

@@ -24,7 +24,7 @@ internal fun ProfileVisibilityRows(state: CustomizeUiState, onAction: (Customize
     val private = preferences.privateProfile
     val enabled = !state.saving
 
-    VisibilitySwitch(Visibility(R.string.profile_comments_tab_label, draft.showComments, private, enabled)) {
+    VisibilitySwitch(Visibility(R.string.settings_profile_comments_label, draft.showComments, private, enabled)) {
         onAction(CustomizeAction.ShowComments(it))
     }
 
