@@ -26,7 +26,6 @@ data class PostUiState(
     val repliesLoaded: Boolean = false,
     val sent: Long? = null,
     val removed: PostModeration? = null,
-    val published: Long? = null,
     val failed: PostAction? = null,
     val error: UiText? = null,
     val me: UserResponse? = null,
@@ -44,6 +43,22 @@ internal fun PostUiState.display(row: SocialPostResponse): SocialPostResponse {
 
 internal fun PostUiState.pendingWithdrawal(): PostUiState =
     if (deleting.isEmpty()) this else copy(post = post?.withoutPublication(), revealedContent = null)
+
+/** Returning from a profile must never redisplay its blocked author, even from a response already in flight. */
+internal fun PostUiState.afterBlock(authors: Set<Long>): PostUiState {
+    val current = post ?: return this
+
+    return when {
+        authors.isEmpty() -> this
+        current.author.id in authors -> PostUiState(removed = PostModeration.Block)
+        else -> {
+            val kept = replies.filterNot { it.author.id in authors }
+            val dropped = replies.size - kept.size
+
+            copy(replies = kept, post = current.copy(replyCount = (current.replyCount - dropped).coerceAtLeast(0)))
+        }
+    }
+}
 
 /** The server still counts replies hidden on this page until their undo notices expire. */
 internal fun PostUiState.excludingPendingReplies(row: SocialPostResponse): SocialPostResponse =

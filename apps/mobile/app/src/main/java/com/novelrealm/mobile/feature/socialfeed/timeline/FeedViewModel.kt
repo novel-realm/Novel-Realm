@@ -38,12 +38,22 @@ class FeedViewModel(
     private val moderation = FeedModeration(viewModelScope, services, state) { change -> state.update(change) }
     private val hearts = mutableSetOf<Long>()
     private val removalsDuringPage = mutableListOf<PostChange.Removal>()
-    private val blockedDuringPage = mutableSetOf<Long>()
+    private val hiddenDuringPage = mutableSetOf<Long>()
 
     init {
         viewModelScope.launch { services.outbox.posts.collect { posts -> state.update { it.copy(outbox = posts) } } }
         viewModelScope.launch { services.outbox.sent.collect { post -> state.update { it.withSent(post) } } }
         viewModelScope.launch { services.relationships.blockedMembers.collect(::forgetAuthor) }
+        viewModelScope.launch {
+            services.relationships.muteChanges.collect { change ->
+                if (change.muted) forgetAuthor(change.memberId)
+                state.update { current ->
+                    val authors = current.silenced
+                    current.copy(silenced = if (change.muted) authors + change.memberId else authors - change.memberId)
+                }
+            }
+        }
+
         viewModelScope.launch {
             services.publications.changes.collect { change -> applyChange(change) }
         }
@@ -54,9 +64,9 @@ class FeedViewModel(
 
     private var failed: Request? = null
 
-    /** A block can come from another screen. Discard old posts so unblocking only shows what is still public. */
+    /** A mute or block can come from any screen. Discard older copies even during a refresh. */
     private fun forgetAuthor(id: Long) {
-        if (state.value.busy) blockedDuringPage += id
+        if (state.value.busy) hiddenDuringPage += id
 
         failed = failed?.let { it.copy(rows = it.rows.filterNot { post -> post.author.id == id }) }
         state.update { current ->
@@ -215,9 +225,9 @@ class FeedViewModel(
     }
 
     private fun reconcile(rows: List<SocialPostResponse>): List<SocialPostResponse> {
-        val visible = if (blockedDuringPage.isEmpty()) rows else rows.filterNot { it.author.id in blockedDuringPage }
+        val visible = if (hiddenDuringPage.isEmpty()) rows else rows.filterNot { it.author.id in hiddenDuringPage }
         val updated = removalsDuringPage.fold(visible) { posts, change -> posts.afterRemoval(change) }
-        blockedDuringPage.clear()
+        hiddenDuringPage.clear()
         removalsDuringPage.clear()
 
         return updated

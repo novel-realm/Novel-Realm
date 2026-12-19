@@ -160,7 +160,7 @@ class PostScreenTest {
         val members = MemberApiFixture()
         val posts = SocialPublicationRepository(feed, replies, unusedApi(), unusedApi(), unusedApi())
         val navigation = PostNavigation(FeedNavigation({}, {}, {}, {}, {}, { _, _ -> })) {}
-        screen.provide(PostViewModel::class.java, PostViewModel(posts, members.members, members.relationships))
+        screen.provide(PostViewModel::class.java, PostViewModel(posts, members.relationships))
         screen.show { PostScreen(route, navigation) }
     }
 }
