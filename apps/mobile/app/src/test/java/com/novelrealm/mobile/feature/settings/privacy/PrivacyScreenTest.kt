@@ -6,11 +6,11 @@ import org.junit.Test
 
 class PrivacyScreenTest {
     private val labels = PrivacySettingsLabels("Profile", "Private profile", "Follower-only visibility",
-        "View as a member", "Profile visibility", "Profile sections", "Members", "Blocked members")
+        "View as a member", "Profile visibility", "Profile sections", "Members", "Blocked members", "Muted members")
 
     @Test
     fun theProfileRowsAppearOnceTheirDataIsKnown() {
-        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}, {}), labels)
+        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}, {}, {}), labels)
         val rows = (groups.first() as Preference.Group).items
 
         assertEquals(listOf(false, false, true), rows.map { it.visible })
@@ -18,14 +18,15 @@ class PrivacyScreenTest {
     }
 
     @Test
-    fun theBlockedMembersRowOpensTheirList() {
-        var opened = false
-        val groups = privacyPreferences(PrivacyUiState(), PrivacyLinks({}, {}, {}) { opened = true }, labels)
-        val row = (groups.last() as Preference.Group).items.single() as Preference.Text
+    fun eachRestrictionOpensItsOwnList() {
+        val opened = mutableListOf<String>()
+        val links = PrivacyLinks({}, {}, {}, { opened += "block" }, { opened += "mute" })
+        val groups = privacyPreferences(PrivacyUiState(), links, labels)
+        val rows = (groups.last() as Preference.Group).items
 
-        row.onClick?.invoke()
+        rows.forEach { (it as Preference.Text).onClick?.invoke() }
 
-        assertEquals(labels.blockedMembers, row.title)
-        assertEquals(true, opened)
+        assertEquals(listOf(labels.blockedMembers, labels.mutedMembers), rows.map { it.title })
+        assertEquals(listOf("block", "mute"), opened)
     }
 }

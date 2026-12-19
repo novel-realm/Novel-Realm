@@ -152,7 +152,7 @@ private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
 
 private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
     { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) },
-    { navigate(BlockedMembersRoute) })
+    { navigate(BlockedMembersRoute()) }, { navigate(BlockedMembersRoute(muted = true)) })
 
 /**
  * Opens the category of a setting the search found, in place of the search, and has it brought in view. On a tablet

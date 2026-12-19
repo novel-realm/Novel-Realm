@@ -86,7 +86,7 @@ private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) 
     Column {
         PeerRow(chat, leave(events.profile))
 
-        if (started) ToggleRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_mute_label),
+        if (started) ToggleRow(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_mute_label),
             Icons.Outlined.NotificationsOff, chat.muted) {
                 send(ConversationAction.Mute(it))
         }
