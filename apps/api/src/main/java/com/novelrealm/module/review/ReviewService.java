@@ -18,10 +18,13 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
+import com.novelrealm.module.catalog.novel.NovelNotFoundException;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 /**
- * The reviews of the novels: a reader has one review per novel, which {@link #upsert} creates or revises. The reads by
- * an id a merge absorbed answer the reviews of the work it went to.
+ * The reviews of the novels: a reader has one review per novel, which {@link #upsert} creates or revises. An absorbed id
+ * addresses the surviving work for both reads and writes.
  */
 @Service
 class ReviewService {
@@ -54,14 +57,14 @@ class ReviewService {
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
 
         return reviews.map(
-                review -> ReviewResponse.from(review, Objects.requireNonNull(authors.get(review.getUserId()))));
+                review -> ReviewResponse.from(review, Objects.requireNonNull(authors.get(review.getUserId())), null));
     }
 
     @Transactional(readOnly = true)
     ReviewResponse getOwn(String email, Long novelId) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
 
-        return ReviewResponse.from(requireReview(author.id(), mergeLog.currentWorkOf(novelId)), author);
+        return ownReview(requireReview(author.id(), mergeLog.currentWorkOf(novelId)), author);
     }
 
     /**
@@ -71,26 +74,59 @@ class ReviewService {
     @Transactional
     ReviewResponse upsert(String email, Long novelId, UpsertReviewRequest request) {
         UserCardProjection author = userDirectory.requireCardByEmail(email);
-        novelCatalog.requireNovel(novelId);
         short rating = request.rating().shortValue();
         @Nullable String body = normalizeBody(request.body());
         userDirectory.lockWriter(author.id());
 
-        Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), novelId);
+        Long workId = lockTarget(novelId, request.expectedReviewId()).orElseThrow(() -> new NovelNotFoundException(novelId));
+        Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), workId);
+        checkTarget(request.expectedReviewId(), existing, rating, body);
         existing.ifPresent(review -> review.revise(rating, body));
-        ReviewEntity review = existing.orElseGet(() -> new ReviewEntity(author.id(), novelId, rating, body));
+        ReviewEntity review = existing.orElseGet(() -> new ReviewEntity(author.id(), workId, rating, body));
 
         // The flush runs the update callback now, so that the response carries the new update time.
-        return ReviewResponse.from(reviewRepository.saveAndFlush(review), author);
+        return ownReview(reviewRepository.saveAndFlush(review), author);
+    }
+
+    /** A legacy editor cannot identify which review survived a merge. Keep its writes on the original work. */
+    private Optional<Long> lockTarget(Long novelId, @Nullable Long expectedId) {
+        return novelCatalog.lockCurrentWork(novelId).filter(id -> expectedId != null || id.equals(novelId));
+    }
+
+    /** A first save can be retried after a lost response. An old editor must never replace a different review. */
+    private static void checkTarget(@Nullable Long expectedId, Optional<ReviewEntity> existing, short rating,
+            @Nullable String body) {
+        if (expectedId == null || expectedId.equals(existing.map(ReviewEntity::getId).orElse(0L))) {
+            return;
+        }
+
+        if (expectedId == 0 && existing.filter(row ->
+                row.getRating() == rating && Objects.equals(row.getBody(), body)).isPresent()) {
+            return;
+        }
+
+        throw new ApiException(ErrorKind.Platform.REQUEST_CONFLICT);
+    }
+
+    private ReviewResponse ownReview(ReviewEntity review, UserCardProjection author) {
+        return ReviewResponse.from(review, author, reviewRepository.publicationId(review.getId(), author.id()).orElse(null));
     }
 
     /** Locked as {@link #upsert} is, so that neither revises nor deletes a review another call has just deleted. */
     @Transactional
-    void deleteOwn(String email, Long novelId) {
+    void deleteOwn(String email, Long novelId, @Nullable Long expectedId) {
         Long userId = userDirectory.requireIdByEmail(email);
         userDirectory.lockWriter(userId);
 
-        reviewRepository.delete(requireReview(userId, novelId));
+        Long workId = lockTarget(novelId, expectedId).orElseThrow(() -> new ReviewNotFoundException(novelId));
+        ReviewEntity review = requireReview(userId, workId);
+
+        // A delayed removal must never delete a replacement published from another device during the undo window.
+        if (expectedId != null && !expectedId.equals(review.getId())) {
+            throw new ReviewNotFoundException(novelId);
+        }
+
+        reviewRepository.delete(review);
     }
 
     @Transactional(readOnly = true)

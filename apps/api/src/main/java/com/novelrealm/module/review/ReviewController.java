@@ -2,6 +2,7 @@ package com.novelrealm.module.review;
 
 import jakarta.validation.Valid;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -60,7 +61,8 @@ class ReviewController {
 
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteMine(@PathVariable Long novelId, Authentication authentication) {
-        reviewService.deleteOwn(authentication.getName(), novelId);
+    void deleteMine(@PathVariable Long novelId, @RequestParam(required = false) @Nullable Long reviewId,
+            Authentication authentication) {
+        reviewService.deleteOwn(authentication.getName(), novelId, reviewId);
     }
 }

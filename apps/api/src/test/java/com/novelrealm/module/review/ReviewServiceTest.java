@@ -46,6 +46,7 @@ class ReviewServiceTest {
     @Test
     void createsAReviewWithABlankTextAsNoText() {
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(novelCatalog.lockCurrentWork(NOVEL_ID)).thenReturn(Optional.of(NOVEL_ID));
         when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
         ArgumentCaptor<ReviewEntity> saved = ArgumentCaptor.forClass(ReviewEntity.class);
         when(reviewRepository.saveAndFlush(saved.capture())).thenAnswer(call -> stored(call.getArgument(0)));
@@ -63,6 +64,7 @@ class ReviewServiceTest {
     void revisesTheExistingReviewOfTheReaderRatherThanAddingOne() {
         ReviewEntity existing = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 2, "Meh"));
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(novelCatalog.lockCurrentWork(NOVEL_ID)).thenReturn(Optional.of(NOVEL_ID));
         when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.of(existing));
         when(reviewRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
@@ -84,9 +86,10 @@ class ReviewServiceTest {
     @Test
     void refusesToDeleteAReviewTheReaderNeverWrote() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
+        when(novelCatalog.lockCurrentWork(NOVEL_ID)).thenReturn(Optional.of(NOVEL_ID));
         when(reviewRepository.findByUserIdAndNovelId(AUTHOR.id(), NOVEL_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.deleteOwn(EMAIL, NOVEL_ID)).isInstanceOf(ReviewNotFoundException.class);
+        assertThatThrownBy(() -> service.deleteOwn(EMAIL, NOVEL_ID, null)).isInstanceOf(ReviewNotFoundException.class);
         verify(reviewRepository, never()).delete(any());
     }
 

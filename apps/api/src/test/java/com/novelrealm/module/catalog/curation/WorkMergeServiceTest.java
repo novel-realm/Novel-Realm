@@ -56,7 +56,8 @@ class WorkMergeServiceTest {
 
         assertThat(service.merge(ADMIN, REQUEST)).isEqualTo(DONE);
 
-        InOrder order = inOrder(novels, editions, chapters, events, mergeLog);
+        InOrder order = inOrder(userDirectory, novels, editions, chapters, events, mergeLog);
+        order.verify(userDirectory).lockWriter(ADMIN_ID);
         order.verify(novels).lockForMerge(KEPT, ABSORBED);
         order.verify(editions).moveEditions(ABSORBED, KEPT);
         order.verify(chapters).moveToWork(ABSORBED, KEPT);

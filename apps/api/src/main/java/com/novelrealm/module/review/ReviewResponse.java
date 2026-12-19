@@ -17,10 +17,12 @@ record ReviewResponse(
         @Nullable String body,
         Instant createdAt,
         Instant updatedAt,
-        @Schema(defaultValue = "false") boolean authorDeleted
+        @Schema(defaultValue = "false") boolean authorDeleted,
+        @Schema(description = "The current publication, returned only on the author's own review endpoint.")
+        @Nullable Long postId
 ) {
 
-    static ReviewResponse from(ReviewEntity review, UserCardProjection author) {
+    static ReviewResponse from(ReviewEntity review, UserCardProjection author, @Nullable Long postId) {
         return new ReviewResponse(
                 review.getId(),
                 author.id(),
@@ -30,6 +32,7 @@ record ReviewResponse(
                 review.getBody(),
                 review.getCreatedAt(),
                 review.getUpdatedAt(),
-                author.deleted());
+                author.deleted(),
+                postId);
     }
 }

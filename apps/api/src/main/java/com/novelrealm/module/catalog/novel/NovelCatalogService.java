@@ -100,6 +100,27 @@ public class NovelCatalogService {
         return Optional.of(absorbed.getTitle());
     }
 
+    /**
+     * Pin the work until its contribution is written. If a merge committed while the lock was waiting,
+     * the original row disappeared and the next statement sees the new redirect.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Long> lockCurrentWork(Long novelId) {
+        Long target = novelId;
+
+        while (novelRepository.lockForContribution(target).isEmpty()) {
+            Long current = mergeLog.currentWorkOf(target);
+
+            if (current.equals(target)) {
+                return Optional.empty();
+            }
+
+            target = current;
+        }
+
+        return Optional.of(target);
+    }
+
     /** The work of this id, or the work a merge moved it into, when either still exists. */
     @Transactional(readOnly = true)
     public Optional<Long> currentWorkId(Long novelId) {
