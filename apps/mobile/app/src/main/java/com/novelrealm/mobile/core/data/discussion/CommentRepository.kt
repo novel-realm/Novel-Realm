@@ -37,8 +37,8 @@ class CommentRepository(
         key: String): ApiResult<ChapterCommentResponse> =
         safeApiCall { commentApi.create(chapterId, request, key) }
 
-    suspend fun update(commentId: Long, body: String): ApiResult<ChapterCommentResponse> =
-        safeApiCall { commentApi.update(commentId, UpdateChapterCommentRequest(body)) }
+    suspend fun update(commentId: Long, body: String, mentionedUserIds: List<Long>): ApiResult<ChapterCommentResponse> =
+        safeApiCall { commentApi.update(commentId, UpdateChapterCommentRequest(body, mentionedUserIds)) }
 
     /** Adds or removes the emoji: the server decides which from the current state. */
     suspend fun react(commentId: Long, emoji: String): ApiResult<CommentReactionsResponse> =

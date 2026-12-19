@@ -2,25 +2,30 @@ package com.novelrealm.mobile.core.data.submission
 
 import com.novelrealm.mobile.core.network.ApiResult
 import java.util.UUID
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data class PendingSubmission<R : Any>(val request: R, val key: String)
 
 /**
  * One key per unacknowledged draft in this composer. A retry sends the same key even after a refresh, while new
  * words, attachments or a new message after success start a separate submission. Drafts coexist by target.
  */
 internal class SubmissionKeys<R : Any> {
-    private val pending = mutableMapOf<Long?, Pair<R, String>>()
+    private val pending = mutableMapOf<String, PendingSubmission<R>>()
 
-    fun isRetry(request: R, slot: Long?): Boolean = pending[slot]?.first == request
+    operator fun get(slot: String) = pending[slot]
 
-    suspend fun <T> send(request: R, slot: Long?, submit: suspend (String) -> ApiResult<T>): ApiResult<T> {
-        val key = pending[slot]?.takeIf { it.first == request }?.second ?: UUID.randomUUID().toString()
-        pending[slot] = request to key
+    fun restore(slot: String, submission: PendingSubmission<R>) {
+        pending.putIfAbsent(slot, submission)
+    }
 
-        val result = submit(key)
+    fun prepare(slot: String, request: R): PendingSubmission<R> =
+        pending[slot]?.takeIf { it.request == request }
+            ?: PendingSubmission(request, UUID.randomUUID().toString()).also { pending[slot] = it }
 
-        if (result.settlesSubmission) pending.remove(slot)
-
-        return result
+    fun forget(slot: String) {
+        pending.remove(slot)
     }
 }
 
