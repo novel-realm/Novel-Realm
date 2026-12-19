@@ -20,6 +20,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentFeedbackService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
@@ -50,7 +51,8 @@ class ChapterCommentFeedbackServiceTest {
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ChapterCommentFeedbackService service =
-            new ChapterCommentFeedbackService(commentRepository, userDirectory, reactions, reactors, votes, events);
+            new ChapterCommentFeedbackService(commentRepository, userDirectory,
+                    new CommentFeedbackService(reactions, votes, events), reactors);
 
     @Test
     void votesOnALiveMessage() {

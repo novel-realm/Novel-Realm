@@ -12,30 +12,29 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessageDeletedEvent;
+import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
 
-/**
- * What the author of a live message under a chapter does with it: edit its text, or delete it. Its mentions are never
- * edited: changing them afterwards would notify people of a message they never received as it reads.
- */
+/** What the author of a live message under a chapter does with it, including edits to the people it mentions. */
 @Service
 class OwnChapterCommentService {
 
     private final ChapterCommentRepository commentRepository;
     private final UserDirectoryService userDirectory;
     private final ChapterCommentResponseService responses;
-    private final ChapterCommentDiscussionService discussion;
+    private final CommentDiscussionService discussion;
     private final ApplicationEventPublisher events;
 
     OwnChapterCommentService(
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
             ChapterCommentResponseService responses,
-            ChapterCommentDiscussionService discussion,
+            CommentDiscussionService discussion,
             ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
@@ -49,10 +48,11 @@ class OwnChapterCommentService {
      * @throws ApiException when another user wrote it
      */
     @Transactional
-    ChapterCommentResponse update(String email, Long commentId, String body) {
+    ChapterCommentResponse update(String email, Long commentId, UpdateChapterCommentRequest request) {
         Long authorId = userDirectory.requireIdByEmail(email);
         ChapterCommentEntity comment = findOwned(authorId, commentId);
-        comment.setBody(body.strip());
+        comment.setBody(request.body().strip());
+        discussion.edited(MessagePostedEvent.chapter(comment), request.mentionedUserIds());
 
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
 
@@ -68,7 +68,7 @@ class OwnChapterCommentService {
         ChapterCommentEntity comment = findOwned(userDirectory.requireIdByEmail(email), commentId);
         comment.softDelete();
         commentRepository.flush();
-        discussion.forget(List.of(commentId));
+        discussion.forget(SourceKind.CHAPTER_COMMENT, List.of(commentId));
 
         events.publishEvent(new MessageDeletedEvent(SourceKind.CHAPTER_COMMENT, commentId));
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));

@@ -17,6 +17,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentSummaryService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
@@ -41,7 +42,7 @@ class PassageCommentResponseServiceTest {
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final PassageCommentResponseService service = new PassageCommentResponseService(
-            userDirectory, mock(MentionService.class), reactions, votes);
+            new CommentSummaryService(userDirectory, mock(MentionService.class), reactions, votes));
 
     @Test
     void nestsTheRepliesUnderTheirRootTheOldestFirstWithTheirFeedback() {

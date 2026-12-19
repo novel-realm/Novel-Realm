@@ -87,6 +87,52 @@ class MentionServiceTest {
     }
 
     @Test
+    void editingKeepsAnOldHandleAndReplacesAPrefixWhenItsOwnerChanges() {
+        long author = reader("author");
+        long alice = reader("alice");
+        long alicia = reader("alice2");
+        long bob = reader("bob");
+        mentions.attach(message(author, "hi @alice and @bob"), List.of(alice, bob));
+        directory.put(bob, new UserCardProjection(bob, "bobby", "https://avatars/bobby.png"));
+        MessagePostedEvent edited = message(author, "now @alice2 and @bob");
+
+        assertThat(mentions.revise(edited, List.of(alicia, alice))).containsExactly(alicia);
+        assertThat(mentions.revise(edited, List.of(alicia))).isEmpty();
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author).get(MESSAGE_ID))
+                .containsExactlyInAnyOrder(new MentionResponse(alicia, "alice2", "alice2"),
+                        new MentionResponse(bob, "bob", "bobby"));
+    }
+
+    @Test
+    void onlyTheLongestMentionAtEachPositionReceivesTheMessage() {
+        long author = reader("author");
+        long alice = reader("Alice");
+        long dotted = reader("Alice.Smith");
+        long full = reader("Alice Smith");
+
+        assertThat(mentions.attach(message(author, "Hi @Alice Smith, @Alice.Smith and @Alice’s friend"),
+                List.of(alice, full, dotted))).containsExactly(
+                        new MentionResponse(full, "Alice Smith", "Alice Smith"),
+                        new MentionResponse(dotted, "Alice.Smith", "Alice.Smith"));
+    }
+
+    @Test
+    void editingAnExistingMentionToALongerNameReleasesItsOldLink() {
+        long author = reader("author");
+        long alice = reader("Alice");
+        long full = reader("Alice Smith");
+        mentions.attach(message(author, "Hi @Alice"), List.of(alice));
+
+        assertThat(mentions.revise(message(author, "Hi @Alice Smith"), List.of(full))).containsExactly(full);
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author).get(MESSAGE_ID))
+                .containsExactly(new MentionResponse(full, "Alice Smith", "Alice Smith"));
+
+        mentions.revise(message(author, "Hi @Alice Smith and @Alice"), List.of(alice));
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author).get(MESSAGE_ID))
+                .extracting(MentionResponse::userId).containsExactlyInAnyOrder(alice, full);
+    }
+
+    @Test
     void refusesMoreMentionsThanTheCap() {
         long author = reader("author");
         List<Long> crowd = List.of(1L, 2L, 3L, 4L, 5L, 6L);

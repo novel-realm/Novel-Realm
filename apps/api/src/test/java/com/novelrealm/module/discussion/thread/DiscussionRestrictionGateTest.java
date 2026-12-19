@@ -132,6 +132,24 @@ class DiscussionRestrictionGateTest {
     }
 
     @Test
+    void aPrivateProfileAndAMemberReportKeepReviewsAndDiscussionVisibleAtTheirSource() throws Exception {
+        String reviews = "/api/novels/" + novel + "/reviews";
+        call(bob, "PATCH", "/api/me/social-preferences", Map.of("privateProfile", true), 200);
+        call(bob, "PUT", reviews, Map.of("body", "Worth reading", "rating", 5), 200);
+        call(alice, "POST", "/api/members/" + bob.id() + "/reports", Map.of("reasonCode", "SPAM"), 204);
+
+        assertThat(rootIds(threads(alice))).containsExactly(bobRoot, aliceRoot);
+        assertThat(call(alice, "GET", passage(), null, 200).get(0).get("body").asString()).isEqualTo("Note");
+        assertThat(call(alice, "GET", reviews, null, 200).at("/content/0/userId").asLong()).isEqualTo(bob.id());
+        call(alice, "GET", "/api/members/" + bob.id() + "/comments", null, 404);
+
+        call(alice, "PUT", "/api/me/mutes/" + bob.id(), null, 204);
+        assertThat(rootIds(threads(alice))).containsExactly(aliceRoot);
+        assertThat(call(alice, "GET", passage(), null, 200).size()).isZero();
+        assertThat(call(alice, "GET", reviews, null, 200).get("totalElements").asLong()).isZero();
+    }
+
+    @Test
     void aMuteHidesTheMutedMemberFromTheMuterOnlyAndRestrictsNothing() throws Exception {
         call(alice, "PUT", "/api/me/mutes/" + bob.id(), null, 204);
         outlastTheFloodLimit();
@@ -195,6 +213,28 @@ class DiscussionRestrictionGateTest {
 
         var stale = Map.of("body", "Hi @" + bob.pseudo(), "mentionedUserIds", List.of(bob.id()));
         assertThat(call(carol, "POST", path, stale, 201).get("mentions").size()).isZero();
+    }
+
+    @Test
+    void editsReplaceMentionsWithoutRingingTwiceForAReplyOrARestoredMention() throws Exception {
+        long reply = comment(alice, bobRoot);
+        String path = "/api/comments/" + reply;
+        var edit = Map.of("body", "Hi @" + bob.pseudo() + " @" + carol.pseudo(),
+                "mentionedUserIds", List.of(bob.id(), carol.id(), carol.id()));
+
+        assertThat(call(alice, "PATCH", path, edit, 200).get("mentions").size()).isEqualTo(2);
+        var legacy = Map.of("body", "Just @" + carol.pseudo());
+        JsonNode kept = call(alice, "PATCH", path, legacy, 200).get("mentions");
+        assertThat(kept.size()).isOne();
+        assertThat(kept.at("/0/userId").asLong()).isEqualTo(carol.id());
+        assertThat(call(alice, "PATCH", path, Map.of("body", "Nobody"), 200).get("mentions").size()).isZero();
+        call(alice, "PATCH", path, edit, 200);
+        call(alice, "PATCH", path, edit, 200);
+
+        assertThat(jdbc.sql("""
+                SELECT type FROM notification WHERE comment_kind = 'CHAPTER_COMMENT' AND comment_id = ?
+                ORDER BY user_id
+                """).param(reply).query(String.class).list()).containsExactly("COMMENT_REPLY", "MENTION");
     }
 
     @Test

@@ -15,4 +15,14 @@ public record MessagePostedEvent(
         Long chapterId,
         @Nullable Integer blockIndex,
         String body
-) {}
+) {
+    public static MessagePostedEvent chapter(CommentProjection comment) {
+        return new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, comment.getId(), comment.getUserId(),
+                comment.getChapterId(), null, comment.getBody());
+    }
+
+    public static MessagePostedEvent passage(CommentProjection comment, int blockIndex) {
+        return new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, comment.getId(), comment.getUserId(),
+                comment.getChapterId(), blockIndex, comment.getBody());
+    }
+}

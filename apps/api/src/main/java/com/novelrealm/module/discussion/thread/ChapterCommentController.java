@@ -86,7 +86,7 @@ class ChapterCommentController {
             @PathVariable Long commentId,
             @Valid @RequestBody UpdateChapterCommentRequest request,
             Authentication authentication) {
-        return ResponseEntity.ok(ownCommentService.update(authentication.getName(), commentId, request.body()));
+        return ResponseEntity.ok(ownCommentService.update(authentication.getName(), commentId, request));
     }
 
     @DeleteMapping("/comments/{commentId}")

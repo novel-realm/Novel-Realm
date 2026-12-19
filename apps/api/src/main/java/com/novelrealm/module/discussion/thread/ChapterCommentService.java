@@ -21,10 +21,12 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
+import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind;
@@ -37,7 +39,7 @@ class ChapterCommentService {
     private final ChapterCommentRepository commentRepository;
     private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
-    private final ChapterCommentDiscussionService discussion;
+    private final CommentDiscussionService discussion;
     private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
 
@@ -45,7 +47,7 @@ class ChapterCommentService {
             ChapterCommentRepository commentRepository,
             ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
-            ChapterCommentDiscussionService discussion,
+            CommentDiscussionService discussion,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
         this.commentRepository = commentRepository;
@@ -78,7 +80,8 @@ class ChapterCommentService {
                 .filter(row -> row.getUserId().equals(author.id()) && !row.isDeleted())
                 .orElseThrow(() -> new ApiException(ErrorKind.Platform.RESOURCE_GONE));
 
-        return ChapterCommentResponseService.posted(comment, author, discussion.mentionsOf(id, author.id()));
+        return ChapterCommentResponseService.posted(comment, author,
+                discussion.mentionsOf(SourceKind.CHAPTER_COMMENT, id, author.id()));
     }
 
     private ChapterCommentResponse publish(UserCardProjection author, Long chapterId, CreateChapterCommentRequest request) {
@@ -87,7 +90,8 @@ class ChapterCommentService {
         ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId, author.id());
         ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, repliedTo, request));
 
-        List<MentionResponse> mentions = discussion.announce(saved, repliedTo, request.mentionedUserIds());
+        List<MentionResponse> mentions = discussion.announce(
+                MessagePostedEvent.chapter(saved), repliedTo, request.mentionedUserIds());
 
         events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.CHAPTER_COMMENT, null));
 

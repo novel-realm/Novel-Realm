@@ -17,11 +17,13 @@ import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
 import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.MessageDeletedEvent;
+import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
@@ -44,7 +46,7 @@ class PassageCommentService {
     private final PassageAnnotationRepository annotationRepository;
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
-    private final PassageCommentDiscussionService discussion;
+    private final CommentDiscussionService discussion;
     private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
 
@@ -52,7 +54,7 @@ class PassageCommentService {
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
-            PassageCommentDiscussionService discussion,
+            CommentDiscussionService discussion,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
         this.annotationRepository = annotationRepository;
@@ -85,7 +87,8 @@ class PassageCommentService {
                 .filter(row -> row.getUserId().equals(author.id()) && !row.isDeleted())
                 .orElseThrow(() -> new ApiException(ErrorKind.Platform.RESOURCE_GONE));
 
-        return PassageCommentResponseService.posted(comment, author, discussion.mentionsOf(id, author.id()));
+        return PassageCommentResponseService.posted(comment, author,
+                discussion.mentionsOf(SourceKind.PASSAGE_COMMENT, id, author.id()));
     }
 
     private PassageCommentResponse publish(UserCardProjection author, Long chapterId, CreatePassageCommentRequest request) {
@@ -100,7 +103,8 @@ class PassageCommentService {
         PassageAnnotationEntity saved = annotationRepository.save(comment);
 
         List<MentionResponse> mentions = discussion.announce(
-                saved, repliedTo.orElse(null), displayed.blockIndex(), request.mentionedUserIds());
+                MessagePostedEvent.passage(saved, displayed.blockIndex()), repliedTo.orElse(null),
+                request.mentionedUserIds());
 
         events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.PASSAGE_COMMENT, displayed.blockIndex()));
 
@@ -125,7 +129,7 @@ class PassageCommentService {
         // Take the row lock before clearing feedback so an earlier vote cannot arrive after cleanup.
         annotation.softDelete();
         annotationRepository.flush();
-        discussion.forget(List.of(annotationId));
+        discussion.forget(SourceKind.PASSAGE_COMMENT, List.of(annotationId));
 
         events.publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, annotationId));
         events.publishEvent(new DiscussionChangedEvent(

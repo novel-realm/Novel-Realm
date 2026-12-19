@@ -3,6 +3,7 @@
     displayName = "Passage",
     allowedDependencies = {
         "module.discussion :: message",
+        "module.discussion :: feedback",
         "module.discussion :: mention",
         "module.discussion :: reaction",
         "module.discussion :: vote",

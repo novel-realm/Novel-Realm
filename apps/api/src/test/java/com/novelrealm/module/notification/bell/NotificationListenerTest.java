@@ -157,6 +157,18 @@ class NotificationListenerTest {
     }
 
     @Test
+    void repliesAndMentionsReceivedDuringAMuteNeverRingOrResurfaceAfterUnmuting() {
+        hide(author);
+        events.publishEvent(new ReplyPostedEvent(recipient, message("Quiet reply")));
+        events.publishEvent(new MentionPostedEvent(recipient, message("Quiet mention")));
+
+        assertThat(published.stream(NotificationCreatedEvent.class)).isEmpty();
+        entities.getEntityManager().createNativeQuery("DELETE FROM social_restriction WHERE owner_id = :viewer")
+                .setParameter("viewer", recipient).executeUpdate();
+        assertThat(notifications.count()).isZero();
+    }
+
+    @Test
     void aNotificationWrittenIsAnnouncedForThePush() {
         events.publishEvent(new ReplyPostedEvent(recipient, message("Bien vu")));
 

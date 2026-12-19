@@ -77,6 +77,13 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             """, nativeQuery = true)
     List<Long> findRecipientsOf(@Param("kind") String kind, @Param("id") Long id);
 
+    /** An edit must not wake a previous recipient again, even after removing and adding their mention. */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM notification WHERE comment_kind = :kind AND comment_id = :id
+                AND user_id = :recipient AND type IN ('COMMENT_REPLY', 'MENTION'))
+            """, nativeQuery = true)
+    boolean alreadyNotified(@Param("kind") String kind, @Param("id") Long id, @Param("recipient") Long recipient);
+
     @Modifying
     @Query(value = "DELETE FROM notification WHERE comment_kind = :kind AND comment_id = :id", nativeQuery = true)
     void deleteForComment(@Param("kind") String kind, @Param("id") Long id);

@@ -27,10 +27,12 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessageDeletedEvent;
+import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
@@ -56,7 +58,7 @@ class PassageCommentServiceTest {
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
-    private final PassageCommentDiscussionService discussion = mock(PassageCommentDiscussionService.class);
+    private final CommentDiscussionService discussion = mock(CommentDiscussionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageCommentService service = new PassageCommentService(annotationRepository,
             new PassageAnchorService(chapterCatalog), userDirectory, discussion,
@@ -89,7 +91,9 @@ class PassageCommentServiceTest {
     @Test
     void announcesTheCommentFromTheBlockTheReaderDisplayedWithTheMentionsKept() {
         MentionResponse kept = new MentionResponse(MENTIONED_ID, "friend", "friend");
-        when(discussion.announce(any(), any(), eq(1), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
+        var message = new MessagePostedEvent(
+                SourceKind.PASSAGE_COMMENT, SAVED_ID, AUTHOR.id(), CHAPTER_ID, 1, "Hi @friend");
+        when(discussion.announce(eq(message), any(), eq(List.of(THREAD_AUTHOR_ID, MENTIONED_ID))))
                 .thenReturn(List.of(kept));
 
         PassageCommentResponse response = service.comment(EMAIL, CHAPTER_ID, null, request("Hi @friend", null));
@@ -180,7 +184,7 @@ class PassageCommentServiceTest {
 
         assertThat(root.isDeleted()).isTrue();
         assertThat(root.getBody()).isEmpty();
-        verify(discussion).forget(List.of(10L));
+        verify(discussion).forget(SourceKind.PASSAGE_COMMENT, List.of(10L));
         verify(annotationRepository, never()).delete(root);
         verify(events).publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, 10L));
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));

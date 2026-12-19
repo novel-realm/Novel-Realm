@@ -21,6 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentFeedbackService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
@@ -54,11 +55,12 @@ class PassageCommentFeedbackServiceTest {
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageCommentFeedbackService service = new PassageCommentFeedbackService(
-            annotationRepository, userDirectory, reactions, reactors, votes, events);
+            annotationRepository, userDirectory, new CommentFeedbackService(reactions, votes, events), reactors);
 
     @Test
     void togglesTheEmojiOfTheReaderOnAPassageComment() {
         PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash", null, null), null, "Text");
+        ReflectionTestUtils.setField(comment, "id", COMMENT_ID);
         when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);

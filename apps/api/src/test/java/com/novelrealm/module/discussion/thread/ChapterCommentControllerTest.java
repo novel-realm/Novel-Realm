@@ -198,13 +198,14 @@ class ChapterCommentControllerTest {
                         .content("{\"body\":\"  \"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
-        verify(ownCommentService, never()).update(anyString(), any(), anyString());
+        verify(ownCommentService, never()).update(anyString(), any(), any());
     }
 
     @Test
     @WithMockUser(EMAIL)
     void forbidsEditingTheMessageOfAnotherUser() {
-        when(ownCommentService.update(EMAIL, 10L, "New")).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_OWNED));
+        when(ownCommentService.update(EMAIL, 10L, new UpdateChapterCommentRequest("New", null)))
+                .thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_OWNED));
 
         assertThat(mvc.patch().uri("/api/comments/10").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

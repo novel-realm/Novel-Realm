@@ -29,6 +29,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentSummaryService;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
@@ -48,8 +49,8 @@ class ChapterThreadServiceTest {
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final ChapterThreadService service = new ChapterThreadService(
             commentRepository, mock(ChapterLookupService.class), userDirectory,
-            new ChapterCommentResponseService(
-                    userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class)));
+            new ChapterCommentResponseService(new CommentSummaryService(
+                    userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class))));
 
     @BeforeEach
     void hideNobody() {

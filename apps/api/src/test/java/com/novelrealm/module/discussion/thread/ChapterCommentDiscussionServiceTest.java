@@ -17,6 +17,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
+import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.MentionPostedEvent;
@@ -37,8 +38,8 @@ class ChapterCommentDiscussionServiceTest {
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final ChapterCommentDiscussionService service =
-            new ChapterCommentDiscussionService(mentions, reactions, votes, events);
+    private final CommentDiscussionService service =
+            new CommentDiscussionService(mentions, reactions, votes, events);
 
     @Test
     void tellsTheMentionedUsersOfANewThreadOfTheirMention() {
@@ -50,7 +51,7 @@ class ChapterCommentDiscussionServiceTest {
         List<MentionResponse> kept = List.of(new MentionResponse(MENTIONED_ID, "friend", "friend"));
         when(mentions.attach(message, List.of(MENTIONED_ID))).thenReturn(kept);
 
-        assertThat(service.announce(root, null, List.of(MENTIONED_ID))).isEqualTo(kept);
+        assertThat(service.announce(MessagePostedEvent.chapter(root), null, List.of(MENTIONED_ID))).isEqualTo(kept);
         verify(events).publishEvent(new MentionPostedEvent(MENTIONED_ID, message));
     }
 
@@ -67,7 +68,7 @@ class ChapterCommentDiscussionServiceTest {
                 new MentionResponse(MENTIONED_ID, "friend", "friend"),
                 new MentionResponse(repliedAuthorId, "replied", "replied")));
 
-        service.announce(saved, answered, List.of(MENTIONED_ID, repliedAuthorId));
+        service.announce(MessagePostedEvent.chapter(saved), answered, List.of(MENTIONED_ID, repliedAuthorId));
 
         InOrder inOrder = inOrder(events);
         inOrder.verify(events).publishEvent(new ReplyPostedEvent(repliedAuthorId, message));
@@ -77,11 +78,25 @@ class ChapterCommentDiscussionServiceTest {
     }
 
     @Test
+    void anEditAnnouncesNewMentionsInTheSameLockOrderAsAReply() {
+        var message = new MessagePostedEvent(
+                SourceKind.CHAPTER_COMMENT, MESSAGE_ID, AUTHOR_ID, CHAPTER_ID, null, "Hi @friend @reader");
+        var selected = List.of(MENTIONED_ID, 7L);
+        when(mentions.revise(message, selected)).thenReturn(selected);
+
+        service.edited(message, selected);
+
+        InOrder inOrder = inOrder(events);
+        inOrder.verify(events).publishEvent(new MentionPostedEvent(7L, message));
+        inOrder.verify(events).publishEvent(new MentionPostedEvent(MENTIONED_ID, message));
+    }
+
+    @Test
     void announcesNothingForAThreadWithoutMention() {
         ChapterCommentEntity root = withId(new ChapterCommentEntity(CHAPTER_ID, AUTHOR_ID, null, "Hi"), MESSAGE_ID);
         when(mentions.attach(any(), any())).thenReturn(List.of());
 
-        assertThat(service.announce(root, null, null)).isEmpty();
+        assertThat(service.announce(MessagePostedEvent.chapter(root), null, null)).isEmpty();
         verifyNoInteractions(events);
     }
 
@@ -89,7 +104,7 @@ class ChapterCommentDiscussionServiceTest {
     void forgetsTheMentionsReactionsAndVotesOfTheMessages() {
         List<Long> messageIds = List.of(10L, 11L);
 
-        service.forget(messageIds);
+        service.forget(SourceKind.CHAPTER_COMMENT, messageIds);
 
         verify(mentions).deleteFor(SourceKind.CHAPTER_COMMENT, messageIds);
         verify(reactions).deleteFor(SourceKind.CHAPTER_COMMENT, messageIds);
