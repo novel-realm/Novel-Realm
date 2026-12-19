@@ -75,6 +75,41 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
+    void memberReportsAndMutesAreIndependentOfMessageAlertsAndConversationMutes() throws Exception {
+        long chat = active();
+        String mute = "/api/me/mutes/" + alice.id();
+        put(bob, mute, null);
+        call(bob, "POST", "/api/members/" + alice.id() + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        long first = send(alice, chat, "Still allowed");
+        assertThat(get(bob, ALERTS).at("/items/0/messages/0/messageId").asLong()).isEqualTo(first);
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, first))).isPresent();
+
+        patch(bob, CHATS + "/" + chat, Map.of("muted", true));
+        call(bob, "DELETE", mute, null, 204);
+        long second = send(alice, chat, "Quiet");
+        assertThat(get(bob, ALERTS).get("items").size()).isZero();
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, second))).isEmpty();
+        assertThat(get(bob, CHATS + "/" + chat).get("unreadCount").asLong()).isEqualTo(2);
+    }
+
+    @Test
+    void aSocialMuteInEitherDirectionKeepsDirectMentionsAvailableWhenSendingAndEditing() throws Exception {
+        long chat = active();
+        String messages = CHATS + "/" + chat + "/messages";
+        put(bob, "/api/me/mutes/" + alice.id(), null);
+        var text = Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "Hello @" + bob.name(),
+                "mentionedUserIds", List.of(bob.id()));
+        var sent = call(alice, "POST", messages, text, 201);
+        assertThat(sent.at("/mentions/0/id").asLong()).isEqualTo(bob.id());
+
+        String reply = messages + "/" + send(bob, chat, "Hello");
+        patch(bob, reply, Map.of("text", "Hello @" + alice.name(), "mentionedUserIds", List.of(alice.id())));
+
+        assertThat(get(bob, reply).at("/mentions/0/id").asLong()).isEqualTo(alice.id());
+        assertThat(get(alice, reply).at("/mentions/0/id").asLong()).isEqualTo(alice.id());
+    }
+
+    @Test
     void missedDirectAlertsContainOnlyVisibleMessagesAndRespectPreviewSettings() throws Exception {
         long chat = active();
         long first = send(alice, chat, "First");

@@ -8,16 +8,14 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.MessageContentValidator;
 import com.novelrealm.module.messaging.composition.MessageKind;
-import com.novelrealm.module.messaging.conversation.ConversationService;
 import com.novelrealm.module.messaging.delivery.DirectPushEvent;
-import com.novelrealm.module.messaging.projection.MemberProjectionClient.FollowProjection;
 import com.novelrealm.module.messaging.share.MessageShareResponse;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
@@ -27,17 +25,12 @@ import com.novelrealm.platform.web.ApiException;
 public class MessageWriterService {
 
     private final JdbcClient jdbc;
-    private final MessagingAccessService access;
-    private final ConversationService conversations;
     private final UserDirectoryService directory;
     private final MessagingStreamService stream;
     private final ApplicationEventPublisher events;
 
-    MessageWriterService(JdbcClient jdbc, MessagingAccessService access, ConversationService conversations,
-            UserDirectoryService directory, MessagingStreamService stream, ApplicationEventPublisher events) {
+    MessageWriterService(JdbcClient jdbc, UserDirectoryService directory, MessagingStreamService stream, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
-        this.access = access;
-        this.conversations = conversations;
         this.directory = directory;
         this.stream = stream;
         this.events = events;
@@ -60,18 +53,10 @@ public class MessageWriterService {
                 });
     }
 
-    @Transactional
-    public long send(long viewer, long conversation, UUID clientId, MessageContentValidator content,
-            FollowProjection relation, @Nullable MessageShareResponse share) {
-        var context = access.lock(viewer, conversation);
+    long send(ConversationAccessProjection context, UUID clientId, MessageContentValidator content, @Nullable MessageShareResponse share) {
+        long viewer = context.viewer();
+        long conversation = context.id();
         String fingerprint = content.fingerprint(conversation);
-        var existing = prior(viewer, clientId, fingerprint);
-
-        if (existing.isPresent()) {
-            return existing.get();
-        }
-
-        conversations.startOrContinue(context, relation);
 
         if (content.reply() != null && requireMessage(viewer, conversation, content.reply()).removed()) {
             throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_REMOVED);
@@ -115,7 +100,7 @@ public class MessageWriterService {
     }
 
     public void replaceMentions(long message, long viewer, List<Long> users) {
-        var visible = directory.mentionCards(users, viewer, true);
+        var visible = directory.directMentionCards(users, viewer, true);
 
         if (users.size() != visible.size()) {
             throw MessagingAccessService.invalid(MessagingErrorKind.MENTION_UNAVAILABLE);

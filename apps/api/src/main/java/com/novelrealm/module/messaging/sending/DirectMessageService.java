@@ -1,6 +1,7 @@
 package com.novelrealm.module.messaging.sending;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.composition.DirectMessageRequest;
@@ -28,15 +29,15 @@ public class DirectMessageService {
         this.messages = messages;
     }
 
+    @Transactional
     public DirectMessageResponse send(long viewer, long conversation, DirectMessageRequest request) {
-        var context = access.require(viewer, conversation);
+        var context = access.lock(viewer, conversation);
         var content = MessageContentValidator.from(request);
         long id = writer.prior(viewer, request.clientId(), content.fingerprint(conversation)).orElseGet(() -> {
-            access.requireContact(context);
-            var relation = conversations.followDirections(context);
+            conversations.startOrContinue(context);
             var share = content.object() == null ? null : shares.capture(viewer, content.kind(), content.object());
 
-            return writer.send(viewer, conversation, request.clientId(), content, relation, share);
+            return writer.send(context, request.clientId(), content, share);
         });
 
         return messages.one(viewer, conversation, id, false);

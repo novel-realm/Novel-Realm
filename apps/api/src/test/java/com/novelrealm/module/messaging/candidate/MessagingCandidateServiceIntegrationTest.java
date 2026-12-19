@@ -119,6 +119,22 @@ class MessagingCandidateServiceIntegrationTest {
     }
 
     @Test
+    void memberAndConversationSearchesFoldAccentsButKeepPunctuationLiteral() throws Exception {
+        String tag = Long.toString(System.nanoTime(), 36);
+        Member expected = named("Écho_%" + tag);
+        named("EchoXmore" + tag);
+        String query = "?q=ECHO_%25" + tag;
+
+        JsonNode recipients = api.get(alice, CANDIDATES + query).get("items");
+        JsonNode members = api.get(alice, "/api/members/search" + query).get("items");
+
+        assertThat(recipients.size()).isOne();
+        assertThat(members.size()).isOne();
+        assertThat(recipients.at("/0/member/id").asLong()).isEqualTo(expected.id());
+        assertThat(members.at("/0/id").asLong()).isEqualTo(expected.id());
+    }
+
+    @Test
     void oneMemberComesWithTheNovelsBothReadersShareOnlyWhileTheirProfileIsReadable() throws Exception {
         long first = novel("First");
         long second = novel("Second");

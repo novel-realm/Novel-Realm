@@ -36,15 +36,16 @@ public class MessagingAccessService {
             throw invalid(MessagingErrorKind.MESSAGE_SELF_TARGET);
         }
 
-        directory.lockWriter(Math.min(viewer, peer));
-        directory.lockWriter(Math.max(viewer, peer));
+        lockParticipants(viewer, peer);
+        boolean available = jdbc.sql("SELECT id FROM users WHERE id = ? AND deleted_at IS NULL AND NOT social_blocked(?, id)")
+                .params(peer, viewer).query(Long.class).optional().isPresent();
 
-        if (jdbc.sql("SELECT social_blocked(?, ?)").params(viewer, peer).query(Boolean.class).single()) {
+        if (!available) {
             throw unavailable();
         }
     }
 
-    /** A former member still owns one side of the history. Lock both identities in the same order as a new chat. */
+    /** A former member still owns one side of the history. Always lock both identities in ascending order. */
     private void lockParticipants(long viewer, long peer) {
         if (viewer < peer) {
             directory.lockWriter(viewer);

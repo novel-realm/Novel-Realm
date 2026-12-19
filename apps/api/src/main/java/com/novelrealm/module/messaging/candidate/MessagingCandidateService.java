@@ -12,8 +12,8 @@ import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.candidate.MessagingCandidateResponse.MessagingReach;
 import com.novelrealm.module.messaging.conversation.ConversationService;
+import com.novelrealm.module.messaging.conversation.ConversationService.FollowProjection;
 import com.novelrealm.module.messaging.projection.DirectMemberResponse;
-import com.novelrealm.module.messaging.projection.MemberProjectionClient.FollowProjection;
 import com.novelrealm.module.messaging.settings.MessagingSettingsResponse.EffectiveAudience;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -26,23 +26,23 @@ import com.novelrealm.platform.web.CursorPageResponse;
 public class MessagingCandidateService {
 
     private static final String COLUMNS = """
-            SELECT u.id, u.pseudo, u.avatar_url, CASE WHEN social_can_read(:viewer, u.id) THEN u.bio END AS bio,
+            SELECT u.id, u.pseudo, u.avatar_url, CASE WHEN rights.readable THEN u.bio END AS bio,
                 EXISTS (SELECT 1 FROM social_follow fy WHERE fy.follower_id = u.id AND fy.followed_id = :viewer
                     AND fy.status = 'FOLLOWING') AS follows_you,
                 EXISTS (SELECT 1 FROM social_follow fg WHERE fg.follower_id = :viewer AND fg.followed_id = u.id
                     AND fg.status = 'FOLLOWING') AS viewer_follows,
-                coalesce(s.audience, CASE WHEN social_can_read(0, u.id) THEN 'EVERYONE' ELSE 'FOLLOWERS' END) AS audience,
-                social_can_read(:viewer, u.id) AS readable, c.first_sender IS NOT NULL AS started,
+                coalesce(s.audience, CASE WHEN social_in_audience(0, u.id) THEN 'EVERYONE' ELSE 'FOLLOWERS' END) AS audience,
+                rights.readable, c.first_sender IS NOT NULL AS started,
                 CASE WHEN NOT EXISTS (SELECT 1 FROM dm_member d WHERE d.conversation_id = c.id AND d.user_id = :viewer
                     AND d.state = 'DECLINED') THEN c.id END AS conversation_id
             """;
     private static final String JOINS = """
+            CROSS JOIN LATERAL (SELECT social_in_audience(:viewer, u.id) AS readable OFFSET 0) rights
             LEFT JOIN dm_settings s ON s.user_id = u.id
             LEFT JOIN dm_conversation c ON c.kind = 'DIRECT' AND c.direct_low = least(:viewer, u.id)
                 AND c.direct_high = greatest(:viewer, u.id)
             """;
     private static final String ELIGIBLE = " u.id <> :viewer AND u.deleted_at IS NULL AND NOT social_blocked(:viewer, u.id) ";
-    private static final String FOLDED = "lower(regexp_replace(normalize(%s, NFD), '[\\u0300-\\u036f]', '', 'g'))";
     /** The novels the viewer reads that the member shows in public, as the suggestions of readers count them. */
     private static final String COMMON_NOVELS = """
             WITH mine AS (
@@ -71,7 +71,7 @@ public class MessagingCandidateService {
             )
             SELECT n.id, n.title, n.cover_image_url AS cover_url, count(*) OVER () AS total
             FROM mine m JOIN theirs t ON t.novel_id = m.novel_id JOIN novels n ON n.id = m.novel_id
-            WHERE social_can_read(:viewer, :member)
+            WHERE social_can_visit(:viewer, :member)
             ORDER BY m.weight DESC, n.id DESC LIMIT :shown
             """;
     /** The covers a conversation's start card shows. */
@@ -100,10 +100,11 @@ public class MessagingCandidateService {
             return CursorPageResponse.from(rows, limit, Edge::candidate, edge -> Long.toString(edge.id()));
         }
 
-        String pseudo = FOLDED.formatted("u.pseudo");
-        String typed = FOLDED.formatted(":query");
-        var rows = jdbc.sql(COLUMNS + " FROM users u " + JOINS + " WHERE" + ELIGIBLE + " AND strpos(" + pseudo + ", " + typed + ") > 0"
-                + " ORDER BY viewer_follows DESC, strpos(" + pseudo + ", " + typed + ") = 1 DESC, lower(u.pseudo), u.id LIMIT :limit")
+        var rows = jdbc.sql(COLUMNS + " FROM users u " + JOINS + " WHERE" + ELIGIBLE + """
+                 AND strpos(search_fold(u.pseudo), search_fold(:query)) > 0
+                ORDER BY viewer_follows DESC, starts_with(search_fold(u.pseudo), search_fold(:query)) DESC,
+                         lower(u.pseudo), u.id LIMIT :limit
+                """)
                 .param("viewer", viewer).param("query", needle).param("limit", limit)
                 .query((r, i) -> candidate(r)).list();
 

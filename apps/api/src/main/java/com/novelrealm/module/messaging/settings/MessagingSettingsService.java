@@ -27,7 +27,7 @@ public class MessagingSettingsService {
     public MessagingSettingsResponse get(long user) {
         return jdbc.sql("""
                 SELECT audience AS who_can_write,
-                    coalesce(audience, CASE WHEN social_can_read(0, :user) THEN 'EVERYONE' ELSE 'FOLLOWERS' END) AS effective_audience,
+                    coalesce(audience, CASE WHEN social_in_audience(0, :user) THEN 'EVERYONE' ELSE 'FOLLOWERS' END) AS effective_audience,
                     coalesce(read_receipts, true) AS read_receipts, coalesce(push_previews, true) AS push_previews
                 FROM (SELECT 1) defaults LEFT JOIN dm_settings ON user_id = :user
                 """).param("user", user).query(MessagingSettingsResponse.class).single();
