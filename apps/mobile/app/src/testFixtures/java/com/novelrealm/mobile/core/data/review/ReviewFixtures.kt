@@ -12,6 +12,7 @@ fun reviewResponse(id: Long, userId: Long, rating: Int = 0, body: String? = null
     createdAt = "",
     id = id,
     pseudo = "",
+    postId = null,
     rating = rating,
     updatedAt = "",
     userId = userId,

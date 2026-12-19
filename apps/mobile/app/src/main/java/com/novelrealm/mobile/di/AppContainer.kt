@@ -101,6 +101,7 @@ import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
 import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.data.review.ReviewRepository
+import com.novelrealm.mobile.core.data.review.publishReview
 import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.data.session.SessionScoped
@@ -381,7 +382,8 @@ class AppContainer(context: Context) {
     val anchorRepository by lazy { AnchorRepository(retrofit.create(AnnotationAnchorApi::class.java)) }
 
     val reviewRepository by lazy {
-        ReviewRepository(retrofit.create(ReviewApi::class.java)) { socialPublicationRepository.announce(it) }
+        ReviewRepository(retrofit.create(ReviewApi::class.java), socialPublicationRepository::publishReview,
+            socialPublicationRepository.changes, socialPublicationRepository::announce)
     }
 
     private val memberProfiles by lazy { retrofit.create(MemberProfileApi::class.java) }

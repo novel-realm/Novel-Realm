@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
 import com.novelrealm.mobile.core.database.DatabaseFixture
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
@@ -43,12 +44,12 @@ private val FirstPage = (1L..2L).map { reviewResponse(id = it, userId = it + 100
 private val SecondPage = listOf(reviewResponse(id = 3L, userId = 103L))
 
 class ReviewsViewModelTest {
-
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     private var mine: ReviewResponse? = null
     private var upserted: UpsertReviewRequest? = null
+    private val unexpectedShare: suspend (String, Long) -> ApiResult<Long> = { _, _ -> error("Unexpected post") }
     private val requestedPages = mutableListOf<Int>()
 
     /** Two pages of reviews, and the user's own review once there is one. */
@@ -69,7 +70,7 @@ class ReviewsViewModelTest {
     }
 
     private suspend fun viewModel(handle: SavedStateHandle = SavedStateHandle(),
-        repository: ReviewRepository = ReviewRepository(reviewApi)) =
+        repository: ReviewRepository = ReviewRepository(reviewApi, unexpectedShare)) =
         ReviewsViewModel(NOVEL_ID, repository, handle, ChapterRepository(DatabaseFixture.open().handler))
 
     @Test
@@ -91,7 +92,7 @@ class ReviewsViewModelTest {
         LinkRepository(fixture.handler).setNovelIds(novel.id, NOVEL_ID, 70)
         NovelRepository(fixture.handler).update(NovelUpdate(novel.id) { chapterListCompleteAt = SEED_TIME })
 
-        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), SavedStateHandle(), marks)
+        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi, unexpectedShare), SavedStateHandle(), marks)
 
         assertFalse(model.uiState.value.showReviewText)
         marks.setRead(chapters, true)
@@ -163,7 +164,7 @@ class ReviewsViewModelTest {
         viewModel.onAction(ReviewsAction.ChangeBody("   "))
         viewModel.onAction(ReviewsAction.Save)
 
-        assertEquals(UpsertReviewRequest(rating = RATING, body = null), upserted)
+        assertEquals(UpsertReviewRequest(rating = RATING, body = null, expectedReviewId = 0L), upserted)
         assertTrue(viewModel.uiState.value.myReviewForm.published)
     }
 
@@ -176,15 +177,21 @@ class ReviewsViewModelTest {
         assertNull(upserted)
     }
 
+    private fun ReviewsViewModel.resolveDeletion(undo: Boolean) {
+        onAction(ReviewsAction.FinishDeletion(uiState.value.deleting.single().notice.id, undo))
+    }
+
     @Test
     fun withdrawingKeepsAnUnpublishedDraft() = runTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Superbe")
 
         val detached = mutableListOf<PostChange>()
-        val repository = ReviewRepository(reviewApi) { detached += it }
+        val repository = ReviewRepository(reviewApi, unexpectedShare) { detached += it }
         val viewModel = viewModel(repository = repository)
 
         viewModel.onAction(ReviewsAction.Delete)
+        assertTrue(detached.isEmpty())
+        viewModel.resolveDeletion(undo = false)
 
         val draft = MyReviewForm(rating = RATING, body = "Superbe", published = false, canSave = true)
         assertEquals(draft, viewModel.uiState.value.myReviewForm)
@@ -198,6 +205,7 @@ class ReviewsViewModelTest {
         val model = viewModel()
         assertEquals(R.string.review_overview_edit_label, model.uiState.value.editButtonLabel)
         model.onAction(ReviewsAction.Delete)
+        model.resolveDeletion(undo = false)
         assertEquals(R.string.review_overview_write_label, model.uiState.value.editButtonLabel)
         assertNull(mine)
 
@@ -213,6 +221,7 @@ class ReviewsViewModelTest {
 
         val model = viewModel()
         model.onAction(ReviewsAction.Delete)
+        model.resolveDeletion(undo = false)
         model.onAction(ReviewsAction.Retry)
 
         assertNull(mine)
