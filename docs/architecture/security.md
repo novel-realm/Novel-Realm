@@ -86,13 +86,17 @@ The CORS settings of `platform.web` accept, on `/api/**` and with credentials, t
 
 ## Privacy and blocking
 
-Members choose who may read their profiles and which shelves, comments and statistics to share in `social_preference`. A private profile opens to approved followers. Making the profile public accepts pending requests from members the owner has not hidden. The SQL function `social_can_read` checks the audience for publications. A profile lookup also requires an active account.
+Members choose which shelves, comments and statistics to share in `social_preference`. A private profile limits its posts, quotes, activity and shared shelves to its owner and approved followers. Reviews on a novel and comments on chapters and passages remain public subject to personal restrictions. New replies inherit the post's audience. [Older private replies](data.md#feed) retain an additional privacy check. A profile lookup requires an active account.
 
 `DELETE /api/users/me` removes sign-in credentials and profile details. The [historical author](data.md#accounts-and-notifications) stays attached to comments, reviews, posts, replies, reactions, votes and shared messages. A private author's [approved audience](data.md#members-and-follows) survives closure, as do blocks and the remaining readers' mutes and reports. The former member disappears from profiles, search, mention suggestions and follow actions. A reader who can still see a post may reply to it, react to it or report it.
 
 Closing an account cannot guarantee anonymity. The author id still links contributions. Names written into messages, quoted text and details visible in shared images can identify a person. Removing a mention's profile link leaves the writer's words intact. Copies already saved by someone else are outside the server's control.
 
-A member can block, mute or report another. A block works both ways: neither member sees the other, and the follows between them are removed. A mute and a report of a member hide that member from the one who muted or reported only. The functions `social_blocked` and `social_hidden` of `db/init/01_init.sql` hold these meanings, and the queries of the feed, the profiles, the suggestions, the notices and the messages call them. In the discussions of the chapters, `HiddenMembersProjection` of `account.directory` hides the same members from a reader, and `DiscussionRestrictionGateTest` holds what a block and a mute hide there. `PUT /api/me/blocks/{memberId}` and `PUT /api/me/mutes/{memberId}` set a restriction and their `DELETE` removes it.
+A block applies in both directions across social features and direct messages. It removes follows and pending requests between the pair. The person who blocked the member can still see the identity they need to unblock them.
+
+A mute filters a member out of both feeds and reader suggestions. It hides their replies, reviews, chapter and passage comments and social notifications for the viewer. Search, follow lists, follow requests and deliberate visits remain available within the usual privacy rules. A block takes precedence over a mute. Lifting the block preserves the mute.
+
+The viewer can list [member restrictions](data.md#members-and-follows) with `GET /api/me/blocks` and `GET /api/me/mutes`. Appending `/{memberId}` to either path lets the viewer apply the restriction with `PUT` or remove it with `DELETE`.
 
 Direct messages follow settings of their own, in `dm_settings`. A member chooses who may write to them: everyone, the members they follow or nobody. Without a choice, everyone may write to a public profile, and only the followers to a private one. A first message from a member the recipient does not follow arrives as a request, which the recipient accepts or declines without the sender being told. A member opens at most 10 such requests in 24 hours, and the API answers `429` past them. A member can also turn off read receipts, which then show for neither side, and the preview of the text in the pushes of their messages. A blocked pair sees no conversation, and `MessagingAccessService` checks the pair on every request.
 
@@ -100,7 +104,7 @@ What members write about a chapter follows the spoiler gate, the function `spoil
 
 ## Reports and moderation
 
-A member reports another member, a post or a reply under a post, with a reason among `SPOILER`, `HARASSMENT`, `INAPPROPRIATE`, `SPAM` and `OTHER`, or with words of their own. A member reports each target once, and a report of a member also hides that member from the reporter. In direct messages, a member reports a conversation or one of its messages, with a reason in words. The reports wait in `social_report` and `dm_report` until an administrator marks them reviewed.
+A member reports another member, a post or a reply once per target, choosing `SPOILER`, `HARASSMENT`, `INAPPROPRIATE`, `SPAM` or `OTHER`, or giving a reason in their own words. Reporting a member sends the report to moderation and leaves the relationship unchanged. This also applies to existing member reports. An identical retry succeeds. If the member has already been reported with a different reason, the API returns HTTP 409 and preserves the original report. Reporting a post or reply hides that item from the reporter. A direct message report covers a conversation or one of its messages and includes a written reason. The reports wait in `social_report` and `dm_report` until an administrator marks them reviewed.
 
 The following table lists the endpoints of moderation, all checked by `AdminAccessService`:
 

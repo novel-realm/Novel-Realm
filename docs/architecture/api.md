@@ -91,7 +91,7 @@ flowchart LR
   module_notification --> platform_stream
   module_passage -- "directory" --> module_account
   module_passage -- "chapter, locator, novel" --> module_catalog
-  module_passage -- "live, mention, message, reaction, vote" --> module_discussion
+  module_passage -- "feedback, live, mention, message, reaction, vote" --> module_discussion
   module_passage --> platform_storage
   module_review -- "directory" --> module_account
   module_review -- "merge, novel" --> module_catalog
@@ -133,13 +133,13 @@ The following table lists every event, who publishes it and when, who listens an
 
 | Event | Published by | When | Listened to by | Moment |
 |---|---|---|---|---|
-| `ReplyPostedEvent` | `discussion.thread` and `passage.comment` | A reply is posted: one event for the author of the thread and one for the author of the message it answers. | `notification.bell`, which writes a `COMMENT_REPLY`. | In the transaction |
-| `MentionPostedEvent` | `discussion.thread` and `passage.comment` | A message mentions someone not already told of it as a reply. | `notification.bell`, which writes a `MENTION`. | In the transaction |
-| `ReactionPostedEvent` | `discussion.comment` and `passage.comment` | A reader puts an emoji, or a vote for, on the message of someone else; removing one, and a vote against, publish nothing. | `notification.bell`, which writes a `REACTION` or grows the unread one of that message. | In the transaction |
+| `ReplyPostedEvent` | `discussion.feedback` | A reply tells the author of the live root and the author it answers, once each. | `notification.bell`, which writes a `COMMENT_REPLY`. | In the transaction |
+| `MentionPostedEvent` | `discussion.feedback` | A new or edited comment mentions a member. A reply takes precedence for the same recipient. | `notification.bell`, which writes a `MENTION`. | In the transaction |
+| `ReactionPostedEvent` | `discussion.feedback` | A reader adds an emoji or a positive vote to another member's comment. | `notification.bell`, which writes a `REACTION` or grows the unread one of that message. | In the transaction |
 | `SheetStoredEvent` | `catalog.sheet` | A sheet report created an edition or added chapters to one, with the source, the address and the id of each chapter it added. | `sync`, which writes those ids into the copies of the members that name the edition or its chapters by their address. | In the transaction |
 | `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, which rings the devices, and `notification.stream`. | After the commit |
 | `NotificationReadEvent` | `notification.bell` | A notification, or the whole bell, is marked read. | `notification.stream`, and `notification.push`, which sends the devices a silent message so that they clear the notifications read elsewhere. | After the commit |
-| `DiscussionChangedEvent` | `discussion.thread`, `discussion.comment` and `passage.comment` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes. | `discussion.live`, which tells the readers of the chapter. | After the commit |
+| `DiscussionChangedEvent` | `discussion.thread`, `discussion.feedback` and `passage.comment` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes. | `discussion.live`, which tells the readers of the chapter. | After the commit |
 | `MemberFollowEvent` | `social.follow` | A member follows someone, asks to follow a private profile or has a request accepted. | `notification.social`, which writes a notice of the follow. | In the transaction |
 | `ProfileOpenedEvent` | `social.member` | A member makes their profile public. | `social.follow`, which accepts the requests waiting for them. | In the transaction |
 | `DirectPushEvent` | `messaging.sending` | A direct message is sent. | `notification.push`, which rings the devices of the recipient with the payload of `messaging.delivery`. | After the commit |

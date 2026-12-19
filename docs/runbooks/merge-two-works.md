@@ -60,13 +60,13 @@ Each part of the API moves what it holds of the absorbed work in the same transa
 | Editions and chapters | They belong to the kept work, with their ids. The reading progress, favourites, passages, comments, reactions and quotes of a chapter stay on it, and so on its edition. |
 | Library entries | A member who followed both keeps one entry: the one in whose edition they read more chapters, the kept work's on a tie, with its edition, status and date. |
 | Shelves | The kept work sits on every shelf that held either work. |
-| Reviews and ratings | A member who reviewed both keeps the review they changed last, the kept work's on a tie; the other review goes, with the post of the feed that shared it. |
+| Reviews and ratings | A member who reviewed both keeps the review they changed last, or the kept work's review on a tie. The other review is deleted and its shared post is withdrawn. Existing replies survive. |
 | Chapter list settings | A member who set a view for both keeps the kept work's. |
 | Showcase of a profile | A member who showcased both keeps the kept work at its own place. |
 | Posts and notifications | They name the kept work. |
 | Messages | A shared book keeps the absorbed id, which leads to the kept work. |
 
-The reads of a work by id follow an absorbed id to the kept work: `GET /api/novels/<absorbed id>` answers the kept work, its reviews and the counts of its comments, so an old link or a message still opens the book.
+Old links and messages still open the kept work. Reads and writes that identify the review follow the chain of merges, even if a merge completes while a write is waiting. A save with an obsolete `expectedReviewId` returns HTTP 409 and a deletion with an obsolete `reviewId` returns HTTP 404. Both leave the surviving review intact.
 
 ## Check the result
 
