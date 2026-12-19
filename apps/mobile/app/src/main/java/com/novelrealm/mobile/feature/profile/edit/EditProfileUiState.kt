@@ -4,6 +4,7 @@ import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
+import kotlinx.serialization.Serializable
 
 internal const val PSEUDO_MIN_LENGTH = 3
 internal const val PSEUDO_MAX_LENGTH = 30
@@ -23,9 +24,17 @@ data class ProfileDraft(val pseudo: String = "", val bio: String = "") {
                 listOf(PSEUDO_MAX_LENGTH))
             else -> null
         }
+}
 
-    fun differsFrom(user: UserResponse): Boolean =
-        pseudo.trim() != user.pseudo || bio.trim() != user.bio.orEmpty().trim()
+/** Leave untouched fields to the latest version of the account, even after an edit on another device. */
+@Serializable
+internal data class ProfileText(val pseudo: String?, val bio: String?) {
+    fun applyTo(base: ProfileDraft) = ProfileDraft(pseudo ?: base.pseudo, bio ?: base.bio)
+
+    fun pending(user: UserResponse): ProfileText? =
+        ProfileText(pseudo?.takeUnless { it.trim() == user.pseudo },
+            bio?.takeUnless { it.trim() == user.bio.orEmpty().trim() })
+            .takeUnless { it.pseudo == null && it.bio == null }
 }
 
 /** An image change waiting for the save: the [image] to send, or none to remove the current picture. */
@@ -45,8 +54,11 @@ data class EditProfileUiState(
     val pseudoError: UiText? = null,
     val bioError: UiText? = null,
 ) {
+    internal val pendingText: ProfileText?
+        get() = user?.let { ProfileText(draft.pseudo, draft.bio).pending(it) }
+
     /** Something the save would send. */
-    val dirty: Boolean get() = user != null && (draft.differsFrom(user) || pending.isNotEmpty())
+    val dirty: Boolean get() = pendingText != null || pending.isNotEmpty()
 
     val valid: Boolean get() = user != null && draft.pseudoError == null && pseudoError == null && bioError == null
 
@@ -72,11 +84,12 @@ internal fun UserResponse.imageUrl(kind: ImageKind): String? = when (kind) {
     ImageKind.BANNER -> bannerUrl
 }
 
-/** The draft is seeded once per account: a refresh of the same account keeps what the user is typing. */
+/** Refresh untouched fields even when a different field is still being edited. */
 internal fun EditProfileUiState.withAccount(account: UserResponse): EditProfileUiState {
-    val seededDraft = if (user?.id == account.id) draft else ProfileDraft(account.pseudo, account.bio.orEmpty())
+    val latest = ProfileDraft(account.pseudo, account.bio.orEmpty())
+    val edits = if (user?.id == account.id) pendingText else null
 
-    return copy(user = account, draft = seededDraft)
+    return copy(user = account, draft = edits?.applyTo(latest) ?: latest)
 }
 
 /** Typing past the input limit is ignored, as a text field with a maximum length would. */
@@ -100,7 +113,8 @@ internal fun EditProfileUiState.saving(): EditProfileUiState = copy(isSaving = t
 
 /** One part of the save reached the server: the account it answered, and the picture no longer pending. */
 internal fun EditProfileUiState.stored(account: UserResponse, kind: ImageKind? = null): EditProfileUiState =
-    copy(user = account, pending = kind?.let { pending - it } ?: pending)
+    copy(user = account, draft = ProfileDraft(account.pseudo, account.bio.orEmpty()),
+        pending = kind?.let { pending - it } ?: pending)
 
 internal fun EditProfileUiState.saved(): EditProfileUiState = copy(isSaving = false, savedSuccessfully = true)
 

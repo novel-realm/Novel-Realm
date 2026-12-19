@@ -5,10 +5,14 @@ import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.ImageKind
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 private const val IMAGE_SIZE = 64
 private const val UPLOADED_BANNER = "/uploads/banner.png"
@@ -30,6 +35,9 @@ class EditProfileViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private var lastProfileUpdate: UpdateProfileRequest? = null
     private val uploadedImages = mutableListOf<ImageKind>()
     private val deletedImages = mutableListOf<ImageKind>()
@@ -38,7 +46,7 @@ class EditProfileViewModelTest {
         onMe = { ACCOUNT }
         onUpdateMe = { body ->
             lastProfileUpdate = body
-            ACCOUNT.copy(pseudo = body.pseudo ?: ACCOUNT.pseudo, bio = body.bio)
+            ACCOUNT.copy(pseudo = body.pseudo ?: ACCOUNT.pseudo, bio = body.bio ?: ACCOUNT.bio)
         }
 
         onUploadImage = { image, _ ->
@@ -57,6 +65,74 @@ class EditProfileViewModelTest {
 
     /** The account loads as the ViewModel starts. */
     private fun TestScope.loadedViewModel(): EditProfileViewModel = createViewModel()
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun leavingAfterAFailedAccountLoadDoesNotDiscardTheUnseenBio() = runTest {
+        val repository = userRepository(profileApi = profileApi)
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { ACCOUNT.id }
+        val before = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        before.onAction(EditProfileAction.EditDraft(ProfileDraft(ACCOUNT.pseudo, "Still here")))
+
+        profileApi.onMe = { throw IOException() }
+
+        val offline = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        offline.onAction(EditProfileAction.Back)
+        profileApi.onMe = { ACCOUNT }
+
+        val after = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        assertEquals("Still here", after.uiState.value.draft.bio)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun reopeningTheProfileRestoresOnlyUnsavedFieldsUntilTheOwnerDiscardsThem() = runTest {
+        val repository = userRepository(profileApi = profileApi)
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { ACCOUNT.id }
+        val before = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        before.onAction(EditProfileAction.EditDraft(ProfileDraft(ACCOUNT.pseudo, "Unfinished bio")))
+        runCurrent()
+
+        profileApi.onMe = { ACCOUNT.copy(pseudo = "New name") }
+
+        val after = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        assertEquals(ProfileDraft("New name", "Unfinished bio"), after.uiState.value.draft)
+        after.onAction(EditProfileAction.Back)
+
+        val discarded = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        assertEquals(ACCOUNT.bio, discarded.uiState.value.draft.bio)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun restoringAPartiallySavedProfileRetiresOnlyFieldsTheServerAlreadyHas() = runTest {
+        val repository = userRepository(profileApi = profileApi)
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { ACCOUNT.id }
+
+        fun reopen() = EditProfileViewModel(repository, drafts.open()).also { runCurrent() }.uiState.value
+
+        val editor = EditProfileViewModel(repository, drafts.open())
+        runCurrent()
+        editor.onAction(EditProfileAction.EditDraft(ProfileDraft("  Liane ", "Pending bio")))
+
+        profileApi.onMe = { ACCOUNT.copy(pseudo = "Liane") }
+        assertEquals(ProfileDraft("Liane", "Pending bio"), reopen().draft)
+
+        profileApi.onMe = { ACCOUNT.copy(pseudo = "New name") }
+        assertEquals(ProfileDraft("New name", "Pending bio"), reopen().draft)
+
+        profileApi.onMe = { ACCOUNT.copy(bio = "Pending bio") }
+        assertFalse(reopen().dirty)
+
+        profileApi.onMe = { ACCOUNT }
+        assertEquals(ACCOUNT.bio, reopen().draft.bio)
+    }
 
     @Test
     fun refreshSeedsTheDraftWithTheAccount() = runTest {
@@ -92,6 +168,36 @@ class EditProfileViewModelTest {
 
         viewModel.onAction(EditProfileAction.EditDraft(ProfileDraft(pseudo = "Liane", bio = "Lectrice du soir")))
         assertTrue(viewModel.uiState.value.canSave)
+    }
+
+    @Test
+    fun savingOnlyTheBioLeavesAnotherDevicesNameIntact() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onAction(EditProfileAction.EditDraft(ProfileDraft(ACCOUNT.pseudo, "New bio")))
+        profileApi.onMe = { ACCOUNT.copy(pseudo = "Remote") }
+        viewModel.onAction(EditProfileAction.Refresh)
+        assertEquals(ProfileDraft("Remote", "New bio"), viewModel.uiState.value.draft)
+
+        profileApi.onUpdateMe = { body ->
+            lastProfileUpdate = body
+            ACCOUNT.copy(pseudo = "Latest", bio = body.bio)
+        }
+
+        viewModel.onAction(EditProfileAction.Save)
+
+        assertEquals(UpdateProfileRequest(pseudo = null, bio = "New bio"), lastProfileUpdate)
+        assertEquals(ProfileDraft("Latest", "New bio"), viewModel.uiState.value.draft)
+        assertFalse(viewModel.uiState.value.dirty)
+    }
+
+    @Test
+    fun changingOnlyTheNameLeavesTheBioUntouched() = runTest {
+        val viewModel = loadedViewModel()
+        viewModel.onAction(EditProfileAction.EditDraft(ProfileDraft("New name", ACCOUNT.bio.orEmpty())))
+        viewModel.onAction(EditProfileAction.Save)
+
+        assertEquals(UpdateProfileRequest(pseudo = "New name", bio = null), lastProfileUpdate)
+        assertEquals(ACCOUNT.bio, viewModel.uiState.value.draft.bio)
     }
 
     @Test
