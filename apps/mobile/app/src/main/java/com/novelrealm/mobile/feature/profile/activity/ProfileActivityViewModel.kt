@@ -36,6 +36,15 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
 
     init {
         pager.load(true)
+
+        if (!member.owner) viewModelScope.launch {
+            content.visibility.collect { change ->
+                if (change.authorId == member.memberId && change.kind in KINDS) {
+                    pager.visibility(change.id, change.hidden)
+                }
+            }
+        }
+
         viewModelScope.launch {
             content.removals.collect { change ->
                 afterRemoval(change)

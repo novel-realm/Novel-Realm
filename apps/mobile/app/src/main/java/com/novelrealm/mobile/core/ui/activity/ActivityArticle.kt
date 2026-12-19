@@ -65,6 +65,7 @@ fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, revealed: B
             if (!post.deleted) PostAvatar(post, AVATAR, events.author)
             Column(Modifier.weight(1f)) {
                 NameLine(post, events.author, words)
+                PostModerationLabel(post)
                 TimelineBody(post, events, revealed, words)
 
                 post.bookCard()?.let { book ->
@@ -86,7 +87,7 @@ private fun TimelineBody(post: SocialPostResponse, events: ArticleEvents, reveal
     if (veil != null) {
         PostVeil(veil, events.reveal, inset)
     } else if (!post.deleted) {
-        Column(inset.then(modifier)) { PostBody(post, events) }
+        Column(inset.then(modifier)) { PostBody(post, events.attachments) }
     }
 }
 
@@ -109,7 +110,12 @@ data class ArticleEvents(
     val reply: () -> Unit = open,
     val share: (() -> Unit)? = null,
     val send: (() -> Unit)? = null,
-)
+) {
+    val attachments get() = PostMediaActions(media, menu, card)
+}
+
+data class PostMediaActions(val media: (Int) -> Unit, val menu: (() -> Unit)? = null,
+    val card: (suspend (Int) -> Bitmap?)? = null)
 
 /**
  * A tap opens the post, a long press its menu. The name line and the words answer too, with the ripple of the whole

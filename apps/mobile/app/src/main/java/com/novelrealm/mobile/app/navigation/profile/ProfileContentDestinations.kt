@@ -12,6 +12,7 @@ import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 internal fun profileContentRoute(target: Any): Any = when (target) {
     is ProfileContentNavigation.Chapter -> target.chapter
     is ProfileContentNavigation.Publication -> PostRoute(target.postId)
+    is ProfileContentNavigation.Media -> GalleryRoute.post(target.post, target.index) ?: PostRoute(target.post.id)
     is ProfileContentNavigation.QuoteGallery ->
         GalleryRoute.cards(target.cards, target.index, target.ownerId, target.pseudo)
     is ProfileContentNavigation.Compose -> ComposerRoute.withCard(target.quoteId, target.passage)

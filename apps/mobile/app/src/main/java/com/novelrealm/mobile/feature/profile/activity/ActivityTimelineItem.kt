@@ -1,13 +1,11 @@
 package com.novelrealm.mobile.feature.profile.activity
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -30,7 +28,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
@@ -39,22 +36,22 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
-import com.novelrealm.mobile.core.ui.activity.PostDeletionLabel
+import com.novelrealm.mobile.core.ui.activity.PostBody
+import com.novelrealm.mobile.core.ui.activity.PostMediaActions
+import com.novelrealm.mobile.core.ui.activity.PostModerationLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
 import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
 import com.novelrealm.mobile.core.ui.activity.bookCard
 import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 
-private const val COLLAPSED_LINES = 6
-
 /** What an item of the timeline does: open the publication, open its novel, reveal it. */
-internal data class TimelineEvents(val onOpen: () -> Unit, val onNovel: () -> Unit, val onReveal: () -> Unit)
+internal data class TimelineEvents(val onOpen: () -> Unit, val onNovel: () -> Unit, val onReveal: () -> Unit,
+    val onMedia: (Int) -> Unit)
 
 /** How an item sits in the timeline, and the state of its veil. */
 internal data class TimelinePlace(val span: RailSpan, val spoiler: SpoilerStatus)
@@ -71,16 +68,17 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
         if (post.spoilerHidden) events.onReveal()
     }
 
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = events.onOpen)
+    Box(modifier.fillMaxWidth().clickable(onClick = events.onOpen)
         .padding(start = NrSpace.sm, end = NrSpace.lg)) {
-        ActivityRail(post.kindIcon, place.span)
-        Column(Modifier.weight(1f).padding(start = NrSpace.md, top = NrSpace.sm, bottom = NrSpace.xl),
+        Box(Modifier.matchParentSize()) { ActivityRail(post.kindIcon, place.span) }
+        Column(Modifier.fillMaxWidth().padding(start = RailWidth + NrSpace.md, top = NrSpace.sm, bottom = NrSpace.xl),
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
             val publication = stringResource(post.kindLabel)
             val relativeTime = relativeTimeLabel(post.publishedAt).resolve()
             Muted { NrText(NrTextRole.Meta, "$publication · $relativeTime") }
 
-            TimelinePublication(post, veil, reveal, place.spoiler)
+            PostModerationLabel(post)
+            TimelinePublication(post, veil, events.copy(onReveal = reveal), place.spoiler)
             post.bookCard()?.let { PostBookCard(it, post.content?.rating, events.onNovel) }
 
             if (veil == null) Reception(post)
@@ -89,26 +87,14 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
 }
 
 @Composable
-private fun TimelinePublication(post: SocialPostResponse, veil: NrVeilReason?, reveal: () -> Unit,
+private fun TimelinePublication(post: SocialPostResponse, veil: NrVeilReason?, events: TimelineEvents,
     spoiler: SpoilerStatus) {
     if (veil != null) {
-        PostVeil(veil, reveal)
+        PostVeil(veil, events.onReveal)
         spoiler.error?.let { NrText(NrTextRole.Secondary, it) }
     } else {
-        post.words?.let { ExpandableBody(it) }
-
-        if (post.attachmentDeleted) PostDeletionLabel(post)
+        Column { PostBody(post, PostMediaActions(events.onMedia)) }
     }
-}
-
-/** The text of the publication, cut after a few lines; a tap on it shows the rest, in place. */
-@Composable
-private fun ExpandableBody(body: String) {
-    var expanded by rememberSaveable(body) { mutableStateOf(false) }
-
-    NrText(NrTextRole.Body, body, Modifier.animateContentSize().clickable { expanded = !expanded },
-        NrTextOptions(maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
-            overflow = TextOverflow.Ellipsis))
 }
 
 /** The hearts and the replies the publication received; nothing when it received none. */
@@ -151,8 +137,3 @@ private val SocialPostResponse.kindLabel: Int get() = when {
 
 private val SocialPostResponse.kindIcon: ImageVector get() =
     if (kind == SocialPostKind.REVIEW && !attachmentDeleted) Icons.Outlined.RateReview else Icons.Outlined.AutoStories
-
-/** The words of a post on the timeline: the author's, then the text of their review. */
-private val SocialPostResponse.words: String?
-    get() = listOfNotNull(content?.text, content?.reviewText).filter { it.isNotBlank() }.joinToString("\n\n")
-        .ifBlank { null }

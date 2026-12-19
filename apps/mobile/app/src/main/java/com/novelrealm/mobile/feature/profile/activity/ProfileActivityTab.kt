@@ -83,6 +83,7 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
                 post.book?.let { onAction(ProfileActivityAction.OpenNovel(CommunityNovel(it.novelId, it.novelRef))) }
             },
             onReveal = { onAction(ProfileActivityAction.Reveal(post.id)) },
+            onMedia = { onAction(ProfileActivityAction.Open(post, it)) },
         ))
     }
 }

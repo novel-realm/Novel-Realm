@@ -23,7 +23,7 @@ data class ProfileActivityUiState(
 sealed interface ProfileActivityAction {
     data class Load(val first: Boolean) : ProfileActivityAction
     data class Reveal(val id: Long) : ProfileActivityAction
-    data class Open(val post: SocialPostResponse) : ProfileActivityAction
+    data class Open(val post: SocialPostResponse, val mediaIndex: Int? = null) : ProfileActivityAction
     data class OpenNovel(val novel: CommunityNovel) : ProfileActivityAction
 }
 

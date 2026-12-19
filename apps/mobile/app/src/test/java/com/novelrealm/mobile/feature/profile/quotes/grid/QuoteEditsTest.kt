@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.profile.quotes.grid
 
+import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CreateQuoteRequest
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
@@ -11,12 +13,14 @@ import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
 import com.novelrealm.mobile.feature.profile.paging.ProfileSlice
 import com.novelrealm.mobile.feature.profile.quotes.panel.ProfileQuotesUiState
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
 import com.novelrealm.mobile.testing.unusedApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -41,20 +46,41 @@ class QuoteEditsTest {
     private val scope = CoroutineScope(Job() + UnconfinedTestDispatcher())
     private val local = MutableStateFlow(ProfileQuotesUiState(owner = true))
 
-    private fun edits(): QuoteEdits {
+    private val pager = ProfilePager(scope, QuoteTile::id) {
+        reads++
+        ApiResult.Success(ProfileSlice(listOf(tile), null))
+    }
+
+    private fun edits(feed: SocialFeedApi = unusedApi()): QuoteEdits {
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(unusedApi(), publications, unusedApi(), unusedApi(), unusedApi(), outbox)
-        val pager = ProfilePager(scope, QuoteTile::id) {
-            reads++
-            ApiResult.Success(ProfileSlice(listOf(tile), null))
-        }
+        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi(), outbox)
 
         pager.load(true)
 
         return QuoteEdits(scope, content, quotes,
             QuoteGrid(local, { change -> local.update(change) }, pager, pager))
+    }
+
+    @Test
+    fun aPinArrivingAfterTheQuoteWasHiddenOnlyReturnsOnUndo() {
+        val waiting = CompletableDeferred<Unit>()
+        val feed = object : SocialFeedApi by unusedApi() {
+            override suspend fun post(id: Long) = socialPost(id, kind = SocialPostKind.QUOTE).also { waiting.await() }
+        }
+
+        val edits = edits(feed)
+        edits.pinned(tile.id)
+        pager.visibility(tile.id, hide = true)
+        edits.pinned(tile.id, refresh = true)
+        waiting.complete(Unit)
+        assertNull(local.value.pinned)
+
+        pager.visibility(tile.id, hide = false)
+        edits.pinned(tile.id, refresh = true)
+        assertEquals(tile.id, local.value.pinned?.postId)
+        scope.cancel()
     }
 
     @Test

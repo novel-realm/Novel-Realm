@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.profile.content
 
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
@@ -14,6 +15,7 @@ sealed interface ProfileContentNavigation {
     data class Chapter(val chapter: CommunityChapter) : ProfileContentNavigation
 
     data class Publication(val postId: Long) : ProfileContentNavigation
+    data class Media(val post: SocialPostResponse, val index: Int) : ProfileContentNavigation
 
     /**
      * The quote cards of the grid full screen, in its order, from the one at [index]; [ownerId] is the owner's, who may

@@ -168,7 +168,7 @@ private fun TextQuote(tile: QuoteTile, label: String) {
 
 /**
  * The pin of the pinned card, the globe of a published quote in All, the crossed eye of a quote marked as a
- * spoiler, the check of a selected one.
+ * spoiler, the check of a selected one. The moderation notice stays below the badges.
  */
 @Composable
 private fun TileMarks(tile: QuoteTile, look: TileLook) {
@@ -179,23 +179,31 @@ private fun TileMarks(tile: QuoteTile, look: TileLook) {
                 .size(NrSize.iconAction), tint = MaterialTheme.colorScheme.primary)
         }
 
-        val mark = when {
-            look.pinned -> Icons.Filled.PushPin
-            tile.saved && tile.postId != null -> Icons.Outlined.Public
-            else -> null
-        }
-
-        mark?.let {
-            TileBadge(it,
-                stringResource(if (look.pinned) R.string.profile_quote_pinned_label
-                    else R.string.profile_quote_published_label),
-                Modifier.align(Alignment.TopStart))
-        }
+        QuotePublicationBadge(tile, look.pinned, Modifier.align(Alignment.TopStart))
 
         if (tile.spoiler && look.veil == null && !look.selected) {
             TileBadge(Icons.Outlined.VisibilityOff, stringResource(R.string.profile_quote_spoiler_label),
                 Modifier.align(Alignment.TopEnd))
         }
+
+        if (tile.takenDown) {
+            val colors = MaterialTheme.colorScheme
+            val badges = NrSize.iconAction + NrSpace.xs + NrSpace.sm * 2
+
+            NrText(NrTextRole.Meta, stringResource(R.string.feed_post_moderated_message),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(top = badges)
+                    .background(colors.surfaceContainerHigh).padding(NrSpace.sm),
+                NrTextOptions(color = colors.onSurface, overflow = TextOverflow.Ellipsis))
+        }
+    }
+}
+
+@Composable
+private fun QuotePublicationBadge(tile: QuoteTile, pinned: Boolean, modifier: Modifier = Modifier) {
+    when {
+        pinned -> TileBadge(Icons.Filled.PushPin, stringResource(R.string.profile_quote_pinned_label), modifier)
+        tile.saved && tile.postId != null ->
+            TileBadge(Icons.Outlined.Public, stringResource(R.string.profile_quote_published_label), modifier)
     }
 }
 

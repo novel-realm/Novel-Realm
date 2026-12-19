@@ -21,7 +21,9 @@ fun ProfileActivityPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     val list = rememberLazyListState()
     val onAction: (ProfileActivityAction) -> Unit = { action ->
         when (action) {
-            is ProfileActivityAction.Open -> args.navigation.open(ProfileContentNavigation.Publication(action.post.id))
+            is ProfileActivityAction.Open -> args.navigation.open(
+                action.mediaIndex?.let { ProfileContentNavigation.Media(action.post, it) }
+                    ?: ProfileContentNavigation.Publication(action.post.id))
             is ProfileActivityAction.OpenNovel -> args.navigation.onNovel(action.novel)
             else -> viewModel.onAction(action)
         }
