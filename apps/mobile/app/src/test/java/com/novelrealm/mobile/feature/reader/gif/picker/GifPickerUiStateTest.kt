@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.reader.gif.picker
 
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,7 +19,7 @@ class GifPickerUiStateTest {
         val state = GifPickerUiState(
             shelf = GifShelf.FAVORITES,
             results = listOf(CAT),
-            nextPosition = "2",
+            nextPage = NextPage("2"),
             favorites = listOf(DOG),
         )
 
@@ -72,7 +73,7 @@ class GifPickerUiStateTest {
 
     @Test
     fun thePageOfTheChosenShelfShowsTheStateAndAnotherPageItsShelfAsItWillLoad() {
-        val state = GifPickerUiState(shelf = GifShelf.LOL, results = listOf(CAT), nextPosition = "2",
+        val state = GifPickerUiState(shelf = GifShelf.LOL, results = listOf(CAT), nextPage = NextPage("2"),
             favorites = listOf(DOG))
 
         assertEquals(state, state.pageOf(GifShelf.LOL))

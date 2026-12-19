@@ -71,7 +71,7 @@ class GifPickerViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(listOf(CAT, DOG), state.results)
-        assertEquals(NEXT_POSITION, state.nextPosition)
+        assertEquals(NEXT_POSITION, state.nextPage.cursor)
         assertFalse(state.loading)
         assertEquals(GifPickerContent.GRID, state.content)
     }
@@ -107,7 +107,55 @@ class GifPickerViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(listOf(CAT, DOG, OWL), state.results)
         assertFalse(state.canLoadMore)
-        assertFalse(state.loadingMore)
+        assertFalse(state.nextPage.loading)
+    }
+
+    @Test
+    fun aFailedNextPageKeepsTheGridUntilAnExplicitRetryUsesItsCursor() = runTest {
+        pages[FEATURED to null] = gifPage(listOf(CAT), next = NEXT_POSITION)
+        pages[FEATURED to NEXT_POSITION] = gifPage(listOf(CAT, DOG))
+        viewModel.onAction(GifPickerAction.Open)
+        advanceUntilIdle()
+        failing = true
+        viewModel.onAction(GifPickerAction.LoadMore)
+        advanceUntilIdle()
+
+        val failed = viewModel.uiState.value
+        assertEquals(GifPickerContent.GRID, failed.content)
+        assertEquals(listOf(CAT), failed.results)
+        assertEquals(NEXT_POSITION, failed.nextPage.cursor)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), failed.nextPage.error)
+
+        failing = false
+        viewModel.onAction(GifPickerAction.LoadMore)
+        advanceUntilIdle()
+        assertEquals(2, queries.size)
+
+        viewModel.onAction(GifPickerAction.RetryMore)
+        viewModel.onAction(GifPickerAction.RetryMore)
+        advanceUntilIdle()
+
+        val restored = viewModel.uiState.value
+        assertEquals(3, queries.size)
+        assertEquals(listOf(CAT, DOG), restored.results)
+        assertFalse(restored.nextPage.showFooter)
+        assertFalse(restored.canLoadMore)
+    }
+
+    @Test
+    fun aRepeatedCursorStopsAutomaticPagingWithoutDroppingTheLastResults() = runTest {
+        pages[FEATURED to null] = gifPage(listOf(CAT), next = NEXT_POSITION)
+        pages[FEATURED to NEXT_POSITION] = gifPage(listOf(DOG), next = NEXT_POSITION)
+        viewModel.onAction(GifPickerAction.Open)
+        advanceUntilIdle()
+        viewModel.onAction(GifPickerAction.LoadMore)
+        advanceUntilIdle()
+        viewModel.onAction(GifPickerAction.LoadMore)
+        advanceUntilIdle()
+
+        assertEquals(2, queries.size)
+        assertFalse(viewModel.uiState.value.canLoadMore)
+        assertEquals(listOf(CAT, DOG), viewModel.uiState.value.results)
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.feature.messages.info.ReportStep
 import java.time.Instant
 
@@ -61,35 +62,70 @@ internal data class MailboxUiState(
     val query: String = "",
     val searching: Boolean = query.isNotEmpty(),
     val rows: List<DirectConversationResponse> = emptyList(),
-    val next: String? = null,
+    val nextPage: NextPage = NextPage(),
     val loading: Boolean = true,
-    val loadingMore: Boolean = false,
     val error: UiText? = null,
     val writeError: UiText? = null,
     val typingUntil: Map<Long, Instant> = emptyMap(),
-    val summary: MailboxSummary = MailboxSummary(),
+    val summary: MailboxSummary? = null,
     val answering: Set<Long> = emptySet(),
     val safety: RequestSafety? = null,
     val unreadOnly: Boolean = false,
+    private val droppedDuringLoad: Set<Long> = emptySet(),
 ) {
-    val requestCount: Long get() = summary.requestCount
+    val requestCount: Long get() = summary?.requestCount ?: 0
 
     /** The rows the list shows: only the unread ones under « Non lues ». */
     val shownRows: List<DirectConversationResponse> get() = if (unreadOnly) rows.filter { it.unreadCount > 0 } else rows
 
     /** « Non lues » keeps reading pages while the inbox holds unread conversations it has not met yet. */
-    val missesUnread: Boolean get() = unreadOnly && next != null && shownRows.size < summary.unreadConversations
+    val missesUnread: Boolean get() = unreadOnly && nextPage.canStart() &&
+        shownRows.size < (summary?.unreadConversations ?: 0)
 
-    val canLoadMore: Boolean get() = !loading && !loadingMore && next != null
+    val pagingEnabled: Boolean get() = !loading && error == null
+
+    /** A bounded search or an unavailable unread count can leave the filter empty with older pages left. */
+    val canCheckOlder: Boolean get() = pagingEnabled && nextPage.canStart() &&
+        (!unreadOnly || summary?.unreadConversations != 0L)
+
+    fun started(more: Boolean): MailboxUiState =
+        if (more) copy(nextPage = nextPage.started(), droppedDuringLoad = emptySet())
+        else copy(loading = true, error = null, summary = null, nextPage = nextPage.copy(loading = false),
+            droppedDuringLoad = emptySet())
+
+    fun failed(more: Boolean, reason: UiText): MailboxUiState =
+        if (more) copy(nextPage = nextPage.failed(reason), droppedDuringLoad = emptySet())
+        else copy(loading = false, error = reason, droppedDuringLoad = emptySet())
+
+    fun markedRead(chatId: Long): MailboxUiState =
+        copy(rows = rows.map { row -> if (row.id == chatId) row.copy(unreadCount = 0) else row })
+
+    /** An older response can still include a request just accepted or blocked on this screen. */
+    fun without(chatId: Long): MailboxUiState =
+        copy(rows = rows.filterNot { it.id == chatId },
+            droppedDuringLoad = if (loading || nextPage.loading) droppedDuringLoad + chatId else droppedDuringLoad)
+
+    fun loaded(more: Boolean, items: List<DirectConversationResponse>, cursor: String?): MailboxUiState {
+        val visible = if (droppedDuringLoad.isEmpty()) items else items.filterNot { it.id in droppedDuringLoad }
+        val conversations = if (more) rows + visible else visible
+        val next = when {
+            more -> nextPage.advanced(cursor)
+            cursor == nextPage.cursor -> nextPage
+            else -> NextPage(cursor)
+        }
+
+        return copy(rows = conversations.distinctBy { it.id }, nextPage = next, loading = false,
+            droppedDuringLoad = emptySet())
+    }
 
     fun typing(chatId: Long, now: Instant): Boolean = typingUntil[chatId]?.isAfter(now) == true
 }
 
 internal fun MailboxUiState.blocked(chatId: Long): MailboxUiState =
-    copy(safety = null, rows = rows.filterNot { it.id == chatId })
+    without(chatId).copy(safety = null)
 
 internal fun MailboxUiState.accepted(chatId: Long): MailboxUiState =
-    copy(rows = rows.filterNot { it.id == chatId }, answering = answering - chatId)
+    without(chatId).copy(answering = answering - chatId)
 
 internal fun MailboxUiState.changed(chat: DirectConversationResponse, command: MailboxCommand): MailboxUiState {
     val removed = command == MailboxCommand.Archive && when (folder) {
@@ -122,4 +158,5 @@ internal sealed interface MailboxAction {
     data object Stop : MailboxAction
     data object Retry : MailboxAction
     data object More : MailboxAction
+    data object RetryMore : MailboxAction
 }

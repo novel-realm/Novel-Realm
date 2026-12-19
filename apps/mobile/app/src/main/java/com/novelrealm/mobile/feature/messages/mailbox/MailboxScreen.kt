@@ -29,6 +29,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.Mailbox
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrFloatingButton
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -37,7 +40,6 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
-import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -52,6 +54,7 @@ import com.novelrealm.mobile.core.ui.date.rememberLocalDay
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.entry.ConversationRemoval
 import com.novelrealm.mobile.feature.messages.entry.MessageSessionAction
@@ -125,7 +128,7 @@ private fun MailboxContent(page: MailboxPage, modifier: Modifier = Modifier) {
             else FilterPills(page.filters, page.session.unread)
 
             Box(Modifier.weight(1f)) {
-                MailboxList(page.copy(state = state.copy(rows = rows, unreadOnly = false)), list)
+                MailboxList(page.copy(state = state.copy(rows = rows)), list)
 
                 if (writes) NewMessageButton(page, Modifier.align(Alignment.BottomEnd))
             }
@@ -162,7 +165,10 @@ private fun MailboxList(page: MailboxPage, list: LazyListState) {
     val day = rememberLocalDay()
     val now = Instant.now()
 
-    LoadMoreEffect(list) { page.send(MailboxAction.More) }
+    if (state.pagingEnabled && state.rows.isNotEmpty() && state.nextPage.canStart()) {
+        LoadMoreEffect(list, state.nextPage.cursor) { page.send(MailboxAction.More) }
+    }
+
     LazyColumn(Modifier.fillMaxWidth(), list, PaddingValues(bottom = NrSize.touch + NrSize.bar - NrSpace.xxl)) {
         if (state.folder == Mailbox.Requests && state.rows.isNotEmpty()) item(key = "about") { RequestsAbout() }
 
@@ -171,9 +177,11 @@ private fun MailboxList(page: MailboxPage, list: LazyListState) {
                 rowEvents(page, chat))
         }
 
-        if (state.loadingMore) item(key = "more") { NrLoadingFooter() }
-
-        if (state.rows.isEmpty() && !state.loading) item(key = "empty") { MailboxEmpty(page) }
+        if (state.pagingEnabled && state.nextPage.showFooter) {
+            item(key = "more") { NextPageFooter(state.nextPage, { page.send(MailboxAction.RetryMore) }) }
+        } else if (state.rows.isEmpty() && !state.loading) {
+            item(key = "empty") { MailboxEmpty(page) }
+        }
     }
 }
 
@@ -191,6 +199,9 @@ private fun LazyItemScope.MailboxEmpty(page: MailboxPage) {
         page.nav.onCompose)
 
     when {
+        state.canCheckOlder -> NrButton(
+            NrButtonSpec(stringResource(R.string.messages_mailbox_older_label), NrButtonKind.Text),
+            { page.send(MailboxAction.More) }, Modifier.fillMaxWidth().padding(NrSpace.lg))
         state.searching -> EmptyContent(stringResource(R.string.messages_mailbox_search_empty),
             Modifier.fillParentMaxSize())
         state.folder == Mailbox.Requests -> EmptyContent(stringResource(R.string.messages_mailbox_requests_empty),
