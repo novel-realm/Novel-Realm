@@ -7,6 +7,7 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 
@@ -67,7 +68,7 @@ private val SharedKinds = setOf(MessageKind.NOVEL, MessageKind.CHAPTER, MessageK
 
 /** The second line of a conversation row: « Demande envoyée » first while a request waits, « Vous : » before yours. */
 internal fun DirectConversationResponse.previewLine(): List<UiText> {
-    val waiting = if (status == ConversationStatus.OUTGOING_REQUEST && !member.deleted) {
+    val waiting = if (status == ConversationStatus.OUTGOING_REQUEST && !readOnly) {
         listOf(UiText.Resource(R.string.messages_preview_request_sent))
     } else emptyList()
 

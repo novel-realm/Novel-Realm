@@ -43,7 +43,7 @@ class ConversationRepository(private val api: DirectConversationApi, private val
             Mailbox.Archived -> FilterConversations.ARCHIVED
         }
 
-        api.conversations(filter, query, cursor, limit).also { cache?.refreshFormerMembers(it.items) }
+        api.conversations(filter, query, cursor, limit).also { cache?.refreshReadOnly(it.items) }
     }
 
     /**
@@ -74,7 +74,7 @@ class ConversationRepository(private val api: DirectConversationApi, private val
     suspend fun open(memberId: Long) = safeApiCall { api.callOpen(DirectConversationRequest(memberId)) }
 
     suspend fun get(id: Long) = safeApiCall {
-        api.conversation(id).also { cache?.refreshFormerMembers(listOf(it)) }
+        api.conversation(id).also { cache?.refreshReadOnly(listOf(it)) }
     }
 
     suspend fun update(id: Long, change: PreferencesRequest) = safeApiCall { api.update(id, change) }

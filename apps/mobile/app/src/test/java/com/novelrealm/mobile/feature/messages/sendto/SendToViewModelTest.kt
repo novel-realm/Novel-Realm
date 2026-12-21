@@ -38,7 +38,9 @@ import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -53,6 +55,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -99,6 +102,27 @@ class SendToViewModelTest {
         assertEquals(setOf(margaux.id), restored.pickedIds)
         assertEquals(listOf(margaux.id, kenji.id), restored.people.map { it.id })
         assertNull(restored.nextPage.cursor)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aConversationClosedByTheOtherMemberIsNeitherARecentNorAResult() = runTest {
+        val pages = MessagePagingFixture()
+        pages.chats = listOf(DirectConversationResponse(archived = false, closed = true, id = 9, lastMessage = null,
+            member = DirectMemberResponse(avatarUrl = null, id = 4, pseudo = "Zoé"), muted = false, pinned = false,
+            status = ConversationStatus.ACTIVE, unreadCount = 0))
+        val model = SendToViewModel(pages.directory, pages.conversations, pages.messages)
+
+        model.onAction(SendToAction.Open(SendItem.Share(book)))
+
+        assertEquals(emptyList<Recipient>(), model.uiState.value.recents)
+        assertEquals(listOf(margaux.id), model.uiState.value.people.map { it.id })
+
+        model.onAction(SendToAction.Search("Zoé"))
+        advanceUntilIdle()
+
+        assertFalse(model.uiState.value.loading)
+        assertEquals(emptyList<Recipient>(), model.uiState.value.people)
     }
 
     @Test
@@ -253,9 +277,9 @@ class SendToViewModelTest {
             val member = Regex(""""memberId":(\d+)""").find(body)!!.groupValues[1].toLong()
             writes += "open $member"
 
-            return wireJson.encodeToString(DirectConversationResponse(false, 100 + member, null,
-                DirectMemberResponse(avatarUrl = null, id = member, pseudo = "Membre"),
-                false, false, ConversationStatus.ACTIVE, 0))
+            return wireJson.encodeToString(DirectConversationResponse(archived = false, id = 100 + member,
+                lastMessage = null, member = DirectMemberResponse(avatarUrl = null, id = member, pseudo = "Membre"),
+                muted = false, pinned = false, status = ConversationStatus.ACTIVE, unreadCount = 0))
         }
 
         private fun send(path: String, body: String): Pair<Int, String> {

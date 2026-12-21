@@ -25,8 +25,9 @@ class NewMessageViewModelTest {
 
     private val margaux = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
     private val kenji = DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Kenji")
-    private val recent = DirectConversationResponse(false, 9, null, margaux, false, false,
-        ConversationStatus.ACTIVE, 0)
+    private val recent = DirectConversationResponse(archived = false, id = 9, lastMessage = null,
+        member = margaux, muted = false, pinned = false,
+        status = ConversationStatus.ACTIVE, unreadCount = 0)
 
     private fun candidate(member: DirectMemberResponse, reach: MessagingReach) =
         MessagingCandidateResponse(null, null, null, true, false, member, reach)
@@ -90,6 +91,19 @@ class NewMessageViewModelTest {
             recentDetails = mapOf(margaux.id to candidate(margaux, MessagingReach.OPEN)))
 
         assertTrue(state.rows().isEmpty())
+    }
+
+    @Test
+    fun aConversationClosedByTheOtherMemberIsNotARecentRecipient() = runTest {
+        val pages = MessagePagingFixture()
+        val zoe = DirectMemberResponse(avatarUrl = null, id = 4, pseudo = "Zoé")
+        pages.chats = listOf(recent.copy(closed = true, member = zoe))
+
+        val state = NewMessageViewModel(pages.directory, pages.conversations).uiState.value
+
+        assertEquals(pages.chats, state.recents)
+        assertTrue(state.recentDetails.isEmpty())
+        assertFalse(state.rows().any { it.key == "person-4" })
     }
 
     @Test

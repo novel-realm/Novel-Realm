@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
@@ -77,7 +78,7 @@ internal fun NewMessageUiState.rows(): List<NewMessageRow> {
 
     if (query.isNotBlank()) return people
 
-    val recent = recents.filterNot { it.member.deleted }.map { chat ->
+    val recent = recents.filterNot { it.readOnly }.map { chat ->
         recentDetails[chat.member.id]?.person()?.copy(conversationId = chat.id)
             ?: NewMessageRow.Person(chat.member.id, chat.member.pseudo, chat.member.avatarUrl, chat.id)
     }
@@ -117,7 +118,7 @@ internal class NewMessageViewModel(private val directory: MessageDirectoryReposi
             val recents = conversations.list(Mailbox.Inbox, limit = RECENT_COUNT).dataOrNull()?.items.orEmpty()
             state.update { it.copy(recents = recents) }
 
-            val details = recents.filterNot { it.member.deleted }
+            val details = recents.filterNot { it.readOnly }
                 .map { async { directory.candidate(it.member.id).dataOrNull() } }.awaitAll()
             state.update { it.copy(recentDetails = details.filterNotNull().associateBy { row -> row.member.id }) }
         }
