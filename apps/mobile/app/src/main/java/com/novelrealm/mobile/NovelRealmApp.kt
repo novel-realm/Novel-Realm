@@ -98,7 +98,7 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Dow
                 context = localized,
                 sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository,
                     { conversationRepository }, relationshipRepository.blockedMembers,
-                    messagingLiveRepository.alertChanges) { sync.onPush(it) },
+                    messagingLiveRepository.alertChanges, bellChanges) { sync.onPush(it) },
                 scope = appScope,
             )
         }

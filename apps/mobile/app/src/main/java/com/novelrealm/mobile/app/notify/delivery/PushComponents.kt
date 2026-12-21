@@ -42,6 +42,7 @@ data class PushSources(
     val conversations: () -> ConversationRepository,
     val blockedMembers: Flow<Long>,
     val alertChanges: Flow<Unit>,
+    val bellChanges: Flow<Unit>,
     val sync: (Map<String, String>) -> Boolean = { false },
 )
 
@@ -68,6 +69,7 @@ class PushComponents(
     private val directSync = DirectAlertSync(session, conversations, store, direct)
     private val blockedMembers = sources.blockedMembers
     private val alertChanges = sources.alertChanges
+    private val bellChanges = sources.bellChanges
 
     val handler = PushHandler(session, store, onChange = ::onPushChange) { scheduler.catchUp(null, urgent = true) }
     val openedPushRepository = OpenedPushRepository(notifications, session) { conversations().get(it) }
@@ -98,6 +100,14 @@ class PushComponents(
 
     fun start() {
         pushSession.start(scope)
+        scope.launch {
+            bellChanges.conflate().collect {
+                if (session.isAuthenticated.value) scheduler.catchUp(null)
+
+                delay(CHANGE_WINDOW_MS)
+            }
+        }
+
         scope.launch {
             val reads = conversations().readConversations.map { Unit }
 

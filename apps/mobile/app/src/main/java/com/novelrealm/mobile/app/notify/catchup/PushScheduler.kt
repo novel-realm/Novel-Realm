@@ -16,6 +16,7 @@ import com.google.android.gms.common.GoogleApiAvailabilityLight
 import java.util.concurrent.TimeUnit
 
 private const val CATCH_UP_WORK = "notification-catch-up"
+private const val URGENT_CATCH_UP_WORK = "notification-catch-up-urgent"
 private const val DIRECT_WORK = "direct-alerts"
 internal const val URGENT_DIRECT_WORK = "direct-alerts-urgent"
 private const val SHADE_WORK = "notification-shade"
@@ -33,7 +34,7 @@ class PushScheduler(context: Context) {
     /** Replace pending hints in a burst. The durable cursor only advances after each row. */
     fun catchUp(after: Long?, urgent: Boolean = false) {
         val input = Data.Builder().apply { after?.let { putLong(CatchUpWorker.KEY_AFTER, it) } }.build()
-        enqueue(CATCH_UP_WORK, input, urgent)
+        enqueue(if (urgent) URGENT_CATCH_UP_WORK else CATCH_UP_WORK, input, urgent)
     }
 
     /** A newer read signal invalidates even a shade check already in flight. */
@@ -74,6 +75,7 @@ class PushScheduler(context: Context) {
 
         if (!signedIn) {
             workManager.cancelUniqueWork(CATCH_UP_WORK)
+            workManager.cancelUniqueWork(URGENT_CATCH_UP_WORK)
             workManager.cancelUniqueWork(SHADE_WORK)
             workManager.cancelUniqueWork(DIRECT_WORK)
             workManager.cancelUniqueWork(URGENT_DIRECT_WORK)

@@ -20,17 +20,15 @@ private const val TOO_MANY_REQUESTS = 429
 private const val FIRST_SERVER_ERROR = 500
 
 /**
- * [ChapterLiveApi] over OkHttp. [client] carries the session token like the client of the generated APIs, but must
+ * The shared event stream over OkHttp. [client] carries the same session token as the API client. It must
  * read for longer than the 25 s between two heartbeats of the server, and log no body: logging one buffers it whole,
  * and a stream never ends.
  */
-class OkHttpChapterLiveApi(
+class OkHttpLiveStream(
     private val client: OkHttpClient,
     private val baseUrl: HttpUrl,
     private val ioDispatcher: CoroutineDispatcher,
-) : ChapterLiveApi {
-
-    override fun connect(chapterId: Long): Flow<LiveSignal> = connectTo("api/chapters/$chapterId/live")
+) {
 
     fun connectTo(path: String, query: Map<String, String> = emptyMap()): Flow<LiveSignal> = channelFlow {
         val url = baseUrl.newBuilder().addPathSegments(path).apply { query.forEach(::addQueryParameter) }.build()

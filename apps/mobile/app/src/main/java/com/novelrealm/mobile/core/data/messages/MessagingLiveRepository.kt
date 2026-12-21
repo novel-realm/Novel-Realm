@@ -6,7 +6,7 @@ import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.core.data.live.LiveSignal
 import com.novelrealm.mobile.core.data.live.LiveStreamRefusedException
-import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
+import com.novelrealm.mobile.core.data.live.OkHttpLiveStream
 import com.novelrealm.mobile.core.data.live.ReconnectionPolicy
 import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.SessionScoped
@@ -46,7 +46,7 @@ private val KEEP_AFTER_LAST_COLLECTOR = 5.seconds
  * The messaging stream of this installation. Its id is read as the stream opens, off the main thread, and lets the
  * server replace the stream this device opened before rather than evict another device of the account.
  */
-fun OkHttpChapterLiveApi.messagingStream(installation: InstallationStore): Flow<LiveSignal> = flow {
+fun OkHttpLiveStream.messagingStream(installation: InstallationStore): Flow<LiveSignal> = flow {
     emitAll(connectTo(STREAM_PATH, mapOf(DEVICE_PARAMETER to installation.id())))
 }
 

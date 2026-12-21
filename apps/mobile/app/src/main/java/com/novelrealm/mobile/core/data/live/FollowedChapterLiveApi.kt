@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
@@ -49,6 +52,12 @@ class LiveStreamTap {
     val opened: StateFlow<Long?> = openings.asStateFlow()
 
     val events: SharedFlow<ServerSentEvent> = received.asSharedFlow()
+
+    /** Refresh after a gap as well as on incoming changes, without keeping the socket open in the background. */
+    val bellChanges: Flow<Unit> = merge(
+        opened.filterNotNull().map { Unit },
+        events.filter { it.name == "notification" }.map { Unit },
+    )
 
     /** [connection], whose openings and events this tap shows as they pass. */
     fun watch(connection: Flow<LiveSignal>): Flow<LiveSignal> = connection
