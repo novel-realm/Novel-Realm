@@ -12,20 +12,20 @@ import java.io.IOException
 class NotificationShadeTest {
 
     private val api = FakeNotificationApi()
-    private val posted = mutableListOf(4L, 5L, 6L)
-    private val dismissed = mutableListOf<Set<Long>>()
+    private val posted = mutableListOf("social-4", "bell-5", "bell-6")
+    private val dismissed = mutableListOf<Set<String>>()
     private val shade = NotificationShade(notificationRepository(api), { posted.toList() }, dismissed::add)
 
     @Test
     fun aReadAndADeletedNotificationLeaveTheShadeWhileANewArrivalStays() = runTest {
-        api.onUnreadIds = { ids ->
-            assertEquals(listOf(4L, 5L, 6L), ids)
-            posted.add(7L)
-            listOf(5L)
+        api.onActive = { ids ->
+            assertEquals(listOf("social-4", "bell-5", "bell-6"), ids)
+            posted.add("social-7")
+            listOf("bell-5")
         }
 
         assertTrue(shade.reconcile())
-        assertEquals(listOf(setOf(4L, 6L)), dismissed)
+        assertEquals(listOf(setOf("social-4", "bell-6")), dismissed)
     }
 
     @Test
@@ -33,12 +33,12 @@ class NotificationShadeTest {
         val onlyDirect = NotificationShade(notificationRepository(api), { emptyList() }, dismissed::add) { false }
 
         assertFalse(onlyDirect.reconcile())
-        assertEquals(listOf(emptySet<Long>()), dismissed)
+        assertEquals(listOf(emptySet<String>()), dismissed)
     }
 
     @Test
     fun anUnreachableServerKeepsThePostedNotificationsForRetry() = runTest {
-        api.onUnreadIds = { throw IOException("offline") }
+        api.onActive = { throw IOException("offline") }
 
         var directChecked = false
         val combined = NotificationShade(notificationRepository(api), { posted }, dismissed::add) {

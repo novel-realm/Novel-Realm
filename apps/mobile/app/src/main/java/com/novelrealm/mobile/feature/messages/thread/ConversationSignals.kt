@@ -80,7 +80,9 @@ internal class ConversationSignals(private val updates: ConversationUpdates,
     suspend fun read(messageId: Long) = receipt.withLock {
         val chat = updates.snapshot().chat ?: return@withLock
 
-        if (!visible || chat.status != ConversationStatus.ACTIVE || messageId <= seen) return@withLock
+        val readable = chat.status == ConversationStatus.ACTIVE || chat.status == ConversationStatus.INCOMING_REQUEST
+
+        if (!visible || !readable || messageId <= seen) return@withLock
 
         if (chats.read(chat.id, messageId) is ApiResult.Success) seen = messageId
     }

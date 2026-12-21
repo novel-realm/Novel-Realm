@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.app.notify.catchup
 
-import com.novelrealm.client.model.NotificationResponse
+import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.app.notify.display.pushMessageOf
 import com.novelrealm.mobile.core.data.notification.CATCH_UP_PAGE_SIZE
@@ -8,6 +8,8 @@ import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.dataOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** A bound on one run, should the server keep answering full pages: the next run goes on from where this one ended. */
 private const val MAX_PAGES = 10
@@ -25,38 +27,50 @@ class NotificationCatchUp(
     private val show: (PushMessage) -> Unit,
 ) {
 
-    /**
-     * Reads from [after], the seq kept when Firebase reported dropped messages, since the pushes that came since moved
-     * the kept one past them; from the kept seq otherwise. False when the server could not be reached, to try again.
-     */
-    suspend fun run(after: Long? = null): Boolean {
-        val cursor = after ?: store.highestSeq.value
+    private val lock = Mutex()
 
-        if (!session.isAuthenticated.value) return true
+    /** Capture existing history before a new device can receive hints. Share the worker's first snapshot. */
+    suspend fun prepare() {
+        if (store.highestSeq.value != null) return
 
-        val caughtUp = if (cursor == null) startFromNow() else showAfter(cursor)
-        notifications.refresh()
-
-        return caughtUp
+        lock.withLock {
+            if (session.isAuthenticated.value && store.highestSeq.value == null) startFromNow(session.userId())
+        }
     }
 
-    private suspend fun startFromNow(): Boolean {
+    /** Resume only after the last processed row. */
+    suspend fun run(after: Long? = null): Boolean = lock.withLock {
+        val account = session.userId()
+        val cursor = store.highestSeq.value ?: after
+
+        if (!session.isAuthenticated.value) return@withLock true
+
+        val caughtUp = if (cursor == null) startFromNow(account) else showAfter(cursor, account)
+
+        if (session.userId() == account) notifications.refresh()
+
+        caughtUp
+    }
+
+    private suspend fun startFromNow(account: Long?): Boolean {
         val latest = notifications.latestSeq().dataOrNull()
 
-        latest?.let(store::recordSeq)
+        if (session.isAuthenticated.value && account == session.userId()) latest?.let(store::startInbox)
 
         return latest != null
     }
 
-    private suspend fun showAfter(start: Long): Boolean {
+    private suspend fun showAfter(start: Long, account: Long?): Boolean {
         var cursor = start
         var pages = 0
-        var page: List<NotificationResponse>?
+        var page: List<SocialNoticeResponse>?
 
         do {
             page = notifications.unreadAfter(cursor).dataOrNull()
             page?.forEach { notification ->
-                if (!notification.actorDeleted) show(pushMessageOf(notification))
+                if (session.userId() != account || !session.isAuthenticated.value) return true
+
+                if (!notification.actorDeleted) show(pushMessageOf(notification, account))
                 store.recordSeq(notification.seq)
                 cursor = maxOf(cursor, notification.seq)
             }
@@ -64,6 +78,6 @@ class NotificationCatchUp(
             pages += 1
         } while (page != null && page.size >= CATCH_UP_PAGE_SIZE && pages < MAX_PAGES)
 
-        return page != null
+        return page != null && page.size < CATCH_UP_PAGE_SIZE
     }
 }

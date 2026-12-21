@@ -1,41 +1,29 @@
 package com.novelrealm.mobile.app.notify.delivery
 
-import com.novelrealm.mobile.app.notify.display.PushMessage
-import com.novelrealm.mobile.app.notify.display.pushMessageOf
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 
-/**
- * What a push does on arrival, in the foreground as in the background: shown at once from its data, as Firebase asks
- * of a high-priority message, with no call to the server first. Its seq is kept, which moves the bell of an open app
- * and tells the catch-up where to start.
- */
+/** A delayed or reordered FCM event wakes the ordered inbox reader. Only that reader advances its cursor. */
 class PushHandler(
     private val session: SessionStore,
     private val store: PushStore,
     private val onChange: () -> Unit,
-    private val show: (PushMessage) -> Unit,
+    private val catchUp: (Long) -> Unit,
 ) {
-
     fun onMessage(data: Map<String, String>) {
-        if (!isForTheSignedInUser(data)) return
+        val account = session.userId()
 
-        if (data["sync"] != "notification-read") {
-            val message = pushMessageOf(data) ?: return
-            store.recordSeq(message.seq)
-            show(message)
+        if (account == null || !session.isAuthenticated.value || data["recipientId"]?.toLongOrNull() != account) return
+
+        if (data["sync"] == "notification-read") {
+            onChange()
+        } else if (data["payloadType"] == "INBOX" || data["notificationId"]?.toLongOrNull() != null) {
+            val seq = data["seq"]?.toLongOrNull()?.takeIf { it > 0 } ?: return
+
+            // Without a baseline the first hint may be the last one sent. Recover eligible unread rows in order.
+            store.startInbox(0)
+
+            if (seq > (store.highestSeq.value ?: 0L)) catchUp(seq)
         }
-
-        onChange()
-    }
-
-    /**
-     * A token the server still gives another account, which signed in here before, rings for that account: such a
-     * push is dropped. A session opened before the app kept the id of its user takes every push, as before.
-     */
-    private fun isForTheSignedInUser(data: Map<String, String>): Boolean {
-        val userId = session.userId()
-
-        return session.isAuthenticated.value && (userId == null || data["recipientId"]?.toLongOrNull() == userId)
     }
 }

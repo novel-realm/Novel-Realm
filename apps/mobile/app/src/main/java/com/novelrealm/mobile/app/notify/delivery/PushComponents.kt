@@ -69,23 +69,25 @@ class PushComponents(
     private val blockedMembers = sources.blockedMembers
     private val alertChanges = sources.alertChanges
 
-    val handler = PushHandler(session, store, onChange = ::onPushChange, show = ::deliver)
-    val openedPushRepository = OpenedPushRepository(notifications, session, scheduler::retryOpen)
+    val handler = PushHandler(session, store, onChange = ::onPushChange) { scheduler.catchUp(null, urgent = true) }
+    val openedPushRepository = OpenedPushRepository(notifications, session) { conversations().get(it) }
+
+    private val catchUp = NotificationCatchUp(notifications, store, session, ::deliver)
 
     val workerFactory: WorkerFactory = PushWorkerFactory(
-        NotificationCatchUp(notifications, store, session, ::deliver),
+        catchUp,
         NotificationShade(notifications, notifier::postedIds, notifier::dismissRead, directSync::reconcile),
-        openedPushRepository,
     )
 
     private val pushSession = PushSession(
         session = session,
         devices = sources.devices,
         channels = { deviceChannels(appContext) },
+        prepare = catchUp::prepare,
         onSessionChange = { signedIn ->
             scheduler.followSession(signedIn)
 
-            if (signedIn) scheduler.direct() else synchronized(direct) { notifier.clearAll() }
+            if (signedIn) scheduler.catchUp(null) else synchronized(direct) { notifier.clearAccount() }
         },
     )
 
@@ -113,7 +115,8 @@ class PushComponents(
         }
 
         scope.launch {
-            notifications.changes.collect { revision ->
+            // Remote workers reconcile their own snapshot. Only local receipts need another job.
+            notifications.localReads.collect { revision ->
                 if (revision > 0 && session.isAuthenticated.value) scheduler.reconcileShade()
             }
         }
@@ -121,7 +124,10 @@ class PushComponents(
 
     private fun deliver(message: PushMessage) = notifier.show(message)
 
-    fun enterConversation(id: Long) = direct.enter(id)
+    fun enterConversation(id: Long) {
+        direct.enter(id)
+        scope.launch { notifications.readTarget("CONVERSATION", id) }
+    }
 
     /** Viewing a request silences its displayed messages here without sending read receipts to the stranger. */
     fun viewedRequest(id: Long, message: Long) {
@@ -168,8 +174,7 @@ class PushComponents(
     fun onAppVisible() {
         scope.launch {
             if (session.isAuthenticated.value) {
-                scheduler.reconcileShade()
-                notifications.refresh()
+                scheduler.catchUp(null)
             }
 
             pushSession.onAppVisible()
