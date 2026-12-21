@@ -46,7 +46,7 @@ import com.novelrealm.mobile.feature.inbox.alerts.groupNotices
 import com.novelrealm.mobile.feature.inbox.feed.FeedList
 import com.novelrealm.mobile.feature.inbox.feed.FeedPage
 import com.novelrealm.mobile.feature.inbox.feed.FeedSpec
-import com.novelrealm.mobile.feature.inbox.feed.notificationDestination
+import com.novelrealm.mobile.core.data.inbox.notificationDestination
 
 @Composable
 fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.inbox.feed
+package com.novelrealm.mobile.core.data.inbox
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter

@@ -1,5 +1,6 @@
-package com.novelrealm.mobile.feature.inbox.feed
+package com.novelrealm.mobile.core.data.inbox
 
+import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.data.catalog.novelRefResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
