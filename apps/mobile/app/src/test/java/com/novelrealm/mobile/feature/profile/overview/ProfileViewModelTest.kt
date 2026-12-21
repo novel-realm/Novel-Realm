@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.overview
 
 import com.novelrealm.client.model.ReportReason
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
@@ -191,7 +192,7 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun blockingShowsTheBlockedProfileWithoutActionsAndUnblockingBringsItBack() = runTest {
+    fun blockingLeavesOnlyTheReportOnTheProfileAndUnblockingBringsItBack() = runTest {
         val page = profile("userId" to MEMBER_ID)
         page.onAction(ProfileAction.Refresh)
 
@@ -200,12 +201,26 @@ class ProfileViewModelTest {
         val blocked = page.uiState.value
         assertEquals(true, blocked.profile?.blocked)
         assertFalse(blocked.unavailable)
-        assertEquals(0, blocked.profile?.actions?.size)
+        assertEquals(listOf(MemberAction.REPORT), blocked.profile?.actions)
 
         page.onAction(ProfileAction.Change(MemberCommand.Unblock))
         assertTrue(page.uiState.value.notices.isEmpty())
         assertEquals(false, page.uiState.value.profile?.blocked)
         assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+    }
+
+    @Test
+    fun reportingABlockedMemberTakesTheReportAwayAndKeepsTheBlock() = runTest {
+        api.blocked = true
+
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        assertEquals(listOf(MemberAction.REPORT), page.uiState.value.profile?.actions)
+
+        api.relationships.report(MEMBER_ID, ReportReason.HARASSMENT)
+
+        assertEquals(emptyList<MemberAction>(), page.uiState.value.profile?.actions)
+        assertEquals(true, page.uiState.value.profile?.blocked)
     }
 
     @Test

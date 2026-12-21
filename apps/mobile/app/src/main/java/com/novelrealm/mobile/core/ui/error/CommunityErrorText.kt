@@ -57,7 +57,7 @@ internal val socialErrors = mapOf(
     "INVALID_COMMENT_CURSOR" to stringText(R.string.error_api_invalid_comment_cursor),
     "UNKNOWN_TIME_ZONE" to stringText(R.string.error_api_unknown_time_zone),
     "REPORT_REASON_REQUIRED" to stringText(R.string.error_api_report_reason_required),
-    "MEMBER_ALREADY_REPORTED" to stringText(R.string.error_api_member_already_reported),
+    "ALREADY_REPORTED" to stringText(R.string.error_api_already_reported),
     "CANNOT_REPORT_OWN_POST" to stringText(R.string.error_api_cannot_report_own_post),
     "CHAPTER_NOT_IN_POST_NOVEL" to stringText(R.string.error_api_chapter_not_in_post_novel),
     "POST_TOO_LONG" to pluralText(R.plurals.error_api_post_too_long, "max"),

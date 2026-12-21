@@ -1157,6 +1157,7 @@
     <string name="messages_conversation_info_description">Infos de la conversation</string>
     <string name="messages_conversation_title">Conversation</string>
     <string name="messages_conversation_read_only">Ce compte a été supprimé. Vous pouvez toujours lire cette conversation.</string>
+    <string name="messages_conversation_closed">Vous ne pouvez plus écrire dans cette conversation.</string>
     <string name="messages_feedback_conversation_unavailable">Cette conversation est indisponible.</string>
     <string name="messages_feedback_too_many_requests">Trop de demandes. Réessayez plus tard.</string>
     <string name="messages_feedback_offline_label">Hors connexion</string>
@@ -1513,7 +1514,7 @@
     <string name="profile_block_confirm">Bloquer @%1$s ?</string>
     <string name="profile_block_help">Vos abonnements réciproques et vos demandes seront supprimés.</string>
     <string name="profile_blocked_notice_title">Vous avez bloqué @%1$s</string>
-    <string name="profile_blocked_notice_message">@%1$s ne voit plus votre profil ni vos messages, et ne peut plus vous écrire.</string>
+    <string name="profile_blocked_notice_message">@%1$s ne voit plus votre profil et ne peut plus vous écrire.</string>
     <string name="profile_change_avatar_label">Changer la photo de profil</string>
     <string name="profile_change_banner_label">Changer la bannière</string>
     <string name="profile_choose_favorites_description">Choisir les romans favoris</string>
@@ -2434,7 +2435,7 @@
     <string name="error_api_invalid_comment_cursor">Curseur de commentaire invalide.</string>
     <string name="error_api_unknown_time_zone">Fuseau horaire inconnu.</string>
     <string name="error_api_report_reason_required">Renseignez le motif du signalement.</string>
-    <string name="error_api_member_already_reported">Vous avez déjà signalé ce membre. Votre nouveau motif n’a pas été envoyé.</string>
+    <string name="error_api_already_reported">Votre signalement précédent attend encore d’être examiné. Le nouveau motif n’a pas été envoyé.</string>
     <string name="error_api_cannot_report_own_post">Supprimez plutôt votre publication.</string>
     <string name="error_api_chapter_not_in_post_novel">Choisissez un chapitre du roman de la publication.</string>
     <plurals name="error_api_post_too_long">
