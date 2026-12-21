@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.core.network
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.novelrealm.client.model.FieldViolation
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -83,7 +86,16 @@ internal fun errorCodeOf(text: String): String? =
  * which is an [IllegalArgumentException]), or the server sent no body for a non-null type
  * ([KotlinNullPointerException]).
  */
-suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> =
+suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> {
+    val session = CommunityTerms.active
+    val result = apiAttempt(block)
+
+    // Only the explicit precondition failure can resume the same write, exactly once.
+    return if (result is ApiResult.Error && result.reason == "COMMUNITY_TERMS_REQUIRED" &&
+        session?.ask() == true) apiAttempt(block) else result
+}
+
+private suspend fun <T> apiAttempt(block: suspend () -> T): ApiResult<T> =
     try {
         ApiResult.Success(block())
     } catch (error: HttpException) {
@@ -104,6 +116,48 @@ private fun HttpException.asApiError(): ApiResult.Error {
         response()?.errorBody()?.string()?.let { errorJson.decodeFromString<ApiErrorBody>(it) }
     }.getOrNull()
 
+    val wait = response()?.headers()?.get("Retry-After")?.toLongOrNull()?.takeIf { it > 0 }
+    val arguments = if (wait != null && code() == HTTP_TOO_MANY_REQUESTS) {
+        body?.args.orEmpty() + ("retryAfterSeconds" to wait.toString())
+    } else body?.args.orEmpty()
+
     return ApiResult.Error(code(), body?.message?.takeIf(String::isNotBlank) ?: message(),
-        reason = body?.code, args = body?.args.orEmpty(), violations = body?.violations.orEmpty())
+        reason = body?.code, args = arguments, violations = body?.violations.orEmpty())
+}
+
+/** Concurrent contributions wait on one sheet. A session change invalidates every pending retry. */
+internal class CommunityTerms(private val current: () -> Boolean) {
+    @Volatile private var closed = false
+    private val request = MutableStateFlow<CompletableDeferred<Boolean>?>(null)
+    val pending = request.asStateFlow()
+
+    suspend fun ask(): Boolean {
+        val answer = synchronized(this) {
+            if (closed || !current()) return false
+
+            request.value ?: CompletableDeferred<Boolean>().also { request.value = it }
+        }
+
+        return answer.await() && !closed && current()
+    }
+
+    @Synchronized
+    fun finish(answer: CompletableDeferred<Boolean>, accepted: Boolean) {
+        if (request.value !== answer) return
+
+        request.value = null
+        answer.complete(accepted && current())
+    }
+
+    @Synchronized
+    fun close() {
+        closed = true
+
+        if (active === this) active = null
+        request.value?.let { finish(it, false) }
+    }
+
+    companion object {
+        @Volatile var active: CommunityTerms? = null
+    }
 }

@@ -1,9 +1,11 @@
 package com.novelrealm.mobile.app.root
 
+import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import android.content.Intent
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.novelrealm.mobile.core.network.CommunityTerms
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -49,15 +51,14 @@ class AppRootViewModel(
     private val sessionStore: SessionStore,
     uiPreferences: UiPreferences,
     openedPushRepository: () -> OpenedPushRepository,
-    private val ownBannerStore: OwnBannerStore? = null,
-    private val users: UserRepository? = null,
+    private val accountStore: RootAccountStore? = null,
 ) : ViewModel() {
 
     // The push components build about ten services: the first frame does not wait for them.
     private val openedPush by lazy(openedPushRepository)
     private val arrival = MutableStateFlow<PushTarget?>(null)
     private val pendingTarget = MutableStateFlow<PushTarget?>(null)
-    private val banner = ownBannerStore?.banner ?: MutableStateFlow(OwnBanner())
+    private val banner = accountStore?.banners?.banner ?: MutableStateFlow(OwnBanner())
 
     val uiState: StateFlow<AppRootUiState> =
         combine(sessionStore.isAuthenticated, uiPreferences.appearanceChanges(), pendingTarget, banner,
@@ -69,7 +70,19 @@ class AppRootViewModel(
                     null, banner.value),
             )
 
+    internal val terms = MutableStateFlow<CommunityTerms?>(null)
+
     init {
+        viewModelScope.launch {
+            sessionStore.account.collect { account ->
+                terms.value?.close()
+
+                val next = account?.let { CommunityTerms { sessionStore.account.value == it } }
+                terms.value = next
+                CommunityTerms.active = next
+            }
+        }
+
         viewModelScope.launch {
             combine(arrival, sessionStore.isAuthenticated) { tap, signedIn -> tap to signedIn }
                 .collectLatest { (tap, signedIn) ->
@@ -79,11 +92,17 @@ class AppRootViewModel(
 
         viewModelScope.launch {
             sessionStore.isAuthenticated.collect { signedIn ->
-                val account = users ?: return@collect
+                val account = accountStore?.users ?: return@collect
 
                 if (signedIn) account.getMe()
             }
         }
+    }
+
+    internal suspend fun acceptRules() = accountStore?.composer?.acceptTerms() ?: ApiResult.Error(null, "")
+
+    override fun onCleared() {
+        terms.value?.close()
     }
 
     fun onAction(action: AppRootAction) {
@@ -91,7 +110,7 @@ class AppRootViewModel(
             AppRootAction.SignOut -> viewModelScope.launch { authRepository.logout() }
             is AppRootAction.OpenNotification -> arrival.value = action.target
             is AppRootAction.NotificationOpened -> opened(action.target)
-            is AppRootAction.BannerSampled -> ownBannerStore?.sampled(action.url, action.seed)
+            is AppRootAction.BannerSampled -> accountStore?.banners?.sampled(action.url, action.seed)
         }
     }
 
@@ -135,8 +154,8 @@ class AppRootViewModel(
                     sessionStore = container.sessionStore,
                     uiPreferences = container.uiPreferences,
                     openedPushRepository = { application.pushComponents.openedPushRepository },
-                    ownBannerStore = container.ownBannerStore,
-                    users = container.userRepository,
+                    accountStore = RootAccountStore(container.ownBannerStore, container.userRepository,
+                        container.composer.repository),
                 ).apply { retainArrival(createSavedStateHandle()) }
             }
         }
@@ -154,3 +173,5 @@ private fun SessionStore.rootState(isSignedIn: Boolean, appearance: AppAppearanc
     accountId = if (isSignedIn) userId() else null,
     ownBanner = banner.takeIf { isSignedIn && it.accountId == userId() },
 )
+
+class RootAccountStore(val banners: OwnBannerStore, val users: UserRepository, val composer: ComposerRepository)

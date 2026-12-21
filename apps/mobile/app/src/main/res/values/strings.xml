@@ -1006,7 +1006,7 @@
     <string name="feed_book_chapter_number">Ch. %1$d</string>
     <!-- %1$d: chapter number. %2$s: the chapter title. -->
     <string name="feed_book_chapter_title">Ch. %1$d · %2$s</string>
-    <string name="feed_image_account_limit_message">You can post images 24 hours after joining.</string>
+    <string name="feed_image_account_limit_message">Image limit reached. Try again later.</string>
     <string name="feed_image_read_failed_message">Couldn’t read one of the images.</string>
     <string name="feed_chapter_load_failed_message">Couldn’t load the chapters.</string>
     <!-- Spoken by TalkBack on the remove novel button. -->
@@ -3166,4 +3166,9 @@
     </plurals>
     <string name="migration_incomplete_target_message">The whole chapter list of this novel could not be read. Try again later.</string>
     <string name="migration_source_missing_message">The source of this novel is not installed.</string>
+    <plurals name="community_retry_delay">
+        <item quantity="one">Try again in %1$d second.</item>
+        <item quantity="other">Try again in %1$d seconds.</item>
+    </plurals>
+    <string name="report_impersonation_reason">Impersonation</string>
 </resources>
