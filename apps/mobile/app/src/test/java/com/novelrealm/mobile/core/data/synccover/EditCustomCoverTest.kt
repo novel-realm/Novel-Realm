@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.synccover
 
 import android.content.Context
+import android.net.Uri
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
@@ -8,6 +9,8 @@ import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import java.io.File
+import java.util.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -24,9 +27,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-private val FIRST = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1)
-private val SECOND = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 2)
+/** Two WebP images of one colour. */
+private val FIRST = Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAYAAAAdQlCIXpf+BiOh/AAA=")
+private val SECOND = Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAYAAAAdQlKIUuf+BiOh/AAA=")
 private val NOW = Instant.fromEpochMilliseconds(1_800_000_000_000)
 
 private object FixedClock : Clock {
@@ -35,6 +40,7 @@ private object FixedClock : Clock {
 
 /** Mihon's edit of a cover, written through the funnel so that the sync carries it, and its image sent at once. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
 class EditCustomCoverTest {
 
@@ -55,12 +61,14 @@ class EditCustomCoverTest {
         PickedCover(context, CardMediaRepository(context, io), io),
         { uploads++ }, io, FixedClock)
 
+    private fun picture(bytes: ByteArray): Uri = Uri.fromFile(folder.newFile().apply { writeBytes(bytes) })
+
     @Test
     fun aCoverChosenForALibraryNovelIsStampedMarkedForTheSyncAndSentAtOnce() = runTest {
         val fixture = DatabaseFixture.open()
         val novel = fixture.novel()
 
-        assertTrue(editor(fixture).edit(novel, FIRST))
+        assertTrue(editor(fixture).edit(novel, picture(FIRST)))
 
         val row = fixture.database.novelQueries.getNovelById(novel.id).executeAsOne()
         val hash = CustomCovers.sha256Of(FIRST)
@@ -79,7 +87,19 @@ class EditCustomCoverTest {
         val fixture = DatabaseFixture.open()
         val novel = fixture.novel(favorite = false)
 
-        assertFalse(editor(fixture).edit(novel, FIRST))
+        assertFalse(editor(fixture).edit(novel, picture(FIRST)))
+
+        assertNull(fixture.database.novelQueries.getNovelById(novel.id).executeAsOne().user_cover)
+        assertEquals(emptyList<String>(), covers.pending())
+        assertEquals(0, uploads)
+    }
+
+    @Test
+    fun anImageThatCannotBeReadLeavesTheCoverAndSendsNothing() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel()
+
+        assertFalse(editor(fixture).edit(novel, Uri.fromFile(File(folder.root, "missing.jpg"))))
 
         assertNull(fixture.database.novelQueries.getNovelById(novel.id).executeAsOne().user_cover)
         assertEquals(emptyList<String>(), covers.pending())
@@ -94,9 +114,9 @@ class EditCustomCoverTest {
         val lake = fixture.novel("A Lake")
         val first = CustomCovers.sha256Of(FIRST)
 
-        edits.edit(river, FIRST)
-        edits.edit(lake, FIRST)
-        edits.edit(NovelRepository(fixture.handler).getNovelById(river.id), SECOND)
+        edits.edit(river, picture(FIRST))
+        edits.edit(lake, picture(FIRST))
+        edits.edit(NovelRepository(fixture.handler).getNovelById(river.id), picture(SECOND))
 
         assertTrue(checkNotNull(covers.file(first)).isFile)
 

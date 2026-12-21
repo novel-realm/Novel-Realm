@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.synccover
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import java.io.ByteArrayOutputStream
@@ -10,12 +11,15 @@ import java.io.InputStream
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.withContext
 
+/** The JPEG of a very detailed image can pass 2 MB: its quality then goes down by steps until the server takes it. */
 private const val JPEG_QUALITY = 90
+private const val LEAST_JPEG_QUALITY = 50
+private const val JPEG_QUALITY_STEP = 20
 
 /**
  * The image a member picked for a cover, as the server keeps it: its own bytes when they are a JPEG, PNG or WebP of at
- * most 2 MB, which hash to the same name on every device; any other image, a HEIC photo or a larger one, as a JPEG of
- * it at most 1920 pixels on a side, so that the sync carries it too.
+ * most 2 MB and 50 million pixels, which hash to the same name on every device; any other image, a HEIC photo or a
+ * larger one, as a JPEG of it at most 1920 pixels on a side and 2 MB, so that the sync carries it too.
  */
 class PickedCover(
     private val context: Context,
@@ -24,21 +28,32 @@ class PickedCover(
 ) {
 
     /** The bytes of the cover at [image], or null when it cannot be read as an image. */
-    suspend fun bytes(image: Uri): ByteArray? {
-        val raw = withContext(io) { read(image) }
+    suspend fun bytes(image: Uri): ByteArray? = withContext(io) {
+        val raw = read(image)
 
-        return when {
+        when {
             raw == null -> null
-            CustomCovers.isSyncable(raw) -> raw
+            CustomCovers.isSyncable(raw) && isDecodable(raw) -> raw
             else -> jpeg(image)
         }
+    }
+
+    /** Whether the platform reads an image in [bytes], by its header alone, that the server would decode too. */
+    private fun isDecodable(bytes: ByteArray): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+
+        return bounds.outWidth > 0 && bounds.outWidth.toLong() * bounds.outHeight <= MAX_COVER_PIXELS
     }
 
     private suspend fun jpeg(image: Uri): ByteArray? {
         val bitmap = media.image(image, enlarge = false) ?: return null
 
-        return withContext(io) {
-            ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
+        return (JPEG_QUALITY downTo LEAST_JPEG_QUALITY step JPEG_QUALITY_STEP).firstNotNullOfOrNull { quality ->
+            ByteArrayOutputStream()
+                .takeIf { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) && it.size() <= MAX_COVER_BYTES }
+                ?.toByteArray()
         }
     }
 
