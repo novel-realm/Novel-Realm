@@ -26,6 +26,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.throttle.AttemptThrottleService;
@@ -50,8 +51,8 @@ class ProfileServiceTest {
     private final AdminAccessService adminAccessService = mock(AdminAccessService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final AttemptThrottleService throttle = mock(AttemptThrottleService.class);
-    private final ProfileService service = new ProfileService(
-            userRepository, passwordEncoder, fileStorageService, adminAccessService, events, throttle);
+    private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
+    private final ProfileService service = new ProfileService(policy, userRepository, passwordEncoder, fileStorageService, adminAccessService, events, throttle);
 
     private final UserEntity user = signedIn(new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL));
 

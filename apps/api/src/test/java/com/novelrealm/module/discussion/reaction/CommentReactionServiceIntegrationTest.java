@@ -34,7 +34,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * transaction of a {@code @DataJpaTest}, and removes the reader it created, whose reactions go with it.
  */
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentReactionService.class, UserDirectoryService.class})
+@Import({PostgresContainerConfiguration.class, com.novelrealm.module.account.directory.CommunityPolicyService.class, CommentReactionService.class, UserDirectoryService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CommentReactionServiceIntegrationTest {
 

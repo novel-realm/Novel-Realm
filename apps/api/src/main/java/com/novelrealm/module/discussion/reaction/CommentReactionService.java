@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -24,10 +25,14 @@ import com.novelrealm.platform.web.ApiException;
 @Service
 public class CommentReactionService {
 
+    private final CommunityPolicyService policy;
     private final CommentReactionRepository reactionRepository;
     private final UserDirectoryService userDirectory;
 
-    CommentReactionService(CommentReactionRepository reactionRepository, UserDirectoryService userDirectory) {
+    CommentReactionService(
+            CommunityPolicyService policy,
+            CommentReactionRepository reactionRepository, UserDirectoryService userDirectory) {
+        this.policy = policy;
         this.reactionRepository = reactionRepository;
         this.userDirectory = userDirectory;
     }
@@ -46,6 +51,7 @@ public class CommentReactionService {
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
         userDirectory.lockWriter(userId);
+        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         List<CommentReactionEntity> same = reactionRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
                 .stream()

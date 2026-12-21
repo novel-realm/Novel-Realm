@@ -1,7 +1,5 @@
 package com.novelrealm.module.discussion.thread;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,6 +10,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
 import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
@@ -34,8 +33,8 @@ import com.novelrealm.platform.web.ErrorKind;
 @Service
 class ChapterCommentService {
 
-    private static final Duration MIN_INTERVAL = Duration.ofSeconds(15);
 
+    private final CommunityPolicyService policy;
     private final ChapterCommentRepository commentRepository;
     private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
@@ -44,12 +43,14 @@ class ChapterCommentService {
     private final ApplicationEventPublisher events;
 
     ChapterCommentService(
+            CommunityPolicyService policy,
             ChapterCommentRepository commentRepository,
             ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
             CommentDiscussionService discussion,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
+        this.policy = policy;
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.userDirectory = userDirectory;
@@ -86,7 +87,7 @@ class ChapterCommentService {
 
     private ChapterCommentResponse publish(UserCardProjection author, Long chapterId, CreateChapterCommentRequest request) {
         chapterCatalog.requireChapter(chapterId);
-        requireNotFlooding(author.id());
+        policy.record(author.id(), CommunityPolicyService.Action.COMMENT);
         ChapterCommentEntity repliedTo = replyTargetOf(request.parentId(), chapterId, author.id());
         ChapterCommentEntity saved = commentRepository.save(compose(author.id(), chapterId, repliedTo, request));
 
@@ -140,12 +141,5 @@ class ChapterCommentService {
      */
     private static @Nullable ChapterCommentEntity threadRootOf(@Nullable ChapterCommentEntity repliedTo) {
         return repliedTo == null ? null : repliedTo.getThreadRoot();
-    }
-
-    /** The database rather than a counter in memory: the limit survives a restart and holds across instances. */
-    private void requireNotFlooding(Long authorId) {
-        if (commentRepository.existsByUserIdAndCreatedAtAfter(authorId, Instant.now().minus(MIN_INTERVAL))) {
-            throw new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", MIN_INTERVAL.toSeconds()));
-        }
     }
 }

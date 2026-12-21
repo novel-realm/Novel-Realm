@@ -21,6 +21,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -55,8 +56,8 @@ class ChapterCommentServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final MentionService mentions = mock(MentionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final ChapterCommentService service = new ChapterCommentService(
-            commentRepository, mock(ChapterLookupService.class), userDirectory,
+    private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
+    private final ChapterCommentService service = new ChapterCommentService(policy, commentRepository, mock(ChapterLookupService.class), userDirectory,
             new CommentDiscussionService(
                     mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events),
             new CreationReceiptService(mock(JdbcClient.class)), events);
@@ -184,12 +185,13 @@ class ChapterCommentServiceTest {
 
     @Test
     void refusesAMessagePostedTooSoonAfterThePrevious() {
-        when(commentRepository.existsByUserIdAndCreatedAtAfter(eq(AUTHOR.id()), any())).thenReturn(true);
+        org.mockito.Mockito.doThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 3L)))
+                .when(policy).record(AUTHOR.id(), CommunityPolicyService.Action.COMMENT);
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, request("Hi", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
-                    assertThat(error.args()).isEqualTo(Map.of("seconds", 15L));
+                    assertThat(error.args()).isEqualTo(Map.of("seconds", 3L));
                 });
         verify(commentRepository, never()).save(any());
         verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));

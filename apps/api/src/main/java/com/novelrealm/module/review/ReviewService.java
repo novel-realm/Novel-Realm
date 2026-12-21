@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
@@ -32,13 +33,17 @@ class ReviewService {
     private static final int MAX_PAGE_SIZE = 50;
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
 
+    private final CommunityPolicyService policy;
     private final ReviewRepository reviewRepository;
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
     private final WorkMergeLogService mergeLog;
 
-    ReviewService(ReviewRepository reviewRepository, UserDirectoryService userDirectory,
+    ReviewService(
+            CommunityPolicyService policy,
+            ReviewRepository reviewRepository, UserDirectoryService userDirectory,
             NovelCatalogService novelCatalog, WorkMergeLogService mergeLog) {
+        this.policy = policy;
         this.reviewRepository = reviewRepository;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
@@ -81,6 +86,11 @@ class ReviewService {
         Long workId = lockTarget(novelId, request.expectedReviewId()).orElseThrow(() -> new NovelNotFoundException(novelId));
         Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), workId);
         checkTarget(request.expectedReviewId(), existing, rating, body);
+
+        if (existing.isEmpty() || existing.get().getRating() != rating || !Objects.equals(existing.get().getBody(), body)) {
+            policy.record(author.id(), CommunityPolicyService.Action.REVIEW);
+        }
+
         existing.ifPresent(review -> review.revise(rating, body));
         ReviewEntity review = existing.orElseGet(() -> new ReviewEntity(author.id(), workId, rating, body));
 

@@ -14,6 +14,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -22,7 +23,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentVoteService.class, UserDirectoryService.class})
+@Import({PostgresContainerConfiguration.class, CommunityPolicyService.class, CommentVoteService.class, UserDirectoryService.class})
 class CommentVoteServiceTest {
 
     private static final long MESSAGE_ID = 7L;

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -26,7 +27,11 @@ public class CommentVoteService {
     private final CommentVoteRepository voteRepository;
     private final UserDirectoryService userDirectory;
 
-    CommentVoteService(CommentVoteRepository voteRepository, UserDirectoryService userDirectory) {
+    private final CommunityPolicyService policy;
+
+    CommentVoteService(CommunityPolicyService policy,
+            CommentVoteRepository voteRepository, UserDirectoryService userDirectory) {
+        this.policy = policy;
         this.voteRepository = voteRepository;
         this.userDirectory = userDirectory;
     }
@@ -44,6 +49,7 @@ public class CommentVoteService {
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_VOTE));
 
         userDirectory.lockWriter(userId);
+        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         voteRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
                 .ifPresentOrElse(

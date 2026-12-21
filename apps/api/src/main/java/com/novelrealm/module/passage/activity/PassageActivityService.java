@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.EmojiValidator;
@@ -40,10 +41,13 @@ class PassageActivityService {
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
 
-    PassageActivityService(
+    private final CommunityPolicyService policy;
+
+    PassageActivityService(CommunityPolicyService policy,
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory) {
+        this.policy = policy;
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
@@ -88,6 +92,7 @@ class PassageActivityService {
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
         userDirectory.lockWriter(userId);
+        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         List<PassageAnnotationEntity> onThisBlock = annotationRepository.findReactions(anchor, userId).stream()
                 .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))

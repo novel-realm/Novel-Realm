@@ -21,7 +21,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentReactionService.class, UserDirectoryService.class})
+@Import({PostgresContainerConfiguration.class, com.novelrealm.module.account.directory.CommunityPolicyService.class, CommentReactionService.class, UserDirectoryService.class})
 class CommentReactionServiceTest {
 
     private static final long MESSAGE_ID = 7L;

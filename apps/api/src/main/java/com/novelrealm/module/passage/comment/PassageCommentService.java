@@ -1,7 +1,5 @@
 package com.novelrealm.module.passage.comment;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,6 +10,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
 import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
@@ -40,9 +39,7 @@ import com.novelrealm.platform.web.ErrorKind;
 @Service
 class PassageCommentService {
 
-    /** Shorter than under a chapter: a reader reacts to two lines in a row, the limit only stops a burst. */
-    private static final Duration MIN_INTERVAL = Duration.ofSeconds(8);
-
+    private final CommunityPolicyService policy;
     private final PassageAnnotationRepository annotationRepository;
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
@@ -51,12 +48,14 @@ class PassageCommentService {
     private final ApplicationEventPublisher events;
 
     PassageCommentService(
+            CommunityPolicyService policy,
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
             CommentDiscussionService discussion,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
+        this.policy = policy;
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
@@ -163,7 +162,7 @@ class PassageCommentService {
         Optional<GifAttachment> gif = GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
                 .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
         requireReadable(body, gif.isPresent());
-        requireNotFlooding(authorId);
+        policy.record(authorId, CommunityPolicyService.Action.COMMENT);
 
         // A reply takes the anchor of its thread: it belongs to the same passage and comes back in the same query.
         Anchor anchor = thread.map(PassageAnnotationEntity::anchor).orElse(displayed);
@@ -188,14 +187,6 @@ class PassageCommentService {
         }
     }
 
-    private void requireNotFlooding(Long authorId) {
-        Instant since = Instant.now().minus(MIN_INTERVAL);
-
-        if (annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
-                authorId, PassageAnnotationKind.COMMENT, since)) {
-            throw new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", MIN_INTERVAL.toSeconds()));
-        }
-    }
 
     private static boolean isDeletedByItsAuthor(PassageAnnotationKind kind) {
         return switch (kind) {

@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -34,7 +35,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * transaction of a {@code @DataJpaTest}, and removes the reader it created, whose votes go with it.
  */
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentVoteService.class, UserDirectoryService.class})
+@Import({PostgresContainerConfiguration.class, CommunityPolicyService.class, CommentVoteService.class, UserDirectoryService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CommentVoteServiceIntegrationTest {
 

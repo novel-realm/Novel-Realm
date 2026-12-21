@@ -68,6 +68,7 @@ class SiteChapterAnnotationGateTest {
         readerId = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) "
                         + "RETURNING id")
                 .params(pseudo, reader).query(Long.class).single();
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(readerId).update();
         novel = jdbc.sql("""
                 WITH novel AS (
                     INSERT INTO novels (title, author, created_at, updated_at)
@@ -143,6 +144,7 @@ class SiteChapterAnnotationGateTest {
         otherId = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) "
                         + "RETURNING id")
                 .params("reply" + readerId, other).query(Long.class).single();
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(otherId).update();
         String path = "/api/chapters/" + chapter;
         String write = path + (passage ? "/passages/comments" : "/comments");
         String read = passage ? path + "/passages/7/comments?hash=%s&prev=%s&next=%s".formatted(LINE, BEFORE, AFTER)

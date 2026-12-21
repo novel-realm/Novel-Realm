@@ -1,6 +1,5 @@
 package com.novelrealm.module.discussion.comment;
 
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -107,7 +106,6 @@ public interface ChapterCommentRepository extends JpaRepository<ChapterCommentEn
             """)
     List<Long> findCommenterIds(@Param("chapterId") Long chapterId, Pageable pageable);
 
-    boolean existsByUserIdAndCreatedAtAfter(Long userId, Instant since);
 
     List<ChapterCommentEntity> findByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId, Pageable pageable);
 

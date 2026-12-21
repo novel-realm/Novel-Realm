@@ -26,7 +26,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
@@ -39,7 +41,7 @@ import com.novelrealm.module.passage.annotation.PassageAnchorService;
  * transaction of a {@code @DataJpaTest}, and removes the reader and the novel it created.
  */
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, PassageActivityService.class, PassageAnchorService.class,
+@Import({PostgresContainerConfiguration.class, CommunityPolicyService.class, PassageActivityService.class, PassageAnchorService.class,
         UserDirectoryService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PassageActivityServiceIntegrationTest {

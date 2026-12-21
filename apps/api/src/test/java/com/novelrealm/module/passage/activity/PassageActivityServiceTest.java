@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
@@ -54,7 +55,7 @@ class PassageActivityServiceTest {
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
-    private final PassageActivityService service = new PassageActivityService(
+    private final PassageActivityService service = new PassageActivityService(mock(CommunityPolicyService.class),
             annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory);
 
     @BeforeEach

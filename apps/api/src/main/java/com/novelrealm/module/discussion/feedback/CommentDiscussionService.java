@@ -62,9 +62,12 @@ public class CommentDiscussionService {
         }
     }
 
-    public void edited(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
-        mentions.revise(message, mentionedUserIds).stream().sorted()
+    public boolean edited(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
+        var added = mentions.revise(message, mentionedUserIds);
+        added.stream().sorted()
                 .forEach(id -> events.publishEvent(new MentionPostedEvent(id, message)));
+
+        return !added.isEmpty();
     }
 
     public List<MentionResponse> mentionsOf(SourceKind kind, long id, long reader) {

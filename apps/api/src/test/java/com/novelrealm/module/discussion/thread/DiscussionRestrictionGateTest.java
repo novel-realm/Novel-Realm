@@ -245,6 +245,7 @@ class DiscussionRestrictionGateTest {
 
         assertThat(keyed(path, body, 201).get("id").asLong()).isEqualTo(first);
         keyed(path, Map.of("body", "Changed"), 409);
+        jdbc.sql("UPDATE community_usage SET used = 120 WHERE user_id = ? AND action = 'COMMENT'").param(alice.id()).update();
         call(alice, "POST", path, body, 429);
         outlastTheFloodLimit();
         assertThat(keyed(path, body, 201).get("id").asLong()).isEqualTo(first);
@@ -370,6 +371,7 @@ class DiscussionRestrictionGateTest {
         long id = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
                 .params(pseudo, email).query(Long.class).single();
         users.add(id);
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(id).update();
 
         return new Member(id, email, pseudo);
     }
