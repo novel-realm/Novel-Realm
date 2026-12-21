@@ -35,18 +35,13 @@ class EditCustomCover(
     private val clock: Clock = Clock.System,
 ) {
 
-    /** Sets the image at [image] as the cover of [novel]; false when it cannot be read, or the novel is not kept. */
+    /**
+     * Sets the image at [image] as the cover of [novel]; false, and nothing is kept, when it cannot be read or, as in
+     * Mihon, for a novel outside the library.
+     */
     suspend fun edit(novel: Novel, image: Uri): Boolean {
-        val bytes = if (novel.favorite) picked.bytes(image) else null
-
-        return bytes != null && edit(novel, bytes)
-    }
-
-    /** Sets [image] as the cover of [novel]; false, as in Mihon, for a novel outside the library. */
-    suspend fun edit(novel: Novel, image: ByteArray): Boolean {
-        if (!novel.favorite) return false
-
-        val hash = withContext(io) { covers.store(image) }
+        val bytes = (if (novel.favorite) picked.bytes(image) else null) ?: return false
+        val hash = withContext(io) { covers.store(bytes) }
 
         set(novel, hash)
         upload()

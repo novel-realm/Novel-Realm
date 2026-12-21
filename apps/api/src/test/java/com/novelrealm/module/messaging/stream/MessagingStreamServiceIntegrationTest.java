@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -92,6 +93,26 @@ class MessagingStreamServiceIntegrationTest {
         long message = api.send(alice, chat, "Toujours là");
 
         assertThat(nextData(tablet)).hasValueSatisfying(data -> assertThat(data).contains("\"messageId\":" + message));
+    }
+
+    @Test
+    void whatABlockedMemberDoesReachesTheirOwnDevicesAlone() throws Exception {
+        api.follow(bob, alice);
+        long chat = api.open(alice, bob);
+        String thread = MessagingApiClient.CHATS + "/" + chat;
+        String block = "/api/me/blocks/" + bob.id();
+        long received = api.send(alice, chat, "Received");
+        api.call(alice, "PUT", block, null, 204);
+        BufferedReader blocker = stream(alice, "phone");
+        BufferedReader blocked = stream(bob, "phone");
+
+        api.call(bob, "PUT", thread + "/read", Map.of("messageId", received), 204);
+        api.call(bob, "DELETE", thread + "/messages/" + received, null, 204);
+        api.call(alice, "DELETE", block, null, 204);
+        long message = api.send(bob, chat, "Open again");
+
+        assertThat(nextData(blocked)).hasValueSatisfying(data -> assertThat(data).contains("RECEIPT", "\"messageId\":" + received));
+        assertThat(nextData(blocker)).hasValueSatisfying(data -> assertThat(data).contains("\"messageId\":" + message));
     }
 
     @Test

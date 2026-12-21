@@ -36,7 +36,17 @@ data class CachedConversation(val chat: DirectConversationResponse, val messages
     }
 }
 
-/** Leave the words intact and drop links to a member who no longer has a profile. */
+/**
+ * Whether the viewer can only read, hide and report: the other member left, or blocked them. An entry the device kept
+ * before `closed` existed says it by the deleted account alone.
+ */
+internal val DirectConversationResponse.readOnly: Boolean get() = closed || member.deleted
+
+/** Whether this read-only conversation says more than its [kept] copy: its closure, or a deletion that came after. */
+private fun DirectConversationResponse.supersedes(kept: DirectConversationResponse): Boolean =
+    !kept.readOnly || member.deleted != kept.member.deleted
+
+/** Leave the words intact and drop links to a member whose profile the viewer can no longer open. */
 internal fun DirectMessageResponse.withoutProfile(member: DirectMemberResponse): DirectMessageResponse = copy(
     mentions = mentions.filterNot { it.id == member.id },
     post = post?.let { if (it.author?.id == member.id) it.copy(author = member) else it },
@@ -61,26 +71,26 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
         withContext(dispatcher) { folder()?.let(::trimConversations) }
     }
 
-    /** A mailbox refresh can learn about deletion before the cached conversation itself is reopened, and vice versa. */
-    suspend fun refreshFormerMembers(rows: List<DirectConversationResponse>) {
-        val former = rows.filter { it.member.deleted }.associateBy { it.id }
+    /** A mailbox refresh can learn of a closure before the cached conversation itself is reopened, and vice versa. */
+    suspend fun refreshReadOnly(rows: List<DirectConversationResponse>) {
+        val latest = rows.filter { it.readOnly }.associateBy { it.id }
 
-        if (former.isEmpty()) return
+        if (latest.isEmpty()) return
 
         withContext(dispatcher) {
             val directory = folder() ?: return@withContext
             val inbox = read<CachedInbox>(directory, INBOX)
 
-            if (inbox != null && inbox.rows.any { it.id in former && !it.member.deleted }) {
-                val updated = inbox.copy(rows = inbox.rows.map { former[it.id] ?: it })
+            if (inbox != null && inbox.rows.any { latest[it.id]?.supersedes(it) == true }) {
+                val updated = inbox.copy(rows = inbox.rows.map { latest[it.id] ?: it })
                 write(directory, INBOX, json.encodeToString(CachedInbox.serializer(), updated))
             }
 
-            for ((id, chat) in former) {
+            for ((id, chat) in latest) {
                 val name = "$CONVERSATION$id.json"
                 val page = read<CachedConversation>(directory, name) ?: continue
 
-                if (!page.chat.member.deleted) {
+                if (chat.supersedes(page.chat)) {
                     val messages = page.messages.map { it.withoutProfile(chat.member) }
                     val updated = page.copy(chat = chat, messages = messages)
                     write(directory, name, json.encodeToString(CachedConversation.serializer(), updated))

@@ -188,9 +188,8 @@ public class ConversationService {
         if (Boolean.TRUE.equals(request.pinned())) {
             jdbc.sql("""
                     UPDATE dm_member m SET pinned = false WHERE m.user_id = ? AND m.pinned AND EXISTS (
-                        SELECT 1 FROM dm_member p WHERE p.conversation_id = m.conversation_id AND p.user_id <> m.user_id
-                            AND social_blocked(m.user_id, p.user_id))
-                    """).param(viewer).update();
+                        SELECT 1 FROM dm_member p WHERE p.conversation_id = m.conversation_id AND p.user_id <> m.user_id AND NOT
+                    """ + MessagingAccessService.readableBy("m", "p") + ")").param(viewer).update();
             long others = jdbc.sql("SELECT count(*) FROM dm_member WHERE user_id = ? AND pinned AND conversation_id <> ?")
                     .params(viewer, conversation).query(Long.class).single();
 
@@ -223,7 +222,7 @@ public class ConversationService {
             throw MessagingAccessService.unavailable();
         }
 
-        boolean shareDelivery = context.accepted() && !context.peerDeleted();
+        boolean shareDelivery = context.accepted() && !context.closed();
         boolean shareRead = read && shareDelivery && settings.get(viewer).readReceipts();
         var rows = jdbc.sql("""
                 SELECT read_id, delivered_id, seen_id FROM dm_member WHERE conversation_id = ? AND user_id = ?

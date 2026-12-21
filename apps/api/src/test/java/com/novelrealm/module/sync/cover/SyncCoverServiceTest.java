@@ -9,9 +9,12 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 
@@ -41,6 +44,10 @@ class SyncCoverServiceTest {
     private static final byte[] PNG = png(3);
     private static final String COVER_HASH = sha256(PNG);
 
+    /** A red image of 2 by 3 pixels. */
+    private static final byte[] WEBP = Base64.getDecoder()
+            .decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAYAAAAdQlCIXpf+BiOh/AAA=");
+
     @Autowired
     private SyncCoverService covers;
 
@@ -69,6 +76,23 @@ class SyncCoverServiceTest {
         assertThat(Files.readAllBytes(stored.file())).isEqualTo(PNG);
         assertThat(stored.type()).isEqualTo(MediaType.IMAGE_PNG);
         assertThat(coversOf(reader)).isEqualTo(1);
+    }
+
+    @Test
+    void givesAWebpBackByteForByteUnderItsHash() throws IOException {
+        covers.upload(EMAIL, sha256(WEBP), image(WEBP));
+
+        SyncCoverService.StoredCover stored = covers.download(EMAIL, sha256(WEBP));
+        assertThat(Files.readAllBytes(stored.file())).isEqualTo(WEBP);
+        assertThat(stored.type()).isEqualTo(MediaType.parseMediaType("image/webp"));
+    }
+
+    @Test
+    void refusesAFileThatIsNoJpegPngNorWebpAndAPngCutShort() {
+        assertRefused("GIF89a".getBytes(StandardCharsets.US_ASCII), "UPLOAD_UNSUPPORTED_FORMAT");
+        assertRefused(Arrays.copyOf(PNG, 20), "IMAGE_UNREADABLE");
+
+        assertThat(coversOf(reader)).isZero();
     }
 
     @Test
@@ -129,6 +153,13 @@ class SyncCoverServiceTest {
         assertThat(purged).isEqualTo(1);
         assertThat(coversOf(reader)).isEqualTo(2);
         assertThatThrownBy(() -> covers.download(EMAIL, COVER_HASH)).isInstanceOf(ApiException.class);
+    }
+
+    private void assertRefused(byte[] content, String code) {
+        assertThatThrownBy(() -> covers.upload(EMAIL, sha256(content), image(content)))
+                .isInstanceOf(ApiException.class)
+                .extracting(exception -> ((ApiException) exception).code().name())
+                .isEqualTo(code);
     }
 
     private long coversOf(long user) {

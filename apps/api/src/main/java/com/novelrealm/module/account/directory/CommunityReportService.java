@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.failure.AccountErrorKind;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind.Platform;
 
@@ -28,8 +29,11 @@ public class CommunityReportService {
         this.media = media;
     }
 
-    /** The caller locks and checks the target in its own domain before submitting the report. */
-    public boolean submit(long viewer, long author, Target kind, long target, @Nullable Long parent,
+    /**
+     * The caller locks and checks the target in its own domain before submitting the report. A reader has one open
+     * report per target: sending it again confirms it after a lost response, and never stores another reason.
+     */
+    public void submit(long viewer, long author, Target kind, long target, @Nullable Long parent,
             @Nullable String reason, @Nullable String detail) {
         if (viewer == author || (reason == null && detail == null)) throw new ApiException(Platform.INVALID_PARAMETER, Map.of("name", "reasonCode"));
 
@@ -40,25 +44,34 @@ public class CommunityReportService {
 
         Long post = kind == Target.POST ? Long.valueOf(target) : kind == Target.REPLY ? parent : null;
         Long conversation = kind == Target.CONVERSATION ? Long.valueOf(target) : kind == Target.MESSAGE ? parent : null;
-        var id = jdbc.sql("""
-                INSERT INTO social_report(reporter_id, member_id, kind, target_id, post_id, reply_id, conversation_id, reason_code, reason)
+        // Taking the open report waits for a review under way, which leaves room for a new one once it is committed.
+        var submission = jdbc.sql("""
+                INSERT INTO social_report AS r(reporter_id, member_id, kind, target_id, post_id, reply_id, conversation_id, reason_code, reason)
                 VALUES (:viewer, :author, :kind, :target, :post, :reply, :conversation, :reason, :detail)
-                ON CONFLICT DO NOTHING RETURNING id
+                ON CONFLICT (reporter_id, kind, target_id) WHERE reviewed_at IS NULL AND expired_at IS NULL
+                    DO UPDATE SET reason = r.reason
+                RETURNING id, old.id IS NOT NULL AS pending,
+                    reason_code IS NOT DISTINCT FROM :reason AND reason IS NOT DISTINCT FROM :detail AS same
                 """).param("viewer", viewer).param("author", author).param("kind", kind.name()).param("target", target)
                 .param("post", post).param("reply", kind == Target.REPLY ? target : null).param("conversation", conversation)
-                .param("reason", reason).param("detail", detail).query(Long.class).optional();
+                .param("reason", reason).param("detail", detail).query(Submission.class).single();
 
-        if (id.isEmpty()) return false;
+        if (submission.pending()) {
+            // Their behaviour goes on after the report, so the reader must know that new facts were not sent.
+            if (!submission.same() && (kind == Target.MEMBER || kind == Target.CONVERSATION)) {
+                throw new ApiException(AccountErrorKind.ALREADY_REPORTED);
+            }
+
+            return;
+        }
 
         policy.record(viewer, CommunityPolicyService.Action.REPORT);
-        long report = id.get();
+        long report = submission.id();
         String snapshot = jdbc.sql("SELECT to_jsonb(e)::text FROM (" + evidence(kind) + ") e")
                 .param("target", target).param("viewer", viewer).query(String.class).optional()
                 .orElseThrow(() -> new ApiException(Platform.RESOURCE_NOT_FOUND));
         jdbc.sql("UPDATE social_report SET evidence = CAST(? AS jsonb) WHERE id = ?").params(snapshot, report).update();
         media.preserve(report, kind, target);
-
-        return true;
     }
 
     /** Project only reportable fields. A conversation report has no access to the transcript. */
@@ -96,4 +109,6 @@ public class CommunityReportService {
                 WHERE c.id = :target AND c.deleted_at IS NULL
                 """.formatted(extra, table, table);
     }
+
+    private record Submission(long id, boolean pending, boolean same) {}
 }

@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-internal data class ReportTarget(val kind: ReportKind, val id: Long, val author: Long, val name: String) {
+internal data class ReportTarget(val kind: ReportKind, val id: Long, val author: Long, val name: String,
+    val blocked: Boolean = false) {
     fun encode() = Json.encodeToString(serializer(), this)
 
     companion object {

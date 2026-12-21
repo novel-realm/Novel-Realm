@@ -27,6 +27,7 @@ import com.novelrealm.mobile.feature.messages.thread.ConversationCommands
 import com.novelrealm.mobile.feature.messages.thread.ConversationHistory
 import com.novelrealm.mobile.feature.messages.thread.ConversationSignals
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -151,12 +152,14 @@ internal class ConversationViewModel(
         val current = state.value
         val peer = current.chat?.member?.id ?: memberId.takeIf { current.refused }
 
-        if (peer == null || current.peerDeleted || peer == peerLoaded) return
+        if (current.readOnly) peerLoaded = 0
+
+        if (peer == null || current.readOnly || peer == peerLoaded) return
 
         peerLoaded = peer
 
         val profile = directory.profile(peer).dataOrNull()
-        state.update { if (it.peerDeleted) it else it.copy(profile = profile) }
+        state.update { if (it.readOnly) it else it.copy(profile = profile) }
         loadCandidate(peer, current.chat == null || current.chat.status == ConversationStatus.DRAFT)
     }
 
@@ -164,7 +167,7 @@ internal class ConversationViewModel(
         val candidate = directory.candidate(peer).dataOrNull()
 
         state.update {
-            if (it.peerDeleted) it else it.copy(reach = candidate?.reach, common = candidate?.commonNovels,
+            if (it.readOnly) it else it.copy(reach = candidate?.reach, common = candidate?.commonNovels,
                 focusField = if (draft) it.chat?.status == ConversationStatus.DRAFT else it.focusField)
         }
     }
@@ -174,7 +177,7 @@ internal class ConversationViewModel(
 
         if (!accept) state.update { it.copy(exit = ConversationExit.Refuse) }
 
-        if (!accept || state.value.busy || state.value.peerDeleted) return
+        if (!accept || state.value.busy || state.value.readOnly) return
 
         state.update { it.copy(busy = true) }
         viewModelScope.launch {
@@ -183,7 +186,11 @@ internal class ConversationViewModel(
                     refresh()
                     state.update { it.copy(focusField = true) }
                 }
-                is ApiResult.Error -> notify(result.wording())
+                is ApiResult.Error -> {
+                    notify(result.wording())
+
+                    if (result.code == HTTP_FORBIDDEN) refresh()
+                }
             }
 
             state.update { it.copy(busy = false) }

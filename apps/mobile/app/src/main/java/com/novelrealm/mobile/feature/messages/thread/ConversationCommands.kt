@@ -95,10 +95,9 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
     /** Sends every removal still waiting for its snackbar, when the screen stops. */
     fun commitAll() = removals.commitAll()
 
-    private suspend fun commit(chatId: Long, removal: MessageRemoval) {
-        applyRemoval(removal)
-        complete(messages.remove(chatId, removal.messageId, removal.everyone)) {}
-    }
+    /** The snackbar hides the message until the server answers, so that one it refused to remove comes back. */
+    private suspend fun commit(chatId: Long, removal: MessageRemoval) =
+        complete(messages.remove(chatId, removal.messageId, removal.everyone)) { applyRemoval(removal) }
 
     private fun applyRemoval(removal: MessageRemoval) = updates.submit { state ->
         val rows = if (removal.everyone) state.messages.map { if (it.id == removal.messageId) it.withdrawn() else it }
@@ -112,12 +111,10 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
 
         if (step.sending != null) return
 
-        updates.submit { it.copy(reportStep = step.copy(sending = reason, failed = false)) }
+        updates.submit { it.copy(reportStep = step.copy(sending = reason, failure = null)) }
 
-        val sent = messages.report(chatId, step.messageId, reason) is ApiResult.Success
-        updates.submit { state ->
-            state.copy(reportStep = state.reportStep?.copy(sending = null, sent = sent, failed = !sent))
-        }
+        val result = messages.report(chatId, step.messageId, reason)
+        updates.submit { it.copy(reportStep = it.reportStep?.answered(result)) }
     }
 
     private inline fun <T> complete(result: ApiResult<T>, success: (T) -> Unit) {

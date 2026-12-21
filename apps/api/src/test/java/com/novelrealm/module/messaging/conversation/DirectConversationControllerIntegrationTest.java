@@ -329,7 +329,7 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
-    void blockingInEitherDirectionHidesHistoryCountersAndPush() throws Exception {
+    void aBlockHidesTheConversationFromTheMemberWhoPlacedItAndClosesItToTheOther() throws Exception {
         long chat = open(alice, bob);
         long message = send(alice, chat, "Privé");
         String thread = CHATS + "/" + chat;
@@ -340,19 +340,144 @@ class DirectConversationControllerIntegrationTest {
             assertThat(get(bob, ALERTS).at("/items/0/messages/0/messageId").asLong()).isEqualTo(message);
             put(blocker, BLOCKS + blocked.id(), null);
 
-            for (var reader : List.of(alice, bob)) {
-                call(reader, "GET", thread + "/messages", null, 404);
-                call(reader, "GET", thread, null, 404);
-                call(reader, "POST", thread + "/messages", text("No"), 404);
-                assertThat(get(reader, CHATS + "?filter=requests").get("items").size()).isZero();
-                assertThat(get(reader, CHATS).get("items").size()).isZero();
-                assertThat(get(reader, ALERTS).get("items").size()).isZero();
-                assertThat(get(reader, UNREAD).get("unreadCount").asLong()).isZero();
-            }
+            call(blocker, "GET", thread + "/messages", null, 404);
+            call(blocker, "GET", thread, null, 404);
+            call(blocker, "POST", thread + "/messages", text("No"), 404);
+            assertThat(get(blocker, CHATS + "?filter=requests").get("items").size()).isZero();
+            assertThat(get(blocker, CHATS).get("items").size()).isZero();
+            assertThat(get(blocker, UNREAD).get("unreadCount").asLong()).isZero();
 
+            assertThat(get(blocked, thread).get("closed").asBoolean()).isTrue();
+            assertThat(get(blocked, thread + "/messages").at("/items/0/id").asLong()).isEqualTo(message);
+            call(blocked, "POST", thread + "/messages", text("No"), 403);
+            call(blocked, "POST", CHATS, Map.of("memberId", blocker.id()), 404);
+
+            assertThat(get(alice, ALERTS).get("items").size()).isZero();
+            assertThat(get(bob, ALERTS).get("items").size()).isZero();
             assertThat(push.payload(event)).isEmpty();
+
             call(blocker, "DELETE", BLOCKS + blocked.id(), null, 204);
+            assertThat(get(blocker, thread).get("closed").asBoolean()).isFalse();
+            assertThat(get(blocked, thread).get("closed").asBoolean()).isFalse();
         }
+    }
+
+    @Test
+    void aBlockedMemberListsReadsReportsAndHidesWhatTheyReceived() throws Exception {
+        long chat = active();
+        String thread = CHATS + "/" + chat;
+        String messages = thread + "/messages";
+        long insult = send(alice, chat, "Insult");
+        jdbc.sql("UPDATE users SET avatar_url = '/uploads/avatars/alice.png' WHERE id = ?").param(alice.id()).update();
+        assertThat(get(bob, thread).at("/member/avatarUrl").asString()).endsWith("alice.png");
+
+        put(alice, BLOCKS + bob.id(), null);
+
+        var listed = get(bob, CHATS).at("/items/0");
+        assertThat(listed.get("closed").asBoolean()).isTrue();
+        assertThat(listed.get("unreadCount").asLong()).isOne();
+        assertThat(listed.at("/lastMessage/text").asString()).isEqualTo("Insult");
+        assertThat(listed.at("/member/pseudo").asString()).isEqualTo(alice.name());
+        assertThat(listed.at("/member/deleted").asBoolean()).isFalse();
+        assertThat(listed.at("/member/avatarUrl").isNull()).isTrue();
+        assertThat(get(bob, UNREAD).get("unreadConversationCount").asLong()).isOne();
+
+        call(bob, "POST", messages + "/" + insult + "/reports", Map.of("reason", "HARASSMENT"), 204);
+        call(bob, "POST", thread + "/reports", Map.of("reason", "HARASSMENT"), 204);
+        assertThat(jdbc.sql("SELECT evidence::text FROM social_report WHERE conversation_id = ? AND kind = 'MESSAGE'")
+                .param(chat).query(String.class).single()).contains("Insult");
+        assertThat(jdbc.sql("SELECT count(*) FROM social_report WHERE conversation_id = ? AND kind = 'CONVERSATION'")
+                .param(chat).query(Long.class).single()).isOne();
+
+        call(bob, "DELETE", thread, null, 204);
+        assertThat(get(bob, CHATS).get("items").size()).isZero();
+    }
+
+    @Test
+    void aBlockedMemberCannotWriteAndLeavesNoReceiptUntilTheBlockIsLifted() throws Exception {
+        long chat = active();
+        String thread = CHATS + "/" + chat;
+        String messages = thread + "/messages";
+        long received = send(alice, chat, "Received");
+        long own = send(bob, chat, "Own");
+        String reaction = messages + "/" + received + "/reaction";
+        put(alice, BLOCKS + bob.id(), null);
+
+        var refusal = call(bob, "POST", messages, text("No"), 403);
+        assertThat(refusal.get("code").asString()).isEqualTo("RECIPIENT_REFUSES_MESSAGES");
+        call(bob, "PATCH", messages + "/" + own, Map.of("text", "Edited"), 403);
+        call(bob, "DELETE", messages + "/" + own + "/everyone", null, 403);
+        call(bob, "PUT", reaction, Map.of("emoji", "👍"), 403);
+        call(bob, "DELETE", reaction, null, 403);
+        call(bob, "PUT", thread + "/typing", Map.of("typing", true), 403);
+        put(bob, thread + "/delivered", Map.of("messageId", received));
+        put(bob, thread + "/read", Map.of("messageId", received));
+        assertThat(get(bob, thread).get("unreadCount").asLong()).isZero();
+
+        call(alice, "DELETE", BLOCKS + bob.id(), null, 204);
+
+        assertThat(status(alice, chat, received)).isEqualTo("SENT");
+        send(bob, chat, "Open again");
+    }
+
+    @Test
+    void aRequestFromAMemberWhoThenBlocksCanBeReportedAndDeclined() throws Exception {
+        long chat = open(alice, bob);
+        String thread = CHATS + "/" + chat;
+        long message = send(alice, chat, "Hello");
+
+        put(alice, BLOCKS + bob.id(), null);
+
+        var request = get(bob, CHATS + "?filter=requests").at("/items/0");
+        assertThat(request.get("status").asString()).isEqualTo("INCOMING_REQUEST");
+        assertThat(request.get("closed").asBoolean()).isTrue();
+        call(bob, "PUT", thread + "/accept", null, 403);
+        call(bob, "POST", thread + "/messages/" + message + "/reports", Map.of("reason", "SPAM"), 204);
+        call(bob, "DELETE", thread + "/request", null, 204);
+        assertThat(get(bob, UNREAD).get("requestCount").asLong()).isZero();
+        call(bob, "GET", thread, null, 404);
+
+        call(alice, "DELETE", BLOCKS + bob.id(), null, 204);
+
+        assertThat(get(alice, thread).get("status").asString()).isEqualTo("OUTGOING_REQUEST");
+    }
+
+    @Test
+    void aBlockedMemberKeepsTheHistoryOnceTheMemberWhoBlockedThemLeaves() throws Exception {
+        long chat = active();
+        String thread = CHATS + "/" + chat;
+        send(alice, chat, "Before");
+        put(alice, BLOCKS + bob.id(), null);
+
+        call(alice, "DELETE", "/api/users/me", null, 204);
+
+        assertThat(get(bob, thread).at("/member/deleted").asBoolean()).isTrue();
+        assertThat(get(bob, thread).get("closed").asBoolean()).isTrue();
+        assertThat(get(bob, thread + "/messages").at("/items/0/text").asString()).isEqualTo("Before");
+    }
+
+    @Test
+    void onlyABlockPlacedByTheViewerFreesThePinOfItsConversation() throws Exception {
+        var neighbors = List.of(member("First"), member("Second"), member("Third"), member("Fourth"));
+        var threads = new ArrayList<String>();
+
+        for (Member neighbor : neighbors) {
+            long chat = open(alice, neighbor);
+            send(alice, chat, "Test");
+            threads.add(CHATS + "/" + chat);
+        }
+
+        for (String thread : threads.subList(0, 3)) {
+            patch(alice, thread, Map.of("pinned", true));
+        }
+
+        put(neighbors.getFirst(), BLOCKS + alice.id(), null);
+        call(alice, "PATCH", threads.getLast(), Map.of("pinned", true), 409);
+
+        put(alice, BLOCKS + neighbors.get(1).id(), null);
+        patch(alice, threads.getLast(), Map.of("pinned", true));
+
+        assertThat(get(alice, threads.getFirst()).get("pinned").asBoolean()).isTrue();
     }
 
     @Test
@@ -481,6 +606,7 @@ class DirectConversationControllerIntegrationTest {
         assertThat(history.at("/1/text").asString()).isEqualTo("@" + alice.name());
         assertThat(history.at("/1/mentions").size()).isZero();
         assertThat(get(bob, thread).at("/member/deleted").asBoolean()).isTrue();
+        assertThat(get(bob, thread).get("closed").asBoolean()).isTrue();
         assertThat(get(bob, CHATS + "?filter=archived").at("/items/0/member/pseudo").asString()).isEqualTo("Deleted account");
         assertThat(get(bob, thread).get("muted").asBoolean()).isTrue();
         assertThat(jdbc.sql("SELECT count(*) FROM social_report WHERE conversation_id = ?").param(chat).query(Long.class).single()).isEqualTo(1);

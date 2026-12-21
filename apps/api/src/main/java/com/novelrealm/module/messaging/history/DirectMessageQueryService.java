@@ -50,8 +50,9 @@ public class DirectMessageQueryService {
             ) mark
             LEFT JOIN dm_message reply ON reply.id = m.reply_to_id AND NOT EXISTS
                 (SELECT 1 FROM dm_hidden h WHERE h.message_id = reply.id AND h.user_id = :viewer)
-            WHERE mine.state <> 'DECLINED' AND NOT social_blocked(mine.user_id, peer.user_id)
-                AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = m.id AND h.user_id = :viewer)
+            WHERE
+            """ + MessagingAccessService.readableBy("mine", "peer") + """
+                 AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = m.id AND h.user_id = :viewer)
             """;
 
     private static final String SELECT = """

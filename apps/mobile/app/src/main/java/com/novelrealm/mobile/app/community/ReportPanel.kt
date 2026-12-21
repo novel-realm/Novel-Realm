@@ -9,6 +9,7 @@ import com.novelrealm.client.model.Target as ReportKind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -86,15 +87,24 @@ private fun SafetyOptions(state: ReportUiState, pseudo: String, send: (ReportAct
             NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text, status),
                 { blocking = false }, Modifier.fillMaxWidth())
         } else {
-            NrText(NrTextRole.Secondary, stringResource(R.string.profile_report_success_message))
-            NrButton(NrButtonSpec(stringResource(R.string.common_mute), NrButtonKind.Secondary, status),
-                { send(ReportAction.Mute) }, Modifier.fillMaxWidth())
-            NrButton(NrButtonSpec(stringResource(R.string.common_block), NrButtonKind.DestructiveText, status),
-                { blocking = true }, Modifier.fillMaxWidth())
+            if (state.target?.blocked == true) {
+                NrText(NrTextRole.Secondary, stringResource(R.string.messages_report_thanks_message))
+            } else RestrictionOptions(status, { send(ReportAction.Mute) }, { blocking = true })
+
             NrButton(NrButtonSpec(stringResource(R.string.profile_report_done_label), state = status),
                 close, Modifier.fillMaxWidth())
         }
 
         state.error?.let { NrText(NrTextRole.Secondary, it.resolve()) }
     }
+}
+
+/** What a reader may still do about a member they reported, unless they blocked them before. */
+@Composable
+private fun ColumnScope.RestrictionOptions(status: NrButtonStatus, onMute: () -> Unit, onBlock: () -> Unit) {
+    NrText(NrTextRole.Secondary, stringResource(R.string.profile_report_success_message))
+    NrButton(NrButtonSpec(stringResource(R.string.common_mute), NrButtonKind.Secondary, status), onMute,
+        Modifier.fillMaxWidth())
+    NrButton(NrButtonSpec(stringResource(R.string.common_block), NrButtonKind.DestructiveText, status), onBlock,
+        Modifier.fillMaxWidth())
 }

@@ -60,7 +60,7 @@ internal class ConversationSignals(private val updates: ConversationUpdates,
         val id = updates.snapshot().chat?.id ?: return
         quiet?.cancel()
 
-        if (lastTyping != 0L && !updates.snapshot().peerDeleted) scope.launch { chats.typing(id, false) }
+        if (lastTyping != 0L && !updates.snapshot().readOnly) scope.launch { chats.typing(id, false) }
         lastTyping = 0
     }
 
@@ -69,7 +69,7 @@ internal class ConversationSignals(private val updates: ConversationUpdates,
 
         val until = event.expiresAt?.let(Instant::parse) ?: Instant.now().plusMillis(TYPING_TTL)
         val ttl = Duration.between(Instant.now(), until).toMillis().coerceIn(0L, TYPING_TTL)
-        updates.submit { it.copy(typing = !it.peerDeleted && event.typing == true && ttl > 0) }
+        updates.submit { it.copy(typing = !it.readOnly && event.typing == true && ttl > 0) }
 
         if (updates.snapshot().typing) expiry = scope.launch {
             delay(ttl)

@@ -74,7 +74,8 @@ private const val HEART = "❤️"
 /** A message of the timeline and what it needs to draw itself: its side, its cluster, the time when asked. */
 internal data class BubbleItem(val message: DirectMessageResponse, val mine: Boolean, val position: NrClusterPosition,
     val peer: DirectMemberResponse, val canReply: Boolean, val day: LocalDay, val send: SendStatus = SendStatus.Sent,
-    val timeShown: Boolean = false, val flashing: Boolean = false, val revealed: Boolean = false) {
+    val timeShown: Boolean = false, val flashing: Boolean = false, val revealed: Boolean = false,
+    val canUnsend: Boolean = true) {
     val canInteract get() = canReply && !message.removed && message.id > 0
 }
 

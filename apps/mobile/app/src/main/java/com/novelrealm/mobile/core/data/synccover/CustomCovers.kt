@@ -15,6 +15,9 @@ private const val WEBP_MARK = "WEBP"
 /** The largest image the server keeps as a custom cover. */
 internal const val MAX_COVER_BYTES = 2 * 1024 * 1024
 
+/** The most pixels of an image the server decodes, MAXIMUM_PIXELS of its ImageUploadValidator. */
+internal const val MAX_COVER_PIXELS = 50_000_000L
+
 /**
  * The images of the custom covers, named by the SHA-256 of their bytes (decision D12 B): the synced novel names its
  * cover by that hash, so that an image goes up once and every device of the member finds it by the hash it pulled.
@@ -82,7 +85,7 @@ class CustomCovers(private val cache: CoverCache) {
             else -> null
         }
 
-        /** Whether the server keeps [bytes] as they are: a JPEG, PNG or WebP of at most 2 MB. */
+        /** Whether [bytes] have the size and the first bytes of a cover the server keeps as it is. */
         fun isSyncable(bytes: ByteArray): Boolean = bytes.size <= MAX_COVER_BYTES && typeOf(bytes) != null
     }
 }

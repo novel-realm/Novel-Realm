@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
@@ -67,7 +68,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
 
     private fun loadRecents() = viewModelScope.launch {
         val chats = conversationRepository.list(Mailbox.Inbox, limit = RECENT_COUNT).dataOrNull() ?: return@launch
-        val recents = chats.items.filterNot { it.member.deleted }
+        val recents = chats.items.filterNot { it.readOnly }
             .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
 
         state.update { it.copy(recents = recents).withFreshPicks() }
@@ -99,7 +100,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
             when (page) {
                 is ApiResult.Success -> {
                     val found = chats.await()?.dataOrNull()?.items.orEmpty()
-                        .filterNot { it.member.deleted }
+                        .filterNot { it.readOnly }
                         .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
                     val people = merged(found, page.data.items.map { it.recipient() })
                     state.update {

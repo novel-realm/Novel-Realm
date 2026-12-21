@@ -30,9 +30,7 @@ public class ConversationInboxService {
             FROM dm_member m JOIN dm_conversation c ON c.id = m.conversation_id AND c.kind = 'DIRECT'
             JOIN dm_member p ON p.conversation_id = c.id AND p.user_id <> m.user_id
             """;
-    private static final String VISIBLE = """
-            WHERE m.user_id = :viewer AND m.state <> 'DECLINED' AND NOT social_blocked(m.user_id, p.user_id)
-            """;
+    private static final String VISIBLE = " WHERE m.user_id = :viewer AND " + MessagingAccessService.readableBy("m", "p");
     private static final String UNREAD = """
             SELECT count(*) FROM dm_message u WHERE u.conversation_id = c.id AND u.sender_id <> m.user_id
                 AND u.id > m.read_id AND u.removed_at IS NULL
@@ -42,7 +40,7 @@ public class ConversationInboxService {
             SELECT c.id, p.user_id AS peer, m.muted, m.pinned, m.archived, coalesce(last.id, 0) AS activity,
                 CASE WHEN c.first_sender IS NULL THEN 'DRAFT' WHEN m.state = 'REQUEST' THEN 'INCOMING_REQUEST'
                     WHEN p.state <> 'ACTIVE' THEN 'OUTGOING_REQUEST' ELSE 'ACTIVE' END AS status,
-            """ + "(" + UNREAD + ") AS unread " + PARTICIPANTS + """
+            """ + MessagingAccessService.closedTo("m", "p") + " AS closed, (" + UNREAD + ") AS unread " + PARTICIPANTS + """
             LEFT JOIN LATERAL (SELECT msg.id FROM dm_message msg WHERE msg.conversation_id = c.id
                 AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = msg.id AND h.user_id = m.user_id)
                 ORDER BY msg.id DESC LIMIT 1) last ON true
@@ -130,12 +128,16 @@ public class ConversationInboxService {
     }
 
     private static DirectConversationResponse response(InboxRow row, UserCardProjection member, Map<Long, DirectMessageResponse> last) {
-        return new DirectConversationResponse(row.id(), DirectMemberResponse.from(member), row.status(), row.muted(), row.pinned(), row.archived(), row.unread(),
+        // A blocked viewer must not see the pictures the peer chooses afterwards.
+        String avatar = row.closed() ? null : member.avatarUrl();
+        var peer = new DirectMemberResponse(member.id(), member.pseudo(), avatar, member.deleted());
+
+        return new DirectConversationResponse(row.id(), peer, row.status(), row.muted(), row.pinned(), row.archived(), row.closed(), row.unread(),
                 last.get(row.activity()));
     }
 
     private record InboxRow(long id, long peer, boolean muted, boolean pinned, boolean archived, long activity,
-            ConversationStatus status, long unread) {
+            ConversationStatus status, boolean closed, long unread) {
         Cursor cursor() {
             return new Cursor(pinned, activity, id);
         }

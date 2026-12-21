@@ -74,6 +74,23 @@ class BubbleCopyTest {
     }
 
     @Test
+    fun aConversationClosedByTheOtherMemberKeepsOnlyTheReportAndTheRemovalForOneself() {
+        val received = bubble.copy(canReply = false, canUnsend = false)
+
+        assertEquals(listOf("Remove", "Report"), bubbleActions(received, events, labels).map { it.label })
+        assertEquals(listOf("Remove", "Report"), accessibilityActions(received, events, labels).map { it.label })
+        assertEquals(listOf("Copy", "Remove"),
+            bubbleActions(received.copy(mine = true), events, labels).map { it.label })
+    }
+
+    @Test
+    fun aDeletedAccountLeavesTheRemovalForEveryone() {
+        val own = bubble.copy(mine = true, canReply = false)
+
+        assertEquals(listOf("Copy", "Unsend", "Remove"), bubbleActions(own, events, labels).map { it.label })
+    }
+
+    @Test
     fun anOrdinaryQuoteAndTheSendersOwnQuoteCanBeCopiedAtOnce() {
         val ordinary = bubble.copy(message = message.copy(share = quote.copy(spoiler = false)))
         val own = bubble.copy(mine = true)

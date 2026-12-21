@@ -2655,6 +2655,8 @@ export interface components {
         };
         DirectConversationResponse: {
             archived: boolean;
+            /** @default false */
+            closed: boolean;
             /** Format: int64 */
             id: number;
             lastMessage: components["schemas"]["DirectMessageResponse"] | null;

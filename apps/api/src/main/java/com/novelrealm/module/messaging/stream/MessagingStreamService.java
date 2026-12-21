@@ -41,13 +41,19 @@ public class MessagingStreamService {
     public void changed(ConversationAccessProjection context, @Nullable Long message, EventKind kind, boolean peer) {
         events.publishEvent(new MessagingEvent(context.viewer(), context.id(), message, kind, null));
 
-        if (peer && !context.peerDeleted() && !context.peerState().equals("DECLINED")) {
+        if (peer && !context.closed() && !context.peerState().equals("DECLINED")) {
             events.publishEvent(new MessagingEvent(context.peer(), context.id(), message, kind, null));
         }
     }
 
     public void refreshAlerts(long recipient) {
         events.publishEvent(new DirectAlertEvent(recipient));
+    }
+
+    public void refreshPeerAlerts(ConversationAccessProjection context) {
+        if (!context.closed()) {
+            refreshAlerts(context.peer());
+        }
     }
 
     public void typing(ConversationAccessProjection context, boolean typing) {

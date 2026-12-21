@@ -8,6 +8,7 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessagePageResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
@@ -20,7 +21,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -29,9 +32,9 @@ class ConversationHistoryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val chat = DirectConversationResponse(false, 1, null,
-        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"),
-        false, false, ConversationStatus.ACTIVE, 0)
+    private val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
+        member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), muted = false, pinned = false,
+        status = ConversationStatus.ACTIVE, unreadCount = 0)
     private val quote = MessageShareResponse(0, 17, 1, null, null, 5, null, "Book", 42, "Private passage",
         spoiler = true, spoilerHidden = false)
     private val revealed = PendingMessage.from(MessageDraft(kind = MessageKind.QUOTE, share = quote))
@@ -40,8 +43,9 @@ class ConversationHistoryTest {
         quoteText = null, spoilerHidden = true))
     private val ordinary = revealed.copy(id = 10, share = quote.copy(quoteId = 43, quoteText = "Open", spoiler = false))
     private var state = ConversationUiState()
+    private var remote = chat
     private val conversations = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
-        override suspend fun conversation(id: Long) = chat
+        override suspend fun conversation(id: Long) = remote
     }
 
     private val messages = object : DirectMessageApi by unusedApi<DirectMessageApi>() {
@@ -95,6 +99,24 @@ class ConversationHistoryTest {
         assertEquals(true, state.messages.first().share?.spoilerHidden)
         assertNull(state.messages.first().share?.quoteText)
         assertEquals(ordinary, state.messages.last())
+    }
+
+    @Test
+    fun aRefreshClosesTheConversationOfAPeerWhoBlockedTheViewerAndKeepsWhatWasReceived() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        state = ConversationUiState(chat = chat, messages = listOf(ordinary), reach = MessagingReach.OPEN,
+            typing = true, refused = true)
+        remote = chat.copy(closed = true)
+
+        history(cache).refresh()
+
+        assertTrue(state.readOnly)
+        assertFalse(state.canWrite)
+        assertFalse(state.refused)
+        assertFalse(state.typing)
+        assertNull(state.reach)
+        assertEquals(listOf(hidden, ordinary), state.messages)
+        assertEquals(remote, cache.conversation(chat.id)?.chat)
     }
 
     private fun history(cache: MessagingCacheStore) = ConversationHistory(

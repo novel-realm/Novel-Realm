@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
 import com.novelrealm.mobile.core.designsystem.choice.NrSwitchRow
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -64,11 +65,11 @@ internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, e
 
     NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_conversation_title),
         initiallyExpanded = true, allowPartial = false), close, modifier) {
-        when (if (state.peerDeleted && step == InfoStep.Block) InfoStep.Menu else step) {
+        when (if (state.readOnly && step == InfoStep.Block) InfoStep.Menu else step) {
             InfoStep.Menu -> InfoRows(chat, events)
             InfoStep.Report -> ReportContent(state.reportStep ?: ReportStep(), peer, ReportEvents(
                 { events.send(ConversationAction.Report(it)) }, { events.step(InfoStep.Block) }, close,
-                canBlock = !state.peerDeleted))
+                canBlock = !state.readOnly))
             InfoStep.Block -> BlockStep(peer, state.blocking, BlockEvents({ events.send(ConversationAction.Block) },
                 { events.step(InfoStep.Menu) }))
         }
@@ -102,7 +103,7 @@ private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) 
                 events.step(InfoStep.Report)
             })
 
-        if (!chat.member.deleted) {
+        if (!chat.readOnly) {
             InfoRow(stringResource(com.novelrealm.mobile.R.string.messages_conversation_block_member_label,
                 chat.member.pseudo), Icons.Outlined.Block, { events.step(InfoStep.Block) }, true)
         }
@@ -132,7 +133,9 @@ private fun SortingRows(chat: DirectConversationResponse, events: InfoSheetEvent
 private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
     val profileLabel = stringResource(com.novelrealm.mobile.R.string.messages_conversation_view_profile_description)
     val identity = chat.member.avatar()
-    Row(Modifier.fillMaxWidth().profileLink(identity, open)
+    val link = if (chat.readOnly) Modifier else Modifier.profileLink(identity, open)
+
+    Row(Modifier.fillMaxWidth().then(link)
         .heightIn(min = NrSize.twoLineRow).padding(horizontal = NrSpace.lg, vertical = NrSpace.md)
         .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
@@ -140,7 +143,7 @@ private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
         Column {
             NrText(NrTextRole.Item, identity.displayName(),
                 options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface))
-            if (!identity.deleted) NrText(NrTextRole.Secondary, profileLabel,
+            if (!chat.readOnly) NrText(NrTextRole.Secondary, profileLabel,
                 options = NrTextOptions(color = MaterialTheme.colorScheme.primary))
         }
     }

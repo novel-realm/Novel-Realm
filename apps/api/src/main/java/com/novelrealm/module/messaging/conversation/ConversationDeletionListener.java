@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
 import com.novelrealm.module.messaging.stream.MessagingEvent;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
@@ -41,9 +42,8 @@ class ConversationDeletionListener {
         var refreshes = jdbc.sql("""
                 SELECT p.user_id, p.conversation_id FROM dm_member m JOIN dm_member p USING (conversation_id)
                 JOIN users u ON u.id = p.user_id
-                WHERE m.user_id = ? AND p.user_id <> m.user_id AND p.state <> 'DECLINED'
-                    AND u.deleted_at IS NULL AND NOT social_blocked(p.user_id, m.user_id)
-                """).param(member).query((row, index) ->
+                WHERE m.user_id = ? AND p.user_id <> m.user_id AND u.deleted_at IS NULL AND
+                """ + MessagingAccessService.readableBy("p", "m")).param(member).query((row, index) ->
                     new MessagingEvent(row.getLong(1), row.getLong(2), null, EventKind.CONVERSATION, null)).list();
         refreshes.forEach(refresh -> {
             events.publishEvent(refresh);

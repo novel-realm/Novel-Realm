@@ -13,8 +13,9 @@ import com.novelrealm.module.catalog.locator.NovelRefResponse;
  * see, for the owner only. Everything past the identity is null or empty when the viewer cannot read the profile.
  * {@code followsYou} says the member follows the viewer, who can then follow back. {@code knownFollowers} are up to three
  * of the member's followers whom the viewer follows, out of {@code knownFollowerCount}; none for the owner or a preview.
- * {@code blocked} says the viewer blocked the member, who then shows the identity alone, with no action; a member who
- * blocked the viewer has no profile for them.
+ * {@code reported} says a report of the member by the viewer is still open. {@code blocked} says the viewer blocked the
+ * member, who then shows the identity alone, with no action but the report; a member who blocked the viewer has no
+ * profile for them.
  */
 public record MemberProfileResponse(MemberSummaryResponse member, MemberAudience audience, boolean privateProfile,
         @Nullable String bannerUrl, @Nullable Long followerCount, @Nullable Long followingCount,

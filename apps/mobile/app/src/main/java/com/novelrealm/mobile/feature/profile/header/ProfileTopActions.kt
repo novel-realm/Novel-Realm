@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberProfileResponse
+import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -32,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.ui.notification.NotificationBell
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
+import com.novelrealm.mobile.core.ui.report.ReportTarget
 import com.novelrealm.mobile.core.ui.report.reporting
 
 /**
@@ -80,8 +82,9 @@ private fun VisitorMenu(profile: MemberProfileResponse, busy: Boolean,
     var expanded by rememberSaveable { mutableStateOf(false) }
     var blocking by rememberSaveable { mutableStateOf(false) }
     val reports = reporting()
-    val items = safetyItems(profile.actions, change,
-        { reports.member(profile.member.id, profile.member.pseudo) }, { blocking = true })
+    val member = profile.member
+    val report = ReportTarget(ReportKind.MEMBER, member.id, member.id, member.pseudo, profile.blocked)
+    val items = safetyItems(profile.actions, change, { reports.open(report) }, { blocking = true })
 
     if (items.isEmpty()) return
 

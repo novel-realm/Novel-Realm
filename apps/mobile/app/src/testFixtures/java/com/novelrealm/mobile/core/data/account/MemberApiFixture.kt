@@ -36,6 +36,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     var muteFailure: Exception? = null
     var blocked = false
     var unblockFailure: Exception? = null
+    var reportFailure: Exception? = null
     private val reported = mutableSetOf<Long>()
     var showcase = emptyList<ShowcaseNovelResponse>()
     var preferenceFailure: Exception? = null
@@ -60,6 +61,10 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     private val visitorActions get() = listOf(MemberAction.FOLLOW, MemberAction.BLOCK,
         if (muted) MemberAction.UNMUTE else MemberAction.MUTE)
 
+    /** A member stays open to a report after a block, until one waits for its review. */
+    private fun actions(id: Long): List<MemberAction> =
+        visitorActions.takeUnless { blocked }.orEmpty() + listOf(MemberAction.REPORT).filter { id !in reported }
+
     private val profiles = object : MemberProfileApi by unusedApi() {
         override suspend fun profile(id: Long, preview: Boolean?): MemberProfileResponse {
             reads += id to (preview == true)
@@ -68,7 +73,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
             val limited = blocked || (privateAccount && relation != MemberRelationStatus.FOLLOWING)
 
             return MemberProfileResponse(
-                actions = visitorActions.takeUnless { blocked }.orEmpty(),
+                actions = actions(id),
                 audience = if (limited) MemberAudience.LIMITED else audience,
                 bannerUrl = null, followerCount = if (limited) null else writes.toLong(), followingCount = null,
                 member = reader.copy(bio = reader.bio.takeUnless { limited }), muted = muted, reported = id in reported,
@@ -149,7 +154,10 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
 
         override suspend fun mutes(cursor: String?, limit: Int?) = mutedPage(cursor)
 
-        override suspend fun reportMember(id: Long, socialReportRequest: SocialReportRequest) { reported.add(id) }
+        override suspend fun reportMember(id: Long, socialReportRequest: SocialReportRequest) {
+            reportFailure?.let { throw it }
+            reported.add(id)
+        }
     }
 
     private val suggestions = object : MemberSuggestionApi by unusedApi() {

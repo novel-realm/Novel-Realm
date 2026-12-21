@@ -11,13 +11,14 @@ public class MessagingAccessService {
 
     private static final String PARTICIPANTS = """
             SELECT c.id, m.user_id AS viewer, p.user_id AS peer, c.first_sender, m.state, p.state AS peer_state,
-                u.deleted_at IS NOT NULL AS peer_deleted
+            """ + closedTo("m", "p") + """
+             AS closed,
+            """ + blockedBy("p", "m") + """
+             AS blocked
             FROM dm_member m JOIN dm_conversation c ON c.id = m.conversation_id
             JOIN dm_member p ON p.conversation_id = c.id AND p.user_id <> m.user_id
-            JOIN users u ON u.id = p.user_id
-            WHERE c.kind = 'DIRECT' AND c.id = ? AND m.user_id = ? AND m.state <> 'DECLINED'
-                AND NOT social_blocked(m.user_id, p.user_id)
-            """;
+            WHERE c.kind = 'DIRECT' AND c.id = ? AND m.user_id = ? AND
+            """ + readableBy("m", "p");
 
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
@@ -25,6 +26,25 @@ public class MessagingAccessService {
     public MessagingAccessService(JdbcClient jdbc, UserDirectoryService directory) {
         this.jdbc = jdbc;
         this.directory = directory;
+    }
+
+    /**
+     * The SQL condition for a member to read a direct conversation, given the aliases of both rows of {@code dm_member}.
+     * A block takes it from the member who placed it only: the other must still be able to report what they received.
+     */
+    public static String readableBy(String member, String peer) {
+        return "(" + member + ".state <> 'DECLINED' AND NOT " + blockedBy(member, peer) + ")";
+    }
+
+    /** The SQL condition, with the same aliases, for a conversation the member may read but no longer write in. */
+    public static String closedTo(String member, String peer) {
+        return "(" + blockedBy(peer, member) + " OR EXISTS (SELECT 1 FROM users former WHERE former.id = " + peer
+                + ".user_id AND former.deleted_at IS NOT NULL))";
+    }
+
+    private static String blockedBy(String owner, String member) {
+        return "EXISTS (SELECT 1 FROM social_restriction r WHERE r.kind = 'BLOCK' AND r.owner_id = " + owner
+                + ".user_id AND r.member_id = " + member + ".user_id)";
     }
 
     public long viewer(String email) {
@@ -73,7 +93,7 @@ public class MessagingAccessService {
     }
 
     public void requireContact(ConversationAccessProjection context) {
-        if (context.peerDeleted()) {
+        if (context.closed()) {
             throw new ApiException(MessagingErrorKind.RECIPIENT_REFUSES_MESSAGES);
         }
     }

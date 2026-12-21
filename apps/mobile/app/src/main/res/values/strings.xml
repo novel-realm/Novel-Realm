@@ -1406,6 +1406,7 @@
     <string name="messages_conversation_info_description">Conversation info</string>
     <string name="messages_conversation_title">Conversation</string>
     <string name="messages_conversation_read_only">This account was deleted. You can still read this conversation.</string>
+    <string name="messages_conversation_closed">You can no longer write in this conversation.</string>
     <string name="messages_feedback_conversation_unavailable">This conversation is unavailable.</string>
     <string name="messages_feedback_too_many_requests">Too many requests. Try again later.</string>
     <string name="messages_feedback_offline_label">Offline</string>
@@ -1853,7 +1854,7 @@
     <!-- %1$s: member display name. -->
     <string name="profile_blocked_notice_title">You blocked @%1$s</string>
     <!-- %1$s: member display name. -->
-    <string name="profile_blocked_notice_message">@%1$s can no longer see your profile or messages or write to you.</string>
+    <string name="profile_blocked_notice_message">@%1$s can no longer see your profile or write to you.</string>
     <string name="profile_change_avatar_label">Change profile photo</string>
     <string name="profile_change_banner_label">Change banner</string>
     <!-- TalkBack description for the favorite novels section. -->
@@ -3034,7 +3035,7 @@
     <string name="error_api_invalid_comment_cursor">The comment cursor is invalid.</string>
     <string name="error_api_unknown_time_zone">Unknown time zone.</string>
     <string name="error_api_report_reason_required">Enter a reason for your report.</string>
-    <string name="error_api_member_already_reported">You already reported this member. Your new reason was not sent.</string>
+    <string name="error_api_already_reported">Your earlier report is still waiting for review. The new reason was not sent.</string>
     <string name="error_api_cannot_report_own_post">Delete your own post instead.</string>
     <string name="error_api_chapter_not_in_post_novel">Choose a chapter from the novel in this post.</string>
     <!-- %1$d (max) is the upper bound. -->

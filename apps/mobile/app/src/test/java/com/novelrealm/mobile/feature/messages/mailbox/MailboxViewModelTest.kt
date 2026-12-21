@@ -27,9 +27,9 @@ import org.junit.Test
 class MailboxViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    private val chat = DirectConversationResponse(false, 1, null,
-        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"),
-        false, false, ConversationStatus.ACTIVE, 0)
+    private val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
+        member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), muted = false, pinned = false,
+        status = ConversationStatus.ACTIVE, unreadCount = 0)
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)

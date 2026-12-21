@@ -256,12 +256,10 @@ private class MailboxRequests(private val repositories: MailboxRequestRepositori
         val step = safety.report ?: return
 
         if (step.sending != null) return
-        set(safety.copy(report = step.copy(sending = reason, failed = false)))
+        set(safety.copy(report = step.copy(sending = reason, failure = null)))
         scope.launch {
-            val sent = repositories.messages.report(safety.chat.id, null, reason) is ApiResult.Success
-            current?.takeIf { it.chat.id == safety.chat.id }?.let {
-                set(it.copy(report = step.copy(sending = null, sent = sent, failed = !sent)))
-            }
+            val result = repositories.messages.report(safety.chat.id, null, reason)
+            current?.takeIf { it.chat.id == safety.chat.id }?.let { set(it.copy(report = step.answered(result))) }
         }
     }
 

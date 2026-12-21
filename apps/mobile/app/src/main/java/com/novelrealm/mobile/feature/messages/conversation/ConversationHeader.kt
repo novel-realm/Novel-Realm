@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -39,9 +40,10 @@ internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolea
     val peer = chat.member
     val colors = MaterialTheme.colorScheme
     val identity = peer.avatar()
+    val link = if (chat.readOnly) Modifier else Modifier.profileLink(identity) { nav.onMember(peer.id) }
 
     AppBar(titleContent = {
-        Row(Modifier.heightIn(min = NrSize.touch).profileLink(identity) { nav.onMember(peer.id) },
+        Row(Modifier.heightIn(min = NrSize.touch).then(link),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
             UserAvatar(identity, NrSize.iconState)
             Column {

@@ -17,7 +17,9 @@ import org.junit.Test
 class MessagePreviewTest {
     private val peer = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
     private val text = PendingMessage.from(MessageDraft("Tu as lu\n\nle  dernier ?")).bubble(1, 2)
-    private val chat = DirectConversationResponse(false, 1, text, peer, false, false, ConversationStatus.ACTIVE, 0)
+    private val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = text,
+        member = peer, muted = false, pinned = false,
+        status = ConversationStatus.ACTIVE, unreadCount = 0)
     private val book =
         MessageShareResponse(null, 3, 12, null, null, 5, null, "Le Nom du vent", null, null, false, false)
 
@@ -62,6 +64,14 @@ class MessagePreviewTest {
         assertEquals(listOf(UiText.Resource(R.string.messages_preview_request_sent)), chat.copy(lastMessage = null,
             status = ConversationStatus.OUTGOING_REQUEST).previewLine())
         assertEquals(emptyList<UiText>(), chat.copy(lastMessage = null).previewLine())
+    }
+
+    @Test
+    fun aRequestNoLongerWaitsOnceItsConversationIsClosed() {
+        val waiting = chat.copy(status = ConversationStatus.OUTGOING_REQUEST)
+
+        assertEquals(listOf(text.preview()), waiting.copy(closed = true).previewLine())
+        assertEquals(listOf(text.preview()), waiting.copy(member = peer.copy(deleted = true)).previewLine())
     }
 
     @Test

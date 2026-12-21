@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.start
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -32,8 +33,8 @@ internal fun ClosedFooter(peer: String, modifier: Modifier = Modifier) =
     FooterLine(stringResource(com.novelrealm.mobile.R.string.messages_start_closed_member, peer), modifier)
 
 @Composable
-internal fun DeletedFooter(modifier: Modifier = Modifier) =
-    FooterLine(stringResource(com.novelrealm.mobile.R.string.messages_conversation_read_only), modifier)
+internal fun ReadOnlyFooter(@StringRes notice: Int, modifier: Modifier = Modifier) =
+    FooterLine(stringResource(notice), modifier)
 
 /** Above the field of a first message to a member who does not follow the reader: where it will arrive. */
 @Composable

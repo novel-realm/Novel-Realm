@@ -1,10 +1,13 @@
 package com.novelrealm.mobile.app.community
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.publication.ReportReceipt
 import com.novelrealm.mobile.core.data.publication.ReportReceipts
 import com.novelrealm.mobile.core.designsystem.report.NrReportSubject
 import com.novelrealm.mobile.core.designsystem.report.NrReportReason
 import com.novelrealm.mobile.core.designsystem.report.reasons
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.report.toApiReason
 import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.client.model.ReportReason
@@ -13,6 +16,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.account.MEMBER_ID
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,6 +88,18 @@ class ReportViewModelTest {
         assertFalse(sheet().uiState.value.sent)
         assertFalse(api.blocked)
         assertFalse(api.muted)
+    }
+
+    @Test
+    fun anEarlierReportStillWaitingIsExplainedAndNeverShownAsSent() {
+        api.reportFailure = refusal(HTTP_CONFLICT, "ALREADY_REPORTED")
+
+        val report = sent().uiState.value
+
+        assertFalse(report.sent)
+        assertFalse(report.busy)
+        assertEquals(UiText.Resource(R.string.error_api_already_reported), report.error)
+        assertFalse(sheet().uiState.value.sent)
     }
 
     @Test

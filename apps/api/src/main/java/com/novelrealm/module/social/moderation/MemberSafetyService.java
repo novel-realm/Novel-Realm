@@ -67,17 +67,7 @@ class MemberSafetyService {
     void reportMember(String email, long member, SocialReportRequest request) {
         long viewer = access.viewer(email);
         access.lockOther(viewer, member);
-        String reason = describe(request);
-        String category = code(request);
-        boolean inserted = reports.submit(viewer, member, Target.MEMBER, member, null, category, reason);
-
-        // A retry after a lost response may confirm the original report, but never a different reason.
-        if (!inserted && !jdbc.sql("""
-                SELECT EXISTS(SELECT 1 FROM social_report WHERE reporter_id = ? AND member_id = ? AND kind = 'MEMBER'
-                    AND reason_code IS NOT DISTINCT FROM ? AND reason IS NOT DISTINCT FROM ?)
-                """).param(viewer).param(member).param(category).param(reason).query(Boolean.class).single()) {
-            throw SocialAccessService.invalid(SocialErrorKind.MEMBER_ALREADY_REPORTED);
-        }
+        reports.submit(viewer, member, Target.MEMBER, member, null, code(request), describe(request));
     }
 
     void reportPost(String email, long post, SocialReportRequest request) {
@@ -98,7 +88,7 @@ class MemberSafetyService {
     }
 
     /**
-     * A reader reports a reply they can read, someone else's, once; the report keeps its post for the moderator. The
+     * A reader reports a reply they can read, someone else's; the report keeps its post for the moderator. The
      * reply is read under its post, so a reader shut out of the post's author is shut out of its replies too.
      */
     void reportReply(String email, long post, long reply, SocialReportRequest request) {

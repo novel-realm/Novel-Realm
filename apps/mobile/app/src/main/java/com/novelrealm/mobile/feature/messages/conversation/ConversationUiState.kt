@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.conversation
 
+import androidx.annotation.StringRes
 import com.novelrealm.client.model.CommonNovelsResponse
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
@@ -8,6 +9,8 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.QuoteAnchorResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
@@ -60,8 +63,19 @@ internal data class ConversationUiState(
     val reportStep: ReportStep? = null,
     val blocking: Boolean = false,
 ) {
-    val peerDeleted get() = chat?.member?.deleted == true
-    val canWrite get() = !peerDeleted && !closedToYou &&
+    val readOnly get() = chat?.readOnly == true
+
+    /** What stands in place of the field of a read-only conversation, which never says that the viewer was blocked. */
+    @get:StringRes
+    val readOnlyNotice: Int? get() = when {
+        chat?.member?.deleted == true -> R.string.messages_conversation_read_only
+        readOnly -> R.string.messages_conversation_closed
+        else -> null
+    }
+
+    /** A member who was blocked cannot erase what the other may still report; a deleted account reports nothing. */
+    val canUnsend get() = !readOnly || chat?.member?.deleted == true
+    val canWrite get() = !readOnly && !closedToYou &&
         chat?.status in setOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE)
     val incoming get() = chat?.status == ConversationStatus.INCOMING_REQUEST
     val outgoing get() = chat?.status == ConversationStatus.OUTGOING_REQUEST
