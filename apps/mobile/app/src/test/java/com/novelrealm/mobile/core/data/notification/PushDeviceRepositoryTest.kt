@@ -27,6 +27,8 @@ class PushDeviceRepositoryTest {
             socialEnabled = false,
             token = "token-1",
             appVersion = "1.4.0",
+            directEnabled = true,
+            disabledKinds = "",
         )
 
         assertEquals(listOf(expected), api.registered)

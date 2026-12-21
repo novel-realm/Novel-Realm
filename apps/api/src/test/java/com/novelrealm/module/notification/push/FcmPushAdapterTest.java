@@ -120,7 +120,7 @@ class FcmPushAdapterTest {
     void anUnavailableFcmFails() {
         answerWith(503, "{}");
 
-        assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.FAILED);
+        assertThat(adapter().send(REPLY)).isEqualTo(PushStatus.TRANSIENT);
     }
 
     private static String fcmError(String status, String message, String errorCode) {

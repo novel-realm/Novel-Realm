@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.notification.NoticeHeadline
 import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle

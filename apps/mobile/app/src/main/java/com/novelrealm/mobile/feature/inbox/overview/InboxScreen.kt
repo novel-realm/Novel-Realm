@@ -35,9 +35,6 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
-import com.novelrealm.mobile.feature.inbox.alerts.KIND_ACCEPTED
-import com.novelrealm.mobile.feature.inbox.alerts.KIND_FOLLOWER
-import com.novelrealm.mobile.feature.inbox.alerts.KIND_REQUEST
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeEvents
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeGroup
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeRow
@@ -46,7 +43,6 @@ import com.novelrealm.mobile.feature.inbox.alerts.groupNotices
 import com.novelrealm.mobile.feature.inbox.feed.FeedList
 import com.novelrealm.mobile.feature.inbox.feed.FeedPage
 import com.novelrealm.mobile.feature.inbox.feed.FeedSpec
-import com.novelrealm.mobile.feature.inbox.feed.notificationDestination
 
 @Composable
 fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
@@ -57,27 +53,10 @@ fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
         when (action) {
             InboxAction.Back -> navigation.onBack()
             is InboxAction.OpenMember -> navigation.onOpenMember(action.id)
-            is InboxAction.Open -> viewModel.onAction(if (navigation.open(action, state.viewerId)) action
-                else InboxAction.Unavailable)
+            is InboxAction.Open -> navigation.onOpen(action)
             else -> viewModel.onAction(action)
         }
     }, modifier)
-}
-
-/**
- * A comment opens the reader at its place; a follow opens the member, and several new followers the list of the
- * [viewer]'s followers.
- */
-private fun InboxNavigation.open(row: InboxAction.Open, viewer: Long?): Boolean {
-    val notice = row.notice
-    val destination = when (notice.kind) {
-        KIND_FOLLOWER -> viewer?.takeIf { row.ids.size > 1 }?.let { onOpenFollowers(it, row.ids.size) }
-            ?: notice.actorId?.let(onOpenMember)
-        KIND_ACCEPTED, KIND_REQUEST -> notice.actorId?.let(onOpenMember)
-        else -> notificationDestination(notice)?.let(onOpenChapter)
-    }
-
-    return destination != null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

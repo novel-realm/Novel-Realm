@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.notification.bell.NotificationType;
 
 /**
  * The devices of the users. A token names one installation of the app: registering it from another account moves it
@@ -46,7 +45,8 @@ public class PushDeviceService {
         userDirectory.lockWriter(userId);
 
         deviceRepository.upsert(userId, request.token(), request.notificationsEnabled(), request.socialEnabled(),
-                request.reactionsEnabled(), request.appVersion(),
+                request.reactionsEnabled(), !Boolean.FALSE.equals(request.directEnabled()),
+                request.disabledKinds(), request.appVersion(),
                 Objects.toString(request.syncDeviceId(), null), Instant.now());
         deviceRepository.deleteAllButLatestSeen(userId, MAX_DEVICES_PER_USER);
     }
@@ -65,16 +65,11 @@ public class PushDeviceService {
 
     /** The tokens of the devices of the user that show a notification of this type. */
     @Transactional(readOnly = true)
-    public List<String> tokensShowing(Long userId, NotificationType type) {
+    public List<String> tokensShowing(long userId, String kind) {
         return deviceRepository.findByUserId(userId).stream()
-                .filter(device -> device.shows(type))
+                .filter(device -> device.shows(kind))
                 .map(PushDeviceEntity::getToken)
                 .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<String> enabledTokens(long userId) {
-        return deviceRepository.enabledTokens(userId);
     }
 
     /** Read sync must reach devices even after their notification channels are disabled. */

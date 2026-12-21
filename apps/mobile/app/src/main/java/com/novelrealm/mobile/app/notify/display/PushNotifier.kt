@@ -10,6 +10,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.download.work.downloadChannels
+import com.novelrealm.mobile.core.data.libraryupdate.notify.libraryUpdateChannels
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val SUMMARY_TAG_PREFIX = "summary:"
@@ -19,8 +21,8 @@ private const val NOTIFICATION_ID = 0
 
 /**
  * Shows the notifications in the shade, each under the id of the server: a push and the catch-up that bring the same
- * notification replace it rather than doubling it, and only the first rings. They group per channel under a summary,
- * and a secure lock screen shows their public version, without names.
+ * notification replace it and only the first rings. Android groups entries itself. Extra summaries can evict
+ * individual alerts on devices that limit the number of notifications per application.
  */
 class PushNotifier(context: Context) {
 
@@ -35,27 +37,42 @@ class PushNotifier(context: Context) {
 
         if (refused) return
 
-        val channel = channelOf(message.type) ?: return
+        val channel = channelOf(message.notice.kind)
+        val channels = deviceChannels(appContext)
 
-        manager.notify(message.target.notificationId.toString(), NOTIFICATION_ID, notificationOf(message, channel))
-        manager.notify("$SUMMARY_TAG_PREFIX${channel.id}", NOTIFICATION_ID, summaryOf(channel))
+        if (!channels.allows(channel)) return
+
+        val key = message.notice.id
+        manager.notify(key, NOTIFICATION_ID, notificationOf(message, channel))
     }
 
-    /** On the end of the session: what the shade still shows belongs to the account that left. */
-    fun clearAll() {
-        manager.cancelAll()
+    /** Updates of the application are independent of a reader's account. */
+    @Synchronized
+    fun clearAccount() {
+        val owned = downloadChannels + libraryUpdateChannels + PushChannel.entries.map { it.id }
+
+        manager.activeNotifications.filter { it.notification.channelId in owned }
+            .forEach { manager.cancel(it.tag, it.id) }
     }
 
-    fun postedIds(): List<Long> = manager.activeNotifications.mapNotNull { it.tag?.toLongOrNull() }
+    private fun key(tag: String?): String? = when {
+        tag == null -> null
+        tag.toLongOrNull() != null -> "bell-$tag"
+        tag.startsWith("bell-") || tag.startsWith("social-") -> tag
+        else -> null
+    }
+
+    fun postedIds(): List<String> = manager.activeNotifications.mapNotNull { key(it.tag) }
 
     @Synchronized
-    fun dismissRead(ids: Set<Long>) {
+    fun dismissRead(ids: Set<String>) {
         val active = manager.activeNotifications
+        // Keep summaries from earlier releases until their last child disappears.
         val remainingGroups = active.filter { entry ->
-            entry.tag?.toLongOrNull()?.let { it !in ids } == true
+            key(entry.tag)?.let { it !in ids } == true
         }.map { it.notification.group }.toSet()
 
-        ids.forEach { manager.cancel(it.toString(), NOTIFICATION_ID) }
+        active.filter { key(it.tag) in ids }.forEach { manager.cancel(it.tag, it.id) }
         active.filter { it.tag?.startsWith(SUMMARY_TAG_PREFIX) == true && it.notification.group !in remainingGroups }
             .forEach { manager.cancel(it.tag, it.id) }
     }
@@ -63,38 +80,26 @@ class PushNotifier(context: Context) {
     private fun notificationOf(message: PushMessage, channel: PushChannel): Notification {
         val text = pushTextOf(message)
 
-        return baseOf(channel)
+        return NotificationCompat.Builder(appContext, channel.id)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
             .setContentTitle(text.title.resolve(appContext))
             .setContentText(text.body?.resolve(appContext))
             .setContentIntent(openIntent(message.target))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersionOf(channel))
+            .setPublicVersion(channel.publicVersion(appContext))
             .build()
     }
 
-    private fun summaryOf(channel: PushChannel): Notification = baseOf(channel)
-        .setContentTitle(appContext.getString(channel.title))
-        .setGroupSummary(true)
-        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
-        .setContentIntent(openIntent(target = null))
-        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        .setPublicVersion(publicVersionOf(channel))
-        .build()
-
-    private fun publicVersionOf(channel: PushChannel): Notification = NotificationCompat.Builder(appContext, channel.id)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(appContext.getString(R.string.app_name))
-        .setContentText(appContext.getString(channel.publicText))
-        .build()
-
-    private fun baseOf(channel: PushChannel): NotificationCompat.Builder =
-        NotificationCompat.Builder(appContext, channel.id)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setGroup(channel.group)
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-
     // One request code per notification keeps their intents apart.
-    private fun openIntent(target: PushTarget?): PendingIntent? =
-        openAppIntent(appContext, target, target?.notificationId?.hashCode() ?: 0)
+    private fun openIntent(target: PushTarget): PendingIntent? =
+        openAppIntent(appContext, target, target.noticeKey?.hashCode() ?: target.notificationId.hashCode())
 }
+
+internal fun PushChannel.publicVersion(context: Context): Notification =
+    NotificationCompat.Builder(context, id)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(context.getString(R.string.app_name))
+        .setContentText(context.getString(publicText))
+        .build()

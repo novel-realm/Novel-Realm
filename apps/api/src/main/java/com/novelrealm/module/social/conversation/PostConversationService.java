@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -18,6 +19,7 @@ import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialFeedService;
 import com.novelrealm.module.social.feed.SocialPostResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.SocialActorResponse;
+import com.novelrealm.module.social.feed.PostActivityEvent;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.CursorPageResponse;
 import com.novelrealm.platform.web.ErrorKind;
@@ -36,13 +38,16 @@ class PostConversationService {
     /** The signed-in member, and whether the allow-list of the administrators names them. */
     record Reader(String email, boolean admin) {}
 
+    private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final SocialFeedService feed;
     private final CreationReceiptService receipts;
 
     PostConversationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
-            CreationReceiptService receipts) {
+            CreationReceiptService receipts,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.access = access;
         this.feed = feed;
@@ -67,18 +72,20 @@ class PostConversationService {
 
     SocialReplyResponse reply(Reader reader, long post, boolean reveal, @Nullable String key, SocialReplyRequest request) {
         long viewer = access.viewer(reader.email());
-        lockPost(viewer, post);
+        long author = lockPost(viewer, post);
         requireOpen(feed.post(viewer, post, reveal));
         var submission = new Submission(viewer, Operation.POST_REPLY, key, post, request);
 
-        return receipts.once(submission, () -> publish(reader, viewer, post, request),
+        return receipts.once(submission, () -> publish(reader, viewer, post, author, request),
                 id -> ownReply(reader, viewer, id), SocialReplyResponse::id);
     }
 
-    private SocialReplyResponse publish(Reader reader, long viewer, long post, SocialReplyRequest request) {
+    private SocialReplyResponse publish(Reader reader, long viewer, long post, long author, SocialReplyRequest request) {
         long reply = jdbc.sql("""
                 INSERT INTO social_reply(post_id, author_id, body, legacy_private) VALUES (?, ?, ?, false) RETURNING id
                 """).params(post, viewer, request.body().strip()).query(Long.class).single();
+
+        events.publishEvent(new PostActivityEvent(author, viewer, post, reply));
 
         return ownReply(reader, viewer, reply);
     }
@@ -120,7 +127,7 @@ class PostConversationService {
 
     SocialPostResponse react(String email, long post, boolean add, boolean reveal) {
         long viewer = access.viewer(email);
-        lockPost(viewer, post);
+        long author = lockPost(viewer, post);
         var current = feed.post(viewer, post, reveal);
 
         if (current.deleted()) {
@@ -129,16 +136,22 @@ class PostConversationService {
 
         if (add) {
             requireOpen(current);
-            jdbc.sql("INSERT INTO social_reaction(post_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
+            int added = jdbc.sql("INSERT INTO social_reaction(post_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
                     .params(post, viewer).update();
+
+            if (added > 0) {
+                events.publishEvent(new PostActivityEvent(author, viewer, post, null));
+            }
         } else {
-            jdbc.sql("DELETE FROM social_reaction WHERE post_id = ? AND user_id = ?").params(post, viewer).update();
+            jdbc.sql("DELETE FROM social_reaction WHERE post_id = ? AND user_id = ? RETURNING notice_id")
+                    .params(post, viewer).query(Long.class).optional()
+                    .ifPresent(id -> events.publishEvent(new PostActivityEvent.LikeRemoved(author, id)));
         }
 
         return feed.post(viewer, post, reveal);
     }
 
-    private void lockPost(long viewer, long post) {
+    private long lockPost(long viewer, long post) {
         long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post)
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
         access.lockAuthor(viewer, author);
@@ -149,6 +162,8 @@ class PostConversationService {
         if (!exists) {
             throw SocialAccessService.unavailable();
         }
+
+        return author;
     }
 
     private static void requireOpen(SocialPostResponse post) {

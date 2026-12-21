@@ -30,45 +30,32 @@ class PushScheduler(context: Context) {
 
     private val online: Constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** A catch-up already waiting is kept: it reads from an older seq, which covers this one too. */
-    fun catchUp(after: Long?) {
+    /** Replace pending hints in a burst. The durable cursor only advances after each row. */
+    fun catchUp(after: Long?, urgent: Boolean = false) {
         val input = Data.Builder().apply { after?.let { putLong(CatchUpWorker.KEY_AFTER, it) } }.build()
-        val request = OneTimeWorkRequestBuilder<CatchUpWorker>().setConstraints(online).setInputData(input).build()
-
-        WorkManager.getInstance(appContext).enqueueUniqueWork(CATCH_UP_WORK, ExistingWorkPolicy.KEEP, request)
+        enqueue(CATCH_UP_WORK, input, urgent)
     }
 
     /** A newer read signal invalidates even a shade check already in flight. */
     fun reconcileShade() {
-        val input = Data.Builder().putBoolean(CatchUpWorker.KEY_SHADE_ONLY, true).build()
-        val request = OneTimeWorkRequestBuilder<CatchUpWorker>().setConstraints(online).setInputData(input).build()
-
-        WorkManager.getInstance(appContext).enqueueUniqueWork(SHADE_WORK, ExistingWorkPolicy.REPLACE, request)
+        enqueue(SHADE_WORK, Data.Builder().putBoolean(CatchUpWorker.KEY_SHADE_ONLY, true).build())
     }
 
-    /** A fresh snapshot covers every conversation, even when several deliveries collapsed into one push. */
+    /** A routine refresh must not cancel an expedited delivery that is still in flight. */
     fun direct(urgent: Boolean = false) {
-        val input = Data.Builder().putBoolean(CatchUpWorker.KEY_DIRECT_ONLY, true).build()
+        val name = if (urgent) URGENT_DIRECT_WORK else DIRECT_WORK
+
+        enqueue(name, Data.Builder().putBoolean(CatchUpWorker.KEY_DIRECT_ONLY, true).build(), urgent)
+    }
+
+    private fun enqueue(name: String, input: Data, urgent: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<CatchUpWorker>().setConstraints(online).setInputData(input)
 
         if (urgent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         }
 
-        // A routine refresh must not cancel an expedited delivery that is still in flight.
-        val name = if (urgent) URGENT_DIRECT_WORK else DIRECT_WORK
         WorkManager.getInstance(appContext).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request.build())
-    }
-
-    fun retryOpen(id: Long, account: Long?) {
-        val input = Data.Builder()
-            .putLong(OpenedPushWorker.KEY_ID, id)
-            .putLong(OpenedPushWorker.KEY_ACCOUNT, account ?: OpenedPushWorker.NO_ACCOUNT)
-            .build()
-        val request = OneTimeWorkRequestBuilder<OpenedPushWorker>()
-            .addTag(OPENED_PUSH_WORK).setConstraints(online).setInputData(input).build()
-
-        WorkManager.getInstance(appContext).enqueueUniqueWork("$OPENED_PUSH_WORK-$id", ExistingWorkPolicy.KEEP, request)
     }
 
     /** The polling runs only while signed in, on a phone that no push reaches: one without Google Play services. */

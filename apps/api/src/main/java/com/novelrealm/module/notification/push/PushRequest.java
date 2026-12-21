@@ -14,4 +14,19 @@ import org.jspecify.annotations.Nullable;
  * @param collapseKey the category whose messages FCM keeps only the latest of while offline, null for independent deliveries
  */
 record PushRequest(String token, Map<String, String> data, boolean urgent, @Nullable String collapseKey) {
+
+    static PushRequest visible(String token, Map<String, String> data, String kind, long groupId) {
+        boolean urgent = switch (kind) {
+            case "DIRECT_MESSAGE", "DM_REQUEST", "COMMENT_REPLY", "POST_REPLY", "MENTION" -> true;
+            default -> false;
+        };
+
+        String group = switch (kind) {
+            case "REACTION" -> "reaction-" + groupId;
+            case "POST_LIKE" -> "post-like-" + groupId;
+            default -> null;
+        };
+
+        return new PushRequest(token, data, urgent, group);
+    }
 }

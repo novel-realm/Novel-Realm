@@ -12,7 +12,6 @@ import jakarta.persistence.Table;
 
 import org.jspecify.annotations.Nullable;
 
-import com.novelrealm.module.notification.bell.NotificationType;
 
 /**
  * A device that the server rings through FCM, by its registration token. The device states whether it shows
@@ -42,6 +41,12 @@ class PushDeviceEntity {
     @Column(name = "reactions_enabled", nullable = false)
     private boolean reactionsEnabled;
 
+    @Column(name = "direct_enabled", nullable = false)
+    private boolean directEnabled;
+
+    @Column(name = "disabled_kinds", length = 512)
+    private @Nullable String disabledKinds;
+
     @Column(name = "app_version", length = PushDeviceRequest.MAX_VERSION_LENGTH)
     private @Nullable String appVersion;
 
@@ -57,14 +62,18 @@ class PushDeviceEntity {
     protected PushDeviceEntity() {
     }
 
-    boolean shows(NotificationType type) {
-        if (!notificationsEnabled) {
+    boolean shows(String kind) {
+        if (!notificationsEnabled || disabledKinds != null && ("," + disabledKinds + ",").contains("," + kind + ",")) {
             return false;
         }
 
-        return switch (type) {
-            case COMMENT_REPLY, MENTION -> socialEnabled;
-            case REACTION -> reactionsEnabled;
+        return switch (kind) {
+            case "DIRECT_MESSAGE" -> directEnabled;
+            case "COMMENT_REPLY" -> socialEnabled;
+            case "REACTION" -> reactionsEnabled;
+            // Earlier clients displayed mentions on the same channel as replies.
+            case "MENTION" -> disabledKinds != null || socialEnabled;
+            default -> true;
         };
     }
 

@@ -13,11 +13,13 @@ import org.jspecify.annotations.Nullable;
  *
  * @param token                 the FCM registration token of the app on the device
  * @param notificationsEnabled  whether Android lets the app show notifications at all
- * @param socialEnabled         the channel of the replies and the mentions
+ * @param socialEnabled         the reply channel, shared with mentions on earlier versions
  * @param reactionsEnabled      the channel of the reactions
  * @param appVersion            the version of the app, such as 1.5.0, or dev
  * @param syncDeviceId          the device as the sync names it, so that a change it pushed does not ring it back;
  *                              null from an app without the sync, which keeps the one stored
+ * @param directEnabled         whether the direct message channel is on
+ * @param disabledKinds         comma-separated disabled channels by event kind, null on earlier versions
  */
 record PushDeviceRequest(
         @NotBlank(message = "{PUSH_TOKEN_REQUIRED}")
@@ -31,8 +33,15 @@ record PushDeviceRequest(
         @Size(max = MAX_VERSION_LENGTH, message = "{APP_VERSION_TOO_LONG}")
         @Nullable String appVersion,
 
-        @Nullable UUID syncDeviceId
+        @Nullable UUID syncDeviceId,
+        @Nullable Boolean directEnabled,
+        @Size(max = 512) @Nullable String disabledKinds
 ) {
+
+    PushDeviceRequest(String token, boolean enabled, boolean social, boolean reactions, @Nullable String version,
+            @Nullable UUID device) {
+        this(token, enabled, social, reactions, version, device, null, null);
+    }
 
     static final int MAX_TOKEN_LENGTH = 512;
     static final int MAX_VERSION_LENGTH = 20;

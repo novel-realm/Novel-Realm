@@ -17,22 +17,41 @@ class PushSession(
     private val devices: PushDeviceRepository,
     private val channels: () -> DeviceChannels,
     private val onSessionChange: (signedIn: Boolean) -> Unit,
+    private val prepare: suspend () -> Unit,
 ) {
 
     fun start(scope: CoroutineScope): Job = scope.launch {
-        session.isAuthenticated.collect { signedIn ->
-            if (signedIn) devices.register(channels()) else devices.forget()
-            onSessionChange(signedIn)
+        var previous = session.account.value
+        session.account.collect { account ->
+            if (account == null || previous != null && previous != account) {
+                onSessionChange(false)
+                devices.forget()
+            }
+
+            previous = account
+
+            if (account != null) {
+                onSessionChange(true)
+                register()
+            }
         }
+    }
+
+    private suspend fun register(onlyIfChanged: Boolean = false) {
+        val account = session.account.value ?: return
+
+        prepare()
+
+        if (account == session.account.value) devices.register(channels(), onlyIfChanged)
     }
 
     /** Firebase gave this install a new token, which the server must know to reach it. */
     suspend fun onNewToken() {
-        if (session.isAuthenticated.value) devices.register(channels())
+        register()
     }
 
     /** Back in the app, perhaps from the settings of Android: the server learns of a channel the user turned off. */
     suspend fun onAppVisible() {
-        if (session.isAuthenticated.value) devices.register(channels(), onlyIfChanged = true)
+        register(onlyIfChanged = true)
     }
 }

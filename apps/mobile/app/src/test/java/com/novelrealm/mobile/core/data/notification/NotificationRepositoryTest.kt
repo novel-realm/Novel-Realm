@@ -6,9 +6,7 @@ import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.client.model.UnreadCountResponse
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
-import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -53,7 +51,7 @@ class NotificationRepositoryTest {
     }
 
     private fun clocked() = NotificationRepository(api,
-        InboxUnreadRepository(api, InboxUnreadStore(InMemorySharedPreferences()) { "reader" })) { clock }
+        InboxUnreadRepository(api)) { clock }
 
     @Test
     fun checksOfTheBellWithinFiveSecondsShareOneCount() = runTest {
@@ -204,19 +202,28 @@ class NotificationRepositoryTest {
     }
 
     @Test
-    fun theListAsksForTheFilterAndThePageGiven() = runTest {
-        val requests = mutableListOf<NotificationQuery>()
-        val notificationApi = FakeNotificationApi().apply {
-            onQuery = { query ->
-                requests += query
-                notificationPage(listOf(notification(id = 1)))
-            }
-        }
+    fun manualUnreadAllowsTheSameCommentToBeReadAgainAndRequestsOneReconciliation() = runTest {
+        val repository = clocked()
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
 
-        val result = notificationRepository(notificationApi).list(unreadOnly = true, page = 2)
+        val before = repository.localReads.value
 
-        assertEquals(listOf(NotificationQuery(unreadOnly = true, after = null, page = 2, size = 20)), requests)
-        assertEquals(ApiResult.Success(notificationPage(listOf(notification(id = 1)))), result)
+        repository.markUnread("bell-7")
+
+        assertEquals(before + 1, repository.localReads.value)
+
+        repository.markCommentRead(SourceKind.CHAPTER_COMMENT, 4)
+
+        assertEquals(2, commentReads)
+    }
+
+    @Test
+    fun directTargetReadsRefreshTheSharedInboxCount() = runTest {
+        val notifications = clocked()
+        notifications.readTarget("POST", 30)
+
+        assertEquals(1L, notifications.unread.value)
+        assertEquals(1L, notifications.localReads.value)
     }
 
     @Test
@@ -234,7 +241,7 @@ class NotificationRepositoryTest {
         val expected = NotificationQuery(unreadOnly = true, after = 12, page = 0, size = CATCH_UP_PAGE_SIZE)
 
         assertEquals(listOf(expected), queries)
-        assertEquals(ApiResult.Success(listOf(notification(id = 13))), result)
+        assertEquals(listOf("bell-13"), (result as ApiResult.Success).data.map { it.id })
     }
 
     @Test
@@ -244,7 +251,12 @@ class NotificationRepositoryTest {
 
         assertEquals(ApiResult.Success(0L), repository.latestSeq())
 
-        notificationApi.onQuery = { notificationPage(listOf(notification(id = 40).copy(seq = 41))) }
+        notificationApi.onInbox = { _, _, _ ->
+            val row = with(notificationApi) { notification(id = 40).copy(seq = 41).notice() }
+
+            com.novelrealm.client.model.SocialInboxResponse(listOf(row), null, 0)
+        }
+
         assertEquals(ApiResult.Success(41L), repository.latestSeq())
     }
 

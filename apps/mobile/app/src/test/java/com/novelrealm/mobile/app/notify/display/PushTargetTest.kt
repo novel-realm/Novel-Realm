@@ -1,59 +1,53 @@
 package com.novelrealm.mobile.app.notify.display
 
-import com.novelrealm.client.model.SourceKind
+import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
+import com.novelrealm.mobile.app.navigation.inbox.destinationOf
+import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
+import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-private val CHAPTER_COMMENT = PushPlace(novelId = 1, chapterId = 10, commentKind = SourceKind.CHAPTER_COMMENT, null)
-
 class PushTargetTest {
-
     @Test
-    fun aChapterCommentLeadsToTheDiscussionOfTheChapter() {
-        val target = targetOf(30, CHAPTER_COMMENT)
-
-        assertEquals(PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true), target)
+    fun aChapterCommentKeepsItsServerKeyUntilOpening() {
+        assertEquals("bell-30", pushMessageOf(inboxNotice("bell-30"), 7).target.noticeKey)
     }
 
     @Test
-    fun aPassageCommentLeadsToItsPassage() {
-        val place = CHAPTER_COMMENT.copy(commentKind = SourceKind.PASSAGE_COMMENT, blockIndex = 6)
+    fun aPassageIsResolvedOnlyOnTap() {
+        val row = inboxNotice("bell-30").copy(commentKind = "PASSAGE_COMMENT", blockIndex = 6)
 
-        val target = targetOf(30, place)
-
-        assertEquals(PushTarget(30, novelId = 1, chapterId = 10, block = 6), target)
+        assertEquals(noticeTarget(row.id, 7), pushMessageOf(row, 7).target)
     }
 
     @Test
-    fun aPlaceWithoutACommentLeadsToTheDiscussionOfTheChapterOrToItsNovel() {
-        val place = PushPlace(novelId = 1, chapterId = 10, commentKind = null, blockIndex = null)
-
-        assertEquals(PushTarget(30, novelId = 1, chapterId = 10, openComments = true), targetOf(30, place))
-        assertEquals(PushTarget(30, novelId = 1),
-            targetOf(30, place.copy(chapterId = null)))
+    fun socialIdsCannotCollideWithCommentIds() {
+        assertEquals(2, setOf(noticeTarget("bell-1", 7), noticeTarget("social-1", 7)).size)
     }
 
     @Test
-    fun anOldPayloadWithoutACommentKindCannotOpenTheOtherTablesMessage() {
-        val place = CHAPTER_COMMENT.copy(commentKind = null, commentId = 8)
+    fun feedAndMessageAlertsOpenTheirOwnRouteEvenWithOverlappingIds() {
+        val like = inboxNotice("social-30", "POST_LIKE").copy(postId = 9)
+        val dm = inboxNotice("social-31", "DM_REACTION").copy(conversationId = 9)
 
-        assertEquals(PushTarget(30, novelId = 1, chapterId = 10, openComments = true),
-            targetOf(30, place))
+        assertEquals(PostRoute(9), destinationOf(noticeTarget(like.id, 7).copy(notice = like)))
+        assertEquals(ConversationRoute(9), destinationOf(noticeTarget(dm.id, 7).copy(notice = dm)))
     }
 
     @Test
-    fun aNotificationWhoseNovelIsGoneLeadsOnlyIntoTheApp() {
-        val place = CHAPTER_COMMENT.copy(novelId = null)
-
-        assertEquals(PushTarget(30), targetOf(30, place))
+    fun theRecipientIsPartOfTheTarget() {
+        assertEquals(7L, noticeTarget("social-1", 7).recipientId)
     }
 
     @Test
-    fun aTargetKeepsTheLocatorsOfItsNovelAndOfItsChapter() {
-        val place = CHAPTER_COMMENT.copy(novelRef = "{novel}", chapterRef = "{chapter}")
+    fun theGroupKeepsEveryReceipt() {
+        val keys = setOf("social-1", "social-2")
 
-        assertEquals(PushTarget(30, novelId = 1, chapterId = 10, openComments = true, novelRef = "{novel}",
-            chapterRef = "{chapter}"), targetOf(30, place))
-        assertEquals(PushTarget(30, novelId = 1, novelRef = "{novel}"), targetOf(30, place.copy(chapterId = null)))
+        assertEquals(keys, noticeTarget("social-2", 7, keys).grouped)
+    }
+
+    @Test
+    fun localBookIdsCannotLeakIntoServerTargets() {
+        assertEquals(null, noticeTarget("bell-1", 7).novelId)
     }
 }

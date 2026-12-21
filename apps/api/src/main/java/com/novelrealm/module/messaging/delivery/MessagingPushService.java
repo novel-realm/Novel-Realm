@@ -46,7 +46,7 @@ public class MessagingPushService {
         var rows = jdbc.sql("""
                 SELECT r.conversation_id, sender.id AS sender_id, sender.pseudo, recent.id AS message_id,
                     (extract(epoch FROM recent.created_at) * 1000)::bigint AS sent_at,
-                    recent.kind, recent.body, coalesce(s.push_previews, true) AS previews
+                    recent.kind, recent.body, coalesce(s.push_previews, true) AS previews, r.state = 'REQUEST' AS request
                 FROM dm_member r
                 JOIN users recipient ON recipient.id = r.user_id AND recipient.deleted_at IS NULL
                 JOIN dm_conversation c ON c.id = r.conversation_id AND c.kind = 'DIRECT'
@@ -70,14 +70,14 @@ public class MessagingPushService {
     }
 
     private record AlertRow(long conversationId, long senderId, String pseudo, long messageId, long sentAt, MessageKind kind,
-            @Nullable String body, boolean previews) {
+            @Nullable String body, boolean previews, boolean request) {
 
         DirectAlertResponse alert(long recipient, List<AlertRow> group) {
             return new DirectAlertResponse(recipient, conversationId, senderId, pseudo, group.stream().map(AlertRow::describe).toList());
         }
 
         PreviewResponse describe() {
-            var row = new PushRow(senderId, kind, body, previews);
+            var row = new PushRow(senderId, kind, body, previews, request);
 
             return new PreviewResponse(messageId, row.previewKind(), row.preview(), sentAt);
         }
@@ -87,7 +87,7 @@ public class MessagingPushService {
     @Transactional(readOnly = true)
     public Optional<Map<String, String>> payload(DirectPushEvent event) {
         return jdbc.sql("""
-                SELECT m.sender_id, m.kind, m.body, coalesce(s.push_previews, true) AS previews
+                SELECT m.sender_id, m.kind, m.body, coalesce(s.push_previews, true) AS previews, r.state = 'REQUEST' AS request
                 FROM dm_message m JOIN dm_member r ON r.conversation_id = m.conversation_id AND r.user_id = :recipient
                 JOIN users sender ON sender.id = m.sender_id AND sender.deleted_at IS NULL
                 JOIN users recipient ON recipient.id = r.user_id AND recipient.deleted_at IS NULL
@@ -101,10 +101,18 @@ public class MessagingPushService {
                         "preview", row.preview(), "previewKind", row.previewKind(), "groupKey", "dm:" + event.conversationId()));
     }
 
-    record PushRow(long senderId, MessageKind kind, @Nullable String body, boolean previews) {
+    record PushRow(long senderId, MessageKind kind, @Nullable String body, boolean previews, boolean request) {
         private static final ResourceBundle LABELS = ResourceBundle.getBundle("i18n.messaging.push", Locale.ROOT);
 
+        PushRow(long senderId, MessageKind kind, @Nullable String body, boolean previews) {
+            this(senderId, kind, body, previews, false);
+        }
+
         String preview() {
+            if (request) {
+                return LABELS.getString("HIDDEN");
+            }
+
             if (!previews || kind != MessageKind.TEXT) {
                 return LABELS.getString(previews ? kind.name() : "HIDDEN");
             }
@@ -116,6 +124,10 @@ public class MessagingPushService {
         }
 
         String previewKind() {
+            if (request) {
+                return "REQUEST";
+            }
+
             if (!previews) {
                 return "HIDDEN";
             }

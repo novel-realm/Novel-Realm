@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.inbox.feed
+package com.novelrealm.mobile.core.data.inbox
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
@@ -30,7 +30,7 @@ private fun CommunityChapter.commentTarget(notice: SocialNoticeResponse): Commun
     val id = notice.commentId ?: return null
 
     return when (notice.commentKind) {
-        CHAPTER_COMMENT -> copy(commentId = id)
+        CHAPTER_COMMENT -> copy(commentId = id, openComments = true)
         PASSAGE_COMMENT -> notice.blockIndex?.let { copy(block = it, commentId = id) }
         else -> null
     }

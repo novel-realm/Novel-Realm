@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
-import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 
 /**
  * Builds the workers of the app with what they need, which WorkManager cannot pass through their constructor; any
@@ -13,7 +12,6 @@ import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 class PushWorkerFactory(
     private val catchUp: NotificationCatchUp,
     private val shade: NotificationShade,
-    private val openedPushRepository: OpenedPushRepository,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -22,7 +20,6 @@ class PushWorkerFactory(
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
         CatchUpWorker::class.java.name -> CatchUpWorker(appContext, workerParameters, catchUp, shade)
-        OpenedPushWorker::class.java.name -> OpenedPushWorker(appContext, workerParameters, openedPushRepository)
         else -> null
     }
 }

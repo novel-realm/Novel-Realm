@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.app.notify.catchup
 
 import com.novelrealm.client.model.NotificationResponse
+import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.PageResponseNotificationResponse
+import com.novelrealm.mobile.app.notify.delivery.PushHandler
 import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.core.data.notification.CATCH_UP_PAGE_SIZE
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
@@ -40,6 +42,11 @@ class NotificationCatchUpTest {
     fun setUp() {
         session.onAuthenticated(TOKEN, "Lectrice")
         api.onQuery = { query -> answer(query) }
+        api.onInbox = { _, _, _ ->
+            val rows = answer(NotificationQuery(false, 0, 0, 1)).content.map { with(api) { it.notice() } }
+
+            com.novelrealm.client.model.SocialInboxResponse(rows, null, 0)
+        }
     }
 
     @Test
@@ -50,6 +57,39 @@ class NotificationCatchUpTest {
 
         assertEquals(9L, store.highestSeq.value)
         assertEquals(emptyList<PushMessage>(), shown)
+    }
+
+    @Test
+    fun firstHintsInEitherOrderDeliverBothMentionsExactlyOnce() = runTest {
+        session.onAuthenticated(TOKEN, "Reader", userId = 7)
+        server = listOf(101L, 102L).map { notification(it).copy(type = NotificationType.MENTION) }
+
+        val handler = PushHandler(session, store, {}) {}
+
+        for (order in listOf(listOf(102, 101), listOf(101, 102))) {
+            store.clear()
+            shown.clear()
+
+            for (seq in order) {
+                handler.onMessage(mapOf("recipientId" to "7", "notificationId" to "$seq", "seq" to "$seq"))
+                catchUp.run()
+            }
+
+            assertEquals(listOf(101L, 102L), shown.map { it.seq })
+            assertEquals(102L, store.highestSeq.value)
+        }
+    }
+
+    @Test
+    fun aPreparedRegistrationLeavesEarlierHistoryInTheInbox() = runTest {
+        server = listOf(notification(id = 100))
+        catchUp.prepare()
+        server = server + listOf(notification(id = 101), notification(id = 102))
+
+        catchUp.prepare()
+        catchUp.run()
+
+        assertEquals(listOf(101L, 102L), shown.map { it.seq })
     }
 
     @Test
@@ -83,7 +123,7 @@ class NotificationCatchUpTest {
         val seed = NotificationQuery(unreadOnly = false, after = 0, page = 0, size = 1)
         val first = NotificationQuery(unreadOnly = true, after = 0, page = 0, size = CATCH_UP_PAGE_SIZE)
 
-        assertEquals(listOf(seed, first, first.copy(after = CATCH_UP_PAGE_SIZE.toLong())), asked)
+        assertEquals(listOf(seed, seed, first, first.copy(after = CATCH_UP_PAGE_SIZE.toLong()), seed), asked)
         assertEquals(server.map { it.seq }, shown.map { it.seq })
     }
 
@@ -98,15 +138,14 @@ class NotificationCatchUpTest {
         assertEquals(CATCH_UP_PAGE_SIZE.toLong(), store.highestSeq.value)
     }
 
-    // Pushes that came after Firebase dropped messages moved the kept seq: the catch-up reads from before them.
     @Test
-    fun aSeqGivenToTheRunWinsOverTheKeptOne() = runTest {
+    fun delayedHintsNeverReplayAnAlreadyDeliveredPage() = runTest {
         store.recordSeq(8)
         server = listOf(notification(id = 6), notification(id = 8))
 
         catchUp.run(after = 5)
 
-        assertEquals(listOf(6L, 8L), shown.map { it.seq })
+        assertTrue(shown.isEmpty())
     }
 
     @Test

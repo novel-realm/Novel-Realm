@@ -29,7 +29,7 @@ import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
-import com.novelrealm.module.notification.bell.NotificationService;
+import com.novelrealm.module.notification.social.SocialInboxService;
 import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
@@ -69,7 +69,7 @@ class NotificationStreamControllerTest {
     private UserDirectoryService userDirectory;
 
     @MockitoBean
-    private NotificationService notificationService;
+    private SocialInboxService notificationService;
 
     @MockitoBean
     private TokenService tokenService;
@@ -84,10 +84,10 @@ class NotificationStreamControllerTest {
     void signUp() {
         when(userDirectory.requireIdByEmail(ALICE)).thenReturn(ALICE_ID);
         when(userDirectory.requireIdByEmail(BOB)).thenReturn(BOB_ID);
-        when(notificationService.latestSeqOf(ALICE_ID)).thenReturn(41L);
-        when(notificationService.unreadCountOf(ALICE_ID)).thenReturn(3L);
-        when(notificationService.latestSeqOf(BOB_ID)).thenReturn(7L);
-        when(notificationService.unreadCountOf(BOB_ID)).thenReturn(0L);
+        when(notificationService.latest(ALICE_ID)).thenReturn(41L);
+        when(notificationService.unreadCount(ALICE_ID)).thenReturn(3L);
+        when(notificationService.latest(BOB_ID)).thenReturn(7L);
+        when(notificationService.unreadCount(BOB_ID)).thenReturn(0L);
     }
 
     @Test

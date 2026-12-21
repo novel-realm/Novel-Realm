@@ -102,6 +102,7 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public Optional<NotificationResponse> find(Long notificationId) {
         return notificationRepository.findById(notificationId)
+                .filter(row -> !notificationRepository.findUnreadIds(row.getUserId(), List.of(notificationId)).isEmpty())
                 .map(notification -> labelsOf(List.of(notification)).describe(notification));
     }
 

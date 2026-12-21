@@ -67,7 +67,7 @@ public class ConversationInboxService {
         return jdbc.sql("""
                 SELECT coalesce(sum(n), 0) AS unread_count,
                     coalesce(sum(n) FILTER (WHERE state = 'REQUEST'), 0) AS request_unread_count,
-                    count(*) FILTER (WHERE state = 'ACTIVE' AND NOT archived AND NOT muted AND n > 0) AS unread_conversation_count,
+                    count(*) FILTER (WHERE (state = 'REQUEST' OR NOT archived) AND NOT muted AND n > 0) AS unread_conversation_count,
                     count(*) FILTER (WHERE state = 'REQUEST' AND started) AS request_count,
                     count(*) FILTER (WHERE state = 'ACTIVE' AND archived AND shown) AS archived_count
                 """ + " FROM (SELECT m.state, m.archived, m.muted, c.first_sender IS NOT NULL AS started, EXISTS ("

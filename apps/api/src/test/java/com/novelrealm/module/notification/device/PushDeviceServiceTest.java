@@ -17,7 +17,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.notification.bell.NotificationType;
 
 @DataJpaTest
 @Import({PostgresContainerConfiguration.class, PushDeviceService.class})
@@ -54,8 +53,8 @@ class PushDeviceServiceTest {
     void aDeviceRegisteredRingsForItsUser() {
         devices.register(ALICE, request(TOKEN, true, true));
 
-        assertThat(devices.tokensShowing(alice, NotificationType.COMMENT_REPLY)).containsExactly(TOKEN);
-        assertThat(devices.tokensShowing(bob, NotificationType.COMMENT_REPLY)).isEmpty();
+        assertThat(devices.tokensShowing(alice, "COMMENT_REPLY")).containsExactly(TOKEN);
+        assertThat(devices.tokensShowing(bob, "COMMENT_REPLY")).isEmpty();
     }
 
     @Test
@@ -65,24 +64,40 @@ class PushDeviceServiceTest {
         devices.register(BOB, request(TOKEN, true, true));
 
         assertThat(deviceRepository.count()).isEqualTo(1);
-        assertThat(devices.tokensShowing(alice, NotificationType.MENTION)).isEmpty();
-        assertThat(devices.tokensShowing(bob, NotificationType.MENTION)).containsExactly(TOKEN);
+        assertThat(devices.tokensShowing(alice, "MENTION")).isEmpty();
+        assertThat(devices.tokensShowing(bob, "MENTION")).containsExactly(TOKEN);
     }
 
     @Test
     void aDeviceRingsOnlyForTheChannelsItShows() {
         devices.register(ALICE, request(TOKEN, true, false));
 
-        assertThat(devices.tokensShowing(alice, NotificationType.MENTION)).isEmpty();
-        assertThat(devices.tokensShowing(alice, NotificationType.REACTION)).containsExactly(TOKEN);
+        assertThat(devices.tokensShowing(alice, "MENTION")).isEmpty();
+        assertThat(devices.tokensShowing(alice, "REACTION")).containsExactly(TOKEN);
+    }
+
+    @Test
+    void independentChannelsCanBeRestoredOnOneDeviceWithoutChangingTheOther() {
+        devices.register(ALICE, request("tablet", true, true));
+        devices.register(ALICE, new PushDeviceRequest(TOKEN, true, false, false, "dev", null, false,
+                "DIRECT_MESSAGE,COMMENT_REPLY,REACTION,POST_LIKE"));
+
+        assertThat(devices.tokensShowing(alice, "DIRECT_MESSAGE")).containsExactly("tablet");
+        assertThat(devices.tokensShowing(alice, "POST_LIKE")).containsExactly("tablet");
+        assertThat(devices.tokensShowing(alice, "MENTION")).containsExactlyInAnyOrder(TOKEN, "tablet");
+        assertThat(devices.tokensShowing(alice, "DM_REQUEST")).containsExactlyInAnyOrder(TOKEN, "tablet");
+
+        devices.register(ALICE, new PushDeviceRequest(TOKEN, true, true, true, "dev", null, true, ""));
+
+        assertThat(devices.tokensShowing(alice, "DIRECT_MESSAGE")).containsExactlyInAnyOrder(TOKEN, "tablet");
     }
 
     @Test
     void theReactionsRingOnTheirOwnChannel() {
         devices.register(ALICE, new PushDeviceRequest(TOKEN, true, true, false, "1.5.0", null));
 
-        assertThat(devices.tokensShowing(alice, NotificationType.REACTION)).isEmpty();
-        assertThat(devices.tokensShowing(alice, NotificationType.COMMENT_REPLY)).containsExactly(TOKEN);
+        assertThat(devices.tokensShowing(alice, "REACTION")).isEmpty();
+        assertThat(devices.tokensShowing(alice, "COMMENT_REPLY")).containsExactly(TOKEN);
     }
 
     @Test
@@ -93,18 +108,18 @@ class PushDeviceServiceTest {
 
         devices.register(BOB, request("bob-phone", true, true));
 
-        assertThat(devices.tokensShowing(alice, NotificationType.MENTION))
+        assertThat(devices.tokensShowing(alice, "MENTION"))
                 .hasSize(PushDeviceService.MAX_DEVICES_PER_USER)
                 .doesNotContain("token-0")
                 .contains("token-1", "token-" + PushDeviceService.MAX_DEVICES_PER_USER);
-        assertThat(devices.tokensShowing(bob, NotificationType.MENTION)).containsExactly("bob-phone");
+        assertThat(devices.tokensShowing(bob, "MENTION")).containsExactly("bob-phone");
     }
 
     @Test
     void aDeviceWhoseNotificationsAreOffNeverRings() {
         devices.register(ALICE, request(TOKEN, false, true));
 
-        assertThat(devices.tokensShowing(alice, NotificationType.COMMENT_REPLY)).isEmpty();
+        assertThat(devices.tokensShowing(alice, "COMMENT_REPLY")).isEmpty();
     }
 
     @Test
@@ -127,7 +142,7 @@ class PushDeviceServiceTest {
         devices.onAccountDeleted(new AccountDeletedEvent(alice));
 
         assertThat(deviceRepository.findByUserId(alice)).isEmpty();
-        assertThat(devices.tokensShowing(bob, NotificationType.MENTION)).containsExactly("bob-phone");
+        assertThat(devices.tokensShowing(bob, "MENTION")).containsExactly("bob-phone");
     }
 
     @Test

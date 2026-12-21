@@ -75,7 +75,7 @@ public class ConversationInboxServiceIntegrationTest {
 
         var unread = api.get(alice, UNREAD);
 
-        assertThat(unread.get("unreadConversationCount").asLong()).isEqualTo(1);
+        assertThat(unread.get("unreadConversationCount").asLong()).isEqualTo(3);
         assertThat(unread.get("archivedCount").asLong()).isEqualTo(1);
         assertThat(unread.get("requestCount").asLong()).isEqualTo(2);
         assertThat(unread.get("requestUnreadCount").asLong()).isEqualTo(3);

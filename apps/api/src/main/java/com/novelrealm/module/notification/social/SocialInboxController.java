@@ -1,5 +1,9 @@
 package com.novelrealm.module.notification.social;
 
+import java.util.List;
+
+import jakarta.validation.constraints.Size;
+
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -27,10 +31,44 @@ class SocialInboxController {
         return inbox.list(auth.getName(), unreadOnly, cursor, limit);
     }
 
+    @GetMapping("/alerts")
+    List<SocialInboxResponse.SocialNoticeResponse> alerts(@RequestParam long after,
+            @RequestParam(defaultValue = "20") int limit, Authentication auth) {
+        return inbox.alerts(auth.getName(), after, limit);
+    }
+
+    @GetMapping("/active")
+    List<String> activeAlerts(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
+        return inbox.active(auth.getName(), keys);
+    }
+
+    @GetMapping("/{id}")
+    SocialInboxResponse.SocialNoticeResponse noticeTarget(@PathVariable String id, Authentication auth) {
+        return inbox.target(auth.getName(), id);
+    }
+
+    @PutMapping("/{id}/unread")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markUnread(@PathVariable String id, Authentication auth) {
+        inbox.read(auth.getName(), id, false);
+    }
+
+    @PutMapping("/targets/{kind}/{id}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void readTarget(@PathVariable String kind, @PathVariable long id, Authentication auth) {
+        inbox.readTarget(auth.getName(), kind, id);
+    }
+
+    @PutMapping("/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void readGroup(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
+        inbox.readGroup(auth.getName(), keys);
+    }
+
     @PutMapping("/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markRead(@PathVariable String id, Authentication auth) {
-        inbox.read(auth.getName(), id);
+        inbox.read(auth.getName(), id, true);
     }
 
     @PutMapping("/read-all")

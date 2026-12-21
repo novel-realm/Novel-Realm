@@ -26,8 +26,7 @@ import tools.jackson.databind.node.MissingNode;
 
 /**
  * Sends a message through the HTTP v1 API of FCM: one POST per device, with the OAuth token of the service account,
- * which the library renews before it expires. A message FCM refuses is not retried: the bell keeps the notification,
- * and the app catches up on it when it next opens.
+ * which the library renews before it expires. Transient failures are distinguished from invalid payloads for retry.
  */
 class FcmPushAdapter implements PushPort {
 
@@ -75,9 +74,9 @@ class FcmPushAdapter implements PushPort {
         } catch (RestClientResponseException ex) {
             return statusOfRefusal(ex.getStatusCode().value(), ex.getResponseBodyAsString());
         } catch (RestClientException | IOException ex) {
-            log.warn("FCM could not be reached: {}", ex.getMessage());
+            log.warn("FCM could not be reached: {}", ex.getClass().getSimpleName());
 
-            return PushStatus.FAILED;
+            return PushStatus.TRANSIENT;
         }
     }
 
@@ -107,6 +106,14 @@ class FcmPushAdapter implements PushPort {
      * so none is forgotten.
      */
     static PushStatus statusOfRefusal(int httpStatus, String body) {
+        if (httpStatus == 429) {
+            return PushStatus.THROTTLED;
+        }
+
+        if (httpStatus >= 500 || httpStatus == 408) {
+            return PushStatus.TRANSIENT;
+        }
+
         JsonNode error = errorOf(body);
         String message = error.path("message").asString("");
         List<String> codes = new ArrayList<>();

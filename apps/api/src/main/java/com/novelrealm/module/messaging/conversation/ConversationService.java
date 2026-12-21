@@ -3,6 +3,7 @@ package com.novelrealm.module.messaging.conversation;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,18 +15,22 @@ import com.novelrealm.module.messaging.settings.MessagingSettingsResponse.Effect
 import com.novelrealm.module.messaging.settings.MessagingSettingsService;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
+import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
 import com.novelrealm.platform.web.ApiException;
 
 @Service
 public class ConversationService {
 
     private static final int MAX_STRANGER_STARTS_PER_DAY = 10;
+    private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
     private final MessagingSettingsService settings;
     private final MessagingStreamService stream;
 
-    ConversationService(JdbcClient jdbc, MessagingAccessService access, MessagingSettingsService settings, MessagingStreamService stream) {
+    ConversationService(JdbcClient jdbc, MessagingAccessService access, MessagingSettingsService settings, MessagingStreamService stream,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.access = access;
         this.settings = settings;
@@ -167,6 +172,10 @@ public class ConversationService {
 
         jdbc.sql("UPDATE dm_member SET state = ? WHERE conversation_id = ? AND user_id = ?")
                 .params(accept ? "ACTIVE" : "DECLINED", conversation, viewer).update();
+        if (accept) {
+            events.publishEvent(new DirectActivityEvent(context.peer(), viewer, conversation, null));
+        }
+
         stream.changed(context, null, EventKind.CONVERSATION, accept);
         stream.refreshAlerts(viewer);
     }

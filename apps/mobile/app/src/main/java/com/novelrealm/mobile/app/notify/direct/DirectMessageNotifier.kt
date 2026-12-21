@@ -16,8 +16,11 @@ import com.novelrealm.client.model.DirectAlertResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.app.notify.display.PushChannel
+import com.novelrealm.mobile.app.notify.display.allows
+import com.novelrealm.mobile.app.notify.display.deviceChannels
 import com.novelrealm.mobile.app.notify.display.PushTarget
 import com.novelrealm.mobile.app.notify.display.writeTo
+import com.novelrealm.mobile.app.notify.display.publicVersion
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private const val MESSAGE_ID = "direct-message-id"
@@ -32,7 +35,6 @@ internal class DirectMessageNotifier(
     private val delivered: (DirectPush) -> Unit = {},
 ) {
     private val manager = NotificationManagerCompat.from(context)
-    private val channel = PushChannel.DIRECT.id
 
     private var visible: Long? = null
     @Volatile
@@ -83,6 +85,12 @@ internal class DirectMessageNotifier(
         val start = previous?.extras?.getLong(HISTORY_START) ?: last
 
         when {
+            !deviceChannels(context).allows(alert.channel()) -> {
+                if (previous != null) dismiss(id)
+
+                store.recordDirect(account, id, latest)
+            }
+
             latest <= start -> if (previous != null) dismiss(id)
             previous != null && previous.matches(alert, start) -> Unit
             latest > last || previous != null -> {
@@ -116,13 +124,13 @@ internal class DirectMessageNotifier(
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
 
         val last = alert.messages.last()
+        val channel = alert.channel().id
         val group = "dm:${alert.conversationId}"
         val generic = context.getString(R.string.notification_direct_generic_title)
         val preview = directPreview(last.previewKind, last.preview)
         val push = DirectPush(alert.conversationId, last.messageId, alert.recipientId, alert.senderId,
             alert.senderName, preview)
-        val safe = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name)).setContentText(generic).build()
+        val safe = alert.channel().publicVersion(context)
         val notification = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_notification)
             .setStyle(preview?.let { history(alert, start) }).setContentTitle(alert.senderName)
             .setContentText(preview?.resolve(context) ?: generic).setGroup(group)
@@ -171,3 +179,6 @@ internal class DirectMessageNotifier(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 }
+
+private fun DirectAlertResponse.channel() =
+    if (messages.last().previewKind == "REQUEST") PushChannel.DM_REQUEST else PushChannel.DIRECT

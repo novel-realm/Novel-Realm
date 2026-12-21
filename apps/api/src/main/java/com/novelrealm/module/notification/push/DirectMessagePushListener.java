@@ -1,7 +1,7 @@
 package com.novelrealm.module.notification.push;
 
 import java.time.Duration;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -12,7 +12,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
 import com.novelrealm.module.messaging.delivery.DirectPushEvent;
 import com.novelrealm.module.messaging.delivery.MessagingPushService;
-import com.novelrealm.module.notification.device.PushDeviceService;
 import com.novelrealm.module.social.follow.MemberBlockedEvent;
 
 @Component
@@ -23,27 +22,23 @@ class DirectMessagePushListener {
     private final Set<Long> pending = ConcurrentHashMap.newKeySet();
     private final TaskScheduler scheduler;
     private final MessagingPushService messages;
-    private final PushDeviceService devices;
     private final PushDispatchListener dispatcher;
 
-    DirectMessagePushListener(MessagingPushService messages, PushDeviceService devices, PushDispatchListener dispatcher,
+    DirectMessagePushListener(MessagingPushService messages, PushDispatchListener dispatcher,
             TaskScheduler scheduler) {
         this.scheduler = scheduler;
         this.messages = messages;
-        this.devices = devices;
         this.dispatcher = dispatcher;
     }
 
     @TransactionalEventListener
     void message(DirectPushEvent event) {
-        dispatcher.submit(event.recipientId(), () -> {
-            var tokens = devices.enabledTokens(event.recipientId());
+        dispatcher.submit(event.recipientId(), () -> messages.payload(event).ifPresent(data -> {
+            String kind = "REQUEST".equals(data.get("previewKind")) ? "DM_REQUEST" : "DIRECT_MESSAGE";
+            var content = new PushDispatchListener.Content(data, () -> messages.payload(event).filter(data::equals).isPresent());
 
-            if (!tokens.isEmpty()) {
-                messages.payload(event).ifPresent(data -> tokens.forEach(token -> dispatcher.send(
-                        new PushRequest(token, data, true, null))));
-            }
-        });
+            dispatcher.visible(event.recipientId(), kind, event.messageId(), () -> Optional.of(content));
+        }));
     }
 
     @TransactionalEventListener
@@ -72,9 +67,6 @@ class DirectMessagePushListener {
 
     private void dispatchRefresh(long recipient) {
         pending.remove(recipient);
-        dispatcher.submit(recipient, () -> {
-            var data = Map.of("recipientId", Long.toString(recipient), "sync", DIRECT);
-            devices.tokensOf(recipient).forEach(token -> dispatcher.send(new PushRequest(token, data, false, DIRECT)));
-        });
+        dispatcher.refresh(recipient, DIRECT);
     }
 }

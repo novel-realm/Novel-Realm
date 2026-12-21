@@ -94,6 +94,7 @@ fun AppRootScreen(
                     socialLink = socialLink.value,
                     consumeLink = { socialLink.value = null },
                     pendingTarget = uiState.pendingTarget,
+                    openNotice = { viewModel.onAction(AppRootAction.OpenNotification(it)) },
                     onOpenTarget = { target -> viewModel.onAction(AppRootAction.NotificationOpened(target)) },
                 ), this@NovelRealmTheme)
             }

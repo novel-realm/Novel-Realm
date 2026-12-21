@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.notification.bell.NotificationService;
+import com.novelrealm.module.notification.social.SocialInboxService;
 import com.novelrealm.platform.stream.EventStreamService;
 
 /**
@@ -21,12 +21,12 @@ class NotificationStreamService {
 
     private final EventStreamService streams;
     private final UserDirectoryService userDirectory;
-    private final NotificationService notificationService;
+    private final SocialInboxService notificationService;
 
     NotificationStreamService(
             EventStreamService streams,
             UserDirectoryService userDirectory,
-            NotificationService notificationService) {
+            SocialInboxService notificationService) {
         this.streams = streams;
         this.userDirectory = userDirectory;
         this.notificationService = notificationService;
@@ -39,7 +39,7 @@ class NotificationStreamService {
     /** Tells the open streams of the user where their bell stands, read on the threads of the streams. */
     void announce(Long userId) {
         streams.publish(topicOf(userId), EVENT, () -> new NotificationStreamResponse(
-                notificationService.latestSeqOf(userId), notificationService.unreadCountOf(userId)));
+                notificationService.latest(userId), notificationService.unreadCount(userId)));
     }
 
     void close(Long userId) {

@@ -11,13 +11,12 @@ class InboxRepository(private val unread: InboxUnreadRepository, private val not
 
     suspend fun page(unreadOnly: Boolean, cursor: String?) = safeApiCall { unread.page(unreadOnly, cursor) }
 
-    suspend fun acknowledge(id: String?): ApiResult<Unit> = if (id == null) notifications.markAllRead() else
-        safeApiCall { unread.acknowledge(id) }.also { notifications.refresh() }
+    suspend fun acknowledge(id: String?): ApiResult<Unit> = notifications.acknowledge(id?.let { listOf(it) })
 
-    suspend fun markUnread(id: String) = safeApiCall { unread.markUnread(id) }.also { notifications.refresh() }
+    suspend fun markUnread(id: String) = notifications.markUnread(id)
 
     /** Reloads the badge and, through [changes], every open list, after a notice changed on the server. */
-    suspend fun refresh() = notifications.refresh()
+    suspend fun refresh() = notifications.refresh(localRead = true)
 
     data class Range(val page: SocialInboxResponse, val depth: Int)
 

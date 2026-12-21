@@ -3,6 +3,7 @@ package com.novelrealm.module.messaging.interaction;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,18 +17,22 @@ import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
+import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
 import com.novelrealm.platform.web.ApiException;
 
 @Service
 @Transactional
 public class MessageInteractionService {
 
+    private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
     private final MessageWriterService writer;
     private final MessagingStreamService stream;
 
-    MessageInteractionService(JdbcClient jdbc, MessagingAccessService access, MessageWriterService writer, MessagingStreamService stream) {
+    MessageInteractionService(JdbcClient jdbc, MessagingAccessService access, MessageWriterService writer, MessagingStreamService stream,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.access = access;
         this.writer = writer;
@@ -109,14 +114,23 @@ public class MessageInteractionService {
         }
 
         if (emoji == null) {
-            jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ? AND user_id = ?").params(id, viewer).update();
+            int removed = jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ? AND user_id = ?").params(id, viewer).update();
+
+            if (removed > 0 && message.senderId() != viewer) {
+                events.publishEvent(new DirectActivityEvent.ReactionRemoved(context.peer(), id));
+            }
         } else {
             var single = EmojiValidator.sanitize(emoji)
                     .orElseThrow(() -> MessagingAccessService.invalid(MessagingErrorKind.MESSAGE_EMOJI_REQUIRED));
-            jdbc.sql("""
+            int changed = jdbc.sql("""
                     INSERT INTO dm_reaction(message_id, user_id, emoji) VALUES (?, ?, ?)
                     ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji
+                    WHERE dm_reaction.emoji <> excluded.emoji
                     """).params(id, viewer, single).update();
+
+            if (changed > 0 && message.senderId() != viewer) {
+                events.publishEvent(new DirectActivityEvent(context.peer(), viewer, conversation, id));
+            }
         }
 
         stream.changed(context, id, EventKind.UPDATED, true);

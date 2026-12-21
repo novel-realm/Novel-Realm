@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.inbox.alerts
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.notification.NoticeHeadline
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import org.junit.Assert.assertEquals

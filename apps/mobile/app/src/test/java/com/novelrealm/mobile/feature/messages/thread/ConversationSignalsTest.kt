@@ -18,7 +18,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 class ConversationSignalsTest {
     @Test
-    fun theSameVisibleMessageGetsItsFirstReceiptAfterAcceptingARequest() = runTest {
+    fun aVisibleRequestIsReadPrivatelyBeforeAcceptance() = runTest {
         val server = ServerStub("")
         val chat = DirectConversationResponse(false, 8, null,
             DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Peer"), false, false,
@@ -29,7 +29,7 @@ class ConversationSignalsTest {
 
         signals.resume()
         signals.read(37)
-        assertEquals("", server.body())
+        assertEquals("""{"messageId":37}""", server.body())
 
         state = state.copy(chat = chat.copy(status = ConversationStatus.ACTIVE))
         signals.read(37)

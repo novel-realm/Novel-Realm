@@ -1,64 +1,58 @@
 package com.novelrealm.mobile.app.notify.display
 
-import com.novelrealm.client.model.NotificationType
+import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-private val REPLY = PushMessage(
-    seq = 1,
-    type = NotificationType.COMMENT_REPLY,
-    actorPseudo = "Bob",
-    novelTitle = "Roman",
-    chapterNumber = 3,
-    eventCount = 1,
-    target = PushTarget(notificationId = 1),
-)
+private val REPLY = inboxNotice("bell-1").copy(novelTitle = "Roman", chapterNumber = 3)
+
+private fun text(row: com.novelrealm.client.model.SocialNoticeResponse) = pushTextOf(pushMessageOf(row, 7))
 
 class PushTextTest {
 
     @Test
     fun aReplySaysWhoAnsweredAndWhere() {
-        assertEquals(PushText(UiText.Resource(R.string.notification_reply_title, listOf(UiText.Raw("Bob"))),
+        assertEquals(PushText(UiText.Resource(R.string.inbox_notice_reply_headline, listOf(UiText.Raw("Bob"))),
             UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
                 UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw("3")))))),
-            pushTextOf(REPLY))
+            text(REPLY))
     }
 
     @Test
     fun aMentionWithoutActorNorPlaceStillReads() {
         val mention = REPLY.copy(
-            type = NotificationType.MENTION,
+            kind = "MENTION",
             actorPseudo = null,
             novelTitle = null,
             chapterNumber = null,
         )
 
-        assertEquals(PushText(UiText.Resource(R.string.notification_mention_title,
-            listOf(UiText.Resource(R.string.notification_someone_label))), null), pushTextOf(mention))
+        assertEquals(PushText(UiText.Resource(R.string.inbox_notice_mention_headline,
+            listOf(UiText.Resource(R.string.inbox_notice_someone_name))), null), text(mention))
     }
 
     @Test
     fun groupedReactionsNameTheLatestReactorAndCountTheOthers() {
-        val reaction = REPLY.copy(type = NotificationType.REACTION)
+        val reaction = REPLY.copy(kind = "REACTION")
 
-        assertEquals(UiText.Resource(R.string.notification_reaction_one_title, listOf(UiText.Raw("Bob"))),
-            pushTextOf(reaction).title)
-        assertEquals(UiText.Plural(R.plurals.notification_reaction_others_title, 1,
-            listOf(UiText.Raw("Bob"), 1)), pushTextOf(reaction.copy(eventCount = 2)).title)
-        assertEquals(UiText.Plural(R.plurals.notification_reaction_others_title, 4,
+        assertEquals(UiText.Resource(R.string.inbox_notice_reaction_one_headline, listOf(UiText.Raw("Bob"))),
+            text(reaction).title)
+        assertEquals(UiText.Plural(R.plurals.inbox_notice_reaction_many_headline, 1,
+            listOf(UiText.Raw("Bob"), 1)), text(reaction.copy(eventCount = 2)).title)
+        assertEquals(UiText.Plural(R.plurals.inbox_notice_reaction_many_headline, 4,
             listOf(UiText.Raw("Bob"), 4)),
-            pushTextOf(reaction.copy(eventCount = 5)).title)
+            text(reaction.copy(eventCount = 5)).title)
     }
 
     @Test
     fun aKindThisVersionDoesNotKnowGuessesNothing() {
-        val unknown = REPLY.copy(type = NotificationType.UNKNOWN_DEFAULT_OPEN_API)
+        val unknown = REPLY.copy(kind = "FUTURE")
 
-        assertEquals(PushText(UiText.Resource(R.string.notification_unknown_title),
+        assertEquals(PushText(UiText.Resource(R.string.inbox_notice_generic_headline),
             UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
                 UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw("3")))))),
-            pushTextOf(unknown))
+            text(unknown))
     }
 }
