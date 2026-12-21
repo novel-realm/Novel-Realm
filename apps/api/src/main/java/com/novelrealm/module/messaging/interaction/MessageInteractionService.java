@@ -77,7 +77,7 @@ public class MessageInteractionService {
 
         writer.replaceMentions(id, viewer, mentions);
         stream.changed(context, id, EventKind.UPDATED, true);
-        stream.refreshAlerts(context.peer());
+        stream.refreshPeerAlerts(context);
     }
 
     public void unsend(long viewer, long conversation, long id) {
@@ -92,6 +92,11 @@ public class MessageInteractionService {
             return;
         }
 
+        // The member who placed the block may still lift it to report this message.
+        if (context.blocked()) {
+            throw MessagingAccessService.conflict(MessagingErrorKind.RECIPIENT_REFUSES_MESSAGES);
+        }
+
         jdbc.sql("""
                 UPDATE dm_message SET removed_at = clock_timestamp(), edited_at = NULL, body = NULL, gif_url = NULL,
                     gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
@@ -102,7 +107,7 @@ public class MessageInteractionService {
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();
         jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ?").param(id).update();
         stream.changed(context, id, EventKind.UPDATED, true);
-        stream.refreshAlerts(context.peer());
+        stream.refreshPeerAlerts(context);
     }
 
     public void hide(long viewer, long conversation, long id) {
