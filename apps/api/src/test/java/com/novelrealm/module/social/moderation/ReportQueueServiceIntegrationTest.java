@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 
 @SpringBootTest
 @Import(PostgresContainerConfiguration.class)
@@ -18,6 +20,7 @@ class ReportQueueServiceIntegrationTest {
 
     @Autowired private JdbcClient jdbc;
     @Autowired private ReportQueueService queue;
+    @Autowired private CommunityReportService reports;
 
     @Test
     void onlyExpiredEvidenceIsRemovedAndTheCaseRemainsVisible() {
@@ -41,6 +44,54 @@ class ReportQueueServiceIntegrationTest {
         assertThat(jdbc.sql("SELECT source FROM report_image WHERE source IN ('shared','old')").query(String.class).list())
                 .containsExactly("shared");
         assertThat(queue.submissions(pending, null, 10).items().getFirst().expired()).isTrue();
+    }
+
+    @Test
+    void aReaderReportsAMemberAgainAfterTheReviewWithNewEvidence() {
+        long member = member("Reported");
+        long reader = member("Reader");
+        long first = submit(reader, member, "Before");
+        queue.review(first);
+
+        long second = submit(reader, member, "After");
+
+        assertThat(queue.submissions(first, null, 10).items()).singleElement().satisfies(submission -> {
+            assertThat(submission.reviewed()).isTrue();
+            assertThat(submission.snapshot()).contains("Before");
+        });
+        assertThat(queue.submissions(second, null, 10).items()).singleElement().satisfies(submission -> {
+            assertThat(submission.reviewed()).isFalse();
+            assertThat(submission.snapshot()).contains("After");
+        });
+
+        queue.review(second);
+        assertThat(queue.submissions(second, null, 10).items()).extracting(ReportQueueService.SubmissionResponse::id)
+                .containsExactly(second, first);
+    }
+
+    @Test
+    void anExpiredReportStaysInItsCaseWithoutBlockingANewOne() {
+        long member = member("Reported");
+        long reader = member("Reader");
+        long first = submit(reader, member, "Before");
+        jdbc.sql("UPDATE social_report SET created_at = now() - interval '181 days' WHERE id = ?").param(first).update();
+        queue.expire();
+
+        long second = submit(reader, member, "After");
+
+        var submissions = queue.submissions(second, null, 10).items();
+        assertThat(submissions).extracting(ReportQueueService.SubmissionResponse::id).containsExactly(second, first);
+        assertThat(submissions.getFirst().snapshot()).contains("After");
+        assertThat(submissions.getLast().expired()).isTrue();
+        assertThat(submissions.getLast().snapshot()).isNull();
+    }
+
+    /** The same reason and words each time: only the state of the previous report makes this one a new one. */
+    private long submit(long reader, long member, String bio) {
+        jdbc.sql("UPDATE users SET bio = ? WHERE id = ?").params(bio, member).update();
+        reports.submit(reader, member, Target.MEMBER, member, null, "HARASSMENT", "Insults");
+
+        return jdbc.sql("SELECT max(id) FROM social_report WHERE reporter_id = ?").param(reader).query(Long.class).single();
     }
 
     private long member(String name) {

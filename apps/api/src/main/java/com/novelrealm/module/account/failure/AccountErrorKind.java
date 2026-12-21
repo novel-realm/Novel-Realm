@@ -15,6 +15,7 @@ public enum AccountErrorKind implements ErrorKind {
     WRONG_CURRENT_PASSWORD(HttpStatus.FORBIDDEN), PASSWORD_MANAGED_BY_GOOGLE(HttpStatus.CONFLICT), USER_NOT_FOUND(HttpStatus.NOT_FOUND),
     ADMIN_ONLY(HttpStatus.FORBIDDEN), LANGUAGE_INVALID(HttpStatus.BAD_REQUEST),
     COMMUNITY_TERMS_REQUIRED(HttpStatus.FORBIDDEN),
+    ALREADY_REPORTED(HttpStatus.CONFLICT),
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS);
 
     private final HttpStatus status;

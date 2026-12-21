@@ -202,9 +202,38 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
         JsonNode conflict = call(viewer, "POST", reports, Map.of("reason", "Other evidence"), 409);
 
-        assertThat(conflict.get("code").asString()).isEqualTo("MEMBER_ALREADY_REPORTED");
+        assertThat(conflict.get("code").asString()).isEqualTo("ALREADY_REPORTED");
         call(viewer, "POST", reports, Map.of("reasonCode", "SPAM", "reason", "Unwanted contact"), 409);
         call(viewer, "POST", reports, reason, 204);
+    }
+
+    @Test
+    void theProfileOffersTheReportAgainOnceThePreviousOneIsReviewed() throws Exception {
+        var moderator = new Member(0, "safety@example.test", "Moderator");
+        String reports = "/api/members/" + author.id() + "/reports";
+        call(viewer, "POST", reports, Map.of("reasonCode", "SPAM"), 204);
+        assertThat(get(viewer, author.profile()).get("actions").toString()).doesNotContain("REPORT");
+
+        long first = get(moderator, "/api/admin/social/reports").at("/items/0/id").asLong();
+        call(moderator, "PUT", "/api/admin/social/reports/" + first + "/reviewed", null, 204);
+
+        JsonNode profile = get(viewer, author.profile());
+        assertThat(profile.get("reported").asBoolean()).isFalse();
+        assertThat(profile.get("actions").toString()).contains("REPORT");
+        call(viewer, "POST", reports, Map.of("reasonCode", "HARASSMENT"), 204);
+        assertThat(get(moderator, "/api/admin/social/reports").at("/items/0/reasonCode").asString()).isEqualTo("HARASSMENT");
+    }
+
+    @Test
+    void aBlockerCanStillReportTheMemberOnce() throws Exception {
+        call(viewer, "PUT", "/api/me/blocks/" + author.id(), null, 204);
+        assertThat(get(viewer, author.profile()).get("actions").toString()).isEqualTo("[\"REPORT\"]");
+
+        call(viewer, "POST", "/api/members/" + author.id() + "/reports", Map.of("reasonCode", "HARASSMENT"), 204);
+
+        JsonNode profile = get(viewer, author.profile());
+        assertThat(profile.get("reported").asBoolean()).isTrue();
+        assertThat(profile.get("actions").size()).isZero();
     }
 
     @Test
@@ -316,7 +345,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         assertThat(get(neighbor, "/api/me/blocks").get("items").size()).isZero();
         JsonNode profile = get(viewer, neighbor.profile());
         assertThat(profile.get("blocked").asBoolean()).isTrue();
-        assertThat(profile.get("actions").size()).isZero();
+        assertThat(profile.get("actions").toString()).isEqualTo("[\"REPORT\"]");
         assertThat(profile.at("/member/pseudo").asString()).isEqualTo(neighbor.pseudo());
         assertThat(profile.at("/member/bio").isNull()).isTrue();
         assertThat(profile.get("followerCount").isNull()).isTrue();

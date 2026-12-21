@@ -687,9 +687,8 @@ CREATE TABLE IF NOT EXISTS social_report (
         AND (kind = 'REPLY' OR reply_id IS NULL)),
     CONSTRAINT social_report_reason_check CHECK (reason_code IS NOT NULL OR reason IS NOT NULL)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS social_report_member ON social_report (reporter_id, member_id) WHERE kind = 'MEMBER';
-CREATE UNIQUE INDEX IF NOT EXISTS social_report_post ON social_report (reporter_id, post_id) WHERE kind = 'POST';
-CREATE UNIQUE INDEX IF NOT EXISTS social_report_reply ON social_report (reporter_id, reply_id) WHERE kind = 'REPLY';
+CREATE INDEX IF NOT EXISTS report_reader_post ON social_report (reporter_id, post_id) WHERE kind = 'POST';
+CREATE INDEX IF NOT EXISTS report_reader_reply ON social_report (reporter_id, reply_id) WHERE kind = 'REPLY';
 
 CREATE TABLE IF NOT EXISTS social_notice (
     id bigserial PRIMARY KEY,
@@ -1263,7 +1262,9 @@ BEGIN
 END $$;
 
 ALTER TABLE social_report ALTER COLUMN target_id SET NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS report_one_per_reader ON social_report (reporter_id, kind, target_id);
+-- One open report per reader and target. Detail: db/migrations/2026-12-21_35_repeat_reports.sql
+CREATE UNIQUE INDEX IF NOT EXISTS report_one_per_reader ON social_report (reporter_id, kind, target_id)
+    WHERE reviewed_at IS NULL AND expired_at IS NULL;
 CREATE INDEX IF NOT EXISTS report_case ON social_report(kind, target_id, id DESC);
 CREATE INDEX IF NOT EXISTS report_pending ON social_report(id DESC) WHERE reviewed_at IS NULL;
 CREATE INDEX IF NOT EXISTS report_retention ON social_report(coalesce(reviewed_at, created_at)) WHERE expired_at IS NULL;

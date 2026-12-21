@@ -61,7 +61,8 @@ class MemberProfileService {
                     coalesce(p.show_comments, false) AS show_comments, coalesce(p.show_stats, false) AS show_stats,
                     p.accent, p.pinned_post_id, u.created_at, rights.allowed,
                     social_muted(:viewer, u.id) AS muted,
-                    EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND member_id = u.id AND kind = 'MEMBER') AS reported,
+                    EXISTS (SELECT 1 FROM social_report WHERE reporter_id = :viewer AND kind = 'MEMBER' AND target_id = u.id
+                        AND reviewed_at IS NULL AND expired_at IS NULL) AS reported,
                     EXISTS (SELECT 1 FROM social_follow WHERE follower_id = u.id AND followed_id = :viewer
                         AND status = 'FOLLOWING') AS follows_you,
                     EXISTS (SELECT 1 FROM social_restriction WHERE owner_id = :viewer AND member_id = u.id
@@ -268,9 +269,10 @@ class MemberProfileService {
                 return List.of(MemberAction.EDIT, MemberAction.SHARE, MemberAction.SETTINGS);
             }
 
-            // The blocker sees the identity and « Débloquer », which the app draws from blocked, not from an action.
+            // The blocker sees the identity and « Débloquer », which the app draws from blocked, not from an action. They
+            // can still report: a member often blocks first.
             if (blocked) {
-                return List.of();
+                return reported ? List.of() : List.of(MemberAction.REPORT);
             }
 
             var actions = new ArrayList<MemberAction>();
