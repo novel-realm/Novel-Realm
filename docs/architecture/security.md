@@ -98,18 +98,37 @@ A mute filters a member out of both feeds and reader suggestions. It hides their
 
 The viewer can list [member restrictions](data.md#members-and-follows) with `GET /api/me/blocks` and `GET /api/me/mutes`. Appending `/{memberId}` to either path lets the viewer apply the restriction with `PUT` or remove it with `DELETE`.
 
-Direct messages follow settings of their own, in `dm_settings`. A member chooses who may write to them: everyone, the members they follow or nobody. Without a choice, everyone may write to a public profile, and only the followers to a private one. A first message from a member the recipient does not follow arrives as a request, which the recipient accepts or declines without the sender being told. A member opens at most 10 such requests in 24 hours, and the API answers `429` past them. A member can also turn off read receipts, which then show for neither side, and the preview of the text in the pushes of their messages. A blocked pair sees no conversation, and `MessagingAccessService` checks the pair on every request.
+Direct messages follow settings of their own, in `dm_settings`. A member chooses who may write to them: everyone, the members they follow or nobody. Without a choice, everyone may write to a public profile, and only the followers to a private one. A first message from a member the recipient does not follow arrives as a request, which the recipient accepts or declines without the sender being told. The first message consumes a request slot under the [community limits](#community-contributions). A member can also turn off read receipts, which then show for neither side, and the preview of the text in the pushes of their messages. A blocked pair sees no conversation, and `MessagingAccessService` checks the pair on every request.
 
 What members write about a chapter follows the spoiler gate, the function `spoiler_open`, which [The spoiler gate](../features/reading.md#the-spoiler-gate) explains. The pushes of the bell carry the pseudo of the actor and the title of the novel, never the text of a message, which stays on the server.
 
+## Community contributions
+
+The first public bio, profile picture, post, share, comment, reply, review or direct message requires acceptance. Reading, downloading, following, voting, reacting, blocking and reporting remain available. Android keeps the pending action while one sheet asks for approval. The API records the version and date through `PUT /api/me/community-terms`. A successful answer resumes the refused action once. Signing out or declining cancels that retry. Increase `app.community.terms-version` only when the rules change substantially. Pre-existing acceptances count as version 1.
+
+`CommunityPolicyService` reserves a slot in `community_usage` in the transaction of the write. A rolling deployment must use the same policy settings on each instance. PostgreSQL serializes reservations by member and action. The window begins with the first counted action. Failed transactions roll back the count. Requests over the limit receive HTTP 429 with `Retry-After` in seconds. The API logs aggregate rejection counts by action each minute.
+
+| Window | Default limits per account under `app.community.limits` |
+|---|---|
+| 60 seconds | `post` 60, `comment` 120 across threads and replies, `review` 60, `profile` 60, `message` 300, `reaction` 600, `follow` 240, `report` 120 |
+| 24 hours | `image` 500 feed uploads, `request` 100 new message requests |
+
 ## Reports and moderation
 
-A member reports another member, a post or a reply once per target, choosing `SPOILER`, `HARASSMENT`, `INAPPROPRIATE`, `SPAM` or `OTHER`, or giving a reason in their own words. Reporting a member sends the report to moderation and leaves the relationship unchanged. This also applies to existing member reports. An identical retry succeeds. If the member has already been reported with a different reason, the API returns HTTP 409 and preserves the original report. Reporting a post or reply hides that item from the reporter. A direct message report covers a conversation or one of its messages and includes a written reason. The reports wait in `social_report` and `dm_report` until an administrator marks them reviewed.
+One sheet offers harassment, inappropriate content, spam and other. It adds spoilers for posts, replies, chapter and passage comments and reviews, and impersonation for profiles. The Android app sends stable codes. Older clients may still send text. A shared quote is reported through its post or message. Private annotations stay private. A post or reply report hides the item for that reader. A member report leaves the relationship unchanged. Blocking is optional. No number of reports triggers a sanction.
+
+The API groups `social_report` by target type and id. Each submission keeps its own reason, reporter, author and snapshot. A message supplies only its own contents. A conversation supplies its id and no messages. Local images are held separately from public uploads. The snapshot lists the available attachment URLs in the order of the private image endpoint, so a missing file cannot shift the captions. External media such as GIFs retain only their references. The stored evidence survives account closure. Every ten minutes the cleanup removes up to 500 expired snapshots, free-text reasons and attachment links, then unreferenced images. Evidence expires 90 days after review or after 180 days without review. The case, identifiers, reason codes and expiry marker remain. Earlier submissions have no historical snapshot.
+
+Apply `db/migrations/2026-12-21_34_community.sql` with the previous API stopped and a verified backup. The migration copies the old messaging queue and checks the row count before dropping its table. Keep the compatibility routes for installed clients. The old social route maps impersonation to other. The unified queue preserves the specific reason.
 
 The following table lists the endpoints of moderation, all checked by `AdminAccessService`:
 
 | Request | What it does |
 |---|---|
+| `GET /api/admin/reports` | Lists cases filtered by `kind`, `reason` and `reviewed`. The latest submission id identifies a case at that point in time. |
+| `GET /api/admin/reports/{id}/submissions` | Pages through submissions with snapshots, image counts and expiry markers. |
+| `GET /api/admin/reports/submissions/{id}/images/{position}` | Reads an attached image by submission and zero-based position without caching. |
+| `PUT /api/admin/reports/{id}/reviewed` | Reviews submissions through that id. Newer reports stay pending. |
 | `GET /api/admin/social/reports` | Lists the reports of members, posts and replies not yet reviewed, the latest first. |
 | `PUT /api/admin/social/reports/{id}/reviewed` | Marks a report of the feed reviewed. |
 | `PUT /api/admin/social/posts/{id}/hidden` | Takes a post down, so that only its author still reads it, and marks its reports reviewed; `DELETE` puts it back. |
@@ -125,12 +144,14 @@ The images members upload go through `FileStorageService` of `platform.storage`.
 
 | Image | Endpoint module | Limit | Folder of the uploads | Stored as |
 |---|---|---|---|---|
-| Avatar | `account.profile` | 2 MB | `avatars` | The uploaded file |
-| Banner of a profile | `account.profile` | 4 MB | `banners` | The uploaded file |
+| Avatar | `account.profile` | 2 MB | `avatars` | A fresh JPEG up to 400 pixels on the long edge |
+| Banner of a profile | `account.profile` | 4 MB | `banners` | A fresh JPEG up to 1500 pixels on the long edge |
 | Image of a post | `social.media` | 8 MB | `posts` | A JPEG re-encoded at 2048 pixels on its long edge at most |
 | Photo of a quote card | `passage.quotecard` | 8 MB | `quote-cards` | A JPEG re-encoded at 2048 pixels on its long edge at most |
 
-The format of a file is read from its first bytes, never from its name or the type the client announces, and only JPEG, PNG and WebP pass. A re-encoded image leaves every metadata behind, its location included, and an image of more than 50 million pixels is refused before its pixels are allocated. A file is named `u<owner>-<UUID>.<extension>`, so it can be neither guessed nor changed under its name: the API serves `/uploads/**` publicly, with a cache of one year marked immutable.
+The API checks the signature and requires a working image decoder. The default Java runtime reads JPEG and PNG. WebP requires an ImageIO reader and fails safely when none is available. A re-encoded image leaves every metadata behind, its location included, and an image of more than 50 million pixels is refused before its pixels are allocated. A file is named `u<owner>-<UUID>.<extension>`, so it can be neither guessed nor changed under its name: the API serves `/uploads/**` publicly, with a cache of one year marked immutable.
+
+After backing up the uploads and database, run one instance with `APP_IMAGES_MIGRATE=true` to convert existing local profile pictures. It scans batches of 50 members, checks each replacement, commits one image at a time and retires the old file after commit. Review the failure count and rerun after fixing unreadable files. Completed images are skipped. Unset the option for normal starts. Previously cached public copies can outlive the original file.
 
 A file follows the transaction of its row. The server deletes a new file if the write rolls back and schedules removal of a replaced file after commit. After account closure it cleans up avatars, banners, personal covers, unpublished card photos and abandoned uploads. Images attached to retained posts and photos used by their quote cards stay available, including those on private posts and posts a moderator may restore. The [scheduled purge](api.md#scheduled-work) also removes unattached post images a day after upload. `FileStorageServiceTest`, `UploadsConfigTest` and `MediaFilesGateTest` cover file handling.
 
