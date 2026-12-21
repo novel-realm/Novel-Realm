@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
+import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.socialfeed.timeline.feedMessage
 import kotlinx.coroutines.Job
@@ -35,7 +36,8 @@ import kotlinx.coroutines.launch
  */
 class PostViewModel(private val posts: SocialPublicationRepository,
     private val relationships: RelationshipRepository, private val users: UserRepository? = null,
-    private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    private val notifications: NotificationRepository? = null) : ViewModel() {
     private val state = MutableStateFlow(PostUiState())
     val uiState: StateFlow<PostUiState> = state.asStateFlow()
     private val removals by lazy {
@@ -115,6 +117,10 @@ class PostViewModel(private val posts: SocialPublicationRepository,
                 action.applyResult(posts.socialPost(action.id, action.reveal)) { post ->
                     copy(post = excludingPendingReplies(post), revealed = action.reveal,
                         revealedContent = post.content.takeIf { action.reveal }).afterBlock(blockedDuringRead)
+                }
+
+                if (state.value.post?.id == action.id) viewModelScope.launch {
+                    notifications?.readTarget("POST", action.id)
                 }
 
                 viewModelScope.launch { loadMe() }
@@ -237,7 +243,8 @@ class PostViewModel(private val posts: SocialPublicationRepository,
             initializer {
                 val graph = appContainer()
                 PostViewModel(graph.socialPublicationRepository, graph.relationshipRepository,
-                    graph.userRepository, createSavedStateHandle())
+                    graph.userRepository, createSavedStateHandle(),
+                    graph.notificationRepository)
             }
         }
     }

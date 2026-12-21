@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
+import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -33,6 +34,7 @@ class ProfileViewModel(
     private val relationships: RelationshipRepository,
     private val users: UserRepository,
     private val directory: MessageDirectoryRepository? = null,
+    private val notifications: NotificationRepository? = null,
 ) : ViewModel() {
     private val requestedId = handle.get<Long>("userId")
     private val preview = handle.get<Boolean>("preview") == true
@@ -94,6 +96,10 @@ class ProfileViewModel(
                 ?.let { id -> directory?.let { async { it.candidate(id) } } }
             val result = requestedId?.let { members.profile(it, preview) } ?: ownProfile()
             finishRead(result)
+
+            if (result is ApiResult.Success && requestedId != null && !preview) {
+                viewModelScope.launch { notifications?.readTarget("MEMBER", requestedId) }
+            }
 
             if (state.value.unavailable && requestedId != null && !preview) {
                 candidate?.cancel()
@@ -174,7 +180,8 @@ class ProfileViewModel(
             initializer {
                 val container = appContainer()
                 ProfileViewModel(createSavedStateHandle(), container.memberRepository, container.relationshipRepository,
-                    container.userRepository, container.messageDirectoryRepository)
+                    container.userRepository, container.messageDirectoryRepository,
+                    container.notificationRepository)
             }
         }
     }

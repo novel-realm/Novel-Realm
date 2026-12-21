@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -22,7 +24,7 @@ import com.novelrealm.mobile.app.navigation.book.BookTap
 import com.novelrealm.mobile.app.navigation.book.rememberBookTap
 import com.novelrealm.mobile.app.navigation.composer.composerDestinations
 import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
-import com.novelrealm.mobile.app.navigation.inbox.routeOf
+import com.novelrealm.mobile.app.navigation.inbox.destinationOf
 import com.novelrealm.mobile.app.navigation.library.libraryDestinations
 import com.novelrealm.mobile.app.navigation.member.memberDestinations
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
@@ -108,9 +110,19 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val tap = rememberBookTap()
     val books: (CommunityBook) -> Unit = remember(tap) { { tap.value = BookTap(it) } }
 
+    val missing = stringResource(R.string.inbox_overview_content_unavailable_message)
+    val offline = stringResource(R.string.error_network_unreachable_message)
+
     SideEffect(pendingTarget) {
         if (pendingTarget != null) {
-            openTarget(stack, pendingTarget, books)
+            val route = destinationOf(pendingTarget)
+
+            when {
+                pendingTarget.offline -> notice.value = offline
+                route == null -> notice.value = missing
+                else -> openTarget(stack, route, books)
+            }
+
             currentOnOpenTarget(pendingTarget)
         }
     }
@@ -118,7 +130,7 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val sending = rememberSending()
     val send: (SendItem) -> Unit = { sending.value = it }
     val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
-    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books)
+    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books, navigation.openNotice)
 
     Box(modifier.fillMaxSize()) {
         AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
@@ -129,16 +141,7 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     }
 }
 
-/**
- * Where a tapped push leads, over the inbox when it is one of its rows: a book of the community is resolved by
- * [books] before it opens, any other target opens at once.
- */
-private fun openTarget(stack: RouteStack, target: PushTarget, books: (CommunityBook) -> Unit) {
-    val route = routeOf(target)
-    val fromInbox = target.conversationId == null && !target.local
-
-    if (fromInbox && route != InboxRoute && stack.top is ShellRoute) stack.push(InboxRoute)
-
+private fun openTarget(stack: RouteStack, route: Any, books: (CommunityBook) -> Unit) {
     when (route) {
         is CommunityBook -> books(route)
         InboxRoute -> stack.pushSingleTop(InboxRoute)
@@ -151,7 +154,8 @@ private fun openTarget(stack: RouteStack, target: PushTarget, books: (CommunityB
  * the community.
  */
 private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
-    val sendTo: (MessageShareResponse) -> Unit, val books: (CommunityBook) -> Unit)
+    val sendTo: (MessageShareResponse) -> Unit, val books: (CommunityBook) -> Unit,
+    val openNotice: (PushTarget) -> Unit)
 
 /** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
 @Composable
@@ -247,7 +251,7 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
             }, sendTo))
     }
 
-    inboxDestinations(stack) { inputs.value.books(it) }
+    inboxDestinations(stack) { inputs.value.openNotice(it) }
 }
 
 /**
@@ -267,4 +271,5 @@ private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack) {
 }
 
 internal data class RootNavigation(val onLogout: () -> Unit, val pendingTarget: PushTarget?,
-    val onOpenTarget: (PushTarget) -> Unit, val socialLink: String? = null, val consumeLink: () -> Unit = {})
+    val openNotice: (PushTarget) -> Unit = {}, val onOpenTarget: (PushTarget) -> Unit,
+    val socialLink: String? = null, val consumeLink: () -> Unit = {})

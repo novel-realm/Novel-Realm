@@ -39,7 +39,6 @@ class AppRootViewModelTest {
     private val authApi = FakeAuthApi().apply { onLogout = { logoutFailure?.let { throw it } } }
     private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val markedRead = mutableListOf<Long>()
-    private val retries = mutableListOf<Pair<Long, Long?>>()
     private val notificationApi = FakeNotificationApi().apply { onMarkRead = { markedRead += it } }
 
     @Test
@@ -89,14 +88,17 @@ class AppRootViewModelTest {
         val viewModel = newViewModel(newPreferences())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
-        val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true)
+        val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10)
 
         viewModel.onAction(AppRootAction.OpenNotification(target))
-        assertEquals(target, viewModel.uiState.value.pendingTarget)
+        assertNull(viewModel.uiState.value.pendingTarget)
         assertEquals(emptyList<Long>(), markedRead)
 
         session.onAuthenticated(TOKEN, PSEUDO)
-        viewModel.onAction(AppRootAction.NotificationOpened(target))
+
+        val resolved = requireNotNull(viewModel.uiState.value.pendingTarget)
+        assertEquals("bell-30", resolved.notice?.id)
+        viewModel.onAction(AppRootAction.NotificationOpened(resolved))
 
         assertNull(viewModel.uiState.value.pendingTarget)
         assertEquals(listOf(30L), markedRead)
@@ -113,33 +115,33 @@ class AppRootViewModelTest {
         viewModel.onAction(AppRootAction.NotificationOpened(target))
 
         assertTrue(markedRead.isEmpty())
-        assertTrue(retries.isEmpty())
     }
 
     @Test
-    fun anOfflineTapSchedulesAnotherReadForTheSameAccount() = runTest {
+    fun anOfflineLookupLeavesTheNoticeUnread() = runTest {
         session.onAuthenticated(TOKEN, PSEUDO, userId = 7L)
-        notificationApi.onMarkRead = { throw IOException("offline") }
+        notificationApi.onTarget = { throw IOException("offline") }
 
         val viewModel = newViewModel(newPreferences())
-        val target = PushTarget(notificationId = 30, novelId = 1, chapterId = 10, openComments = true)
-        viewModel.onAction(AppRootAction.NotificationOpened(target))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.onAction(AppRootAction.OpenNotification(PushTarget(notificationId = 30)))
 
-        assertEquals(listOf(30L to 7L), retries)
+        assertTrue(viewModel.uiState.value.pendingTarget?.offline == true)
+        assertTrue(markedRead.isEmpty())
     }
 
     @Test
-    fun anOfflineTapIsDiscardedWhenAnotherAccountSignsIn() = runTest {
+    fun aTapIsDiscardedWhenAnotherAccountSignsIn() = runTest {
         session.onAuthenticated(TOKEN, PSEUDO, userId = 8L)
 
-        assertTrue(openedPushRepository().acknowledge(30, account = 7))
+        val viewModel = newViewModel(newPreferences())
+        viewModel.onAction(AppRootAction.OpenNotification(PushTarget(30, recipientId = 7)))
+
         assertTrue(markedRead.isEmpty())
     }
 
     private fun openedPushRepository() =
-        OpenedPushRepository(notificationRepository(notificationApi), session) { id, account ->
-            retries += id to account
-        }
+        OpenedPushRepository(notificationRepository(notificationApi), session) { error("Unexpected chat") }
 
     private fun newViewModel(preferences: UiPreferences) = AppRootViewModel(
         authRepository = AuthRepository(authApi, session),

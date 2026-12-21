@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import com.novelrealm.mobile.core.network.ApiResult
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -53,6 +55,7 @@ class AppRootViewModel(
 
     // The push components build about ten services: the first frame does not wait for them.
     private val openedPush by lazy(openedPushRepository)
+    private val arrival = MutableStateFlow<PushTarget?>(null)
     private val pendingTarget = MutableStateFlow<PushTarget?>(null)
     private val banner = ownBannerStore?.banner ?: MutableStateFlow(OwnBanner())
 
@@ -68,6 +71,13 @@ class AppRootViewModel(
 
     init {
         viewModelScope.launch {
+            combine(arrival, sessionStore.isAuthenticated) { tap, signedIn -> tap to signedIn }
+                .collectLatest { (tap, signedIn) ->
+                    pendingTarget.value = if (signedIn && tap != null) resolve(tap) else null
+                }
+        }
+
+        viewModelScope.launch {
             sessionStore.isAuthenticated.collect { signedIn ->
                 val account = users ?: return@collect
 
@@ -79,23 +89,39 @@ class AppRootViewModel(
     fun onAction(action: AppRootAction) {
         when (action) {
             AppRootAction.SignOut -> viewModelScope.launch { authRepository.logout() }
-            is AppRootAction.OpenNotification -> pendingTarget.value = action.target
+            is AppRootAction.OpenNotification -> arrival.value = action.target
             is AppRootAction.NotificationOpened -> opened(action.target)
             is AppRootAction.BannerSampled -> ownBannerStore?.sampled(action.url, action.seed)
         }
     }
 
+    private suspend fun resolve(tap: PushTarget): PushTarget {
+        val viewer = sessionStore.userId()
+        val account = tap.recipientId ?: viewer
+        val chat = tap.conversationId
+        val key = tap.noticeKey ?: "bell-${tap.notificationId}"
+
+        if (tap.notificationId == LOCAL_NOTIFICATION_ID || tap.local) return tap
+
+        return if (chat != null) {
+            when (val result = openedPush.chat(chat, tap.recipientId)) {
+                is ApiResult.Error -> tap.copy(offline = true)
+                is ApiResult.Success -> tap.copy(conversationId = chat.takeIf { result.data })
+            }
+        } else when (val result = openedPush.open(key, tap.grouped, account)) {
+            is ApiResult.Error -> tap.copy(offline = true)
+            is ApiResult.Success -> tap.copy(notice = result.data, recipientId = viewer)
+        }
+    }
+
     private fun opened(target: PushTarget) {
         pendingTarget.update { pending -> pending.takeUnless { it == target } }
-
-        val known = target.conversationId == null && target.notificationId != LOCAL_NOTIFICATION_ID
-
-        if (known) viewModelScope.launch { openedPush.open(target.notificationId) }
+        arrival.value = null
     }
 
     private fun retainArrival(handle: SavedStateHandle) {
-        handle.remove<Bundle>(PENDING_TARGET)?.let { pendingTarget.value = pushTargetOf(Intent().putExtras(it)) }
-        handle.setSavedStateProvider(PENDING_TARGET) { pendingTarget.value?.writeTo(Intent())?.extras ?: Bundle() }
+        handle.remove<Bundle>(PENDING_TARGET)?.let { arrival.value = pushTargetOf(Intent().putExtras(it)) }
+        handle.setSavedStateProvider(PENDING_TARGET) { arrival.value?.writeTo(Intent())?.extras ?: Bundle() }
     }
 
     companion object {
