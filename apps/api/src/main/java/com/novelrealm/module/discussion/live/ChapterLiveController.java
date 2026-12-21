@@ -53,8 +53,8 @@ class ChapterLiveController {
                     mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
                     schema = @Schema(implementation = ChapterLiveResponse.class)))
     @ApiResponse(responseCode = "404", description = "The chapter does not exist", content = @Content)
-    ResponseEntity<SseEmitter> live(@PathVariable Long chapterId) {
-        return liveService.open(chapterId)
+    ResponseEntity<SseEmitter> live(@PathVariable Long chapterId, Authentication authentication) {
+        return liveService.open(authentication.getName(), chapterId)
                 .map(EventStreamService::response)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

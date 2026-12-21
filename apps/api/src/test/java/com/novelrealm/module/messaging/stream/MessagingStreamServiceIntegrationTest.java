@@ -85,7 +85,7 @@ class MessagingStreamServiceIntegrationTest {
         long chat = api.open(alice, bob);
         BufferedReader tablet = stream(bob, "tablet");
 
-        for (int reconnection = 0; reconnection <= MessagingStreamService.DEVICES_PER_USER; reconnection++) {
+        for (int reconnection = 0; reconnection <= 10; reconnection++) {
             stream(bob, "phone");
         }
 

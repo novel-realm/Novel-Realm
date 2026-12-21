@@ -133,7 +133,7 @@ class ChapterLiveControllerTest {
 
     @Test
     void aDeviceFollowsAChapterWithItsOpenStreamOnly() throws Exception {
-        streams.open("messaging:" + USER_ID, EventStreamService.deviceOf(USER_ID, "phone"), 1);
+        streams.openMember(USER_ID, "phone", "messaging:" + USER_ID);
 
         assertThat(follow("PUT", CHAPTER_ID, "tablet").getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
         assertThat(follow("PUT", CHAPTER_ID, "phone").getStatus()).isEqualTo(HttpStatus.NO_CONTENT.value());

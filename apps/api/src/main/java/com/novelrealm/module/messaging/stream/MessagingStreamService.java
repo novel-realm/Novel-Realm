@@ -18,9 +18,6 @@ import com.novelrealm.platform.stream.EventStreamService;
 @Service
 public class MessagingStreamService {
 
-    /** A bound against a client that names a new device on every stream; a reader has far fewer devices. */
-    static final int DEVICES_PER_USER = 10;
-
     private final EventStreamService streams;
     private final ApplicationEventPublisher events;
 
@@ -38,7 +35,7 @@ public class MessagingStreamService {
      * stream of a device also carries the discussion of the chapters it follows (module discussion, live).
      */
     public SseEmitter open(long user, @Nullable String device) {
-        return streams.open("messaging:" + user, EventStreamService.deviceOf(user, device), DEVICES_PER_USER);
+        return streams.openMember(user, device, "messaging:" + user, EventStreamService.bell(user));
     }
 
     public void changed(ConversationAccessProjection context, @Nullable Long message, EventKind kind, boolean peer) {
@@ -71,6 +68,6 @@ public class MessagingStreamService {
 
     @TransactionalEventListener
     void deleted(AccountDeletedEvent event) {
-        streams.close("messaging:" + event.userId());
+        streams.closeMember(event.userId());
     }
 }

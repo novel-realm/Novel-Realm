@@ -25,7 +25,6 @@ class ChapterLiveService {
     static final int CHAPTERS_PER_DEVICE = 4;
 
     private static final String TOPIC_PREFIX = "chapter:";
-    private static final int ANY_NUMBER = Integer.MAX_VALUE;
 
     private final EventStreamService streams;
     private final ChapterLookupService chapterCatalog;
@@ -42,12 +41,12 @@ class ChapterLiveService {
      * Empty when the chapter does not exist, rather than an exception: an error body could not be written as an event
      * stream, the only type the client of a stream accepts.
      */
-    Optional<SseEmitter> open(Long chapterId) {
+    Optional<SseEmitter> open(String email, Long chapterId) {
         if (!chapterCatalog.exists(chapterId)) {
             return Optional.empty();
         }
 
-        return Optional.of(streams.open(topicOf(chapterId), ANY_NUMBER));
+        return Optional.of(streams.openMember(userDirectory.requireIdByEmail(email), null, topicOf(chapterId)));
     }
 
     /**
