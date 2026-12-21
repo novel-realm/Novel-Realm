@@ -11,6 +11,8 @@ import java.io.UncheckedIOException;
 import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -42,10 +44,13 @@ class FileStorageServiceTest {
         return bytes.toByteArray();
     }
 
-    private static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
+    /** A red image of 2 by 3 pixels. */
+    private static final byte[] WEBP = Base64.getDecoder()
+            .decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAYAAAAdQlCIXpf+BiOh/AAA=");
     private static final String AVATARS = "avatars";
     private static final String BANNERS = "banners";
     private static final String POSTS = "posts";
+    private static final int COVER_MEGABYTES = 2;
     private static final int AVATAR_MEGABYTES = 2;
     private static final int BANNER_MEGABYTES = 4;
     private static final int AVATAR_LIMIT = AVATAR_MEGABYTES * 1024 * 1024;
@@ -112,6 +117,24 @@ class FileStorageServiceTest {
     void anImageWithASignatureButNoPixelsHasItsOwnError() {
         assertThatThrownBy(() -> storage.readEncodedImage(file(BROKEN), AVATAR_MEGABYTES))
                 .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.IMAGE_UNREADABLE));
+    }
+
+    @Test
+    void aCoverKeepsItsBytesWhetherItIsAJpegAPngOrAWebp() {
+        assertThat(stored(storage.storeCover(file(JPEG), 7L, COVER_MEGABYTES))).hasExtension("jpg").hasBinaryContent(JPEG);
+        assertThat(stored(storage.storeCover(file(PNG), 7L, COVER_MEGABYTES))).hasExtension("png").hasBinaryContent(PNG);
+        assertThat(stored(storage.storeCover(file(WEBP), 7L, COVER_MEGABYTES))).hasExtension("webp").hasBinaryContent(WEBP);
+    }
+
+    @Test
+    void aCoverThatIsNoImageOrWhoseJpegStopsInItsHeaderIsRefused() {
+        byte[] gif = {'G', 'I', 'F', '8'};
+        assertThatThrownBy(() -> storage.storeCover(file(gif), 7L, COVER_MEGABYTES))
+                .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.UPLOAD_UNSUPPORTED_FORMAT));
+        byte[] truncated = Arrays.copyOf(JPEG, 200);
+        assertThatThrownBy(() -> storage.storeCover(file(truncated), 7L, COVER_MEGABYTES))
+                .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.IMAGE_UNREADABLE));
+        assertThat(uploads).doesNotExist();
     }
 
     @Test

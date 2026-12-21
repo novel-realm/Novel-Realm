@@ -48,12 +48,13 @@ public class FileStorageService {
 
     private static final String FILE_NAME = "u%d-%s.%s";
     private static final long BYTES_PER_MEGABYTE = 1024L * 1024;
+    private static final String WEBP = "webp";
 
     /** The first bytes of each format, in hexadecimal: 0x89 then "PNG" for PNG, "RIFF" then "WEBP" at 8 for WebP. */
     private static final List<ImageFormat> FORMATS = List.of(
             new ImageFormat("jpg", List.of(new Signature(0, "FFD8FF"))),
             new ImageFormat("png", List.of(new Signature(0, "89504E470D0A1A0A"))),
-            new ImageFormat("webp", List.of(new Signature(0, "52494646"), new Signature(8, "57454250"))));
+            new ImageFormat(WEBP, List.of(new Signature(0, "52494646"), new Signature(8, "57454250"))));
 
     private final Path root;
 
@@ -71,12 +72,21 @@ public class FileStorageService {
         return storeProfile(readImage(file, maximumMegabytes), ownerId, directory);
     }
 
-    /** A private sync cover must round-trip byte for byte under its original content hash. */
+    /**
+     * A private sync cover must round-trip byte for byte under its original content hash. A JPEG or a PNG must decode;
+     * a WebP is taken on its signature, since the Java runtime has no reader for it.
+     *
+     * @throws ApiException for a missing, oversized or unsupported image, and for an unreadable JPEG or PNG
+     */
     public String storeCover(MultipartFile file, long owner, int maximumMegabytes) {
         byte[] bytes = readImage(file, maximumMegabytes);
-        ImageUploadValidator.decode(bytes);
+        String extension = detectExtension(bytes).orElseThrow();
 
-        return storeBytes(bytes, owner, "sync-covers", detectExtension(bytes).orElseThrow());
+        if (!extension.equals(WEBP)) {
+            ImageUploadValidator.decode(bytes);
+        }
+
+        return storeBytes(bytes, owner, "sync-covers", extension);
     }
 
     private String storeProfile(byte[] upload, long owner, String directory) {
