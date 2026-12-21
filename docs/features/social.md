@@ -42,7 +42,7 @@ Following a public profile creates a `FOLLOWING` row in `social_follow`. A priva
 
 **Masquer ses contenus** (mute) filters a member out of both feeds and suggestions. They remain searchable and appear with `muted` set in member lists. Their follow requests still count and the recipient can accept or decline them without receiving a notice. A reader can visit a muted profile within its normal audience and restore its content there or under **Sécurité et confidentialité** (security and privacy), **Membres en sourdine** (muted members).
 
-Reporting a member sends the report to moderation. The confirmation screen offers separate choices to mute the member, block them or finish. A block also prevents [direct messages](messaging.md#settings-and-reports).
+Reporting a member sends the report to moderation. The action returns to the profile once [the report is settled](../architecture/security.md#reports-and-moderation), and it stays available after a block. The confirmation screen offers separate choices to mute the member, block them or finish. A block also prevents [direct messages](messaging.md#settings-and-reports).
 
 Member lists, mentions and direct message recipient search share the same case and accent folding in PostgreSQL. The query `theo` finds `Théo`, while `%` and `_` match those characters literally. Member search (`GET /api/members/search`) ranks the exact pseudos first, then the prefixes, then the members the viewer follows, then those who follow the viewer. In the app, the search icon of the Fil's bar opens it, with a follow button on each result; Explorer searches novels only. A profile also lists its followers, the members it follows and the followers the viewer knows.
 
