@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -66,6 +67,13 @@ class MemberSafetyController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unmute(@PathVariable long memberId, Authentication auth) {
         safety.restrict(auth.getName(), memberId, MemberSafetyService.RestrictionKind.MUTE, false);
+    }
+
+    @PostMapping("/community/{kind}/{id}/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reportContribution(@PathVariable Target kind, @PathVariable long id, @Valid @RequestBody SocialReportRequest request,
+            Authentication auth) {
+        safety.reportContribution(auth.getName(), kind, id, request);
     }
 
     @PostMapping("/members/{id}/reports")

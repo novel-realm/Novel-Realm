@@ -9,6 +9,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
@@ -20,11 +22,15 @@ class MessageReportService {
     private static final RowMapper<DirectReportResponse> REPORTS =
             new SimplePropertyRowMapper<>(DirectReportResponse.class);
 
+    private final CommunityReportService reports;
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
     private final MessageWriterService messages;
 
-    MessageReportService(JdbcClient jdbc, MessagingAccessService access, MessageWriterService messages) {
+    MessageReportService(
+            CommunityReportService reports,
+            JdbcClient jdbc, MessagingAccessService access, MessageWriterService messages) {
+        this.reports = reports;
         this.jdbc = jdbc;
         this.access = access;
         this.messages = messages;
@@ -38,23 +44,31 @@ class MessageReportService {
             throw MessagingAccessService.invalid(MessagingErrorKind.REPORT_TARGET_REQUIRED);
         }
 
-        jdbc.sql("""
-                INSERT INTO dm_report(reporter_id, conversation_id, message_id, reason) VALUES (:viewer, :conversation, :message, :reason)
-                ON CONFLICT DO NOTHING
-                """).param("viewer", viewer).param("conversation", conversation).param("message", message).param("reason", reason.strip()).update();
+        String category = switch (reason.strip()) {
+            case "HARASSMENT", "INAPPROPRIATE", "SPAM", "OTHER" -> reason.strip();
+            default -> "OTHER";
+        };
+
+        if (message == null) {
+            reports.submit(viewer, context.peer(), Target.CONVERSATION, conversation, null, category, reason.strip());
+        } else {
+            reports.submit(viewer, context.peer(), Target.MESSAGE, message, conversation, category, reason.strip());
+        }
     }
 
     CursorPageResponse<DirectReportResponse> unresolved(@Nullable String cursor, int limit) {
         var rows = jdbc.sql("""
-                SELECT id, reporter_id, conversation_id, message_id, reason, created_at FROM dm_report
-                WHERE reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
+                SELECT coalesce(legacy_dm_id, id) AS id, reporter_id, conversation_id,
+                    CASE WHEN kind = 'MESSAGE' THEN target_id END AS message_id, reason, created_at FROM social_report
+                WHERE conversation_id IS NOT NULL AND reviewed_at IS NULL AND coalesce(legacy_dm_id, id) < ?
+                ORDER BY coalesce(legacy_dm_id, id) DESC LIMIT ?
                 """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
 
         return CursorPageResponse.from(rows, limit, row -> row, row -> Long.toString(row.id()));
     }
 
     void review(long report) {
-        if (jdbc.sql("UPDATE dm_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE id = ?").param(report).update() == 0) {
+        if (jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE conversation_id IS NOT NULL AND coalesce(legacy_dm_id, id) = ?").param(report).update() == 0) {
             throw MessagingAccessService.unavailable();
         }
     }

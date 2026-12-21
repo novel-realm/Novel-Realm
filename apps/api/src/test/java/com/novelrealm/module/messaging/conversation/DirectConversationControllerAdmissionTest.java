@@ -47,6 +47,7 @@ class DirectConversationControllerAdmissionTest {
         members = new SocialMembers(jdbc, mvc);
         alice = members.member("Alice");
         bob = members.member("Bob");
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(alice.id()).update();
     }
 
     @AfterEach

@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.follow.MemberBlockedEvent;
@@ -26,12 +28,16 @@ class MemberSafetyService {
     private static final RowMapper<SocialReportResponse> REPORTS =
             new SimplePropertyRowMapper<>(SocialReportResponse.class);
 
+    private final CommunityReportService reports;
     private final JdbcClient jdbc;
     private final SocialAccessService access;
 
     private final ApplicationEventPublisher events;
 
-    MemberSafetyService(JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+    MemberSafetyService(
+            CommunityReportService reports,
+            JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+        this.reports = reports;
         this.events = events;
         this.jdbc = jdbc;
         this.access = access;
@@ -63,13 +69,10 @@ class MemberSafetyService {
         access.lockOther(viewer, member);
         String reason = describe(request);
         String category = code(request);
-        int inserted = jdbc.sql("""
-                INSERT INTO social_report(reporter_id, member_id, kind, reason_code, reason) VALUES (?, ?, 'MEMBER', ?, ?)
-                ON CONFLICT DO NOTHING
-                """).param(viewer).param(member).param(category).param(reason).update();
+        boolean inserted = reports.submit(viewer, member, Target.MEMBER, member, null, category, reason);
 
         // A retry after a lost response may confirm the original report, but never a different reason.
-        if (inserted == 0 && !jdbc.sql("""
+        if (!inserted && !jdbc.sql("""
                 SELECT EXISTS(SELECT 1 FROM social_report WHERE reporter_id = ? AND member_id = ? AND kind = 'MEMBER'
                     AND reason_code IS NOT DISTINCT FROM ? AND reason IS NOT DISTINCT FROM ?)
                 """).param(viewer).param(member).param(category).param(reason).query(Boolean.class).single()) {
@@ -79,21 +82,19 @@ class MemberSafetyService {
 
     void reportPost(String email, long post, SocialReportRequest request) {
         long viewer = access.viewer(email);
+        String detail = describe(request);
         long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post)
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
         lockReportedAuthor(viewer, author);
         access.requireReadable(viewer, author);
-        boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? AND deleted_at IS NULL FOR KEY SHARE").param(post)
+        boolean postExists = jdbc.sql("SELECT id FROM social_post WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL FOR SHARE").param(post)
                 .query(Long.class).optional().isPresent();
 
         if (!postExists) {
             throw SocialAccessService.unavailable();
         }
 
-        jdbc.sql("""
-                INSERT INTO social_report(reporter_id, member_id, post_id, kind, reason_code, reason)
-                SELECT ?, author_id, id, 'POST', ?, ? FROM social_post WHERE id = ? ON CONFLICT DO NOTHING
-                """).param(viewer).param(code(request)).param(describe(request)).param(post).update();
+        reports.submit(viewer, author, Target.POST, post, null, code(request), detail);
     }
 
     /**
@@ -120,10 +121,33 @@ class MemberSafetyService {
             throw SocialAccessService.unavailable();
         }
 
-        jdbc.sql("""
-                INSERT INTO social_report(reporter_id, member_id, post_id, reply_id, kind, reason_code, reason)
-                SELECT ?, author_id, post_id, id, 'REPLY', ?, ? FROM social_reply WHERE id = ? ON CONFLICT DO NOTHING
-                """).param(viewer).param(code(request)).param(describe(request)).param(reply).update();
+        reports.submit(viewer, authors.replyAuthor(), Target.REPLY, reply, post, code(request), describe(request));
+    }
+
+    /** Assign submission ids in commit order for this target, including concurrent reports by different readers. */
+    void reportContribution(String email, Target kind, long target, SocialReportRequest request) {
+        long viewer = access.viewer(email);
+        String query = switch (kind) {
+            case REVIEW -> "SELECT user_id FROM review WHERE id = :id AND NOT social_hidden(:viewer, user_id) FOR UPDATE";
+            case CHAPTER_COMMENT -> commentAuthor("chapter_comment", "");
+            case PASSAGE_COMMENT -> commentAuthor("passage_annotation", "AND c.kind = 'COMMENT' AND NOT c.is_private");
+            default -> throw SocialAccessService.unavailable();
+        };
+
+        long author = jdbc.sql(query).param("id", target).param("viewer", viewer)
+                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+
+        if (viewer == author) throw SocialAccessService.invalid(SocialErrorKind.SELF_TARGET);
+
+        reports.submit(viewer, author, kind, target, null, code(request), describe(request));
+    }
+
+    private static String commentAuthor(String table, String condition) {
+        return """
+                SELECT c.user_id FROM %s c LEFT JOIN %s p ON p.id = c.parent_id
+                WHERE c.id = :id AND c.deleted_at IS NULL AND NOT social_hidden(:viewer, c.user_id)
+                AND (p.id IS NULL OR NOT social_hidden(:viewer, p.user_id)) %s FOR UPDATE OF c
+                """.formatted(table, table, condition);
     }
 
     private void lockReportedAuthor(long viewer, long author) {
@@ -160,8 +184,10 @@ class MemberSafetyService {
     @Transactional(readOnly = true)
     CursorPageResponse<SocialReportResponse> unresolved(@Nullable String cursor, int limit) {
         var rows = jdbc.sql("""
-                SELECT id, reporter_id, member_id, kind, post_id, reply_id, reason_code, reason, created_at FROM social_report
-                WHERE reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
+                SELECT id, reporter_id, member_id, kind, post_id, reply_id,
+                    CASE WHEN reason_code = 'IMPERSONATION' THEN 'OTHER' ELSE reason_code END AS reason_code,
+                    reason, created_at FROM social_report
+                WHERE kind IN ('MEMBER','POST','REPLY') AND reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
                 """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
 
         return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
@@ -181,7 +207,7 @@ class MemberSafetyService {
     }
 
     void review(long report) {
-        int changed = jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE id = ?").param(report).update();
+        int changed = jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE kind IN ('MEMBER','POST','REPLY') AND id = ?").param(report).update();
 
         if (changed == 0) {
             throw SocialAccessService.unavailable();

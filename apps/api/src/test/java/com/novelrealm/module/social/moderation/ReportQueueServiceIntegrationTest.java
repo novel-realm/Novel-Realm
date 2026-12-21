@@ -1,0 +1,58 @@
+package com.novelrealm.module.social.moderation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.novelrealm.PostgresContainerConfiguration;
+
+@SpringBootTest
+@Import(PostgresContainerConfiguration.class)
+@Transactional
+class ReportQueueServiceIntegrationTest {
+
+    @Autowired private JdbcClient jdbc;
+    @Autowired private ReportQueueService queue;
+
+    @Test
+    void onlyExpiredEvidenceIsRemovedAndTheCaseRemainsVisible() {
+        long member = member("Reported");
+        long pending = report(member, "First", 181, null);
+        long resolved = report(member, "Second", 200, 91);
+        long overdue = report(member, "Late", 182, 1);
+        long recent = report(member, "Third", 179, null);
+        long closed = report(member, "Fourth", 202, 89);
+        jdbc.sql("INSERT INTO report_image VALUES ('old', 'bytes'), ('shared', 'bytes')").update();
+        jdbc.sql("INSERT INTO report_attachment VALUES (?, 'old', 0), (?, 'shared', 0), (?, 'shared', 0)")
+                .params(pending, resolved, recent).update();
+
+        queue.expire();
+        queue.expire();
+
+        assertThat(jdbc.sql("SELECT id FROM social_report WHERE member_id = ? AND expired_at IS NOT NULL AND evidence IS NULL AND reason IS NULL")
+                .param(member).query(Long.class).list()).containsExactlyInAnyOrder(pending, resolved, overdue);
+        assertThat(jdbc.sql("SELECT id FROM social_report WHERE member_id = ? AND evidence IS NOT NULL")
+                .param(member).query(Long.class).list()).containsExactlyInAnyOrder(recent, closed);
+        assertThat(jdbc.sql("SELECT source FROM report_image WHERE source IN ('shared','old')").query(String.class).list())
+                .containsExactly("shared");
+        assertThat(queue.submissions(pending, null, 10).items().getFirst().expired()).isTrue();
+    }
+
+    private long member(String name) {
+        return jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
+                .params(name, name + "@example.test").query(Long.class).single();
+    }
+
+    private long report(long member, String reporter, int age, @org.jspecify.annotations.Nullable Integer reviewed) {
+        return jdbc.sql("""
+                INSERT INTO social_report(reporter_id, member_id, target_id, kind, reason, evidence, created_at, reviewed_at)
+                VALUES (?, ?, ?, 'MEMBER', 'private', '{}', now() - make_interval(days => ?),
+                    now() - make_interval(days => ?)) RETURNING id
+                """).param(member(reporter)).param(member).param(member).param(age).param(reviewed).query(Long.class).single();
+    }
+}

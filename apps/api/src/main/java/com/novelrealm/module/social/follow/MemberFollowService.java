@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
 import com.novelrealm.module.social.member.ProfileOpenedEvent;
@@ -18,11 +19,15 @@ import com.novelrealm.module.social.member.MemberSummaryResponse.MemberRelationS
 @Transactional
 class MemberFollowService {
 
+    private final CommunityPolicyService policy;
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final ApplicationEventPublisher events;
 
-    MemberFollowService(JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+    MemberFollowService(
+            CommunityPolicyService policy,
+            JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+        this.policy = policy;
         this.jdbc = jdbc;
         this.access = access;
         this.events = events;
@@ -45,6 +50,7 @@ class MemberFollowService {
         Follow follow = added.orElseGet(() -> find(viewer, member).orElseThrow());
 
         if (added.isPresent()) {
+            policy.record(viewer, CommunityPolicyService.Action.FOLLOW);
             var kind = follow.status() == MemberRelationStatus.REQUESTED ? FollowNoticeKind.FOLLOW_REQUEST : FollowNoticeKind.NEW_FOLLOWER;
             events.publishEvent(new MemberFollowEvent(follow.id(), member, viewer, kind));
         }
@@ -55,8 +61,10 @@ class MemberFollowService {
     void remove(String email, long member, boolean incoming) {
         long viewer = access.viewer(email);
         access.lockOther(viewer, member);
-        jdbc.sql("DELETE FROM social_follow WHERE follower_id = ? AND followed_id = ?")
+        int changed = jdbc.sql("DELETE FROM social_follow WHERE follower_id = ? AND followed_id = ?")
                 .params(incoming ? member : viewer, incoming ? viewer : member).update();
+
+        if (changed > 0) policy.record(viewer, CommunityPolicyService.Action.FOLLOW);
     }
 
     void decide(String email, long requester, boolean accept) {

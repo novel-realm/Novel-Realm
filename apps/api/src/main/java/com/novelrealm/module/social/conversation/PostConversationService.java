@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
 import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
@@ -38,15 +39,19 @@ class PostConversationService {
     /** The signed-in member, and whether the allow-list of the administrators names them. */
     record Reader(String email, boolean admin) {}
 
+    private final CommunityPolicyService policy;
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final SocialFeedService feed;
     private final CreationReceiptService receipts;
 
-    PostConversationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
+    PostConversationService(
+            CommunityPolicyService policy,
+            JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
+        this.policy = policy;
         this.events = events;
         this.jdbc = jdbc;
         this.access = access;
@@ -81,6 +86,7 @@ class PostConversationService {
     }
 
     private SocialReplyResponse publish(Reader reader, long viewer, long post, long author, SocialReplyRequest request) {
+        policy.record(viewer, CommunityPolicyService.Action.COMMENT);
         long reply = jdbc.sql("""
                 INSERT INTO social_reply(post_id, author_id, body, legacy_private) VALUES (?, ?, ?, false) RETURNING id
                 """).params(post, viewer, request.body().strip()).query(Long.class).single();
@@ -140,6 +146,7 @@ class PostConversationService {
                     .params(post, viewer).update();
 
             if (added > 0) {
+                policy.record(viewer, CommunityPolicyService.Action.REACTION);
                 events.publishEvent(new PostActivityEvent(author, viewer, post, null));
             }
         } else {

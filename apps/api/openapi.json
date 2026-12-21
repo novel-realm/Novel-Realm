@@ -348,6 +348,36 @@
         ],
         "type": "string"
       },
+      "CaseResponse": {
+        "properties": {
+          "counts": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "targetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "id",
+          "kind",
+          "targetId",
+          "total"
+        ],
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "currentPassword": {
@@ -998,6 +1028,25 @@
         },
         "type": "object"
       },
+      "CursorPageResponseCaseResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseResponse"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "CursorPageResponseDirectAlertResponse": {
         "properties": {
           "items": {
@@ -1193,6 +1242,25 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/SocialReportResponse"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "CursorPageResponseSubmissionResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubmissionResponse"
             },
             "type": "array"
           },
@@ -6486,7 +6554,8 @@
           "HARASSMENT",
           "INAPPROPRIATE",
           "SPAM",
-          "OTHER"
+          "OTHER",
+          "IMPERSONATION"
         ],
         "type": "string"
       },
@@ -7549,6 +7618,61 @@
           "ALL"
         ],
         "type": "string"
+      },
+      "SubmissionResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "images": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reasonCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reporterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "snapshot": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "expired",
+          "id",
+          "images",
+          "memberId",
+          "reason",
+          "reasonCode",
+          "reporterId",
+          "reviewed",
+          "snapshot"
+        ],
+        "type": "object"
       },
       "SuggestedChapter": {
         "properties": {
@@ -8741,6 +8865,19 @@
           "kept"
         ],
         "type": "object"
+      },
+      "Target": {
+        "enum": [
+          "MEMBER",
+          "POST",
+          "REPLY",
+          "CHAPTER_COMMENT",
+          "PASSAGE_COMMENT",
+          "REVIEW",
+          "MESSAGE",
+          "CONVERSATION"
+        ],
+        "type": "string"
       },
       "TypingRequest": {
         "properties": {
@@ -10055,6 +10192,237 @@
   },
   "openapi": "3.0.1",
   "paths": {
+    "/api/admin/reports": {
+      "get": {
+        "operationId": "ReportQueue_cases",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageResponseCaseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ReportQueue"
+        ]
+      }
+    },
+    "/api/admin/reports/submissions/{id}/images/{position}": {
+      "get": {
+        "operationId": "ReportQueue_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ReportQueue"
+        ]
+      }
+    },
+    "/api/admin/reports/{id}/reviewed": {
+      "put": {
+        "operationId": "ReportQueue_reviewCase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ReportQueue"
+        ]
+      }
+    },
+    "/api/admin/reports/{id}/submissions": {
+      "get": {
+        "operationId": "ReportQueue_submissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageResponseSubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ReportQueue"
+        ]
+      }
+    },
     "/api/admin/social/posts/{id}/chapter": {
       "put": {
         "operationId": "PostModeration_anchor",
@@ -11550,6 +11918,71 @@
         },
         "tags": [
           "ChapterCommentFeedback"
+        ]
+      }
+    },
+    "/api/community/{kind}/{id}/reports": {
+      "post": {
+        "operationId": "MemberSafety_reportContribution",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Target"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberSafety"
         ]
       }
     },

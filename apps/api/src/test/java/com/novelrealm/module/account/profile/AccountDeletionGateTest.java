@@ -104,7 +104,7 @@ class AccountDeletionGateTest {
                 "social_retained_reader.author_id", "social_retained_reader.viewer_id", "dm_settings.user_id",
                 "dm_conversation.direct_low", "dm_conversation.direct_high", "dm_conversation.first_sender",
                 "dm_member.user_id", "dm_hidden.user_id", "dm_reaction.user_id", "dm_mention.user_id",
-                "dm_report.reporter_id", "member_sync_state.user_id", "sync_batch.user_id", "sync_device.user_id",
+                "community_usage.user_id", "member_sync_state.user_id", "sync_batch.user_id", "sync_device.user_id",
                 "member_novel.user_id", "member_category.user_id", "member_history_clear.user_id",
                 "member_preference.user_id", "member_cover.user_id");
     }
