@@ -24,6 +24,7 @@ internal data class DirectPush(val conversationId: Long, val messageId: Long, va
 }
 
 internal fun directPreview(kind: String?, text: String?): UiText? = when (kind) {
+    "REQUEST" -> UiText.Resource(R.string.notification_dm_request_title)
     "TEXT" -> text?.takeIf(String::isNotBlank)?.let(UiText::Raw)
     "GIF" -> UiText.Resource(R.string.notification_direct_gif)
     "NOVEL" -> UiText.Resource(R.string.notification_direct_novel)

@@ -21,6 +21,8 @@ data class DeviceChannels(
     val notificationsEnabled: Boolean,
     val social: Boolean,
     val reactions: Boolean,
+    val direct: Boolean = true,
+    val disabledKinds: Set<String> = emptySet(),
 )
 
 /** This phone as the server knows it, to send it the push notifications of the signed-in account. */
@@ -73,6 +75,8 @@ class PushDeviceRepository(
             notificationsEnabled = channels.notificationsEnabled,
             reactionsEnabled = channels.reactions,
             socialEnabled = channels.social,
+            directEnabled = channels.direct,
+            disabledKinds = channels.disabledKinds.sorted().joinToString(","),
             token = token,
             appVersion = appVersion,
             syncDeviceId = syncDeviceId()?.let(UUID::fromString),

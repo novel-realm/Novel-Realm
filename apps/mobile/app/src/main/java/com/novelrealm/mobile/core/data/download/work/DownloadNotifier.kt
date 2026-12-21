@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 private const val PROGRESS_CHANNEL = "downloader_progress"
 private const val ERROR_CHANNEL = "downloader_error"
+internal val downloadChannels = setOf(PROGRESS_CHANNEL, ERROR_CHANNEL)
 private const val PROGRESS_ID = -201
 private const val PAUSED_ID = -202
 private const val ERROR_ID = -203

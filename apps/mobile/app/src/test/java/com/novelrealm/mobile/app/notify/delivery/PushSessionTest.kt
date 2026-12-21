@@ -26,7 +26,26 @@ class PushSessionTest {
     private val devices = PushDeviceRepository(api, tokens, PushStore(InMemorySharedPreferences()), appVersion = "dev")
     private var channels = ALL_CHANNELS_ON
     private val sessionChanges = mutableListOf<Boolean>()
-    private val pushSession = PushSession(session, devices, { channels }, { sessionChanges += it })
+    private val pushSession = PushSession(session, devices, { channels }, { sessionChanges += it }) {}
+
+    @Test
+    fun deviceRegistrationWaitsForTheInboxBaselineOnEveryEntryPoint() = runTest {
+        val registeredBeforePreparation = mutableListOf<Int>()
+        val registration = PushSession(session, devices, { channels }, {}) {
+            registeredBeforePreparation += api.registered.size
+        }
+
+        session.onAuthenticated(TOKEN, "Reader", userId = 7)
+
+        start(this, registration)
+        tokens.token = "next"
+        registration.onNewToken()
+        channels = channels.copy(direct = false)
+        registration.onAppVisible()
+
+        assertEquals(listOf(0, 1, 2), registeredBeforePreparation)
+        assertEquals(3, api.registered.size)
+    }
 
     @Test
     fun aSignInRegistersThePhoneAndASignOutDeletesItsToken() = runTest {
@@ -73,9 +92,9 @@ class PushSessionTest {
     }
 
     /** Collects the session at once, in the background of the test. */
-    private fun start(test: TestScope) {
+    private fun start(test: TestScope, registration: PushSession = pushSession) {
         val dispatcher = UnconfinedTestDispatcher(test.testScheduler)
 
-        pushSession.start(CoroutineScope(test.backgroundScope.coroutineContext + dispatcher))
+        registration.start(CoroutineScope(test.backgroundScope.coroutineContext + dispatcher))
     }
 }

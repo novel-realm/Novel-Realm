@@ -26,13 +26,19 @@ class PushStore internal constructor(private val storage: SharedPreferences) {
 
     private val mutableHighestSeq = MutableStateFlow(storage.getLong(KEY_SEQ, NO_SEQ).takeIf { it != NO_SEQ })
 
-    /** Null until the first catch-up of the session sets where to start from; it rises with each push that arrives. */
+    /** Null until this session establishes its starting point. Only ordered delivery advances it. */
     val highestSeq: StateFlow<Long?> = mutableHighestSeq.asStateFlow()
 
     private val mutablePermissionAsked = MutableStateFlow(storage.getBoolean(KEY_PERMISSION_ASKED, false))
     val permissionAsked: StateFlow<Boolean> = mutablePermissionAsked.asStateFlow()
 
-    /** Keeps [seq] when it is higher than the one kept: pushes and the catch-up may arrive out of order. */
+    /** A hint that arrived during the initial request takes precedence over that request's snapshot. */
+    @Synchronized
+    fun startInbox(after: Long) {
+        if (mutableHighestSeq.value == null) recordSeq(after)
+    }
+
+    /** Keeps the last processed sequence even when a worker is retried. */
     @Synchronized
     fun recordSeq(seq: Long) {
         if (seq <= (mutableHighestSeq.value ?: NO_SEQ)) return

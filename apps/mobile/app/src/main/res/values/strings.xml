@@ -576,8 +576,23 @@
 
     <!-- notification -->
 
+    <string name="notification_channel_dm_request_title">Message requests</string>
+    <string name="notification_channel_dm_accepted_title">Accepted message requests</string>
+    <string name="notification_channel_dm_reaction_title">Message reactions</string>
+    <string name="notification_channel_mention_title">Mentions</string>
+    <string name="notification_channel_new_follower_title">New followers</string>
+    <string name="notification_channel_follow_request_title">Follow requests</string>
+    <string name="notification_channel_follow_request_accepted_title">Accepted follow requests</string>
+    <string name="notification_channel_post_like_title">Post likes</string>
+    <string name="notification_channel_post_reply_title">Post replies</string>
+    <string name="notification_dm_request_title">New message request</string>
+    <string name="notification_dm_accepted_title">%1$s accepted your message request</string>
+    <string name="notification_dm_reaction_title">%1$s reacted to your message</string>
+    <string name="notification_post_like_title">%1$s liked your post</string>
+    <string name="notification_post_likes_title">%1$s and %2$d more liked your post</string>
+    <string name="notification_post_reply_title">%1$s replied to your post</string>
     <string name="notification_channel_direct_title">Direct messages</string>
-    <string name="notification_channel_social_title">Replies and mentions</string>
+    <string name="notification_channel_social_title">Comment replies</string>
     <string name="notification_channel_reactions_title">Reactions</string>
     <string name="notification_channel_chapters_title">New chapters</string>
     <string name="notification_direct_generic_title">New message</string>

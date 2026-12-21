@@ -33,6 +33,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateReport
 import kotlinx.coroutines.CoroutineScope
 
 private const val ERROR_CHANNEL = "library_update_errors"
+internal val libraryUpdateChannels = setOf(PROGRESS_CHANNEL, ERROR_CHANNEL, CHAPTERS_CHANNEL)
 private const val PROGRESS_ID = -101
 private const val ERROR_ID = -102
 private const val SIZE_WARNING_ID = -103
