@@ -97,11 +97,12 @@ private fun TimelineRow(item: TimelineItem, context: TimelineRowContext, slots: 
     when (item) {
         is TimelineItem.Message -> MessageBubble(BubbleItem(item.message, item.mine, item.position, chat.member,
             state.canWrite, context.day, item.send, state.revealedTime == item.message.id,
-            context.flashing == item.message.id, revealed = item.message.id in state.revealed), context.events,
+            context.flashing == item.message.id, revealed = item.message.id in state.revealed,
+            canUnsend = state.canUnsend), context.events,
             modifier.padding(top = if (item.newCluster) NrSpace.md else NrSpace.hair))
         is TimelineItem.Divider -> TimeDivider(item.at, context.day, modifier)
         is TimelineItem.Status -> {
-            val status = if (state.peerDeleted && item.send == SendStatus.Failed)
+            val status = if (state.readOnly && item.send == SendStatus.Failed)
                 item.copy(text = UiText.Resource(R.string.messages_status_unsent), clientId = null) else item
             StatusLine(status, { id -> context.events.send(ConversationAction.Retry(id)) }, modifier)
         }

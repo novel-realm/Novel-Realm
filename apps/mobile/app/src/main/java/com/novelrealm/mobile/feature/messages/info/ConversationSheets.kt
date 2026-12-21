@@ -147,7 +147,7 @@ private fun MessageReactorsSheet(state: ConversationUiState, id: Long, events: B
     ReactorsSheet(ReactorsDetails(message.reactors(peer, state.author, meLabel)), ReactorsSheetActions({ member ->
         close()
         events.nav.onMember(member)
-    }, {}, close))
+    }, {}, close, canOpen = { !state.readOnly || it != peer.id }))
 }
 
 /** The report of one message, from its long press, as a sheet of its own. */
@@ -159,5 +159,5 @@ private fun MessageReportSheet(state: ConversationUiState, send: (ConversationAc
     MessageReportPanel(step, peer, ReportEvents({ send(ConversationAction.Report(it)) }, {
         send(ConversationAction.DismissReport)
         block()
-    }, { send(ConversationAction.DismissReport) }, canBlock = !state.peerDeleted))
+    }, { send(ConversationAction.DismissReport) }, canBlock = !state.readOnly))
 }

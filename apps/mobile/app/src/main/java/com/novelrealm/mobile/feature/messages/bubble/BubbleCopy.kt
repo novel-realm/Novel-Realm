@@ -75,7 +75,7 @@ internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, copy: BubbleC
             .takeIf { item.mine && item.canInteract && msg.editable(now) },
         NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_everyone_label],
             { send(ConversationAction.Remove(msg.id, true)) },
-            Icons.AutoMirrored.Outlined.Undo, destructive = true).takeIf { item.mine },
+            Icons.AutoMirrored.Outlined.Undo, destructive = true).takeIf { item.mine && item.canUnsend },
         forMe,
         NrMenuItemSpec(copy[R.string.messages_bubble_report_label],
             { send(ConversationAction.OpenReport(msg.id)) }, Icons.Outlined.OutlinedFlag)

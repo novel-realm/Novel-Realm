@@ -49,8 +49,10 @@ private const val LIST_SCREEN_FRACTION = 0.5f
 @Immutable
 data class ReactorsDetails(val reactors: List<ReactorResponse>? = null, val failed: Boolean = false)
 
+/** [canOpen] says whose profile the reader may open, everyone's by default. */
 @Immutable
-data class ReactorsSheetActions(val onOpenUser: (Long) -> Unit, val onRetry: () -> Unit, val onDismiss: () -> Unit)
+data class ReactorsSheetActions(val onOpenUser: (Long) -> Unit, val onRetry: () -> Unit, val onDismiss: () -> Unit,
+    val canOpen: (Long) -> Boolean = { true })
 
 /** One tab of the sheet: every reaction when [emoji] is null, else those of that emoji. */
 internal data class ReactorTab(val emoji: String?, val count: Int)
@@ -87,13 +89,13 @@ fun ReactorsSheet(details: ReactorsDetails, actions: ReactorsSheetActions, modif
             )
 
             reactors == null -> NrProgress(Modifier.align(Alignment.CenterHorizontally).padding(NrSpace.section))
-            else -> ReactorTabs(reactors, actions.onOpenUser)
+            else -> ReactorTabs(reactors, actions)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.ReactorTabs(reactors: List<ReactorResponse>, onOpenUser: (Long) -> Unit) {
+private fun ColumnScope.ReactorTabs(reactors: List<ReactorResponse>, actions: ReactorsSheetActions) {
     val tabs = remember(reactors) { reactorTabs(reactors) }
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
@@ -109,26 +111,26 @@ private fun ColumnScope.ReactorTabs(reactors: List<ReactorResponse>, onOpenUser:
     }
 
     HorizontalPager(pager, Modifier.fillMaxWidth().height(listHeight), key = { tabs[it].emoji.orEmpty() }) { page ->
-        ReactorList(reactors, tabs[page], onOpenUser)
+        ReactorList(reactors, tabs[page], actions)
     }
 }
 
 @Composable
-private fun ReactorList(reactors: List<ReactorResponse>, tab: ReactorTab, onOpenUser: (Long) -> Unit) {
+private fun ReactorList(reactors: List<ReactorResponse>, tab: ReactorTab, actions: ReactorsSheetActions) {
     val shown = remember(reactors, tab) { reactors.filter { tab.emoji == null || it.emoji == tab.emoji } }
 
     LazyColumn(Modifier.fillMaxSize()) {
         items(shown, key = { "${it.userId}-${it.emoji}" }) { reactor ->
-            ReactorRow(reactor, showEmoji = tab.emoji == null, onOpenUser)
+            ReactorRow(reactor, showEmoji = tab.emoji == null, actions)
         }
     }
 }
 
 @Composable
-private fun ReactorRow(reactor: ReactorResponse, showEmoji: Boolean, onOpenUser: (Long) -> Unit) {
+private fun ReactorRow(reactor: ReactorResponse, showEmoji: Boolean, actions: ReactorsSheetActions) {
     val author = AvatarIdentity.of(reactor.userId, reactor.pseudo, reactor.avatarUrl, reactor.authorDeleted)
     val row = NrRowSpec(author.displayName(), supporting = stringResource(R.string.common_you).takeIf { reactor.mine },
-        onClick = author.userId?.let { id -> { onOpenUser(id) } })
+        onClick = author.userId?.takeIf(actions.canOpen)?.let { id -> { actions.onOpenUser(id) } })
 
     NrListRow(
         row,

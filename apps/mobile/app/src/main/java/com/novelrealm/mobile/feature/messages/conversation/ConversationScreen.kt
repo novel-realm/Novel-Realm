@@ -49,8 +49,8 @@ import com.novelrealm.mobile.feature.messages.requests.RequestFooter
 import com.novelrealm.mobile.feature.messages.requests.RequestFooterEvents
 import com.novelrealm.mobile.feature.messages.start.ClosedFooter
 import com.novelrealm.mobile.feature.messages.start.ConversationStartCard
-import com.novelrealm.mobile.feature.messages.start.DeletedFooter
 import com.novelrealm.mobile.feature.messages.start.OutgoingFooter
+import com.novelrealm.mobile.feature.messages.start.ReadOnlyFooter
 import com.novelrealm.mobile.feature.messages.start.RequestNotice
 import com.novelrealm.mobile.feature.messages.start.StartCardSpec
 import com.novelrealm.mobile.feature.messages.thread.MessageTimeline
@@ -192,7 +192,7 @@ private fun ConversationContent(state: ConversationUiState, events: BubbleEvents
 
 @Composable
 private fun StartCard(state: ConversationUiState, events: BubbleEvents) {
-    val chat = state.chat?.takeUnless { state.peerDeleted } ?: return
+    val chat = state.chat?.takeUnless { state.readOnly } ?: return
 
     ConversationStartCard(StartCardSpec(chat.member, state.profile, state.common),
         { events.nav.onMember(chat.member.id) })
@@ -201,11 +201,12 @@ private fun StartCard(state: ConversationUiState, events: BubbleEvents) {
 @Composable
 private fun BottomBar(state: ConversationUiState, events: BubbleEvents, bars: ConversationBars) {
     val peer = state.chat?.member?.pseudo ?: state.profile?.member?.pseudo ?: return
+    val readOnlyNotice = state.readOnlyNotice
 
     when {
         state.incoming -> RequestFooter(state, RequestFooterEvents(
             { events.send(ConversationAction.Decide(it)) }, bars.block))
-        state.peerDeleted -> DeletedFooter()
+        readOnlyNotice != null -> ReadOnlyFooter(readOnlyNotice)
         state.outgoing -> OutgoingFooter(peer)
         state.closedToYou -> ClosedFooter(peer)
         state.canWrite -> Column {

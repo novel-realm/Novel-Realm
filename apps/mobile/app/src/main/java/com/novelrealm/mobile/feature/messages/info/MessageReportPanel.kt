@@ -27,10 +27,24 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.messages.chrome.wording
 
-/** A report on its way: of the conversation when [messageId] is null; [sending] is the reason being sent. */
+/**
+ * A report on its way: of the conversation when [messageId] is null; [sending] is the reason being sent, [failure] why
+ * the last one was not.
+ */
 internal data class ReportStep(val messageId: Long? = null, val sending: String? = null, val sent: Boolean = false,
-    val failed: Boolean = false)
+    val failure: UiText? = null) {
+    fun answered(result: ApiResult<Unit>): ReportStep = copy(sending = null, sent = result is ApiResult.Success,
+        failure = (result as? ApiResult.Error)?.reportFailure())
+}
+
+/** Another try cannot help while an earlier report waits for its review, so that answer keeps its own words. */
+private fun ApiResult.Error.reportFailure(): UiText = if (reason == "ALREADY_REPORTED") wording()
+    else UiText.Resource(com.novelrealm.mobile.R.string.messages_report_failed_message)
 
 internal data class ReportEvents(val onReason: (String) -> Unit, val onBlock: () -> Unit, val onClose: () -> Unit,
     val canBlock: Boolean = true)
@@ -60,9 +74,7 @@ internal fun ReportContent(step: ReportStep, peer: String, events: ReportEvents)
 
         NrReportOptions(NrReportSubject.Private, step.sending) { events.onReason(it.name) }
 
-        if (step.failed) {
-            SheetLine(stringResource(com.novelrealm.mobile.R.string.messages_report_failed_message), error = true)
-        }
+        step.failure?.let { SheetLine(it.resolve(), error = true) }
     }
 }
 

@@ -37,7 +37,9 @@ class MailboxUiStateTest {
 
     @Test
     fun unreadOnlyShowsTheUnreadRowsAndSeeksTheMissingOnes() {
-        val read = DirectConversationResponse(false, 1, null, kenji, false, false, ConversationStatus.ACTIVE, 0)
+        val read = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
+            member = kenji, muted = false, pinned = false,
+            status = ConversationStatus.ACTIVE, unreadCount = 0)
         val unread = read.copy(id = 2, unreadCount = 3)
         val state = MailboxUiState(Mailbox.Inbox, rows = listOf(read, unread), nextPage = NextPage("page-2"),
             unreadOnly = true, summary = MailboxSummary(unreadConversations = 2))
@@ -51,7 +53,9 @@ class MailboxUiStateTest {
 
     @Test
     fun anEmptyUnreadFilterCanLookPastTheAutomaticSearchUnlessNoUnreadRemain() {
-        val read = DirectConversationResponse(false, 1, null, kenji, false, false, ConversationStatus.ACTIVE, 0)
+        val read = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
+            member = kenji, muted = false, pinned = false,
+            status = ConversationStatus.ACTIVE, unreadCount = 0)
         val state = MailboxUiState(Mailbox.Inbox, rows = listOf(read), nextPage = NextPage("older"),
             loading = false, unreadOnly = true, summary = MailboxSummary(unreadConversations = 1))
 

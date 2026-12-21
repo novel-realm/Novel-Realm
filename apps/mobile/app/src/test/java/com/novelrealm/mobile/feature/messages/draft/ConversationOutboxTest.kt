@@ -48,9 +48,9 @@ private const val UNAVAILABLE = 503
 private const val FIRST_RESEND_MILLIS = 5_001L
 
 class ConversationOutboxTest {
-    private val chat = DirectConversationResponse(false, 8, null,
-        DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux"), false,
-        false, ConversationStatus.ACTIVE, 0)
+    private val chat = DirectConversationResponse(archived = false, id = 8, lastMessage = null,
+        member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux"), muted = false, pinned = false,
+        status = ConversationStatus.ACTIVE, unreadCount = 0)
     private val book =
         MessageShareResponse(null, null, null, null, null, 5, null, "Le Nom du vent", null, null, false, false)
     private var state = ConversationUiState(chat = chat)
@@ -132,6 +132,27 @@ class ConversationOutboxTest {
         assertTrue(state.pending.single().failed)
         assertTrue(state.pending.single().draft.mentions.isEmpty())
         assertEquals("Hello @Margaux", state.pending.single().draft.text)
+        assertEquals(1, server.bodies.size)
+    }
+
+    @Test
+    fun aWaitingMessageIsKeptUnsentWithTheDraftsWhenTheRecipientClosesTheConversation() = runTest {
+        state = state.copy(draft = MessageDraft("Hello"))
+        outbox.send()
+
+        val pending = state.pending.single()
+        val edited = MessageDraft("Corrected", editingId = 4)
+        val setAside = MessageDraft("Later")
+
+        state = state.copy(chat = chat.copy(closed = true), draft = edited, stash = setAside)
+        outbox.reconcile()
+        outbox.online()
+        outbox.retry(pending.clientId)
+
+        assertFalse(state.canWrite)
+        assertEquals(listOf(pending.copy(failed = true, waiting = false)), state.pending)
+        assertEquals(edited, state.draft)
+        assertEquals(setAside, state.stash)
         assertEquals(1, server.bodies.size)
     }
 

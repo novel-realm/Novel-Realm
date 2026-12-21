@@ -20,9 +20,9 @@ class ConversationSignalsTest {
     @Test
     fun aVisibleRequestIsReadPrivatelyBeforeAcceptance() = runTest {
         val server = ServerStub("")
-        val chat = DirectConversationResponse(false, 8, null,
-            DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Peer"), false, false,
-            ConversationStatus.INCOMING_REQUEST, 1)
+        val chat = DirectConversationResponse(archived = false, id = 8, lastMessage = null,
+            member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Peer"), muted = false, pinned = false,
+            status = ConversationStatus.INCOMING_REQUEST, unreadCount = 1)
         var state = ConversationUiState(chat = chat)
         val updates = ConversationUpdates({ state }) { state = it(state) }
         val signals = ConversationSignals(updates, repository(server), this)

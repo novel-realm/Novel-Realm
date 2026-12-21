@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
@@ -240,8 +241,8 @@ private fun MailboxSheets(state: MailboxUiState, send: (MailboxAction) -> Unit) 
     val report = safety.report
 
     if (report != null) MessageReportPanel(report, peer, ReportEvents({ send(MailboxAction.Report(it)) },
-        { send(MailboxAction.OpenSafety(chat, block = true)) }, close, canBlock = !chat.member.deleted))
-    else if (!chat.member.deleted) BlockSheet(peer, safety.blocking, BlockEvents({
+        { send(MailboxAction.OpenSafety(chat, block = true)) }, close, canBlock = !chat.readOnly))
+    else if (!chat.readOnly) BlockSheet(peer, safety.blocking, BlockEvents({
         send(MailboxAction.Block)
     }, close))
 }

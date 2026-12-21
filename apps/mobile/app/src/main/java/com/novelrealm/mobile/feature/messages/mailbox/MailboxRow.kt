@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.badge.NrBadge
@@ -241,13 +242,13 @@ private fun rowActions(row: MailboxRowSpec, events: MailboxRowEvents): List<NrMe
 
     if (row.folder == Mailbox.Requests) return listOfNotNull(
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_accept_label), { events.answer(true) },
-            Icons.Outlined.Check).takeUnless { chat.member.deleted },
+            Icons.Outlined.Check).takeUnless { chat.readOnly },
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_decline_label), { events.answer(false) },
             Icons.Outlined.Close),
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_report_label), events.report,
             Icons.Outlined.OutlinedFlag),
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_block_label), events.block, Icons.Outlined.Block,
-            destructive = true).takeUnless { chat.member.deleted },
+            destructive = true).takeUnless { chat.readOnly },
     )
 
     return listOfNotNull(
@@ -263,7 +264,7 @@ private fun rowActions(row: MailboxRowSpec, events: MailboxRowEvents): List<NrMe
             { events.change(MailboxCommand.Archive) },
             if (chat.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive),
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_view_profile_label), events.profile,
-            Icons.Outlined.Person).takeUnless { chat.member.deleted },
+            Icons.Outlined.Person).takeUnless { chat.readOnly },
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_delete_label), events.delete,
             Icons.Outlined.DeleteOutline, destructive = true),
     )

@@ -24,21 +24,21 @@ import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 /** The answers to a request, in place of the field: block, refuse, or accept and write back. */
 @Composable
 internal fun RequestFooter(state: ConversationUiState, events: RequestFooterEvents, modifier: Modifier = Modifier) {
-    val notice = if (state.peerDeleted) stringResource(R.string.messages_conversation_read_only)
-        else stringResource(R.string.messages_request_read_notice, state.chat?.member?.pseudo.orEmpty())
+    val notice = state.readOnlyNotice?.let { stringResource(it) }
+        ?: stringResource(R.string.messages_request_read_notice, state.chat?.member?.pseudo.orEmpty())
 
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         NrText(NrTextRole.Secondary, notice,
             options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(NrSpace.sm, Alignment.End)) {
-            if (!state.peerDeleted) NrPillButton(NrPillSpec(stringResource(R.string.messages_mailbox_block_label),
+            if (!state.readOnly) NrPillButton(NrPillSpec(stringResource(R.string.messages_mailbox_block_label),
                 NrPillStyle.Muted), events.block)
             NrPillButton(NrPillSpec(stringResource(R.string.messages_mailbox_decline_label),
                 NrPillStyle.Outlined,
                 clickLabel = stringResource(R.string.messages_request_decline_description)),
                 { if (!state.busy) events.answer(false) })
-            if (!state.peerDeleted) NrPillButton(NrPillSpec(stringResource(R.string.messages_mailbox_accept_label),
+            if (!state.readOnly) NrPillButton(NrPillSpec(stringResource(R.string.messages_mailbox_accept_label),
                 busy = state.busy,
                 clickLabel = stringResource(R.string.messages_request_accept_description)),
                 { events.answer(true) })

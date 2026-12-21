@@ -6,6 +6,7 @@ import com.novelrealm.client.model.EditRequest
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.ReplyResponse
 import com.novelrealm.mobile.core.network.hasReason
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -141,7 +142,7 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     private suspend fun post(id: Long, entry: PendingMessage): Boolean = posting.withLock {
         val current = updates.snapshot()
 
-        if (current.peerDeleted || current.pending.none { it.key == entry.key }) return@withLock true
+        if (current.readOnly || current.pending.none { it.key == entry.key }) return@withLock true
 
         updates.mark(entry.key) { it.sending() }
 
@@ -191,13 +192,14 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         val keys = updates.snapshot().messages.mapNotNull { it.clientId?.toString() }.toSet()
         updates.submit { state ->
             val pending = state.pending.filterNot { it.key in keys }
-            val peer = state.chat?.member?.takeIf { it.deleted } ?: return@submit state.copy(pending = pending)
-            state.copy(draft = state.draft.withoutProfile(peer), stash = null, pending = pending.map {
-                it.copy(draft = it.draft.withoutProfile(peer), failed = true, waiting = false)
-            })
+            val peer = state.chat?.takeIf { it.readOnly }?.member ?: return@submit state.copy(pending = pending)
+            state.copy(draft = state.draft.withoutProfile(peer), stash = state.stash?.withoutProfile(peer),
+                pending = pending.map {
+                    it.copy(draft = it.draft.withoutProfile(peer), failed = true, waiting = false)
+                })
         }
 
-        if (updates.snapshot().peerDeleted) saved["draft"] = Json.encodeToString(updates.snapshot().draft)
+        if (updates.snapshot().readOnly) saved["draft"] = Json.encodeToString(updates.snapshot().draft)
         persist()
     }
 
