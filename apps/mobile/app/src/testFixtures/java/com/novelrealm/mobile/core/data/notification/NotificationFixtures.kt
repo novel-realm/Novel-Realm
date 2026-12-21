@@ -4,11 +4,9 @@ import com.novelrealm.client.model.NotificationResponse
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
-import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 
 fun notificationRepository(api: FakeNotificationApi = FakeNotificationApi()) =
-    NotificationRepository(api, InboxUnreadRepository(api, InboxUnreadStore(InMemorySharedPreferences()) { "reader" }))
+    NotificationRepository(api, InboxUnreadRepository(api))
 
 /** A reply notification that names nothing it could open, which a test completes with `copy`. */
 fun notification(id: Long, read: Boolean = false): NotificationResponse = NotificationResponse(

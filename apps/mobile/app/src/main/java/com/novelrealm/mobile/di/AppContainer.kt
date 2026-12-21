@@ -71,7 +71,6 @@ import com.novelrealm.mobile.core.data.emoji.ReactionFrequencyStore
 import com.novelrealm.mobile.core.data.emoji.ReactionPaletteRepository
 import com.novelrealm.mobile.core.data.inbox.InboxRepository
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
-import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
 import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.data.live.FollowedChapterLiveApi
 import com.novelrealm.mobile.core.data.live.LiveStreamTap
@@ -177,7 +176,6 @@ class AppContainer(context: Context) {
                 ownAvatarStore.forget(id)
                 ownBannerStore.forget(id)
                 RecentReaderStore(appContext, id).clear()
-                InboxUnreadStore(appContext, sessionStore).forget(id)
                 GifFavoritesStore(appContext, null).forget("id/$id")
                 ReactionFrequencyStore(appContext).onAccountDeleted(account)
                 sourcePreferences.onAccountDeleted(account)
@@ -422,7 +420,7 @@ class AppContainer(context: Context) {
     val foreground by lazy { AppForeground() }
     val ownAvatarStore: OwnAvatarStore by lazy { OwnAvatarStore(appContext) }
 
-    private val inboxUnread by lazy { InboxUnreadRepository(socialInbox, InboxUnreadStore(appContext, sessionStore)) }
+    private val inboxUnread by lazy { InboxUnreadRepository(socialInbox) }
     val notificationRepository: NotificationRepository by lazy {
         NotificationRepository(notificationApi, inboxUnread).also(sessionStore::register)
     }

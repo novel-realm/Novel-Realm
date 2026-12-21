@@ -7,13 +7,11 @@ import com.novelrealm.client.model.SocialInboxResponse
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.inbox.InboxRepository
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
-import com.novelrealm.mobile.core.data.inbox.InboxUnreadStore
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
@@ -34,7 +32,6 @@ private val NEXT = SocialInboxResponse(listOf(FOLLOW, REQUEST), null, 3)
 
 class InboxViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
-    private val store = InboxUnreadStore(InMemorySharedPreferences()) { "reader" }
     private val read = mutableSetOf<String>()
     private val writes = mutableListOf<String?>()
     private val requests = mutableListOf<Pair<Boolean, String?>>()
@@ -51,6 +48,7 @@ class InboxViewModelTest {
             page(unread, cursor)
         }
 
+        onSocialUnread = { read.remove(it) }
         onSocialRead = { id ->
             writes += id
             save()
@@ -78,7 +76,7 @@ class InboxViewModelTest {
         }
     }
 
-    private val receipts = InboxUnreadRepository(api, store)
+    private val receipts = InboxUnreadRepository(api)
     private val notifications = NotificationRepository(api, receipts)
     private val inbox = InboxRepository(receipts, notifications)
     private val relationships = RelationshipRepository(follows, unusedApi<MemberSafetyApi>(),
@@ -158,7 +156,7 @@ class InboxViewModelTest {
         assertEquals(listOf(REPLY.id), writes)
         model.onAction(InboxAction.ChangeRead(setOf(REPLY.id), false))
 
-        assertEquals(setOf(REPLY.id), store.snapshot().ids)
+        assertFalse(REPLY.id in read)
         assertEquals(FIRST.items, model.uiState.value.visibleNotifications)
         assertEquals(3L, model.uiState.value.visibleCount)
         model.onAction(InboxAction.ShowUnreadOnly(true))

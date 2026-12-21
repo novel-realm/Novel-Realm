@@ -6,6 +6,7 @@ import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.client.model.NotificationResponse
 import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.client.model.SocialInboxResponse
+import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.client.model.UnreadCountResponse
 
@@ -23,6 +24,32 @@ class FakeNotificationApi : NotificationApi, SocialInboxApi {
     var onInbox: suspend (Boolean, String?, Int) -> SocialInboxResponse = { _, _, _ ->
         SocialInboxResponse(emptyList(), null, onUnreadCount().count)
     }
+
+    var onSocialUnread: suspend (String) -> Unit = {}
+    var onActive: suspend (List<String>) -> List<String> = { it }
+    var onTarget: suspend (String) -> SocialNoticeResponse = { notification(it.substringAfter('-').toLong()).notice() }
+
+    override suspend fun activeAlerts(keys: List<String>) = onActive(keys)
+
+    override suspend fun alerts(after: Long, limit: Int?) =
+        onQuery(NotificationQuery(true, after, 0, requireNotNull(limit))).content.map { it.notice() }
+
+    override suspend fun markUnread(id: String) = onSocialUnread(id)
+
+    override suspend fun noticeTarget(id: String) = onTarget(id)
+
+    override suspend fun readGroup(keys: List<String>) = keys.forEach { onSocialRead(it) }
+
+    override suspend fun readTarget(kind: String, id: Long) = Unit
+
+    fun NotificationResponse.notice() = SocialNoticeResponse(
+        id = "bell-$id", seq = seq, kind = type.value, read = read, createdAt = createdAt, actorId = actorId,
+        actorPseudo = actorPseudo, actorAvatarUrl = actorAvatarUrl, novelId = novelId, novelTitle = novelTitle,
+        chapterId = chapterId, chapterNumber = chapterNumber, commentKind = commentKind?.value, commentId = commentId,
+        blockIndex = blockIndex, excerpt = excerpt, eventCount = eventCount,
+        novelRef = novelRef, chapterRef = chapterRef,
+        actorDeleted = actorDeleted, postId = null, conversationId = null,
+    )
 
     var onSocialRead: suspend (String) -> Unit = { id -> onMarkRead(id.removePrefix("bell-").toLong()) }
 

@@ -7,7 +7,6 @@ import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
-import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -16,76 +15,81 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InboxUnreadRepositoryTest {
-    private val storage = InMemorySharedPreferences()
-    private var member = "first"
-    private val store = InboxUnreadStore(storage) { member }
-    private val recent = inboxNotice("social-1").copy(read = true)
-    private val older = inboxNotice("bell-5").copy(read = true)
-    private var lastPage = listOf(older)
+    private val api = FakeNotificationApi()
 
-    private val api = FakeNotificationApi().apply {
-        onInbox = { unread, cursor, _ ->
-            val rows = if (cursor == null) listOf(recent) else lastPage
-            SocialInboxResponse(rows.filter { !unread || !it.read }, if (cursor == null) "next" else null,
-                lastPage.count { !it.read }.toLong())
-        }
-    }
-
-    private fun repository() = InboxUnreadRepository(api, store)
+    private fun repository() = InboxUnreadRepository(api)
 
     @Test
-    fun reopeningTheInboxFindsAnOlderUnreadRowAndKeepsTheAccountsSeparate() = runTest {
-        repository().markUnread(older.id)
+    fun twoInstallationsShareTheSameUnreadState() = runTest {
+        val row = inboxNotice("social-1")
+        var read = true
+        api.onSocialUnread = {
+            assertEquals(row.id, it)
+            read = false
+        }
 
-        val next = repository().page(true, null)
+        api.onSocialRead = {
+            assertEquals(row.id, it)
+            read = true
+        }
 
-        assertEquals(listOf(older.copy(read = false)), next.items)
-        assertEquals(1L, next.unreadCount)
-        member = "second"
-        assertTrue(repository().page(true, null).items.isEmpty())
-        member = "first"
-        repository().acknowledge(older.id)
-        assertTrue(store.snapshot().ids.isEmpty())
+        api.onInbox = { _, _, _ ->
+            SocialInboxResponse(listOf(row.copy(read = read)), null, if (read) 0 else 1)
+        }
+
+        val first = repository()
+        val second = repository()
+        assertTrue(second.page(false, null).items.single().read)
+        first.markUnread(row.id)
+        assertEquals(1L, second.page(true, null).unreadCount)
+        assertFalse(second.page(false, null).items.single().read)
+        second.acknowledge(listOf(row.id))
+        assertEquals(0L, first.page(false, null).unreadCount)
+        assertTrue(first.page(false, null).items.single().read)
+    }
+
+    @Test
+    fun aMixedGroupPreservesBothKeyNamespaces() = runTest {
+        val receipts = mutableListOf<String>()
+        api.onSocialRead = { receipts += it }
+
+        val inbox = repository()
+        inbox.acknowledge(listOf("social-5", "bell-5"))
+        assertEquals(listOf("social-5", "bell-5"), receipts)
+        api.onMarkAllRead = { receipts.clear() }
+        inbox.acknowledge(null)
+        assertTrue(receipts.isEmpty())
     }
 
     @Test
     fun hiddenAndAlreadyUnreadTargetsNeverInflateTheBadge() = runTest {
+        api.onInbox = { _, _, _ -> SocialInboxResponse(emptyList(), null, 1) }
+
         val inbox = repository()
-        inbox.markUnread(older.id)
-        inbox.markUnread("unavailable")
-        lastPage = listOf(older.copy(read = false))
+        inbox.markUnread("social-1")
+        inbox.markUnread("social-1")
 
         val page = inbox.page(false, null)
 
         assertEquals(1L, page.unreadCount)
-        assertFalse(store.snapshot().ids.contains(older.id))
-        assertTrue(store.snapshot().ids.isEmpty())
+        assertTrue(page.items.isEmpty())
+        assertEquals(null, page.nextCursor)
     }
 
     @Test
-    fun readingACommentClearsAllItsOverridesAndPreservesTheSameIdInAnotherCommentSource() = runTest {
-        val mention = older.copy(id = "bell-6", kind = "MENTION")
-        val passage = older.copy(id = "bell-7", commentKind = "PASSAGE_COMMENT")
-        val otherComment = older.copy(id = "bell-8", commentId = requireNotNull(older.commentId) + 1)
-        lastPage = listOf(older, mention, passage, otherComment)
-
-        val receipts = repository()
-        val notifications = NotificationRepository(api, receipts)
-        lastPage.forEach { receipts.markUnread(it.id) }
-        notifications.unreadCount()
-
-        api.onMarkCommentRead = { kind, id ->
-            assertEquals(SourceKind.CHAPTER_COMMENT, kind)
-            assertEquals(older.commentId, id)
-            NotificationReadResponse(0, 0)
+    fun filteringUsesOneServerPageEvenWhenTheUserMarkedOlderRowsUnread() = runTest {
+        var calls = 0
+        api.onInbox = { unread, cursor, _ ->
+            calls++
+            assertTrue(unread)
+            assertEquals("next", cursor)
+            SocialInboxResponse(emptyList(), null, 2)
         }
 
-        val result = notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, requireNotNull(older.commentId))
-
-        assertEquals(ApiResult.Success(NotificationReadResponse(0, 2)), result)
-        assertEquals(2L, notifications.unread.value)
-        assertEquals(listOf(passage.id, otherComment.id), receipts.page(true, null).items.map { it.id })
-        assertEquals(setOf(passage.id, otherComment.id), store.snapshot().ids)
+        val inbox = repository()
+        inbox.markUnread("bell-7")
+        assertEquals(2L, inbox.page(true, "next").unreadCount)
+        assertEquals(1, calls)
     }
 
     @Test
@@ -123,27 +127,16 @@ class InboxUnreadRepositoryTest {
 
     @Test
     fun readingACommentClearsOnlyItsNoticesAfterTheServerAcceptsTheRead() = runTest {
-        val other = older.copy(id = "bell-6", commentId = requireNotNull(older.commentId) + 1)
-        val reply = older.copy(id = "bell-7", kind = "MENTION", commentId = null, commentKind = null)
-        lastPage = listOf(older, other, reply)
-
-        val receipts = repository()
-        val notifications = NotificationRepository(api, receipts)
-        val commentId = requireNotNull(older.commentId)
-        lastPage.forEach { receipts.markUnread(it.id) }
-
+        val notifications = NotificationRepository(api, repository())
         api.onMarkCommentRead = { _, _ -> throw IOException("offline") }
-        assertTrue(notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, commentId) is ApiResult.Error)
-        assertEquals(lastPage.map { it.id }.toSet(), store.snapshot().ids)
-        api.onMarkCommentRead = { _, id ->
-            assertEquals(older.commentId, id)
-            NotificationReadResponse(0, 0)
+        assertTrue(notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, 2) is ApiResult.Error)
+        api.onMarkCommentRead = { kind, id ->
+            assertEquals(SourceKind.CHAPTER_COMMENT, kind)
+            assertEquals(2L, id)
+            NotificationReadResponse(1, 0)
         }
 
-        assertEquals(ApiResult.Success(NotificationReadResponse(0, 2)),
-            notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, commentId))
-        assertEquals(2L, notifications.unread.value)
-        assertEquals(listOf(other.id, reply.id), receipts.page(true, null).items.map { it.id })
-        assertEquals(setOf(other.id, reply.id), store.snapshot().ids)
+        assertEquals(ApiResult.Success(NotificationReadResponse(1, 0)),
+            notifications.markCommentRead(SourceKind.CHAPTER_COMMENT, 2))
     }
 }

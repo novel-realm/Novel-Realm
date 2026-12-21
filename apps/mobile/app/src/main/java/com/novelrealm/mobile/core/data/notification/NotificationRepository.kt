@@ -2,8 +2,7 @@ package com.novelrealm.mobile.core.data.notification
 
 import com.novelrealm.client.api.NotificationApi
 import com.novelrealm.client.model.NotificationReadResponse
-import com.novelrealm.client.model.NotificationResponse
-import com.novelrealm.client.model.PageResponseNotificationResponse
+import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
 import com.novelrealm.mobile.core.data.session.SessionScoped
@@ -37,20 +36,17 @@ class NotificationRepository(
     val changes = reads.changes
     val localReads = reads.localReads
 
-    suspend fun list(unreadOnly: Boolean, page: Int): ApiResult<PageResponseNotificationResponse> =
-        safeApiCall { notificationApi.list(unreadOnly = unreadOnly, after = null, page = page) }
-
     /**
      * The unread notifications that came, or grew, after [after], the oldest first: one page of what the catch-up
      * shows, the next one asked from the seq of the last.
      */
-    suspend fun unreadAfter(after: Long): ApiResult<List<NotificationResponse>> = safeApiCall {
-        notificationApi.list(unreadOnly = true, after = after, page = 0, size = CATCH_UP_PAGE_SIZE).content
+    suspend fun unreadAfter(after: Long): ApiResult<List<SocialNoticeResponse>> = safeApiCall {
+        inbox.api.alerts(after, CATCH_UP_PAGE_SIZE)
     }
 
     /** The seq of the newest notification of the user, 0 without any: where a first catch-up starts from. */
     suspend fun latestSeq(): ApiResult<Long> = safeApiCall {
-        notificationApi.list(unreadOnly = false, after = 0L, page = 0, size = 1).content.firstOrNull()?.seq ?: 0L
+        inbox.page(false, null, 1).items.firstOrNull()?.seq ?: 0L
     }
 
     /**
@@ -59,26 +55,27 @@ class NotificationRepository(
      */
     suspend fun unreadCount(): ApiResult<Long> = reads.refreshCount(maxAge = CHECK_INTERVAL_NANOS)
 
-    suspend fun unreadIds(ids: List<Long>): ApiResult<List<Long>> = safeApiCall { notificationApi.unreadIds(ids) }
+    suspend fun activeAlerts(ids: List<String>) = safeApiCall { inbox.api.activeAlerts(ids) }
+
+    suspend fun target(id: String) = safeApiCall { inbox.api.noticeTarget(id) }
+
+    /** Null acknowledges the whole inbox. A partial read keeps the current badge until the server answers. */
+    suspend fun acknowledge(keys: List<String>?) = reads.write({ if (keys == null) 0L else it }) {
+        inbox.acknowledge(keys)
+    }
+
+    suspend fun markUnread(id: String) = reads.write({ it }) { inbox.markUnread(id) }
+
+    suspend fun readTarget(kind: String, id: Long) = reads.write({ it }) { inbox.api.readTarget(kind, id) }
 
     /** Sent once a session for each comment, until a new notification may concern it again. */
     suspend fun markCommentRead(kind: SourceKind, id: Long) = reads.readOnce(kind to id) {
-        inbox.readTarget({ it.commentKind == kind.value && it.commentId == id }) {
+        inbox.readTarget {
             notificationApi.markCommentRead(kind, id)
         }
     }
 
-    suspend fun markRead(id: Long, knownUnread: Boolean = false): ApiResult<Unit> {
-        val decrement = if (knownUnread) 1L else 0L
-
-        return reads.write({ count -> (count - decrement).coerceAtLeast(0) }) {
-            inbox.acknowledge("bell-$id") { notificationApi.markRead(id) }
-        }
-    }
-
-    suspend fun markAllRead(): ApiResult<Unit> = reads.write({ 0L }) { inbox.acknowledge(null) }
-
-    suspend fun refresh() = reads.refresh()
+    suspend fun refresh(localRead: Boolean = false) = reads.refresh(localRead)
 
     override fun onSessionEnded() = reads.onSessionEnded()
 }
@@ -142,7 +139,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         val result = inSession(call) { result ->
             val count = result.inboxCount ?: badge.value
             val countChanged = badge.value != count
-            val anyRead = result.response.marked > 0 || result.clearedOverride
+            val anyRead = result.response.marked > 0
             badge.value = count
 
             if (anyRead || countChanged) changed(localRead = anyRead)
@@ -158,16 +155,19 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         optimisticCount: (Long) -> Long,
         call: suspend () -> Unit,
     ): ApiResult<Unit> = withContext(NonCancellable) {
-        val result = inSession(call, optimisticCount) { changed(localRead = true) }
+        val result = inSession(call, optimisticCount) {
+            readTargets.clear()
+            changed(localRead = true)
+        }
 
         if (result is ApiResult.Success) refreshCount()
 
         result
     }
 
-    suspend fun refresh() {
+    suspend fun refresh(localRead: Boolean) {
         readTargets.clear()
-        changed(localRead = false)
+        changed(localRead)
         refreshCount()
     }
 
