@@ -1335,6 +1335,10 @@
           "archived": {
             "type": "boolean"
           },
+          "closed": {
+            "default": false,
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -1366,6 +1370,7 @@
         },
         "required": [
           "archived",
+          "closed",
           "id",
           "lastMessage",
           "member",
@@ -1872,6 +1877,10 @@
                 "args": [],
                 "status": 403
               },
+              "ALREADY_REPORTED": {
+                "args": [],
+                "status": 409
+              },
               "ALT_TOO_LONG": {
                 "args": [
                   "max"
@@ -2218,10 +2227,6 @@
               "MALFORMED_BODY": {
                 "args": [],
                 "status": 400
-              },
-              "MEMBER_ALREADY_REPORTED": {
-                "args": [],
-                "status": 409
               },
               "MENTION_MEMBER_REQUIRED": {
                 "args": [],
@@ -2895,6 +2900,10 @@
                 "args": [],
                 "status": 403
               },
+              "ALREADY_REPORTED": {
+                "args": [],
+                "status": 409
+              },
               "ALT_TOO_LONG": {
                 "args": [
                   "max"
@@ -3241,10 +3250,6 @@
               "MALFORMED_BODY": {
                 "args": [],
                 "status": 400
-              },
-              "MEMBER_ALREADY_REPORTED": {
-                "args": [],
-                "status": 409
               },
               "MENTION_MEMBER_REQUIRED": {
                 "args": [],
@@ -9108,6 +9113,10 @@
                 "args": [],
                 "status": 403
               },
+              "ALREADY_REPORTED": {
+                "args": [],
+                "status": 409
+              },
               "ALT_TOO_LONG": {
                 "args": [
                   "max"
@@ -9454,10 +9463,6 @@
               "MALFORMED_BODY": {
                 "args": [],
                 "status": 400
-              },
-              "MEMBER_ALREADY_REPORTED": {
-                "args": [],
-                "status": 409
               },
               "MENTION_MEMBER_REQUIRED": {
                 "args": [],
