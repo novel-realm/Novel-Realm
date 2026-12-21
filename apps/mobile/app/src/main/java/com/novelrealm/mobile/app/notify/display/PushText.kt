@@ -1,30 +1,22 @@
 package com.novelrealm.mobile.app.notify.display
 
-import com.novelrealm.client.model.NotificationType
+import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.notification.noticeHeadline
 
-/** The words of a notification in the shade: who did what as the title, then where. */
 data class PushText(val title: UiText, val body: UiText?)
 
-/** The verbs stay in the present so the actor’s gender does not change the message. */
 internal fun pushTextOf(message: PushMessage): PushText {
-    val actor = message.actorPseudo?.let(UiText::Raw) ?: UiText.Resource(R.string.notification_someone_label)
-    val place = placeOf(message)
+    val row = message.notice
+    val actor = row.actorPseudo?.takeIf(String::isNotBlank)?.let(UiText::Raw)
+    val title = noticeHeadline(row.kind, listOfNotNull(actor), row.eventCount)
 
-    return when (message.type) {
-        NotificationType.COMMENT_REPLY -> PushText(UiText.Resource(R.string.notification_reply_title,
-            listOf(actor)), place)
-        NotificationType.MENTION -> PushText(UiText.Resource(R.string.notification_mention_title,
-            listOf(actor)), place)
-        NotificationType.REACTION -> PushText(reactionOf(actor, message.eventCount), place)
-        NotificationType.UNKNOWN_DEFAULT_OPEN_API ->
-            PushText(UiText.Resource(R.string.notification_unknown_title), place)
-    }
+    return PushText(title.text, placeOf(row))
 }
 
 /** Keeps the novel title as content while localizing the chapter label. */
-private fun placeOf(message: PushMessage): UiText? {
+private fun placeOf(message: SocialNoticeResponse): UiText? {
     val title = message.novelTitle?.let(UiText::Raw)
     val chapter = message.chapterNumber?.let {
         UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw(it.toString())))
@@ -36,9 +28,3 @@ private fun placeOf(message: PushMessage): UiText? {
         else -> chapter
     }
 }
-
-/** The words of the row of the inbox: the latest reactor, and how many others. */
-private fun reactionOf(actor: UiText, count: Int): UiText = if (count > 1) {
-    val others = count - 1
-    UiText.Plural(R.plurals.notification_reaction_others_title, others, listOf(actor, others))
-} else UiText.Resource(R.string.notification_reaction_one_title, listOf(actor))
