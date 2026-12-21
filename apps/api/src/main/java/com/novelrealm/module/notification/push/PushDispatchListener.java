@@ -1,14 +1,19 @@
 package com.novelrealm.module.notification.push;
 
+import java.time.Instant;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -18,7 +23,6 @@ import tools.jackson.databind.json.JsonMapper;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
 import com.novelrealm.module.notification.bell.NotificationResponse;
 import com.novelrealm.module.notification.bell.NotificationService;
-import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.module.notification.device.PushDeviceService;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 
@@ -26,28 +30,32 @@ import com.novelrealm.module.notification.read.NotificationReadEvent;
  * Rings the devices of the recipient once the notification is committed, on the threads of the push: the request that
  * posted the message never waits for FCM, and a message rolled back rings nobody.
  *
- * <p>The message carries what the app needs to show the notification without asking the server: the actor's pseudo
- * and the novel's title, never the text of the message, which stays on the server. The locators of the novel and the
- * chapter travel as the JSON of the bell's, so the app opens them among its own rows.
+ * <p>Every visible event uses the same device filter and retry policy. Older clients still need comment
+ * locators in the payload. Current clients resolve targets against the inbox before opening them.
  */
 @Component
 class PushDispatchListener {
 
     private static final Logger log = LoggerFactory.getLogger(PushDispatchListener.class);
 
-    static final String SOCIAL = "social";
+    private static final int MAX_RETRIES = 3;
     private static final String READ_SYNC = "notification-read";
+    private final Semaphore retrySlots = new Semaphore(PushConfig.QUEUED_PUSHES);
+
+    record Content(Map<String, String> data, BooleanSupplier current) {}
 
     private final NotificationService notificationService;
     private final PushDeviceService deviceService;
     private final PushPort pushPort;
     private final Executor pushExecutor;
+    private final TaskScheduler scheduler;
 
     PushDispatchListener(
             NotificationService notificationService,
             PushDeviceService deviceService,
             PushPort pushPort,
-            @Qualifier(PushConfig.PUSH_EXECUTOR) Executor pushExecutor) {
+            @Qualifier(PushConfig.PUSH_EXECUTOR) Executor pushExecutor, TaskScheduler scheduler) {
+        this.scheduler = scheduler;
         this.notificationService = notificationService;
         this.deviceService = deviceService;
         this.pushPort = pushPort;
@@ -56,14 +64,25 @@ class PushDispatchListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCreated(NotificationCreatedEvent event) {
-        submit(event.recipientId(), () -> dispatch(event));
+        long recipient = event.recipientId();
+        submit(recipient, () -> visible(recipient, event.type().name(), event.notificationId(), () ->
+                currentComment(event).map(row -> new Content(dataOf(recipient, row),
+                        () -> currentComment(event).filter(now -> now.seq().equals(row.seq())).isPresent()))));
+    }
+
+    private Optional<NotificationResponse> currentComment(NotificationCreatedEvent event) {
+        return notificationService.find(event.notificationId()).filter(row -> !row.read() && !row.actorDeleted());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onRead(NotificationReadEvent event) {
-        submit(event.userId(), () -> {
-            Map<String, String> data = Map.of("recipientId", event.userId().toString(), "sync", READ_SYNC);
-            deviceService.tokensOf(event.userId()).forEach(token -> send(new PushRequest(token, data, false, READ_SYNC)));
+        refresh(event.userId(), READ_SYNC);
+    }
+
+    void refresh(long recipient, String signal) {
+        submit(recipient, () -> {
+            var data = Map.of("recipientId", Long.toString(recipient), "sync", signal);
+            deviceService.tokensOf(recipient).forEach(token -> send(new PushRequest(token, data, false, signal)));
         });
     }
 
@@ -77,43 +96,68 @@ class PushDispatchListener {
         });
     }
 
-    private void dispatch(NotificationCreatedEvent event) {
-        List<String> tokens = deviceService.tokensShowing(event.recipientId(), event.type());
+    /** Load each eligible event once, then recheck its content and device before any retry. */
+    void visible(long recipient, String kind, long group, Supplier<Optional<Content>> load) {
+        var tokens = deviceService.tokensShowing(recipient, kind);
 
         if (tokens.isEmpty()) {
             return;
         }
 
-        notificationService.find(event.notificationId())
-                .filter(notification -> !notification.read() && !notification.actorDeleted())
-                .ifPresent(notification -> {
-                    Map<String, String> data = dataOf(event.recipientId(), notification);
-                    boolean urgent = isUrgent(event.type());
-
-                    tokens.forEach(token -> send(new PushRequest(token, data, urgent, SOCIAL)));
-                });
-    }
-
-    /** A reply or a mention wakes the device at once; a reaction waits until it is awake. */
-    static boolean isUrgent(NotificationType type) {
-        return switch (type) {
-            case COMMENT_REPLY, MENTION -> true;
-            case REACTION -> false;
-        };
+        load.get().ifPresent(content -> {
+            for (String token : tokens) {
+                send(PushRequest.visible(token, content.data(), kind, group),
+                        () -> deviceService.tokensShowing(recipient, kind).contains(token) && content.current().getAsBoolean());
+            }
+        });
     }
 
     /** One device that fails never keeps the others from ringing. */
     void send(PushRequest request) {
+        send(request, () -> true);
+    }
+
+    void send(PushRequest request, BooleanSupplier eligible) {
+        attempt(request, eligible, 0);
+    }
+
+    private void attempt(PushRequest request, BooleanSupplier eligible, int retries) {
         try {
             PushStatus status = pushPort.send(request);
 
             switch (status) {
                 case TOKEN_GONE -> deviceService.forget(request.token());
+                case THROTTLED, TRANSIENT -> {
+                    if (retries == MAX_RETRIES || !retrySlots.tryAcquire()) {
+                        log.warn("Push retry budget exhausted for {}", request.collapseKey());
+                    } else {
+                        long delay = (status == PushStatus.THROTTLED ? 60L : 10L) << retries;
+                        retry(request, eligible, retries + 1, Instant.now().plusSeconds(delay));
+                    }
+                }
                 case FAILED -> log.warn("Push failed for {}", request.collapseKey());
                 case SENT, DISABLED -> log.debug("Push for {}: {}", request.collapseKey(), status);
             }
         } catch (RuntimeException ex) {
             log.warn("Push for {} to one device failed: {}", request.collapseKey(), ex.toString());
+        }
+    }
+
+    /** Limit waiting retries as well as running work during an outage. */
+    private void retry(PushRequest request, BooleanSupplier eligible, int next, Instant at) {
+        try {
+            scheduler.schedule(() -> {
+                retrySlots.release();
+                pushExecutor.execute(() -> {
+                    if (eligible.getAsBoolean()) {
+                        attempt(request, eligible, next);
+                    }
+                });
+            }, at);
+        } catch (RuntimeException ex) {
+            retrySlots.release();
+
+            throw ex;
         }
     }
 

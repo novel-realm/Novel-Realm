@@ -251,13 +251,18 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
-    void directMessagePushIncludesItsPreviewKind() throws Exception {
+    void requestsHideTheTextUntilAcceptance() throws Exception {
         long chat = open(alice, bob);
         long message = send(alice, chat, "Hello there");
 
         var payload = push.payload(new DirectPushEvent(bob.id(), chat, message)).orElseThrow();
 
-        assertThat(payload).containsEntry("preview", "Hello there").containsEntry("previewKind", "TEXT");
+        assertThat(payload).containsEntry("previewKind", "REQUEST").doesNotContainValue("Hello there");
+        put(bob, CHATS + "/" + chat + "/accept", null);
+
+        assertThat(get(alice, "/api/social/notifications/alerts?after=0").at("/0/kind").asString()).isEqualTo("DM_ACCEPTED");
+        assertThat(push.payload(new DirectPushEvent(bob.id(), chat, message)).orElseThrow())
+                .containsEntry("preview", "Hello there").containsEntry("previewKind", "TEXT");
     }
 
     @Test
@@ -387,6 +392,43 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
+    void aWithdrawnReactionCanRingAgainWithoutReplayingDuplicateWrites() throws Exception {
+        long chat = active();
+        long message = send(alice, chat, "Hello");
+        String path = CHATS + "/" + chat + "/messages/" + message + "/reaction";
+        String inbox = "/api/social/notifications";
+        var reaction = Map.of("emoji", "👍");
+        put(bob, path, reaction);
+        var notice = get(alice, inbox).at("/items/0");
+        long seq = notice.get("seq").asLong();
+        put(alice, inbox + "/" + notice.get("id").asString() + "/read", null);
+
+        put(bob, path, reaction);
+
+        assertThat(get(alice, inbox + "/alerts?after=" + seq).size()).isZero();
+
+        call(bob, "DELETE", path, null, 204);
+        call(bob, "DELETE", path, null, 204);
+
+        assertThat(get(alice, inbox + "/active?keys=" + notice.get("id").asString()).size()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM social_notice WHERE message_id = ?")
+                .param(message).query(Long.class).single()).isZero();
+
+        put(bob, path, reaction);
+        put(bob, path, reaction);
+        var fresh = get(alice, inbox + "/alerts?after=" + seq);
+
+        assertThat(fresh.size()).isOne();
+        assertThat(fresh.at("/0/kind").asString()).isEqualTo("DM_REACTION");
+        assertThat(fresh.at("/0/id").asString()).isNotEqualTo(notice.get("id").asString());
+
+        put(alice, inbox + "/" + fresh.at("/0/id").asString() + "/read", null);
+        put(bob, path, Map.of("emoji", "💙"));
+
+        assertThat(get(alice, inbox + "/alerts?after=" + fresh.at("/0/seq").asLong()).size()).isOne();
+    }
+
+    @Test
     void repliesReactionsAndRetractionsUpdateLivePreviewsAndUnreadCounts() throws Exception {
         long chat = active();
         var url = CHATS + "/" + chat + "/messages";
@@ -398,6 +440,7 @@ class DirectConversationControllerIntegrationTest {
         assertThat(get(bob, url + "/" + reply.get("id").asLong()).at("/reply/excerpt").asString()).isEqualTo("Corrigé");
         put(bob, target + "/reaction", Map.of("emoji", "👍"));
         put(bob, target + "/reaction", Map.of("emoji", "💙"));
+        assertThat(get(alice, "/api/social/notifications").at("/items/0/kind").asString()).isEqualTo("DM_REACTION");
         assertThat(get(alice, target).get("reactions").size()).isEqualTo(1);
         assertThat(get(alice, target).at("/reactions/0/emoji").asString()).isEqualTo("💙");
         call(bob, "DELETE", target + "/everyone", null, 404);

@@ -99,6 +99,7 @@ class AccountDeletionGateTest {
                 "creation_receipt.author_id",
                 "social_post_receipt.author_id", "social_reaction.user_id", "social_reply.author_id",
                 "social_report.reporter_id", "social_report.member_id", "social_notice.user_id",
+                "social_follow_alert.user_id", "social_follow_alert.actor_id",
                 "social_notice.actor_id", "social_suggestion_dismissal.user_id", "social_suggestion_dismissal.member_id",
                 "social_retained_reader.author_id", "social_retained_reader.viewer_id", "dm_settings.user_id",
                 "dm_conversation.direct_low", "dm_conversation.direct_high", "dm_conversation.first_sender",

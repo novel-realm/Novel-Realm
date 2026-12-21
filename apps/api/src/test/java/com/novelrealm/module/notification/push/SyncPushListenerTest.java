@@ -42,7 +42,7 @@ class SyncPushListenerTest {
                     sent.add(request);
 
                     return PushStatus.SENT;
-                }, Runnable::run);
+                }, Runnable::run, org.mockito.Mockito.mock(org.springframework.scheduling.TaskScheduler.class));
         when(scheduler.getClock()).thenAnswer(call -> Clock.fixed(now, ZoneOffset.UTC));
         when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
             scheduled.add(new Scheduled(call.getArgument(0), call.getArgument(1)));

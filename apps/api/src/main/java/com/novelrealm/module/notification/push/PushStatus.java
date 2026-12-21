@@ -8,6 +8,8 @@ enum PushStatus {
     TOKEN_GONE,
     /** FCM refused it or did not answer; the bell still holds the notification. */
     FAILED,
+    TRANSIENT,
+    THROTTLED,
     /** The server sends no push: it has no FCM credentials, as in development. */
     DISABLED,
 }

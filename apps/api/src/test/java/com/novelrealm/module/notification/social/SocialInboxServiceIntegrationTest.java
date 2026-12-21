@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.social.follow.MemberFollowEvent;
+import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
+import com.novelrealm.module.social.feed.PostActivityEvent;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
@@ -37,6 +41,8 @@ class SocialInboxServiceIntegrationTest {
 
     private static final String INBOX = "/api/social/notifications";
 
+    @Autowired private SocialNoticeListener listener;
+    @Autowired private SocialInboxService social;
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
 
@@ -87,6 +93,67 @@ class SocialInboxServiceIntegrationTest {
         assertThat(next.get("content").size()).isOne();
         assertThat(next.at("/content/0/seq").asLong()).isEqualTo(newest);
         assertThat(bell("?after=0&size=1").at("/content/0/seq").asLong()).isEqualTo(newest);
+    }
+
+    @Test
+    void twoRapidMentionsSurviveARepeatedFollowAndManualUnreadNeverRingsAgain() throws Exception {
+        long first = follow();
+        mention("CHAPTER_COMMENT", chapterComment(false), null, "First");
+        jdbc.sql("DELETE FROM social_follow WHERE id = ?").param(first).update();
+        follow();
+        mention("CHAPTER_COMMENT", chapterComment(false), null, "Second");
+
+        var alerts = social.alerts(readerEmail, 0, 20);
+
+        assertThat(alerts).extracting(row -> row.kind()).containsExactly("MENTION", "MENTION");
+        var key = alerts.getFirst().id();
+        mvc.perform(put(INBOX + "/" + key + "/read").with(user(readerEmail))).andExpect(status().isNoContent());
+        mvc.perform(put(INBOX + "/" + key + "/unread").with(user(readerEmail))).andExpect(status().isNoContent());
+        assertThat(inbox().get("unreadCount").asLong()).isEqualTo(2);
+        assertThat(social.alerts(readerEmail, 0, 20)).containsExactly(alerts.getLast());
+        assertThat(social.active(readerEmail, List.of(key, alerts.getLast().id()))).containsExactly(alerts.getLast().id());
+        assertThat(social.target(readerEmail, key).read()).isFalse();
+        jdbc.sql("DELETE FROM social_follow WHERE follower_id = ?").param(neighbour).update();
+        jdbc.sql("UPDATE social_follow_alert SET sent_at = now() - interval '25 hours' WHERE user_id = ?").param(reader).update();
+        follow();
+        var latest = social.alerts(readerEmail, alerts.getLast().seq(), 20);
+        assertThat(latest).extracting(row -> row.kind()).containsExactly("NEW_FOLLOWER");
+        mvc.perform(put(INBOX + "/read").param("keys", key, latest.getFirst().id()).with(user(readerEmail)))
+                .andExpect(status().isNoContent());
+        assertThat(social.unreadCount(reader)).isOne();
+    }
+
+    private long follow() {
+        long id = jdbc.sql("INSERT INTO social_follow(follower_id, followed_id, status) VALUES (?, ?, 'FOLLOWING') RETURNING id")
+                .params(neighbour, reader).query(Long.class).single();
+        listener.followChanged(new MemberFollowEvent(id, reader, neighbour, FollowNoticeKind.NEW_FOLLOWER));
+
+        return id;
+    }
+
+    @Test
+    void aPostReplyAndLikeShareThePostReceiptButNeverNotifyTheAuthorOfTheirOwnActions() {
+        long post = jdbc.sql("INSERT INTO social_post(author_id, kind, body) VALUES (?, 'NOTE', 'Hello') RETURNING id")
+                .param(reader).query(Long.class).single();
+        long reply = jdbc.sql("INSERT INTO social_reply(author_id, post_id, body) VALUES (?, ?, 'Reply') RETURNING id")
+                .params(neighbour, post).query(Long.class).single();
+        jdbc.sql("INSERT INTO social_reaction(post_id, user_id) VALUES (?, ?)").params(post, neighbour).update();
+        listener.postChanged(new PostActivityEvent(reader, neighbour, post, reply));
+        listener.postChanged(new PostActivityEvent(reader, neighbour, post, null));
+        listener.postChanged(new PostActivityEvent(reader, reader, post, null));
+
+        var alerts = social.alerts(readerEmail, 0, 20);
+
+        assertThat(alerts).extracting(row -> row.kind()).containsExactly("POST_REPLY", "POST_LIKE");
+        assertThat(alerts).allMatch(row -> Long.valueOf(post).equals(row.postId()));
+        jdbc.sql("DELETE FROM social_reaction WHERE post_id = ?").param(post).update();
+        assertThat(social.alerts(readerEmail, 0, 20)).containsExactly(alerts.getFirst());
+        social.readTarget(readerEmail, "POST", post);
+        assertThat(social.unreadCount(reader)).isZero();
+        social.read(readerEmail, alerts.getFirst().id(), false);
+        assertThat(social.unreadCount(reader)).isOne();
+        social.readTarget(readerEmail, "POST", post);
+        assertThat(social.unreadCount(reader)).isZero();
     }
 
     private JsonNode bell(String query) throws Exception {

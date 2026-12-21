@@ -23,12 +23,13 @@ public record SocialInboxResponse(List<SocialNoticeResponse> items, @Nullable St
             @Nullable String commentKind, @Nullable Long commentId, @Nullable Integer blockIndex,
             @Nullable String excerpt, int eventCount, @Nullable NovelRefResponse novelRef,
             @Nullable ChapterRefResponse chapterRef,
-            @Schema(defaultValue = "false") boolean actorDeleted) {
+            @Schema(defaultValue = "false") boolean actorDeleted, @Nullable Long postId,
+            @Nullable Long conversationId) {
 
         SocialNoticeResponse located(LocatorProjection locators) {
             return new SocialNoticeResponse(id, seq, kind, read, createdAt, actorId, actorPseudo, actorAvatarUrl, novelId,
                     novelTitle, chapterId, chapterNumber, commentKind, commentId, blockIndex, excerpt, eventCount,
-                    locators.novel(novelId, chapterId), locators.chapter(chapterId), actorDeleted);
+                    locators.novel(novelId, chapterId), locators.chapter(chapterId), actorDeleted, postId, conversationId);
         }
     }
 }

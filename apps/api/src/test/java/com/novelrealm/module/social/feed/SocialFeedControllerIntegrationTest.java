@@ -17,6 +17,31 @@ import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTest {
 
     @Test
+    void aLikeGroupSurvivesUntilTheLastReactionIsWithdrawn() throws Exception {
+        long post = publish(author, "likes", Map.of("text", "Hello"), 201).get("id").asLong();
+        String path = POSTS + "/" + post + "/reaction";
+        call(viewer, "PUT", path, null, 200);
+        call(neighbor, "PUT", path, null, 200);
+        var notice = get(author, INBOX).at("/items/0");
+        var active = INBOX + "/active?keys=" + notice.get("id").asString();
+
+        assertThat(notice.get("eventCount").asInt()).isEqualTo(2);
+
+        call(neighbor, "DELETE", path, null, 200);
+
+        assertThat(get(author, active).size()).isOne();
+        assertThat(get(author, INBOX).at("/items/0/eventCount").asInt()).isOne();
+
+        call(viewer, "DELETE", path, null, 200);
+        call(viewer, "DELETE", path, null, 200);
+
+        assertThat(get(author, active).size()).isZero();
+        assertThat(get(author, INBOX).get("unreadCount").asLong()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM social_notice WHERE post_id = ?")
+                .param(post).query(Long.class).single()).isZero();
+    }
+
+    @Test
     void privateProfilesAndSharedShelvesAreProjectedForTheActualVisitor() throws Exception {
         long shared = shelf(author, "Shared");
         long secret = shelf(author, "Secret");

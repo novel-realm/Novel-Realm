@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.springframework.scheduling.TaskScheduler;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -54,6 +55,8 @@ class PushDispatchListenerTest {
 
     private final List<PushRequest> sent = new ArrayList<>();
     private PushStatus answer = PushStatus.SENT;
+    @Mock
+    private TaskScheduler scheduler;
     private PushDispatchListener listener;
 
     @BeforeEach
@@ -64,12 +67,56 @@ class PushDispatchListenerTest {
             return answer;
         };
 
-        listener = new PushDispatchListener(notificationService, deviceService, port, Runnable::run);
+        listener = new PushDispatchListener(notificationService, deviceService, port, Runnable::run, scheduler);
+    }
+
+    @Test
+    void transientFailuresRetryOnlyTheFailedDeviceAndRecheckEligibility() {
+        var pending = new ArrayList<Runnable>();
+        when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
+            pending.add(call.getArgument(0, Runnable.class));
+
+            return null;
+        });
+
+        var request = new PushRequest("device", Map.of("type", "MENTION"), true, null);
+        answer = PushStatus.TRANSIENT;
+        listener.send(request, () -> true);
+        listener.send(request, () -> false);
+        answer = PushStatus.SENT;
+        pending.forEach(Runnable::run);
+
+        assertThat(pending).hasSize(2);
+        assertThat(sent).containsExactly(request, request, request);
+    }
+
+    @Test
+    void queuedRetriesAreBoundedAndReleaseCapacityWhenTheyRun() {
+        var pending = new ArrayList<Runnable>();
+        when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
+            pending.add(call.getArgument(0, Runnable.class));
+
+            return null;
+        });
+
+        var request = new PushRequest("device", Map.of("type", "MENTION"), true, null);
+        answer = PushStatus.TRANSIENT;
+
+        for (int i = 0; i <= PushConfig.QUEUED_PUSHES; i++) {
+            listener.send(request, () -> false);
+        }
+
+        assertThat(pending).hasSize(PushConfig.QUEUED_PUSHES);
+
+        pending.removeFirst().run();
+        listener.send(request, () -> false);
+
+        assertThat(pending).hasSize(PushConfig.QUEUED_PUSHES);
     }
 
     @Test
     void aReplyRingsEachDeviceOfTheRecipientAtOnce() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a", "b"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a", "b"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
 
         listener.onCreated(REPLY);
@@ -77,13 +124,13 @@ class PushDispatchListenerTest {
         assertThat(sent).extracting(PushRequest::token).containsExactly("a", "b");
         assertThat(sent).allSatisfy(request -> {
             assertThat(request.urgent()).isTrue();
-            assertThat(request.collapseKey()).isEqualTo(PushDispatchListener.SOCIAL);
+            assertThat(request.collapseKey()).isNull();
         });
     }
 
     @Test
     void thePushNamesTheActorAndTheNovelButNeverCarriesTheMessage() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
 
         listener.onCreated(REPLY);
@@ -105,7 +152,7 @@ class PushDispatchListenerTest {
 
     @Test
     void thePushLocatesTheNovelAndTheChapterAsTheBellDoes() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
 
         listener.onCreated(REPLY);
@@ -116,15 +163,15 @@ class PushDispatchListenerTest {
     }
 
     @Test
-    void reactionsWaitForTheDeviceToBeAwakeAndCollapseWithTheSocialOnes() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.REACTION)).thenReturn(List.of("a"));
+    void reactionsWaitForTheDeviceToBeAwakeAndCollapseOnlyWithinTheirGroup() {
+        when(deviceService.tokensShowing(RECIPIENT, "REACTION")).thenReturn(List.of("a"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.REACTION)));
 
         listener.onCreated(new NotificationCreatedEvent(NOTIFICATION, RECIPIENT, NotificationType.REACTION));
 
         assertThat(sent).singleElement().satisfies(request -> {
             assertThat(request.urgent()).isFalse();
-            assertThat(request.collapseKey()).isEqualTo(PushDispatchListener.SOCIAL);
+            assertThat(request.collapseKey()).isEqualTo("reaction-5");
             assertThat(request.data()).containsEntry("type", "REACTION");
         });
     }
@@ -132,7 +179,7 @@ class PushDispatchListenerTest {
     @Test
     void oneDeviceThatFailsNeverKeepsTheOthersFromRinging() {
         answer = PushStatus.TOKEN_GONE;
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a", "b"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a", "b"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
         doThrow(new IllegalStateException("database down")).when(deviceService).forget("a");
 
@@ -144,7 +191,7 @@ class PushDispatchListenerTest {
 
     @Test
     void aDispatchThatFailsIsLoggedAndDropped() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY))
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY"))
                 .thenThrow(new IllegalStateException("database down"));
 
         assertThatNoException().isThrownBy(() -> listener.onCreated(REPLY));
@@ -153,7 +200,7 @@ class PushDispatchListenerTest {
 
     @Test
     void aRecipientWithoutADeviceCostsNoReading() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of());
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of());
 
         listener.onCreated(REPLY);
 
@@ -163,7 +210,7 @@ class PushDispatchListenerTest {
 
     @Test
     void aQueuedPushSkipsANotificationReadBeforeDispatch() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY, true)));
 
         listener.onCreated(REPLY);
@@ -173,7 +220,7 @@ class PushDispatchListenerTest {
 
     @Test
     void aQueuedPushSkipsANotificationWhoseSenderHasLeft() {
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a"));
         when(notificationService.find(NOTIFICATION))
                 .thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY, false, true)));
 
@@ -185,7 +232,7 @@ class PushDispatchListenerTest {
     @Test
     void aTokenFcmNoLongerKnowsIsForgotten() {
         answer = PushStatus.TOKEN_GONE;
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("dead"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("dead"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
 
         listener.onCreated(REPLY);
@@ -196,7 +243,7 @@ class PushDispatchListenerTest {
     @Test
     void aFailedPushKeepsTheDevice() {
         answer = PushStatus.FAILED;
-        when(deviceService.tokensShowing(RECIPIENT, NotificationType.COMMENT_REPLY)).thenReturn(List.of("a"));
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a"));
         when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(notification(NotificationType.COMMENT_REPLY)));
 
         listener.onCreated(REPLY);

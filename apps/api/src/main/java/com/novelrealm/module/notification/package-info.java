@@ -6,6 +6,7 @@
     allowedDependencies = {
         "module.discussion :: message",
         "module.social :: follow",
+        "module.social :: feed",
         "module.messaging :: delivery",
         "module.account :: directory",
         "module.catalog :: novel",

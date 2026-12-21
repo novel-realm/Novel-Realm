@@ -6031,6 +6031,16 @@
             "nullable": true,
             "type": "string"
           },
+          "directEnabled": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "disabledKinds": {
+            "maxLength": 512,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
           "notificationsEnabled": {
             "type": "boolean"
           },
@@ -7038,6 +7048,11 @@
             "nullable": true,
             "type": "string"
           },
+          "conversationId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -7073,6 +7088,11 @@
             "nullable": true,
             "type": "string"
           },
+          "postId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "read": {
             "type": "boolean"
           },
@@ -7092,6 +7112,7 @@
           "chapterRef",
           "commentId",
           "commentKind",
+          "conversationId",
           "createdAt",
           "eventCount",
           "excerpt",
@@ -7100,6 +7121,7 @@
           "novelId",
           "novelRef",
           "novelTitle",
+          "postId",
           "read",
           "seq"
         ],
@@ -17083,6 +17105,155 @@
         ]
       }
     },
+    "/api/social/notifications/active": {
+      "get": {
+        "operationId": "SocialInbox_activeAlerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keys",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
+    "/api/social/notifications/alerts": {
+      "get": {
+        "operationId": "SocialInbox_alerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SocialNoticeResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
+    "/api/social/notifications/read": {
+      "put": {
+        "operationId": "SocialInbox_readGroup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keys",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
     "/api/social/notifications/read-all": {
       "put": {
         "operationId": "SocialInbox_markAllRead",
@@ -17109,9 +17280,133 @@
         ]
       }
     },
+    "/api/social/notifications/targets/{kind}/{id}/read": {
+      "put": {
+        "operationId": "SocialInbox_readTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
+    "/api/social/notifications/{id}": {
+      "get": {
+        "operationId": "SocialInbox_noticeTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialNoticeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
     "/api/social/notifications/{id}/read": {
       "put": {
         "operationId": "SocialInbox_markRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
+    "/api/social/notifications/{id}/unread": {
+      "put": {
+        "operationId": "SocialInbox_markUnread",
         "parameters": [
           {
             "in": "path",

@@ -23,14 +23,16 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             INSERT INTO push_device (user_id, token, notifications_enabled, social_enabled, reactions_enabled,
-                                     app_version, sync_device_id, created_at, last_seen_at)
+                                     direct_enabled, disabled_kinds, app_version, sync_device_id, created_at, last_seen_at)
             VALUES (:userId, :token, :notificationsEnabled, :socialEnabled, :reactionsEnabled,
-                    :appVersion, CAST(:syncDeviceId AS uuid), :now, :now)
+                    :direct, :disabled, :appVersion, CAST(:syncDeviceId AS uuid), :now, :now)
             ON CONFLICT (token) DO UPDATE SET
                 user_id = EXCLUDED.user_id,
                 notifications_enabled = EXCLUDED.notifications_enabled,
                 social_enabled = EXCLUDED.social_enabled,
                 reactions_enabled = EXCLUDED.reactions_enabled,
+                direct_enabled = EXCLUDED.direct_enabled,
+                disabled_kinds = EXCLUDED.disabled_kinds,
                 app_version = EXCLUDED.app_version,
                 sync_device_id = COALESCE(EXCLUDED.sync_device_id, push_device.sync_device_id),
                 last_seen_at = EXCLUDED.last_seen_at
@@ -42,6 +44,8 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
             @Param("notificationsEnabled") boolean notificationsEnabled,
             @Param("socialEnabled") boolean socialEnabled,
             @Param("reactionsEnabled") boolean reactionsEnabled,
+            @Param("direct") boolean direct,
+            @Param("disabled") @Nullable String disabled,
             @Param("appVersion") @Nullable String appVersion,
             @Param("syncDeviceId") @Nullable String syncDeviceId,
             @Param("now") Instant now);
@@ -60,9 +64,6 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
     int deleteAllButLatestSeen(@Param("userId") Long userId, @Param("kept") int kept);
 
     List<PushDeviceEntity> findByUserId(Long userId);
-
-    @Query("select d.token from PushDeviceEntity d where d.userId = :userId and d.notificationsEnabled = true")
-    List<String> enabledTokens(@Param("userId") Long userId);
 
     /** Every device of the user but the one the sync names so, which holds the change already. */
     @Query("""

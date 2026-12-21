@@ -98,7 +98,7 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     /** A posted alert bearing a former name leaves the shade. Its row stays unread in the inbox. */
     @Query(value = """
             SELECT n.id FROM notification n LEFT JOIN users u ON u.id = n.actor_id
-            WHERE n.user_id = :userId AND NOT n.is_read AND n.id IN (:ids)
+            WHERE n.user_id = :userId AND NOT n.is_read AND NOT n.reminder AND n.id IN (:ids)
                 AND NOT social_hidden(n.user_id, n.actor_id) AND u.deleted_at IS NULL
             """, nativeQuery = true)
     List<Long> findUnreadIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
@@ -123,7 +123,7 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     @Query(value = """
             SELECT n.id FROM notification n
             WHERE n.user_id = :userId
-              AND n.type = 'REACTION'
+              AND n.type = 'REACTION' AND NOT n.reminder
               AND n.comment_kind = :commentKind
               AND n.comment_id = :commentId
               AND NOT n.is_read

@@ -33,7 +33,7 @@ class PushConfig {
     private static final Logger log = LoggerFactory.getLogger(PushConfig.class);
 
     private static final int PUSH_THREADS = 2;
-    private static final int QUEUED_PUSHES = 1_000;
+    static final int QUEUED_PUSHES = 1_000;
     private static final String THREAD_PREFIX = "push-";
     private static final long REJECTION_WARNING_INTERVAL_MS = Duration.ofMinutes(1).toMillis();
 
