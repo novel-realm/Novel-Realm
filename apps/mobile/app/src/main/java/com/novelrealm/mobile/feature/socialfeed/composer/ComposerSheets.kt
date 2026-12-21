@@ -3,8 +3,6 @@ package com.novelrealm.mobile.feature.socialfeed.composer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +12,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
@@ -23,9 +20,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.core.data.passage.CardPassage
-import com.novelrealm.mobile.core.designsystem.button.NrPillButton
-import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
-import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
@@ -46,7 +40,6 @@ internal fun ComposerSheets(state: ComposerUiState, navigation: ComposerNavigati
     val close = { send(ComposerAction.Open(null)) }
 
     when (state.sheet) {
-        ComposerSheet.Rules -> RulesSheet(state.accepting, { send(ComposerAction.AcceptTerms) }, navigation.back)
         ComposerSheet.Book -> NrSheet(NrSheetSpec(
             stringResource(com.novelrealm.mobile.R.string.feed_link_novel_title), initiallyExpanded = true,
         ), close) {
@@ -67,30 +60,6 @@ internal fun ComposerSheets(state: ComposerUiState, navigation: ComposerNavigati
             CardPicker(state.quotes, navigation) { send(ComposerAction.PickCard(it)) }
         }
         null -> Unit
-    }
-}
-
-/** The rules shown once, before the first post: four lines and « J’accepte », as Google Play asks of user content. */
-@Composable
-private fun RulesSheet(accepting: Boolean, accept: () -> Unit, leave: () -> Unit) {
-    val rules = listOf(stringResource(com.novelrealm.mobile.R.string.feed_rule_kindness),
-        stringResource(com.novelrealm.mobile.R.string.feed_rule_spoilers),
-        stringResource(com.novelrealm.mobile.R.string.feed_rule_content),
-        stringResource(com.novelrealm.mobile.R.string.feed_rule_reports))
-    NrSheet(NrSheetSpec(
-        stringResource(com.novelrealm.mobile.R.string.feed_community_rules_title),
-        initiallyExpanded = true, dismissible = false,
-    ), leave) {
-        Column(Modifier.padding(horizontal = NrSpace.lg).padding(bottom = NrSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            rules.forEach { NrText(NrTextRole.Body, it) }
-            Row(Modifier.fillMaxWidth().padding(top = NrSpace.sm), Arrangement.spacedBy(NrSpace.sm, Alignment.End)) {
-                NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.feed_rules_later_label),
-                    NrPillStyle.Muted), leave)
-                NrPillButton(NrPillSpec(stringResource(com.novelrealm.mobile.R.string.feed_rules_accept_label),
-                    busy = accepting), accept)
-            }
-        }
     }
 }
 

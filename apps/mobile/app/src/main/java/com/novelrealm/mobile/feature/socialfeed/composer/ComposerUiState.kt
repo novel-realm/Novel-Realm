@@ -17,7 +17,7 @@ import com.novelrealm.mobile.core.ui.novel.chapterLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.BookCardLine
 
-enum class ComposerSheet { Rules, Book, Cards, Chapter }
+enum class ComposerSheet { Book, Cards, Chapter }
 
 /**
  * The composer: the draft, the member's own face and name beside it, whether they accepted the rules and may post
@@ -33,7 +33,6 @@ data class ComposerUiState(
     val novels: List<PickNovel> = emptyList(),
     val quotes: List<QuoteResponse>? = null,
     val encoding: Boolean = false,
-    val accepting: Boolean = false,
     val message: UiText? = null,
     val closed: Boolean = false,
     val me: UserResponse? = null,
@@ -42,7 +41,7 @@ data class ComposerUiState(
     val query: String = "",
     val chapters: List<PickChapter>? = null,
 ) {
-    val canPublish: Boolean get() = draft.canPublish && !encoding && context?.termsAccepted != false
+    val canPublish: Boolean get() = draft.canPublish && !encoding
 
     /** « Photo »: not with a card nor past four images. */
     val canAddImages: Boolean get() = draft.card == null && draft.images.size < PostDraft.MAX_IMAGES && !encoding
@@ -53,7 +52,7 @@ data class ComposerUiState(
     /** « Roman »: not with a card, which holds the book to its quote's chapter. */
     val canAnchor: Boolean get() = draft.card == null
 
-    /** A new account may not post images yet: Photo then says so, without opening the gallery for nothing. */
+    /** After the image budget is exhausted: Photo then says so, without opening the gallery for nothing. */
     val imagesAllowed: Boolean get() = context?.imagesAllowed != false
 
     /** The card of the novel under the words; a quote's card shows its book already. */
@@ -93,7 +92,6 @@ sealed interface ComposerAction {
     data object ToggleSpoiler : ComposerAction
     data class Open(val sheet: ComposerSheet?) : ComposerAction
     data class SearchNovels(val query: String) : ComposerAction
-    data object AcceptTerms : ComposerAction
     data object Publish : ComposerAction
     data object Save : ComposerAction
     data object ClearMessage : ComposerAction

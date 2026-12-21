@@ -116,12 +116,12 @@ class ComposerUiStateTest {
     }
 
     @Test
-    fun publishingWaitsForWordsOrAnAttachmentAndTheRules() {
+    fun publishingWaitsForContentAndAsksForTermsOnSubmit() {
         val accepted = ComposerContextResponse(null, null, true, null, true)
 
         assertFalse(ComposerUiState(context = accepted).canPublish)
         assertTrue(ComposerUiState(PostDraft(text = "Bonjour"), accepted).canPublish)
-        assertFalse(ComposerUiState(PostDraft(text = "Bonjour"), accepted.copy(termsAccepted = false)).canPublish)
+        assertTrue(ComposerUiState(PostDraft(text = "Bonjour"), accepted.copy(termsAccepted = false)).canPublish)
         assertFalse(ComposerUiState(PostDraft(text = "a".repeat(PostDraft.MAX_TEXT + 1)), accepted).canPublish)
     }
 

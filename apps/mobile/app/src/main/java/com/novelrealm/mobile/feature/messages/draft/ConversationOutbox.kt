@@ -99,7 +99,17 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         setDraft(MessageDraft())
         updates.submit { it.copy(pending = it.pending + entries) }
         persist()
-        entries.forEach { post(id, it) }
+
+        for ((index, entry) in entries.withIndex()) {
+            if (!post(id, entry)) {
+                val remaining = entries.drop(index)
+                val restore = if (index == 0) draft else entry.draft
+                updates.restoreAfterDecline(remaining) { setDraft(restore) }
+                persist()
+
+                break
+            }
+        }
     }
 
     suspend fun retry(key: UUID) {
@@ -113,16 +123,25 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     suspend fun online() {
         val id = updates.snapshot().chat?.id ?: return
 
-        updates.snapshot().pending.filter { it.waiting }.sortedBy { it.time }.forEach { entry ->
-            if (updates.snapshot().pending.any { it.key == entry.key && it.waiting }) post(id, entry)
+        val waiting = updates.snapshot().pending.filter { it.waiting }.sortedBy { it.time }
+
+        for (entry in waiting) {
+            val pending = updates.snapshot().pending.any { it.key == entry.key && it.waiting }
+
+            if (pending && !post(id, entry)) {
+                updates.pauseWaiting()
+                persist()
+
+                break
+            }
         }
     }
 
     /** Sends [entry] unless it left the outbox while this send waited for the one before, so that it goes once. */
-    private suspend fun post(id: Long, entry: PendingMessage) = posting.withLock {
+    private suspend fun post(id: Long, entry: PendingMessage): Boolean = posting.withLock {
         val current = updates.snapshot()
 
-        if (current.peerDeleted || current.pending.none { it.key == entry.key }) return@withLock
+        if (current.peerDeleted || current.pending.none { it.key == entry.key }) return@withLock true
 
         updates.mark(entry.key) { it.sending() }
 
@@ -134,10 +153,20 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
                         messages = (state.messages + result.data).distinctBy { it.id }.sortedBy { it.id })
                 }
             }
-            is ApiResult.Error -> updates.failed(entry, result, resend::later)
+            is ApiResult.Error -> {
+                if (result.reason == "COMMUNITY_TERMS_REQUIRED") {
+                    updates.mark(entry.key) { it.afterError(result) }
+                    persist()
+
+                    return@withLock false
+                }
+
+                updates.failed(entry, result, resend::later)
+            }
         }
 
         persist()
+        true
     }
 
     private suspend fun edit(id: Long, draft: MessageDraft, messageId: Long) {
@@ -183,6 +212,23 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     }
 
     private fun persist() { saved["outbox"] = Json.encodeToString(updates.snapshot().pending) }
+}
+
+/** Keep a newer draft intact. Otherwise return the unposted attachment and text to the editor together. */
+private fun ConversationUpdates.restoreAfterDecline(entries: List<PendingMessage>, restore: () -> Unit) {
+    val keys = entries.map { it.key }.toSet()
+
+    if (snapshot().draft == MessageDraft()) {
+        submit { state -> state.copy(pending = state.pending.filterNot { it.key in keys }) }
+        restore()
+    } else {
+        entries.forEach { entry -> mark(entry.key) { it.copy(failed = true, waiting = false) } }
+    }
+}
+
+/** After declining the rules, resume only by an explicit retry, even after the next connectivity change. */
+private fun ConversationUpdates.pauseWaiting() = submit { state ->
+    state.copy(pending = state.pending.map { if (it.waiting) it.copy(failed = true, waiting = false) else it })
 }
 
 private const val FIRST_RESEND_MILLIS = 5_000L

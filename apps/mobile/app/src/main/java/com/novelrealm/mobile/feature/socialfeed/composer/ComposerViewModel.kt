@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
+import com.novelrealm.mobile.core.network.CommunityTerms
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -7,7 +8,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
@@ -57,11 +57,7 @@ internal class ComposerViewModel(
         viewModelScope.launch {
             val context = (composer.context() as? ApiResult.Success)?.data
 
-            state.update {
-                val rules = context?.termsAccepted == false
-
-                it.copy(context = context, sheet = if (rules) ComposerSheet.Rules else it.sheet, loaded = true)
-            }
+            state.update { it.copy(context = context, loaded = true) }
         }
 
         viewModelScope.launch {
@@ -93,7 +89,6 @@ internal class ComposerViewModel(
                 state.update { it.copy(query = action.query) }
                 pickers.searchNovels(action.query, SEARCH_DELAY_MS)
             }
-            ComposerAction.AcceptTerms -> acceptTerms()
             ComposerAction.Publish -> publish()
             ComposerAction.Save -> save()
             ComposerAction.ClearMessage -> state.update { it.copy(message = null) }
@@ -166,18 +161,6 @@ internal class ComposerViewModel(
         }
     }
 
-    private fun acceptTerms() {
-        state.update { it.copy(accepting = true) }
-        viewModelScope.launch {
-            when (val result = composer.acceptTerms()) {
-                is ApiResult.Success -> state.update {
-                    it.copy(accepting = false, sheet = null, context = it.context?.copy(termsAccepted = true))
-                }
-                is ApiResult.Error -> state.update { it.copy(accepting = false, message = result.toUiText()) }
-            }
-        }
-    }
-
     // The queue and the draft are files: they are written off the main thread, the composer closing once they are.
     private fun publish() {
         val current = state.value
@@ -188,6 +171,12 @@ internal class ComposerViewModel(
 
         publishing = true
         viewModelScope.launch {
+            if (!mayPublish(current)) {
+                publishing = false
+
+                return@launch
+            }
+
             val queued = outbox.publish(draft) {
                 if (editing == null) drafts.discard(current.draft, keepImages = true)
             }
@@ -196,6 +185,22 @@ internal class ComposerViewModel(
 
             if (queued) state.update { it.copy(closed = true) }
         }
+    }
+
+    private suspend fun mayPublish(current: ComposerUiState): Boolean {
+        if (current.context?.termsAccepted != false) return true
+
+        val session = CommunityTerms.active
+        val latest = (composer.context() as? ApiResult.Success)?.data
+        val accepted = when {
+            session == null || session !== CommunityTerms.active -> false
+            latest?.termsAccepted == true -> true
+            else -> session.ask()
+        }
+
+        if (accepted) state.update { it.copy(context = it.context?.copy(termsAccepted = true)) }
+
+        return accepted
     }
 
     override fun onCleared() {
