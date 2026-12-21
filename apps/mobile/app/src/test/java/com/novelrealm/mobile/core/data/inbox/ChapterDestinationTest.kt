@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.inbox
 
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
+
 import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.data.catalog.novelRefResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
@@ -22,7 +23,7 @@ class ChapterDestinationTest {
         val row = inboxNotice("bell-1")
         val passage = row.copy(commentKind = "PASSAGE_COMMENT", blockIndex = 2)
 
-        assertEquals(chapter.copy(commentId = 12), notificationDestination(row))
+        assertEquals(chapter.copy(commentId = 12, openComments = true), notificationDestination(row))
         assertEquals(chapter.copy(block = 2, commentId = 12), notificationDestination(passage))
     }
 
@@ -34,7 +35,8 @@ class ChapterDestinationTest {
 
         val destination = notificationDestination(row)
 
-        assertEquals(CommunityChapter(CommunityNovel(7, novelRef), 70, chapterRef, commentId = 12), destination)
+        assertEquals(CommunityChapter(CommunityNovel(7, novelRef), 70, chapterRef, commentId = 12, openComments = true),
+            destination)
     }
 
     @Test
