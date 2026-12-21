@@ -1,6 +1,8 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile
 
+import com.novelrealm.mobile.core.ui.report.Reporting
+import com.novelrealm.mobile.core.ui.report.ReportOwner
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
@@ -82,8 +84,8 @@ private const val RETIRED_CATALOGUE_QUERIES = "catalogue-queries"
 private val RETIRED_PREFERENCE_FILES = listOf("library-display", "catalogue-display", "source-preferences",
     "migration-preferences", "site-network-settings")
 
-class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, DownloadsOwner, LibraryUpdateOwner,
-    Configuration.Provider, SingletonImageLoader.Factory {
+class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushComponentsOwner, DownloadsOwner,
+    LibraryUpdateOwner, Configuration.Provider, SingletonImageLoader.Factory {
     override lateinit var appContainer: AppContainer
         private set
 
@@ -91,6 +93,8 @@ class NovelRealmApp : Application(), AppContainerOwner, PushComponentsOwner, Dow
     private val localized by lazy { LocalizedContext(this) }
     private var locales: LocaleList? = null
     private lateinit var deferredStart: DeferredStart
+
+    override val reports = Reporting { appContainer.sessionStore.userId() }
 
     override val pushComponents: PushComponents by lazy {
         with(appContainer) {

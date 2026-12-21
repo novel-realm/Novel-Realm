@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.messages.info
 
+import com.novelrealm.mobile.core.designsystem.report.NrReportOptions
+import com.novelrealm.mobile.core.designsystem.report.NrReportSubject
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,9 +20,6 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
-import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
-import com.novelrealm.mobile.core.designsystem.row.NrListRow
-import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -38,7 +37,7 @@ internal data class ReportEvents(val onReason: (String) -> Unit, val onBlock: ()
 
 /** The report as a sheet of its own, from a message or from a request of the list. */
 @Composable
-internal fun ReportSheet(step: ReportStep, peer: String, events: ReportEvents) {
+internal fun MessageReportPanel(step: ReportStep, peer: String, events: ReportEvents) {
     NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_report_title)), events.onClose) {
         ReportContent(step, peer, events)
     }
@@ -59,15 +58,7 @@ internal fun ReportContent(step: ReportStep, peer: String, events: ReportEvents)
             else com.novelrealm.mobile.R.string.messages_report_message_question)
         SheetLine(question)
 
-        val reasons = listOf(stringResource(com.novelrealm.mobile.R.string.messages_report_harassment),
-            stringResource(com.novelrealm.mobile.R.string.messages_report_inappropriate),
-            stringResource(com.novelrealm.mobile.R.string.messages_report_spam),
-            stringResource(com.novelrealm.mobile.R.string.messages_report_other))
-
-        reasons.forEach { reason ->
-            NrListRow(NrRowSpec(reason, onClick = { events.onReason(reason) }, enabled = step.sending == null),
-                trailing = { if (step.sending == reason) NrProgress(Modifier.size(NrSize.iconCompact)) })
-        }
+        NrReportOptions(NrReportSubject.Private, step.sending) { events.onReason(it.name) }
 
         if (step.failed) {
             SheetLine(stringResource(com.novelrealm.mobile.R.string.messages_report_failed_message), error = true)

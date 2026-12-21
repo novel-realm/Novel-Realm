@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import com.novelrealm.mobile.core.ui.report.toApiReason
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -56,7 +57,7 @@ import com.novelrealm.mobile.feature.socialfeed.chrome.PublishButton
 import com.novelrealm.mobile.feature.socialfeed.menu.BlockDialog
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuEvents
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuSheet
-import com.novelrealm.mobile.feature.socialfeed.menu.ReportSheet
+import com.novelrealm.mobile.core.designsystem.report.NrReportSheet
 import com.novelrealm.mobile.feature.socialfeed.menu.rememberPostSharing
 import com.novelrealm.mobile.feature.socialfeed.states.FeedElsewhere
 import kotlin.math.roundToInt
@@ -262,7 +263,9 @@ private fun RefreshEffect(send: (FeedAction) -> Unit) {
 
 @Composable
 private fun FeedSheets(state: FeedUiState, send: (FeedAction) -> Unit) {
-    if (state.reporting != null) ReportSheet({ send(FeedAction.AskReport(null)) }) { send(FeedAction.Report(it)) }
+    if (state.reporting != null) NrReportSheet({ send(FeedAction.AskReport(null)) }) {
+        send(FeedAction.Report(it.toApiReason()))
+    }
 
     state.blocking?.let { post ->
         BlockDialog(post, busy = false, { send(FeedAction.Block) }, { send(FeedAction.AskBlock(null)) })

@@ -44,7 +44,7 @@ class PublishingGraph internal constructor(
     val publications by lazy {
         SocialPublicationRepository(socialFeed, retrofit.create(PostConversationApi::class.java),
             retrofit.create(SocialPublicationApi::class.java), retrofit.create(MemberSafetyApi::class.java),
-            retrofit.create(PostModerationApi::class.java))
+            retrofit.create(PostModerationApi::class.java)).also { sessions.register(it.reportReceipts) }
     }
 
     val repository by lazy {

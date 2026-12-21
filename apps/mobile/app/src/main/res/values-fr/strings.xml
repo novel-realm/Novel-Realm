@@ -1278,12 +1278,8 @@
     <string name="messages_request_decline_description">Refuser la demande</string>
     <string name="messages_request_accept_description">Accepter la demande</string>
     <string name="messages_report_title">Signaler</string>
-    <string name="messages_report_harassment">Harcèlement</string>
-    <string name="messages_report_inappropriate">Contenu inapproprié</string>
-    <string name="messages_report_spam">Spam</string>
-    <string name="messages_report_other">Autre motif</string>
-    <string name="messages_report_conversation_question">Pourquoi signalez-vous cette conversation ?</string>
-    <string name="messages_report_message_question">Pourquoi signalez-vous ce message ?</string>
+    <string name="messages_report_conversation_question">Seuls le membre et le motif seront signalés. Aucun message ne sera transmis.</string>
+    <string name="messages_report_message_question">Seuls ce message et ses pièces jointes seront transmis aux modérateurs.</string>
     <string name="messages_report_failed_message">Le signalement n’a pas pu être envoyé. Touchez un motif pour réessayer.</string>
     <string name="messages_report_thanks_title">Merci, c’est signalé.</string>
     <string name="messages_report_thanks_message">Notre équipe va examiner ce signalement.</string>

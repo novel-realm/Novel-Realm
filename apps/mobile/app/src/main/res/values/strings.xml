@@ -1566,12 +1566,8 @@
     <!-- Spoken by TalkBack on the accept button. -->
     <string name="messages_request_accept_description">Accept request</string>
     <string name="messages_report_title">Report</string>
-    <string name="messages_report_harassment">Harassment</string>
-    <string name="messages_report_inappropriate">Inappropriate content</string>
-    <string name="messages_report_spam">Spam</string>
-    <string name="messages_report_other">Other</string>
-    <string name="messages_report_conversation_question">Why are you reporting this conversation?</string>
-    <string name="messages_report_message_question">Why are you reporting this message?</string>
+    <string name="messages_report_conversation_question">Only the member and reason are reported. No messages will be shared.</string>
+    <string name="messages_report_message_question">Only this message and its attachments will be shared with moderators.</string>
     <string name="messages_report_failed_message">Couldn’t send the report. Choose a reason to try again.</string>
     <string name="messages_report_thanks_title">Thanks for letting us know.</string>
     <string name="messages_report_thanks_message">Our team will review this report.</string>

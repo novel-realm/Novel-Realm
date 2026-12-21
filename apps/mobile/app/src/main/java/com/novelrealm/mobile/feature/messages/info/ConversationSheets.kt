@@ -156,7 +156,7 @@ private fun MessageReportSheet(state: ConversationUiState, send: (ConversationAc
     val step = state.reportStep?.takeIf { it.messageId != null } ?: return
     val peer = state.chat?.member?.avatar()?.displayName().orEmpty()
 
-    ReportSheet(step, peer, ReportEvents({ send(ConversationAction.Report(it)) }, {
+    MessageReportPanel(step, peer, ReportEvents({ send(ConversationAction.Report(it)) }, {
         send(ConversationAction.DismissReport)
         block()
     }, { send(ConversationAction.DismissReport) }, canBlock = !state.peerDeleted))

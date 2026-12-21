@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.post
 
+import com.novelrealm.mobile.core.ui.report.toApiReason
 import androidx.compose.runtime.Composable
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
@@ -12,7 +13,7 @@ import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
 import com.novelrealm.mobile.feature.socialfeed.menu.BlockDialog
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuEvents
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuSheet
-import com.novelrealm.mobile.feature.socialfeed.menu.ReportSheet
+import com.novelrealm.mobile.core.designsystem.report.NrReportSheet
 
 /** What opens over a post's page: the post's sheet, the report's reasons, « Bloquer », or a reply's sheets. */
 @Composable
@@ -22,18 +23,18 @@ internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: Po
 
     when (val overlay = local.overlay) {
         PostOverlay.Menu -> PostMenuSheet(post, postMenu(post, hooks, send), close)
-        PostOverlay.Report -> ReportSheet(close) { reason ->
+        PostOverlay.Report -> NrReportSheet(close) { reason ->
             close()
-            send(PostAction.Moderate(post, PostModeration.Report, reason))
+            send(PostAction.Moderate(post, PostModeration.Report, reason.toApiReason()))
         }
         PostOverlay.Block -> BlockDialog(post, page.busy, { send(PostAction.Moderate(post, PostModeration.Block)) },
             close)
         is PostOverlay.Reply -> ReplyMenu(overlay.reply, close, ReplyMenuEvents(
             { send(PostAction.RemoveReply(overlay.reply)) }) { local.overlay = PostOverlay.ReplyReport(it) })
-        is PostOverlay.ReplyReport -> ReportSheet(close,
+        is PostOverlay.ReplyReport -> NrReportSheet(close,
             com.novelrealm.mobile.R.string.feed_report_reply_title) { reason ->
             close()
-            send(PostAction.ReportReply(post.id, overlay.reply, reason))
+            send(PostAction.ReportReply(post.id, overlay.reply, reason.toApiReason()))
         }
         null -> Unit
     }
