@@ -44,6 +44,7 @@ data class ThreadComment(
     val highlighted: Boolean = false,
     val sending: Boolean = false,
     val authorDeleted: Boolean = false,
+    val passage: Boolean = false,
 ) {
     val author: AvatarIdentity get() = AvatarIdentity.of(userId, pseudo, avatarUrl, authorDeleted)
 }
@@ -90,6 +91,7 @@ fun PassageCommentResponse.toThreadComment(): ThreadComment =
         gif = attachedGif(),
         createdAt = createdAt,
         mine = mine,
+        passage = true,
         spoiler = spoiler,
         authorDeleted = authorDeleted,
         reactions = threadReactions(reactions, myReactions),

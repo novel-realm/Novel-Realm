@@ -1,5 +1,12 @@
-package com.novelrealm.mobile.feature.profile.report
+package com.novelrealm.mobile.app.community
 
+import androidx.compose.runtime.SideEffect
+import com.novelrealm.mobile.core.ui.report.toApiReason
+import com.novelrealm.mobile.core.ui.report.reporting
+import com.novelrealm.mobile.core.designsystem.report.NrReportOptions
+import com.novelrealm.mobile.core.designsystem.report.NrReportSubject
+import com.novelrealm.client.model.Target as ReportKind
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,67 +27,54 @@ import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
-import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
-import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
-import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
-import com.novelrealm.mobile.core.designsystem.field.NrTextField
-import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
 @Composable
-fun ReportMemberScreen(route: ReportMemberRoute, navigation: ReportMemberNavigation, modifier: Modifier = Modifier,
-    viewModel: ReportMemberViewModel = viewModel(key = "report-${route.userId}",
-        factory = ReportMemberViewModel.factory(route.userId))) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val send = viewModel::onAction
-    val close = {
-        if (state.sent) send(ReportMemberAction.Done)
-        navigation.onBack()
+internal fun ReportPanel(viewer: Long?,
+    model: ReportViewModel = viewModel(key = "reports-$viewer", factory = ReportViewModel.Factory)) {
+    val state by model.uiState.collectAsStateWithLifecycle()
+    val reports = reporting()
+
+    LaunchedEffect(model) { model.watchReceipts() }
+    LaunchedEffect(model, reports) {
+        reports.requests.collect { model.onAction(ReportAction.Open(it)) }
     }
 
-    MoveWhenResumed(state.finished) { close() }
+    val target = state.target ?: return
+    val close = { model.onAction(ReportAction.Done) }
+    val member = target.kind == ReportKind.MEMBER
+    val title = when {
+        state.sent -> stringResource(R.string.profile_report_success_title)
+        member -> stringResource(R.string.profile_report_title, target.name)
+        else -> stringResource(R.string.common_report)
+    }
 
-    val title = if (state.sent) stringResource(R.string.profile_report_success_title)
-        else stringResource(R.string.profile_report_title, route.pseudo)
+    if (state.finished) SideEffect { close() }
+    NrSheet(NrSheetSpec(title, allowPartial = false, dismissible = !state.busy), close) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(NrSpace.lg)) {
+            if (state.sent) {
+                SafetyOptions(state, target.name, model::onAction, close)
+            } else {
+                val subject = if (member) NrReportSubject.Member else NrReportSubject.Content
+                NrReportOptions(subject, state.reason.takeIf { state.busy }) {
+                    model.onAction(ReportAction.Send(it.toApiReason()))
+                }
 
-    NrSheet(NrSheetSpec(title, allowPartial = false, dismissible = !state.busy), close, modifier) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(NrSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-            if (state.sent) SafetyOptions(state, route.pseudo, send, close) else ReportForm(state, send)
+                state.error?.let { NrText(NrTextRole.Secondary, it.resolve()) }
+            }
         }
     }
 }
 
 @Composable
-private fun ReportForm(state: ReportMemberUiState, send: (ReportMemberAction) -> Unit) {
-    val field = rememberDraftFieldState(state.reason)
-    val status = when {
-        state.busy -> NrButtonStatus.Loading
-        state.reason.isBlank() -> NrButtonStatus.Disabled
-        else -> NrButtonStatus.Ready
-    }
-
-    NrTextField(NrFieldModel(field.value, stringResource(R.string.profile_report_reason_label),
-        NrFieldKind.Multiline, enabled = !state.busy, error = state.error?.resolve()),
-        NrFieldEvents({ value ->
-            if (value.text.length <= MAX_REPORT_REASON) {
-                field.edit(value)?.let { send(ReportMemberAction.Edit(it)) }
-            }
-        }))
-    NrButton(NrButtonSpec(stringResource(R.string.profile_report_submit_label), state = status),
-        { send(ReportMemberAction.Send) }, Modifier.fillMaxWidth())
-}
-
-@Composable
-private fun SafetyOptions(state: ReportMemberUiState, pseudo: String, send: (ReportMemberAction) -> Unit,
+private fun SafetyOptions(state: ReportUiState, pseudo: String, send: (ReportAction) -> Unit,
     close: () -> Unit) {
-    var blocking by rememberSaveable { mutableStateOf(false) }
+    var blocking by rememberSaveable(state.target) { mutableStateOf(false) }
     val status = if (state.busy) NrButtonStatus.Disabled else NrButtonStatus.Ready
 
     Column(verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
@@ -88,13 +82,13 @@ private fun SafetyOptions(state: ReportMemberUiState, pseudo: String, send: (Rep
             NrText(NrTextRole.Section, stringResource(R.string.profile_block_confirm, pseudo))
             NrText(NrTextRole.Secondary, stringResource(R.string.profile_block_help))
             NrButton(NrButtonSpec(stringResource(R.string.common_block), NrButtonKind.Destructive, status),
-                { send(ReportMemberAction.Block) }, Modifier.fillMaxWidth())
+                { send(ReportAction.Block) }, Modifier.fillMaxWidth())
             NrButton(NrButtonSpec(stringResource(R.string.common_cancel), NrButtonKind.Text, status),
                 { blocking = false }, Modifier.fillMaxWidth())
         } else {
             NrText(NrTextRole.Secondary, stringResource(R.string.profile_report_success_message))
             NrButton(NrButtonSpec(stringResource(R.string.common_mute), NrButtonKind.Secondary, status),
-                { send(ReportMemberAction.Mute) }, Modifier.fillMaxWidth())
+                { send(ReportAction.Mute) }, Modifier.fillMaxWidth())
             NrButton(NrButtonSpec(stringResource(R.string.common_block), NrButtonKind.DestructiveText, status),
                 { blocking = true }, Modifier.fillMaxWidth())
             NrButton(NrButtonSpec(stringResource(R.string.profile_report_done_label), state = status),

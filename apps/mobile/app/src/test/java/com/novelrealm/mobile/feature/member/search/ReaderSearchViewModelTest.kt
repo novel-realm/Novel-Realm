@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.member.search
 
+import com.novelrealm.client.model.ReportReason
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.CursorPageResponseMemberSummaryResponse
 import com.novelrealm.client.model.MemberRelationStatus
@@ -59,7 +60,7 @@ class ReaderSearchViewModelTest {
         model.onAction(ReaderSearchAction.Query("Noé"))
         advanceUntilIdle()
         model.onAction(ReaderSearchAction.Opened(PersonIdentity(MEMBER_ID, "Noé", null)))
-        api.relationships.report(MEMBER_ID, "Spam")
+        api.relationships.report(MEMBER_ID, ReportReason.SPAM)
         advanceUntilIdle()
 
         assertEquals(listOf(MEMBER_ID), model.uiState.value.suggestions.rows.map { it.member.id })

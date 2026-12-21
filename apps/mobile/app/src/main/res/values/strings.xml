@@ -1981,8 +1981,6 @@
     <plurals name="profile_quote_selected_count"><item quantity="one">%1$d selected</item><item quantity="other">%1$d selected</item></plurals>
     <string name="profile_quote_withdraw_label">Remove post</string>
     <string name="profile_report_title">Report @%1$s</string>
-    <string name="profile_report_reason_label">Reason</string>
-    <string name="profile_report_submit_label">Send report</string>
     <string name="profile_report_success_title">Report sent</string>
     <string name="profile_report_success_message">Our team will review your report. You can also hide this member’s content or block them to stop messages.</string>
     <string name="profile_report_done_label">Done</string>

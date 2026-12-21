@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.root
 
+import com.novelrealm.mobile.app.community.ReportPanel
 import com.novelrealm.mobile.app.community.CommunityTermsPanel
 import android.content.Intent
 import androidx.activity.ComponentActivity
@@ -87,6 +88,7 @@ fun AppRootScreen(
                 }
             }) { discardNavigation ->
                 MessageSessionScreen()
+                ReportPanel(uiState.accountId)
                 AppNavHost(RootNavigation(
                     onLogout = {
                         discardNavigation()

@@ -1,5 +1,9 @@
-package com.novelrealm.mobile.feature.profile.report
+package com.novelrealm.mobile.app.community
 
+import kotlinx.coroutines.flow.combine
+import com.novelrealm.client.model.ReportReason
+import com.novelrealm.mobile.core.ui.report.ReportTarget
+import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -18,55 +22,74 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal const val MAX_REPORT_REASON = 1000
+internal data class ReportUiState(val target: ReportTarget? = null, val reason: String = "", val busy: Boolean = false,
+    val sent: Boolean = false, val finished: Boolean = false, val error: UiText? = null)
 
-data class ReportMemberUiState(val reason: String = "", val busy: Boolean = false, val sent: Boolean = false,
-    val finished: Boolean = false, val error: UiText? = null)
-
-sealed interface ReportMemberAction {
-    data class Edit(val reason: String) : ReportMemberAction
-    data object Send : ReportMemberAction
-    data object Mute : ReportMemberAction
-    data object Block : ReportMemberAction
-    data object Done : ReportMemberAction
+internal sealed interface ReportAction {
+    data class Open(val target: ReportTarget) : ReportAction
+    data class Send(val reason: ReportReason) : ReportAction
+    data object Mute : ReportAction
+    data object Block : ReportAction
+    data object Done : ReportAction
 }
 
-class ReportMemberViewModel(private val memberId: Long, private val handle: SavedStateHandle,
-    private val relationships: RelationshipRepository) : ViewModel() {
-    private val state = MutableStateFlow(ReportMemberUiState(reason = handle["reason"] ?: "",
-        sent = handle.get<Boolean>("sent") == true))
-    val uiState: StateFlow<ReportMemberUiState> = state.asStateFlow()
+internal class ReportViewModel(private val handle: SavedStateHandle, private val relationships: RelationshipRepository,
+    private val publications: SocialPublicationRepository? = null) : ViewModel() {
+    private val state = MutableStateFlow(ReportUiState(handle.get<String>("target")?.let(ReportTarget::decode),
+        reason = handle["reason"] ?: "", sent = handle.get<Boolean>("sent") == true))
+    val uiState: StateFlow<ReportUiState> = state.asStateFlow()
 
-    fun onAction(action: ReportMemberAction) {
-        if (state.value.busy) return
+    internal suspend fun watchReceipts() {
+        val receipts = publications?.reportReceipts ?: return
 
-        when (action) {
-            is ReportMemberAction.Edit -> if (!state.value.sent && action.reason.length <= MAX_REPORT_REASON) {
-                handle["reason"] = action.reason
-                state.update { it.copy(reason = action.reason, error = null) }
-            }
-            ReportMemberAction.Send -> send()
-            ReportMemberAction.Mute -> restrict(MemberCommand.Mute)
-            ReportMemberAction.Block -> restrict(MemberCommand.Block)
-            ReportMemberAction.Done -> {
-                handle.remove<Boolean>("sent")
-                state.value = ReportMemberUiState()
+        combine(receipts.entries, uiState) { queue, current ->
+            queue.firstOrNull()?.takeIf { current.target == null }
+        }.collect { receipt ->
+            if (receipt != null && state.value.target == null && receipts.take(receipt)) {
+                open(ReportTarget(receipt.kind, receipt.id, receipt.author, receipt.name), sent = true)
             }
         }
     }
 
-    private fun send() {
-        val reason = state.value.reason
+    private fun open(target: ReportTarget, sent: Boolean = false) {
+        if (state.value.target != null) return
 
-        if (reason.isBlank() || state.value.sent) return
+        handle["target"] = target.encode()
+        handle["sent"] = sent
+        handle.remove<String>("reason")
+        state.value = ReportUiState(target, sent = sent)
+    }
 
-        state.update { it.copy(busy = true, error = null) }
+    fun onAction(action: ReportAction) {
+        if (state.value.busy) return
+
+        when (action) {
+            is ReportAction.Open -> open(action.target)
+            is ReportAction.Send -> send(action.reason)
+            ReportAction.Mute -> restrict(MemberCommand.Mute)
+            ReportAction.Block -> restrict(MemberCommand.Block)
+            ReportAction.Done -> {
+                handle.remove<Boolean>("sent")
+                handle.remove<String>("target")
+                handle.remove<String>("reason")
+                state.value = ReportUiState()
+            }
+        }
+    }
+
+    private fun send(reason: ReportReason) {
+        val target = state.value.target ?: return
+
+        if (state.value.sent) return
+
+        handle["reason"] = reason.name
+        state.update { it.copy(busy = true, reason = reason.name, error = null) }
         viewModelScope.launch {
-            when (val result = relationships.report(memberId, reason)) {
+            when (val result = relationships.report(target.id, reason, target.kind)) {
                 is ApiResult.Success -> {
                     handle.remove<String>("reason")
                     handle["sent"] = true
-                    state.value = ReportMemberUiState(sent = true)
+                    state.value = ReportUiState(target, sent = true)
                 }
                 is ApiResult.Error -> state.update { it.copy(busy = false, error = result.toUiText()) }
             }
@@ -74,6 +97,8 @@ class ReportMemberViewModel(private val memberId: Long, private val handle: Save
     }
 
     private fun restrict(command: MemberCommand) {
+        val memberId = state.value.target?.author ?: return
+
         if (!state.value.sent || state.value.finished) return
 
         state.update { it.copy(busy = true, error = null) }
@@ -86,9 +111,10 @@ class ReportMemberViewModel(private val memberId: Long, private val handle: Save
     }
 
     companion object {
-        fun factory(memberId: Long) = viewModelFactory {
+        val Factory = viewModelFactory {
             initializer {
-                ReportMemberViewModel(memberId, createSavedStateHandle(), appContainer().relationshipRepository)
+                ReportViewModel(createSavedStateHandle(), appContainer().relationshipRepository,
+                    appContainer().socialPublicationRepository)
             }
         }
     }

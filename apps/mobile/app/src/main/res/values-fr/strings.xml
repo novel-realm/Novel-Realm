@@ -1617,8 +1617,6 @@
     <plurals name="profile_quote_selected_count"><item quantity="one">%1$d sélectionnée</item><item quantity="many">%1$d sélectionnées</item><item quantity="other">%1$d sélectionnées</item></plurals>
     <string name="profile_quote_withdraw_label">Retirer la publication</string>
     <string name="profile_report_title">Signaler @%1$s</string>
-    <string name="profile_report_reason_label">Motif</string>
-    <string name="profile_report_submit_label">Envoyer le signalement</string>
     <string name="profile_report_success_title">Signalement envoyé</string>
     <string name="profile_report_success_message">Notre équipe examinera votre signalement. Vous pouvez aussi masquer les contenus de ce membre ou le bloquer pour empêcher les messages privés.</string>
     <string name="profile_report_done_label">Terminé</string>
