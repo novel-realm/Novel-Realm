@@ -18,44 +18,49 @@ The server announces no new chapter: a sheet report rings nobody, since one memb
 
 ## Social notices
 
-The follows have notices of their own, in the table `social_notice`: a new follower, a follow request and an accepted request. `SocialNoticeListener` writes them from the `MemberFollowEvent` that [The feed and members](social.md#follows-and-suggestions) describes, in the transaction of the follow. An accepted request removes the notice of the request, and a notice from a member hidden from the recipient is not written. The notices take their numbers from the same `notification_seq`, so that they sort among the lines of the bell.
+Each source applies the same newest-first cursor and unread filter before the merge. Fetching one page plus one extra row from each source bounds the merge and preserves the next cursor. The merged inbox at `GET /api/social/notifications` orders comment alerts and `social_notice` rows by the same sequence. A social row points to the follow, post, reply, conversation or message that caused it. The API checks visibility again when listing, delivering and opening a row. A post like belongs to one unread group. Removing a like updates its group. Withdrawing the last like or a direct message reaction deletes the notice and triggers a silent refresh after commit. Adding the reaction again creates a fresh notice. Repeating an identical write has no effect. A new reply has its own row. An actor never receives a notice for their own action.
 
-`GET /api/social/notifications` (`SocialInboxService`) merges the two tables into one list by number, with a cursor and a count of everything unread, and marks a notice read by the id it gives it. This merged inbox is the one the app reads, in `feature/inbox`. The social notices have no push and no stream event: they show the next time the inbox loads.
+For a new follow or follow request, `social_follow_alert` reserves a 24-hour window for the sender, recipient and action. Removing the relationship preserves that window. Repeating the request still leaves it actionable in the list of requests. Acceptance has its own notice. The window does not apply to comments, mentions, messages or reactions.
+
+The opaque keys `bell-<id>` and `social-<id>` keep the two sources distinct. The single-row read and unread routes, the group read route and read-all update the server. An unread reminder appears in the badge and filter but is excluded from delivery and from open reaction groups. Visiting a post, profile, conversation or comment directly can clear its related receipts. The app resolves the same current row for taps from Android and the inbox. Missing content gives a short unavailable notice and consumes the receipt. A temporary lookup failure leaves the row unread.
 
 ## Push notifications
 
-A phone receives pushes once it has registered its token, with `POST /api/me/devices`, at the start of the app and at each sign-in (`PushSession` in `app/notify/delivery`). The registration says which kinds the phone shows: social lines, reactions, chapters and direct messages, each following a channel of Android. A token belongs to one account at a time and moves to the account that signs in; a sign-out removes it. A member keeps at most ten phones, and `PushDeviceJob` forgets every night the phones that have not been seen for 60 days.
+The app registers the FCM token, global permission and enabled channels at sign-in and checks them again when it returns from Android settings. A token belongs to one account. The API keeps up to ten devices per member and removes devices unseen for 60 days.
 
-`PushDispatchListener` receives each `NotificationCreatedEvent` after the commit, on an executor of its own with a bounded queue: a burst of pushes never holds a thread of the requests, and when the queue is full a push is dropped with a warning in the log. It sends only to the phones that show that kind, and only if the line is still unread. The push carries the pseudo of the member who acted and the title of the novel, never the text of a message, and the locators of the novel and the chapter of the line, as JSON, so that the app opens them among its own rows ([Sync](sync.md#locators)). A reply or a mention wakes the phone at once; a reaction or new chapters wait until it is awake. FCM keeps only the latest push of a key while the phone is offline, and there are two keys, one for social lines, reactions included, and one for chapters. When a line is read, every phone of the member receives a silent push that refreshes its unread count.
+| Android channel | Event | FCM priority |
+|---|---|---|
+| `direct_messages` | Direct message | High |
+| `dm_request` | Message request without a text preview | High |
+| `dm_accepted` | Message request accepted | Normal |
+| `dm_reaction` | Reaction to a message | Normal |
+| `social` | Chapter or passage reply | High |
+| `mention` | Comment mention | High |
+| `reactions` | Grouped comment reactions | Normal |
+| `post_reply` | Reply to a post | High |
+| `post_like` | Grouped likes on a post | Normal |
+| `new_follower` | New follower | Normal |
+| `follow_request` | Follow request | Normal |
+| `follow_request_accepted` | Follow request accepted | Normal |
+
+`PushRequest.visible` gives each independent event its own delivery. Only grouped reactions and likes use the id of their group as a collapse key. Silent read, message and reading synchronization can coalesce. Android groups the individual alerts itself. Posting a second notification as a summary for every channel can evict recent alerts on phones with a per-app limit. The Android public version contains the application name and one generic label. Direct messages and message requests use the message label. Every other event uses the notification label.
+
+One dispatcher selects devices, applies the delivery policy and checks eligibility again on retries for comments, social events and direct messages. It runs after commit on a bounded executor. At most 1,000 delayed retries wait for the scheduler. A transport failure, HTTP 408 or a server error schedules up to three retries with increasing delays. Rate limiting starts at one minute. Each visible retry checks the device and current content again. Pending retries live in memory. Restarting the process or exhausting the queue leaves the durable inbox and message history available for recovery.
 
 `SyncPushListener` tells a member's phones that their reading changed on another device: after the commit of a batch of [the sync](sync.md) that changed rows, the other phones receive a silent push, with `sync` set to `reading` and the key `reading-sync`, that starts a pull. A member who reads sends a batch every few seconds, so the phones hear at most once every 30 seconds, the batches in between told together at its end; a batch one phone alone sent does not ring that phone, which the registration names by its `syncDeviceId`. The throttle is held in the memory of the one instance of the API. Like the read push, it reaches a phone whose channels are off.
 
 `FcmPushAdapter` talks to the HTTP v1 API of Firebase Cloud Messaging. It forgets a token only when Firebase answers that the token is no longer registered or invalid, never on a transient failure. Without Firebase credentials the API uses `NoopPushAdapter` and sends nothing, which [Configuration](../operations/configuration.md#environment-variables) explains.
 
-On the phone, `NovelRealmMessagingService` receives the data message. `PushHandler` displays a bell alert from the data alone and remembers its number. [Direct messages](messaging.md#the-messaging-stream) require a fresh check of the conversation before display. Each push lands in a channel of Android (`app/notify/display/PushChannel.kt`). The following table gives the channels:
-
-| Channel | Label in the app | Importance | Receives |
-|---|---|---|---|
-| `direct_messages` | **Messages privés** | high | Direct messages |
-| `social` | **Réponses et mentions** | high | Replies and mentions |
-| `reactions` | **Réactions** | default | Reactions |
-
-On a locked screen with a secure lock, a push shows its public version, without the excerpt. The app asks for the permission to show notifications once per session on Android 13 and later, after sign-in, and never over the prompt of an update (`app/notify/permission`).
-
 ## Live badges
 
-A browser client can keep a bell live through `GET /api/notifications/stream`, which sends an event `notification` with the latest number and the unread count each time a line is written or read, after the commit. A member holds at most five such streams.
-
-The app does not hold that stream. It counts on the pushes while it runs, and reads the unread count again once each time it returns to the foreground, within a short cache window (`NotificationRepository`); a change of tab or of screen asks nothing. The streams the app does hold are the one of the chapter on screen, described in [Comments, reviews and quotes](community.md#live-updates), and the messaging stream of [Direct messages](messaging.md#the-messaging-stream). [The API and its modules](../architecture/api.md#streams-of-server-sent-events) describes the rules every stream shares.
+The browser stream `GET /api/notifications/stream` publishes the latest sequence and unread count of the merged inbox after commit. The app refreshes the count after changes and on return to the foreground. The envelope counts conversations separately, including unread incoming requests. See [Direct messages](messaging.md#the-messaging-stream).
 
 ## Catch-up in the app
 
-Some pushes never arrive: Firebase drops the pushes it held too long for a phone that stayed offline, and a phone without Google Play services receives none. The app therefore catches up on the bell by number, in `app/notify/catchup`. `NotificationCatchUp` reads the pages that follow the last number the phone knows, twenty lines at a time, and shows what it finds. The first run of a session starts from the newest line, so that a member who signs in is not flooded with the past. A line shown by a push and found again by the catch-up keeps its server id, so that it never shows twice.
+An FCM message wakes the ordered inbox reader. On a fresh sign-in the app requests the current sequence before registering the device to avoid replaying history. If a hint arrives without a saved starting point, the app recovers eligible unread entries from zero. The first hint may arrive out of order. From then on, `GET /api/social/notifications/alerts` returns deliverable rows after the saved cursor, oldest first. A later hint cannot advance that cursor past another row. Each posted notification uses its stable key and `GET /api/social/notifications/active` reconciles visible keys with the server. Direct messages use a per-conversation snapshot so previews reflect edits, removals and privacy settings.
 
-`CatchUpWorker` runs that catch-up in WorkManager. It runs once when Firebase reports that it dropped pushes, and every 30 minutes while a member is signed in on a phone without Google Play services, which `PushScheduler` arranges.
+A local receipt requests a separate check of posted notifications. A delivery worker already performs that check, so its badge refresh does not schedule another one. WorkManager runs the check on delivery, when Firebase discards pending messages and when the app returns to the foreground. Devices without Google Play services also poll every 30 minutes. Signing out or changing accounts clears account-specific alerts, including library updates and downloads. The saved queue, downloaded files and application update notifications remain independent.
 
 ## Preferences
 
-The notification settings of the app (`feature/settings/notifications`) follow Mihon and leave to Android what Android already does. The section **Sur cet appareil** (on this device) shows whether the app may notify and the state of each channel. It opens the settings of the system to change them, rather than keeping switches of its own that could contradict the system. The registration of the phone tells the API which channels are on, and the API sends nothing to a phone whose channel is off. The section **Messages privés** (direct messages) holds **Afficher un aperçu du message** (show a preview of the message), the preview setting of [Direct messages](messaging.md#settings-and-reports), which the server applies when it builds the push.
-
-New chapters are no push: the library update of the phone announces them on its own channels, **Nouveaux chapitres**, **Mise à jour de la bibliothèque** and **Erreurs de mise à jour de la bibliothèque**, which the section **Sur cet appareil** lists with the others, as [The library](library.md#updating-the-library-on-the-phone) explains. The channel of the pushed chapters is gone from the phone; the registration tells the server it shows none, and the app drops a new-chapter push or bell line an older server still sends.
+The notification settings screen opens the system settings for each channel. Each channel controls only its own event. For example, disabling replies leaves mentions enabled. Earlier app versions share one channel for both. Silent synchronization continues even with all visible alerts disabled. The preview preference in [Direct messages](messaging.md#settings-and-reports) applies to accepted conversations. New chapters use the separate [library update channels](library.md#updating-the-library-on-the-phone).

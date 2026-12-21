@@ -17,7 +17,7 @@ The following table lists the eleven business modules and what each owns, as the
 | `catalog` | The works, the editions that publish them and their chapters, which members' sheet reports alone add and nothing deletes, the chapter lists the app reads by edition, the locators that say where a work and a chapter stand at their source, the merge of two works and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the sheets and the index, [Sync](../features/sync.md) the chapter lists and the locators. |
 | `discussion` | Chapter comments and their threads, reactions, votes, mentions and their suggestions, the GIF search proxy and the favourite GIFs, and the live stream of a chapter. |
 | `messaging` | Direct conversations, requests and their settings, sending and history, reactions and mentions, sharing a novel, a chapter, a quote or a post, reports, the stream of the messages and the push it hands over. |
-| `notification` | The bell and its read state, the notices of follows, the push devices and the push through FCM, and the stream of the bell. |
+| `notification` | The bell and its read state, post, follow and message notices, the push devices and the push through FCM, and the stream of the bell. |
 | `passage` | Passage annotations anchored on a block of a chapter: comments, reactions, quotes and quote cards. |
 | `release` | The release the server runs and the address of its APK, which the update prompt of the app reads. |
 | `review` | Reviews and ratings of novels. |
@@ -86,7 +86,7 @@ flowchart LR
   module_notification -- "chapter, locator, merge, novel" --> module_catalog
   module_notification -- "message" --> module_discussion
   module_notification -- "delivery" --> module_messaging
-  module_notification -- "follow" --> module_social
+  module_notification -- "feed, follow" --> module_social
   module_notification -- "change" --> module_sync
   module_notification --> platform_stream
   module_passage -- "directory" --> module_account
