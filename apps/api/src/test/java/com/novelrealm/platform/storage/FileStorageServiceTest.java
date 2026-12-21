@@ -3,7 +3,12 @@ package com.novelrealm.platform.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+
+import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -21,8 +26,22 @@ import com.novelrealm.platform.web.ErrorKind.Platform;
 
 class FileStorageServiceTest {
 
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0};
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0};
+    private static final byte[] BROKEN = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0};
+    private static final byte[] PNG = image("png");
+    private static final byte[] JPEG = image("jpg");
+
+    private static byte[] image(String type) {
+        var bytes = new ByteArrayOutputStream();
+
+        try {
+            ImageIO.write(new BufferedImage(1600, 100, BufferedImage.TYPE_INT_RGB), type, bytes);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+
+        return bytes.toByteArray();
+    }
+
     private static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
     private static final String AVATARS = "avatars";
     private static final String BANNERS = "banners";
@@ -51,18 +70,19 @@ class FileStorageServiceTest {
     }
 
     @Test
-    void anAvatarIsWrittenUnderAvatarsWithTheExtensionOfItsBytes() {
+    void anAvatarIsResizedAndRewrittenAsJpeg() throws IOException {
         String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
 
-        assertThat(publicUrl).startsWith("/uploads/avatars/u7-").endsWith(".png");
+        assertThat(ImageIO.read(storage.fileOf(publicUrl).orElseThrow().toFile()).getWidth()).isEqualTo(400);
+        assertThat(publicUrl).startsWith("/uploads/avatars/u7-").endsWith(".clean.jpg");
         assertThat(uploads.resolve(publicUrl.substring(FileStorageService.PUBLIC_PREFIX.length()))).exists();
     }
 
     @Test
     void aBannerIsWrittenUnderBannersWhateverItsAnnouncedName() {
-        assertThat(storage.storeImage(file(WEBP), 7L, BANNERS, BANNER_MEGABYTES))
-                .startsWith("/uploads/banners/")
-                .endsWith(".webp");
+        assertThatThrownBy(() -> storage.storeImage(file(WEBP), 7L, BANNERS, BANNER_MEGABYTES))
+                .isInstanceOf(ApiException.class);
+        assertThat(storage.storeImage(file(PNG), 7L, BANNERS, BANNER_MEGABYTES)).startsWith("/uploads/banners/");
         assertThat(storage.storeImage(file(JPEG), 7L, BANNERS, BANNER_MEGABYTES)).endsWith(".jpg");
     }
 
@@ -85,12 +105,12 @@ class FileStorageServiceTest {
                     assertThat(failure.code()).isEqualTo(Platform.UPLOAD_TOO_LARGE);
                     assertThat(failure.args().get("maxMegabytes")).isEqualTo(AVATAR_MEGABYTES);
                 });
-        assertThat(storage.storeImage(file(large), 7L, BANNERS, BANNER_MEGABYTES)).endsWith(".png");
+        assertThat(storage.storeImage(file(large), 7L, BANNERS, BANNER_MEGABYTES)).endsWith(".clean.jpg");
     }
 
     @Test
     void anImageWithASignatureButNoPixelsHasItsOwnError() {
-        assertThatThrownBy(() -> storage.readEncodedImage(file(PNG), AVATAR_MEGABYTES))
+        assertThatThrownBy(() -> storage.readEncodedImage(file(BROKEN), AVATAR_MEGABYTES))
                 .isInstanceOfSatisfying(ApiException.class, failure -> assertThat(failure.code()).isEqualTo(Platform.IMAGE_UNREADABLE));
     }
 
@@ -108,7 +128,7 @@ class FileStorageServiceTest {
         String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
         Files.writeString(workspace.resolve("secret.txt"), "keep");
 
-        assertThat(storage.fileOf(publicUrl)).hasValueSatisfying(file -> assertThat(file).hasBinaryContent(PNG));
+        assertThat(storage.fileOf(publicUrl)).hasValueSatisfying(file -> assertThat(file).hasBinaryContent(FileStorageService.encode(PNG, 400).jpeg()));
         assertThat(storage.fileOf("/uploads/../secret.txt")).isEmpty();
         assertThat(storage.fileOf("/uploads/avatars/missing.png")).isEmpty();
         assertThat(storage.fileOf("https://lh3.googleusercontent.com/picture")).isEmpty();
