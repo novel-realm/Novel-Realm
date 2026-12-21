@@ -107,8 +107,8 @@ class MemberSuggestionControllerIntegrationTest {
         members.follow(viewer, requested, "REQUESTED");
         members.restrict(blocker, viewer, "BLOCK");
         members.restrict(viewer, muted, "MUTE");
-        jdbc.sql("INSERT INTO social_report(reporter_id, member_id, kind, reason_code) VALUES (?, ?, 'MEMBER', 'SPAM')")
-                .params(viewer.id(), reported.id()).update();
+        jdbc.sql("INSERT INTO social_report(reporter_id, member_id, target_id, kind, reason_code) VALUES (?, ?, ?, 'MEMBER', 'SPAM')")
+                .params(viewer.id(), reported.id(), reported.id()).update();
         String dismissal = "/api/me/suggestion-dismissals/" + dismissed.id();
         members.call(viewer, "PUT", dismissal, 204);
         members.call(viewer, "PUT", dismissal, 204);

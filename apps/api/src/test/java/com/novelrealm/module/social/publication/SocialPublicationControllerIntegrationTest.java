@@ -112,8 +112,7 @@ class SocialPublicationControllerIntegrationTest {
     @Test
     void imagesAreReencodedBoundToOnePostAndVeiledByTheirShape() throws Exception {
         call(author, "PUT", "/api/me/community-terms", null, 204);
-        upload(author, png(3000, 1500), 403);
-        jdbc.sql("UPDATE users SET created_at = now() - interval '2 days' WHERE id = ?").param(author.id()).update();
+        assertThat(get(author, "/api/social/composer").get("imagesAllowed").asBoolean()).isTrue();
         JsonNode image = upload(author, png(3000, 1500), 201);
 
         assertThat(image.get("width").asInt()).isEqualTo(2048);
@@ -133,6 +132,82 @@ class SocialPublicationControllerIntegrationTest {
         assertThat(call(viewer, "POST", POSTS + "/" + post + "/reveal", null, 200).at("/content/media/0/alt").asString())
                 .isEqualTo("Mer");
         publish(author, "again", Map.of("media", List.of(Map.of("id", image.get("id").asLong()))), 400);
+    }
+
+    @Test
+    void aGalleryKeepsTheOriginalImageOrderAndSurvivesADeletedFile() throws Exception {
+        call(author, "PUT", "/api/me/community-terms", null, 204);
+        var first = upload(author, png(16, 10), 201);
+        var second = upload(author, png(12, 12), 201);
+        var missing = upload(author, png(8, 8), 201);
+        var media = List.of(Map.of("id", first.get("id").asLong(), "alt", "Wide"),
+                Map.of("id", missing.get("id").asLong(), "alt", "Missing"),
+                Map.of("id", second.get("id").asLong(), "alt", "Square"));
+        long post = publish(author, "photos", Map.of("media", media), 201).get("id").asLong();
+        String path = POSTS + "/" + post + "/reports";
+        Files.delete(stored(missing));
+        call(viewer, "POST", path, Map.of("reasonCode", "OTHER"), 204);
+        Files.delete(stored(first));
+        call(member("Second"), "POST", path, Map.of("reasonCode", "SPAM"), 204);
+
+        assertThat(jdbc.sql("""
+                SELECT a.source FROM report_attachment a JOIN social_report r ON r.id = a.report_id
+                WHERE r.post_id = ? AND r.evidence->'attachments'->>a.position::int = a.source
+                ORDER BY r.id, a.position
+                """).param(post).query(String.class).list()).containsExactly(
+                        first.get("url").asString(), second.get("url").asString(),
+                        first.get("url").asString(), second.get("url").asString());
+    }
+
+    @Test
+    void theQueueGroupsReportsAndDoesNotResolveLaterEvidence() throws Exception {
+        var moderator = member("Moderator", "moderator@example.test");
+        long review = jdbc.sql("""
+                INSERT INTO review(user_id, novel_id, rating, body, created_at, updated_at)
+                VALUES (?, ?, 4, 'Original', now(), now()) RETURNING id
+                """).params(author.id(), novel).query(Long.class).single();
+        String path = "/api/community/REVIEW/" + review + "/reports";
+        String queue = "/api/admin/reports";
+        call(author, "POST", path, Map.of("reasonCode", "SPAM"), 400);
+        call(viewer, "POST", path, Map.of("reasonCode", "IMPERSONATION"), 400);
+        call(viewer, "POST", path, Map.of("reasonCode", "SPOILER"), 204);
+        call(viewer, "POST", path, Map.of("reasonCode", "SPOILER"), 204);
+        long first = get(moderator, queue + "?kind=REVIEW").at("/items/0/id").asLong();
+        call(viewer, "GET", queue + "/" + first + "/submissions", null, 403);
+        jdbc.sql("UPDATE review SET body = 'Edited' WHERE id = ?").param(review).update();
+        call(member("Second"), "POST", path, Map.of("reasonCode", "SPAM"), 204);
+
+        var grouped = get(moderator, queue + "?reason=SPOILER&kind=REVIEW").at("/items/0");
+        assertThat(grouped.get("total").asLong()).isEqualTo(2);
+        assertThat(grouped.get("counts").asString()).contains("SPAM", "SPOILER");
+        jdbc.sql("DELETE FROM review WHERE id = ?").param(review).update();
+        var rows = get(moderator, queue + "/" + grouped.get("id").asLong() + "/submissions");
+        assertThat(rows.at("/items/0/snapshot").asString()).contains("Edited");
+        assertThat(rows.at("/items/1/snapshot").asString()).contains("Original");
+        call(moderator, "PUT", queue + "/" + first + "/reviewed", null, 204);
+        assertThat(get(moderator, queue + "?kind=REVIEW").at("/items/0/total").asLong()).isOne();
+        assertThat(get(moderator, queue + "?kind=REVIEW&reviewed=true").at("/items/0/id").asLong()).isEqualTo(first);
+    }
+
+    @Test
+    void readersCanReportPublicCommentsButNeverPrivatePassages() throws Exception {
+        long chapter = chapter(4);
+        long comment = jdbc.sql("""
+                INSERT INTO chapter_comment(chapter_id, user_id, body, created_at, updated_at)
+                VALUES (?, ?, 'Thread', now(), now()) RETURNING id
+                """).params(chapter, author.id()).query(Long.class).single();
+        long passage = jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset,
+                    kind, body, created_at) VALUES (?, ?, 0, 'abc', 0, 2, 'COMMENT', 'Passage', now()) RETURNING id
+                """).params(chapter, author.id()).query(Long.class).single();
+        var body = Map.of("reasonCode", "SPAM");
+        String path = "/api/community/PASSAGE_COMMENT/" + passage + "/reports";
+        call(viewer, "POST", path, body, 404);
+        jdbc.sql("UPDATE passage_annotation SET is_private = false WHERE id = ?").param(passage).update();
+        call(viewer, "POST", path, body, 204);
+        call(viewer, "POST", "/api/community/CHAPTER_COMMENT/" + comment + "/reports", body, 204);
+        assertThat(jdbc.sql("SELECT evidence->>'body' FROM social_report WHERE reporter_id = ?")
+                .param(viewer.id()).query(String.class).list()).containsExactlyInAnyOrder("Thread", "Passage");
     }
 
     @Test
@@ -158,16 +233,16 @@ class SocialPublicationControllerIntegrationTest {
     }
 
     @Test
-    void aMemberPublishesAtMostTwentyPostsADay() throws Exception {
+    void aMemberMayBurstUntilTheConfiguredWindowIsFull() throws Exception {
         call(author, "PUT", "/api/me/community-terms", null, 204);
-        jdbc.sql("INSERT INTO social_post(author_id, kind, body) SELECT ?, 'NOTE', 'Note ' || i FROM generate_series(1, 20) i")
+        jdbc.sql("INSERT INTO community_usage VALUES (?, 'POST', now() + interval '1 minute', 60)")
                 .param(author.id()).update();
 
         var error = publish(author, "twenty-first", Map.of("text", "One more"), 429);
-        assertThat(error.at("/code").asString()).isEqualTo("POST_DAILY_LIMIT");
-        assertThat(error.at("/args/limit").asString()).isEqualTo("20");
+        assertThat(error.at("/code").asString()).isEqualTo("TOO_MANY_REQUESTS");
+        assertThat(jdbc.sql("SELECT used FROM community_usage WHERE user_id = ? AND action = 'POST'").param(author.id()).query(Integer.class).single()).isEqualTo(60);
 
-        jdbc.sql("UPDATE social_post SET published_at = now() - interval '2 days' WHERE author_id = ?").param(author.id()).update();
+        jdbc.sql("UPDATE community_usage SET resets_at = now() - interval '1 second' WHERE user_id = ?").param(author.id()).update();
 
         assertThat(publish(author, "tomorrow", Map.of("text", "One more"), 201).get("kind").asString()).isEqualTo("NOTE");
     }
@@ -186,7 +261,7 @@ class SocialPublicationControllerIntegrationTest {
         assertThat(context.at("/chapter/chapterRef/address").asString()).isEqualTo("/c/2");
         assertThat(context.at("/finished/novelId").asLong()).isEqualTo(novel);
         assertThat(context.at("/finished/novelRef/address").asString()).isEqualTo("novel-" + novel);
-        assertThat(context.get("imagesAllowed").asBoolean()).isFalse();
+        assertThat(context.get("imagesAllowed").asBoolean()).isTrue();
     }
 
     @Test
@@ -274,8 +349,11 @@ class SocialPublicationControllerIntegrationTest {
     }
 
     private JsonNode perform(AbstractMockHttpServletRequestBuilder<?> builder, Member member, int expected) throws Exception {
-        String response = mvc.perform(builder.with(user(member.email()))).andExpect(status().is(expected)).andReturn()
-                .getResponse().getContentAsString(StandardCharsets.UTF_8);
+        var result = mvc.perform(builder.with(user(member.email()))).andExpect(status().is(expected)).andReturn();
+
+        if (expected == 429) assertThat(result.getResponse().getHeader("Retry-After")).matches("[1-9][0-9]*");
+
+        String response = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         return response.isEmpty() ? JSON.nullNode() : JSON.readTree(response);
     }

@@ -68,9 +68,51 @@ public class FileStorageService {
      * @throws ApiException when the file is missing, too large, or not a JPEG, PNG or WebP image
      */
     public String storeImage(MultipartFile file, Long ownerId, String directory, int maximumMegabytes) {
-        byte[] bytes = readImage(file, maximumMegabytes);
+        return storeProfile(readImage(file, maximumMegabytes), ownerId, directory);
+    }
 
-        return storeBytes(bytes, ownerId, directory, detectExtension(bytes).orElseThrow());
+    /** A private sync cover must round-trip byte for byte under its original content hash. */
+    public String storeCover(MultipartFile file, long owner, int maximumMegabytes) {
+        byte[] bytes = readImage(file, maximumMegabytes);
+        ImageUploadValidator.decode(bytes);
+
+        return storeBytes(bytes, owner, "sync-covers", detectExtension(bytes).orElseThrow());
+    }
+
+    private String storeProfile(byte[] upload, long owner, String directory) {
+        int edge = switch (directory) {
+            case "avatars" -> 400;
+            case "banners" -> 1500;
+            default -> throw new IllegalArgumentException("Unknown profile directory");
+        };
+
+        return storeBytes(encode(upload, edge).jpeg(), owner, directory, "clean.jpg");
+    }
+
+    /** Re-encode a legacy local upload only once. External pictures and already converted files are never migrated. */
+    public Optional<String> cleanProfile(String url, long owner, String directory, int maximumMegabytes) {
+        if (!url.startsWith(PUBLIC_PREFIX + directory + "/") || url.endsWith(".clean.jpg")) return Optional.empty();
+
+        Path file = fileOf(url).orElseThrow();
+
+        if (!root.resolve(directory).equals(file.getParent()) || Files.isSymbolicLink(file)) {
+            throw new IllegalArgumentException("Invalid profile path");
+        }
+
+        try {
+            if (Files.size(file) > BYTES_PER_MEGABYTE * maximumMegabytes) throw new ApiException(Platform.IMAGE_TOO_LARGE);
+
+            byte[] bytes = Files.readAllBytes(file);
+
+            if (detectExtension(bytes).isEmpty()) throw new ApiException(Platform.UPLOAD_UNSUPPORTED_FORMAT);
+
+            String replacement = storeProfile(bytes, owner, directory);
+            ImageUploadValidator.decode(Files.readAllBytes(fileOf(replacement).orElseThrow()));
+
+            return Optional.of(replacement);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 
     /**
@@ -180,9 +222,22 @@ public class FileStorageService {
                 .findFirst();
     }
 
+    /** Apply the same metadata removal to legacy report attachments. */
+    public byte[] evidence(Path file) throws IOException {
+        if (!file.normalize().startsWith(root) || Files.isSymbolicLink(file) || Files.size(file) > 16 * BYTES_PER_MEGABYTE) {
+            throw new ApiException(Platform.IMAGE_UNREADABLE);
+        }
+
+        return encode(Files.readAllBytes(file)).jpeg();
+    }
+
     static EncodedImage encode(byte[] upload) {
+        return encode(upload, LONG_EDGE);
+    }
+
+    static EncodedImage encode(byte[] upload, int edge) {
         BufferedImage source = ImageUploadValidator.decode(upload);
-        double scale = Math.min(1d, (double) LONG_EDGE / Math.max(source.getWidth(), source.getHeight()));
+        double scale = Math.min(1d, (double) edge / Math.max(source.getWidth(), source.getHeight()));
         int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
         BufferedImage flat = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);

@@ -53,7 +53,7 @@ One dispatcher selects devices, applies the delivery policy and checks eligibili
 
 ## Live badges
 
-The browser stream `GET /api/notifications/stream` publishes the latest sequence and unread count of the merged inbox after commit. The app refreshes the count after changes and on return to the foreground. The envelope counts conversations separately, including unread incoming requests. See [Direct messages](messaging.md#the-messaging-stream).
+The browser stream `GET /api/notifications/stream` publishes the latest sequence and unread count of the merged inbox after commit. The app receives the same events on its messaging connection and catches up on reconnect. It also refreshes the count on return to the foreground. The envelope counts conversations separately, including unread incoming requests. See [Direct messages](messaging.md#the-messaging-stream).
 
 ## Catch-up in the app
 

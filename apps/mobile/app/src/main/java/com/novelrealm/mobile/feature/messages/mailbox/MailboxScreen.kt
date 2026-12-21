@@ -64,7 +64,7 @@ import com.novelrealm.mobile.feature.messages.entry.messageSession
 import com.novelrealm.mobile.feature.messages.info.BlockEvents
 import com.novelrealm.mobile.feature.messages.info.BlockSheet
 import com.novelrealm.mobile.feature.messages.info.ReportEvents
-import com.novelrealm.mobile.feature.messages.info.ReportSheet
+import com.novelrealm.mobile.feature.messages.info.MessageReportPanel
 import com.novelrealm.mobile.feature.messages.preview.avatar
 import java.time.Instant
 
@@ -239,7 +239,7 @@ private fun MailboxSheets(state: MailboxUiState, send: (MailboxAction) -> Unit) 
     val close = { send(MailboxAction.CloseSafety) }
     val report = safety.report
 
-    if (report != null) ReportSheet(report, peer, ReportEvents({ send(MailboxAction.Report(it)) },
+    if (report != null) MessageReportPanel(report, peer, ReportEvents({ send(MailboxAction.Report(it)) },
         { send(MailboxAction.OpenSafety(chat, block = true)) }, close, canBlock = !chat.member.deleted))
     else if (!chat.member.deleted) BlockSheet(peer, safety.blocking, BlockEvents({
         send(MailboxAction.Block)

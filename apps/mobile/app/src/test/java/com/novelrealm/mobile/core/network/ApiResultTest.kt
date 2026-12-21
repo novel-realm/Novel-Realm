@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.network
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
@@ -19,6 +21,64 @@ private const val SERVER_ERROR = 500
 private const val SERVER_MESSAGE = "Email ou mot de passe incorrect"
 
 class ApiResultTest {
+
+    @Test
+    fun concurrentWritesShareThePromptAndRetryOnlyOnce() = runTest {
+        val session = CommunityTerms { true }
+        val previous = CommunityTerms.active
+        CommunityTerms.active = session
+
+        try {
+            var attempts = 0
+            val calls = List(2) {
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    safeApiCall {
+                        attempts++
+
+                        throw httpError(403, """{"code":"COMMUNITY_TERMS_REQUIRED"}""")
+                    }
+                }
+            }
+
+            val answer = requireNotNull(session.pending.value)
+            session.finish(answer, true)
+
+            calls.forEach { assertTrue(it.await() is ApiResult.Error) }
+            assertEquals(4, attempts)
+            assertEquals(null, session.pending.value)
+        } finally {
+            session.close()
+            CommunityTerms.active = previous
+        }
+    }
+
+    @Test
+    fun aLateResponseCannotReopenAClosedSheet() = runTest {
+        val session = CommunityTerms { true }
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { session.ask() }
+
+        session.close()
+        assertFalse(waiting.await())
+        assertFalse(session.ask())
+        assertEquals(null, session.pending.value)
+    }
+
+    @Test
+    fun dismissalOrAnAccountChangeCannotResumeAWrite() = runTest {
+        var current = true
+        val session = CommunityTerms { current }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { session.ask() }
+
+        session.finish(requireNotNull(session.pending.value), false)
+        assertFalse(first.await())
+
+        val second = async(start = CoroutineStart.UNDISPATCHED) { session.ask() }
+        current = false
+        session.finish(requireNotNull(session.pending.value), true)
+        assertFalse(second.await())
+        assertFalse(session.ask())
+    }
+
 
     @Test
     fun successCarriesTheValueOfTheCall() = runTest {

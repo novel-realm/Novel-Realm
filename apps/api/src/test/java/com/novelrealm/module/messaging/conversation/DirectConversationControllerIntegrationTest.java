@@ -40,7 +40,7 @@ import com.novelrealm.module.messaging.delivery.MessagingPushService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "app.community.limits.request=10")
 @Import(PostgresContainerConfiguration.class)
 class DirectConversationControllerIntegrationTest {
 
@@ -483,7 +483,9 @@ class DirectConversationControllerIntegrationTest {
         assertThat(get(bob, thread).at("/member/deleted").asBoolean()).isTrue();
         assertThat(get(bob, CHATS + "?filter=archived").at("/items/0/member/pseudo").asString()).isEqualTo("Deleted account");
         assertThat(get(bob, thread).get("muted").asBoolean()).isTrue();
-        assertThat(jdbc.sql("SELECT count(*) FROM dm_report WHERE conversation_id = ?").param(chat).query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM social_report WHERE conversation_id = ?").param(chat).query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT evidence::text FROM social_report WHERE conversation_id = ? AND kind = 'MESSAGE'")
+                .param(chat).query(String.class).single()).contains("First message").doesNotContain("Hidden message", alice.name());
         assertThat(push.payload(new DirectPushEvent(alice.id(), chat, id))).isEmpty();
         assertThat(call(bob, "POST", messages, reply, 201).get("id").asLong()).isEqualTo(id);
         call(bob, "POST", messages, text("New message"), 403);
@@ -510,6 +512,8 @@ class DirectConversationControllerIntegrationTest {
         assertThat(push.payload(new DirectPushEvent(bob.id(), chat, first))).isEmpty();
         call(bob, "PUT", thread + "/accept", null, 403);
         call(bob, "POST", thread + "/reports", Map.of("reason", "Spam"), 204);
+        assertThat(jdbc.sql("SELECT evidence = jsonb_build_object('conversation_id', conversation_id) FROM social_report WHERE conversation_id = ?")
+                .param(chat).query(Boolean.class).single()).isTrue();
         call(bob, "DELETE", thread + "/request", null, 204);
         assertThat(get(bob, UNREAD).get("requestCount").asLong()).isZero();
         call(bob, "GET", thread, null, 404);
@@ -772,6 +776,7 @@ class DirectConversationControllerIntegrationTest {
         long id = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
                 .params(pseudo, email).query(Long.class).single();
         users.add(id);
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(id).update();
         var claims = JwtClaimsSet.builder().subject(email).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600)).build();
         String token = tokens.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 

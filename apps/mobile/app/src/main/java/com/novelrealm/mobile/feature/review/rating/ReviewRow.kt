@@ -1,5 +1,14 @@
 package com.novelrealm.mobile.feature.review.rating
 
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.report.reporting
+import com.novelrealm.mobile.core.ui.report.ReportTarget
+import com.novelrealm.client.model.Target as ReportKind
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,10 +52,23 @@ internal fun ReviewRow(review: ReviewResponse, showBody: Boolean, modifier: Modi
             }
 
             RatingBar(review.rating)
+            ReviewReportButton(review)
         }
 
         ReviewBody(review, showBody)
     }
+}
+
+@Composable
+private fun ReviewReportButton(review: ReviewResponse) {
+    val reports = reporting()
+    val author = review.userId
+
+    if (reports.viewer == null || reports.viewer == author || review.authorDeleted) return
+
+    NrIconButton(NrIconButtonSpec(stringResource(R.string.common_report), Icons.Outlined.Flag), {
+        reports.open(ReportTarget(ReportKind.REVIEW, review.id, author, review.pseudo))
+    })
 }
 
 @Composable

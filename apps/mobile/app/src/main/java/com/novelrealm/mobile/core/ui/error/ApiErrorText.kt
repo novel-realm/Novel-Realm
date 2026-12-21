@@ -27,7 +27,13 @@ internal fun pluralText(@PluralsRes id: Int, vararg names: String): ErrorWording
 internal val apiErrors = platformErrors + accountErrors + catalogErrors + reviewErrors + discussionErrors +
     passageErrors + notificationErrors + socialErrors + messagingErrors + syncErrors
 
-internal fun ApiResult.Error.catalogueText(): UiText? = apiErrors[reason]?.invoke(args)
+internal fun ApiResult.Error.catalogueText(): UiText? {
+    val seconds = args["retryAfterSeconds"]?.toIntOrNull()
+
+    return if (reason == "TOO_MANY_REQUESTS" && seconds != null) {
+        UiText.Plural(R.plurals.community_retry_delay, seconds, listOf(seconds))
+    } else apiErrors[reason]?.invoke(args)
+}
 
 internal fun ApiResult.Error.fieldText(field: String): UiText? =
     violations.firstOrNull { it.field == field }?.let {

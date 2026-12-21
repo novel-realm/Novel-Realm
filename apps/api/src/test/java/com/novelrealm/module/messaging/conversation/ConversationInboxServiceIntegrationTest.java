@@ -169,6 +169,7 @@ public class ConversationInboxServiceIntegrationTest {
             long id = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
                     .params(pseudo, email).query(Long.class).single();
             users.add(id);
+            jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(id).update();
             var claims = JwtClaimsSet.builder().subject(email).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(600)).build();
             String token = tokens.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 

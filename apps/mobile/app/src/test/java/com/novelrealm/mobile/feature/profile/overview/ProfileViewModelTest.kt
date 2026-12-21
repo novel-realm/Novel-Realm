@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.overview
 
+import com.novelrealm.client.model.ReportReason
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberRelationStatus
@@ -211,10 +212,10 @@ class ProfileViewModelTest {
     fun reportingKeepsTheProfileVisibleAndDoesNotMuteOrBlock() = runTest {
         val page = profile("userId" to MEMBER_ID)
         page.onAction(ProfileAction.Refresh)
-        api.relationships.report(MEMBER_ID + 1, "Other member")
+        api.relationships.report(MEMBER_ID + 1, ReportReason.OTHER)
         assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
 
-        api.relationships.report(MEMBER_ID, "Offensive content")
+        api.relationships.report(MEMBER_ID, ReportReason.INAPPROPRIATE)
         api.failure = IOException("offline")
         page.onAction(ProfileAction.Refresh)
         assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
@@ -232,7 +233,7 @@ class ProfileViewModelTest {
     fun aBlockFromTheReportSheetClosesTheProfileStillOnScreen() = runTest {
         val page = profile("userId" to MEMBER_ID)
         page.onAction(ProfileAction.Refresh)
-        api.relationships.report(MEMBER_ID, "Spam")
+        api.relationships.report(MEMBER_ID, ReportReason.SPAM)
         assertEquals(true, page.uiState.value.profile?.reported)
 
         api.relationships.change(MEMBER_ID, MemberCommand.Block)

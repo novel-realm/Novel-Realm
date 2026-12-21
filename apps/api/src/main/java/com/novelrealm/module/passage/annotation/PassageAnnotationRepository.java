@@ -1,6 +1,5 @@
 package com.novelrealm.module.passage.annotation;
 
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -95,7 +94,6 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             """)
     List<PassageAnnotationEntity> findReactions(@Param("anchor") Anchor anchor, @Param("userId") Long userId);
 
-    boolean existsByUserIdAndKindAndCreatedAtAfter(Long userId, PassageAnnotationKind kind, Instant since);
 
     /** A reply, vote or reaction must finish before the message can be erased. */
     @Lock(LockModeType.PESSIMISTIC_READ)

@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -41,7 +42,8 @@ class ReviewServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
-    private final ReviewService service = new ReviewService(reviewRepository, userDirectory, novelCatalog, mergeLog);
+    private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
+    private final ReviewService service = new ReviewService(policy, reviewRepository, userDirectory, novelCatalog, mergeLog);
 
     @Test
     void createsAReviewWithABlankTextAsNoText() {

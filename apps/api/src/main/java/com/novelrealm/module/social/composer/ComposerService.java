@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.LocatorService;
-import com.novelrealm.module.social.access.PublicationLimitService;
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.composer.ComposerContextResponse.SuggestedChapter;
 import com.novelrealm.module.social.composer.ComposerContextResponse.SuggestedNovel;
@@ -26,10 +26,10 @@ class ComposerService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
-    private final PublicationLimitService limits;
+    private final CommunityPolicyService limits;
     private final LocatorService locators;
 
-    ComposerService(JdbcClient jdbc, SocialAccessService access, PublicationLimitService limits, LocatorService locators) {
+    ComposerService(JdbcClient jdbc, SocialAccessService access, CommunityPolicyService limits, LocatorService locators) {
         this.jdbc = jdbc;
         this.access = access;
         this.limits = limits;
@@ -58,10 +58,7 @@ class ComposerService {
     void acceptTerms(String email) {
         long viewer = access.viewer(email);
         access.lockMembers(viewer, viewer);
-        jdbc.sql("""
-                INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())
-                ON CONFLICT (user_id) DO UPDATE SET terms_accepted_at = coalesce(social_preference.terms_accepted_at, now())
-                """).param(viewer).update();
+        limits.accept(viewer);
     }
 
     /**

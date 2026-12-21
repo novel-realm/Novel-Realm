@@ -21,14 +21,14 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-private const val CHAPTER_ID = 7L
+private const val STREAM = "api/messaging/stream"
 private const val CRLF = "\r\n"
 private val OK_HEAD = httpHead("HTTP/1.1 200 OK", "Content-Type: text/event-stream")
 private val EVENT = eventStream(":ping", "", "event: discussion", """data: {"kind":"CHAPTER_COMMENT"}""", "")
 private const val WAIT_SECONDS = 5L
 
 /** Through a real socket on a local port, so that the server sees the client close the stream. */
-class OkHttpChapterLiveApiTest {
+class OkHttpLiveStreamTest {
 
     private val ioDispatcher: ExecutorCoroutineDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
@@ -36,11 +36,11 @@ class OkHttpChapterLiveApiTest {
     fun closeDispatcher() = ioDispatcher.close()
 
     @Test
-    fun theStreamOfTheChapterIsAskedForAndRelayedUntilTheServerEndsIt() = runTest {
+    fun theSharedStreamRelaysChapterEventsUntilTheServerEndsIt() = runTest {
         StreamServer(OK_HEAD + EVENT, keepOpen = false).use { server ->
-            val signals = api(server.url).connect(CHAPTER_ID).toList()
+            val signals = api(server.url).connectTo(STREAM).toList()
 
-            assertEquals("GET /api/chapters/7/live HTTP/1.1", server.requestLine)
+            assertEquals("GET /api/messaging/stream HTTP/1.1", server.requestLine)
             assertTrue(server.acceptsEventStream)
             assertEquals(
                 listOf(
@@ -64,7 +64,7 @@ class OkHttpChapterLiveApiTest {
     @Test
     fun theConnectionClosesOnceTheStreamIsCollectedNoMore() = runTest {
         StreamServer(OK_HEAD + EVENT, keepOpen = true).use { server ->
-            val signals = api(server.url).connect(CHAPTER_ID).take(2).toList()
+            val signals = api(server.url).connectTo(STREAM).take(2).toList()
 
             assertEquals(2, signals.size)
             assertTrue(server.awaitClientGone())
@@ -74,7 +74,7 @@ class OkHttpChapterLiveApiTest {
     @Test
     fun aClientErrorRefusesTheStreamAndAServerErrorOnlyInterruptsIt() = runTest {
         StreamServer(httpHead("HTTP/1.1 404 Not Found", "Content-Length: 0"), keepOpen = false).use { server ->
-            val refusal = runCatching { api(server.url).connect(CHAPTER_ID).toList() }.exceptionOrNull()
+            val refusal = runCatching { api(server.url).connectTo(STREAM).toList() }.exceptionOrNull()
 
             assertEquals(404, (refusal as? LiveStreamRefusedException)?.status)
         }
@@ -82,13 +82,13 @@ class OkHttpChapterLiveApiTest {
         val unavailable = httpHead("HTTP/1.1 503 Service Unavailable", "Content-Length: 0")
 
         StreamServer(unavailable, keepOpen = false).use { server ->
-            val failure = runCatching { api(server.url).connect(CHAPTER_ID).toList() }.exceptionOrNull()
+            val failure = runCatching { api(server.url).connectTo(STREAM).toList() }.exceptionOrNull()
 
             assertTrue(failure is IOException)
         }
     }
 
-    private fun api(baseUrl: HttpUrl) = OkHttpChapterLiveApi(OkHttpClient(), baseUrl, ioDispatcher)
+    private fun api(baseUrl: HttpUrl) = OkHttpLiveStream(OkHttpClient(), baseUrl, ioDispatcher)
 }
 
 /** The status line and headers of an HTTP answer, ended by the blank line before its body. */

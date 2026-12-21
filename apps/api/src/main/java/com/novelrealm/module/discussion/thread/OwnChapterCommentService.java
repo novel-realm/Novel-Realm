@@ -7,6 +7,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -30,12 +31,15 @@ class OwnChapterCommentService {
     private final CommentDiscussionService discussion;
     private final ApplicationEventPublisher events;
 
-    OwnChapterCommentService(
+    private final CommunityPolicyService policy;
+
+    OwnChapterCommentService(CommunityPolicyService policy,
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
             ChapterCommentResponseService responses,
             CommentDiscussionService discussion,
             ApplicationEventPublisher events) {
+        this.policy = policy;
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
         this.responses = responses;
@@ -51,10 +55,15 @@ class OwnChapterCommentService {
     ChapterCommentResponse update(String email, Long commentId, UpdateChapterCommentRequest request) {
         Long authorId = userDirectory.requireIdByEmail(email);
         ChapterCommentEntity comment = findOwned(authorId, commentId);
-        comment.setBody(request.body().strip());
-        discussion.edited(MessagePostedEvent.chapter(comment), request.mentionedUserIds());
+        String body = request.body().strip();
+        boolean changed = !body.equals(comment.getBody());
+        comment.setBody(body);
+        boolean mentioned = discussion.edited(MessagePostedEvent.chapter(comment), request.mentionedUserIds());
 
-        events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
+        if (changed || mentioned) {
+            policy.record(authorId, CommunityPolicyService.Action.COMMENT);
+            events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
+        }
 
         HiddenMembersProjection hidden = userDirectory.hiddenFrom(authorId);
         List<ChapterCommentEntity> replies = liveRepliesOf(comment, hidden);

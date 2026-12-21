@@ -75,8 +75,7 @@ public class SyncCoverService {
             throw new ApiException(SyncErrorKind.SYNC_COVER_QUOTA_REACHED);
         }
 
-        files.readEncodedImage(image, MAX_MEGABYTES);
-        String path = files.storeImage(image, userId, DIRECTORY, MAX_MEGABYTES);
+        String path = files.storeCover(image, userId, MAX_MEGABYTES);
 
         if (!covers.insert(userId, hash, path)) {
             files.deleteAfterCommit(path);

@@ -25,13 +25,13 @@ The following table gives the tables each module writes and the section of this 
 | `activity` | none: it reads the comments of `discussion` and `passage` through their services | |
 | `catalog` | `novels`, `novel_editions`, `chapters`, `work_merge` | [Catalogue](#catalogue) |
 | `discussion` | `chapter_comment`, `comment_mention`, `comment_reaction`, `comment_vote`, `gif_favorite` | [Discussion and passages](#discussion-and-passages) |
-| `messaging` | `dm_settings`, `dm_conversation`, `dm_member`, `dm_message`, `dm_hidden`, `dm_reaction`, `dm_mention`, `dm_report` | [Messaging](#messaging) |
+| `messaging` | `dm_settings`, `dm_conversation`, `dm_member`, `dm_message`, `dm_hidden`, `dm_reaction`, `dm_mention` | [Messaging](#messaging) |
 | `notification` | `notification`, `push_device`, `social_notice` | [Accounts and notifications](#accounts-and-notifications) |
 | `passage` | `passage_annotation`, `quote_card` | [Discussion and passages](#discussion-and-passages) |
 | `release` | none: it answers from its configuration with the release the server runs | |
 | `review` | `review` | [Catalogue](#catalogue) |
 | `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
-| `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_retained_reader`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
+| `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `report_attachment`, `report_image`, `community_usage`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_retained_reader`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
 
 The diagrams below show keys and the columns that give a table its shape, not every column. A table of another domain appears as an empty box, and almost every table also names a member in `users`, so a diagram leaves out the links to `users` that would add nothing to its shape. A solid line is a foreign key; a dotted line is a reference the schema does not enforce, which the text beside the diagram explains.
 
@@ -236,7 +236,10 @@ erDiagram
     bigint id PK
     bigint reporter_id FK
     bigint member_id FK
-    varchar kind "MEMBER, POST or REPLY"
+    varchar kind
+    bigint target_id
+    jsonb evidence
+    timestamptz expired_at
     timestamptz reviewed_at
   }
 ```
@@ -313,7 +316,7 @@ A shared novel, chapter or quote carries its ids and a snapshot of the details s
 ```mermaid
 erDiagram
   accTitle: Tables of the direct messages
-  accDescr: A conversation has members and messages. A message is sent by a member, may answer another and has reactions, mentions, hides and reports.
+  accDescr: A conversation has members and messages. A message is sent by a member, may answer another and has reactions, mentions and hides.
   users ||--o| dm_settings : "sets"
   users ||--o{ dm_member : "takes part as"
   dm_conversation ||--o{ dm_member : "has"
@@ -322,8 +325,6 @@ erDiagram
   dm_message ||--o{ dm_reaction : "receives"
   dm_message ||--o{ dm_mention : "mentions"
   dm_message ||--o{ dm_hidden : "is hidden by"
-  dm_conversation ||--o{ dm_report : "is reported in"
-  dm_message |o--o{ dm_report : "is reported in"
   dm_settings {
     bigint user_id PK, FK
     varchar audience "EVERYONE, FOLLOWING or NOBODY"
@@ -360,12 +361,7 @@ erDiagram
     bigint message_id PK, FK
     bigint user_id PK, FK
   }
-  dm_report {
-    bigint id PK
-    bigint conversation_id FK
-    bigint message_id FK
-    timestamptz reviewed_at
-  }
+
 ```
 
 ## Sync

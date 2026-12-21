@@ -141,7 +141,7 @@ class PostViewModel(private val posts: SocialPublicationRepository,
                 if (action.command == PostModeration.Delete) this else copy(removed = action.command)
             }
             is PostAction.ReportReply -> {
-                val result = posts.reportReply(action.postId, action.reason, action.reply.id)
+                val result = posts.reportReply(action.postId, action.reason, action.reply)
                 action.applyResult(result) { removing(action.reply) }
 
                 if (result is ApiResult.Success) state.value.replyChange(action.reply.id)?.let(posts::announce)

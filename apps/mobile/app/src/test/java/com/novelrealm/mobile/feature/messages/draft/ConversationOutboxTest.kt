@@ -60,6 +60,37 @@ class ConversationOutboxTest {
         CoroutineScope(UnconfinedTestDispatcher()))
 
     @Test
+    fun declinedTermsRestoreTheWholeDraftAndStopTheSecondSend() = runTest {
+        val draft = MessageDraft("With a book", MessageKind.NOVEL, share = book)
+        state = state.copy(draft = draft)
+        server.code = 403
+        server.reply = """{"code":"COMMUNITY_TERMS_REQUIRED"}"""
+
+        outbox.send()
+
+        assertEquals(1, server.bodies.size)
+        assertEquals(draft, state.draft)
+        assertTrue(state.pending.isEmpty())
+        assertFalse(state.refused)
+    }
+
+    @Test
+    fun declinedTermsOnReconnectRequireAnExplicitRetryForTheRestOfTheQueue() = runTest {
+        state = state.copy(draft = MessageDraft("With a book", MessageKind.NOVEL, share = book))
+        outbox.send()
+        assertEquals(2, server.bodies.size)
+
+        server.code = 403
+        server.reply = """{"code":"COMMUNITY_TERMS_REQUIRED"}"""
+        outbox.online()
+        outbox.online()
+
+        assertEquals(3, server.bodies.size)
+        assertEquals(2, state.pending.size)
+        assertTrue(state.pending.all { it.failed && !it.waiting })
+    }
+
+    @Test
     fun aCardWithTextGoesAsTwoMessagesTheCardFirst() = runTest {
         state = state.copy(draft = MessageDraft("Lisez-le", MessageKind.NOVEL, share = book))
 
@@ -200,6 +231,7 @@ class ConversationOutboxTest {
     private class FailingServer : Interceptor {
         val bodies = mutableListOf<String>()
         var code: Int? = null
+        var reply = "{}"
 
         override fun intercept(chain: Interceptor.Chain): Response {
             bodies += Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
@@ -207,7 +239,7 @@ class ConversationOutboxTest {
             val status = code ?: throw IOException("offline")
 
             return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status)
-                .message("stub").body("{}".toResponseBody("application/json".toMediaType())).build()
+                .message("stub").body(reply.toResponseBody("application/json".toMediaType())).build()
         }
     }
 }

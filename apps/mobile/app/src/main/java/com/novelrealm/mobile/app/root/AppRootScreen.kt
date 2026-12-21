@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.app.root
 
+import com.novelrealm.mobile.app.community.ReportPanel
+import com.novelrealm.mobile.app.community.CommunityTermsPanel
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -86,6 +88,7 @@ fun AppRootScreen(
                 }
             }) { discardNavigation ->
                 MessageSessionScreen()
+                ReportPanel(uiState.accountId)
                 AppNavHost(RootNavigation(
                     onLogout = {
                         discardNavigation()
@@ -98,6 +101,9 @@ fun AppRootScreen(
                     onOpenTarget = { target -> viewModel.onAction(AppRootAction.NotificationOpened(target)) },
                 ), this@NovelRealmTheme)
             }
+
+            val terms by viewModel.terms.collectAsStateWithLifecycle()
+            terms?.let { CommunityTermsPanel(it, viewModel::acceptRules) }
 
             AppUpdatePanel()
             NotificationPermissionPanel(canAsk = uiState.isSignedIn && update.offer == null)

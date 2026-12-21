@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.failure.AccountErrorKind;
@@ -28,6 +29,7 @@ class ProfileService {
     static final int PSEUDO_MAX_LENGTH = 30;
 
 
+    private final CommunityPolicyService policy;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
@@ -36,12 +38,14 @@ class ProfileService {
     private final AttemptThrottleService throttle;
 
     ProfileService(
+            CommunityPolicyService policy,
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             FileStorageService fileStorageService,
             AdminAccessService adminAccessService,
             ApplicationEventPublisher events,
             AttemptThrottleService throttle) {
+        this.policy = policy;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
@@ -72,6 +76,9 @@ class ProfileService {
 
         if (request.bio() != null) {
             String bio = request.bio().strip();
+
+            if (!bio.isEmpty() && !bio.equals(user.getBio())) policy.record(user.getId(), CommunityPolicyService.Action.PROFILE);
+
             user.setBio(bio.isEmpty() ? null : bio);
         }
 
@@ -109,6 +116,7 @@ class ProfileService {
     UserResponse replaceImage(String email, ProfileImageKind kind, MultipartFile file) {
         UserEntity user = lockedOwnUser(email);
         String previous = kind.urlOf(user);
+        policy.record(user.getId(), CommunityPolicyService.Action.PROFILE);
         kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
 
         if (previous != null) {

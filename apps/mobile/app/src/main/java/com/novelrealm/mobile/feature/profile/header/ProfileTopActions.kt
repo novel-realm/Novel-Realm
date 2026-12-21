@@ -32,7 +32,7 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.ui.notification.NotificationBell
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
-import com.novelrealm.mobile.feature.profile.report.ReportMemberRoute
+import com.novelrealm.mobile.core.ui.report.reporting
 
 /**
  * Anyone shares from the bar, then the owner's preview, the bell, and the settings at the edge as a menu sits; a
@@ -57,7 +57,7 @@ internal fun ProfileTopActions(state: ProfileUiState, navigation: ProfileNavigat
             { navigation.onPreview(profile.member.id) })
     }
 
-    if (profile != null && !state.owner) VisitorMenu(profile, state.busy, navigation, change)
+    if (profile != null && !state.owner) VisitorMenu(profile, state.busy, change)
 
     NotificationBell(navigation.bell)
 
@@ -75,12 +75,13 @@ internal fun shareProfile(context: Context, pseudo: String) {
 }
 
 @Composable
-private fun VisitorMenu(profile: MemberProfileResponse, busy: Boolean, navigation: ProfileNavigation,
+private fun VisitorMenu(profile: MemberProfileResponse, busy: Boolean,
     change: (MemberCommand) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var blocking by rememberSaveable { mutableStateOf(false) }
+    val reports = reporting()
     val items = safetyItems(profile.actions, change,
-        { navigation.onOpen(ReportMemberRoute(profile.member.id, profile.member.pseudo)) }, { blocking = true })
+        { reports.member(profile.member.id, profile.member.pseudo) }, { blocking = true })
 
     if (items.isEmpty()) return
 

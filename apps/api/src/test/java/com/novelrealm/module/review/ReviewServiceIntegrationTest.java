@@ -42,7 +42,7 @@ import com.novelrealm.platform.web.ErrorKind;
  * rolled-back transaction of a {@code @DataJpaTest}, and removes the reader and the novel it created, with their review.
  */
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, ReviewService.class, UserDirectoryService.class,
+@Import({PostgresContainerConfiguration.class, com.novelrealm.module.account.directory.CommunityPolicyService.class, ReviewService.class, UserDirectoryService.class,
         WorkMergeLogService.class, NovelCatalogService.class, ReviewMergeListener.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ReviewServiceIntegrationTest {
@@ -77,6 +77,7 @@ class ReviewServiceIntegrationTest {
                 .param("pseudo", "reviewer-" + suffix)
                 .param("email", email)
                 .query(Long.class).single();
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(readerId).update();
         novelId = jdbc.sql("""
                         INSERT INTO novels (title, author, created_at, updated_at)
                         VALUES (:title, 'Author', now(), now()) RETURNING id

@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.novelrealm.module.social.access.PublicationLimitService;
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.platform.storage.FileStorageService;
 
@@ -18,10 +18,10 @@ class SocialMediaService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
-    private final PublicationLimitService limits;
+    private final CommunityPolicyService limits;
     private final FileStorageService storage;
 
-    SocialMediaService(JdbcClient jdbc, SocialAccessService access, PublicationLimitService limits,
+    SocialMediaService(JdbcClient jdbc, SocialAccessService access, CommunityPolicyService limits,
             FileStorageService storage) {
         this.jdbc = jdbc;
         this.access = access;
@@ -33,8 +33,7 @@ class SocialMediaService {
     SocialMediaResponse upload(String email, MultipartFile file) {
         long owner = access.viewer(email);
         access.lockMembers(owner, owner);
-        limits.requireTerms(owner);
-        limits.requireImageQuota(owner);
+        limits.record(owner, CommunityPolicyService.Action.IMAGE);
 
         var image = storage.readEncodedImage(file, MAXIMUM_MEGABYTES);
         String url = storage.storeBytes(image.jpeg(), owner, DIRECTORY, "jpg");

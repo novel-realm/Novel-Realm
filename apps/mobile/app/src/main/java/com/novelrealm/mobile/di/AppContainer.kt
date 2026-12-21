@@ -74,7 +74,7 @@ import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
 import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.data.live.FollowedChapterLiveApi
 import com.novelrealm.mobile.core.data.live.LiveStreamTap
-import com.novelrealm.mobile.core.data.live.OkHttpChapterLiveApi
+import com.novelrealm.mobile.core.data.live.OkHttpLiveStream
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
@@ -230,9 +230,10 @@ class AppContainer(context: Context) {
 
     // The one stream of the app: the discussions of the chapters open in the reader ride on it.
     private val liveStreamTap = LiveStreamTap()
+    val bellChanges = liveStreamTap.bellChanges
 
     val messagingLiveRepository by lazy {
-        val stream = OkHttpChapterLiveApi(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO)
+        val stream = OkHttpLiveStream(network.liveClient, BuildConfig.BASE_URL.toHttpUrl(), Dispatchers.IO)
         MessagingLiveRepository(retrofit.create(MessagingStreamApi::class.java),
             liveStreamTap.watch(stream.messagingStream(installation)), network.json, appScope,
             signedIn = sessionStore.isAuthenticated).also(sessionStore::register)

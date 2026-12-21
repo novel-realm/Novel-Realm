@@ -1,5 +1,9 @@
 package com.novelrealm.mobile.core.ui.comment.message
 
+import com.novelrealm.mobile.core.ui.report.reporting
+import com.novelrealm.mobile.core.ui.report.ReportTarget
+import com.novelrealm.client.model.Target as ReportKind
+import androidx.compose.material.icons.outlined.Flag
 import android.content.ClipData
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -86,16 +90,28 @@ internal fun NrAppearance.CommentDialog(menu: CommentDialogState, comment: Threa
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val title = stringResource(R.string.ui_comment_title)
+    val reports = reporting()
     val entries = commentMenuItems(comment, actions, context::getString) {
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText(title, comment.body).toClipEntry()) }
     }
+
+    val author = comment.userId
+    val unavailable = comment.sending || comment.deleted || comment.authorDeleted
+    val enabled = !unavailable && !comment.mine && reports.viewer != null
+    val items = if (author == null || !enabled) entries else entries + NrMenuItemSpec(
+        stringResource(R.string.common_report), {
+        menu.current = null
+
+        val kind = if (comment.passage) ReportKind.PASSAGE_COMMENT else ReportKind.CHAPTER_COMMENT
+        reports.open(ReportTarget(kind, comment.id, author, comment.pseudo.orEmpty()))
+    }, Icons.Outlined.Flag)
 
     val target = comment.reactionTarget(actions.onToggleReaction)
     val strip = actions.onToggleReaction?.let { menu.quickReactions(actions.palette, target) }
     val close = { menu.current = null }
 
     // The message stays composed under the picker: leaving it out emptied its place in the list behind the sheet.
-    this@CommentDialog.NrMenu(NrMenuSpec(menu.current == CommentDialogKind.ActionMenu, entries, title,
+    this@CommentDialog.NrMenu(NrMenuSpec(menu.current == CommentDialogKind.ActionMenu, items, title,
         preview = strip), onDismissRequest = close, anchor = anchor)
 
     if (menu.current == CommentDialogKind.EmojiPicker) {

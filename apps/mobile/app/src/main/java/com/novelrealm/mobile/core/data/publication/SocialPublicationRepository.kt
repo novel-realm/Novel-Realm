@@ -1,5 +1,11 @@
 package com.novelrealm.mobile.core.data.publication
 
+import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.core.data.session.AccountKey
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import com.novelrealm.client.model.Target as ReportKind
+import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.PostConversationApi
 import com.novelrealm.client.api.PostModerationApi
@@ -19,6 +25,39 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
+internal data class ReportReceipt(val kind: ReportKind, val id: Long, val author: Long, val name: String)
+
+/** Confirm one target at a time, even across rotation. Ignore responses from a previous session. */
+internal class ReportReceipts : SessionScoped {
+    private val pending = MutableStateFlow<List<ReportReceipt>>(emptyList())
+    val entries = pending.asStateFlow()
+
+    @Volatile var session = Any()
+        private set
+
+    @Synchronized
+    fun offer(owner: Any, receipt: ReportReceipt) {
+        if (owner === session) pending.value += receipt
+    }
+
+    @Synchronized
+    fun take(receipt: ReportReceipt): Boolean {
+        if (pending.value.firstOrNull() !== receipt) return false
+
+        pending.value = pending.value.drop(1)
+
+        return true
+    }
+
+    override fun onSessionStarted(account: AccountKey) = onSessionEnded()
+
+    @Synchronized
+    override fun onSessionEnded() {
+        session = Any()
+        pending.value = emptyList()
+    }
+}
+
 class SocialPublicationRepository(
     private val socialFeed: SocialFeedApi,
     private val postConversation: PostConversationApi,
@@ -27,6 +66,8 @@ class SocialPublicationRepository(
     private val moderation: PostModerationApi,
 ) {
     private val mutableChanges = MutableSharedFlow<PostChange>(extraBufferCapacity = CHANGES_BUFFER)
+
+    internal val reportReceipts = ReportReceipts()
 
     /** Post changes across all tabs and the detail page, as the server confirmed them. */
     val changes: SharedFlow<PostChange> = mutableChanges.asSharedFlow()
@@ -55,14 +96,28 @@ class SocialPublicationRepository(
         postConversation.reply(id, SocialReplyRequest(body.trim()), reveal = reveal, idempotencyKey = key)
     }
 
-    suspend fun reportPost(post: SocialPostResponse, reason: ReportReason) = safeApiCall {
-        memberSafety.reportPost(post.id, SocialReportRequest(reasonCode = reason))
-    }.also { result ->
-        if (result is ApiResult.Success) mutableChanges.emit(PostChange.Visibility(post, true))
+    suspend fun reportPost(post: SocialPostResponse, reason: ReportReason): ApiResult<Unit> {
+        val session = reportReceipts.session
+        val result = safeApiCall { memberSafety.reportPost(post.id, SocialReportRequest(reasonCode = reason)) }
+
+        if (result is ApiResult.Success && session === reportReceipts.session) {
+            mutableChanges.emit(PostChange.Visibility(post, true))
+            reportReceipts.offer(session, ReportReceipt(ReportKind.POST, post.id, post.author.id, post.author.pseudo))
+        }
+
+        return result
     }
 
-    suspend fun reportReply(id: Long, reason: ReportReason, replyId: Long) = safeApiCall {
-        memberSafety.reportReply(id, replyId, SocialReportRequest(reasonCode = reason))
+    suspend fun reportReply(id: Long, reason: ReportReason, reply: SocialReplyResponse): ApiResult<Unit> {
+        val session = reportReceipts.session
+        val result = safeApiCall { memberSafety.reportReply(id, reply.id, SocialReportRequest(reasonCode = reason)) }
+
+        if (result is ApiResult.Success) {
+            val receipt = ReportReceipt(ReportKind.REPLY, reply.id, reply.author.id, reply.author.pseudo)
+            reportReceipts.offer(session, receipt)
+        }
+
+        return result
     }
 
     suspend fun removeReply(id: Long, replyId: Long) = safeApiCall { postConversation.removeReply(id, replyId) }

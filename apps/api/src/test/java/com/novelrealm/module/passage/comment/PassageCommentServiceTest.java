@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
@@ -60,7 +61,8 @@ class PassageCommentServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentDiscussionService discussion = mock(CommentDiscussionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final PassageCommentService service = new PassageCommentService(annotationRepository,
+    private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
+    private final PassageCommentService service = new PassageCommentService(policy, annotationRepository,
             new PassageAnchorService(chapterCatalog), userDirectory, discussion,
             new CreationReceiptService(mock(JdbcClient.class)), events);
 
@@ -165,13 +167,13 @@ class PassageCommentServiceTest {
 
     @Test
     void refusesACommentPostedTooSoonAfterThePrevious() {
-        when(annotationRepository.existsByUserIdAndKindAndCreatedAtAfter(
-                eq(AUTHOR.id()), eq(PassageAnnotationKind.COMMENT), any())).thenReturn(true);
+        org.mockito.Mockito.doThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 3L)))
+                .when(policy).record(AUTHOR.id(), CommunityPolicyService.Action.COMMENT);
 
         assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, request("Hi", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
-                    assertThat(error.args()).isEqualTo(Map.of("seconds", 8L));
+                    assertThat(error.args()).isEqualTo(Map.of("seconds", 3L));
                 });
     }
 

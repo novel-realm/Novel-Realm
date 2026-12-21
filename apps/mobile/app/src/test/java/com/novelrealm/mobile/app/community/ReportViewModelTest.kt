@@ -1,0 +1,113 @@
+package com.novelrealm.mobile.app.community
+
+import com.novelrealm.mobile.core.data.publication.ReportReceipt
+import com.novelrealm.mobile.core.data.publication.ReportReceipts
+import com.novelrealm.mobile.core.designsystem.report.NrReportSubject
+import com.novelrealm.mobile.core.designsystem.report.NrReportReason
+import com.novelrealm.mobile.core.designsystem.report.reasons
+import com.novelrealm.mobile.core.ui.report.toApiReason
+import com.novelrealm.client.model.Target as ReportKind
+import com.novelrealm.client.model.ReportReason
+import com.novelrealm.mobile.core.ui.report.ReportTarget
+import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.core.data.account.MEMBER_ID
+import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class ReportViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private val api = MemberApiFixture()
+    private val handle = SavedStateHandle()
+
+    private fun sheet() = ReportViewModel(handle, api.relationships).also {
+        if (it.uiState.value.target == null) it.onAction(
+            ReportAction.Open(ReportTarget(ReportKind.MEMBER, MEMBER_ID, MEMBER_ID, "Reader")))
+    }
+
+    private fun sent(): ReportViewModel {
+        val report = sheet()
+        report.onAction(ReportAction.Send(ReportReason.SPAM))
+
+        return report
+    }
+
+    @Test
+    fun receiptsAreOrderedAndDoNotCrossSessions() {
+        val receipts = ReportReceipts()
+        val owner = receipts.session
+        val first = ReportReceipt(ReportKind.POST, 1, MEMBER_ID, "Reader")
+        val second = first.copy(id = 2)
+
+        receipts.offer(owner, first)
+        receipts.offer(owner, second)
+
+        assertFalse(receipts.take(second))
+        assertTrue(receipts.take(first))
+        assertEquals(listOf(second), receipts.entries.value)
+
+        receipts.onSessionEnded()
+        receipts.offer(owner, first)
+        assertTrue(receipts.entries.value.isEmpty())
+    }
+
+    @Test
+    fun onlyPublicContentAllowsSpoilersAndOnlyMembersAllowImpersonation() {
+        val standard = listOf(NrReportReason.HARASSMENT, NrReportReason.INAPPROPRIATE, NrReportReason.SPAM,
+            NrReportReason.OTHER)
+
+        assertEquals(standard, NrReportSubject.Private.reasons())
+        assertEquals(listOf(NrReportReason.IMPERSONATION) + standard, NrReportSubject.Member.reasons())
+        assertEquals(listOf(NrReportReason.SPOILER) + standard, NrReportSubject.Content.reasons())
+        NrReportReason.entries.forEach { assertEquals(it.name, it.toApiReason().name) }
+    }
+
+    @Test
+    fun theTargetAndAcknowledgementSurviveRecreation() {
+        sheet()
+
+        val restored = sheet()
+
+        assertEquals(MEMBER_ID, restored.uiState.value.target?.id)
+        restored.onAction(ReportAction.Send(ReportReason.SPAM))
+
+        val acknowledgement = sheet()
+        assertTrue(acknowledgement.uiState.value.sent)
+        assertEquals("", acknowledgement.uiState.value.reason)
+
+        acknowledgement.onAction(ReportAction.Done)
+        assertFalse(sheet().uiState.value.sent)
+        assertFalse(api.blocked)
+        assertFalse(api.muted)
+    }
+
+    @Test
+    fun mutingAfterAReportDoesNotBlockTheMember() {
+        val report = sent()
+
+        report.onAction(ReportAction.Mute)
+
+        assertTrue(report.uiState.value.finished)
+        assertTrue(api.muted)
+        assertFalse(api.blocked)
+    }
+
+    @Test
+    fun onlyASeparateActionAfterSuccessBlocksTheMember() {
+        sheet().onAction(ReportAction.Block)
+        assertFalse(api.blocked)
+
+        val report = sent()
+        assertFalse(api.blocked)
+        report.onAction(ReportAction.Block)
+
+        assertTrue(api.blocked)
+        assertFalse(api.muted)
+        assertTrue(report.uiState.value.finished)
+    }
+}

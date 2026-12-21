@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.CacheControl;
@@ -67,7 +68,10 @@ public class EventStreamService {
     private final Map<String, Stream> devices = new ConcurrentHashMap<>();
     private final Executor executor;
 
-    EventStreamService(@Qualifier(EXECUTOR) Executor executor) {
+    private final int maxDevices;
+
+    EventStreamService(@Qualifier(EXECUTOR) Executor executor, @Value("${app.live.max-devices:10}") int maxDevices) {
+        this.maxDevices = maxDevices;
         this.executor = executor;
     }
 
@@ -83,20 +87,25 @@ public class EventStreamService {
                 .body(emitter);
     }
 
-    /**
-     * Opens a stream on the topic. Past {@code limit} streams on it, the oldest are completed: a user who opens the
-     * site in a sixth tab closes the stream of the first rather than holding connections without end.
-     */
-    public SseEmitter open(String topic, int limit) {
+    /** All routes share the member budget. Following another topic on the same connection uses no extra slot. */
+    public SseEmitter openMember(long member, @Nullable String device, String... subscriptions) {
+        return open("member:" + member, deviceOf(member, device), Math.max(1, maxDevices), subscriptions);
+    }
+
+    public void closeMember(long member) {
+        close("member:" + member);
+    }
+
+    public static String bell(long member) {
+        return "notifications:" + member;
+    }
+
+    SseEmitter open(String topic, int limit) {
         return open(topic, null, limit);
     }
 
-    /**
-     * Opens the stream of a device on the topic, which completes the stream the same device opened there before. A
-     * device kept to one stream, the limit only bounds the devices: past it, the oldest streams are completed.
-     */
-    public SseEmitter open(String topic, @Nullable String device, int limit) {
-        Stream opened = new Stream(newEmitter(), topic, device);
+    SseEmitter open(String topic, @Nullable String device, int limit, String... subscriptions) {
+        Stream opened = new Stream(newEmitter(), topic, device, List.of(subscriptions));
         SseEmitter emitter = opened.emitter();
         emitter.onCompletion(() -> drop(opened));
         emitter.onTimeout(() -> {
@@ -113,14 +122,21 @@ public class EventStreamService {
             joined.addLast(opened);
 
             while (joined.size() > limit) {
-                evicted.add(joined.pollFirst());
+                Stream oldest = joined.stream().filter(stream -> stream.device() == null)
+                        .findFirst().orElseGet(joined::getFirst);
+                joined.remove(oldest);
+                evicted.add(oldest);
+            }
+
+            if (device != null) {
+                devices.put(device, opened);
             }
 
             return joined;
         });
 
-        if (device != null) {
-            devices.put(device, opened);
+        synchronized (opened) {
+            if (!opened.closed && !evicted.contains(opened)) opened.subscriptions.forEach(name -> join(name, opened));
         }
 
         // Outside compute: completing an emitter runs its callbacks, which update this same topic.
@@ -130,7 +146,7 @@ public class EventStreamService {
         });
 
         // A first ping sends the headers at once: without it they wait for the first event, and the client for them.
-        send(opened, SseEmitter.event().comment(PING));
+        if (!evicted.contains(opened)) send(opened, SseEmitter.event().comment(PING));
 
         return emitter;
     }
@@ -148,28 +164,34 @@ public class EventStreamService {
             return false;
         }
 
-        // Inside compute: a concurrent leave that empties the topic removes its deque, and a stream added to that deque
-        // after would never be reached.
-        if (stream.follow(topic)) {
-            streams.compute(topic, (key, open) -> {
-                Deque<Stream> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
-                joined.addLast(stream);
+        synchronized (stream) {
+            if (stream.closed) return false;
 
-                return joined;
-            });
+            if (stream.follow(topic)) join(topic, stream);
+
+            stream.followedBeyond(limit).forEach(left -> leave(left, stream));
+
+            return true;
         }
+    }
 
-        stream.followedBeyond(limit).forEach(left -> leave(left, stream));
+    private void join(String topic, Stream stream) {
+        streams.compute(topic, (key, open) -> {
+            Deque<Stream> joined = open == null ? new ConcurrentLinkedDeque<>() : open;
+            joined.addLast(stream);
 
-        return true;
+            return joined;
+        });
     }
 
     /** The device's open stream no longer follows the topic; nothing happens when it did not. */
     public void unfollow(String device, String topic) {
         Stream stream = devices.get(device);
 
-        if (stream != null && stream.unfollow(topic)) {
-            leave(topic, stream);
+        if (stream == null) return;
+
+        synchronized (stream) {
+            if (stream.unfollow(topic)) leave(topic, stream);
         }
     }
 
@@ -268,7 +290,12 @@ public class EventStreamService {
     /** The stream leaves its topic and those it follows, and its device no longer reaches it. */
     private void drop(Stream stream) {
         leave(stream.topic(), stream);
-        stream.followed().forEach(topic -> leave(topic, stream));
+
+        synchronized (stream) {
+            stream.closed = true;
+            stream.subscriptions.forEach(topic -> leave(topic, stream));
+            stream.followed().forEach(topic -> leave(topic, stream));
+        }
 
         if (stream.device() != null) {
             devices.remove(stream.device(), stream);
@@ -289,9 +316,12 @@ public class EventStreamService {
         private final SseEmitter emitter;
         private final String topic;
         private final @Nullable String device;
+        private boolean closed;
+        private final List<String> subscriptions;
         private final Set<String> followed = new LinkedHashSet<>();
 
-        Stream(SseEmitter emitter, String topic, @Nullable String device) {
+        Stream(SseEmitter emitter, String topic, @Nullable String device, List<String> subscriptions) {
+            this.subscriptions = subscriptions;
             this.emitter = emitter;
             this.topic = topic;
             this.device = device;

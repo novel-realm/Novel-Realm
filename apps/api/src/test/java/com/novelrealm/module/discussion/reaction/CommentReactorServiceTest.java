@@ -13,7 +13,7 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.SourceKind;
 
 @DataJpaTest
-@Import({PostgresContainerConfiguration.class, CommentReactionService.class, CommentReactorService.class,
+@Import({PostgresContainerConfiguration.class, com.novelrealm.module.account.directory.CommunityPolicyService.class, CommentReactionService.class, CommentReactorService.class,
         UserDirectoryService.class})
 class CommentReactorServiceTest {
 

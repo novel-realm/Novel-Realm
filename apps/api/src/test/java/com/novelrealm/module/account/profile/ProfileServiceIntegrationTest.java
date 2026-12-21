@@ -69,6 +69,7 @@ class ProfileServiceIntegrationTest {
                 INSERT INTO users(pseudo, email, provider, created_at, updated_at)
                 VALUES (?, ?, 'LOCAL', now(), now()) RETURNING id
                 """).params(pseudo, email).query(Long.class).single();
+        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(member).update();
     }
 
     @AfterEach
@@ -103,6 +104,25 @@ class ProfileServiceIntegrationTest {
     private ResultActions updateProfile(String body) throws Exception {
         return mvc.perform(patch("/api/users/me").with(user(email))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void cleanupReplacesAnOldUploadOnceAndVerifiesItBeforeRetiringIt() throws IOException {
+        String legacy = storage.storeBytes(image("png"), member, "avatars", "png");
+        Path original = tracked(stored(legacy));
+        jdbc.sql("UPDATE users SET avatar_url = ? WHERE id = ?").params(legacy, member).update();
+        var job = new ProfileImageMigrationJob(jdbc, transaction, storage);
+
+        transaction.executeWithoutResult(status -> job.migrate(member, ProfileImageKind.AVATAR));
+        String result = tracked(avatarUrl());
+
+        assertThat(result).endsWith(".clean.jpg");
+        assertThat(original).doesNotExist();
+        assertThat(ImageIO.read(stored(result).toFile()).getWidth()).isEqualTo(64);
+
+        transaction.executeWithoutResult(status -> job.migrate(member, ProfileImageKind.AVATAR));
+
+        assertThat(avatarUrl()).isEqualTo(result);
     }
 
     @Test

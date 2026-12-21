@@ -32,6 +32,25 @@ class FollowedChapterLiveApiTest {
     private var followAnswer: ApiResult<Unit> = ApiResult.Success(Unit)
 
     @Test
+    fun onlyNotificationEventsAndReconnectionsRefreshTheBell() = runTest {
+        var refreshes = 0
+
+        backgroundScope.launch { tap.bellChanges.collect { refreshes++ } }
+        backgroundScope.launch { tap.watch(signals).collect {} }
+        runCurrent()
+        signals.emit(LiveSignal.Opened)
+        runCurrent()
+        signals.emit(discussion(FIRST_CHAPTER))
+        signals.emit(LiveSignal.Received(ServerSentEvent("messaging", "{}")))
+        signals.emit(LiveSignal.Received(ServerSentEvent("notification", "{}")))
+        runCurrent()
+        signals.emit(LiveSignal.Opened)
+        runCurrent()
+
+        assertEquals(3, refreshes)
+    }
+
+    @Test
     fun twoChaptersRideOnTheOneStreamOfTheAppEachWithItsOwnEvents() = runTest {
         val api = api()
         val first = mutableListOf<LiveSignal>()

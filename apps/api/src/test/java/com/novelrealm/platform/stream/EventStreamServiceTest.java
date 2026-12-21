@@ -31,7 +31,7 @@ class EventStreamServiceTest {
     private static final int RACE_ROUNDS = 20_000;
 
     private final List<RecordingEmitter> emitters = new ArrayList<>();
-    private final EventStreamService streams = new EventStreamService(Runnable::run) {
+    private final EventStreamService streams = new EventStreamService(Runnable::run, 10) {
         @Override
         SseEmitter newEmitter() {
             RecordingEmitter emitter = new RecordingEmitter();
@@ -40,6 +40,52 @@ class EventStreamServiceTest {
             return emitter;
         }
     };
+
+    @Test
+    void directChaptersAndDevicesShareOneMemberBudgetWithoutLimitingOtherReaders() {
+        streams.openMember(1L, null, CHAPTER);
+        streams.openMember(2L, null, CHAPTER);
+
+        for (int chapter = 0; chapter < 10; chapter++) {
+            streams.openMember(1L, null, "other:" + chapter);
+        }
+
+        assertThat(emitters.getFirst().completed).isTrue();
+        assertThat(streams.openStreams(CHAPTER)).isEqualTo(1);
+        assertThat(streams.openStreams("member:1")).isEqualTo(10);
+    }
+
+    @Test
+    void legacyStreamsCannotEvictTheMemberPhone() {
+        streams.openMember(1L, "phone", BELL, "messaging:1");
+
+        for (int chapter = 0; chapter < 15; chapter++) {
+            streams.openMember(1L, null, "other:" + chapter);
+        }
+
+        assertThat(emitters.getFirst().completed).isFalse();
+        assertThat(streams.openStreams("member:1")).isEqualTo(10);
+        assertThat(streams.openStreams(BELL)).isOne();
+    }
+
+    @Test
+    void aReconnectKeepsTheBellAndDropsOnlyTheOldChapterSubscriptions() {
+        streams.openMember(1L, "phone", BELL, "messaging:1");
+        streams.follow("1/phone", CHAPTER, 1);
+        streams.follow("1/phone", "chapter:8", 1);
+
+        assertThat(streams.openStreams(BELL)).isOne();
+
+        streams.openMember(1L, "phone", BELL, "messaging:1");
+
+        assertThat(streams.openStreams("chapter:8")).isZero();
+        assertThat(streams.openStreams(BELL)).isOne();
+
+        streams.closeMember(1L);
+
+        assertThat(streams.openStreams(BELL)).isZero();
+        assertThat(streams.openStreams("messaging:1")).isZero();
+    }
 
     @Test
     void aStreamIsPingedAsItOpensSoThatItsHeadersLeaveAtOnce() {

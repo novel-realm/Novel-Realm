@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -48,7 +49,7 @@ class OwnChapterCommentServiceTest {
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final OwnChapterCommentService service = new OwnChapterCommentService(
+    private final OwnChapterCommentService service = new OwnChapterCommentService(mock(CommunityPolicyService.class),
             commentRepository,
             userDirectory,
             new ChapterCommentResponseService(new CommentSummaryService(userDirectory, mentions, reactions, votes)),

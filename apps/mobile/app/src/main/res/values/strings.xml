@@ -1006,7 +1006,7 @@
     <string name="feed_book_chapter_number">Ch. %1$d</string>
     <!-- %1$d: chapter number. %2$s: the chapter title. -->
     <string name="feed_book_chapter_title">Ch. %1$d · %2$s</string>
-    <string name="feed_image_account_limit_message">You can post images 24 hours after joining.</string>
+    <string name="feed_image_account_limit_message">Image limit reached. Try again later.</string>
     <string name="feed_image_read_failed_message">Couldn’t read one of the images.</string>
     <string name="feed_chapter_load_failed_message">Couldn’t load the chapters.</string>
     <!-- Spoken by TalkBack on the remove novel button. -->
@@ -1566,12 +1566,8 @@
     <!-- Spoken by TalkBack on the accept button. -->
     <string name="messages_request_accept_description">Accept request</string>
     <string name="messages_report_title">Report</string>
-    <string name="messages_report_harassment">Harassment</string>
-    <string name="messages_report_inappropriate">Inappropriate content</string>
-    <string name="messages_report_spam">Spam</string>
-    <string name="messages_report_other">Other</string>
-    <string name="messages_report_conversation_question">Why are you reporting this conversation?</string>
-    <string name="messages_report_message_question">Why are you reporting this message?</string>
+    <string name="messages_report_conversation_question">Only the member and reason are reported. No messages will be shared.</string>
+    <string name="messages_report_message_question">Only this message and its attachments will be shared with moderators.</string>
     <string name="messages_report_failed_message">Couldn’t send the report. Choose a reason to try again.</string>
     <string name="messages_report_thanks_title">Thanks for letting us know.</string>
     <string name="messages_report_thanks_message">Our team will review this report.</string>
@@ -1985,8 +1981,6 @@
     <plurals name="profile_quote_selected_count"><item quantity="one">%1$d selected</item><item quantity="other">%1$d selected</item></plurals>
     <string name="profile_quote_withdraw_label">Remove post</string>
     <string name="profile_report_title">Report @%1$s</string>
-    <string name="profile_report_reason_label">Reason</string>
-    <string name="profile_report_submit_label">Send report</string>
     <string name="profile_report_success_title">Report sent</string>
     <string name="profile_report_success_message">Our team will review your report. You can also hide this member’s content or block them to stop messages.</string>
     <string name="profile_report_done_label">Done</string>
@@ -3166,4 +3160,9 @@
     </plurals>
     <string name="migration_incomplete_target_message">The whole chapter list of this novel could not be read. Try again later.</string>
     <string name="migration_source_missing_message">The source of this novel is not installed.</string>
+    <plurals name="community_retry_delay">
+        <item quantity="one">Try again in %1$d second.</item>
+        <item quantity="other">Try again in %1$d seconds.</item>
+    </plurals>
+    <string name="report_impersonation_reason">Impersonation</string>
 </resources>

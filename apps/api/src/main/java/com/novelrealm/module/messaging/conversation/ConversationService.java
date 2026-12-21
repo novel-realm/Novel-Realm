@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
@@ -21,15 +22,18 @@ import com.novelrealm.platform.web.ApiException;
 @Service
 public class ConversationService {
 
-    private static final int MAX_STRANGER_STARTS_PER_DAY = 10;
+    private final CommunityPolicyService policy;
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
     private final MessagingSettingsService settings;
     private final MessagingStreamService stream;
 
-    ConversationService(JdbcClient jdbc, MessagingAccessService access, MessagingSettingsService settings, MessagingStreamService stream,
+    ConversationService(
+            CommunityPolicyService policy,
+            JdbcClient jdbc, MessagingAccessService access, MessagingSettingsService settings, MessagingStreamService stream,
             ApplicationEventPublisher events) {
+        this.policy = policy;
         this.events = events;
         this.jdbc = jdbc;
         this.access = access;
@@ -80,14 +84,7 @@ public class ConversationService {
         boolean stranger = !relation.recipientFollows();
 
         if (stranger) {
-            long starts = jdbc.sql("""
-                    SELECT count(*) FROM dm_conversation WHERE first_sender = ? AND stranger
-                        AND started_at > clock_timestamp() - interval '24 hours'
-                    """).param(context.viewer()).query(Long.class).single();
-
-            if (starts >= MAX_STRANGER_STARTS_PER_DAY) {
-                throw new ApiException(MessagingErrorKind.MESSAGE_REQUEST_DAILY_LIMIT);
-            }
+            policy.record(context.viewer(), CommunityPolicyService.Action.REQUEST);
 
             jdbc.sql("UPDATE dm_member SET state = 'REQUEST' WHERE conversation_id = ? AND user_id = ?")
                     .params(context.id(), context.peer()).update();

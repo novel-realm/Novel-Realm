@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
@@ -24,14 +25,18 @@ import com.novelrealm.platform.web.ApiException;
 @Transactional
 public class MessageInteractionService {
 
+    private final CommunityPolicyService policy;
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
     private final MessageWriterService writer;
     private final MessagingStreamService stream;
 
-    MessageInteractionService(JdbcClient jdbc, MessagingAccessService access, MessageWriterService writer, MessagingStreamService stream,
+    MessageInteractionService(
+            CommunityPolicyService policy,
+            JdbcClient jdbc, MessagingAccessService access, MessageWriterService writer, MessagingStreamService stream,
             ApplicationEventPublisher events) {
+        this.policy = policy;
         this.events = events;
         this.jdbc = jdbc;
         this.access = access;
@@ -52,16 +57,25 @@ public class MessageInteractionService {
             throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_NOT_EDITABLE);
         }
 
+        String text = MessageContentValidator.text(request.text());
+        var mentions = MessageContentValidator.mentions(request.mentionedUserIds());
+        boolean same = jdbc.sql("SELECT body = ? FROM dm_message WHERE id = ?").params(text, id)
+                .query(Boolean.class).single();
+
+        if (same && jdbc.sql("SELECT user_id FROM dm_mention WHERE message_id = ? ORDER BY user_id")
+                .param(id).query(Long.class).list().equals(mentions)) return;
+
+        policy.record(viewer, CommunityPolicyService.Action.MESSAGE);
         int changed = jdbc.sql("""
                 UPDATE dm_message SET body = ?, edited_at = clock_timestamp()
                 WHERE id = ? AND created_at + interval '15 minutes' > clock_timestamp()
-                """).params(MessageContentValidator.text(request.text()), id).update();
+                """).params(text, id).update();
 
         if (changed == 0) {
             throw new ApiException(MessagingErrorKind.EDIT_WINDOW_OVER, Map.of("minutes", 15));
         }
 
-        writer.replaceMentions(id, viewer, MessageContentValidator.mentions(request.mentionedUserIds()));
+        writer.replaceMentions(id, viewer, mentions);
         stream.changed(context, id, EventKind.UPDATED, true);
         stream.refreshAlerts(context.peer());
     }
@@ -116,6 +130,8 @@ public class MessageInteractionService {
         if (emoji == null) {
             int removed = jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ? AND user_id = ?").params(id, viewer).update();
 
+            if (removed > 0) policy.record(viewer, CommunityPolicyService.Action.REACTION);
+
             if (removed > 0 && message.senderId() != viewer) {
                 events.publishEvent(new DirectActivityEvent.ReactionRemoved(context.peer(), id));
             }
@@ -127,6 +143,8 @@ public class MessageInteractionService {
                     ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji
                     WHERE dm_reaction.emoji <> excluded.emoji
                     """).params(id, viewer, single).update();
+
+            if (changed > 0) policy.record(viewer, CommunityPolicyService.Action.REACTION);
 
             if (changed > 0 && message.senderId() != viewer) {
                 events.publishEvent(new DirectActivityEvent(context.peer(), viewer, conversation, id));

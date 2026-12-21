@@ -855,7 +855,7 @@
     <string name="feed_whole_novel_label">Roman entier</string>
     <string name="feed_book_chapter_number">Ch. %1$d</string>
     <string name="feed_book_chapter_title">Ch. %1$d · %2$s</string>
-    <string name="feed_image_account_limit_message">Les images sont possibles 24 h après votre inscription.</string>
+    <string name="feed_image_account_limit_message">La limite d’images est atteinte. Réessaie plus tard.</string>
     <string name="feed_image_read_failed_message">Une image n’a pas pu être lue.</string>
     <string name="feed_chapter_load_failed_message">Impossible de charger les chapitres.</string>
     <string name="feed_remove_novel_description">Retirer le roman</string>
@@ -1278,12 +1278,8 @@
     <string name="messages_request_decline_description">Refuser la demande</string>
     <string name="messages_request_accept_description">Accepter la demande</string>
     <string name="messages_report_title">Signaler</string>
-    <string name="messages_report_harassment">Harcèlement</string>
-    <string name="messages_report_inappropriate">Contenu inapproprié</string>
-    <string name="messages_report_spam">Spam</string>
-    <string name="messages_report_other">Autre motif</string>
-    <string name="messages_report_conversation_question">Pourquoi signalez-vous cette conversation ?</string>
-    <string name="messages_report_message_question">Pourquoi signalez-vous ce message ?</string>
+    <string name="messages_report_conversation_question">Seuls le membre et le motif seront signalés. Aucun message ne sera transmis.</string>
+    <string name="messages_report_message_question">Seuls ce message et ses pièces jointes seront transmis aux modérateurs.</string>
     <string name="messages_report_failed_message">Le signalement n’a pas pu être envoyé. Touchez un motif pour réessayer.</string>
     <string name="messages_report_thanks_title">Merci, c’est signalé.</string>
     <string name="messages_report_thanks_message">Notre équipe va examiner ce signalement.</string>
@@ -1621,8 +1617,6 @@
     <plurals name="profile_quote_selected_count"><item quantity="one">%1$d sélectionnée</item><item quantity="many">%1$d sélectionnées</item><item quantity="other">%1$d sélectionnées</item></plurals>
     <string name="profile_quote_withdraw_label">Retirer la publication</string>
     <string name="profile_report_title">Signaler @%1$s</string>
-    <string name="profile_report_reason_label">Motif</string>
-    <string name="profile_report_submit_label">Envoyer le signalement</string>
     <string name="profile_report_success_title">Signalement envoyé</string>
     <string name="profile_report_success_message">Notre équipe examinera votre signalement. Vous pouvez aussi masquer les contenus de ce membre ou le bloquer pour empêcher les messages privés.</string>
     <string name="profile_report_done_label">Terminé</string>
@@ -2567,4 +2561,9 @@
     </plurals>
     <string name="migration_incomplete_target_message">La liste complète des chapitres de ce roman n’a pas pu être lue. Réessayez plus tard.</string>
     <string name="migration_source_missing_message">La source de ce roman n’est pas installée.</string>
+    <plurals name="community_retry_delay">
+        <item quantity="one">Réessaie dans %1$d seconde.</item>
+        <item quantity="other">Réessaie dans %1$d secondes.</item>
+    </plurals>
+    <string name="report_impersonation_reason">Usurpation d’identité</string>
 </resources>

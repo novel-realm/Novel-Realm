@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import com.novelrealm.module.social.access.PublicationLimitService;
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialFeedService;
@@ -29,10 +29,10 @@ class SocialPublicationService {
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final SocialFeedService feed;
-    private final PublicationLimitService limits;
+    private final CommunityPolicyService limits;
 
     SocialPublicationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
-            PublicationLimitService limits) {
+            CommunityPolicyService limits) {
         this.jdbc = jdbc;
         this.access = access;
         this.feed = feed;
@@ -55,7 +55,7 @@ class SocialPublicationService {
             return feed.post(author, receipt.get().replay(fingerprint), false);
         }
 
-        limits.requirePostQuota(author);
+        limits.record(author, CommunityPolicyService.Action.POST);
         Draft draft = draft(author, request);
         long post = jdbc.sql("""
                 INSERT INTO social_post(author_id, kind, novel_id, chapter_id, quote_id, review_id, body, is_spoiler)
@@ -128,7 +128,6 @@ class SocialPublicationService {
             throw SocialAccessService.invalid(SocialErrorKind.POST_EMPTY);
         }
 
-        limits.requireTerms(author);
         Long novel = request.novelId();
 
         if (request.chapterId() != null) {

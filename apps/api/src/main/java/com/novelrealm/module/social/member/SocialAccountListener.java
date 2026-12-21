@@ -31,6 +31,7 @@ class SocialAccountListener {
 
     private static final List<String> STEPS = List.of(
             RETAIN_READERS,
+            "DELETE FROM community_usage WHERE user_id = :user",
             "DELETE FROM social_retained_reader WHERE viewer_id = :user",
             "DELETE FROM social_follow_alert WHERE user_id = :user OR actor_id = :user",
             "DELETE FROM social_notice WHERE user_id = :user OR actor_id = :user",

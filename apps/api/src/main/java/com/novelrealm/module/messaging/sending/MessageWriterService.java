@@ -9,6 +9,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
@@ -24,12 +25,16 @@ import com.novelrealm.platform.web.ApiException;
 @Service
 public class MessageWriterService {
 
+    private final CommunityPolicyService policy;
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
     private final MessagingStreamService stream;
     private final ApplicationEventPublisher events;
 
-    MessageWriterService(JdbcClient jdbc, UserDirectoryService directory, MessagingStreamService stream, ApplicationEventPublisher events) {
+    MessageWriterService(
+            CommunityPolicyService policy,
+            JdbcClient jdbc, UserDirectoryService directory, MessagingStreamService stream, ApplicationEventPublisher events) {
+        this.policy = policy;
         this.jdbc = jdbc;
         this.directory = directory;
         this.stream = stream;
@@ -62,6 +67,7 @@ public class MessageWriterService {
             throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_REMOVED);
         }
 
+        policy.record(viewer, CommunityPolicyService.Action.MESSAGE);
         var gif = content.gif();
         long id = jdbc.sql("""
                 INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, body, gif_url, gif_preview_url,

@@ -2,6 +2,70 @@
  * Generated from apps/api/openapi.json by scripts/generate-api-types.mjs: do not edit.
  */
 export interface paths {
+    "/api/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportQueue_cases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/submissions/{id}/images/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportQueue_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/{id}/reviewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReportQueue_reviewCase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportQueue_submissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/social/posts/{id}/chapter": {
         parameters: {
             query?: never;
@@ -332,6 +396,22 @@ export interface paths {
         get?: never;
         put: operations["ChapterCommentFeedback_vote"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community/{kind}/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MemberSafety_reportContribution"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2330,6 +2410,16 @@ export interface components {
         CardTemplate: "VOILE" | "FENETRE" | "LUEUR" | "CONTREJOUR" | "PAGE";
         /** @enum {string} */
         CardTint: "AUTO" | "PAPER" | "NIGHT" | "PALETTE_1" | "PALETTE_2" | "PALETTE_3";
+        CaseResponse: {
+            counts: string;
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            /** Format: int64 */
+            targetId: number;
+            /** Format: int64 */
+            total: number;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -2495,6 +2585,10 @@ export interface components {
             spoiler?: boolean | null;
             text?: string | null;
         };
+        CursorPageResponseCaseResponse: {
+            items: components["schemas"]["CaseResponse"][];
+            nextCursor: string | null;
+        };
         CursorPageResponseDirectAlertResponse: {
             items: components["schemas"]["DirectAlertResponse"][];
             nextCursor: string | null;
@@ -2537,6 +2631,10 @@ export interface components {
         };
         CursorPageResponseSocialReportResponse: {
             items: components["schemas"]["SocialReportResponse"][];
+            nextCursor: string | null;
+        };
+        CursorPageResponseSubmissionResponse: {
+            items: components["schemas"]["SubmissionResponse"][];
             nextCursor: string | null;
         };
         /** @enum {string} */
@@ -3406,7 +3504,7 @@ export interface components {
             senderId: number;
         };
         /** @enum {string} */
-        ReportReason: "SPOILER" | "HARASSMENT" | "INAPPROPRIATE" | "SPAM" | "OTHER";
+        ReportReason: "SPOILER" | "HARASSMENT" | "INAPPROPRIATE" | "SPAM" | "OTHER" | "IMPERSONATION";
         ReportedChapterResponse: {
             address: string;
             /** Format: int32 */
@@ -3695,6 +3793,23 @@ export interface components {
         };
         /** @enum {string} */
         StatsPeriod: "YEAR" | "ALL";
+        SubmissionResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            expired: boolean;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            images: number;
+            /** Format: int64 */
+            memberId: number;
+            reason: string | null;
+            reasonCode: string | null;
+            /** Format: int64 */
+            reporterId: number;
+            reviewed: boolean;
+            snapshot: string | null;
+        };
         SuggestedChapter: {
             /** Format: int64 */
             chapterId: number;
@@ -3976,6 +4091,8 @@ export interface components {
             /** Format: int64 */
             kept: number;
         };
+        /** @enum {string} */
+        Target: "MEMBER" | "POST" | "REPLY" | "CHAPTER_COMMENT" | "PASSAGE_COMMENT" | "REVIEW" | "MESSAGE" | "CONVERSATION";
         TypingRequest: {
             typing: boolean;
         };
@@ -4094,6 +4211,7 @@ export type CardRatio = components['schemas']['CardRatio'];
 export type CardSignature = components['schemas']['CardSignature'];
 export type CardTemplate = components['schemas']['CardTemplate'];
 export type CardTint = components['schemas']['CardTint'];
+export type CaseResponse = components['schemas']['CaseResponse'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type ChapterActivityResponse = components['schemas']['ChapterActivityResponse'];
 export type ChapterCommentResponse = components['schemas']['ChapterCommentResponse'];
@@ -4111,6 +4229,7 @@ export type CreateChapterCommentRequest = components['schemas']['CreateChapterCo
 export type CreatePassageCommentRequest = components['schemas']['CreatePassageCommentRequest'];
 export type CreateQuoteRequest = components['schemas']['CreateQuoteRequest'];
 export type CreateSocialPostRequest = components['schemas']['CreateSocialPostRequest'];
+export type CursorPageResponseCaseResponse = components['schemas']['CursorPageResponseCaseResponse'];
 export type CursorPageResponseDirectAlertResponse = components['schemas']['CursorPageResponseDirectAlertResponse'];
 export type CursorPageResponseDirectConversationResponse = components['schemas']['CursorPageResponseDirectConversationResponse'];
 export type CursorPageResponseDirectReportResponse = components['schemas']['CursorPageResponseDirectReportResponse'];
@@ -4122,6 +4241,7 @@ export type CursorPageResponseSharedShelfNovelResponse = components['schemas']['
 export type CursorPageResponseSocialPostResponse = components['schemas']['CursorPageResponseSocialPostResponse'];
 export type CursorPageResponseSocialReplyResponse = components['schemas']['CursorPageResponseSocialReplyResponse'];
 export type CursorPageResponseSocialReportResponse = components['schemas']['CursorPageResponseSocialReportResponse'];
+export type CursorPageResponseSubmissionResponse = components['schemas']['CursorPageResponseSubmissionResponse'];
 export type DeliveryStatus = components['schemas']['DeliveryStatus'];
 export type DirectAlertResponse = components['schemas']['DirectAlertResponse'];
 export type DirectConversationRequest = components['schemas']['DirectConversationRequest'];
@@ -4250,6 +4370,7 @@ export type StatsDayResponse = components['schemas']['StatsDayResponse'];
 export type StatsMonthResponse = components['schemas']['StatsMonthResponse'];
 export type StatsNovelResponse = components['schemas']['StatsNovelResponse'];
 export type StatsPeriod = components['schemas']['StatsPeriod'];
+export type SubmissionResponse = components['schemas']['SubmissionResponse'];
 export type SuggestedChapter = components['schemas']['SuggestedChapter'];
 export type SuggestedNovel = components['schemas']['SuggestedNovel'];
 export type SuggestedQuote = components['schemas']['SuggestedQuote'];
@@ -4285,6 +4406,7 @@ export type SyncResponse = components['schemas']['SyncResponse'];
 export type SyncSnapshot = components['schemas']['SyncSnapshot'];
 export type SyncText = components['schemas']['SyncText'];
 export type SyncWorkMerge = components['schemas']['SyncWorkMerge'];
+export type Target = components['schemas']['Target'];
 export type TypingRequest = components['schemas']['TypingRequest'];
 export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
 export type UnreadResponse = components['schemas']['UnreadResponse'];
@@ -4299,6 +4421,164 @@ export type WorkMergeRequest = components['schemas']['WorkMergeRequest'];
 export type WorkMergeResponse = components['schemas']['WorkMergeResponse'];
 export type $defs = Record<string, never>;
 export interface operations {
+    ReportQueue_cases: {
+        parameters: {
+            query?: {
+                kind?: string;
+                reason?: string;
+                reviewed?: boolean;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageResponseCaseResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportQueue_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportQueue_reviewCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportQueue_submissions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageResponseSubmissionResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PostModeration_anchor: {
         parameters: {
             query?: never;
@@ -5455,6 +5735,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CommentVotesResponse"];
                 };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberSafety_reportContribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["Target"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialReportRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid body */
             400: {

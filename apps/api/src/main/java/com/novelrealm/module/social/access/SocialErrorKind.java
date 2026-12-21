@@ -7,7 +7,6 @@ import org.springframework.http.HttpStatus;
 import com.novelrealm.platform.web.ErrorKind;
 
 public enum SocialErrorKind implements ErrorKind {
-    COMMUNITY_TERMS_REQUIRED(HttpStatus.FORBIDDEN),
     POST_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),
     IMAGES_NOT_YET_ALLOWED(HttpStatus.FORBIDDEN),
     IMAGE_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),

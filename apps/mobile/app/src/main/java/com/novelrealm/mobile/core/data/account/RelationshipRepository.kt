@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.account
 
+import com.novelrealm.client.model.ReportReason
+import com.novelrealm.client.model.Target as ReportKind
 import androidx.annotation.Keep
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberSafetyApi
@@ -111,9 +113,15 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
         }
     }
 
-    suspend fun report(memberId: Long, reason: String) = safeApiCall {
-        safety.reportMember(memberId, SocialReportRequest(reason.trim()))
-        reports.emit(memberId)
+    suspend fun report(id: Long, reason: ReportReason, kind: ReportKind = ReportKind.MEMBER) = safeApiCall {
+        val request = SocialReportRequest(reasonCode = reason)
+
+        if (kind == ReportKind.MEMBER) {
+            safety.reportMember(id, request)
+            reports.emit(id)
+        } else {
+            safety.reportContribution(kind, id, request)
+        }
     }
 
     private companion object {
