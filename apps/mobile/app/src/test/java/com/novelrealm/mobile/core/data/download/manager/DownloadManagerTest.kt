@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.core.data.download.manager
 
+import com.novelrealm.mobile.core.data.category.CategoryRepository
+import com.novelrealm.mobile.core.data.category.NewCategory
+import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
@@ -96,6 +99,25 @@ class DownloadManagerTest {
         bed.manager.deleteChapters(stored, novel)
 
         assertFalse(bed.manager.isChapterDownloaded(chapters[0].url, novel))
+    }
+
+    @Test
+    fun aNovelOfAShelfExcludedFromTheRemovalKeepsItsDownloads() = runTest {
+        val bed = bed()
+        val (novel, chapters) = bed.novelWithChapters(1)
+        val categories = CategoryRepository(bed.db.handler)
+
+        categories.insert(NewCategory("Summer", 0))
+
+        val summer = categories.getAll().single { it.name == "Summer" }
+
+        NovelCategoryRepository(bed.db.handler).setNovelCategories(novel.id, listOf(summer.id))
+        bed.preferences.removeExcludeCategories.set(setOf(summer.downloadSettingKey))
+        bed.writeOnDisk(novel, chapters[0])
+        bed.manager.enqueueChaptersToDelete(listOf(chapters[0].copy(read = true)), novel)
+        bed.manager.deletePendingChapters()
+
+        assertTrue(bed.manager.isChapterDownloaded(chapters[0].url, novel))
     }
 
     @Test

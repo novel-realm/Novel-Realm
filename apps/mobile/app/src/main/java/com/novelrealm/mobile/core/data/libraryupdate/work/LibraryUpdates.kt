@@ -45,7 +45,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import retrofit2.Retrofit
 
-private const val LOG_TAG = "LibraryUpdate"
+internal const val LIBRARY_UPDATE_LOG_TAG = "LibraryUpdate"
 
 /** The database and settings the library update reads, and the scope its buttons act in. */
 data class LibraryUpdateInput(
@@ -104,7 +104,7 @@ class LibraryUpdates(
     private val actions = LibraryUpdateActions(
         ActionParts({ input.handler.session().key.name }, chapters::getChaptersByNovelId, interactors.setReadStatus,
             remote.downloads),
-        NewChapterDownloads(input.download, { id -> interactors.getCategories.await(id).map { it.id } },
+        NewChapterDownloads(input.download, interactors.getCategories::await,
             interactors.getChaptersByNovelId::await),
         notifier,
     )
@@ -117,7 +117,7 @@ class LibraryUpdates(
         LibraryUpdateJob(JobInputs(::runProfile, input.profiles::isCurrent, interactors.getLibraryNovel::await,
             interactors.getNovel::await, { remote.signedIn.value }, serverStep()), runner, input.library,
             JobOutputs(notifier::showProgress, notifier::announce, actions::downloadNew, ::requestLinks,
-                QueueFeedback(manual::record, notifier::showSizeWarning)) { Log.i(LOG_TAG, it) })
+                QueueFeedback(manual::record, notifier::showSizeWarning)) { Log.i(LIBRARY_UPDATE_LOG_TAG, it) })
     }
 
     /** The workers of the library update, for the WorkManager configuration of the app. */

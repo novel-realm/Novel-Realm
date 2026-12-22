@@ -16,7 +16,6 @@
 // marked read is excluded by its new mark.
 package com.novelrealm.mobile.core.data.download.manager
 
-import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.Downloader
@@ -75,9 +74,7 @@ suspend fun DownloadManager.downloadChapters(novelId: Long, chapterIds: List<Lon
 internal suspend fun DownloadManager.getChaptersToDelete(chapters: List<Chapter>, novel: Novel): List<Chapter> {
     val preferences = lookups.preferences
     val excluded = preferences.removeExcludeCategories.get()
-    val keys = lookups.categories.getCategoriesByNovelId(novel.id)
-        .flatMap { listOf(it.id.toString(), it.uuid) }
-        .ifEmpty { listOf(Category.UNCATEGORIZED_ID.toString()) }
+    val keys = lookups.categories.getCategoriesByNovelId(novel.id).downloadSettingKeys()
     val byCategory = if (keys.any { it in excluded }) chapters.filterNot { it.read } else chapters
 
     return if (preferences.removeBookmarkedChapters.get()) byCategory else byCategory.filterNot { it.bookmark }

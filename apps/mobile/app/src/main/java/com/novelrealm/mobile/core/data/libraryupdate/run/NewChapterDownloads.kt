@@ -9,20 +9,19 @@
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/mihon/domain/chapter/interactor/
 // FilterChaptersForDownload.kt. Modified for Novel Realm: manga renamed novel; the shelves and chapters are read
-// through functions the library update is given.
+// through functions the library update is given, and the shelves are compared by the keys the download settings keep.
 package com.novelrealm.mobile.core.data.libraryupdate.run
 
+import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.download.manager.downloadSettingKeys
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
-
-/** The shelf of a novel on no shelf, as the download settings name it. */
-private const val DEFAULT_CATEGORY_ID = 0L
 
 /** Mihon's choice of the new chapters of a novel the library update downloads, by the download settings. */
 class NewChapterDownloads(
     private val preferences: DownloadPreferences,
-    private val categoriesOf: suspend (Long) -> List<Long>,
+    private val categoriesOf: suspend (Long) -> List<Category>,
     private val chaptersOf: suspend (Long) -> List<Chapter>,
 ) {
 
@@ -48,15 +47,15 @@ class NewChapterDownloads(
     private suspend fun shouldDownload(novel: Novel): Boolean {
         if (!novel.favorite) return false
 
-        val categories = categoriesOf(novel.id).ifEmpty { listOf(DEFAULT_CATEGORY_ID) }
-        val included = preferences.downloadNewChapterCategories.get().map { it.toLong() }
-        val excluded = preferences.downloadNewChapterCategoriesExclude.get().map { it.toLong() }
+        val keys = categoriesOf(novel.id).downloadSettingKeys()
+        val included = preferences.downloadNewChapterCategories.get()
+        val excluded = preferences.downloadNewChapterCategoriesExclude.get()
 
         return when {
             included.isEmpty() && excluded.isEmpty() -> true
-            categories.any { it in excluded } -> false
+            keys.any { it in excluded } -> false
             included.isEmpty() -> true
-            else -> categories.any { it in included }
+            else -> keys.any { it in included }
         }
     }
 }
