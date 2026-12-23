@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -83,7 +82,8 @@ public record SyncRequest(
      * @param url         its address at the source, relative to its site: its key within the novel
      * @param name        its title at the source, empty when it has none
      * @param number      the number the device recognized, -1 when it found none
-     * @param durationAdd the reading time, in milliseconds, the device added since its last batch; added once per batch
+     * @param durationAdd the reading time, in milliseconds, the device added since its last batch; added once per
+     *                    batch. A negative one, which a clock set back while reading gives, adds nothing
      */
     public record SyncChapterPush(
             @NotBlank String url,
@@ -94,7 +94,7 @@ public record SyncRequest(
             @Nullable @Valid SyncFinished finished,
             @Nullable @Valid SyncPosition position,
             @Nullable @Valid SyncReading history,
-            @Min(0) long durationAdd) {}
+            long durationAdd) {}
 
     /**
      * A category the device changed. Its uuid is its identity on every device; a deletion is final.

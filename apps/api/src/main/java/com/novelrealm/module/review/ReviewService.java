@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -38,16 +39,18 @@ class ReviewService {
     private final UserDirectoryService userDirectory;
     private final NovelCatalogService novelCatalog;
     private final WorkMergeLogService mergeLog;
+    private final ApplicationEventPublisher events;
 
     ReviewService(
             CommunityPolicyService policy,
             ReviewRepository reviewRepository, UserDirectoryService userDirectory,
-            NovelCatalogService novelCatalog, WorkMergeLogService mergeLog) {
+            NovelCatalogService novelCatalog, WorkMergeLogService mergeLog, ApplicationEventPublisher events) {
         this.policy = policy;
         this.reviewRepository = reviewRepository;
         this.userDirectory = userDirectory;
         this.novelCatalog = novelCatalog;
         this.mergeLog = mergeLog;
+        this.events = events;
     }
 
     /** The reader's restrictions apply before pagination. The book's aggregate rating remains common to everyone. */
@@ -136,6 +139,7 @@ class ReviewService {
             throw new ReviewNotFoundException(novelId);
         }
 
+        events.publishEvent(new ReviewDeletedEvent(userId, review.getId()));
         reviewRepository.delete(review);
     }
 

@@ -16,6 +16,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -43,7 +44,8 @@ class ReviewServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
     private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
-    private final ReviewService service = new ReviewService(policy, reviewRepository, userDirectory, novelCatalog, mergeLog);
+    private final ReviewService service = new ReviewService(policy, reviewRepository, userDirectory, novelCatalog, mergeLog,
+            mock(ApplicationEventPublisher.class));
 
     @Test
     void createsAReviewWithABlankTextAsNoText() {

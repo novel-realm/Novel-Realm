@@ -61,6 +61,7 @@ class SheetServiceTest {
     static final String VARIANT = "romans-be";
     static final String ADDRESS = "/roman/saga";
 
+    private static final String ENGLISH_VARIANT = "romans-en";
     private static final Set<String> HOSTS = Set.of("www.romans.example");
 
     @Autowired
@@ -89,6 +90,8 @@ class SheetServiceTest {
         when(directory.requireIdByEmail(EMAIL)).thenReturn(reporterId);
         when(extensionIndex.requireSite(SOURCE)).thenReturn(new ExtensionSiteResponse(SOURCE, SOURCE, "fr", HOSTS));
         when(extensionIndex.requireSite(VARIANT)).thenReturn(new ExtensionSiteResponse(VARIANT, SOURCE, "fr", HOSTS));
+        when(extensionIndex.requireSite(ENGLISH_VARIANT))
+                .thenReturn(new ExtensionSiteResponse(ENGLISH_VARIANT, SOURCE, "en", HOSTS));
         when(extensionIndex.requireSite("ailleurs")).thenThrow(new UnknownSourceException());
     }
 
@@ -108,6 +111,18 @@ class SheetServiceTest {
                 created.editionId())).containsExactly(created.novelId(), SOURCE, ADDRESS, "fr", reporterId);
         assertThat(row("SELECT title, address, reported_by FROM chapters WHERE edition_id = :id", created.editionId()))
                 .containsExactly("Opening", "/roman/saga/1", reporterId);
+    }
+
+    @Test
+    void aCoverIsKeptUpToTheLengthTheSyncKeeps() {
+        String cover = "https://www.romans.example/" + "%C3%A9".repeat(78) + "12345";
+
+        SheetReportResponse created = sheets.report(EMAIL, new SheetReportRequest(SOURCE, ADDRESS, "fr", "Saga", null,
+                cover, null, List.of()));
+
+        assertThat(cover).hasSize(500);
+        assertThat(row("SELECT title, cover_image_url FROM novels WHERE id = :id", created.novelId()))
+                .containsExactly("Saga", cover);
     }
 
     @Test
@@ -141,6 +156,25 @@ class SheetServiceTest {
         assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
 
         sheets.report(EMAIL, retitled("Saga, again"));
+
+        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
+    }
+
+    @Test
+    void theNextMemberToReportAnEditionWithoutAReporterTakesItOver() {
+        SheetReportResponse first = sheets.report(EMAIL, report(List.of()));
+        reportedAgo(first.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
+        forgetReporter(first.editionId());
+        String bruno = otherMember("bruno");
+
+        sheets.report(bruno, retitled("Saga, renamed"));
+
+        assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
+        assertThat(single("SELECT reported_by FROM novel_editions WHERE id = :id", first.editionId()))
+                .isEqualTo(directory.requireIdByEmail(bruno));
+
+        reportedAgo(first.editionId(), SheetEditionService.FIELDS_REFRESH.plus(Duration.ofMinutes(1)));
+        sheets.report(EMAIL, retitled("Slur"));
 
         assertThat(single("SELECT title FROM novels WHERE id = :id", first.novelId())).isEqualTo("Saga, renamed");
     }
@@ -292,6 +326,17 @@ class SheetServiceTest {
     }
 
     @Test
+    void aReportOfALanguageVariantCorrectsTheLanguageAndOneOfTheSiteLeavesIt() {
+        SheetReportResponse site = sheets.report(EMAIL, report(List.of()));
+
+        sheets.report(otherMember("bruno"), new SheetReportRequest(ENGLISH_VARIANT, ADDRESS, "en", "Saga", "Author",
+                null, null, List.of()));
+        sheets.report(EMAIL, report(List.of()));
+
+        assertThat(single("SELECT language FROM novel_editions WHERE id = :id", site.editionId())).isEqualTo("en");
+    }
+
+    @Test
     void tellsWhichPagesAreKnownWithTheFiguresOfTheirWorkUnderTheKeyTheRequestGave() {
         SheetReportResponse saga = sheets.report(EMAIL, report(List.of()));
         SheetReportResponse tale = sheets.report(EMAIL, new SheetReportRequest(SOURCE, "/roman/conte", "fr", "Conte",
@@ -408,6 +453,14 @@ class SheetServiceTest {
                 .createNativeQuery("UPDATE novel_editions SET last_reported_at = now() - make_interval(secs => :age) "
                         + "WHERE id = :id")
                 .setParameter("age", age.toSeconds())
+                .setParameter("id", editionId)
+                .executeUpdate();
+        entities.clear();
+    }
+
+    /** The edition as the deletion of the account of its reporter leaves it. */
+    private void forgetReporter(long editionId) {
+        entities.getEntityManager().createNativeQuery("UPDATE novel_editions SET reported_by = NULL WHERE id = :id")
                 .setParameter("id", editionId)
                 .executeUpdate();
         entities.clear();

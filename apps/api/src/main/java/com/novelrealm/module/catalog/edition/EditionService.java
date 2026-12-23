@@ -110,9 +110,20 @@ public class EditionService {
     }
 
     /**
+     * Keeps the language the language variant of a source publishes a novel in, which the source itself does not know.
+     *
+     * @throws EditionNotFoundException when the edition does not exist
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void correctLanguage(Long editionId, String language) {
+        editionRepository.findById(editionId).orElseThrow(EditionNotFoundException::new).correctLanguage(language);
+    }
+
+    /**
      * Whether a report of this member may write the fields of the work of an edition, and records the write: only the
-     * member who created the edition may, at most once per {@code interval}, so that one member alone never rewrites
-     * what every member reads and a stream of reports does not rewrite it either.
+     * member who created the edition may, or the first to report it once that member is gone, at most once per
+     * {@code interval}, so that a passer-by never rewrites what every member reads and a stream of reports does not
+     * rewrite it either.
      *
      * @throws EditionNotFoundException when the edition does not exist
      */

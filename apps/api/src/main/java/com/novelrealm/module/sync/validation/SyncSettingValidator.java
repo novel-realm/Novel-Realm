@@ -77,7 +77,7 @@ class SyncSettingValidator {
 
         for (SyncHistoryClear clear : clears) {
             SyncNovelId novel = HistoryClearApplyService.keyOf(clear.scope());
-            Named named = Named.novel(novel);
+            Named named = Named.historyClear(novel);
 
             if (HistoryClearProjection.EVERYTHING.equals(clear.scope())) {
                 valid.add(new SyncHistoryClear(clear.scope(), findings.stamp(clear.at(), Named.wholeHistory(),

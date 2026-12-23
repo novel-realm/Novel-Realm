@@ -74,7 +74,7 @@ class SyncApplyService {
         named.refused().forEach(uuid -> findings.refuseOverQuota(Named.category(uuid)));
         AppliedClears cleared = clears.apply(scope, batch.historyClears(),
                 batch.novels().stream().map(SyncApplyService::keyOf).toList());
-        cleared.refused().forEach(novel -> findings.refuseOverQuota(Named.novel(novel)));
+        refuseClears(batch.novels(), cleared.refused(), findings);
         refuseMembershipsOfRefused(batch.novels(), named.refused(), findings);
         Set<SyncNovelId> refusedWhole = new HashSet<>(cleared.refused());
         refusedWhole.addAll(namingAny(batch.novels(), named.refused()));
@@ -95,6 +95,14 @@ class SyncApplyService {
         }
 
         preferences.apply(scope, batch.preferences());
+    }
+
+    /** The clears refused for the quota, and with each the novel of the batch it covers. */
+    static void refuseClears(List<SyncNovelPush> pushes, Set<SyncNovelId> refused, SyncFindingsResponse findings) {
+        refused.forEach(novel -> findings.refuseOverQuota(Named.historyClear(novel)));
+
+        pushes.stream().map(SyncApplyService::keyOf).filter(refused::contains).distinct()
+                .forEach(novel -> findings.refuseOverQuota(Named.novel(novel)));
     }
 
     /** A membership in a category refused for the quota is refused with it, so that its device sends it again. */
