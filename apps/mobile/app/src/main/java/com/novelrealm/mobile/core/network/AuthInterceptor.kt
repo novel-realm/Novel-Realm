@@ -18,11 +18,12 @@ private const val ERROR_BODY_PEEK = 16_384L
  * The public `/api/auth/` endpoints are left out: they need no token, and a 401 there means wrong credentials, not an
  * expired session. A 401 for a token the app has replaced in the meantime ends nothing either: a password change
  * refuses the tokens issued before it, and a call that left with the old one may answer after the new one arrived.
+ * For the same reason [adoptToken] receives the token the call left with beside the renewed one.
  * [onUnauthorized] receives the code of the refusal, [ACCOUNT_DELETED_REASON] when the account itself is gone.
  */
 class AuthInterceptor(
     private val readToken: () -> String?,
-    private val adoptToken: (String) -> Unit,
+    private val adoptToken: (used: String, refreshed: String) -> Unit,
     private val onUnauthorized: (reason: String?) -> Unit,
 ) : Interceptor {
 
@@ -40,10 +41,10 @@ class AuthInterceptor(
         return response
     }
 
-    private fun adoptRefreshedToken(response: Response, currentToken: String) {
+    private fun adoptRefreshedToken(response: Response, usedToken: String) {
         val refreshed = response.header(REFRESHED_TOKEN_HEADER)
 
-        if (!refreshed.isNullOrBlank() && refreshed != currentToken) adoptToken(refreshed)
+        if (!refreshed.isNullOrBlank() && refreshed != usedToken) adoptToken(usedToken, refreshed)
     }
 
     private fun Response.reason(): String? = errorCodeOf(peekBody(ERROR_BODY_PEEK).string())

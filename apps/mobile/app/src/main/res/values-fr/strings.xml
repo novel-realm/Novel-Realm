@@ -26,11 +26,16 @@
     <string name="common_copy">Copier</string>
     <string name="common_send">Envoyer</string>
     <string name="common_block">Bloquer</string>
+    <string name="common_block_confirm_title">Bloquer @%1$s ?</string>
+    <string name="common_block_consequences_message">Vous ne vous suivrez plus et vos demandes d’abonnement seront supprimées. @%1$s ne verra plus votre profil et ne pourra plus vous écrire.</string>
+    <string name="common_unblock">Débloquer</string>
+    <string name="common_unblock_member_label">Débloquer @%1$s</string>
     <string name="common_mute">Masquer ses contenus</string>
     <string name="common_accept">Accepter</string>
     <string name="common_decline">Refuser</string>
     <string name="common_accept_request">Accepter la demande</string>
     <string name="common_decline_request">Refuser la demande</string>
+    <string name="common_request_refused_message">Demande refusée</string>
     <string name="common_more_options_description">Plus d’options</string>
     <string name="common_mark_read">Marquer comme lu</string>
     <string name="common_mark_unread">Marquer comme non lu</string>
@@ -43,6 +48,7 @@
     <string name="common_selected_state">Sélectionné</string>
     <string name="common_unread_state">Non lu</string>
     <string name="common_chapter_number">Chapitre %1$s</string>
+    <string name="common_chapter_label">Chapitre</string>
     <string name="common_chapter_number_short">Ch. %1$s</string>
     <string name="common_display_label">Affichage</string>
     <string name="common_display_mode_label">Mode d’affichage</string>
@@ -65,8 +71,6 @@
     <string name="error_network_unreachable_message">Impossible de joindre le serveur. Vérifiez votre connexion.</string>
     <string name="error_session_expired_message">Votre session a expiré. Reconnectez-vous.</string>
     <string name="error_unexpected_answer_message">Réponse inattendue du serveur. Mettez à jour l’application.</string>
-    <string name="error_request_failed_message">Le serveur n’a pas pu traiter votre demande.</string>
-    <string name="error_server_unavailable_message">Le serveur est indisponible pour le moment. Réessayez.</string>
     <string name="error_status_message">Une erreur est survenue (%1$d).</string>
     <string name="error_site_cloudflare_message">Le site demande de vérifier que vous êtes humain. Ouvrez-le dans la WebView, puis réessayez.</string>
     <string name="error_site_rate_limited_message">Le site demande de ralentir. Réessayez dans un instant.</string>
@@ -168,7 +172,9 @@
     <string name="ui_post_show_more_label">Afficher plus</string>
     <string name="ui_post_expand_description">Afficher tout le texte</string>
     <string name="ui_card_open_description">Ouvrir la carte</string>
+    <string name="ui_card_quote_description">« %1$s »</string>
     <string name="ui_card_unavailable_description">Carte indisponible</string>
+    <string name="ui_image_unavailable_description">Image indisponible</string>
     <string name="ui_composer_gif_description">GIF joint</string>
     <string name="ui_composer_remove_gif_description">Retirer le GIF</string>
     <string name="ui_composer_mention_description">Mentionner un lecteur</string>
@@ -180,6 +186,7 @@
     <string name="ui_download_now_label">Télécharger maintenant</string>
     <string name="ui_download_complete_state">Téléchargé</string>
     <string name="ui_crop_unreadable_message">Image illisible</string>
+    <string name="ui_crop_failed_message">Impossible de recadrer l’image. Réessayez.</string>
     <string name="ui_mention_readers_title">Lecteurs à mentionner</string>
     <string name="ui_person_open_description">Ouvrir le profil</string>
     <string name="ui_person_more_description">Plus d’actions</string>
@@ -205,7 +212,7 @@
     <string name="ui_reactions_more_description">Plus de réactions</string>
     <string name="ui_comment_react_label">Réagir</string>
     <string name="ui_comment_sending_state">Envoi en cours…</string>
-    <string name="ui_comment_deleted_message">Message supprimé</string>
+    <string name="ui_comment_deleted_message">Commentaire supprimé</string>
     <string name="ui_composer_insert_description">Insérer %1$s</string>
     <string name="ui_reaction_remove_description">Retirer %1$s</string>
     <string name="ui_reaction_add_description">Réagir avec %1$s</string>
@@ -403,20 +410,19 @@
     <string name="ui_novel_remove_description">Retirer de votre bibliothèque</string>
     <string name="ui_community_book_unavailable">Ce livre ne peut pas s’ouvrir pour l’instant.</string>
     <string name="ui_community_link_pending">Novel Realm ne connaît pas encore ce roman. Réessayez dans un instant.</string>
+    <string name="ui_community_link_refused">Novel Realm n’a pas pu ajouter ce roman.</string>
     <string name="ui_novel_add_description">Ajouter à votre bibliothèque</string>
     <string name="ui_comment_copy_text_label">Copier le texte</string>
     <string name="ui_comment_title">Commentaire</string>
     <string name="ui_comment_actions_description">Actions du commentaire</string>
     <string name="ui_post_send_failure_message">Échec de l’envoi · %1$s</string>
-    <string name="ui_post_connection_message">Publication impossible : vérifiez votre connexion.</string>
-    <string name="ui_post_duplicate_message">Ce contenu est déjà publié.</string>
     <string name="feed_outbox_quote_review_message">Vos modifications sont enregistrées. Touchez pour relire le brouillon et retirer toute citation déjà partagée avant de publier séparément.</string>
     <string name="feed_outbox_earlier_version_message">Une première version a été publiée. Vos modifications sont enregistrées. Touchez pour les relire et les publier séparément.</string>
-    <string name="ui_post_limit_message">Limite de publications atteinte pour aujourd’hui.</string>
-    <string name="ui_post_forbidden_message">Publication refusée.</string>
+    <string name="feed_outbox_removed_message">Cette publication a été retirée. Votre brouillon est enregistré. Touchez pour le relire et le publier de nouveau.</string>
+    <string name="feed_outbox_abandoned_message">Publication abandonnée</string>
     <string name="ui_post_interrupted_message">Publication interrompue.</string>
-    <string name="ui_post_unknown_message">Publication impossible.</string>
     <string name="ui_comment_removed_message">Commentaire supprimé</string>
+    <string name="ui_discussion_comment_missing_message">Ce commentaire n’est plus visible pour vous.</string>
     <string name="ui_shelf_name_taken_message">Une catégorie porte déjà ce nom.</string>
     <string name="ui_shelf_deleted_message">Cette catégorie a été supprimée.</string>
     <string name="ui_shelf_placement_changed_message">Le rangement a changé. Impossible d’annuler.</string>
@@ -471,7 +477,6 @@
     <string name="notification_dm_accepted_title">%1$s a accepté votre invitation par message</string>
     <string name="notification_dm_reaction_title">%1$s a réagi à votre message</string>
     <string name="notification_post_like_title">%1$s a aimé votre publication</string>
-    <string name="notification_post_likes_title">%1$s et %2$d autres personnes ont aimé votre publication</string>
     <string name="notification_post_reply_title">%1$s a répondu à votre publication</string>
     <string name="notification_channel_direct_title">Messages privés</string>
     <string name="notification_channel_social_title">Réponses aux commentaires</string>
@@ -558,7 +563,6 @@
     <string name="notification_download_pause_label">Pause</string>
     <string name="notification_download_no_network_message">Aucune connexion disponible</string>
     <string name="notification_download_no_wifi_message">Aucune connexion Wi-Fi disponible</string>
-    <string name="notification_download_chapter_title">Chapitre %1$d</string>
     <string name="notification_download_large_queue_message">Les gros téléchargements ralentissent les sites et peuvent les amener à bloquer l’app.</string>
     <string name="notification_download_no_folder_message">Impossible de créer le dossier des téléchargements</string>
     <string name="notification_download_no_space_message">Impossible de télécharger les chapitres, l’espace de stockage est insuffisant</string>
@@ -568,6 +572,8 @@
     <string name="account_delete_title">Supprimer mon compte</string>
     <string name="account_danger_zone_title">Zone de danger</string>
     <string name="account_delete_confirm">Supprimer votre compte ?</string>
+    <string name="account_delete_alone_details">Les chapitres téléchargés et vos connexions aux sites de lecture sont aussi effacés de ce téléphone.</string>
+    <string name="account_delete_shared_details">Les chapitres téléchargés et les connexions aux sites de lecture restent sur ce téléphone, car un autre compte y a des données.</string>
     <string name="account_delete_warning_message">Votre profil, votre bibliothèque, votre historique et vos contenus non partagés seront supprimés. Vos contributions et messages resteront visibles sous la mention « Compte supprimé » pour les personnes qui y avaient accès. Cette action est irréversible.</string>
     <string name="account_password_title">Mot de passe</string>
     <string name="account_title">Compte</string>
@@ -597,6 +603,9 @@
         <item quantity="other">Votre bibliothèque reste dans votre compte. %1$d changements pas encore enregistrés seront perdus.</item>
     </plurals>
     <string name="account_sign_out_remove_empty_message">Votre bibliothèque reste dans votre compte et revient à votre prochaine connexion.</string>
+    <string name="account_sign_out_remove_alone_details">Vos brouillons, vos publications et vos messages en attente, les chapitres téléchargés et vos connexions aux sites de lecture sont effacés de ce téléphone.</string>
+    <string name="account_sign_out_remove_shared_details">Vos brouillons, vos publications et vos messages en attente sont effacés de ce téléphone. Les chapitres téléchargés et les connexions aux sites de lecture restent, car un autre compte a des données sur ce téléphone.</string>
+    <string name="account_sign_out_waiting_title">Déconnexion en cours…</string>
     <string name="account_sign_out_remove_confirm">Effacer et se déconnecter</string>
     <string name="settings_sync_title">Synchronisation</string>
     <string name="settings_sync_last_label">Dernière synchronisation : %1$s</string>
@@ -619,7 +628,7 @@
     <string name="account_password_confirm_hint">Confirmer le mot de passe</string>
     <string name="account_password_mismatch_message">Les mots de passe diffèrent.</string>
     <string name="account_password_save_label">Enregistrer</string>
-    <string name="account_password_reset_unavailable_message">La réinitialisation par e-mail est indisponible. Contactez l’équipe NovelRealm.</string>
+    <string name="account_password_reset_unavailable_message">La réinitialisation par e-mail est indisponible. Contactez l’équipe Novel Realm.</string>
     <string name="account_password_forgot_label">Mot de passe oublié ?</string>
     <plurals name="account_password_minimum_hint">
         <item quantity="one">%1$d caractère minimum</item>
@@ -778,6 +787,8 @@
     <string name="migration_data_to_migrate_header">Données à migrer</string>
     <string name="migration_flag_chapters_label">Chapitres</string>
     <string name="migration_flag_categories_label">Catégories</string>
+    <string name="migration_flag_custom_cover_label">Couverture personnalisée</string>
+    <string name="migration_flag_notes_label">Notes</string>
     <string name="migration_extra_query_label">Mots-clés supplémentaires (facultatif)</string>
     <string name="migration_extra_query_help">Aide à affiner les résultats de recherche en ajoutant des mots-clés supplémentaires</string>
     <string name="migration_hide_unmatched_title">Masquer les romans sans correspondance</string>
@@ -847,16 +858,21 @@
     <string name="feed_quote_picker_empty">Aucune citation à publier. Sélectionnez un passage dans le lecteur pour en créer une.</string>
     <string name="feed_attach_card_description">Joindre la carte</string>
     <string name="feed_rule_kindness">Restez bienveillant : ni harcèlement, ni haine.</string>
-    <string name="feed_rule_spoilers">Liez vos spoilers au bon chapitre : ceux qui ne l’ont pas lu ne les verront pas.</string>
+    <string name="feed_rule_spoilers">Liez vos spoilers au bon chapitre : les lecteurs du roman qui ne l’ont pas encore lu ne les verront pas.</string>
     <string name="feed_rule_content">Ni contenu choquant, ni spam.</string>
     <string name="feed_rule_reports">Une publication signalée peut être retirée.</string>
     <string name="feed_spoiler_audience">Spoiler · masqué pour tous, jusqu’à « Afficher »</string>
-    <string name="feed_spoiler_chapter_audience">Masqué pour ceux qui n’ont pas lu le ch. %1$d</string>
+    <string name="feed_spoiler_chapter_audience">Masqué pour les lecteurs du roman qui n’ont pas encore lu le ch. %1$s</string>
+    <string name="feed_spoiler_unnumbered_chapter_audience">Masqué pour les lecteurs du roman qui n’ont pas encore lu ce chapitre</string>
     <string name="feed_whole_novel_label">Roman entier</string>
-    <string name="feed_book_chapter_number">Ch. %1$d</string>
-    <string name="feed_book_chapter_title">Ch. %1$d · %2$s</string>
-    <string name="feed_image_account_limit_message">La limite d’images est atteinte. Réessaie plus tard.</string>
+    <string name="feed_book_chapter_title">%1$s · %2$s</string>
+    <string name="feed_image_account_limit_message">La limite d’images est atteinte. Réessayez plus tard.</string>
     <string name="feed_image_read_failed_message">Une image n’a pas pu être lue.</string>
+    <plurals name="feed_images_left_out_message">
+        <item quantity="one">%1$d images au plus : %2$d image n’a pas été ajoutée.</item>
+        <item quantity="many">%1$d images au plus : %2$d images n’ont pas été ajoutées.</item>
+        <item quantity="other">%1$d images au plus : %2$d images n’ont pas été ajoutées.</item>
+    </plurals>
     <string name="feed_chapter_load_failed_message">Impossible de charger les chapitres.</string>
     <string name="feed_remove_novel_description">Retirer le roman</string>
     <string name="feed_tool_photo_label">Photo</string>
@@ -866,7 +882,6 @@
     <string name="feed_search_novel_hint">Rechercher un roman</string>
     <string name="feed_link_novel_description">Lier ce roman</string>
     <string name="feed_recently_read_header">Lus récemment</string>
-    <string name="feed_novel_chapter_author_line">Ch. %1$d · %2$s</string>
     <string name="feed_link_novel_hint">Un toucher lie le dernier chapitre lu. Vous pourrez changer de chapitre, ou lier le roman entier, depuis la carte.</string>
     <string name="feed_post_hidden_message">Publication masquée</string>
     <string name="feed_post_moderated_message">Masquée par la modération · Vous seul voyez cette publication</string>
@@ -881,8 +896,6 @@
     <string name="feed_hide_label">Masquer</string>
     <string name="feed_mute_member_label">Masquer les contenus de %1$s</string>
     <string name="feed_block_member_label">Bloquer %1$s</string>
-    <string name="feed_block_confirm">Bloquer %1$s ?</string>
-    <string name="feed_block_consequence">Vos abonnements réciproques seront supprimés.</string>
     <string name="feed_share_failed_message">Impossible de partager la publication.</string>
     <string name="feed_save_image_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
     <string name="feed_no_share_target_message">Aucune application ne peut recevoir cette publication.</string>
@@ -898,7 +911,8 @@
     <string name="feed_reply_actions_description">Actions de la réponse</string>
     <string name="feed_reply_clip_label">Réponse</string>
     <string name="feed_reply_hint">Répondre à %1$s…</string>
-    <string name="feed_more_replies_label">Plus de réponses</string>
+    <string name="feed_replies_empty">Aucune réponse</string>
+    <string name="feed_reply_unreachable_message">Cette réponse est trop ancienne ou n’existe plus</string>
     <string name="feed_published_view_label">Voir la publication</string>
     <string name="feed_publish_retry_label">Réessayer de publier</string>
     <string name="feed_publish_to_feed_label">Publier dans le Fil</string>
@@ -913,9 +927,6 @@
     <string name="feed_abandon_post_description">Abandonner la publication</string>
     <string name="feed_following_empty_message">Les publications des lecteurs que vous suivez arriveront ici.</string>
     <string name="feed_refresh_failed_message">Impossible d’actualiser le fil</string>
-    <string name="feed_delete_failed_message">Suppression impossible.</string>
-    <string name="feed_action_failed_message">L’action a échoué. Réessayez.</string>
-    <string name="feed_post_unavailable_message">Publication indisponible</string>
 
     <!-- history -->
 
@@ -923,13 +934,12 @@
     <string name="history_empty">Rien de lu récemment</string>
     <string name="history_clear_all_title">Tout retirer</string>
     <string name="history_clear_all_label">Valider</string>
-    <string name="history_clear_all_confirm">Êtes-vous sûr(e) ? Tout l’historique et la progression seront effacés.</string>
-    <string name="history_clear_novel_confirm">Réinitialiser tous les chapitres de ce roman et effacer leur progression ?</string>
+    <string name="history_clear_all_confirm">Les dates de lecture seront retirées. Vos chapitres lus, vos positions et vos statistiques sont conservés.</string>
     <string name="history_search_hint">Rechercher dans l’historique</string>
     <string name="history_clear_description">Effacer l’historique</string>
     <string name="history_cover_description">Couverture de %1$s</string>
     <string name="history_resume_description">Reprendre le chapitre</string>
-    <string name="history_clear_novel_description">Réinitialiser tous les chapitres de ce roman</string>
+    <string name="history_clear_novel_description">Retirer les dates de lecture de tous les chapitres de ce roman</string>
     <string name="history_read_state">Chapitre lu</string>
     <string name="history_add_to_library_description">Ajouter à la bibliothèque</string>
     <string name="history_remove_failed_message">Impossible de retirer cette lecture.</string>
@@ -947,8 +957,8 @@
     <string name="inbox_feed_week_label">Cette semaine</string>
     <string name="inbox_feed_earlier_label">Plus tôt</string>
     <string name="inbox_feed_offline_label">Hors connexion</string>
-    <string name="inbox_feed_empty">Aucune notification&#10;Les réponses, mentions et réactions à vos commentaires, et vos nouveaux abonnés, apparaîtront ici.</string>
-    <string name="inbox_feed_unread_empty">Aucune notification non lue&#10;Vous êtes à jour.</string>
+    <string name="inbox_feed_empty">Aucune notification\nLes réponses, mentions et réactions à vos commentaires, publications et messages, et vos nouveaux abonnés, apparaîtront ici.</string>
+    <string name="inbox_feed_unread_empty">Aucune notification non lue\nVous êtes à jour.</string>
     <string name="inbox_overview_title">Notifications</string>
     <string name="inbox_overview_filter_all_label">Toutes</string>
     <string name="inbox_overview_filter_unread_label">Non lues</string>
@@ -957,10 +967,6 @@
     <string name="inbox_notice_mark_unread_label">Marquer comme non lue</string>
     <string name="inbox_notice_mark_read_label">Marquer comme lue</string>
     <string name="inbox_notice_unread_state">Non lue</string>
-    <string name="inbox_notice_accept_label">Accepter</string>
-    <string name="inbox_notice_accept_description">Accepter la demande</string>
-    <string name="inbox_notice_decline_label">Refuser</string>
-    <string name="inbox_notice_decline_description">Refuser la demande</string>
     <string name="inbox_notice_open_profile_description">Voir le profil</string>
     <string name="inbox_notice_someone_name">Quelqu’un</string>
     <string name="inbox_notice_reply_headline">%1$s a répondu à votre commentaire</string>
@@ -978,6 +984,12 @@
         <item quantity="one">%1$s et %2$d autre vous suivent</item>
         <item quantity="many">%1$s et %2$d autres vous suivent</item>
         <item quantity="other">%1$s et %2$d autres vous suivent</item>
+    </plurals>
+    <string name="inbox_notice_like_two_headline">%1$s et %2$s ont aimé votre publication</string>
+    <plurals name="inbox_notice_like_many_headline">
+        <item quantity="one">%1$s et %2$d autre ont aimé votre publication</item>
+        <item quantity="many">%1$s et %2$d autres ont aimé votre publication</item>
+        <item quantity="other">%1$s et %2$d autres ont aimé votre publication</item>
     </plurals>
     <string name="inbox_notice_request_headline">%1$s souhaite vous suivre</string>
     <string name="inbox_notice_accepted_headline">%1$s a accepté votre demande d’abonnement</string>
@@ -1121,7 +1133,6 @@
     <string name="member_open_reader_profile_description">Ouvrir le profil de %1$s</string>
     <string name="member_no_suggestions_empty">Aucune suggestion pour l’instant</string>
     <string name="member_no_suggestions_help">Ajoutez des romans à votre bibliothèque ou commentez un chapitre : des lecteurs qui lisent comme vous apparaîtront ici.</string>
-    <string name="member_request_refused_message">Demande refusée</string>
     <string name="member_follower_removed_message">%1$s retiré de vos abonnés</string>
 
     <!-- messages -->
@@ -1170,6 +1181,7 @@
     <string name="messages_compose_unavailable_state">Indisponible</string>
     <string name="messages_compose_write_to_description">Écrire à %1$s</string>
     <string name="messages_compose_request_delivery_state">Arrivera dans ses demandes</string>
+    <string name="messages_compose_request_pending_state">Demande en attente</string>
     <string name="messages_compose_cannot_receive_state">N’accepte pas de messages</string>
     <string name="messages_compose_mutual_follow_state">Vous vous suivez</string>
     <string name="messages_compose_follows_you_state">Vous suit</string>
@@ -1244,6 +1256,7 @@
     <string name="messages_older_load_failure_message">Impossible de charger les messages précédents</string>
     <string name="messages_send_receipt_one">Envoyé</string>
     <plurals name="messages_send_receipt_many"><item quantity="one">Envoyé à %1$d personne</item><item quantity="many">Envoyé à %1$d personnes</item><item quantity="other">Envoyé à %1$d personnes</item></plurals>
+    <string name="messages_send_receipt_waiting">Partira au retour du réseau</string>
     <string name="messages_send_progress">Envoi…</string>
     <string name="messages_send_retry">Réessayer</string>
     <plurals name="messages_send_many"><item quantity="one">Envoyer à %1$d personne</item><item quantity="many">Envoyer à %1$d personnes</item><item quantity="other">Envoyer à %1$d personnes</item></plurals>
@@ -1268,7 +1281,6 @@
     <string name="messages_compose_reply_to">Réponse à %1$s</string>
     <string name="messages_compose_reply_to_you">Réponse à votre message</string>
     <string name="messages_outbox_request_one_message">Une demande tient en un message : envoyez la carte ou le texte.</string>
-    <string name="messages_outbox_character_limit">2 000 caractères maximum</string>
     <string name="messages_conversation_settings_label">Paramètres des messages</string>
     <string name="messages_conversation_report_label">Signaler la conversation</string>
     <string name="messages_conversation_block_member_label">Bloquer %1$s</string>
@@ -1306,8 +1318,7 @@
     <string name="messages_share_recent_header">Lus récemment</string>
     <string name="messages_share_resume_header">Reprendre</string>
     <string name="messages_share_no_results">Aucun résultat</string>
-    <string name="messages_share_chapter_with_title">Chapitre %1$d · %2$s</string>
-    <string name="messages_share_recent_chapter">%1$s · Ch. %2$d</string>
+    <string name="messages_share_recent_chapter">%1$s · Ch. %2$s</string>
     <string name="messages_start_mutual_follow">Vous vous suivez</string>
     <string name="messages_start_follows_you">Vous suit</string>
     <string name="messages_start_following">Dans vos abonnements</string>
@@ -1345,14 +1356,13 @@
     <string name="novel_chapter_read_state">Lu</string>
     <string name="novel_chapter_bookmarked_state">Signet</string>
     <string name="novel_chapter_progress_state">%1$d %% lu</string>
-    <string name="novel_chapter_progress_short"> · %1$d %%</string>
+    <string name="novel_chapter_progress_short">" · %1$d %%"</string>
     <string name="novel_read_chapter_description">Lire le chapitre</string>
     <string name="novel_select_through_description">Sélectionner jusqu’ici</string>
     <string name="novel_chapter_mark_unread_label">Marquer non lu</string>
     <string name="novel_chapter_mark_read_label">Marquer lu</string>
     <string name="novel_chapter_remove_bookmark_label">Retirer le signet</string>
     <string name="novel_chapter_add_bookmark_label">Ajouter un signet</string>
-    <string name="novel_refresh_failed_message">Actualisation impossible. Vérifiez votre connexion.</string>
     <string name="novel_removed_from_shelf_message">Retiré de « %1$s »</string>
     <plurals name="novel_removed_from_shelves_message">
         <item quantity="one">Roman retiré de %1$d catégorie</item>
@@ -1371,6 +1381,7 @@
     <string name="novel_add_to_library_label">Ajouter</string>
     <string name="novel_rate_label">Noter</string>
     <string name="novel_reviews_rating_label">Avis · %1$.1f</string>
+    <string name="novel_reviews_asking_label">Un instant…</string>
     <string name="novel_manage_shelves_description">Modifier les catégories</string>
     <string name="novel_description_empty">Aucune description</string>
     <string name="novel_description_collapse_description">Réduire la description</string>
@@ -1427,9 +1438,9 @@
         <item quantity="other">%1$d jours</item>
     </plurals>
     <string name="novel_resume_start_label">Commencer</string>
-    <string name="novel_resume_chapter_label">Reprendre ch. %1$d</string>
-    <string name="novel_resume_chapter_progress_label">Reprendre ch. %1$d · %2$d %%</string>
-    <string name="novel_locate_chapter_description">Situer le chapitre %1$d dans la liste</string>
+    <string name="novel_resume_chapter_label">Reprendre ch. %1$s</string>
+    <string name="novel_locate_chapter_description">Situer le chapitre %1$s dans la liste</string>
+    <string name="novel_locate_description">Situer le chapitre dans la liste</string>
     <plurals name="novel_mark_read_failed_message">
         <item quantity="one">Le chapitre %1$d n’a pas pu être marqué lu. Réessayez.</item>
         <item quantity="many">%1$d chapitres n’ont pas pu être marqués lus. Réessayez.</item>
@@ -1511,8 +1522,6 @@
     <string name="profile_banner_label">La bannière</string>
     <string name="profile_bio_hint">Bio</string>
     <string name="profile_bio_length_help">%1$d / %2$d</string>
-    <string name="profile_block_confirm">Bloquer @%1$s ?</string>
-    <string name="profile_block_help">Vos abonnements réciproques et vos demandes seront supprimés.</string>
     <string name="profile_blocked_notice_title">Vous avez bloqué @%1$s</string>
     <string name="profile_blocked_notice_message">@%1$s ne voit plus votre profil et ne peut plus vous écrire.</string>
     <string name="profile_change_avatar_label">Changer la photo de profil</string>
@@ -1567,8 +1576,6 @@
     <string name="profile_shared_shelves_label">Catégories partagées</string>
     <string name="profile_show_tab_label">Afficher sur mon profil</string>
     <string name="profile_statistics_label">Statistiques</string>
-    <string name="profile_unblock_label">Débloquer</string>
-    <string name="profile_unblock_member_label">Débloquer @%1$s</string>
     <string name="profile_unmute_label">Réafficher ses contenus</string>
     <plurals name="profile_like_count"><item quantity="one">%1$d j’aime</item><item quantity="many">%1$d j’aime</item><item quantity="other">%1$d j’aime</item></plurals>
     <plurals name="profile_reply_count"><item quantity="one">%1$d réponse</item><item quantity="many">%1$d réponses</item><item quantity="other">%1$d réponses</item></plurals>
@@ -1711,7 +1718,6 @@
     <string name="reader_bar_hide_controls_description">Masquer les commandes</string>
     <string name="reader_bar_show_controls_description">Afficher les commandes</string>
     <string name="reader_chapter_position_label">Chapitre %1$d sur %2$d</string>
-    <string name="reader_chapter_number_label">Chapitre %1$d</string>
     <string name="reader_chapter_end_heading">Chapitre %1$d</string>
     <plurals name="reader_chapter_reading_time">
         <item quantity="one">%1$d min de lecture</item>
@@ -1729,7 +1735,7 @@
     <string name="reader_bar_more_options_description">Plus d’options</string>
     <string name="reader_bar_progress_description">Progression du chapitre</string>
     <string name="reader_bar_loading_label">Chargement…</string>
-    <string name="reader_progress_percent_label">%1$d%%</string>
+    <string name="reader_progress_percent_label">%1$d %%</string>
     <string name="reader_phase_offline_title">Hors connexion</string>
     <string name="reader_phase_offline_message">Reconnectez-vous pour charger le chapitre.</string>
     <string name="reader_phase_unavailable_title">Chapitre indisponible</string>
@@ -1738,9 +1744,7 @@
     <string name="reader_site_locked_title">Chapitre verrouillé</string>
     <string name="reader_site_locked_message">Le site réserve ce chapitre à ses membres ou pour plus tard. Ouvrez-le dans la WebView pour le débloquer.</string>
     <string name="reader_site_challenge_title">Vérification requise</string>
-    <string name="reader_site_challenge_message">Le site demande une vérification. Passez-la dans la WebView, puis réessayez.</string>
     <string name="reader_site_rate_limited_title">Trop de requêtes</string>
-    <string name="reader_site_rate_limited_message">Le site demande de ralentir. Réessayez dans un instant.</string>
     <string name="reader_site_not_found_title">Chapitre introuvable</string>
     <string name="reader_site_not_found_message">Le site n’a plus ce chapitre.</string>
     <string name="reader_site_images_only_title">Chapitre en images</string>
@@ -2025,7 +2029,7 @@
     <string name="settings_background_activity_title">Activité en arrière-plan</string>
     <string name="settings_disable_battery_optimization_label">Désactiver l’optimisation de la batterie</string>
     <string name="settings_battery_optimization_summary">Facilite les téléchargements et les notifications en arrière-plan</string>
-    <string name="settings_battery_optimization_disabled_state">Déjà désactivée pour NovelRealm</string>
+    <string name="settings_battery_optimization_disabled_state">Déjà désactivée pour Novel Realm</string>
     <string name="settings_manufacturer_restrictions_title">Restrictions des fabricants</string>
     <string name="settings_manufacturer_restrictions_message">Certains fabricants arrêtent les applications en arrière-plan. Le site Don’t kill my app! explique comment l’éviter.</string>
     <string name="settings_network_title">Réseau</string>
@@ -2054,8 +2058,6 @@
     <string name="settings_unmute_member_label">Réafficher les contenus de @%1$s</string>
     <string name="settings_muted_empty_title">Aucun membre en sourdine</string>
     <string name="settings_muted_empty_message">Masquer les contenus d’un membre coupe ses notifications sociales. Les notifications des messages privés se règlent dans chaque conversation.</string>
-    <string name="settings_unblock_label">Débloquer</string>
-    <string name="settings_unblock_member_label">Débloquer @%1$s</string>
     <string name="settings_blocked_load_error">Impossible de charger la liste</string>
     <string name="settings_blocked_empty_title">Aucun membre bloqué</string>
     <string name="settings_blocked_empty_message">Les membres que vous bloquez ne voient plus votre profil et ne peuvent plus vous écrire.</string>
@@ -2104,8 +2106,6 @@
     <string name="settings_notifications_disabled_state">Désactivées</string>
     <string name="settings_notifications_enabled_label">Activé</string>
     <string name="settings_notifications_disabled_label">Désactivé</string>
-    <string name="settings_direct_messages_title">Messages privés</string>
-    <string name="settings_message_preview_label">Afficher un aperçu du message</string>
     <string name="settings_library_display_title">Affichage</string>
     <string name="settings_library_display_mode_label">Mode d’affichage</string>
     <string name="settings_shelves_title">Catégories</string>
@@ -2151,6 +2151,7 @@
     <string name="settings_storage_available_total_message">Disponible : %1$s / Total : %2$s</string>
     <string name="settings_delete_downloads_confirm">Supprimer tous les téléchargements ?</string>
     <string name="settings_delete_downloads_warning">Les chapitres téléchargés ne seront plus lisibles sans connexion.</string>
+    <string name="settings_delete_all_downloads_warning">Les chapitres téléchargés ne seront plus lisibles sans connexion, pour tous les comptes de ce téléphone.</string>
     <string name="settings_storage_usage_title">Utilisation du stockage</string>
     <string name="settings_storage_available_label">Espace disponible</string>
     <string name="settings_delete_downloads_label">Supprimer tous les téléchargements</string>
@@ -2187,7 +2188,7 @@
 
     <string name="updates_empty">Pas de mises à jour récentes</string>
     <string name="updates_bookmarked_state">Marqué</string>
-    <string name="updates_progress_label"> • %1$d %%</string>
+    <string name="updates_progress_label">" • %1$d %%"</string>
     <string name="updates_last_updated_message">Dernière mise à jour de la bibliothèque : %1$s</string>
     <string name="updates_last_updated_never">Jamais</string>
     <string name="updates_no_match_empty">Aucune mise à jour ne correspond aux filtres</string>
@@ -2211,7 +2212,7 @@
     </plurals>
     <string name="error_api_file_too_large">Fichier trop volumineux</string>
     <string name="error_api_method_not_allowed">Cette méthode n’est pas autorisée.</string>
-    <string name="error_api_internal_error">Une erreur interne est survenue.</string>
+    <string name="error_api_internal_error">Le serveur est indisponible pour le moment. Réessayez.</string>
     <string name="error_api_field_required">Ce champ est obligatoire.</string>
     <string name="error_api_value_too_small">La valeur doit être supérieure ou égale à %1$s.</string>
     <string name="error_api_value_too_large">La valeur doit être inférieure ou égale à %1$s.</string>
@@ -2241,13 +2242,13 @@
     <string name="error_api_authentication_required">Connectez-vous pour continuer.</string>
     <string name="error_api_account_deleted">Ce compte a été supprimé.</string>
     <string name="error_api_access_forbidden">Accès refusé.</string>
-    <string name="error_api_resource_not_found">Ressource introuvable.</string>
+    <string name="error_api_resource_not_found">Ce contenu n’est plus disponible.</string>
     <string name="error_api_response_not_acceptable">Le format de réponse demandé est indisponible.</string>
     <string name="error_api_request_conflict">La requête est en conflit avec l’état actuel.</string>
-    <string name="error_api_resource_gone">Cette ressource n’est plus disponible.</string>
+    <string name="error_api_resource_gone">Ce contenu n’est plus disponible.</string>
     <string name="error_api_unsupported_media_type">Type de contenu non pris en charge.</string>
     <string name="error_api_too_many_requests">Trop de requêtes.</string>
-    <string name="error_api_service_unavailable">Le service est indisponible.</string>
+    <string name="error_api_service_unavailable">Le serveur est indisponible pour le moment. Réessayez.</string>
     <string name="error_api_http_error">La requête a échoué (HTTP %1$s).</string>
     <string name="error_api_invalid_credentials">Email ou mot de passe incorrect</string>
     <string name="error_api_email_taken">Cette adresse e-mail est déjà utilisée</string>
@@ -2292,7 +2293,7 @@
         <item quantity="other">Trop de tentatives. Réessayez dans %1$d minutes.</item>
     </plurals>
     <string name="error_api_language_invalid">Le code de langue est invalide.</string>
-    <string name="error_api_novel_not_found">Aucun novel trouvé</string>
+    <string name="error_api_novel_not_found">Aucun roman trouvé</string>
     <string name="error_api_chapter_not_found">Aucun chapitre trouvé</string>
     <string name="error_api_edition_not_found">Aucune édition trouvée</string>
     <string name="error_api_source_unknown">Cette source ne fait pas partie des extensions</string>
@@ -2354,11 +2355,6 @@
     <string name="error_api_rating_out_of_range">La note doit être comprise entre %1$s et %2$s</string>
     <string name="error_api_comment_not_found">Commentaire introuvable</string>
     <string name="error_api_comment_not_owned">Vous ne pouvez modifier que vos propres commentaires</string>
-    <plurals name="error_api_comment_rate_limited">
-        <item quantity="one">Doucement — attends %1$d seconde avant de publier à nouveau</item>
-        <item quantity="many">Doucement — attends %1$d secondes avant de publier à nouveau</item>
-        <item quantity="other">Doucement — attends %1$d secondes avant de publier à nouveau</item>
-    </plurals>
     <string name="error_api_message_empty">Le message ne peut pas être vide</string>
     <plurals name="error_api_message_too_long">
         <item quantity="one">Le message ne peut pas dépasser %1$d caractère</item>
@@ -2402,20 +2398,10 @@
         <item quantity="many">Vous avez atteint la limite de %1$d GIF favoris : retirez-en un pour en ajouter un autre</item>
         <item quantity="other">Vous avez atteint la limite de %1$d GIF favoris : retirez-en un pour en ajouter un autre</item>
     </plurals>
-    <string name="error_api_community_terms_required">Acceptez les règles de la communauté pour publier.</string>
-    <plurals name="error_api_post_daily_limit">
-        <item quantity="one">Vous avez publié %1$d fois aujourd’hui. Réessayez demain.</item>
-        <item quantity="many">Vous avez publié %1$d fois aujourd’hui. Réessayez demain.</item>
-        <item quantity="other">Vous avez publié %1$d fois aujourd’hui. Réessayez demain.</item>
-    </plurals>
+    <string name="error_api_community_terms_required">Acceptez les règles de la communauté pour participer.</string>
     <string name="error_api_images_not_yet_allowed">Les images sont disponibles un jour après la création de votre compte.</string>
-    <plurals name="error_api_image_daily_limit">
-        <item quantity="one">Vous avez ajouté %1$d image aujourd’hui. Réessayez demain.</item>
-        <item quantity="many">Vous avez ajouté %1$d images aujourd’hui. Réessayez demain.</item>
-        <item quantity="other">Vous avez ajouté %1$d images aujourd’hui. Réessayez demain.</item>
-    </plurals>
     <string name="error_api_self_target">Choisissez un autre membre.</string>
-    <string name="error_api_resource_unavailable">Ressource indisponible.</string>
+    <string name="error_api_resource_unavailable">Ce contenu n’est plus disponible.</string>
     <string name="error_api_post_discussion_hidden">Révélez cette publication pour ouvrir les échanges.</string>
     <string name="error_api_reply_required">Renseignez votre réponse.</string>
     <string name="error_api_social_text_too_long">Texte trop long.</string>
@@ -2506,7 +2492,6 @@
     </plurals>
     <string name="error_api_unknown_inbox">Boîte inconnue.</string>
     <string name="error_api_invalid_conversation_cursor">Curseur de conversation invalide.</string>
-    <string name="error_api_message_request_daily_limit">Vous avez atteint la limite de nouvelles demandes sur 24 heures.</string>
     <string name="error_api_recipient_refuses_messages">Ce membre ne reçoit pas vos messages.</string>
     <string name="error_api_request_decline_required">Refusez la demande.</string>
     <string name="error_api_no_pending_request">Aucune demande à traiter.</string>
@@ -2526,12 +2511,6 @@
     </plurals>
     <string name="error_api_message_removed">Ce message a été retiré.</string>
     <string name="error_api_message_emoji_required">Choisissez un emoji.</string>
-    <string name="error_api_message_report_reason_required">Indiquez le motif du signalement.</string>
-    <plurals name="error_api_message_report_reason_too_long">
-        <item quantity="one">Limitez le motif à %1$,d caractère.</item>
-        <item quantity="many">Limitez le motif à %1$,d caractères.</item>
-        <item quantity="other">Limitez le motif à %1$,d caractères.</item>
-    </plurals>
     <string name="error_api_report_target_required">Choisissez une conversation ou un message reçu.</string>
     <string name="error_api_profile_unavailable">La lecture du profil est indisponible.</string>
     <string name="error_api_message_projection_unavailable">Lecture indisponible.</string>
@@ -2551,7 +2530,7 @@
     <string name="settings_clear_database_summary">Supprimer les romans et l’historique qui ne sont pas dans votre bibliothèque</string>
     <string name="clear_database_keep_read_label">Garder les romans dont des chapitres sont lus</string>
     <string name="clear_database_confirm_title">Supprimer ces romans ?</string>
-    <string name="clear_database_confirm_message">Les romans des sources choisies qui ne sont pas dans votre bibliothèque sont supprimés de ce téléphone, avec leurs chapitres et leur historique.</string>
+    <string name="clear_database_confirm_message">Les romans des sources choisies qui ne sont pas dans votre bibliothèque sont supprimés de ce téléphone, avec leur liste de chapitres et leur historique. Leurs chapitres téléchargés restent.</string>
     <string name="clear_database_empty_title">Rien à vider</string>
     <string name="clear_database_empty_message">Tous les romans de ce téléphone sont dans votre bibliothèque.</string>
     <!-- %1$d is the number of novels. -->
@@ -2563,8 +2542,19 @@
     <string name="migration_incomplete_target_message">La liste complète des chapitres de ce roman n’a pas pu être lue. Réessayez plus tard.</string>
     <string name="migration_source_missing_message">La source de ce roman n’est pas installée.</string>
     <plurals name="community_retry_delay">
-        <item quantity="one">Réessaie dans %1$d seconde.</item>
-        <item quantity="other">Réessaie dans %1$d secondes.</item>
+        <item quantity="one">Réessayez dans %1$d seconde.</item>
+        <item quantity="many">Réessayez dans %1$d secondes.</item>
+        <item quantity="other">Réessayez dans %1$d secondes.</item>
+    </plurals>
+    <plurals name="community_retry_delay_minutes">
+        <item quantity="one">Réessayez dans %1$d minute.</item>
+        <item quantity="many">Réessayez dans %1$d minutes.</item>
+        <item quantity="other">Réessayez dans %1$d minutes.</item>
+    </plurals>
+    <plurals name="community_retry_delay_hours">
+        <item quantity="one">Réessayez dans %1$d heure.</item>
+        <item quantity="many">Réessayez dans %1$d heures.</item>
+        <item quantity="other">Réessayez dans %1$d heures.</item>
     </plurals>
     <string name="report_impersonation_reason">Usurpation d’identité</string>
 </resources>

@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.network
 
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
@@ -9,6 +10,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -53,6 +55,23 @@ class ApiResultTest {
     }
 
     @Test
+    fun theSheetClosesOnceTheLastScreenThatWaitedForItsAnswerIsGone() = runTest {
+        val session = CommunityTerms { true }
+        val waiting = List(2) { async(start = CoroutineStart.UNDISPATCHED) { session.ask() } }
+
+        waiting.first().cancelAndJoin()
+        assertNotNull(session.pending.value)
+
+        waiting.last().cancelAndJoin()
+        assertEquals(null, session.pending.value)
+
+        val asked = async(start = CoroutineStart.UNDISPATCHED) { session.ask() }
+        session.finish(requireNotNull(session.pending.value), true)
+
+        assertTrue(asked.await())
+    }
+
+    @Test
     fun aLateResponseCannotReopenAClosedSheet() = runTest {
         val session = CommunityTerms { true }
         val waiting = async(start = CoroutineStart.UNDISPATCHED) { session.ask() }
@@ -93,10 +112,10 @@ class ApiResultTest {
     }
 
     @Test
-    fun httpErrorWithoutMessageFallsBackToTheStatusLine() = runTest {
+    fun httpErrorWithoutMessageNeverPassesTheWordsOfHttpForTheServers() = runTest {
         val result = safeApiCall { throw httpError(NOT_FOUND, "") }
 
-        assertEquals(ApiResult.Error(NOT_FOUND, "Response.error()"), result)
+        assertEquals(ApiResult.Error(NOT_FOUND, ""), result)
     }
 
     @Test
@@ -104,7 +123,7 @@ class ApiResultTest {
         val body = """{"code":"INVALID_PARAMETER","args":{"name":"limit"},"extra":true}"""
         val result = safeApiCall { throw httpError(409, body) }
 
-        assertEquals(ApiResult.Error(409, "Response.error()", reason = "INVALID_PARAMETER",
+        assertEquals(ApiResult.Error(409, "", reason = "INVALID_PARAMETER",
             args = mapOf("name" to "limit")), result)
     }
 

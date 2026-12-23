@@ -4,13 +4,15 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.HttpMessagePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 private const val NOT_FOUND = 404
 private const val UNAUTHORIZED = 401
-private const val SERVER_ERROR = 500
+private const val BAD_REQUEST = 400
+private const val GONE = 410
+private const val TOO_MANY = 429
+private const val BAD_GATEWAY = 502
 private const val SERVER_MESSAGE = "Email ou mot de passe incorrect"
 
 private val offline = UiText.Resource(R.string.error_network_unreachable_message)
@@ -24,39 +26,39 @@ class ApiErrorTextTest {
         val failure = ApiResult.Error(null, "Unexpected JSON token", ApiErrorKind.Decode)
 
         assertEquals(undecoded, failure.toUiText())
-        assertEquals(undecoded, failure.withoutStatusText(offline))
     }
 
     @Test
     fun aFailureWithoutStatusBlamesTheConnectionOnlyWhenNoAnswerArrived() {
         val unreached = ApiResult.Error(null, "timeout")
-        val screenWords = UiText.Resource(R.string.common_offline_title)
 
         assertEquals(offline, unreached.toUiText())
-        assertEquals(screenWords, unreached.withoutStatusText(screenWords))
     }
 
     @Test
-    fun anHttpErrorShowsTheServerMessageOrItsStatusWhenTheMessageIsBlank() {
-        assertEquals(expired, ApiResult.Error(UNAUTHORIZED, SERVER_MESSAGE).toUiText())
-        assertEquals(UiText.Raw(SERVER_MESSAGE), ApiResult.Error(NOT_FOUND, SERVER_MESSAGE).toUiText())
-        assertEquals(UiText.Resource(R.string.error_status_message, listOf(SERVER_ERROR)),
-            ApiResult.Error(SERVER_ERROR, " ").toUiText())
+    fun anHttpErrorWithoutACodeIsWordedByItsStatus() {
+        val unavailable = UiText.Resource(R.string.error_api_service_unavailable)
+        val gone = UiText.Resource(R.string.error_api_resource_gone)
+        val failures = listOf(null, UNAUTHORIZED, NOT_FOUND, GONE, TOO_MANY, BAD_GATEWAY, BAD_REQUEST)
+            .map { ApiResult.Error(it, SERVER_MESSAGE).toUiText() }
+
+        assertEquals(listOf(offline, expired, gone, gone, UiText.Resource(R.string.error_api_too_many_requests),
+            unavailable, UiText.Raw(SERVER_MESSAGE)), failures)
+        assertEquals(UiText.Resource(R.string.error_status_message, listOf(BAD_REQUEST)),
+            ApiResult.Error(BAD_REQUEST, " ").toUiText())
     }
 
     @Test
-    fun eachPresentationPolicyKeepsItsHttpFallback() {
-        val generic = UiText.Resource(R.string.error_request_failed_message)
-        val unavailable = UiText.Resource(R.string.error_server_unavailable_message)
-        val server = UiText.Raw(SERVER_MESSAGE)
-        val failures = listOf(null, UNAUTHORIZED, NOT_FOUND, SERVER_ERROR).map { ApiResult.Error(it, SERVER_MESSAGE) }
+    fun aWaitIsSaidInTheLargestUnitItFillsAndNeverShortened() {
+        val waits = listOf(1, 59, 60, 61, 3_599, 3_601, 43_184).map { seconds ->
+            ApiResult.Error(TOO_MANY, "", reason = "TOO_MANY_REQUESTS", args = mapOf("retryAfterSeconds" to "$seconds"))
+                .toUiText() as UiText.Plural
+        }
 
-        assertEquals(listOf(offline, expired, generic, generic),
-            failures.map { it.toUiText(HttpMessagePolicy.Sanitized) })
-        assertEquals(listOf(offline, expired, server, unavailable),
-            failures.map { it.toUiText(HttpMessagePolicy.ServerUnavailable) })
-        assertEquals(listOf(offline, expired, server, server),
-            failures.map { it.toUiText(HttpMessagePolicy.ServerMessage) })
+        assertEquals(listOf(R.plurals.community_retry_delay to 1, R.plurals.community_retry_delay to 59,
+            R.plurals.community_retry_delay_minutes to 1, R.plurals.community_retry_delay_minutes to 2,
+            R.plurals.community_retry_delay_minutes to 60, R.plurals.community_retry_delay_hours to 2,
+            R.plurals.community_retry_delay_hours to 12), waits.map { it.id to it.count })
     }
 
     @Test
@@ -67,7 +69,7 @@ class ApiErrorTextTest {
 
         assertEquals(UiText.Plural(R.plurals.error_api_pseudo_length, 30, listOf(3, 30)), bounded.toUiText())
         assertEquals(UiText.Resource(R.string.error_api_invalid_parameter, listOf("%1\$s")),
-            named.toUiText(HttpMessagePolicy.Sanitized))
+            named.toUiText())
         assertEquals(UiText.Resource(R.string.error_api_invalid_credentials),
             ApiResult.Error(UNAUTHORIZED, SERVER_MESSAGE, reason = "INVALID_CREDENTIALS").toUiText())
     }
@@ -77,9 +79,9 @@ class ApiErrorTextTest {
         val failure = ApiResult.Error(400, SERVER_MESSAGE, reason = "FUTURE_CODE")
 
         assertEquals(UiText.Raw(SERVER_MESSAGE), failure.toUiText())
-        assertEquals(UiText.Resource(R.string.error_request_failed_message),
-            failure.copy(reason = "PASSWORD_TOO_SHORT", args = mapOf("min" to "eight"))
-                .toUiText(HttpMessagePolicy.Sanitized))
+        assertEquals(UiText.Raw(SERVER_MESSAGE), failure.copy(code = BAD_GATEWAY).toUiText())
+        assertEquals(UiText.Raw(SERVER_MESSAGE),
+            failure.copy(reason = "PASSWORD_TOO_SHORT", args = mapOf("min" to "eight")).toUiText())
         assertEquals(UiText.Raw(SERVER_MESSAGE), failure.copy(reason = "INVALID_PARAMETER").toUiText())
     }
 }

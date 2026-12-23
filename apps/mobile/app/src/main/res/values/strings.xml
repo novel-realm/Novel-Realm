@@ -31,6 +31,13 @@
     <string name="common_send">Send</string>
     <!-- Blocks a member. -->
     <string name="common_block">Block</string>
+    <!-- Blocking confirmation title. %1$s: the member’s username. -->
+    <string name="common_block_confirm_title">Block @%1$s?</string>
+    <!-- What a block does, in the confirmation. %1$s: the member’s username. -->
+    <string name="common_block_consequences_message">You’ll no longer follow each other, and your follow requests will be removed. @%1$s won’t see your profile or be able to write to you.</string>
+    <string name="common_unblock">Unblock</string>
+    <!-- Button for the member being unblocked. %1$s: the member’s username. -->
+    <string name="common_unblock_member_label">Unblock @%1$s</string>
     <!-- Mutes a member: their activity is hidden, they are not told. -->
     <string name="common_mute">Hide their content</string>
     <string name="common_accept">Accept</string>
@@ -39,6 +46,8 @@
     <string name="common_accept_request">Accept request</string>
     <!-- Declines a follow or message request. -->
     <string name="common_decline_request">Decline request</string>
+    <!-- Notice after refusing a follow request, with « Undo » beside it. -->
+    <string name="common_request_refused_message">Request declined</string>
     <!-- Spoken by TalkBack on an overflow menu button. -->
     <string name="common_more_options_description">More options</string>
     <string name="common_mark_read">Mark as read</string>
@@ -56,6 +65,8 @@
     <string name="common_unread_state">Unread</string>
     <!-- %1$s: the chapter number. -->
     <string name="common_chapter_number">Chapter %1$s</string>
+    <!-- A chapter whose site gives it neither a number nor a title. -->
+    <string name="common_chapter_label">Chapter</string>
     <!-- Short chapter label where space is short. %1$s: the chapter number. -->
     <string name="common_chapter_number_short">Ch. %1$s</string>
     <!-- Title of the display options of a list. -->
@@ -91,8 +102,6 @@
     <string name="error_network_unreachable_message">Can’t reach the server. Check your connection.</string>
     <string name="error_session_expired_message">Your session has expired. Sign in again.</string>
     <string name="error_unexpected_answer_message">Unexpected answer from the server. Update the app.</string>
-    <string name="error_request_failed_message">The server couldn’t process your request.</string>
-    <string name="error_server_unavailable_message">The server is unavailable right now. Try again.</string>
     <!-- %1$d: the HTTP status code. -->
     <string name="error_status_message">Something went wrong (%1$d).</string>
     <string name="error_site_cloudflare_message">The site asks to check that you are human. Open it in WebView, then retry.</string>
@@ -227,8 +236,11 @@
     <string name="ui_post_expand_description">Show full text</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_card_open_description">Open card</string>
+    <!-- Spoken by TalkBack. %1$s: quote text. -->
+    <string name="ui_card_quote_description">“%1$s”</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_card_unavailable_description">Card unavailable</string>
+    <string name="ui_image_unavailable_description">Image unavailable</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_composer_gif_description">Attached GIF</string>
     <!-- Spoken by TalkBack. -->
@@ -248,6 +260,8 @@
     <!-- Spoken by TalkBack. -->
     <string name="ui_download_complete_state">Downloaded</string>
     <string name="ui_crop_unreadable_message">Couldn’t open image</string>
+    <!-- Shown under the image, which stays open. -->
+    <string name="ui_crop_failed_message">Couldn’t crop image. Try again.</string>
     <string name="ui_mention_readers_title">Readers to mention</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_person_open_description">Open profile</string>
@@ -278,7 +292,7 @@
     <string name="ui_comment_react_label">React</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_comment_sending_state">Sending…</string>
-    <string name="ui_comment_deleted_message">Message deleted</string>
+    <string name="ui_comment_deleted_message">Comment deleted</string>
     <!-- Spoken by TalkBack. %1$s is an emoji. -->
     <string name="ui_composer_insert_description">Insert %1$s</string>
     <!-- Spoken by TalkBack. %1$s is the emoji name. -->
@@ -509,6 +523,7 @@
     <string name="ui_novel_remove_description">Remove from library</string>
     <string name="ui_community_book_unavailable">This book can’t be opened right now.</string>
     <string name="ui_community_link_pending">Novel Realm doesn’t know this novel yet. Try again in a moment.</string>
+    <string name="ui_community_link_refused">Novel Realm could not add this novel.</string>
     <!-- Spoken by TalkBack on the library button. -->
     <string name="ui_novel_add_description">Add to library</string>
     <string name="ui_comment_copy_text_label">Copy text</string>
@@ -517,16 +532,14 @@
     <string name="ui_comment_actions_description">Comment actions</string>
     <!-- %1$s explains why this post failed. -->
     <string name="ui_post_send_failure_message">Couldn’t send · %1$s</string>
-    <string name="ui_post_connection_message">Couldn’t publish. Check your connection.</string>
-    <string name="ui_post_duplicate_message">This content is already published.</string>
     <string name="feed_outbox_quote_review_message">Your changes are saved. Tap to review the draft and remove any quote already shared before publishing separately.</string>
     <string name="feed_outbox_earlier_version_message">An earlier version was published. Your changes are saved. Tap to review them and publish separately.</string>
-    <string name="ui_post_limit_message">You’ve reached today’s post limit.</string>
-    <string name="ui_post_forbidden_message">Post declined.</string>
+    <string name="feed_outbox_removed_message">This post was removed. Your draft is saved. Tap to review it and publish it again.</string>
+    <string name="feed_outbox_abandoned_message">Post discarded</string>
     <string name="ui_post_interrupted_message">Publishing was interrupted.</string>
-    <string name="ui_post_unknown_message">Couldn’t publish.</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_comment_removed_message">Comment deleted</string>
+    <string name="ui_discussion_comment_missing_message">You can no longer see this comment.</string>
     <string name="ui_shelf_name_taken_message">A category already has that name.</string>
     <string name="ui_shelf_deleted_message">This category was deleted.</string>
     <string name="ui_shelf_placement_changed_message">Category placement changed. Can’t undo.</string>
@@ -589,7 +602,6 @@
     <string name="notification_dm_accepted_title">%1$s accepted your message request</string>
     <string name="notification_dm_reaction_title">%1$s reacted to your message</string>
     <string name="notification_post_like_title">%1$s liked your post</string>
-    <string name="notification_post_likes_title">%1$s and %2$d more liked your post</string>
     <string name="notification_post_reply_title">%1$s replied to your post</string>
     <string name="notification_channel_direct_title">Direct messages</string>
     <string name="notification_channel_social_title">Comment replies</string>
@@ -678,8 +690,6 @@
     <string name="notification_download_pause_label">Pause</string>
     <string name="notification_download_no_network_message">No connection available</string>
     <string name="notification_download_no_wifi_message">No Wi-Fi connection available</string>
-    <!-- %1$s: chapter number. -->
-    <string name="notification_download_chapter_title">Chapter %1$d</string>
     <string name="notification_download_large_queue_message">Large bulk downloads slow the sites down and may lead them to block the app.</string>
     <string name="notification_download_no_folder_message">Could not create the download folder</string>
     <string name="notification_download_no_space_message">Could not download chapters due to low storage space</string>
@@ -689,6 +699,8 @@
     <string name="account_delete_title">Delete my account</string>
     <string name="account_danger_zone_title">Danger zone</string>
     <string name="account_delete_confirm">Delete your account?</string>
+    <string name="account_delete_alone_details">The downloaded chapters and your sign-ins to the reading sites are removed from this phone too.</string>
+    <string name="account_delete_shared_details">The downloaded chapters and the sign-ins to the reading sites stay on this phone, since another account has data here.</string>
     <string name="account_delete_warning_message">Your profile, library, history, and unshared content will be deleted. Your contributions and messages will remain visible as “Deleted account” to the people who could see them. This cannot be undone.</string>
     <string name="account_password_title">Password</string>
     <string name="account_title">Account</string>
@@ -716,6 +728,9 @@
         <item quantity="other">Your library stays in your account. %1$d changes have not reached it yet and will be lost.</item>
     </plurals>
     <string name="account_sign_out_remove_empty_message">Your library stays in your account and comes back at your next sign-in.</string>
+    <string name="account_sign_out_remove_alone_details">Your drafts, your posts and messages waiting to be sent, the downloaded chapters and your sign-ins to the reading sites are removed from this phone.</string>
+    <string name="account_sign_out_remove_shared_details">Your drafts and your posts and messages waiting to be sent are removed from this phone. The downloaded chapters and the sign-ins to the reading sites stay, since another account has data on this phone.</string>
+    <string name="account_sign_out_waiting_title">Signing out…</string>
     <string name="account_sign_out_remove_confirm">Remove and sign out</string>
     <string name="settings_sync_title">Sync</string>
     <string name="settings_sync_last_label">Last sync: %1$s</string>
@@ -916,6 +931,8 @@
     <string name="migration_data_to_migrate_header">Data to migrate</string>
     <string name="migration_flag_chapters_label">Chapters</string>
     <string name="migration_flag_categories_label">Categories</string>
+    <string name="migration_flag_custom_cover_label">Custom cover</string>
+    <string name="migration_flag_notes_label">Notes</string>
     <string name="migration_extra_query_label">Additional keywords (optional)</string>
     <string name="migration_extra_query_help">Helps narrow down search results by adding additional keywords</string>
     <string name="migration_hide_unmatched_title">Hide novels without a match</string>
@@ -994,20 +1011,25 @@
     <!-- Spoken by TalkBack on the quote card picker. -->
     <string name="feed_attach_card_description">Attach card</string>
     <string name="feed_rule_kindness">Be kind: no harassment or hate.</string>
-    <string name="feed_rule_spoilers">Link spoilers to the right chapter so readers who haven’t read it won’t see them.</string>
+    <string name="feed_rule_spoilers">Link spoilers to the right chapter so readers of the novel who haven’t read it yet won’t see them.</string>
     <string name="feed_rule_content">No shocking content or spam.</string>
     <string name="feed_rule_reports">Reported posts may be removed.</string>
     <!-- Shown below a post when the member marks the whole post as a spoiler. -->
     <string name="feed_spoiler_audience">Spoiler · hidden from everyone until “Reveal”</string>
-    <!-- %1$d: the chapter number. -->
-    <string name="feed_spoiler_chapter_audience">Hidden from readers who haven’t read chapter %1$d</string>
+    <!-- %1$s: the chapter number. -->
+    <string name="feed_spoiler_chapter_audience">Hidden from readers of the novel who haven’t read chapter %1$s yet</string>
+    <!-- Shown for a chapter without a number, such as a prologue. -->
+    <string name="feed_spoiler_unnumbered_chapter_audience">Hidden from readers of the novel who haven’t read this chapter yet</string>
     <string name="feed_whole_novel_label">Whole novel</string>
-    <!-- %1$d: chapter number. -->
-    <string name="feed_book_chapter_number">Ch. %1$d</string>
-    <!-- %1$d: chapter number. %2$s: the chapter title. -->
-    <string name="feed_book_chapter_title">Ch. %1$d · %2$s</string>
+    <!-- %1$s: the last chapter read, such as “Ch. 12” or “Prologue”. %2$s: when it was read, or the author’s name. -->
+    <string name="feed_book_chapter_title">%1$s · %2$s</string>
     <string name="feed_image_account_limit_message">Image limit reached. Try again later.</string>
     <string name="feed_image_read_failed_message">Couldn’t read one of the images.</string>
+    <!-- %1$d: how many images a post takes at most; %2$d: how many of the chosen images were not added -->
+    <plurals name="feed_images_left_out_message">
+        <item quantity="one">%1$d images at most: %2$d image wasn’t added.</item>
+        <item quantity="other">%1$d images at most: %2$d images weren’t added.</item>
+    </plurals>
     <string name="feed_chapter_load_failed_message">Couldn’t load the chapters.</string>
     <!-- Spoken by TalkBack on the remove novel button. -->
     <string name="feed_remove_novel_description">Remove novel</string>
@@ -1019,8 +1041,6 @@
     <!-- Spoken by TalkBack on a novel result. -->
     <string name="feed_link_novel_description">Link this novel</string>
     <string name="feed_recently_read_header">Recently read</string>
-    <!-- %1$d: chapter number. %2$s: the author’s name. -->
-    <string name="feed_novel_chapter_author_line">Ch. %1$d · %2$s</string>
     <!-- Spoken hint explaining how to link a novel to a post. -->
     <string name="feed_link_novel_hint">Tap once to link the last chapter you read. You can change the chapter or link the whole novel from the card.</string>
     <string name="feed_post_hidden_message">Post hidden</string>
@@ -1039,9 +1059,6 @@
     <string name="feed_mute_member_label">Hide content from %1$s</string>
     <!-- %1$s: the member’s name. -->
     <string name="feed_block_member_label">Block %1$s</string>
-    <!-- %1$s: the member’s name. -->
-    <string name="feed_block_confirm">Block %1$s?</string>
-    <string name="feed_block_consequence">You’ll no longer follow each other.</string>
     <string name="feed_share_failed_message">Couldn’t share the post.</string>
     <string name="feed_save_image_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <string name="feed_no_share_target_message">No apps can receive this post.</string>
@@ -1060,7 +1077,9 @@
     <string name="feed_reply_clip_label">Reply</string>
     <!-- Placeholder in the reply field. %1$s: the post author’s name. -->
     <string name="feed_reply_hint">Reply to %1$s…</string>
-    <string name="feed_more_replies_label">More replies</string>
+    <string name="feed_replies_empty">No replies</string>
+    <!-- Notice of a post opened from a notification whose reply could not be reached. -->
+    <string name="feed_reply_unreachable_message">This reply is too old to show, or no longer there</string>
     <string name="feed_published_view_label">View post</string>
     <string name="feed_publish_retry_label">Try publishing again</string>
     <string name="feed_publish_to_feed_label">Publish to Feed</string>
@@ -1080,11 +1099,6 @@
     <string name="feed_abandon_post_description">Discard post</string>
     <string name="feed_following_empty_message">Posts from readers you follow will appear here.</string>
     <string name="feed_refresh_failed_message">Couldn’t refresh the Feed.</string>
-    <string name="feed_delete_failed_message">Couldn’t delete the post.</string>
-    <!-- %1$s: the member’s name. -->
-    <!-- %1$s: the member’s name. -->
-    <string name="feed_action_failed_message">The action failed. Try again.</string>
-    <string name="feed_post_unavailable_message">Post unavailable</string>
 
     <!-- history -->
 
@@ -1092,8 +1106,7 @@
     <string name="history_empty">Nothing read recently</string>
     <string name="history_clear_all_title">Remove all</string>
     <string name="history_clear_all_label">Confirm</string>
-    <string name="history_clear_all_confirm">Are you sure? Your history and reading progress will be deleted.</string>
-    <string name="history_clear_novel_confirm">Reset all chapters of this novel and clear their progress?</string>
+    <string name="history_clear_all_confirm">The read dates will be removed. Your read chapters, your positions and your stats are kept.</string>
     <string name="history_search_hint">Search history</string>
     <!-- Spoken by the control that clears the reading history. -->
     <string name="history_clear_description">Clear history</string>
@@ -1101,8 +1114,8 @@
     <string name="history_cover_description">Cover of %1$s</string>
     <!-- Opens the chapter at the saved reading position. -->
     <string name="history_resume_description">Resume chapter</string>
-    <!-- Spoken by the control that clears a novel’s reading history. -->
-    <string name="history_clear_novel_description">Reset all chapters of this novel</string>
+    <!-- Box of the removal of one reading: every chapter of its novel loses its read date too. -->
+    <string name="history_clear_novel_description">Remove the read dates of all chapters of this novel</string>
     <!-- State of a chapter already read. -->
     <string name="history_read_state">Chapter read</string>
     <!-- Spoken by the button that adds a novel to the library. -->
@@ -1124,8 +1137,8 @@
     <string name="inbox_feed_week_label">This week</string>
     <string name="inbox_feed_earlier_label">Earlier</string>
     <string name="inbox_feed_offline_label">Offline</string>
-    <string name="inbox_feed_empty">No notifications&#10;Replies, mentions, and reactions to your comments, as well as new followers, will appear here.</string>
-    <string name="inbox_feed_unread_empty">No unread notifications&#10;You’re all caught up.</string>
+    <string name="inbox_feed_empty">No notifications\nReplies, mentions, and reactions to your comments, posts, and messages, as well as new followers, will appear here.</string>
+    <string name="inbox_feed_unread_empty">No unread notifications\nYou’re all caught up.</string>
     <string name="inbox_overview_title">Notifications</string>
     <string name="inbox_overview_filter_all_label">All</string>
     <string name="inbox_overview_filter_unread_label">Unread</string>
@@ -1136,12 +1149,6 @@
     <string name="inbox_notice_mark_read_label">Mark as read</string>
     <!-- Spoken by TalkBack when the notice has not been read. -->
     <string name="inbox_notice_unread_state">Unread</string>
-    <string name="inbox_notice_accept_label">Accept</string>
-    <!-- Spoken by TalkBack on the accept request button. -->
-    <string name="inbox_notice_accept_description">Accept request</string>
-    <string name="inbox_notice_decline_label">Decline</string>
-    <!-- Spoken by TalkBack on the decline request button. -->
-    <string name="inbox_notice_decline_description">Decline request</string>
     <!-- Spoken by TalkBack on the member link. -->
     <string name="inbox_notice_open_profile_description">View profile</string>
     <!-- Fallback actor in a notification headline. -->
@@ -1167,6 +1174,13 @@
     <plurals name="inbox_notice_follower_many_headline">
         <item quantity="one">%1$s and %2$d other followed you</item>
         <item quantity="other">%1$s and %2$d others followed you</item>
+    </plurals>
+    <!-- Headline of two named likes of a post. Both arguments are actor names. -->
+    <string name="inbox_notice_like_two_headline">%1$s and %2$s liked your post</string>
+    <!-- Headline of grouped likes of a post. %1$s is the latest actor; %2$d is the number of others. -->
+    <plurals name="inbox_notice_like_many_headline">
+        <item quantity="one">%1$s and %2$d other liked your post</item>
+        <item quantity="other">%1$s and %2$d others liked your post</item>
     </plurals>
     <!-- Headline of a follow request. %1$s is the actor’s name. -->
     <string name="inbox_notice_request_headline">%1$s wants to follow you</string>
@@ -1355,7 +1369,6 @@
     <string name="member_open_reader_profile_description">Open %1$s’s profile</string>
     <string name="member_no_suggestions_empty">No suggestions yet</string>
     <string name="member_no_suggestions_help">Add novels to your library or comment on a chapter to find readers with similar interests.</string>
-    <string name="member_request_refused_message">Request declined</string>
     <!-- %1$s: the reader’s display name. -->
     <string name="member_follower_removed_message">%1$s removed from your followers</string>
 
@@ -1422,6 +1435,8 @@
     <string name="messages_compose_write_to_description">Write to %1$s</string>
     <!-- Spoken by TalkBack on a recipient who will receive a request. -->
     <string name="messages_compose_request_delivery_state">Will arrive in their requests</string>
+    <!-- On a person whose message request, sent or received, nobody has accepted yet. -->
+    <string name="messages_compose_request_pending_state">Request pending</string>
     <!-- Spoken by TalkBack on a recipient who cannot receive messages. -->
     <string name="messages_compose_cannot_receive_state">Doesn’t accept messages</string>
     <!-- Spoken by TalkBack on a recipient the reader follows, who follows back. -->
@@ -1518,6 +1533,7 @@
     <string name="messages_send_receipt_one">Sent</string>
     <!-- Number of recipients. %1$d is the count. -->
     <plurals name="messages_send_receipt_many"><item quantity="one">Sent to %1$d person</item><item quantity="other">Sent to %1$d people</item></plurals>
+    <string name="messages_send_receipt_waiting">Will be sent when you’re back online</string>
     <string name="messages_send_progress">Sending…</string>
     <string name="messages_send_retry">Retry</string>
     <!-- Number of recipients. %1$d is the count. -->
@@ -1550,7 +1566,6 @@
     <string name="messages_compose_reply_to">Reply to %1$s</string>
     <string name="messages_compose_reply_to_you">Reply to your message</string>
     <string name="messages_outbox_request_one_message">A request can only contain one message. Send the card or text.</string>
-    <string name="messages_outbox_character_limit">2,000 characters maximum</string>
     <string name="messages_conversation_settings_label">Messaging settings</string>
     <string name="messages_conversation_report_label">Report conversation</string>
     <!-- %1$s is the member’s handle. -->
@@ -1597,10 +1612,8 @@
     <string name="messages_share_recent_header">Recently read</string>
     <string name="messages_share_resume_header">Pick up where you left off</string>
     <string name="messages_share_no_results">No results</string>
-    <!-- %1$d is the chapter number; %2$s is the chapter title. -->
-    <string name="messages_share_chapter_with_title">Chapter %1$d · %2$s</string>
-    <!-- %1$s is the novel title; %2$d is the chapter number. -->
-    <string name="messages_share_recent_chapter">%1$s · Ch. %2$d</string>
+    <!-- %1$s is the novel title; %2$s is the chapter number. -->
+    <string name="messages_share_recent_chapter">%1$s · Ch. %2$s</string>
     <string name="messages_start_mutual_follow">You follow each other</string>
     <string name="messages_start_follows_you">Follows you</string>
     <string name="messages_start_following">In your following</string>
@@ -1651,7 +1664,7 @@
     <!-- State spoken by TalkBack. %1$d: reading progress percentage. -->
     <string name="novel_chapter_progress_state">%1$d%% read</string>
     <!-- Short progress label. %1$d: reading progress percentage. -->
-    <string name="novel_chapter_progress_short"> · %1$d%%</string>
+    <string name="novel_chapter_progress_short">" · %1$d%%"</string>
     <!-- Opens a chapter for reading. -->
     <string name="novel_read_chapter_description">Read chapter</string>
     <!-- Long-press action that extends chapter selection through this row. -->
@@ -1662,7 +1675,6 @@
     <string name="novel_chapter_remove_bookmark_label">Remove bookmark</string>
     <!-- Spoken by the control that adds a chapter bookmark. -->
     <string name="novel_chapter_add_bookmark_label">Add bookmark</string>
-    <string name="novel_refresh_failed_message">Couldn’t refresh. Check your connection.</string>
     <!-- %1$s: the category name. -->
     <string name="novel_removed_from_shelf_message">Removed from “%1$s”</string>
     <!-- Number of categories from which the novel was removed. Keep the count in every form. -->
@@ -1685,6 +1697,7 @@
     <string name="novel_rate_label">Rate</string>
     <!-- %1$.1f: the novel rating. Keep one decimal place. -->
     <string name="novel_reviews_rating_label">Reviews · %1$.1f</string>
+    <string name="novel_reviews_asking_label">One moment…</string>
     <!-- Spoken by the category management button. -->
     <string name="novel_manage_shelves_description">Manage categories</string>
     <string name="novel_description_empty">No description</string>
@@ -1747,12 +1760,12 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="novel_resume_start_label">Start reading</string>
-    <!-- %1$d: the chapter number. -->
-    <string name="novel_resume_chapter_label">Resume ch. %1$d</string>
-    <!-- %1$d: the chapter number. %2$d: reading progress percentage. -->
-    <string name="novel_resume_chapter_progress_label">Resume ch. %1$d · %2$d%%</string>
-    <!-- %1$d: the chapter number. -->
-    <string name="novel_locate_chapter_description">Locate chapter %1$d in the list</string>
+    <!-- %1$s: the chapter number. -->
+    <string name="novel_resume_chapter_label">Resume ch. %1$s</string>
+    <!-- %1$s: the chapter number. -->
+    <string name="novel_locate_chapter_description">Locate chapter %1$s in the list</string>
+    <!-- Spoken by TalkBack for a chapter without a number, such as a prologue. -->
+    <string name="novel_locate_description">Locate the chapter in the list</string>
     <!-- %1$d: chapter number, kept as a number in the singular form and a count in plural forms. -->
     <plurals name="novel_mark_read_failed_message">
         <item quantity="one">Chapter %1$d couldn’t be marked as read. Try again.</item>
@@ -1848,9 +1861,6 @@
     <string name="profile_bio_hint">Tell members about yourself</string>
     <!-- %1$d: entered characters; %2$d: maximum length. -->
     <string name="profile_bio_length_help">%1$d / %2$d</string>
-    <!-- Confirmation dialog title. %1$s: member display name. -->
-    <string name="profile_block_confirm">Block @%1$s?</string>
-    <string name="profile_block_help">Your mutual following and requests will be removed.</string>
     <!-- %1$s: member display name. -->
     <string name="profile_blocked_notice_title">You blocked @%1$s</string>
     <!-- %1$s: member display name. -->
@@ -1913,9 +1923,6 @@
     <string name="profile_shared_shelves_label">Shared categories</string>
     <string name="profile_show_tab_label">Show on my profile</string>
     <string name="profile_statistics_label">Stats</string>
-    <string name="profile_unblock_label">Unblock</string>
-    <!-- %1$s: member display name. -->
-    <string name="profile_unblock_member_label">Unblock @%1$s</string>
     <string name="profile_unmute_label">Show their content again</string>
     <!-- %1$d: likes. -->
     <plurals name="profile_like_count"><item quantity="one">%1$d like</item><item quantity="other">%1$d likes</item></plurals>
@@ -2150,8 +2157,6 @@
     <string name="reader_bar_show_controls_description">Show controls</string>
     <!-- Chapter position in the novel. %1$d: chapter number; %2$d: chapter count. -->
     <string name="reader_chapter_position_label">Chapter %1$d of %2$d</string>
-    <!-- Chapter label in the reader. %1$d: chapter number. -->
-    <string name="reader_chapter_number_label">Chapter %1$d</string>
     <!-- Heading at the end of a chapter. %1$d: chapter number. -->
     <string name="reader_chapter_end_heading">Chapter %1$d</string>
     <!-- Reading time for one chapter. Keep the number in every form. -->
@@ -2199,12 +2204,8 @@
     <string name="reader_site_locked_message">The site keeps this chapter for its members or for later. Open it in the WebView to unlock it there.</string>
     <!-- Title shown when the site of the chapter asks for a Cloudflare check. -->
     <string name="reader_site_challenge_title">Check required</string>
-    <!-- Message below the check title. -->
-    <string name="reader_site_challenge_message">The site asks for a check. Pass it in the WebView, then try again.</string>
     <!-- Title shown when the site of the chapter refused too many requests. -->
     <string name="reader_site_rate_limited_title">Too many requests</string>
-    <!-- Message below the too many requests title. -->
-    <string name="reader_site_rate_limited_message">The site asks to slow down. Try again in a moment.</string>
     <!-- Title shown when the site no longer has the chapter. -->
     <string name="reader_site_not_found_title">Chapter not found</string>
     <!-- Message below the chapter not found title. -->
@@ -2640,9 +2641,6 @@
     <string name="settings_unmute_member_label">Show content from @%1$s again</string>
     <string name="settings_muted_empty_title">No muted members</string>
     <string name="settings_muted_empty_message">Hiding a member’s content silences their social notifications. Direct messages keep their own notification settings.</string>
-    <string name="settings_unblock_label">Unblock</string>
-    <!-- Button for the member being unblocked. %1$s: the member’s username. -->
-    <string name="settings_unblock_member_label">Unblock @%1$s</string>
     <string name="settings_blocked_load_error">Couldn’t load the list</string>
     <string name="settings_blocked_empty_title">No blocked members</string>
     <string name="settings_blocked_empty_message">Members you block can’t see your profile or message you.</string>
@@ -2694,8 +2692,6 @@
     <string name="settings_notifications_disabled_state">Disabled</string>
     <string name="settings_notifications_enabled_label">Enabled</string>
     <string name="settings_notifications_disabled_label">Disabled</string>
-    <string name="settings_direct_messages_title">Direct messages</string>
-    <string name="settings_message_preview_label">Show message preview</string>
     <string name="settings_library_display_title">Display</string>
     <string name="settings_library_display_mode_label">Display mode</string>
     <string name="settings_shelves_title">Categories</string>
@@ -2742,6 +2738,7 @@
     <string name="settings_storage_available_total_message">Available: %1$s / Total: %2$s</string>
     <string name="settings_delete_downloads_confirm">Delete all downloads?</string>
     <string name="settings_delete_downloads_warning">Downloaded chapters won’t be available offline.</string>
+    <string name="settings_delete_all_downloads_warning">Downloaded chapters won’t be available offline, for any account on this phone.</string>
     <string name="settings_storage_usage_title">Storage use</string>
     <string name="settings_storage_available_label">Available space</string>
     <string name="settings_delete_downloads_label">Delete all downloads</string>
@@ -2780,7 +2777,7 @@
     <!-- State of an update chapter saved as a bookmark. -->
     <string name="updates_bookmarked_state">Bookmarked</string>
     <!-- %1$d: reading progress percentage. -->
-    <string name="updates_progress_label"> • %1$d%%</string>
+    <string name="updates_progress_label">" • %1$d%%"</string>
     <!-- %1$s: how long ago the library was last updated, such as "5 minutes ago". -->
     <string name="updates_last_updated_message">Library last updated: %1$s</string>
     <string name="updates_last_updated_never">Never</string>
@@ -2807,7 +2804,7 @@
     </plurals>
     <string name="error_api_file_too_large">File too large</string>
     <string name="error_api_method_not_allowed">This method is not allowed.</string>
-    <string name="error_api_internal_error">An internal error occurred.</string>
+    <string name="error_api_internal_error">The server is unavailable right now. Try again.</string>
     <string name="error_api_field_required">This field is required.</string>
     <!-- %1$s (value) is the allowed bound. -->
     <string name="error_api_value_too_small">The value must be at least %1$s.</string>
@@ -2839,13 +2836,13 @@
     <string name="error_api_authentication_required">Sign in to continue.</string>
     <string name="error_api_account_deleted">This account was deleted.</string>
     <string name="error_api_access_forbidden">Access denied.</string>
-    <string name="error_api_resource_not_found">Resource not found.</string>
+    <string name="error_api_resource_not_found">This content is no longer available.</string>
     <string name="error_api_response_not_acceptable">The requested response format is unavailable.</string>
     <string name="error_api_request_conflict">The request conflicts with the current state.</string>
-    <string name="error_api_resource_gone">This resource is no longer available.</string>
+    <string name="error_api_resource_gone">This content is no longer available.</string>
     <string name="error_api_unsupported_media_type">Unsupported media type.</string>
     <string name="error_api_too_many_requests">Too many requests.</string>
-    <string name="error_api_service_unavailable">The service is unavailable.</string>
+    <string name="error_api_service_unavailable">The server is unavailable right now. Try again.</string>
     <!-- %1$s (status) is the HTTP status. -->
     <string name="error_api_http_error">The request failed (HTTP %1$s).</string>
     <string name="error_api_invalid_credentials">Email or password is incorrect.</string>
@@ -2954,11 +2951,6 @@
     <string name="error_api_rating_out_of_range">The rating must be between %1$s and %2$s.</string>
     <string name="error_api_comment_not_found">Comment not found.</string>
     <string name="error_api_comment_not_owned">You can only edit your own comments.</string>
-    <!-- %1$d (seconds) is the number of seconds. -->
-    <plurals name="error_api_comment_rate_limited">
-        <item quantity="one">Wait %1$d second before posting again.</item>
-        <item quantity="other">Wait %1$d seconds before posting again.</item>
-    </plurals>
     <string name="error_api_message_empty">The message can’t be empty.</string>
     <!-- %1$d (max) is the upper bound. -->
     <plurals name="error_api_message_too_long">
@@ -3002,20 +2994,10 @@
         <item quantity="one">You’ve reached the limit of %1$d favorite GIF. Remove one before adding another.</item>
         <item quantity="other">You’ve reached the limit of %1$d favorite GIFs. Remove one before adding another.</item>
     </plurals>
-    <string name="error_api_community_terms_required">Accept the community rules to publish a post.</string>
-    <!-- %1$d (limit) is the daily limit. -->
-    <plurals name="error_api_post_daily_limit">
-        <item quantity="one">You’ve published %1$d post today. Try again tomorrow.</item>
-        <item quantity="other">You’ve published %1$d posts today. Try again tomorrow.</item>
-    </plurals>
+    <string name="error_api_community_terms_required">Accept the community rules to take part.</string>
     <string name="error_api_images_not_yet_allowed">You can add images one day after creating your account.</string>
-    <!-- %1$d (limit) is the daily limit. -->
-    <plurals name="error_api_image_daily_limit">
-        <item quantity="one">You’ve added %1$d image today. Try again tomorrow.</item>
-        <item quantity="other">You’ve added %1$d images today. Try again tomorrow.</item>
-    </plurals>
     <string name="error_api_self_target">Choose another member.</string>
-    <string name="error_api_resource_unavailable">This resource is unavailable.</string>
+    <string name="error_api_resource_unavailable">This content is no longer available.</string>
     <string name="error_api_post_discussion_hidden">Reveal this post to open the discussion.</string>
     <string name="error_api_reply_required">Enter a reply.</string>
     <string name="error_api_social_text_too_long">This text is too long.</string>
@@ -3106,7 +3088,6 @@
     </plurals>
     <string name="error_api_unknown_inbox">Unknown inbox.</string>
     <string name="error_api_invalid_conversation_cursor">The conversation cursor is invalid.</string>
-    <string name="error_api_message_request_daily_limit">You’ve reached the limit for new message requests in a 24-hour period.</string>
     <string name="error_api_recipient_refuses_messages">This member isn’t accepting messages from you.</string>
     <string name="error_api_request_decline_required">Decline the request.</string>
     <string name="error_api_no_pending_request">There’s no pending request.</string>
@@ -3126,12 +3107,6 @@
     </plurals>
     <string name="error_api_message_removed">This message has been removed.</string>
     <string name="error_api_message_emoji_required">Choose an emoji.</string>
-    <string name="error_api_message_report_reason_required">Enter a reason for your report.</string>
-    <!-- %1$d (max) is the upper bound. -->
-    <plurals name="error_api_message_report_reason_too_long">
-        <item quantity="one">Keep the reason to %1$d character or fewer.</item>
-        <item quantity="other">Keep the reason to %1$d characters or fewer.</item>
-    </plurals>
     <string name="error_api_report_target_required">Choose a conversation or a message you received.</string>
     <string name="error_api_profile_unavailable">This profile can’t be loaded right now.</string>
     <string name="error_api_message_projection_unavailable">This information can’t be loaded right now.</string>
@@ -3151,7 +3126,7 @@
     <string name="settings_clear_database_summary">Delete the novels and the history that are not in your library</string>
     <string name="clear_database_keep_read_label">Keep the novels with read chapters</string>
     <string name="clear_database_confirm_title">Delete these novels?</string>
-    <string name="clear_database_confirm_message">The novels of the chosen sources that are not in your library are deleted from this phone, with their chapters and their history.</string>
+    <string name="clear_database_confirm_message">The novels of the chosen sources that are not in your library are deleted from this phone, with their list of chapters and their history. Their downloaded chapters stay.</string>
     <string name="clear_database_empty_title">Nothing to clear</string>
     <string name="clear_database_empty_message">Every novel on this phone is in your library.</string>
     <!-- %1$d is the number of novels. -->
@@ -3164,6 +3139,16 @@
     <plurals name="community_retry_delay">
         <item quantity="one">Try again in %1$d second.</item>
         <item quantity="other">Try again in %1$d seconds.</item>
+    </plurals>
+    <!-- %1$d is the number of minutes, rounded up. -->
+    <plurals name="community_retry_delay_minutes">
+        <item quantity="one">Try again in %1$d minute.</item>
+        <item quantity="other">Try again in %1$d minutes.</item>
+    </plurals>
+    <!-- %1$d is the number of hours, rounded up. -->
+    <plurals name="community_retry_delay_hours">
+        <item quantity="one">Try again in %1$d hour.</item>
+        <item quantity="other">Try again in %1$d hours.</item>
     </plurals>
     <string name="report_impersonation_reason">Impersonation</string>
 </resources>

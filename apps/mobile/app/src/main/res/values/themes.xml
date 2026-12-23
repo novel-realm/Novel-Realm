@@ -9,4 +9,13 @@
     <style name="Theme.NovelRealm" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/novel_background_light</item>
     </style>
+
+    <!-- The same window for an account that chose its mode, whatever the one of the phone: see SplashTheme.kt. -->
+    <style name="Theme.NovelRealm.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/novel_background_light</item>
+    </style>
+
+    <style name="Theme.NovelRealm.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/novel_background_dark</item>
+    </style>
 </resources>
