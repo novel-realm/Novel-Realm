@@ -41,13 +41,16 @@ CREATE TABLE IF NOT EXISTS users (
 -- One account per address whatever its case (#115): the API looks every address up with lower(email).
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
 
+-- One member per pseudo whatever its case; deleted accounts all share one label (2026-12-22_41_unique_pseudo).
+CREATE UNIQUE INDEX IF NOT EXISTS users_pseudo_lower_key ON users (lower(pseudo)) WHERE deleted_at IS NULL;
+
 -- ──────────────────────────── Catalogue ─────────────────────────────
 -- The works of the catalogue, permanent anchors of what the members write: the app reads their text from the sources.
 CREATE TABLE IF NOT EXISTS novels (
     id              BIGSERIAL PRIMARY KEY,
     title           VARCHAR(255) NOT NULL,
     author          VARCHAR(255) NOT NULL,
-    cover_image_url VARCHAR(255),
+    cover_image_url VARCHAR(500),
     created_at      TIMESTAMP NOT NULL,
     updated_at      TIMESTAMP NOT NULL
 );
@@ -746,6 +749,48 @@ LANGUAGE sql STABLE AS $$
     SELECT EXISTS (SELECT 1 FROM social_restrictions_for(viewer) r WHERE r.member_id = member AND NOT r.blocked)
 $$;
 
+-- The author of a live comment and the one of the thread it stands in: a discussion shows it to who sees them both.
+CREATE OR REPLACE FUNCTION comment_authors(source text, message bigint) RETURNS SETOF bigint
+LANGUAGE sql STABLE AS $$
+    SELECT unnest(ARRAY[c.user_id, root.user_id]) FROM chapter_comment c LEFT JOIN chapter_comment root ON root.id = c.parent_id
+    WHERE source = 'CHAPTER_COMMENT' AND c.id = message AND c.deleted_at IS NULL
+    UNION ALL
+    SELECT unnest(ARRAY[a.user_id, root.user_id]) FROM passage_annotation a LEFT JOIN passage_annotation root ON root.id = a.parent_id
+    WHERE source = 'PASSAGE_COMMENT' AND a.id = message AND a.deleted_at IS NULL AND a.kind = 'COMMENT'
+        AND NOT a.is_private
+$$;
+
+-- What shows by itself leaves out blocks and the viewer's own mutes; nothing for a comment that is gone.
+CREATE OR REPLACE FUNCTION comment_can_read(viewer bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(bool_and(NOT social_hidden(viewer, author)), false) FROM comment_authors(source, message) author
+$$;
+
+-- A deliberate gesture, such as a reply, a reaction or a report, stops at a block only: a mute limits nothing.
+CREATE OR REPLACE FUNCTION comment_can_visit(viewer bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(bool_and(NOT social_blocked(viewer, author)), false) FROM comment_authors(source, message) author
+$$;
+
+-- The mark of the comment that opened a thread covers its replies, even once that comment is withdrawn.
+CREATE OR REPLACE FUNCTION comment_marked(source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(CASE source
+        WHEN 'CHAPTER_COMMENT' THEN (SELECT c.is_spoiler OR coalesce(root.is_spoiler, false)
+            FROM chapter_comment c LEFT JOIN chapter_comment root ON root.id = c.parent_id WHERE c.id = message)
+        WHEN 'PASSAGE_COMMENT' THEN (SELECT a.is_spoiler OR coalesce(root.is_spoiler, false)
+            FROM passage_annotation a LEFT JOIN passage_annotation root ON root.id = a.parent_id WHERE a.id = message)
+        END, false)
+$$;
+
+-- The bell leaves out the members its owner hides, and the whole threads they opened, as the discussion does. A line whose
+-- comment is gone keeps the test on its actor alone.
+CREATE OR REPLACE FUNCTION notification_visible(recipient bigint, actor bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT NOT social_hidden(recipient, actor)
+        AND NOT EXISTS (SELECT 1 FROM comment_authors(source, message) author WHERE social_hidden(recipient, author))
+$$;
+
 -- Approved readers retain access to a private author's posts after both sides of the follow have gone.
 CREATE TABLE IF NOT EXISTS social_retained_reader (
     author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -776,10 +821,11 @@ LANGUAGE sql STABLE AS $$
     SELECT NOT social_hidden(viewer, member) AND social_in_audience(viewer, member)
 $$;
 
--- Check the post's audience first. New replies inherit it. Retrying a report can still find the reported reply.
+-- Check the post's audience first. New replies inherit it. Reporting is a deliberate gesture, which stops at a block and
+-- not at a mute, and a retry can still find the reported reply.
 CREATE OR REPLACE FUNCTION social_reply_visible(viewer bigint, entry social_reply, reporting boolean DEFAULT false)
 RETURNS boolean LANGUAGE sql STABLE AS $$
-    SELECT NOT social_hidden(viewer, entry.author_id)
+    SELECT NOT CASE WHEN reporting THEN social_blocked(viewer, entry.author_id) ELSE social_hidden(viewer, entry.author_id) END
         AND (NOT entry.legacy_private OR social_in_audience(viewer, entry.author_id))
         AND (reporting OR NOT EXISTS (
             SELECT 1 FROM social_report WHERE reporter_id = viewer AND reply_id = entry.id AND kind = 'REPLY'))
@@ -900,6 +946,7 @@ CREATE TABLE IF NOT EXISTS dm_reaction (
 CREATE TABLE IF NOT EXISTS dm_mention (
     message_id bigint NOT NULL REFERENCES dm_message ON DELETE CASCADE,
     user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    handle varchar(255) NOT NULL, -- the pseudo as typed
     PRIMARY KEY (message_id, user_id)
 );
 
@@ -983,7 +1030,7 @@ CREATE TABLE IF NOT EXISTS member_chapter (
     id                   bigserial PRIMARY KEY,
     member_novel_id      bigint NOT NULL REFERENCES member_novel ON DELETE CASCADE,
     user_id              bigint NOT NULL,
-    address              varchar(512) NOT NULL,
+    address              varchar(2000) NOT NULL,
     name                 varchar(255) NOT NULL,
     number               real NOT NULL,
     read                 boolean NOT NULL DEFAULT false,
@@ -1013,6 +1060,18 @@ CREATE INDEX IF NOT EXISTS member_chapter_read ON member_chapter (user_id, chapt
 CREATE INDEX IF NOT EXISTS member_chapter_chapter ON member_chapter (chapter_id) WHERE chapter_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS member_chapter_finished ON member_chapter (user_id, finished_at DESC)
     WHERE finished_at IS NOT NULL;
+
+-- When a member read a chapter, for the stats, the suggestions of readers and the novels in common: its last finish, else
+-- its last reading. A clear of the history takes that reading away, not the position it reached, whose date then stands
+-- for it: the time of the clear is not one. Else, once read, the time it was marked so. A chapter cleared before it was
+-- scrolled has no date.
+CREATE OR REPLACE FUNCTION member_read_at(reading member_chapter) RETURNS timestamptz
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT coalesce(reading.finished_at, reading.last_read_at,
+        CASE WHEN reading.block > 0 OR reading.block_offset > 0
+            THEN to_timestamp(reading.position_changed_at / 1000.0) END,
+        CASE WHEN reading.read THEN to_timestamp(reading.read_changed_at / 1000.0) END)
+$$;
 
 -- The categories of a member. A deletion is final; merged_into names the category of the same name it was merged
 -- into, and a category a membership named before its own row arrived waits with an empty name, stamped 0.
@@ -1176,6 +1235,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS social_notice_like ON social_notice (post_id) 
 ALTER TABLE social_reaction ADD COLUMN IF NOT EXISTS notice_id bigint REFERENCES social_notice ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS social_reaction_notice ON social_reaction (notice_id, user_id) WHERE notice_id IS NOT NULL;
 
+-- A reaction or a vote for belongs to the line of the bell that announced it, as a like does: the line names and counts
+-- the people still behind it, instead of adding one at each gesture.
+ALTER TABLE comment_reaction ADD COLUMN IF NOT EXISTS notice_id bigint REFERENCES notification ON DELETE SET NULL;
+ALTER TABLE comment_vote ADD COLUMN IF NOT EXISTS notice_id bigint REFERENCES notification ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS comment_reaction_notice ON comment_reaction (notice_id, user_id) WHERE notice_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS comment_vote_notice ON comment_vote (notice_id, user_id) WHERE notice_id IS NOT NULL;
+
 -- A follow edge is deleted on unfollow. The alert window must survive that deletion.
 CREATE TABLE IF NOT EXISTS social_follow_alert (
     user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -1210,6 +1276,40 @@ LANGUAGE sql STABLE AS $$
                 AND social_reply_visible(n.user_id, r)))
         END
 $$;
+
+-- The members a line of reactions stands for: those who left and those its recipient hides are not counted.
+CREATE OR REPLACE FUNCTION notification_reactors(line bigint, recipient bigint) RETURNS SETOF bigint
+LANGUAGE sql STABLE AS $$
+    SELECT u.id FROM users u JOIN (
+        SELECT r.user_id FROM comment_reaction r WHERE r.notice_id = line
+        UNION SELECT v.user_id FROM comment_vote v WHERE v.notice_id = line AND v.value > 0) reactor ON reactor.user_id = u.id
+    WHERE u.deleted_at IS NULL AND NOT social_hidden(recipient, u.id)
+$$;
+
+-- A line of reactions shows while one of its people does; any other line follows its actor.
+CREATE OR REPLACE FUNCTION notification_listed(line bigint, recipient bigint, actor bigint, kind text, source text, message bigint)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN kind = 'REACTION'
+        THEN EXISTS (SELECT 1 FROM notification_reactors(line, recipient) reactor
+                     WHERE notification_visible(recipient, reactor, source, message))
+        ELSE notification_visible(recipient, actor, source, message) END
+$$;
+
+-- A novel a member shows: on a shelf they share, among their favourites, or named by a review, a comment under one of its
+-- chapters or a post. The suggestions of readers, the novels in common and the statistics of a profile read this list.
+CREATE OR REPLACE VIEW social_shown_novels AS
+    SELECT s.user_id, e.novel_id FROM social_shared_shelf s
+        JOIN social_preference p ON p.user_id = s.user_id AND p.share_library
+        JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
+        JOIN member_novel_category x ON x.category_id = c.id AND x.member
+        JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
+        JOIN novel_editions e ON e.id = mn.edition_id
+    UNION SELECT user_id, novel_id FROM social_showcase
+    UNION SELECT user_id, novel_id FROM review
+    UNION SELECT c.user_id, ch.novel_id FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
+        WHERE c.deleted_at IS NULL
+    UNION SELECT author_id, novel_id FROM social_post
+        WHERE novel_id IS NOT NULL AND hidden_at IS NULL AND deleted_at IS NULL;
 
 -- Community safeguards and reports.
 ALTER TABLE social_preference ADD COLUMN IF NOT EXISTS terms_version integer NOT NULL DEFAULT 1;
