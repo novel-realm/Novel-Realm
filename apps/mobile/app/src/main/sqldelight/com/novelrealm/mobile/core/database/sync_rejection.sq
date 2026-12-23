@@ -1,5 +1,6 @@
--- The entries the server refused, which the Settings sync line shows. A row resends once it changes again, a retryable
--- one also when the index of the extensions changes.
+-- The entries the server refused, which the Settings sync line shows. A row resends once it changes again, here or on
+-- another device, or once the member asks for a sync, which forgets them all: the rows kept their marks. One the server
+-- takes is refused no more.
 import kotlin.Boolean;
 
 CREATE TABLE sync_rejection(
@@ -34,3 +35,6 @@ remove:
 DELETE FROM sync_rejection
 WHERE entity = :entity
 AND entity_key = :entityKey;
+
+removeAll:
+DELETE FROM sync_rejection;

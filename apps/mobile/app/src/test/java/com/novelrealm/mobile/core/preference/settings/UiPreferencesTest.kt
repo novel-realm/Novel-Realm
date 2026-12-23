@@ -4,13 +4,17 @@ import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppTheme
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
+import com.novelrealm.mobile.core.database.profile.ProfileKey
+import com.novelrealm.mobile.core.preference.account.AccountPreferenceStore
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
-import com.novelrealm.mobile.core.preference.synced.SplitPreferenceStore
+import com.novelrealm.mobile.core.preference.synced.SyncedPreferenceKey
 import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UiPreferencesTest {
@@ -36,16 +40,39 @@ class UiPreferencesTest {
     }
 
     @Test
-    fun theThemeIsSyncedUnderTheIdsOfTheServerAndTheDateFormatStaysOnThePhone() {
-        val device = InMemoryPreferenceStore()
-        val synced = InMemoryPreferenceStore()
-        val preferences = UiPreferences(SplitPreferenceStore(device, synced))
+    fun theThemeOfAnotherAccountComesWhole() = runTest {
+        val stores = listOf(ProfileKey.Local, ProfileKey.Account(4)).associateWith { InMemoryPreferenceStore() }
+        val signedIn = MutableStateFlow<ProfileKey>(ProfileKey.Local)
+        val preferences = UiPreferences(AccountPreferenceStore({ signedIn.value }, signedIn, stores::getValue))
+        val seen = mutableListOf<AppAppearance>()
+
+        with(UiPreferences(stores.getValue(ProfileKey.Account(4)))) {
+            themeMode.set(ThemeMode.DARK)
+            appTheme.set(AppTheme.NORD)
+            themeDarkAmoled.set(true)
+        }
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            preferences.appearanceChanges().collect(seen::add)
+        }
+
+        signedIn.value = ProfileKey.Account(4)
+
+        assertEquals(listOf(AppAppearance(), AppAppearance(ThemeMode.DARK, AccentId.DEFAULT,
+            AppThemeChoice(AppTheme.NORD, true))), seen)
+    }
+
+    @Test
+    fun theThemeGoesToTheServerUnderItsIdsAndTheDateFormatDoesNot() {
+        val store = InMemoryPreferenceStore()
+        val preferences = UiPreferences(store)
 
         preferences.themeMode.set(ThemeMode.DARK)
         preferences.accent.set(AccentId.AMBER)
         preferences.dateFormat.set(CalendarDateFormat.ISO)
 
-        assertEquals(mapOf("themeMode" to ThemeMode.DARK, "accent" to AccentId.AMBER), synced.getAll())
-        assertEquals(setOf(CalendarDateFormat.KEY), device.getAll().keys)
+        assertEquals(mapOf("themeMode" to ThemeMode.DARK, "accent" to AccentId.AMBER),
+            store.getAll() - CalendarDateFormat.KEY)
+        assertNull(SyncedPreferenceKey.of(CalendarDateFormat.KEY))
     }
 }

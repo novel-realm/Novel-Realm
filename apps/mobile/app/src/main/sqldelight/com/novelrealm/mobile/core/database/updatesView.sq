@@ -10,8 +10,8 @@
 -- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/view/updatesView.sq.
 -- Modified for Novel Realm: manga renamed novel; no excluded scanlators; the position from chapter_position; the
 -- chapters the site stopped listing left out; the window counted from the time a chapter was found, since a site may
--- give no upload date; the categories a novel left out of the filters; the hash of the custom cover, which the cover
--- fetcher reads where Mihon's reads a file named by the novel's id.
+-- give no upload date; the categories a novel left or that were deleted out of the filters; the hash of the custom
+-- cover, which the cover fetcher reads where Mihon's reads a file named by the novel's id.
 CREATE VIEW updatesView AS
 SELECT
     novel.id AS novelId,
@@ -62,9 +62,15 @@ AND (
         AND novel_category.member = 1
         AND novel_category.category_id IN :includedCategories
     )
+    -- In no category, as libraryView counts them: a deleted category leaves its members in novel_category
     OR (0 IN :includedCategories AND NOT EXISTS (
-        SELECT 1 FROM novel_category WHERE novel_category.novel_id = novelId AND novel_category.member = 1)
-    )
+        SELECT 1 FROM novel_category
+        JOIN category ON category.id = novel_category.category_id
+        WHERE novel_category.novel_id = novelId
+        AND novel_category.member = 1
+        AND category.deleted_at IS NULL
+        AND category.name_modified_at > 0
+    ))
 )
 AND (
     :excludedEmpty
@@ -78,7 +84,13 @@ AND (
         AND (
             0 NOT IN :excludedCategories
             OR EXISTS (
-                SELECT 1 FROM novel_category WHERE novel_category.novel_id = novelId AND novel_category.member = 1)
+                SELECT 1 FROM novel_category
+                JOIN category ON category.id = novel_category.category_id
+                WHERE novel_category.novel_id = novelId
+                AND novel_category.member = 1
+                AND category.deleted_at IS NULL
+                AND category.name_modified_at > 0
+            )
         )
     )
 )

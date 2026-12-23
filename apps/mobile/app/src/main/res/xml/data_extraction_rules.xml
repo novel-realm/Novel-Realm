@@ -1,27 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-    The token file is encrypted with a key of the Android Keystore, which never leaves the device, and so is the file of
-    the versions before, until the first launch after the update moves its token. Restored on another device, neither
-    could be decrypted: they are excluded from backups, and the user signs in again. The rest of the
-    preferences is safe to back up, and the account resynchronises it at the first sign-in. The id of the installation
-    names this device only: a phone restored from another must draw its own.
+    BackupRulesGateTest lists every store of the app and which of these rules leaves it out. The token file is encrypted
+    with a key of the Android Keystore, which never leaves the device: restored on another device, it could not be
+    decrypted, so it is excluded, with the file that says who is signed in, and the user signs in again. The settings of
+    each account are safe to back up, and the account finds them back at that sign-in. The id of the installation and
+    the registration of its notifications name this device only: a phone restored from another must draw its own.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="novelrealm_token.xml" />
-        <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
+        <exclude domain="sharedpref" path="novelrealm_session.xml" />
+        <exclude domain="sharedpref" path="novelrealm_push.xml" />
         <exclude domain="sharedpref" path="novelrealm_installation.xml" />
         <!--
             The cloud backup of an app holds 25 MB, counted uncompressed, and past it the whole backup fails, the
-            preferences with it. The downloaded chapters, one long novel alone near that size, stay out with their
-            queues: a restored phone downloads them again.
+            preferences with it. The downloaded chapters, one long novel alone near that size, stay out: a restored
+            phone downloads them again. So do the covers, up to 2 MB each, which come back from the sites and, for those
+            the member chose, from the server.
         -->
         <exclude domain="file" path="downloads" />
-        <exclude domain="file" path="download-queues" />
-        <exclude domain="file" path="download-queue.journal" />
+        <exclude domain="external" path="covers" />
         <!-- The private messages are a cache of what the server holds, which the user's backup has no need of. -->
         <exclude domain="file" path="messaging" />
-        <!-- Progress waiting for the network, which a restore weeks later would send over newer progress. -->
-        <exclude domain="sharedpref" path="pending-progress.xml" />
+        <!--
+            The draft, the queue and the images of the posts: restored weeks later, the queue would offer to publish
+            again a post that left since, and both name their novel by its id in the database left out below.
+        -->
+        <exclude domain="file" path="composer" />
+        <!-- The cookies of the sites, sign-ins included: they open an account elsewhere, and no server needs a copy. -->
+        <exclude domain="root" path="app_webview" />
         <!--
             The reading databases, one per profile with their -wal and -shm files, in a folder of their own since these
             rules take no wildcard. A copy restored on top of the server's state would push stale values under the id
@@ -30,13 +36,15 @@
         <exclude domain="database" path="profiles" />
     </cloud-backup>
     <!--
-        The Keystore key does not follow a device-to-device transfer either. A transfer has no quota: the downloads
-        follow the reader to the new phone.
+        The Keystore key does not follow a device-to-device transfer either, nor do the databases, whose ids the posts
+        waiting name. A transfer has no quota: the downloads and the covers follow the reader to the new phone.
     -->
     <device-transfer>
         <exclude domain="sharedpref" path="novelrealm_token.xml" />
-        <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
+        <exclude domain="sharedpref" path="novelrealm_session.xml" />
+        <exclude domain="sharedpref" path="novelrealm_push.xml" />
         <exclude domain="sharedpref" path="novelrealm_installation.xml" />
+        <exclude domain="file" path="composer" />
         <exclude domain="database" path="profiles" />
     </device-transfer>
 </data-extraction-rules>

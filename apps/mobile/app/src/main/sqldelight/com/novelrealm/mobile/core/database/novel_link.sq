@@ -63,6 +63,13 @@ SET server_rating = :rating,
     server_figures_at = :figuresAt
 WHERE novel_id = :novelId;
 
+-- The rating alone, as the page of the reviews reads it: the age of the figures still tells when to ask for them all.
+setRating:
+UPDATE novel_link
+SET server_rating = :rating,
+    server_rating_count = :ratingCount
+WHERE server_novel_id = :serverNovelId;
+
 -- An admin merge of two works: the editions keep their ids, only the work they hang under changes.
 remapServerNovel:
 UPDATE novel_link

@@ -174,11 +174,5 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
 
         private const val LIBRARY_UPDATE_CATEGORIES_PREF_KEY = "library_update_categories"
         private const val LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY = "library_update_categories_exclude"
-
-        /** The keys whose values name categories by their id on this device, which a backup translates. */
-        val categoryPreferenceKeys = setOf(
-            LIBRARY_UPDATE_CATEGORIES_PREF_KEY,
-            LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY,
-        )
     }
 }

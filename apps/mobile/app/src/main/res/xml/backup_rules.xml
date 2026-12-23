@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?><!--
     The cloud rule of data_extraction_rules.xml, for Android 11 and earlier, which read this file instead: both must
-    agree. This format has no rule of its own for a transfer between devices, so there the downloads stay behind too.
+    agree. This format has no rule of its own for a transfer between devices, so there the downloads and the covers stay
+    behind too.
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="novelrealm_token.xml" />
-    <exclude domain="sharedpref" path="novelrealm_secure_prefs.xml" />
+    <exclude domain="sharedpref" path="novelrealm_session.xml" />
+    <exclude domain="sharedpref" path="novelrealm_push.xml" />
     <exclude domain="sharedpref" path="novelrealm_installation.xml" />
     <exclude domain="file" path="downloads" />
-    <exclude domain="file" path="download-queues" />
-    <exclude domain="file" path="download-queue.journal" />
+    <exclude domain="external" path="covers" />
     <exclude domain="file" path="messaging" />
-    <exclude domain="sharedpref" path="pending-progress.xml" />
+    <exclude domain="file" path="composer" />
+    <exclude domain="root" path="app_webview" />
     <exclude domain="database" path="profiles" />
 </full-backup-content>

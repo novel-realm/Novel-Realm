@@ -52,12 +52,5 @@ class DownloadPreferences(preferenceStore: PreferenceStore) {
         private const val REMOVE_EXCLUDE_CATEGORIES_PREF_KEY = "remove_exclude_categories"
         private const val DOWNLOAD_NEW_CATEGORIES_PREF_KEY = "download_new_categories"
         private const val DOWNLOAD_NEW_CATEGORIES_EXCLUDE_PREF_KEY = "download_new_categories_exclude"
-
-        /** The keys whose values name categories by their id on this device, which a backup translates. */
-        val categoryPreferenceKeys = setOf(
-            REMOVE_EXCLUDE_CATEGORIES_PREF_KEY,
-            DOWNLOAD_NEW_CATEGORIES_PREF_KEY,
-            DOWNLOAD_NEW_CATEGORIES_EXCLUDE_PREF_KEY,
-        )
     }
 }

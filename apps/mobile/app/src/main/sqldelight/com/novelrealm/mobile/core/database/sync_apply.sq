@@ -1,11 +1,5 @@
--- The writes the sync makes beside the apply of each pulled value: a refused row marked again when the index of the
--- extensions changed, two categories made one, and the reading time a copied profile has not sent yet.
-
-markNovelDirty:
-UPDATE novel
-SET sync_dirty = 1, sync_version = sync_version + 1
-WHERE source_id = :sourceId
-AND remote_url = :url;
+-- The writes the sync makes beside the apply of each pulled value: two categories made one, the rows a copied profile
+-- hands over and the reading time it has not sent yet.
 
 -- A row made from a snapshot, which the site has not filled yet, takes the cover a later snapshot names.
 fillSnapshotCover:
@@ -14,12 +8,6 @@ SET remote_cover = :cover
 WHERE id = :id
 AND state_initialized = 0
 AND remote_cover IS NULL;
-
-markChapterDirty:
-UPDATE chapter
-SET sync_dirty = 1, sync_version = sync_version + 1
-WHERE remote_url = :chapterUrl
-AND novel_id IN (SELECT id FROM novel WHERE source_id = :sourceId AND remote_url = :url);
 
 markCategoryDirty:
 UPDATE category

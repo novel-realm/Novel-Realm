@@ -10,7 +10,8 @@
 -- Ported from mihonapp/mihon at 6770b88, data/src/main/sqldelight/tachiyomi/data/manga.sq.
 -- Modified for Novel Realm: manga renamed novel; no reader flags; the alternative titles; a stamp per group of member
 -- columns, the migration record, the hash of a custom cover, the sync flags and the statements that apply a pulled or
--- echoed value; the time the site list last completed and the time the novel screen last closed.
+-- echoed value; the time the site list last completed and the time the novel screen last closed; the language variant
+-- that listed the novel.
 import com.novelrealm.mobile.core.data.source.novel.UpdateStrategy;
 import kotlin.Boolean;
 import kotlin.String;
@@ -52,6 +53,8 @@ CREATE TABLE novel(
     state_last_opened_at INTEGER AS Instant,
     sync_dirty INTEGER AS Boolean NOT NULL DEFAULT 0,
     sync_version INTEGER NOT NULL DEFAULT 0,
+    -- The language variant of source_id that listed the novel; null when source_id itself did
+    remote_variant_id INTEGER,
     UNIQUE(source_id, remote_url)
 );
 
@@ -122,8 +125,13 @@ AND (
         AND novel_category.category_id IN :includedCategories
     )
     OR (0 IN :includedCategories AND NOT EXISTS (
-        SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.member = 1)
-    )
+        SELECT 1 FROM novel_category
+        JOIN category ON category.id = novel_category.category_id
+        WHERE novel_category.novel_id = novel.id
+        AND novel_category.member = 1
+        AND category.deleted_at IS NULL
+        AND category.name_modified_at > 0
+    ))
 )
 AND (
     :excludedEmpty
@@ -137,7 +145,13 @@ AND (
         AND (
             0 NOT IN :excludedCategories
             OR EXISTS (
-                SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.member = 1)
+                SELECT 1 FROM novel_category
+                JOIN category ON category.id = novel_category.category_id
+                WHERE novel_category.novel_id = novel.id
+                AND novel_category.member = 1
+                AND category.deleted_at IS NULL
+                AND category.name_modified_at > 0
+            )
         )
     )
 )
@@ -201,6 +215,13 @@ insertNetworkNovel {
         remote_memo = excluded.remote_memo,
         state_initialized = :updateDetails
     WHERE user_favorite_at IS NULL;
+
+    -- A library novel takes it too: the language of a novel is known only from the variant that lists it.
+    UPDATE novel
+    SET remote_variant_id = coalesce(:remoteVariantId, remote_variant_id)
+    WHERE source_id = :sourceId
+    AND remote_url = :remoteUrl
+    AND remote_variant_id IS NOT coalesce(:remoteVariantId, remote_variant_id);
 
     SELECT *
     FROM novel
@@ -401,11 +422,13 @@ AND NOT EXISTS (
 AND NOT EXISTS (SELECT 1 FROM novel_category WHERE novel_category.novel_id = novel.id AND novel_category.sync_dirty = 1);
 
 -- The novels moved to another site whose target this device holds with its complete site list, with the stamp of the
--- move: the marks and readings made on the old novel after it go to the target.
+-- move: the marks and readings made on the old novel after it go to the target. A novel back in the library is left
+-- out: it is no longer moved away, though its row still says where it went.
 getMovedNovels:
 SELECT moved.id AS movedId, moved.user_moved_modified_at AS movedAt, target.id AS targetId
 FROM novel moved
 JOIN source ON source.`key` = moved.user_moved_to_source OR source.family = moved.user_moved_to_source
 JOIN novel target ON target.source_id = source.id AND target.remote_url = moved.user_moved_to_url
 WHERE target.state_chapter_list_complete_at IS NOT NULL
+AND moved.user_favorite_at IS NULL
 AND target.id != moved.id;

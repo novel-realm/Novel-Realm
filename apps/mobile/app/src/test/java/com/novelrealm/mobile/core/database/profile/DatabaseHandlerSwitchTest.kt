@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val CHANGED = "changed"
@@ -103,6 +104,22 @@ class DatabaseHandlerSwitchTest {
         switch.join()
 
         assertEquals(ProfileKey.Account(42), profiles.current().key)
+    }
+
+    @Test
+    fun aJobBoundToItsProfileWritesNothingInTheNextOne() = runTest {
+        val (profiles, handler) = signedOut()
+        val job = async {
+            handler.onProfileOpen { profile ->
+                profiles.open(ProfileKey.Account(42))
+                handler.write { database.metaQueries.setValue(MetaKeys.PROFILE_KIND, profile.name) }
+            }
+        }
+
+        job.join()
+
+        assertTrue(job.getCompletionExceptionOrNull() is ProfileClosedException)
+        assertEquals(MetaKeys.KIND_ACCOUNT, handler.await { metaQueries.getValue(MetaKeys.PROFILE_KIND).awaitAsOne() })
     }
 
     /** A database per profile in memory, the signed-out profile open, and the handler on it. */

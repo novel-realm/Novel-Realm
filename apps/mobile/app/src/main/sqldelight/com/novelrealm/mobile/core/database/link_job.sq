@@ -25,17 +25,36 @@ getNextAt:
 SELECT min(next_at) AS next_at
 FROM link_job;
 
--- A second request for a novel already waiting keeps the more urgent reason and the earlier time.
+-- A second request for a novel already waiting keeps the more urgent reason and the earlier time. One the server
+-- refused is reported again, and is refused no more until it answers.
 enqueue:
 INSERT INTO link_job(novel_id, reason, next_at)
 VALUES (:novelId, :reason, :nextAt)
 ON CONFLICT(novel_id) DO UPDATE SET
     reason = max(link_job.reason, excluded.reason),
-    next_at = min(link_job.next_at, excluded.next_at);
+    next_at = min(link_job.next_at, excluded.next_at),
+    refused_at = NULL;
+
+-- The library novels without a server edition, of a source installed here: a job already waiting keeps its time.
+enqueueUnlinkedLibrary:
+INSERT INTO link_job(novel_id, reason, next_at)
+SELECT novel.id, :reason, :nextAt
+FROM novel
+JOIN source ON source.id = novel.source_id AND source.installed = 1
+LEFT JOIN novel_link ON novel_link.novel_id = novel.id
+WHERE novel.user_favorite_at IS NOT NULL
+AND novel_link.server_edition_id IS NULL
+ON CONFLICT(novel_id) DO NOTHING;
 
 recordFailure:
 UPDATE link_job
 SET attempts = attempts + 1, next_at = :nextAt, last_error = :error
+WHERE novel_id = :novelId;
+
+-- The server asked to wait until then, which is no failure of the novel.
+postpone:
+UPDATE link_job
+SET next_at = :nextAt, last_error = :error
 WHERE novel_id = :novelId;
 
 recordRefusal:

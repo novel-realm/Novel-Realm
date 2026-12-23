@@ -56,9 +56,12 @@ class UiPreferences(preferenceStore: PreferenceStore) {
     fun appearance(): AppAppearance =
         AppAppearance(themeMode.get(), accent.get(), AppThemeChoice(appTheme.get(), themeDarkAmoled.get()))
 
-    /** [appearance] now, then at each change of one of its preferences. */
+    /**
+     * [appearance] now, then at each change of one of its preferences: read together, so that another account's theme
+     * comes whole.
+     */
     fun appearanceChanges(): Flow<AppAppearance> =
         combine(themeMode.changes(), accent.changes(), appTheme.changes(), themeDarkAmoled.changes()) {
-            mode, accent, theme, pureBlack -> AppAppearance(mode, accent, AppThemeChoice(theme, pureBlack))
+            _, _, _, _ -> appearance()
         }.distinctUntilChanged()
 }

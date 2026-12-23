@@ -83,6 +83,11 @@ class ProfileSession internal constructor(
         !retired
     }
 
+    /** Marks the coroutine of a job that started on [session] and never goes on with another. */
+    internal class Bound(val session: ProfileSession) : AbstractCoroutineContextElement(Bound) {
+        companion object Key : CoroutineContext.Key<Bound>
+    }
+
     /** Marks the coroutine of a [use], so that the calls nested in it reuse it. */
     internal class InUse(val session: ProfileSession) : AbstractCoroutineContextElement(InUse) {
         companion object Key : CoroutineContext.Key<InUse>
@@ -109,9 +114,15 @@ class ProfileDatabase(
 
     suspend fun current(): ProfileSession = state.filterNotNull().first()
 
-    /** The session a read or a write runs on: the one its caller already uses, else the one open, as [current]. */
-    internal suspend fun forUse(): ProfileSession =
-        currentCoroutineContext()[ProfileSession.InUse]?.session ?: current()
+    /**
+     * The session a read or a write runs on: the one its caller already uses or is bound to, else the one open, as
+     * [current].
+     */
+    internal suspend fun forUse(): ProfileSession {
+        val caller = currentCoroutineContext()
+
+        return caller[ProfileSession.InUse]?.session ?: caller[ProfileSession.Bound]?.session ?: current()
+    }
 
     fun isCurrent(generation: Long): Boolean = state.value?.generation == generation
 

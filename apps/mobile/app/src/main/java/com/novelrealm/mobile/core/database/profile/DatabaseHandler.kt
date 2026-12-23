@@ -36,6 +36,17 @@ class DatabaseHandler(
     /** The session of the profile open, null while none is, as a switch of profile closes one and opens the other. */
     val sessions: StateFlow<ProfileSession?> get() = profiles.session
 
+    /**
+     * Runs [block] on the profile open now and on no other: once a switch closed that one, the next read or write of
+     * [block] throws [ProfileClosedException] rather than reach the database of the next, where an id names another
+     * row. It is for a job that waits for the network between two of them, and it delays no switch meanwhile.
+     */
+    suspend fun <T> onProfileOpen(block: suspend (ProfileKey) -> T): T {
+        val session = profiles.forUse()
+
+        return withContext(ProfileSession.Bound(session)) { block(session.key) }
+    }
+
     suspend fun <T> await(block: suspend Database.() -> T): T = withContext(io) {
         val session = profiles.forUse()
 

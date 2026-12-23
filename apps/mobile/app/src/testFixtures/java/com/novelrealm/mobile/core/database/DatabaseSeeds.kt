@@ -45,6 +45,7 @@ fun networkNovel(title: String = "A River", sourceId: Long = 1, url: String = "/
     coverLastModified = null,
     initialized = false,
     lastOpenedAt = null,
+    variant = null,
 )
 
 /** A chapter as a site lists it, the [index]-th of the novel, not stored yet. */

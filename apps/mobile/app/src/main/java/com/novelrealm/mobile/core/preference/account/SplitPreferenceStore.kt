@@ -1,22 +1,24 @@
-package com.novelrealm.mobile.core.preference.synced
+package com.novelrealm.mobile.core.preference.account
 
+import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.Preference
 import com.novelrealm.mobile.core.preference.store.PreferenceStore
 
 /**
- * The one store the preference classes read: the keys of [SyncedPreferenceKey] from [synced], every other key from
- * [device]. The sync replaces [synced] with the store of the open profile, kept in its `synced_preference` table with
- * a stamp per key; until then both are the device's file.
- *
- * Whatever store [synced] is, the theme is among its keys and the first frame reads it: that store serves its values
- * from memory, loaded off the main thread before the activity draws.
+ * Whether the preference [key] is of the phone, the same whatever account is open: how the sites are reached, by one
+ * client built with the app, and the names of the extensions seen in their index. Every other one is of an account.
  */
+internal fun isPhonePreference(key: String): Boolean =
+    key in NetworkPreferences.keys || key.startsWith(SourcePreferences.STUB_KEY)
+
+/** The one store the preference classes read: the keys of the [phone] from its file, the others of the [account]. */
 class SplitPreferenceStore(
-    private val device: PreferenceStore,
-    private val synced: PreferenceStore,
+    private val phone: PreferenceStore,
+    private val account: PreferenceStore,
 ) : PreferenceStore {
 
-    private fun storeOf(key: String): PreferenceStore = if (key in SyncedPreferenceKey.keys) synced else device
+    private fun storeOf(key: String): PreferenceStore = if (isPhonePreference(key)) phone else account
 
     override fun getString(key: String, defaultValue: String): Preference<String> =
         storeOf(key).getString(key, defaultValue)
@@ -55,8 +57,5 @@ class SplitPreferenceStore(
         deserializer: (String) -> T?,
     ): Preference<Set<T>> = storeOf(key).getObjectSetFromStringSet(key, defaultValue, serializer, deserializer)
 
-    // Only the allow-listed keys of the synced store, so that a store shared by both sides lists each key once.
-    override fun getAll(): Map<String, *> =
-        device.getAll().filterKeys { it !in SyncedPreferenceKey.keys } +
-            synced.getAll().filterKeys { it in SyncedPreferenceKey.keys }
+    override fun getAll(): Map<String, *> = phone.getAll() + account.getAll()
 }
