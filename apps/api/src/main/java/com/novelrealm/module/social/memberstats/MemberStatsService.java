@@ -35,9 +35,10 @@ import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsPeriod;
 /**
  * The stats of a member over a period, from the chapters their devices synced as read or spent time on and the novels
  * these belong to, dated in the zone of the viewer. A chapter read counts on the day of each of its finishes; one the
- * reader never finished counts once, by {@code member_read_at}: its last reading, else, once the history was cleared,
- * the position it reached, else the time it was marked read. The reading time adds what every device spent on the
- * chapters whose last reading falls in the period; that of a chapter nothing dates counts in the whole history alone.
+ * reader never finished counts by {@code member_read_at}: its last reading, else, once the history was cleared, the
+ * position it reached, else the time it was marked read; opened after the day it was marked read, it counts on both. The
+ * reading time adds what every device spent on the chapters whose last reading falls in the period; that of a chapter
+ * nothing dates counts in the whole history alone.
  * A novel the catalogue does not hold yet counts its chapters, but no work or completion.
  */
 @Service
@@ -72,6 +73,7 @@ class MemberStatsService {
     private List<Reading> readings(long member) {
         return jdbc.sql("""
                 SELECT e.novel_id, mc.read, mc.read_duration_ms, member_read_at(mc) AS read_time,
+                    CASE WHEN mc.read THEN NULLIF(mc.read_changed_at, 0) END AS marked_at,
                     ARRAY(SELECT CAST(EXTRACT(EPOCH FROM finish.finished_at) * 1000 AS bigint)
                           FROM member_chapter_finish finish WHERE finish.member_chapter_id = mc.id) AS finishes
                 FROM member_chapter mc JOIN member_novel mn ON mn.id = mc.member_novel_id
@@ -80,11 +82,13 @@ class MemberStatsService {
                 """).param("member", member)
                 .query((row, index) -> {
                     OffsetDateTime time = row.getObject("read_time", OffsetDateTime.class);
+                    Long marked = row.getObject("marked_at", Long.class);
                     List<Instant> finishes = Stream.of((Long[]) row.getArray("finishes").getArray())
                             .map(Instant::ofEpochMilli).toList();
 
                     return new Reading(row.getObject("novel_id", Long.class), time == null ? null : time.toInstant(),
-                            finishes, row.getBoolean("read"), row.getLong("read_duration_ms"));
+                            marked == null ? null : Instant.ofEpochMilli(marked), finishes, row.getBoolean("read"),
+                            row.getLong("read_duration_ms"));
                 }).list();
     }
 
@@ -233,18 +237,26 @@ class MemberStatsService {
      * holds it nowhere, with the time every device spent reading it; {@code time} dates its last reading, null for one
      * no reading dates, and {@code finishes} tells each time the reader finished it.
      */
-    record Reading(@Nullable Long novelId, @Nullable Instant time, List<Instant> finishes, boolean read,
-            long durationMs) {
+    record Reading(@Nullable Long novelId, @Nullable Instant time, @Nullable Instant marked, List<Instant> finishes,
+            boolean read, long durationMs) {
 
         @Nullable LocalDateTime timeIn(ZoneId zone) {
             return time == null ? null : LocalDateTime.ofInstant(time, zone);
         }
 
-        /** The times this chapter counts at: its finishes, or its last reading when the reader never finished it. */
+        /**
+         * The times this chapter counts at: its finishes, or when the reader never finished it, its last reading and,
+         * on an earlier day, the time it was marked read, which opening it must not take away.
+         */
         List<LocalDateTime> timesIn(ZoneId zone) {
-            Stream<Instant> times = finishes.isEmpty() ? Stream.ofNullable(time) : finishes.stream();
+            LocalDateTime last = timeIn(zone);
 
-            return times.map(at -> LocalDateTime.ofInstant(at, zone)).toList();
+            if (last == null || !finishes.isEmpty()) {
+                return finishes.stream().map(at -> LocalDateTime.ofInstant(at, zone)).toList();
+            }
+
+            return Stream.concat(Stream.ofNullable(marked).map(at -> LocalDateTime.ofInstant(at, zone))
+                    .filter(at -> at.toLocalDate().isBefore(last.toLocalDate())), Stream.of(last)).toList();
         }
     }
 
