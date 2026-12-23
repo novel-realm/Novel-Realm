@@ -2,6 +2,9 @@ package com.novelrealm.mobile.app.update
 
 sealed interface AppUpdateAction {
 
+    /** The app comes to the screen, at its start or from the background. */
+    data object Returned : AppUpdateAction
+
     /** Downloads the APK of the offer, or downloads it again after a failure. */
     data object Download : AppUpdateAction
 
@@ -14,6 +17,6 @@ sealed interface AppUpdateAction {
     /** "Rechercher une mise à jour": asks the server again, and offers its release even if it was put off. */
     data object Check : AppUpdateAction
 
-    /** "Plus tard": the offer goes away, and this release is not offered again. */
+    /** "Plus tard": the offer goes away with its download, and this release is not offered again. */
     data object Dismiss : AppUpdateAction
 }

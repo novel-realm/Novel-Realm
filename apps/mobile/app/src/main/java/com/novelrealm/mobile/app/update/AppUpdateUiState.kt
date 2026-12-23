@@ -15,11 +15,24 @@ data class AppUpdateUiState(
 /** A check asked from the settings; one that finds a release shows its offer and goes back to [IDLE]. */
 enum class UpdateCheck { IDLE, RUNNING, UP_TO_DATE, FAILED }
 
-/** The state once a check found [found], or no release to offer: an offer already shown keeps its download. */
-internal fun AppUpdateUiState.afterCheck(found: UpdateOffer?): AppUpdateUiState = when {
-    found == null -> copy(check = UpdateCheck.UP_TO_DATE)
-    offer?.version == found.version -> copy(check = UpdateCheck.IDLE)
+/**
+ * The state once a check found [found], or no release to offer: an offer already shown keeps its download, and learns
+ * whether it became required. Only a check [asked] from the settings says that the app is up to date, which a later
+ * one confirms.
+ */
+internal fun AppUpdateUiState.afterCheck(found: UpdateOffer?, asked: Boolean = true): AppUpdateUiState = when {
+    found == null && (asked || check == UpdateCheck.UP_TO_DATE) -> copy(check = UpdateCheck.UP_TO_DATE)
+    found == null -> copy(check = UpdateCheck.IDLE)
+    offer?.version == found.version -> copy(offer = found, check = UpdateCheck.IDLE)
+    download is UpdateDownload.Running -> copy(check = UpdateCheck.IDLE)
     else -> copy(offer = found, download = UpdateDownload.Idle, check = UpdateCheck.IDLE)
+}
+
+/** An automatic check that failed says nothing, but no longer lets the settings claim that the app is up to date. */
+internal fun AppUpdateUiState.afterFailedCheck(asked: Boolean): AppUpdateUiState = when {
+    asked -> copy(check = UpdateCheck.FAILED)
+    check == UpdateCheck.UP_TO_DATE -> copy(check = UpdateCheck.IDLE)
+    else -> this
 }
 
 /**

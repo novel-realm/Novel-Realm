@@ -59,14 +59,14 @@ class AppUpdatePanelTest {
     }
 
     @Test
-    fun aRunningDownloadBlocksPostponementAndFailureAllowsRetryBeforeInstallation() {
+    fun aRunningDownloadCanBePutOffAndAFailedOneTriedAgain() {
         val stage = mutableStateOf<UpdateDownload>(UpdateDownload.Running(null))
 
         compose.setContent { NovelRealmTheme { AppUpdateDialog(offer, stage.value, { actions += it }) } }
         compose.onNodeWithText(context.getString(R.string.app_update_whats_new_title)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.app_update_downloading_state)).assertIsNotEnabled()
         compose.runOnIdle { stage.value = UpdateDownload.Running(0.5f) }
-        compose.onNodeWithText(context.getString(R.string.app_update_later_label)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.app_update_later_label)).performClick()
         compose.runOnIdle { stage.value = UpdateDownload.Failed(UiText.Raw("Offline")) }
         compose.onNodeWithText("Offline").assertExists()
         compose.onNodeWithText(context.getString(R.string.common_retry)).performClick()
@@ -74,6 +74,7 @@ class AppUpdatePanelTest {
         compose.onNodeWithText(context.getString(R.string.app_update_installing_label)).performClick()
         compose.onNodeWithText(context.getString(R.string.app_update_later_label)).performClick()
 
-        assertEquals(listOf(AppUpdateAction.Download, AppUpdateAction.Install, AppUpdateAction.Dismiss), actions)
+        assertEquals(listOf(AppUpdateAction.Dismiss, AppUpdateAction.Download, AppUpdateAction.Install,
+            AppUpdateAction.Dismiss), actions)
     }
 }
