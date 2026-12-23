@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.emoji
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,6 +25,15 @@ class EmojiCatalogTest {
         assertEquals(listOf("👍🏻", "👍🏼", "👍🏽", "👍🏾"), catalog.entries[1].variants)
         assertEquals("pouce vers le haut", catalog.entries[1].name)
         assertEquals(listOf("+1", "OK"), catalog.entries[1].keywords)
+    }
+
+    @Test
+    fun namesAnEmojiInFrenchOnlyWhenTheAppIsInFrench() {
+        val entry = EmojiCatalog.parse(FIXTURE) { true }.entries.first()
+
+        assertEquals("visage riant aux larmes", entry.nameIn(Locale.CANADA_FRENCH))
+        assertEquals("face with tears of joy", entry.nameIn(Locale.US))
+        assertEquals("face with tears of joy", entry.nameIn(Locale.GERMANY))
     }
 
     @Test

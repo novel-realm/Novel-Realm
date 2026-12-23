@@ -40,6 +40,21 @@ class DraftFieldStateTest {
     }
 
     @Test
+    fun aFieldRedrawnBeforeTheStateAnswersKeepsTheLetterJustTyped() {
+        val field = DraftFieldState("")
+        field.edit(TextFieldValue("B", TextRange(1)))
+        field.sync("B")
+        field.edit(TextFieldValue("Br", TextRange(2)))
+
+        field.sync("B")
+        assertEquals(TextFieldValue("Br", TextRange(2)), field.value)
+
+        field.sync("Br")
+        field.sync("")
+        assertEquals(TextFieldValue(""), field.value)
+    }
+
+    @Test
     fun aCursorMoveSendsNothing() {
         val field = DraftFieldState("Bravo")
 

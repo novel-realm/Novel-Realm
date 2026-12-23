@@ -22,11 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -34,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.image.RemoteImage
 
 private const val MAX_ZOOM = 4f
 
@@ -56,16 +55,16 @@ fun ProfilePhotoViewer(avatarUrl: String, description: String, onClose: () -> Un
 
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(NrPigment.black).then(dismiss)) {
-            AsyncImage(resolveImageUrl(avatarUrl), description, Modifier.fillMaxSize().transformable(gesture)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = pan.x
-                    translationY = pan.y + drop
-                }, contentScale = ContentScale.Fit)
+            CompositionLocalProvider(LocalContentColor provides materialColors().onMedia) {
+                RemoteImage(resolveImageUrl(avatarUrl), description, Modifier.fillMaxSize().transformable(gesture)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = pan.x
+                        translationY = pan.y + drop
+                    })
 
-            Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding()) {
-                CompositionLocalProvider(LocalContentColor provides materialColors().onMedia) {
+                Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding()) {
                     NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Rounded.Close), onClose)
                 }
             }

@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.core.ui.gif
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GifImageTest {
@@ -34,5 +36,17 @@ class GifImageTest {
         val layers = gifLayers(animate = true, inView = true, separateStill = false, animationShown = false)
 
         assertEquals(GifLayers(still = false, animation = true), layers)
+    }
+
+    @Test
+    fun aGifIsBrokenOnceEveryLayerItIsDrawnWithFailed() {
+        val source = GifSource("moving", "still")
+        val both = GifLayers(still = true, animation = true)
+        val still = GifLayers(still = true, animation = false)
+
+        assertFalse(both.broken(source, setOf("moving")))
+        assertTrue(both.broken(source, setOf("moving", "still")))
+        assertTrue(still.broken(source, setOf("still")))
+        assertFalse(GifLayers(still = false, animation = false).broken(source, setOf("moving", "still")))
     }
 }

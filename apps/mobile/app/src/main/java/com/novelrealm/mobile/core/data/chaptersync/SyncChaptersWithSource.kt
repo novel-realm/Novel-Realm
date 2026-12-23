@@ -48,13 +48,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A list of [novel]'s chapters to fetch from [source]: [manualFetch] when the member asked for it, and the [day] of
- * the library update that asks, whose window decides whether an unchanged novel's next check moves.
+ * the library update that asks, whose window decides whether an unchanged novel's next check moves. [reading] is the
+ * chapter whose reader asks for the neighbours the phone lacks: a list completed meanwhile is not asked again, and the
+ * chapter stays, removed, when the list drops it.
  */
 data class ChapterSyncInput(
     val novel: Novel,
     val source: Source,
     val manualFetch: Boolean = false,
     val day: FetchDay? = null,
+    val reading: Long? = null,
 )
 
 /** Which of the [chapters] of the novel [novelId] are downloaded, as the download cache answers. */
@@ -94,6 +97,9 @@ class SyncChaptersWithSource(
      */
     suspend fun await(input: ChapterSyncInput): List<Chapter> {
         val novel = novelRepository.getNovelById(input.novel.id)
+
+        if (input.reading != null && novel.chapterListCompleteAt != null) return emptyList()
+
         val context = contextOf(novel)
         val run = ChapterSyncRun()
         var list = emptyList<SChapter>()
@@ -106,7 +112,7 @@ class SyncChaptersWithSource(
         // A page the pacing let go would otherwise be missing from the complete list
         if (run.written < list.size) writePage(context, run, list)
 
-        val carried = complete(context, run, list)
+        val carried = complete(context, run, list, input.reading)
         val announced = if (context.dates.seed) {
             emptyList()
         } else {
@@ -154,13 +160,14 @@ class SyncChaptersWithSource(
     }
 
     /** Writes the end of the complete [list] and returns the ids of the chapters that took a dropped one's marks. */
-    private suspend fun complete(context: ChapterSyncContext, run: ChapterSyncRun, list: List<SChapter>): Set<Long> =
+    private suspend fun complete(context: ChapterSyncContext, run: ChapterSyncRun, list: List<SChapter>,
+        reading: Long?): Set<Long> =
         locks.withLock(context.novelId) {
             val rows = chapterListRepository.getAllChaptersByNovelId(context.novelId)
             val complete = CompleteList(list, rows, run.added.mapTo(HashSet()) { it.id })
             val marked = ChapterListDiff.dropped(complete).filter { it.read || it.bookmark }
             val stamps = if (marked.isEmpty()) emptyMap() else chapterListRepository.getMarkStamps(marked.map { it.id })
-            val change = keepDownloaded(context.novelId, rows, ChapterListDiff.complete(context, complete, stamps))
+            val change = keepReadable(rows, ChapterListDiff.complete(context, complete, stamps), reading)
 
             chapterListRepository.updateFromRemote(change)
 
@@ -171,16 +178,20 @@ class SyncChaptersWithSource(
             change.carried.mapTo(HashSet()) { it.chapterId }
         }
 
-    /** The dropped chapters whose text is downloaded stay, removed, so that they still open on the device. */
-    private suspend fun keepDownloaded(novelId: Long, rows: List<Chapter>, change: ChapterListChange):
+    /**
+     * The dropped chapters whose text is downloaded stay, removed, so that they still open on the device, and so does
+     * the one [reading], whose reader is about to write its position and shows its discussion.
+     */
+    private suspend fun keepReadable(rows: List<Chapter>, change: ChapterListChange, reading: Long?):
         ChapterListChange {
         val droppedIds = change.droppedIds.toHashSet()
         val dropped = rows.filter { it.id in droppedIds }
-        val downloaded = if (dropped.isEmpty()) emptySet() else options.downloaded.of(novelId, dropped)
 
-        if (downloaded.isEmpty()) return change
+        if (dropped.isEmpty()) return change
 
-        return change.copy(droppedIds = change.droppedIds - downloaded, removedIds = change.removedIds + downloaded)
+        val kept = options.downloaded.of(dropped.first().novelId, dropped) + setOfNotNull(reading).intersect(droppedIds)
+
+        return change.copy(droppedIds = change.droppedIds - kept, removedIds = change.removedIds + kept)
     }
 
     private suspend fun updateFetchInterval(novel: Novel, input: ChapterSyncInput, changed: Boolean,

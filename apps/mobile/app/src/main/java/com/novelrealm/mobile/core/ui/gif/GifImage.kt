@@ -46,6 +46,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.gifBadge
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.image.BrokenImage
 
 private const val DEFAULT_GIF_RATIO = 4f / 3f
 private const val FRAME_BACKGROUND_ALPHA = 0.06f
@@ -75,6 +76,10 @@ internal fun gifLayers(animate: Boolean, inView: Boolean?, separateStill: Boolea
         else -> GifLayers(still = separateStill && !animationShown, animation = true)
     }
 
+/** Whether nothing of a GIF can show: each layer it is drawn with is among those that [failed]. */
+internal fun GifLayers.broken(source: GifSource, failed: Set<String>): Boolean = (still || animation) &&
+    (!still || source.stillUrl in failed) && (!animation || source.gifUrl in failed)
+
 @Composable
 internal fun BoxScope.AnimatedGif(
     source: GifSource,
@@ -85,6 +90,7 @@ internal fun BoxScope.AnimatedGif(
     val animate = (source.motion ?: platformMotion()) == NrMotion.Full
     var inView by remember { mutableStateOf<Boolean?>(null) }
     var animationShown by remember(source.gifUrl) { mutableStateOf(false) }
+    var broken by remember(source) { mutableStateOf(emptySet<String>()) }
     val reportSize: (AsyncImagePainter.State.Success) -> Unit = { success ->
         val size = success.painter.intrinsicSize
 
@@ -99,17 +105,28 @@ internal fun BoxScope.AnimatedGif(
     Box(Modifier.matchParentSize().then(tracking)) {
         if (layers.still) {
             AsyncImage(model = rememberStillRequest(source.stillUrl), contentDescription = stillDescription,
-                modifier = Modifier.matchParentSize(), onSuccess = reportSize, contentScale = contentScale)
+                modifier = Modifier.matchParentSize(), contentScale = contentScale,
+                onError = { broken += source.stillUrl },
+                onSuccess = { success ->
+                    broken -= source.stillUrl
+                    reportSize(success)
+                })
         }
 
         if (layers.animation) {
             AsyncImage(model = rememberAnimationRequest(source),
                 contentDescription = stillDescription.takeUnless { layers.still },
                 modifier = Modifier.matchParentSize(), contentScale = contentScale,
+                onError = { broken += source.gifUrl },
                 onSuccess = { success ->
                     animationShown = true
+                    broken -= source.gifUrl
                     reportSize(success)
                 })
+        }
+
+        if (layers.broken(source, broken)) {
+            BrokenImage(Modifier.align(Alignment.Center), NrPigment.artworkPlaceholder)
         }
     }
 }

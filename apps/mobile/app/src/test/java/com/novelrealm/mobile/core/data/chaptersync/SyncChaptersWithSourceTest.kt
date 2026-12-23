@@ -71,6 +71,18 @@ class SyncChaptersWithSourceTest {
     }
 
     @Test
+    fun theChapterBeingReadStaysRemovedWhenTheListItsReaderAskedForDropsIt() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.fixture.novel()
+        val read = harness.fixture.chapters(novel.id, 4).last()
+
+        harness.sync.await(ChapterSyncInput(novel, PagedSource(WITHOUT_FOUR.chunked(4)), reading = read.id))
+
+        assertEquals(FLOW_START, harness.rows(novel.id).getValue("/chapter/4").state_removed_at)
+        assertEquals(12, harness.rows(novel.id).size)
+    }
+
+    @Test
     fun theWholeListGivesTheOrderAndTheFetchDatesFromOneStart() = runTest {
         val harness = ChapterSyncHarness(DatabaseFixture.open())
         val novel = harness.listedBefore(harness.fixture.novel())

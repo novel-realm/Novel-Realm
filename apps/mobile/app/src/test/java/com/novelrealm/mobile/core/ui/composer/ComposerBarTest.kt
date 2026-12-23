@@ -3,7 +3,8 @@ package com.novelrealm.mobile.core.ui.composer
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComposerBarTest {
@@ -11,11 +12,15 @@ class ComposerBarTest {
     @Test
     fun aQuickEmojiReplacesTheSelection() {
         val field = TextFieldValue("Superbe !", TextRange(8, 9))
-        assertEquals(TextFieldValue("Superbe 🔥", TextRange(10)), field.insertAtSelection("🔥", 20))
+        assertEquals(TextFieldValue("Superbe 🔥", TextRange(10)), field.insertAtSelection("🔥"))
     }
 
     @Test
-    fun aQuickEmojiThatWouldPassTheLimitIsRefused() {
-        assertNull(TextFieldValue("12345", TextRange(5)).insertAtSelection("🔥", 6))
+    fun aDraftPastItsLimitIsKeptButNotSent() {
+        val content = ComposerBarContent(draft = "12345", placeholder = "", author = null, maxLength = 5,
+            canSend = true)
+
+        assertTrue(content.sendable)
+        assertFalse(content.copy(draft = "123456").sendable)
     }
 }

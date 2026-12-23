@@ -65,12 +65,9 @@ fun NrPillSearchField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit,
 @Composable
 fun NrPillSearchField(query: String, onChange: (String) -> Unit, spec: NrPillSearchSpec,
     modifier: Modifier = Modifier) {
-    PillFrame(spec, PillInput(query, { onChange("") }) { field, style, actions ->
-        BasicTextField(query, onChange, field, textStyle = style, singleLine = true,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = actions,
-            decorationBox = { inner -> Placeholder(query, spec.placeholder, style, inner) })
-    }, modifier)
+    val field = rememberDraftFieldState(query)
+
+    NrPillSearchField(field.value, { field.edit(it)?.let(onChange) }, spec, modifier)
 }
 
 /**

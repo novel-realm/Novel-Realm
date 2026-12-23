@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,6 +20,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.core.designsystem.field.DraftFieldState
+import com.novelrealm.mobile.core.designsystem.field.NrBudgetSpec
+import com.novelrealm.mobile.core.designsystem.field.NrCharacterRing
 import com.novelrealm.mobile.core.designsystem.field.NrInlineField
 import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
 import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
@@ -31,14 +32,12 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 
 private const val DRAFT_MAX_LINES = 4
-private const val COUNTER_THRESHOLD = 0.8f
+private const val BUDGET_THRESHOLD = 0.8f
 
 @Immutable
 data class ComposerBarContent(
@@ -58,7 +57,10 @@ data class ComposerBarContent(
     val mentionButton: Boolean = true,
     val sendLabel: String? = null,
     val editing: Boolean = false,
-)
+) {
+    /** A draft past its limit is kept whole and waits to be shortened, as a post does. */
+    internal val sendable: Boolean get() = canSend && draft.length <= maxLength
+}
 
 @Immutable
 data class ComposerBarActions(
@@ -69,12 +71,12 @@ data class ComposerBarActions(
     val leading: (@Composable () -> Unit)? = null,
 )
 
-internal fun TextFieldValue.insertAtSelection(text: String, limit: Int): TextFieldValue? {
+internal fun TextFieldValue.insertAtSelection(text: String): TextFieldValue {
     val start = selection.min
     val add = if (text == "@" && start > 0 && !this.text[start - 1].isWhitespace()) " @" else text
     val updated = this.text.replaceRange(start, selection.max, add)
 
-    return if (updated.length <= limit) TextFieldValue(updated, TextRange(start + add.length)) else null
+    return TextFieldValue(updated, TextRange(start + add.length))
 }
 
 @Composable
@@ -82,14 +84,14 @@ fun ComposerBar(content: ComposerBarContent, actions: ComposerBarActions, focusR
     modifier: Modifier = Modifier) {
     val field = rememberDraftFieldState(content.draft, content.caret)
     val edit = { value: TextFieldValue ->
-        if (value.text.length <= content.maxLength && value != field.value) {
+        if (value != field.value) {
             field.edit(value)
             actions.onDraftChange(value.text, if (value.selection.collapsed) value.selection.start else -1)
         }
     }
 
     val insert: (String) -> Unit = { text ->
-        field.value.insertAtSelection(text, content.maxLength)?.let(edit)
+        edit(field.value.insertAtSelection(text))
         focusRequester.requestFocus()
     }
 
@@ -102,7 +104,7 @@ fun ComposerBar(content: ComposerBarContent, actions: ComposerBarActions, focusR
         }
 
         ComposerTools(content, actions, insert)
-        DraftCounter(content)
+        LengthBudget(content.draft.length, content.maxLength, Modifier.align(Alignment.End))
     }
 }
 
@@ -124,12 +126,10 @@ private fun ComposerTools(content: ComposerBarContent, actions: ComposerBarActio
     }
 }
 
-/** The length of the draft against its limit, shown once the draft nears it. */
+/** The ring of a post for a text of [length] characters, shown once it nears its [limit]. */
 @Composable
-private fun ColumnScope.DraftCounter(content: ComposerBarContent) {
-    if (content.draft.length >= content.maxLength * COUNTER_THRESHOLD) {
-        NrText(NrTextRole.Meta, "${content.draft.length} / ${content.maxLength}", Modifier.align(Alignment.End))
-    }
+internal fun LengthBudget(length: Int, limit: Int, modifier: Modifier = Modifier) {
+    if (length >= limit * BUDGET_THRESHOLD) NrCharacterRing(NrBudgetSpec(length, limit), modifier)
 }
 
 @Composable

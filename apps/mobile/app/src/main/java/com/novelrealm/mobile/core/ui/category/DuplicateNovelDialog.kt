@@ -107,11 +107,14 @@ fun DuplicateNovelDialog(duplicates: List<DuplicateNovelCard>, actions: Duplicat
     }
 }
 
-/** A novel of the library of the same title, as the sheet shows it; [status] is Mihon's status number. */
+/**
+ * A novel of the library of the same title, as the sheet shows it: [cover] is what [NovelCover] draws, null without
+ * one, and [status] Mihon's status number.
+ */
 data class DuplicateNovelCard(
     val id: Long,
     val title: String,
-    val coverUrl: String?,
+    val cover: Any?,
     val author: String?,
     val artist: String?,
     val status: Long,
@@ -142,7 +145,7 @@ private fun DuplicateNovelItem(duplicate: DuplicateNovelCard, actions: Duplicate
         })
         .padding(NrSpace.sm)) {
         Box {
-            NovelCover(duplicate.coverUrl, duplicate.title, Modifier.fillMaxWidth())
+            NovelCover(duplicate.cover, duplicate.title, Modifier.fillMaxWidth())
             BadgeGroup(Modifier.padding(NrSpace.xs).align(Alignment.TopStart)) {
                 Badge(pluralStringResource(R.plurals.ui_chapter_total_count, duplicate.chapterCount.toInt(),
                     duplicate.chapterCount.toInt()))

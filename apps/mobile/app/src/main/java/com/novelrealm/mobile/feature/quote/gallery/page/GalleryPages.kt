@@ -36,7 +36,6 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
-import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -48,6 +47,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.image.RemoteImage
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryItem
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryUiState
 
@@ -73,8 +73,7 @@ internal fun GalleryPage(state: GalleryUiState, page: Int, events: PageEvents, m
 
     when (val item = state.items[page]) {
         is GalleryItem.Card -> CardPage(state, page, item, zoomable)
-        is GalleryItem.Image -> AsyncImage(resolveImageUrl(item.url), item.alt, zoomable,
-            contentScale = ContentScale.Fit)
+        is GalleryItem.Image -> RemoteImage(resolveImageUrl(item.url), item.alt, zoomable)
     }
 }
 

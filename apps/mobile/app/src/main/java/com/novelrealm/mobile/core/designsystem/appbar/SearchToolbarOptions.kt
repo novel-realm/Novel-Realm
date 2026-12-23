@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
 import com.novelrealm.mobile.core.designsystem.theme.searchInput
@@ -85,14 +86,17 @@ private fun SearchInput(searchQuery: String, onChangeSearchQuery: (String?) -> U
     val keyboard = LocalSoftwareKeyboardController.current
     val manager = LocalFocusManager.current
     val style = MaterialTheme.typography.searchInput.copy(color = MaterialTheme.colorScheme.onBackground)
-    BasicTextField(searchQuery, { onChangeSearchQuery(it) },
+    val field = rememberDraftFieldState(searchQuery)
+    val typed = field.value.text
+
+    BasicTextField(field.value, { field.edit(it)?.let(onChangeSearchQuery) },
         Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = actions.placeholder },
         textStyle = style, singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = {
-            if (searchQuery.isNotBlank()) { actions.submit(searchQuery); manager.clearFocus(); keyboard?.hide() }
+            if (typed.isNotBlank()) { actions.submit(typed); manager.clearFocus(); keyboard?.hide() }
         }), decorationBox = { inner -> Box {
-            if (searchQuery.isEmpty()) Text(actions.placeholder, Modifier.alpha(ContentAlpha.SECONDARY),
+            if (typed.isEmpty()) Text(actions.placeholder, Modifier.alpha(ContentAlpha.SECONDARY),
                 style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
             inner()

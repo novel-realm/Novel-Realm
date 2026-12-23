@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.notice
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.material3.Snackbar
@@ -8,6 +9,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCallbacks
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeInput
 import com.novelrealm.mobile.core.designsystem.gesture.swipeThreshold
@@ -43,6 +48,8 @@ fun NrSnackbarHost(queue: NrNoticeQueue, modifier: Modifier = Modifier, motion: 
         if (retained.size != completed.size) completed = retained
     }
 
+    LeaveEffect(queue, completed)
+
     val notice = queue.next(completed)
 
     if (notice != null) {
@@ -64,6 +71,41 @@ fun NrSnackbarHost(queue: NrNoticeQueue, modifier: Modifier = Modifier, motion: 
     SnackbarHost(host, modifier) { data ->
         Snackbar(data, Modifier.noticeSwipe(motion, data::dismiss),
             actionOnNewLine = LocalDensity.current.fontScale > 1f)
+    }
+}
+
+/** Ends the notices that end with their screen when it is left or the app goes behind, which a rotation is not. */
+@Composable
+private fun LeaveEffect(queue: NrNoticeQueue, completed: List<String>) {
+    val shown by rememberUpdatedState(queue)
+    val ended by rememberUpdatedState(completed)
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    DisposableEffect(activity, lifecycle) {
+        val end = {
+            if (activity?.isChangingConfigurations != true) {
+                shown.pending.filter { it.endsWithScreen && it.id !in ended }
+                    .forEach { shown.onResult(it.id, NrNoticeResult.Dismissed) }
+            }
+        }
+
+        // A retained screen passes through its stopped state while it opens: only one already resumed is left by it.
+        var resumed = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumed = true
+
+            if (event == Lifecycle.Event.ON_STOP && resumed) {
+                resumed = false
+                end()
+            }
+        }
+
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            end()
+        }
     }
 }
 

@@ -21,7 +21,7 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 internal fun SendButton(content: ComposerBarContent, onSend: () -> Unit) {
     val status = when {
         content.sending -> NrButtonStatus.Loading
-        content.canSend -> NrButtonStatus.Ready
+        content.sendable -> NrButtonStatus.Ready
         else -> NrButtonStatus.Disabled
     }
 

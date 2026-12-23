@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
+import com.novelrealm.mobile.core.designsystem.badge.display
 import com.novelrealm.mobile.core.designsystem.button.NrCompactControl
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
@@ -45,14 +47,9 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 private const val HIDDEN_SCALE = 0.8f
-private const val LARGEST_COUNT = 99
 
 /** The label of the jump button: the count of new messages, capped, or nothing when there is none. */
-internal fun jumpCount(newCount: Int): String? = when {
-    newCount <= 0 -> null
-    newCount > LARGEST_COUNT -> "$LARGEST_COUNT+"
-    else -> newCount.toString()
-}
+internal fun jumpCount(newCount: Int): String? = NrBadgeSpec.Count(newCount.toLong()).display()
 
 /** What TalkBack says of the jump button, singular for one new message. */
 internal fun jumpDescription(newCount: Int): UiText = when (val count = jumpCount(newCount)) {

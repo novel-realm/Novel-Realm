@@ -115,9 +115,11 @@ private fun TabIndicatorScope.PagerIndicator(pager: PagerState, color: Color) {
         val width = lerp(from.labelWidth, to.labelWidth, progress)
         val left = lerp(from.labelLeft, to.labelLeft, progress)
         val bar = measurable.measure(Constraints.fixed(width.roundToPx(), INDICATOR_HEIGHT.roundToPx()))
+        // A scrolling row hands over the width of the label shown, and centres the indicator in its tab
+        val centred = ((from.width.roundToPx() - constraints.maxWidth) / 2).coerceAtLeast(0)
 
         layout(constraints.maxWidth, constraints.maxHeight) {
-            bar.place(left.roundToPx(), constraints.maxHeight - bar.height)
+            bar.place(left.roundToPx() - centred, constraints.maxHeight - bar.height)
         }
     }.background(color, shape))
 }

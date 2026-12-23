@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.reader.reaction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
@@ -26,7 +27,8 @@ internal fun ReactionPalettePanel(
         )
     }
 
-    val palette = remember(uiState, events) { uiState.toPalette(events) }
+    val locale = LocalConfiguration.current.locales[0]
+    val palette = remember(uiState, events, locale) { uiState.toPalette(events, locale) }
 
     content(palette)
 }
