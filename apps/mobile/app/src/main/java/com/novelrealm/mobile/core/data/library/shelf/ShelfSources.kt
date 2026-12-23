@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.map
 data class ShelfSource(val name: String, val language: String)
 
 /**
- * The sources of the library by the id a novel is stored under, that of its family. They are read again when the
- * extensions change, never at each change of the library, as Mihon's source manager answers from memory.
+ * The sources of the library by id, the language variants of a site included. They are read again when the extensions
+ * change, never at each change of the library, as Mihon's source manager answers from memory.
  */
 class ShelfSources(private val registry: SourceRegistry, private val sourceRepository: SourceRepository) {
 

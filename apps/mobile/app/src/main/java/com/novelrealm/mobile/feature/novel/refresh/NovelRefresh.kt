@@ -9,7 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, fetchAllFromSource, fetchMangaFromSource and fetchChaptersFromSource of
 // app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt.
-// Modified for Novel Realm: split out of the view model; the server's list and news beside the site's.
+// Modified for Novel Realm: split out of the view model; the details and the list are two requests that end apart, of
+// which one failure is told; the server's list and news beside the site's.
 package com.novelrealm.mobile.feature.novel.refresh
 
 import com.novelrealm.mobile.core.data.link.LinkReason
@@ -19,10 +20,11 @@ import com.novelrealm.mobile.core.data.novelpage.NovelRefreshRepository
 import com.novelrealm.mobile.core.data.novelsource.NovelSite
 import com.novelrealm.mobile.core.data.source.catalogue.NoChaptersException
 import com.novelrealm.mobile.core.data.source.catalogue.Source
+import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListPhase
 import com.novelrealm.mobile.feature.novel.opening.ListingHold
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,8 +53,18 @@ data class RefreshStatus(
         copy(phase = ChapterListPhase.LISTING, hold = if (hold == ListingHold.None) next else hold)
 }
 
-/** Why a fetch told the member nothing came: the site failed, or it lists no chapter. */
-enum class RefreshFailure { SITE, NO_CHAPTERS }
+/** Why a fetch brought nothing, which the page tells the member. */
+sealed interface RefreshFailure {
+
+    /** The site failed to give its details or its list. */
+    data class Site(val cause: Throwable) : RefreshFailure
+
+    /** The site lists no chapter of the novel. */
+    data object NoChapters : RefreshFailure
+
+    /** The index no longer lists the site of the novel. */
+    data object NoSource : RefreshFailure
+}
 
 /** A novel, its site and its link, as a fetch reads them. */
 data class RefreshTarget(val novel: Novel, val site: NovelSite, val link: NovelLink?)
@@ -78,9 +90,7 @@ internal class NovelRefresh(
         val source = target.site.source
         val incomplete = novel.chapterListCompleteAt == null
 
-        if (source != null && !novel.initialized) scope.launch { fetchDetails(novel, source) }
-
-        if (source != null && incomplete) scope.launch { listChapters(target, source, manual = false) }
+        if (source != null) scope.launch { fetch(target, source, manual = false) }
 
         if (!refresh.signedIn) return
 
@@ -93,17 +103,22 @@ internal class NovelRefresh(
         }
     }
 
-    /** The member's pull: the site always, the server's news of a linked novel within its budget, and a sync. */
+    /**
+     * The member's pull: the site always, the server's news of a linked novel within its budget, a sync, and the
+     * figures of the novel, which the indicator does not wait for.
+     */
     fun refresh(target: RefreshTarget) {
-        val source = target.site.source ?: return
+        val source = target.site.source ?: return onFailure(RefreshFailure.NoSource)
 
         refresh.requestSync()
         current.update { it.copy(refreshing = true) }
+
+        if (refresh.signedIn) scope.launch { refresh.lookUp(target.novel, target.site) }
+
         scope.launch {
             coroutineScope {
                 launch { refresh.fetchNews(target.link) }
-                launch { fetchDetails(target.novel, source) }
-                listChapters(target, source, manual = true)
+                fetch(target, source, manual = true)
             }
 
             current.update { it.copy(refreshing = false) }
@@ -112,20 +127,25 @@ internal class NovelRefresh(
 
     /** The site's list again, after it failed. */
     fun retry(target: RefreshTarget) {
-        val source = target.site.source ?: return
+        val source = target.site.source ?: return onFailure(RefreshFailure.NoSource)
 
-        scope.launch { listChapters(target, source, manual = true) }
+        scope.launch { listChapters(target, source, manual = true)?.let(onFailure) }
     }
 
-    private suspend fun fetchDetails(novel: Novel, source: Source) {
-        try {
-            refresh.fetchDetails(novel, source)
-        } catch (_: IOException) {
-            Unit
-        } catch (_: IllegalStateException) {
-            Unit
-        }
+    /**
+     * The details and the list at once, both when the member asks, otherwise what the device lacks. One failure is
+     * told: a site that fails both would say the same thing twice.
+     */
+    private suspend fun fetch(target: RefreshTarget, source: Source, manual: Boolean) = coroutineScope {
+        val novel = target.novel
+        val details = async { if (manual || !novel.initialized) fetchDetails(novel, source, manual) else null }
+        val listed = if (manual || novel.chapterListCompleteAt == null) listChapters(target, source, manual) else null
+
+        (listed ?: details.await())?.let(onFailure)
     }
+
+    private suspend fun fetchDetails(novel: Novel, source: Source, manual: Boolean): RefreshFailure? =
+        sourceResult { refresh.fetchDetails(novel, source, manual) }.exceptionOrNull()?.let(RefreshFailure::Site)
 
     /**
      * A refresh of a list complete and drawn waits for its end, as Mihon's does; a first listing grows, a novel's list
@@ -139,23 +159,20 @@ internal class NovelRefresh(
         return if (complete) ListingHold.Whole(shown) else ListingHold.Growing
     }
 
-    private suspend fun listChapters(target: RefreshTarget, source: Source, manual: Boolean) {
+    private suspend fun listChapters(target: RefreshTarget, source: Source, manual: Boolean): RefreshFailure? {
         val hold = holdFor(target.novel)
 
         current.update { it.listing(hold) }
 
-        val failure = try {
+        val listing = sourceResult {
             val fresh = refresh.fetchChapters(target.novel, source, manual)
             val linked = target.link?.serverEditionId != null
 
             if (fresh.isNotEmpty() && linked) refresh.requestLink(target.novel.id, LinkReason.NEW_CHAPTERS)
-            null
-        } catch (_: NoChaptersException) {
-            RefreshFailure.NO_CHAPTERS
-        } catch (_: IOException) {
-            RefreshFailure.SITE
-        } catch (_: IllegalStateException) {
-            RefreshFailure.SITE
+        }
+
+        val failure = listing.exceptionOrNull()?.let {
+            if (it is NoChaptersException) RefreshFailure.NoChapters else RefreshFailure.Site(it)
         }
 
         current.update {
@@ -163,6 +180,6 @@ internal class NovelRefresh(
                 hold = ListingHold.None)
         }
 
-        failure?.let(onFailure)
+        return failure
     }
 }

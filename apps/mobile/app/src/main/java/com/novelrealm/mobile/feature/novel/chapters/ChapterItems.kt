@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
@@ -88,8 +87,7 @@ private fun ChapterListContent.rowOf(item: ChapterListItem.Item): ChapterRowUiSt
     val date = chapter.dateUpload ?: chapter.dateFetch
     val day = look.day
     val dateLabel = remember(date, day) { relativeDayLabel(Instant.ofEpochMilli(date.toEpochMilliseconds()), day) }
-    val resources = LocalResources.current
-    val title = novel.chapterTitle(chapter) { resources.getString(R.string.common_chapter_number, it) }
+    val title = novel.chapterTitle(chapter).resolve()
 
     return ChapterRowUiState(chapter, title, dateLabel.resolve(), chapter.id in look.selection,
         look.selection.isNotEmpty(), look.swipes, item.downloadState, look.downloadable)

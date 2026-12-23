@@ -137,7 +137,7 @@ private fun LazyListScope.novelInformation(body: NovelBody, top: Dp, wide: Boole
     val state = body.state
     val novel = state.novel ?: return
     val facts = NovelActionFacts(novel.favorite, novel.nextUpdate, novel.fetchInterval < 0, state.figures,
-        state.site?.webUrl)
+        state.site?.webUrl, state.reviews)
 
     item("novel-info", contentType = "novel-info") {
         NovelInfoBox(novel, state.site, InfoPlacement(top, wide), body.header.info)

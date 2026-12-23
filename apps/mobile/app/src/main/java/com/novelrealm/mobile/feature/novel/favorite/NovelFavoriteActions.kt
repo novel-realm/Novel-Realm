@@ -12,17 +12,15 @@
 // Modified for Novel Realm to draw the heart before its write when no questions remain.
 package com.novelrealm.mobile.feature.novel.favorite
 
-import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
-import com.novelrealm.mobile.core.data.novel.DuplicateNovel
+import com.novelrealm.mobile.core.data.library.favorite.toCard
+import com.novelrealm.mobile.core.data.library.favorite.toOption
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelpage.NovelEditRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelPageRepository
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
-import com.novelrealm.mobile.core.preference.checkbox.mapAsCheckboxChoice
 import com.novelrealm.mobile.core.ui.category.CategoryOption
 import com.novelrealm.mobile.core.ui.category.DuplicateNovelCard
-import com.novelrealm.mobile.core.ui.category.DuplicateSource
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -89,8 +87,10 @@ internal class NovelFavoriteActions(
 
             when (result) {
                 ToggleFavorite.Result.Added, ToggleFavorite.Result.Removed -> Unit
-                is ToggleFavorite.Result.Duplicates -> events.onDuplicates(result.duplicates.map { it.card() })
-                is ToggleFavorite.Result.AskCategories -> events.onAskCategories(result.selection.options())
+                is ToggleFavorite.Result.Duplicates -> events.onDuplicates(result.duplicates.map { duplicate ->
+                    duplicate.toCard(page.site(duplicate.novel).site.stored)
+                })
+                is ToggleFavorite.Result.AskCategories -> events.onAskCategories(result.selection.map { it.toOption() })
             }
         }
     }
@@ -102,7 +102,7 @@ internal class NovelFavoriteActions(
 
     /** Mihon's long press of the heart: the categories of a novel already in the library. */
     fun editCategories(novel: Novel) {
-        scope.launch { events.onAskCategories(edits.categoryChoices(novel.id).options()) }
+        scope.launch { events.onAskCategories(edits.categoryChoices(novel.id).map { it.toOption() }) }
     }
 
     /** The categories chosen: those of a novel in the library, or the novel added in them. */
@@ -110,13 +110,6 @@ internal class NovelFavoriteActions(
         scope.launch {
             if (novel.favorite) edits.setCategories(novel.id, categoryIds) else edits.addToLibrary(novel, categoryIds)
         }
-    }
-
-    private suspend fun DuplicateNovel.card(): DuplicateNovelCard {
-        val site = page.site(novel).site
-
-        return DuplicateNovelCard(novel.id, novel.title, novel.thumbnailUrl, novel.author, novel.artist, novel.status,
-            chapterCount, DuplicateSource(site.name.orEmpty(), !site.stub))
     }
 }
 
@@ -131,10 +124,4 @@ private fun ToggleFavorite.Result.favorite(): Boolean? = when (this) {
     ToggleFavorite.Result.Added -> true
     ToggleFavorite.Result.Removed -> false
     else -> null
-}
-
-private fun List<CheckboxChoice<Category>>.options(): List<CheckboxChoice<CategoryOption>> {
-    val checked = filterIsInstance<CheckboxChoice.State.Checked<Category>>().mapTo(HashSet()) { it.value.id }
-
-    return map { CategoryOption(it.value.id, it.value.name) }.mapAsCheckboxChoice { it.id in checked }
 }

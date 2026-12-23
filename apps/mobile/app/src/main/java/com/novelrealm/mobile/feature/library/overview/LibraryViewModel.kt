@@ -108,7 +108,8 @@ class LibraryViewModel(
             LibraryAction.CloseDialog -> dialog.value = null
             is LibraryAction.Batch -> onBatch(action)
             is LibraryAction.NoticeEnded -> notices.end(action.id)
-            is LibraryAction.ContinueReading -> notices.continueReading(action.novelId)
+            is LibraryAction.ContinueReading -> uiState.value.libraryData.favoritesById[action.novelId]
+                ?.let { notices.continueReading(it.libraryNovel.novel) }
             LibraryAction.ChapterOpened -> notices.chapterOpened()
             LibraryAction.NothingToPick -> notices.nothingToPick()
         }
@@ -180,7 +181,11 @@ class LibraryViewModel(
                 clearSelection()
                 viewModelScope.launch { batch.download(items, action.amount) }
             }
-            LibraryAction.RemoveSelection -> dialog.value = LibraryDialog.Remove(selectedItems())
+            LibraryAction.RemoveSelection -> {
+                val items = selectedItems()
+
+                dialog.value = LibraryDialog.Remove(items, batch.hasDownloads(items))
+            }
             is LibraryAction.ConfirmRemoval -> removeSelection(action)
         }
     }

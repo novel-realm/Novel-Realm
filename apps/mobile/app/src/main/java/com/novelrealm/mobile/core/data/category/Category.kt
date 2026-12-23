@@ -9,7 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/tachiyomi/domain/category/model/Category.kt and
 // NewCategory.kt.
-// Modified for Novel Realm: the uuid that names a category on every device; no Java serialization.
+// Modified for Novel Realm: the uuid that names a category on every device, and in the settings; no Java serialization;
+// the rule of the included and excluded categories, which Mihon writes in each of its readers, in one place.
 package com.novelrealm.mobile.core.data.category
 
 import com.novelrealm.mobile.core.database.GetCategoriesByNovelIds
@@ -18,6 +19,9 @@ import com.novelrealm.mobile.core.database.Category as CategoryRow
 data class Category(val id: Long, val uuid: String, val name: String, val order: Long, val flags: Long) {
 
     val isSystemCategory: Boolean = id == UNCATEGORIZED_ID
+
+    /** The key the settings name this category by: its uuid, and "0" for the default one. */
+    val settingKey: String get() = if (isSystemCategory) UNCATEGORIZED_ID.toString() else uuid
 
     companion object {
         const val UNCATEGORIZED_ID = 0L
@@ -32,4 +36,24 @@ internal fun CategoryRow.toCategory(): Category = Category(id, uuid, name, order
 internal fun GetCategoriesByNovelIds.toCategory(): Category = Category(id, uuid, name, order, flags)
 
 /** The categories a list keeps: in one of [included] when it names any, and in none of [excluded]. */
-data class CategoryFilter(val included: Set<Long> = emptySet(), val excluded: Set<Long> = emptySet())
+data class CategoryFilter(val included: Set<Long> = emptySet(), val excluded: Set<Long> = emptySet()) {
+
+    val isActive: Boolean get() = included.isNotEmpty() || excluded.isNotEmpty()
+
+    /** Whether a novel of the categories [ids] is kept; a novel of none is in the default one. */
+    fun accepts(ids: Collection<Long>): Boolean {
+        val own = ids.ifEmpty { listOf(Category.UNCATEGORIZED_ID) }
+
+        return (included.isEmpty() || own.any { it in included }) && own.none { it in excluded }
+    }
+}
+
+/**
+ * The filter a setting asks for among these categories, those of the open account. The settings are the phone's: a key
+ * that names none of these, of a category deleted since or of another account, counts as never chosen.
+ */
+fun List<Category>.filterOf(included: Set<String>, excluded: Set<String>): CategoryFilter =
+    CategoryFilter(idsOf(included), idsOf(excluded))
+
+private fun List<Category>.idsOf(keys: Set<String>): Set<Long> =
+    filter { it.settingKey in keys }.mapTo(HashSet()) { it.id }

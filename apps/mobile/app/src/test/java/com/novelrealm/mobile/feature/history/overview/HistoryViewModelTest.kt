@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapterlookup.GetChapter
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.history.GetHistory
 import com.novelrealm.mobile.core.data.history.GetNextChapters
@@ -55,7 +56,7 @@ class HistoryViewModelTest {
         val viewModel by lazy {
             HistoryViewModel(GetHistory(history, computation), GetNextChapters(
                 GetChaptersByNovelId(ChapterRepository(fixture.handler)), GetNovel(NovelRepository(fixture.handler)),
-                history), RemoveHistory(history))
+                history, GetChapter(ChapterRepository(fixture.handler))), RemoveHistory(history))
         }
 
         suspend fun read(chapter: Chapter, hoursLater: Int) {

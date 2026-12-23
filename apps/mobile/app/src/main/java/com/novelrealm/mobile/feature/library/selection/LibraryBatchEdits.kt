@@ -45,6 +45,10 @@ class LibraryBatchEdits(private val repository: LibraryShelfRepository) {
         items.forEach { it.libraryNovel.novel.removeCovers(repository.coverCache) }
     }
 
+    /** Whether [deleteDownloads] has anything to remove: a file, or a chapter still in the queue. */
+    fun hasDownloads(items: List<LibraryItem>): Boolean =
+        items.any { it.downloadCount > 0 || repository.downloads.isQueued(it.libraryNovel.novel) }
+
     suspend fun deleteDownloads(items: List<LibraryItem>) {
         items.forEach { repository.downloads.deleteNovel(it.libraryNovel.novel) }
     }

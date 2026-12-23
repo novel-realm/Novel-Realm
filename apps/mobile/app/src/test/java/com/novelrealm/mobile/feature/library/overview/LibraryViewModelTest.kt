@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.feature.library.overview
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
@@ -236,6 +239,32 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun theResumeButtonOpensTheNextUnreadChapterThePageOfTheNovelShows() = runTest {
+        val testbed = testbed()
+        val (river, chapters) = testbed.downloads.novelWithChapters(4, "River")
+        val viewModel = testbed.viewModel()
+
+        shown(viewModel)
+        testbed.downloads.writeOnDisk(river, chapters[2])
+        testbed.downloads.cache.invalidateCache()
+        testbed.basePreferences.downloadedOnly.set(true)
+        viewModel.onAction(LibraryAction.ContinueReading(river.id))
+        runCurrent()
+
+        assertEquals(chapters[2].id, viewModel.uiState.value.chapterToOpen)
+
+        ChapterRepository(testbed.fixture.handler).update(ChapterUpdate(chapters[1].id) { bookmark = true })
+        testbed.basePreferences.downloadedOnly.set(false)
+        NovelRepository(testbed.fixture.handler)
+            .update(NovelUpdate(river.id) { chapterFlags = Novel.CHAPTER_SHOW_BOOKMARKED })
+        runCurrent()
+        viewModel.onAction(LibraryAction.ContinueReading(river.id))
+        runCurrent()
+
+        assertEquals(chapters[1].id, viewModel.uiState.value.chapterToOpen)
+    }
+
+    @Test
     fun theSearchKeepsTheNovelsItMatchesOnceTheTypingPauses() = runTest {
         val testbed = testbed()
 
@@ -332,6 +361,27 @@ class LibraryViewModelTest {
         assertFalse(file.exists())
         assertEquals(novel.id, viewModel.uiState.value.libraryData.favorites.single().id)
         assertTrue(viewModel.uiState.value.selection.isEmpty())
+    }
+
+    @Test
+    fun aRemovalOffersToEmptyTheQueueOfANovelWithNothingDownloadedYet() = runTest {
+        val testbed = testbed()
+        val novel = testbed.fixture.novel("River", TEST_SOURCE_ID)
+        val viewModel = testbed.viewModel()
+
+        testbed.downloads.manager.downloadChapters(novel, testbed.fixture.chapters(novel.id, 2), autoStart = false)
+        shown(viewModel)
+        viewModel.onAction(LibraryAction.ToggleSelection(0, novel.id))
+        viewModel.onAction(LibraryAction.RemoveSelection)
+        runCurrent()
+
+        assertTrue((viewModel.uiState.value.dialog as LibraryDialog.Remove).hasDownloads)
+
+        viewModel.onAction(LibraryAction.ConfirmRemoval(removeFromLibrary = true, deleteDownloads = true))
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isLibraryEmpty)
+        assertTrue(testbed.downloads.manager.queueState.value.isEmpty())
     }
 
     @Test

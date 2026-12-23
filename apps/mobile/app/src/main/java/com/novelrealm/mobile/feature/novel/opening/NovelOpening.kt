@@ -16,6 +16,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -95,11 +98,19 @@ internal fun <T> Flow<T>.settledWhileOpening(window: Duration, empty: (T) -> Boo
     coroutineScope {
         val values = this@settledWhileOpening.conflate().produceIn(this)
         val opening = Opening<T>(empty)
+        val opened = launch { delay(window) }
 
-        withTimeoutOrNull(window) {
-            for (value in values) opening.take(value)?.let { emit(it.value) }
+        // Only the wait for a list ends with the window: a list being drawn as it ends is drawn to its end.
+        while (true) {
+            val next = select<Held<T>?> {
+                opened.onJoin { null }
+                values.onReceiveCatching { list -> list.takeIf { it.isSuccess }?.let { Held(it.getOrThrow()) } }
+            } ?: break
+
+            opening.take(next.value)?.let { emit(it.value) }
         }
 
+        opened.cancel()
         opening.held?.let { emit(it.value) }
 
         for (value in values) emit(value)

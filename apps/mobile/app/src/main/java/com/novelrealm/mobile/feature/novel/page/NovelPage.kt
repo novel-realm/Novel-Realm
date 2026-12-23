@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
@@ -43,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.isTabletLayout
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.selection.ChapterCommands
@@ -71,6 +73,8 @@ internal fun NovelPage(page: NovelPageInput, modifier: Modifier = Modifier) {
 
     BackHandler(enabled = state.selection.isNotEmpty()) { page.onAction(NovelAction.SelectAll(false)) }
     ReportOpened(Opening.Novel, ready = state.listLoaded)
+    MoveWhenResumed(state.reviews.open != null) { state.reviews.open?.let(page.navigation.onReviews) }
+    LifecycleStartEffect(Unit) { onStopOrDispose { page.onAction(NovelAction.Left) } }
 
     val novel = state.novel ?: return Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
     val downloadable = state.site?.stub != true
@@ -92,7 +96,7 @@ internal fun NovelPage(page: NovelPageInput, modifier: Modifier = Modifier) {
         val inset = with(LocalDensity.current) { padding.calculateTopPadding().roundToPx() }
 
         SideEffect { barInset.intValue = inset }
-        PullRefresh(PullRefreshSpec(state.refresh.turning, state.selection.isEmpty() && state.site?.stub == false,
+        PullRefresh(PullRefreshSpec(state.refresh.turning, state.selection.isEmpty() && state.site != null,
             { page.onAction(NovelAction.Refresh) }, PaddingValues(top = padding.calculateTopPadding()))) {
             NovelPageBody(NovelBody(state, list, padding, actions.header, actions.rows), twoPanes)
         }

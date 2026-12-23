@@ -133,6 +133,28 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun anUpcomingNovelWhoseOnlyCategoryWasDeletedIsInTheDefaultOne() = runTest {
+        val fixture = DatabaseFixture.open()
+        val due = fixture.novel("Due")
+        val categories = CategoryRepository(fixture.handler)
+
+        NovelRepository(fixture.handler).update(NovelUpdate(due.id) { nextUpdate = SEED_TIME })
+        categories.insert(NewCategory("Marsh", 0))
+
+        val marsh = categories.getAll().last().id
+
+        NovelCategoryRepository(fixture.handler).setNovelCategories(due.id, listOf(marsh))
+        categories.delete(marsh)
+
+        val library = LibraryRepository(fixture.handler)
+        val inDefault = library.getUpcomingNovel(SEED_TIME, setOf(0L), CategoryFilter(included = setOf(0L)))
+        val outOfDefault = library.getUpcomingNovel(SEED_TIME, setOf(0L), CategoryFilter(excluded = setOf(0L)))
+
+        assertEquals(listOf(due.id), inDefault.map { it.id })
+        assertEquals(emptyList<Long>(), outOfDefault.map { it.id })
+    }
+
+    @Test
     fun theCleanUpKeepsTheNovelsTheMemberStartedWhenAsked() = runTest {
         val fixture = DatabaseFixture.open()
         val started = fixture.novel("Started", favorite = false)

@@ -8,44 +8,17 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/tachiyomi/domain/category/interactor/DeleteCategory.kt.
-// Modified for Novel Realm: the default category is kept by uuid, and the category sets of the preferences lose the
-// category by id or by uuid; a failure propagates rather than being logged and returned.
+// Modified for Novel Realm: the settings keep naming the category, which their readers ignore once it is deleted, here
+// or on another device; a failure propagates rather than being logged and returned.
 package com.novelrealm.mobile.core.data.categoryedit
 
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.category.CategoryRepository
-import com.novelrealm.mobile.core.preference.library.LibraryPreferences
-import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 
-class DeleteCategory(
-    private val categoryRepository: CategoryRepository,
-    private val libraryPreferences: LibraryPreferences,
-    private val downloadPreferences: DownloadPreferences,
-) {
+class DeleteCategory(private val categoryRepository: CategoryRepository) {
 
     suspend fun await(categoryId: Long) {
-        val category = categoryRepository.get(categoryId)
-
         categoryRepository.delete(categoryId)
-
-        if (category != null && libraryPreferences.defaultCategory.get() == category.uuid) {
-            libraryPreferences.defaultCategory.delete()
-        }
-
-        val references = setOfNotNull(categoryId.toString(), category?.uuid)
-        val categoryPreferences = listOf(
-            libraryPreferences.updateCategories,
-            libraryPreferences.updateCategoriesExclude,
-            downloadPreferences.removeExcludeCategories,
-            downloadPreferences.downloadNewChapterCategories,
-            downloadPreferences.downloadNewChapterCategoriesExclude,
-        )
-
-        categoryPreferences.forEach { preference ->
-            val ids = preference.get()
-
-            if (ids.any { it in references }) preference.set(ids - references)
-        }
 
         val orderedIds = categoryRepository.getAll().filterNot(Category::isSystemCategory).map { it.id }
 

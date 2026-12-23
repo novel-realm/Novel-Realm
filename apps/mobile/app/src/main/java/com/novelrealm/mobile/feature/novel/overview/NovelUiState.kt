@@ -17,6 +17,7 @@ import com.novelrealm.mobile.feature.novel.header.NovelSiteLine
 import com.novelrealm.mobile.feature.novel.opening.NovelHead
 import com.novelrealm.mobile.feature.novel.opening.NovelRows
 import com.novelrealm.mobile.feature.novel.refresh.RefreshStatus
+import com.novelrealm.mobile.feature.novel.reviews.ReviewsLink
 
 /**
  * The page of a novel: its row, null until the database answers; its site and the community's figures; its chapter
@@ -36,6 +37,7 @@ data class NovelUiState(
     val dialog: NovelDialog? = null,
     val notices: List<NrNotice> = emptyList(),
     val fromSource: Boolean = false,
+    val reviews: ReviewsLink = ReviewsLink(),
 )
 
 /** The dialog over the page, one at a time as in Mihon. */
@@ -51,14 +53,15 @@ sealed interface NovelDialog {
 }
 
 /**
- * The page's own state beside the rows: the site once resolved, the dialog, the notices, and the
- * heart as the member just set it until the row says so.
+ * The page's own state beside the rows: the site once resolved, the dialog, the notices, the heart as the member just
+ * set it until the row says so, and the reviews of a novel the server does not know yet.
  */
 internal data class NovelLocal(
     val site: NovelSiteFacts? = null,
     val dialog: NovelDialog? = null,
     val notices: List<NrNotice> = emptyList(),
     val favorite: Boolean? = null,
+    val reviews: ReviewsLink = ReviewsLink(),
 )
 
 /**
@@ -77,7 +80,7 @@ internal fun stateOf(head: NovelHead, rows: NovelRows, extras: PageExtras): Nove
     val novel = state.favorite?.let(head.novel::shownInLibrary) ?: head.novel
 
     return NovelUiState(novel, head.site?.line(novel), head.link?.figuresLine(), rows.list, listLoaded = true,
-        rows.swipes, extras.selection, extras.refresh, state.dialog, state.notices, extras.fromSource)
+        rows.swipes, extras.selection, extras.refresh, state.dialog, state.notices, extras.fromSource, state.reviews)
 }
 
 private fun NovelSiteFacts.line(novel: Novel) =

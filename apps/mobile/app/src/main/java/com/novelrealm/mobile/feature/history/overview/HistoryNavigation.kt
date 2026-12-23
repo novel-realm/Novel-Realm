@@ -11,8 +11,8 @@ data class HistoryNavigation(
     val onOpenChapter: (chapterId: Long) -> Unit,
     /** The screen of the categories, which the choice of a novel's categories offers to edit. */
     val onOpenCategories: () -> Unit = {},
-    /** The migration of a novel of the library, which a duplicate offers. */
-    val onMigrate: (novelId: Long) -> Unit = {},
+    /** The migration of a novel of the library to the one read, which a duplicate offers. */
+    val onMigrate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },
     /** A new tap on the tab while History is shown, which resumes the next chapter to read, as in Mihon. */
     val reselect: Flow<Unit> = emptyFlow(),
     /** Receives this list's part of the bar of the screen that holds it: search and clearing, or the open search. */

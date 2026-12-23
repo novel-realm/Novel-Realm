@@ -26,7 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.data.library.favorite.toOption
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
@@ -37,9 +37,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import com.novelrealm.mobile.core.ui.noticequeue.RefreshNoticeEffect
-import com.novelrealm.mobile.core.ui.category.CategoryOption
 import com.novelrealm.mobile.core.ui.category.ChangeCategoryActions
 import com.novelrealm.mobile.core.ui.category.ChangeCategoryDialog
 import com.novelrealm.mobile.core.ui.category.RemoveNovelActions
@@ -197,16 +195,4 @@ private fun noticeQueue(state: LibraryUiState, onAction: (LibraryAction) -> Unit
 ) { id, _ ->
     if (id == state.refresh.notice?.id) onAction(LibraryAction.RefreshShown(id))
     else onAction(LibraryAction.NoticeEnded(id))
-}
-
-private fun CheckboxChoice<Category>.toOption(): CheckboxChoice<CategoryOption> {
-    val option = CategoryOption(value.id, value.name)
-
-    return when (this) {
-        is CheckboxChoice.State.Checked -> CheckboxChoice.State.Checked(option)
-        is CheckboxChoice.State.None -> CheckboxChoice.State.None(option)
-        is CheckboxChoice.TriState.Include -> CheckboxChoice.TriState.Include(option)
-        is CheckboxChoice.TriState.Exclude -> CheckboxChoice.TriState.Exclude(option)
-        is CheckboxChoice.TriState.None -> CheckboxChoice.TriState.None(option)
-    }
 }

@@ -50,11 +50,12 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndicator
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
+import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 
-private const val COMPLETE_PERCENT = 100
 private const val READ_ALPHA = 0.38f
 private const val SECONDARY_ALPHA = 0.78f
 private const val SUBTITLE_SEPARATOR = " · "
@@ -77,12 +78,7 @@ data class ChapterRowUiState(
     val read: Boolean get() = chapter.read
 
     /** How far the chapter was read, while it is started and not finished. */
-    val startedPercent: Int? get() {
-        val blocks = chapter.blockCount?.takeIf { it > 0 } ?: return null
-
-        return (chapter.position.block * COMPLETE_PERCENT / blocks).toInt()
-            .takeIf { !read && it in 1 until COMPLETE_PERCENT }
-    }
+    val startedPercent: Int? get() = chapter.position.percentRead(chapter.blockCount, read)
 }
 
 /** Mihon's two swipes of a chapter row: toward the end of the row, and toward its start. */
@@ -99,15 +95,12 @@ data class ChapterRowActions(
     val onDownload: (Chapter, ChapterDownloadTap) -> Unit = { _, _ -> },
 )
 
-/** The title a chapter shows under [novel]'s display mode: its name, or its number alone. */
-internal fun Novel.chapterTitle(chapter: Chapter, numberLabel: (String) -> String): String {
+/** The title a chapter shows under the novel's display mode: its name, or its number alone. */
+internal fun Novel.chapterTitle(chapter: Chapter): UiText {
     val byNumber = displayMode == Novel.CHAPTER_DISPLAY_NUMBER && chapter.isRecognizedNumber
 
-    return if (byNumber || chapter.name.isBlank()) numberLabel(chapter.numberText()) else chapter.name
+    return chapterDisplayTitle(if (byNumber) "" else chapter.name, chapter.chapterNumber)
 }
-
-private fun Chapter.numberText(): String =
-    if (chapterNumber % 1.0 == 0.0) chapterNumber.toLong().toString() else chapterNumber.toString()
 
 @Composable
 internal fun ChapterRow(row: ChapterRowUiState, actions: ChapterRowActions, modifier: Modifier = Modifier) {

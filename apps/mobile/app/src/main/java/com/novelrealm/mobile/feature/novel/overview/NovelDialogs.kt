@@ -41,7 +41,7 @@ internal fun NovelDialogs(state: NovelUiState, onAction: (NovelAction) -> Unit, 
             },
             onMigrate = {
                 dismiss()
-                navigation.onMigrate(it)
+                navigation.onMigrateDuplicate(it, novel.id)
             }))
         null -> Unit
     }

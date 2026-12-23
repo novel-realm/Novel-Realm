@@ -89,9 +89,7 @@ data class LibraryToolbarTitle(val category: Category? = null, val count: Int? =
 sealed interface LibraryDialog {
     data object SettingsSheet : LibraryDialog
 
-    data class Remove(val items: List<LibraryItem>) : LibraryDialog {
-        val hasDownloads get() = items.any { it.downloadCount > 0 }
-    }
+    data class Remove(val items: List<LibraryItem>, val hasDownloads: Boolean) : LibraryDialog
 
     data class ChangeCategory(val novelIds: List<Long>, val initialSelection: List<CheckboxChoice<Category>>) :
         LibraryDialog

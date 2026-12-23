@@ -12,7 +12,7 @@
 // Modified for Novel Realm: out of the screen's model, so that the novel page, Explorer and the library share it; the
 // default category kept by uuid and the question of a category apart from it; the dialogs the screen shows are
 // results; a custom cover kept when the novel leaves, the sync holding it; the question of its downloads asked by
-// the screen; the toggle is traced.
+// the screen; a novel added asks for its server ids, wherever it is added from; the toggle is traced.
 package com.novelrealm.mobile.core.data.library.favorite
 
 import com.novelrealm.mobile.core.data.category.Category
@@ -29,13 +29,16 @@ import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import com.novelrealm.mobile.core.preference.checkbox.mapAsCheckboxChoice
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 
+/** What follows a change of the library: the covers of a novel that leaves, the server ids of one that joins. */
+class LibraryFollowUps(val coverCache: CoverCache, val requestLink: suspend (novelId: Long) -> Unit)
+
 class ToggleFavorite(
     private val updateNovel: UpdateNovel,
     private val getDuplicateLibraryNovel: GetDuplicateLibraryNovel,
     private val getCategories: GetCategories,
     private val setNovelCategories: SetNovelCategories,
     private val libraryPreferences: LibraryPreferences,
-    private val coverCache: CoverCache,
+    private val followUps: LibraryFollowUps,
 ) {
 
     /**
@@ -48,7 +51,7 @@ class ToggleFavorite(
     private suspend fun toggle(novel: Novel, checkDuplicate: Boolean): Result {
         if (novel.favorite) {
             updateNovel.awaitUpdateFavorite(novel.id, false)
-            novel.removeCovers(coverCache)
+            novel.removeCovers(followUps.coverCache)
 
             return Result.Removed
         }
@@ -69,6 +72,7 @@ class ToggleFavorite(
     suspend fun add(novel: Novel, categories: List<Category>): Result {
         updateNovel.awaitUpdateFavorite(novel.id, true)
         setNovelCategories.await(novel.id, categories.map { it.id })
+        followUps.requestLink(novel.id)
 
         return Result.Added
     }

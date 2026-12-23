@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.categoryedit.ReorderCategory
 import com.novelrealm.mobile.core.data.categoryedit.ResetCategoryFlags
 import com.novelrealm.mobile.core.data.categoryedit.SetSortModeForCategory
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapterlookup.GetChapter
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.chaptermark.SetReadStatus
 import com.novelrealm.mobile.core.data.cover.CoverCache
@@ -34,7 +35,6 @@ import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
-import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import java.io.File
@@ -74,13 +74,14 @@ class LibraryTestbed(
 
     val component = LibraryComponent(
         LibraryReads(GetLibraryNovel(LibraryRepository(fixture.handler)), getCategories,
-            GetNextChapters(getChapters, GetNovel(novelRepository), HistoryRepository(fixture.handler))) { listing },
+            GetNextChapters(getChapters, GetNovel(novelRepository), HistoryRepository(fixture.handler),
+                GetChapter(chapterRepository))) { listing },
         LibraryEdits(SetNovelCategories(novelCategoryRepository),
             UpdateNovel(novelRepository, FetchInterval(getChapters)), SetReadStatus(chapterRepository),
             SetSortModeForCategory(libraryPreferences, categoryRepository), coverCache),
         CategoryEdits(CreateCategoryWithName(categoryRepository, libraryPreferences),
             RenameCategory(categoryRepository), ReorderCategory(categoryRepository),
-            DeleteCategory(categoryRepository, libraryPreferences, DownloadPreferences(InMemoryPreferenceStore())),
+            DeleteCategory(categoryRepository),
             ResetCategoryFlags(libraryPreferences, categoryRepository)),
         extensions.registry(sourcePreferences.addedExtensions, scope),
         SourceRepository(fixture.handler),

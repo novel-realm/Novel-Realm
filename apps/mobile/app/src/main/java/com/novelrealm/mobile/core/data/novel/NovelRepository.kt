@@ -51,7 +51,7 @@ class NovelRepository(private val handler: DatabaseHandler) {
 
     /**
      * Inserts the novels a site listed, or refreshes those already stored, as one transaction: a library novel keeps
-     * its details, which only the novel's own refresh changes.
+     * its details, which only the novel's own refresh changes, and learns the language variant that listed it.
      */
     suspend fun insertNetworkNovel(novels: List<Novel>): List<Novel> = handler.write {
         novels.map { novel -> upsertNetworkNovel(novel) }
@@ -102,6 +102,7 @@ private suspend fun WriteScope.upsertNetworkNovel(novel: Novel): Novel =
         remoteMemo = novel.memo,
         userChapterFlags = novel.chapterFlags,
         stateInitialized = novel.initialized,
+        remoteVariantId = novel.variant,
         updateTitle = novel.title.isNotBlank(),
         updateCover = !novel.thumbnailUrl.isNullOrBlank(),
         updateDetails = novel.initialized,

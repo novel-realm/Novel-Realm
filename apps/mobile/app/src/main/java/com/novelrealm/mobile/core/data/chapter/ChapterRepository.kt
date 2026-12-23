@@ -25,8 +25,11 @@ import kotlinx.coroutines.flow.map
 
 class ChapterRepository(private val handler: DatabaseHandler) {
 
+    /** The chapter [id] with how far it was read, which its row alone does not carry. */
     suspend fun getChapterById(id: Long): Chapter? = handler.await {
-        chapterQueries.getChapterById(id).awaitAsOneOrNull()?.toChapter()
+        val position = chapter_positionQueries.getPosition(id, positionOf).awaitAsOneOrNull()
+
+        chapterQueries.getChapterById(id).awaitAsOneOrNull()?.toChapter(position ?: ChapterPosition.START)
     }
 
     /** The chapters the site still lists, with how far each was read. */

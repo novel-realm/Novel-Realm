@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapterlookup.applyFilters
 import com.novelrealm.mobile.core.data.chapterlookup.chaptersFiltered
+import com.novelrealm.mobile.core.data.chapterlookup.nextUnread
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.Novel
 import kotlin.math.floor
@@ -78,11 +79,9 @@ internal fun chapterListOf(novel: Novel, rows: List<Chapter>, hideMissing: Boole
 
     val missing = if (hideMissing) 0 else rows.map { it.chapterNumber }.missingChaptersCount()
 
-    val descending = novel.sortDescending()
-    val next = if (descending) chapters.lastOrNull { !it.read } else chapters.firstOrNull { !it.read }
-
-    return NovelChapterList(chapters, items, rows.size, missing, novel.chaptersFiltered(downloads.downloadedOnly), next,
-        rows.any { it.read || it.position != ChapterPosition.START }, states, downloads.downloadedOnly)
+    return NovelChapterList(chapters, items, rows.size, missing, novel.chaptersFiltered(downloads.downloadedOnly),
+        chapters.nextUnread(novel), rows.any { it.read || it.position != ChapterPosition.START }, states,
+        downloads.downloadedOnly)
 }
 
 /** Mihon's separators: between two chapters whose numbers skip some, the count of those skipped. */

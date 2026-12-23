@@ -41,6 +41,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 
 /** Mihon's next chapter to read, and whether the member began the novel: "Start" before, "Resume" after. */
 data class ResumeTarget(val chapter: Chapter, val started: Boolean)
@@ -50,10 +51,10 @@ data class ResumeActions(val onResume: () -> Unit, val onLocate: (() -> Unit)?)
 
 @Composable
 internal fun ResumeBar(target: ResumeTarget, actions: ResumeActions, modifier: Modifier = Modifier) {
+    val number = target.chapter.takeIf { it.isRecognizedNumber }?.let { formatChapterNumber(it.chapterNumber) }
     val label = when {
         !target.started -> stringResource(R.string.novel_resume_start_label)
-        target.chapter.isRecognizedNumber ->
-            stringResource(R.string.novel_resume_chapter_label, target.chapter.chapterNumber.toInt())
+        number != null -> stringResource(R.string.novel_resume_chapter_label, number)
         else -> stringResource(R.string.novel_resume_label)
     }
 
@@ -66,8 +67,10 @@ internal fun ResumeBar(target: ResumeTarget, actions: ResumeActions, modifier: M
                 NrButton(NrButtonSpec(label, icon = Icons.Filled.PlayArrow), actions.onResume, Modifier.weight(1f))
 
                 actions.onLocate?.let { locate ->
-                    NrIconButton(NrIconButtonSpec(stringResource(R.string.novel_locate_chapter_description,
-                        target.chapter.chapterNumber.toInt()), Icons.Outlined.MyLocation), locate)
+                    val description = if (number == null) stringResource(R.string.novel_locate_description)
+                        else stringResource(R.string.novel_locate_chapter_description, number)
+
+                    NrIconButton(NrIconButtonSpec(description, Icons.Outlined.MyLocation), locate)
                 }
             }
         }

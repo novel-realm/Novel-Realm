@@ -6,9 +6,13 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.api.EditionChapterApi
+import com.novelrealm.client.api.SheetApi
 import com.novelrealm.client.model.EditionChapterResponse
 import com.novelrealm.client.model.EditionChaptersRequest
 import com.novelrealm.client.model.EditionChaptersResponse
+import com.novelrealm.client.model.SheetLookupRequest
+import com.novelrealm.client.model.SheetLookupResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.category.CategoryRepository
 import com.novelrealm.mobile.core.data.category.GetCategories
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
@@ -18,18 +22,24 @@ import com.novelrealm.mobile.core.data.chaptermark.SetReadStatus
 import com.novelrealm.mobile.core.data.chaptermark.UpdateChapter
 import com.novelrealm.mobile.core.data.chaptersync.ChapterSyncHarness
 import com.novelrealm.mobile.core.data.chaptersync.FLOW_START
+import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.communitypick.linkNovel
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.library.favorite.GetDuplicateLibraryNovel
+import com.novelrealm.mobile.core.data.library.favorite.LibraryFollowUps
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
 import com.novelrealm.mobile.core.data.link.LinkJobRepository
 import com.novelrealm.mobile.core.data.link.LinkRepository
 import com.novelrealm.mobile.core.data.link.LinkRequests
 import com.novelrealm.mobile.core.data.link.LinkSession
+import com.novelrealm.mobile.core.data.link.NovelFigures
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.SetNovelChapterFlags
 import com.novelrealm.mobile.core.data.novelchange.SetNovelDefaultChapterFlags
 import com.novelrealm.mobile.core.data.novelchange.UpdateNovel
@@ -47,19 +57,28 @@ import com.novelrealm.mobile.core.data.serverlist.ServerLookup
 import com.novelrealm.mobile.core.data.source.PagedSource
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.catalogue.Source
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.data.source.novel.SChapter
+import com.novelrealm.mobile.core.data.source.novel.SNovel
+import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
+import com.novelrealm.mobile.core.data.sourcedb.StoredSource
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
+import com.novelrealm.mobile.feature.novel.chapters.ChapterListPhase
 import com.novelrealm.mobile.feature.novel.chapters.NovelChapterList
+import com.novelrealm.mobile.feature.novel.refresh.RefreshStatus
+import com.novelrealm.mobile.feature.novel.reviews.ReviewsLink
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.unusedApi
 import java.math.BigDecimal
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.io.path.createTempDirectory
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -84,13 +103,21 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+private const val SERVER_NOVEL = 90L
 private const val CHIKARI_CHAPTERS = 1_432
 private const val MARKED_AT_ONCE = 100
 private const val PAGE_MILLIS = 100L
 
 /** A paged site as the catalogue of a source. */
-private class PagedCatalogue(private val paged: PagedSource) : CatalogueSource, Source by paged {
+internal class PagedCatalogue(private val paged: PagedSource) : CatalogueSource, Source by paged {
     override val lang: String get() = paged.lang
+}
+
+/** A [site] whose page of a novel gives what [read] makes of it, or fails as it does. */
+private class DetailsOf(private val site: CatalogueSource, private val read: (SNovel) -> SNovel) :
+    CatalogueSource by site {
+    override suspend fun getNovelUpdate(novel: SNovel, chapters: List<SChapter>, fetchDetails: Boolean,
+        fetchChapters: Boolean): SNovelUpdate = SNovelUpdate(read(novel), emptyList())
 }
 
 /** The server's list of an edition: the chapters of [numbers], in one page. */
@@ -133,7 +160,7 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
         val flags = SetNovelChapterFlags(harness.novels)
         val interactors = NovelInteractors(
             ToggleFavorite(updateNovel, GetDuplicateLibraryNovel(LibraryRepository(handler)), getCategories,
-                setCategories, library, covers),
+                setCategories, library, LibraryFollowUps(covers) {}),
             SetReadStatus(harness.chapters), UpdateChapter(harness.chapters), flags,
             SetNovelDefaultChapterFlags(library, flags, LibraryRepository(handler)), UpdateNovelNotes(harness.novels),
             updateNovel, getCategories, setCategories,
@@ -143,13 +170,13 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
         val requests = LinkRequests(LinkJobRepository(handler), LinkSession(handler, MutableStateFlow(false)),
             { _, _ -> error("The lane never runs signed out") }, harness.clock)
         val server = NovelServer(ServerChapterList(page.editions, harness.insertServerChapters),
-            ServerLookup(unusedApi(), links, harness.clock), links, requests, MutableStateFlow(page.signedIn)) {
+            ServerLookup(page.sheets, links, harness.clock), links, requests, MutableStateFlow(page.signedIn)) {
             syncRequests++
         }
 
-        pages = NovelPageRepository(harness.novels, harness.chapters, links, { NovelSite(null, page.source) }, library,
-            page.worker)
-        edits = NovelEditRepository(interactors, harness.novels, requests, scope, harness.clock)
+        pages = NovelPageRepository(harness.novels, harness.chapters, links, { NovelSite(page.stored, page.source) },
+            library, page.worker)
+        edits = NovelEditRepository(interactors, harness.novels, scope, harness.clock)
 
         val listing = ChapterDownloads(downloads.manager, downloadedOnly)
 
@@ -158,18 +185,27 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
     }
 
     fun viewModel(novelId: Long, fromSource: Boolean = false) = NovelViewModel(
-        SavedStateHandle(mapOf("novelId" to novelId, "fromSource" to fromSource)), pages, edits, marks, refresh)
+        SavedStateHandle(mapOf("novelId" to novelId, "fromSource" to fromSource)), pages, edits, marks, refresh,
+        AwaitNovelLink(CommunityPickRepository(harness.fixture.handler), { onLink(it) }, {}, budget = 1.seconds))
+
+    /** What the link lane does of a novel the member asks the reviews of. */
+    var onLink: suspend (Long) -> Unit = {}
 }
 
 /** What the page reads beyond the database: the site, the server's list, the sign-in, and its worker. */
 internal data class PageSetup(
     val source: CatalogueSource? = null,
     val editions: EditionChapterApi = unusedApi(),
+    val sheets: SheetApi = unusedApi(),
+    val stored: StoredSource? = null,
     val signedIn: Boolean = false,
     val worker: CoroutineDispatcher,
     /** Where the site is read; the worker when null. */
     val io: CoroutineDispatcher? = null,
 )
+
+/** What the page tells the member at its foot. */
+private fun NovelViewModel.told() = uiState.value.notices.map { it.message }
 
 private fun page(vararg numbers: Int) = numbers.map { SChapter("/chapter/$it", "Chapter $it", it.toFloat()) }
 
@@ -240,6 +276,47 @@ internal class NovelViewModelTest : NovelViewModelTestBase() {
     }
 
     @Test
+    fun theReviewsOfANovelTheServerDoesNotKnowOpenOnceItIsLinked() = runTest {
+        val page = fixture { it.copy(signedIn = true) }
+        val novel = page.harness.listedBefore(page.harness.fixture.novel())
+        val model = page.viewModel(novel.id)
+
+        page.onLink = { page.harness.fixture.linkNovel(it, SERVER_NOVEL) }
+        watch(model)
+        advanceUntilIdle()
+
+        val before = model.uiState.value
+
+        model.onAction(NovelAction.AskReviews)
+        advanceUntilIdle()
+
+        assertTrue(before.reviews.askable && before.figures == null)
+        assertEquals(ReviewsLink(askable = true, open = SERVER_NOVEL), model.uiState.value.reviews)
+        assertEquals(emptyList<UiText>(), model.told())
+    }
+
+    @Test
+    fun theReviewsOfANovelTheServerCannotNameSaySoAndAreForgottenOnceThePageIsLeft() = runTest {
+        val page = fixture { it.copy(signedIn = true) }
+        val novel = page.harness.listedBefore(page.harness.fixture.novel())
+        val model = page.viewModel(novel.id)
+
+        watch(model)
+        advanceUntilIdle()
+        model.onAction(NovelAction.AskReviews)
+        advanceUntilIdle()
+
+        assertEquals(listOf(UiText.Resource(R.string.ui_community_link_pending)), model.told())
+        assertEquals(ReviewsLink(askable = true), model.uiState.value.reviews)
+
+        model.onAction(NovelAction.AskReviews)
+        model.onAction(NovelAction.Left)
+        advanceUntilIdle()
+
+        assertEquals(1, model.told().size)
+    }
+
+    @Test
     fun aPullToRefreshStartsASyncBesideTheSitesList() = runTest {
         val source = PagedSource(listOf(page(2, 1)))
         val page = fixture { it.copy(source = PagedCatalogue(source)) }
@@ -252,6 +329,33 @@ internal class NovelViewModelTest : NovelViewModelTestBase() {
         advanceUntilIdle()
 
         assertEquals(1, page.syncRequests)
+    }
+
+    @Test
+    fun aPullToRefreshReadsTheRatingAgainHoweverRecentTheOneShown() = runTest {
+        var rating = 4.0
+        val sheets = object : SheetApi by unusedApi() {
+            override suspend fun lookup(sheetLookupRequest: SheetLookupRequest) =
+                listOf(SheetLookupResponse("/novel", rating, 70, 7, 1, 2, "beta"))
+        }
+
+        val source = PagedSource(listOf(page(2, 1)))
+        val stored = StoredSource(2, "beta", "beta", "Beta", "en", installed = true)
+        val page = fixture {
+            it.copy(source = PagedCatalogue(source), stored = stored, sheets = sheets, signedIn = true)
+        }
+
+        val novel = page.harness.listedBefore(page.harness.fixture.novel())
+        page.links.saveLookup(novel.id, null, NovelFigures(rating, 1, 2, page.harness.clock.now()))
+
+        val model = page.viewModel(novel.id)
+        watch(model)
+        advanceUntilIdle()
+        rating = 5.0
+        model.onAction(NovelAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(5.0, page.links.getNovelLink(novel.id)?.figures?.rating)
     }
 
     @Test
@@ -311,6 +415,87 @@ internal class NovelViewModelTest : NovelViewModelTestBase() {
         assertEquals(1, shown.map { it.first }.distinct().size)
         assertTrue(shown.size == 3 && shown.all { it.second })
         assertTrue(confirmed.size == 6 && confirmed.none { it.provisional })
+        assertFalse(model.uiState.value.refresh.turning)
+    }
+
+    @Test
+    fun aSiteWhoseAnswersCannotBeReadSaysItsListFailed() = runTest {
+        val source = PagedSource(listOf(page(2, 1))).apply {
+            beforePage = { throw IllegalArgumentException("No JSON") }
+        }
+
+        val site = DetailsOf(PagedCatalogue(source)) { throw IllegalArgumentException("No JSON") }
+        val page = fixture { it.copy(source = site) }
+        val model = page.viewModel(page.harness.fixture.novel().id)
+
+        watch(model)
+        advanceUntilIdle()
+        model.onAction(NovelAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(RefreshStatus(ChapterListPhase.FAILED), model.uiState.value.refresh)
+        // Once when the page opened and once for the refresh, though the details failed each time beside the list
+        assertEquals(List(2) { UiText.Resource(R.string.error_site_failed_message) }, model.told())
+    }
+
+    @Test
+    fun aRefreshWhoseDetailsFailSaysWhatTheSiteAnsweredThoughTheListCame() = runTest {
+        var down = false
+        val site = DetailsOf(PagedCatalogue(PagedSource(listOf(page(2, 1))))) {
+            if (down) throw HttpException(500, "https://site.test/novel") else it
+        }
+
+        val page = fixture { it.copy(source = site) }
+        val model = page.viewModel(page.harness.fixture.novel().id)
+
+        watch(model)
+        advanceUntilIdle()
+
+        val opened = model.told()
+
+        down = true
+        model.onAction(NovelAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<UiText>(), opened)
+        assertEquals(listOf(UiText.Resource(R.string.error_site_http_message, listOf(500))), model.told())
+        assertEquals(RefreshStatus(), model.uiState.value.refresh)
+    }
+
+    @Test
+    fun aRefreshTheMemberAsksForReadsTheCoverAgainAtTheSameAddress() = runTest {
+        val site = DetailsOf(PagedCatalogue(PagedSource(listOf(page(2, 1))))) {
+            it.copy(thumbnailUrl = "https://site.test/cover.jpg")
+        }
+
+        val page = fixture { it.copy(source = site) }
+        val novel = page.harness.fixture.novel()
+        val model = page.viewModel(novel.id)
+
+        watch(model)
+        advanceUntilIdle()
+
+        page.harness.novels.update(NovelUpdate(novel.id) { coverLastModified = FLOW_START })
+        model.onAction(NovelAction.Refresh)
+        advanceUntilIdle()
+
+        val refreshed = page.harness.novels.getNovelById(novel.id)
+
+        assertEquals("https://site.test/cover.jpg", refreshed.thumbnailUrl)
+        assertTrue(checkNotNull(refreshed.coverLastModified) > FLOW_START)
+    }
+
+    @Test
+    fun aRefreshOfANovelWhoseSiteLeftTheIndexSaysItsSourceIsMissing() = runTest {
+        val page = fixture()
+        val model = page.viewModel(page.harness.listedBefore(page.harness.fixture.novel()).id)
+
+        watch(model)
+        advanceUntilIdle()
+        model.onAction(NovelAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(listOf(UiText.Resource(R.string.novel_source_not_installed_description)), model.told())
         assertFalse(model.uiState.value.refresh.turning)
     }
 
