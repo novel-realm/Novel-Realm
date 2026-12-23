@@ -74,7 +74,7 @@ Each module of the API owns one subject, and the clients split that subject into
 | `notification` | `inbox` | none |
 | `passage` | `reader`, `quote` | none |
 | `reading` | `reader`, `history`, `updates` | none |
-| `release` | none: the update prompt lives in `app/update` | `features/release/download` |
+| `release` | none: the update prompt lives in `app/update` | `features/release/landing` |
 | `review` | `review` | none |
 | `social` | `socialfeed`, `member`, `profile` | none |
 

@@ -48,20 +48,20 @@ async function routerAt(path: string) {
 }
 
 describe('the route tree', () => {
-  it('opens the download page at the root', async () => {
+  it('opens the public page at the root', async () => {
     const router = await routerAt('/')
 
     expect(router.state.location.pathname).toBe('/')
     expect(router.state.errors).toBeNull()
   })
 
-  it('leads any other path to the download page', async () => {
+  it('leads any other path to the public page', async () => {
     const router = await routerAt('/historique')
 
     expect(router.state.location.pathname).toBe('/')
   })
 
-  it('shows the download page inside the layout of the site', async () => {
+  it('shows the public page at the root', async () => {
     stubApi({ 'GET /api/releases/latest': { version: null, apkUrl: null, notesUrl: null, minimumVersion: null } })
     const router = createMemoryRouter(createRoutes(), { initialEntries: ['/'] })
 
@@ -72,7 +72,7 @@ describe('the route tree', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByRole('heading', { name: 'Novel Realm sur Android' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'NovelRealm' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Just one more chapter.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Novel Realm' })).toBeInTheDocument()
   })
 })
