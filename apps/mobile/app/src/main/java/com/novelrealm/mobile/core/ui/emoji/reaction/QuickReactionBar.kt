@@ -52,6 +52,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.emoji.palette.QUICK_REACTION_COUNT
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
@@ -171,7 +172,7 @@ private fun QuickSlotButton(slot: QuickSlot, index: Int, onClick: () -> Unit) {
 private fun CountBadge(count: Long, mine: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
 
-    NrText(NrTextRole.Caption, count.toString(), modifier
+    NrText(NrTextRole.Caption, compactCount(count), modifier
             .background(if (mine) colors.primary else colors.surfaceContainerHigh, CircleShape)
             .padding(horizontal = BadgePadding),
         NrTextOptions(color = if (mine) colors.onPrimary else colors.onSurface))

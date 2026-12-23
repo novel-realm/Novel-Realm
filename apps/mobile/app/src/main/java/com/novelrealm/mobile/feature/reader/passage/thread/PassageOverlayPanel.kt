@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -13,16 +14,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.composer.ConfirmSent
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
-import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import com.novelrealm.mobile.feature.reader.overlay.EmojiRainAnimation
 import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
-import com.novelrealm.mobile.feature.reader.page.PageDisplay
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
@@ -32,6 +32,10 @@ import kotlinx.coroutines.flow.first
 
 private const val REACTION_ERROR_MILLIS = 4_000L
 
+/** What the reader hands to the panel of the passages: the [thread] it was opened for, and the [motion] it allows. */
+@Immutable
+internal data class PassageOverlay(val thread: PassageSocialAction.OpenThread?, val motion: NrMotion)
+
 /**
  * What the passages lay over the page: the error of a reaction made on the text, the thread sheet of a passage with
  * the GIF picker of its composer, and the rain that acknowledges a reaction. The panel shares the ViewModel of the
@@ -40,7 +44,7 @@ private const val REACTION_ERROR_MILLIS = 4_000L
 @Composable
 internal fun BoxScope.PassageOverlayPanel(
     screen: ReaderScreenState,
-    display: PageDisplay,
+    overlay: PassageOverlay,
     onAction: (ReaderAction) -> Unit,
     viewModel: PassageSocialViewModel = viewModel(
         key = passagesKey(screen.chapterId),
@@ -49,6 +53,11 @@ internal fun BoxScope.PassageOverlayPanel(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ConfirmSent(uiState.isSending, uiState.highlightedCommentId)
+
+    ThreadOpeningEffect(overlay.thread) {
+        viewModel.onAction(it)
+        onAction(ReaderAction.ThreadOpened)
+    }
 
     val threadOpen = uiState.threadBlock != null
 
@@ -62,22 +71,9 @@ internal fun BoxScope.PassageOverlayPanel(
 
     CoverPageEffect(covering = threadOpen, chrome = screen.chrome)
 
-    val focus = screen.focus
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(focus.threadComment) {
-        if (focus.threadComment == NO_COMMENT) return@LaunchedEffect
-
-        // A sheet shown while the reader still slides in stays hidden: it opens once the screen settled.
-        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        viewModel.onAction(
-            PassageSocialAction.OpenThread(focus.requestedBlock, focus.threadComment, focus.moved, focus.landed))
-        focus.threadOpened()
-    }
-
     if (threadOpen) {
         PassageThreadSheet(
             uiState = uiState,
-            showComments = display.showInTextComments,
             onAction = { action ->
                 when (action) {
                     PassageSocialAction.QuoteThreadBlock -> {
@@ -95,8 +91,24 @@ internal fun BoxScope.PassageOverlayPanel(
 
     // The celebration acknowledges a reaction whose panel just closed. It catches no gesture: taps go through it.
     uiState.celebration?.let { emoji ->
-        EmojiRainAnimation(emoji = emoji, motion = display.style.appearance.motion, onDone =
+        EmojiRainAnimation(emoji = emoji, motion = overlay.motion, onDone =
             { viewModel.onAction(PassageSocialAction.CelebrationShown) })
+    }
+}
+
+/** Opens the [thread] the reader was opened for with [onOpen], once the screen has settled. */
+@Composable
+private fun ThreadOpeningEffect(thread: PassageSocialAction.OpenThread?,
+    onOpen: (PassageSocialAction.OpenThread) -> Unit) {
+    val open by rememberUpdatedState(onOpen)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    LaunchedEffect(thread) {
+        if (thread == null) return@LaunchedEffect
+
+        // A sheet shown while the reader still slides in stays hidden: it opens once the screen settled.
+        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        open(thread)
     }
 }
 

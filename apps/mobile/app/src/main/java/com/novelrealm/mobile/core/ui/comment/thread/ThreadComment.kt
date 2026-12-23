@@ -7,6 +7,8 @@ import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.designsystem.veil.veilOf
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.gif.attachedGif
 
@@ -47,6 +49,15 @@ data class ThreadComment(
     val passage: Boolean = false,
 ) {
     val author: AvatarIdentity get() = AvatarIdentity.of(userId, pseudo, avatarUrl, authorDeleted)
+
+    fun veil(revealed: Boolean): NrVeilReason? = veilOf(withheld = false, marked = spoiler, mine, revealed)
+
+    /**
+     * The author a reply to this message mentions from the start, for the server tells only the author of the [root]
+     * of the thread; null for the root itself, a message of the reader, and one whose author is gone.
+     */
+    fun mentionedOnReply(root: Boolean): AvatarIdentity? =
+        author.takeUnless { root || mine || deleted || it.deleted || it.userId == null || it.pseudo.isNullOrBlank() }
 }
 
 fun ThreadComment.highlighting(commentId: Long?): ThreadComment = when (commentId) {

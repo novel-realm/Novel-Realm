@@ -71,7 +71,7 @@ private fun ChapterCommentEditor(uiState: ChapterCommentsUiState, onAction: (Cha
             uiState.sendError?.let { DiscussionError(it.resolve()) }
             composerContext(uiState.target, uiState.replySnippet())?.let {
                 ComposerContextBar(ComposerContextContent(it.icon, uiState.displayTitle.resolve(), it.snippet),
-                    onCancel = { onAction(ChapterCommentsAction.CloseComposer) })
+                    onCancel = { onAction(ChapterCommentsAction.CancelComposer) })
             }
 
             uiState.attachedGif?.let {

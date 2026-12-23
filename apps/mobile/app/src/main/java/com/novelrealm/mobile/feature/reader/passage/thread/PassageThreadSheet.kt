@@ -22,6 +22,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
+import com.novelrealm.mobile.core.ui.discussion.MissingCommentNotice
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.passage.composer.PassageComposerSection
@@ -33,20 +34,18 @@ private const val RESTING_HEIGHT = 0.65f
 private const val ACCESSORY_HEIGHT = 0.34f
 
 @Composable
-internal fun PassageThreadSheet(uiState: PassageSocialUiState, showComments: Boolean,
-    onAction: (PassageSocialAction) -> Unit) {
+internal fun PassageThreadSheet(uiState: PassageSocialUiState, onAction: (PassageSocialAction) -> Unit) {
     val close = { onAction(PassageSocialAction.CloseThread) }
     AdaptiveSheet(onDismissRequest = close) {
         BackHandler { onAction(uiState.backAction()) }
-        ThreadSheetBody(uiState.withPendingRemovals(), showComments, onAction)
+        ThreadSheetBody(uiState.withPendingRemovals(), onAction)
         GifPickerPanel(uiState.gifPickerOpen, { onAction(PassageSocialAction.AttachGif(it)) },
             { onAction(PassageSocialAction.CloseGifPicker) })
     }
 }
 
 @Composable
-private fun ThreadSheetBody(uiState: PassageSocialUiState, showComments: Boolean,
-    onAction: (PassageSocialAction) -> Unit) {
+private fun ThreadSheetBody(uiState: PassageSocialUiState, onAction: (PassageSocialAction) -> Unit) {
     val title = stringResource(R.string.reader_passage_title)
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { paneTitle = title }) {
         val frame = if (uiState.editing) Modifier.fillMaxHeight().statusBarsPadding()
@@ -56,10 +55,10 @@ private fun ThreadSheetBody(uiState: PassageSocialUiState, showComments: Boolean
             ThreadSheetHeader(uiState.threadCommentCount, quotable = uiState.moved == null, onAction)
             ThreadPassageNotice(uiState)
 
-            if (showComments) {
-                ThreadCommentList(uiState, onAction, Modifier.weight(1f))
-                ThreadFooter(uiState, onAction, accessories)
-            }
+            if (uiState.commentMissing) MissingCommentNotice(Modifier.padding(horizontal = NrSpace.lg))
+
+            ThreadCommentList(uiState, onAction, Modifier.weight(1f))
+            ThreadFooter(uiState, onAction, accessories)
         }
     }
 }

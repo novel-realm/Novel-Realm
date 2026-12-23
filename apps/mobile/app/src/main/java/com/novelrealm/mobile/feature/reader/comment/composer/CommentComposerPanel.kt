@@ -39,8 +39,9 @@ internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel:
     // Read in a derived state, the scroll recomposes this panel only when the discussion enters or leaves the screen.
     val visible by remember(screen) { derivedStateOf { screen.page.discussionShown(screen.discussionTop) } }
 
-    if (state.removals.isNotEmpty()) {
-        NrSnackbarHost(removalNotices(state.removals, null, {}) { id, undo ->
+    if (state.removals.isNotEmpty() || state.actionError != null) {
+        NrSnackbarHost(removalNotices(state.removals, state.actionError,
+            { viewModel.onAction(ChapterCommentsAction.ActionErrorShown) }) { id, undo ->
             viewModel.onAction(ChapterCommentsAction.FinishRemoval(id, undo))
         }, notice)
     } else if (state.arrivals.isNotEmpty() && !screen.chrome.pageCovered && visible) {

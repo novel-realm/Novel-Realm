@@ -221,6 +221,31 @@ class ChapterCommentsViewModelTest {
     }
 
     @Test
+    fun aLinkToACommentTheMemberCannotReadSaysSoOnceEveryPageWasSearched() = runTest {
+        pages = listOf(listOf(MyRoot), listOf(LaterRoot))
+
+        val viewModel = viewModel()
+        assertFalse(viewModel.uiState.value.commentMissing)
+
+        viewModel.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
+
+        assertTrue(viewModel.uiState.value.commentMissing)
+        assertNull(viewModel.uiState.value.highlightedCommentId)
+        assertEquals(listOf(0, 1), requestedPages)
+    }
+
+    @Test
+    fun aSearchCutShortByAFailureDoesNotSayTheCommentIsMissing() = runTest {
+        failure = IOException("offline")
+
+        val viewModel = viewModel()
+        viewModel.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
+
+        assertFalse(viewModel.uiState.value.commentMissing)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
+    }
+
+    @Test
     fun aLinkToARemovedRootDoesNotHighlightItOrSearchTheRemainingPages() = runTest {
         val marker = listOf(AnsweredRoot).withoutComment(AnsweredRoot.id, null)
         pages = listOf(marker, listOf(LaterRoot))
@@ -230,6 +255,7 @@ class ChapterCommentsViewModelTest {
         model.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
 
         assertNull(model.uiState.value.highlightedCommentId)
+        assertFalse(model.uiState.value.commentMissing)
         assertEquals(listOf(0), requestedPages)
     }
 
@@ -320,6 +346,48 @@ class ChapterCommentsViewModelTest {
             assertEquals(OFFLINE_MESSAGE, state.actionError)
             assertEquals(listOf(AnsweredRoot), state.threads)
         }
+    }
+
+    @Test
+    fun aSecondTapWaitsForTheVoteOnItsWay() = runTest {
+        val refused = CompletableDeferred<Unit>()
+        var sent = 0
+        pages = listOf(listOf(AnsweredRoot))
+        feedbackApi.onVote = { _, _ ->
+            sent++
+            refused.await()
+
+            throw IOException("offline")
+        }
+
+        val viewModel = viewModel()
+        repeat(2) { viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = 1)) }
+        assertEquals(1, viewModel.uiState.value.threads.single().myVote)
+
+        refused.complete(Unit)
+
+        assertEquals(1, sent)
+        assertEquals(listOf(AnsweredRoot), viewModel.uiState.value.threads)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)
+    }
+
+    @Test
+    fun aVoteThatGoesThroughKeepsTheFailureOfAnotherAction() = runTest {
+        val accepted = CompletableDeferred<Unit>()
+        pages = listOf(listOf(AnsweredRoot))
+        feedbackApi.onVote = { id, body ->
+            accepted.await()
+            CommentVotesResponse(id, 0, 1, body.value)
+        }
+
+        val viewModel = viewModel()
+        viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = 1))
+        failure = IOException("offline")
+        viewModel.onAction(ChapterCommentsAction.React(commentId = 2, emoji = "🔥"))
+        accepted.complete(Unit)
+
+        assertEquals(1L, viewModel.uiState.value.threads.single().likes)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)
     }
 
     @Test

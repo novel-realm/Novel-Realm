@@ -27,8 +27,8 @@ import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.passageComment
+import com.novelrealm.mobile.core.ui.mentionpicker.MENTION_SEARCH_DEBOUNCE_MILLIS
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
-import com.novelrealm.mobile.feature.reader.comment.discussion.MENTION_SEARCH_DEBOUNCE_MILLIS
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -235,6 +235,46 @@ class PassageSocialViewModelDraftTest {
         viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob @Moi"))
         viewModel.onAction(PassageSocialAction.Send)
         assertEquals(emptyList<Long>(), posted.single().mentionedUserIds)
+    }
+
+    @Test
+    fun aMentionNothingWasAddedToFollowsTheNewPersonAnsweredAndLeavesWithTheReply() = runTest {
+        val viewModel = threadOpen()
+
+        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
+        viewModel.onAction(PassageSocialAction.StartReply(commentBy(3, userId = 13, pseudo = "Carole")))
+        assertEquals("@Carole ", viewModel.uiState.value.draft)
+
+        viewModel.onAction(PassageSocialAction.StartReply(commentBy(4, userId = 12, pseudo = "Moi", mine = true)))
+        assertEquals("", viewModel.uiState.value.draft)
+
+        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
+        viewModel.onAction(PassageSocialAction.CancelReply)
+        assertEquals("", viewModel.uiState.value.draft)
+        assertNull(viewModel.uiState.value.replyTo)
+    }
+
+    @Test
+    fun aMentionTheReaderWroteAfterStaysWhenTheReplyIsCancelled() = runTest {
+        val viewModel = threadOpen()
+        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
+        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob d'accord"))
+
+        viewModel.onAction(PassageSocialAction.CancelReply)
+
+        assertEquals("@Bob d'accord", viewModel.uiState.value.draft)
+    }
+
+    @Test
+    fun answeringTheFirstMessageOfTheThreadMentionsNobody() = runTest {
+        val root = commentBy(1, userId = 11, pseudo = "Bob")
+        thread = listOf(root)
+
+        val viewModel = threadOpen()
+        viewModel.onAction(PassageSocialAction.StartReply(root))
+
+        assertEquals("", viewModel.uiState.value.draft)
+        assertEquals(root, viewModel.uiState.value.replyTo)
     }
 
     @Test

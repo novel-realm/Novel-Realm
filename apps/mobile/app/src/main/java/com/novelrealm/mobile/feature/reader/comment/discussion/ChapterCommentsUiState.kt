@@ -40,7 +40,7 @@ data class ChapterCommentsUiState(
     val removals: List<PendingCommit<Long>> = emptyList(),
     val target: ComposerTarget = ComposerTarget.NewThread,
     val isSending: Boolean = false,
-    /** The failure of an action on the list (deleting, reacting, voting, seeing more), shown with the list. */
+    /** The failure of an action on the list (deleting, reacting, voting, seeing more), said over the page. */
     val actionError: UiText? = null,
     /** The failure of sending, shown in the composer, which keeps the draft. */
     val sendError: UiText? = null,
@@ -52,6 +52,8 @@ data class ChapterCommentsUiState(
     /** The reader's favourite GIFs, for the heart on each GIF of the messages. */
     val gifFavorites: GifFavoriteSet = GifFavoriteSet(),
     val highlightedCommentId: Long? = null,
+    /** The comment the chapter was opened for, once the whole discussion was searched without it. */
+    val missingCommentId: Long? = null,
     val myUserId: Long? = null,
     val myAvatarUrl: String? = null,
     val myPseudo: String? = null,
@@ -83,6 +85,10 @@ data class ChapterCommentsUiState(
         (root.id == commentId && !root.deleted) || root.replies.any { it.id == commentId && !it.deleted }
     }
 
+    /** Whether to say that the comment is missing: a discussion read again may hold it since, once a mute is lifted. */
+    internal val commentMissing: Boolean
+        get() = missingCommentId != null && !holds(missingCommentId)
+
     internal fun withPendingRemovals(): ChapterCommentsUiState = removals.fold(this) { current, removal ->
         val root = current.threads.firstOrNull { it.replies.any { reply -> reply.id == removal.key } }
         current.withDeleted(removal.key, root?.id)
@@ -102,7 +108,7 @@ internal fun ChapterCommentsUiState.afterComposer(action: ChapterCommentsAction.
         )
         is ChapterCommentsAction.StartEdit ->
             withComposerOpen(ComposerTarget.Edit(action.comment, action.rootId), action.comment.body.orEmpty())
-        ChapterCommentsAction.CloseComposer -> withComposerClosed()
+        ChapterCommentsAction.CloseComposer, ChapterCommentsAction.CancelComposer -> withComposerClosed()
         is ChapterCommentsAction.PickMention ->
             replaceMention(draft, caret, action.user.pseudo).let { edit ->
                 copy(draft = edit.text, caret = edit.caret, mentions = MentionSuggestionsUiState.Closed)
@@ -181,8 +187,12 @@ private fun ChapterCommentsUiState.afterAttachment(action: ChapterCommentsAction
 }
 
 /**
- * Once the highlight was [shown], no comment keeps it; otherwise the arrivals are shown and the first of them takes it.
+ * What the reader saw is not shown again: a refusal read in its notice, or a highlight. The arrivals join the
+ * discussion, and the first of them takes the highlight.
  */
-internal fun ChapterCommentsUiState.withHighlight(shown: Boolean): ChapterCommentsUiState =
-    if (shown) copy(highlightedCommentId = null)
-    else copy(arrivals = emptySet(), highlightedCommentId = arrivals.firstOrNull())
+internal fun ChapterCommentsUiState.seen(action: ChapterCommentsAction): ChapterCommentsUiState = when (action) {
+    ChapterCommentsAction.ActionErrorShown -> copy(actionError = null)
+    ChapterCommentsAction.HighlightShown -> copy(highlightedCommentId = null)
+    ChapterCommentsAction.ShowArrivals -> copy(arrivals = emptySet(), highlightedCommentId = arrivals.firstOrNull())
+    else -> this
+}

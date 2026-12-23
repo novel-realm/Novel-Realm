@@ -17,8 +17,6 @@ fun activeMentionToken(draft: String, caret: Int = draft.length): MentionToken? 
     return MentionToken(triggerIndex, query).takeIf { opensWord && query.length <= MAX_QUERY_LENGTH && '\n' !in query }
 }
 
-fun activeMentionQuery(draft: String): String? = activeMentionToken(draft)?.query
-
 data class MentionEdit(val text: String, val caret: Int)
 
 fun replaceMention(draft: String, caret: Int, pseudo: String): MentionEdit {
@@ -40,8 +38,6 @@ fun replaceMention(draft: String, caret: Int, pseudo: String): MentionEdit {
 
 private fun String.indexOfFirstFrom(start: Int, predicate: (Char) -> Boolean): Int =
     (start.coerceIn(0, length) until length).firstOrNull { predicate(this[it]) } ?: length
-
-fun applyMention(draft: String, pseudo: String): String = replaceMention(draft, draft.length, pseudo).text
 
 fun insertMentionTrigger(draft: String, caret: Int): MentionEdit {
     val at = caret.coerceIn(0, draft.length)

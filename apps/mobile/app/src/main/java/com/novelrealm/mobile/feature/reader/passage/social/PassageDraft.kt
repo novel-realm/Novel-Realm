@@ -3,17 +3,19 @@ package com.novelrealm.mobile.feature.reader.passage.social
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.core.data.account.MentionPlace
 import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 import com.novelrealm.mobile.core.data.anchor.ChapterAnchors
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
+import com.novelrealm.mobile.core.data.submission.DraftRecovery
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionAutocomplete
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
-import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraft
-import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraftRecovery
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import kotlinx.coroutines.flow.StateFlow
 
@@ -56,10 +58,22 @@ internal fun PassageSocialUiState.afterPost(block: Int, created: PassageCommentR
     else sent.copy(highlightedCommentId = null)
 }
 
+/** Whether the draft holds only what the app wrote in it: nothing, or the mention its reply opened with. */
+internal val PassageSocialUiState.nothingTyped: Boolean
+    get() = draft.isEmpty() || draft == replyTo?.let(::mentionOf)
+
+internal fun PassageSocialUiState.mentionOf(comment: PassageCommentResponse): String =
+    mentionedBy(comment)?.let { "$MENTION_TRIGGER${it.pseudo} " }.orEmpty()
+
+/** The author a reply to [comment] mentions from the start. */
+internal fun PassageSocialUiState.mentionedBy(comment: PassageCommentResponse): AvatarIdentity? =
+    comment.toThreadComment().mentionedOnReply(root = thread.any { it.id == comment.id })
+
 internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
-    private val mentions: MentionAutocomplete,
+    private val mentions: MentionAutocomplete<MentionPlace>,
     private val update: ((PassageSocialUiState) -> PassageSocialUiState) -> Unit,
-    private val recovery: CommentDraftRecovery<CreatePassageCommentRequest>) {
+    private val recovery: DraftRecovery<CommentDraft, CreatePassageCommentRequest>,
+    private val refreshGifs: () -> Unit) {
     private val drafts = mutableMapOf<Int, PassageDraft>()
 
     private fun keep(anchors: ChapterAnchors?) {
@@ -101,18 +115,26 @@ internal class PassageDrafts(private val state: StateFlow<PassageSocialUiState>,
             }
             PassageSocialAction.DismissMentions ->
                 mentions.dismiss(state.value.draft, state.value.caret)
-            is PassageSocialAction.StartReply ->
-                state.value.replyMention(action.comment)?.let { mentions.remember(it.id, it.pseudo) }
+            is PassageSocialAction.StartReply -> if (state.value.nothingTyped) rememberAuthor(action.comment)
             else -> Unit
         }
 
         update { it.afterDraft(action) }
+
+        if (action.opensComposer && !state.value.gifAvailable) refreshGifs()
 
         if (action.changesContent) keep(anchors)
 
         if (action is PassageSocialAction.ChangeDraft || action == PassageSocialAction.InsertMentionTrigger) {
             mentions.suggest(state.value.draft, state.value.caret)
         }
+    }
+
+    private fun rememberAuthor(comment: PassageCommentResponse) {
+        val author = state.value.mentionedBy(comment) ?: return
+        val id = author.userId ?: return
+
+        mentions.remember(id, author.pseudo.orEmpty())
     }
 
     fun open(blockIndex: Int, sending: Boolean, moved: MovedPassage?, anchors: ChapterAnchors?) {
@@ -224,6 +246,9 @@ internal fun passageSlot(block: Int, hash: String?) = "passage-$block-${hash.orE
 internal fun PassageSocialUiState.toCommentDraft(mentions: Map<Long, String>) = CommentDraft(
     draft, mentions, attachedGif, spoiler, replyTo?.tombstone()?.copy(replies = emptyList()),
 )
+
+private val PassageSocialAction.Draft.opensComposer: Boolean
+    get() = this is PassageSocialAction.StartReply || this == PassageSocialAction.SetEditing(true)
 
 private val PassageSocialAction.Draft.changesContent: Boolean
     get() = when (this) {

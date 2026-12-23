@@ -25,6 +25,13 @@ class DiscussionTimelineTest {
     }
 
     @Test
+    fun aMessageOlderThanAKnownOneWasUncoveredAndDidNotArrive() {
+        val uncovered = listOf(incoming, root.copy(replies = listOf(reply)))
+
+        assertEquals(emptySet<Long>(), heldArrivals(listOf(incoming), uncovered, emptySet()))
+    }
+
+    @Test
     fun aDeletedRootIsNeverANewMessageAndOnlyAppearsWithAVisibleReply() {
         val marker = root.copy(deleted = true, replies = listOf(reply))
         val fresh = listOf(marker)

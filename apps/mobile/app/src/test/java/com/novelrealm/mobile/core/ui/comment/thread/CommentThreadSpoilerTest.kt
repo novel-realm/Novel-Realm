@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.comment.thread
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +23,22 @@ import org.robolectric.annotation.GraphicsMode
 class CommentThreadSpoilerTest {
     @get:Rule val screen = ScreenshotRule()
     private val compose get() = screen.compose
+
+    @Test
+    fun theReadersOwnMarkedCommentShowsWithItsRepliesFromTheMomentItLeaves() {
+        val reply = passageComment(2, "An answer")
+        val sent = passageComment(1, "My own theory", listOf(reply)).copy(spoiler = true, mine = true)
+            .toThreadComment()
+        val shown = mutableStateOf(sent.copy(sending = true, replies = emptyList()))
+        val actions = CommentThreadActions(onReply = { _, _ -> }, onDelete = null, onOpenUser = {})
+
+        screen.show { CommentThread(shown.value, actions) }
+        compose.onNodeWithText(sent.body).assertIsDisplayed()
+
+        shown.value = sent.highlighting(reply.id)
+        compose.onNodeWithText(sent.body).assertIsDisplayed()
+        compose.onNodeWithText(reply.body).assertIsDisplayed()
+    }
 
     @Test
     fun openingAReplyUnderARemovedSpoilerRequiresATapAndKeepsOtherSpoilersCovered() {

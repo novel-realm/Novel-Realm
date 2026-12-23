@@ -3,9 +3,6 @@ package com.novelrealm.mobile.feature.reader.passage.social
 import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.client.model.UserSearchResponse
-
-private const val MAX_THREAD_PARTICIPANTS = 8
 
 internal fun List<PassageCommentResponse>.withReactions(
     updated: CommentReactionsResponse,
@@ -25,6 +22,11 @@ internal fun List<PassageCommentResponse>.votesOf(commentId: Long): CommentVotes
         .firstOrNull { it.id == commentId && !it.deleted }
         ?.let { CommentVotesResponse(commentId = it.id, dislikes = it.dislikes, likes = it.likes, myVote = it.myVote) }
 
+/** Whether the tap puts the emoji on the comment, as it is shown, rather than takes it back. */
+internal fun List<PassageCommentResponse>.wants(action: PassageSocialAction.ReactToComment): Boolean =
+    flatMap { root -> listOf(root) + root.replies }
+        .none { it.id == action.annotationId && action.emoji in it.myReactions }
+
 /** The reaction bar only knows the id of the comment, never its root: both levels of the thread are searched. */
 private fun List<PassageCommentResponse>.withComment(
     commentId: Long,
@@ -34,22 +36,6 @@ private fun List<PassageCommentResponse>.withComment(
         if (root.deleted) root else transform(root)
     } else {
         root.copy(replies = root.replies.map { reply -> if (reply.id == commentId) transform(reply) else reply })
-    }
-}
-
-/** The authors of the thread, the reader excluded, offered when `@` is typed alone: no request is needed. */
-internal fun List<PassageCommentResponse>.participants(): List<UserSearchResponse> =
-    flatMap { comment -> listOf(comment) + comment.replies }
-        .mapNotNull { comment -> comment.asMentionCandidate() }
-        .distinctBy { candidate -> candidate.id }
-        .take(MAX_THREAD_PARTICIPANTS)
-
-/** The author of a comment as a mention, or `null` for the reader's own comments and those with no pseudo. */
-internal fun PassageCommentResponse.asMentionCandidate(): UserSearchResponse? {
-    if (mine || deleted || authorDeleted) return null
-
-    return pseudo?.takeIf { it.isNotBlank() }?.let {
-        UserSearchResponse(id = userId, pseudo = it, avatarUrl = avatarUrl)
     }
 }
 
@@ -63,6 +49,10 @@ internal fun List<PassageCommentResponse>.withPost(created: PassageCommentRespon
         } else root
     }
 }
+
+/** Whether the thread shows the message [id], root or reply, or the tombstone it left. */
+internal fun List<PassageCommentResponse>.holds(id: Long): Boolean =
+    any { root -> root.id == id || root.replies.any { it.id == id } }
 
 internal fun List<PassageCommentResponse>.withoutPost(id: Long): List<PassageCommentResponse> =
     mapNotNull { root ->

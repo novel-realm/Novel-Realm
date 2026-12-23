@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.core.ui.comment.message
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -41,12 +41,18 @@ private const val META_ALPHA = 0.64f
 private const val REPLY_ARROW_ALPHA = 0.35f
 private const val META_SEPARATOR = " · "
 
+/**
+ * The name and the avatar of an author, and the members a message mentions: a tap opens the profile, a long press the
+ * menu of the message, if any.
+ */
+internal data class AuthorGestures(val onOpenUser: (Long) -> Unit, val onLongPress: (() -> Unit)?)
+
 @Composable
 internal fun CommentHeaderLine(
     comment: ThreadComment,
     replyTo: String?,
     foreground: Color,
-    onOpenUser: (Long) -> Unit,
+    gestures: AuthorGestures,
 ) {
     val meta = foreground.copy(alpha = META_ALPHA)
     val author = comment.author
@@ -55,7 +61,7 @@ internal fun CommentHeaderLine(
         NrText(NrTextRole.Label,
             author.displayName().ifBlank { stringResource(R.string.ui_comment_reader_label) }, Modifier
                 .weight(1f, fill = false)
-                .opensProfile(author.userId, NrShape.tiny, onOpenUser),
+                .opensProfile(author.userId, NrShape.tiny, gestures),
             NrTextOptions(fontWeight = FontWeight.SemiBold,
                 color = if (comment.mine) MaterialTheme.colorScheme.primary else foreground.copy(alpha = AUTHOR_ALPHA),
                 maxLines = 1, overflow = TextOverflow.Ellipsis))
@@ -81,7 +87,7 @@ internal fun CommentHeaderLine(
 internal fun NrAppearance.CommentAvatar(
     comment: ThreadComment,
     appearance: CommentAppearance,
-    onOpenUser: (Long) -> Unit,
+    gestures: AuthorGestures,
 ) {
     val author = comment.author
     val label = when {
@@ -91,11 +97,12 @@ internal fun NrAppearance.CommentAvatar(
     }
 
     Box(Modifier.compactTouchTarget(appearance.avatarSize, appearance.avatarSize)
-        .opensProfile(author.userId, CircleShape, onOpenUser).semantics { contentDescription = label },
+        .opensProfile(author.userId, CircleShape, gestures).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         UserAvatar(author, appearance.avatarSize, owner = this@CommentAvatar)
     }
 }
 
-private fun Modifier.opensProfile(userId: Long?, shape: Shape, onOpenUser: (Long) -> Unit): Modifier =
-    if (userId == null) this else clip(shape).clickable { onOpenUser(userId) }
+private fun Modifier.opensProfile(userId: Long?, shape: Shape, gestures: AuthorGestures): Modifier =
+    if (userId == null) this
+    else clip(shape).combinedClickable(onLongClick = gestures.onLongPress) { gestures.onOpenUser(userId) }

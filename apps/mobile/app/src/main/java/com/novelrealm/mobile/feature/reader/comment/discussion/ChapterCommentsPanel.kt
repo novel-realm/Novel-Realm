@@ -50,6 +50,7 @@ import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.core.ui.discussion.DiscussionPaperTheme
+import com.novelrealm.mobile.core.ui.discussion.MissingCommentNotice
 import com.novelrealm.mobile.core.ui.discussion.PendingComment
 import com.novelrealm.mobile.core.ui.discussion.pendingComment
 import com.novelrealm.mobile.core.ui.discussion.rememberHighlighted
@@ -124,9 +125,9 @@ internal fun NrAppearance.ChapterCommentsContent(uiState: ChapterCommentsUiState
                 onOpen = { onAction(ChapterCommentsAction.StartNewThread) })
         }
 
-        appearance.ChapterRows(uiState, shown, CommentThreadStyle(foreground, NrSpace.none), onAction)
+        if (uiState.commentMissing) MissingCommentNotice()
 
-        uiState.actionError?.let { appearance.DiscussionError(it.resolve()) }
+        appearance.ChapterRows(uiState, shown, CommentThreadStyle(foreground, NrSpace.none), onAction)
 
         appearance.ChapterPagination(uiState, onAction, Modifier.align(Alignment.CenterHorizontally))
     }
@@ -234,7 +235,7 @@ private fun threadActions(
     return CommentThreadActions(
         onReply = { target, root ->
             val author = target.author
-            val mention = target.id != root.id && author.userId != null
+            val mention = target.mentionedOnReply(root = target.id == root.id) != null
             onAction(ChapterCommentsAction.StartReply(root.id, author.userId, author.pseudo, mention, target.id))
         },
         onDelete = { comment, root ->

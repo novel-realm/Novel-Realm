@@ -1,16 +1,17 @@
 package com.novelrealm.mobile.feature.reader.comment.composer
 
+import com.novelrealm.mobile.core.data.account.MentionPlace
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionAutocomplete
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUiState
-import com.novelrealm.mobile.feature.reader.comment.discussion.MentionAutocomplete
 import com.novelrealm.mobile.feature.reader.comment.discussion.afterComposer
 import com.novelrealm.mobile.feature.reader.comment.discussion.mentionedPseudo
 import com.novelrealm.mobile.feature.reader.comment.discussion.resumesDraft
 import kotlinx.coroutines.flow.StateFlow
 
 internal class ChapterCommentComposer(private val state: StateFlow<ChapterCommentsUiState>,
-    private val mentions: MentionAutocomplete, private val refreshGifs: () -> Unit,
+    private val mentions: MentionAutocomplete<MentionPlace>, private val refreshGifs: () -> Unit,
     private val update: ((ChapterCommentsUiState) -> ChapterCommentsUiState) -> Unit) {
     private val drafts = ChapterDrafts()
 
@@ -57,7 +58,7 @@ internal class ChapterCommentComposer(private val state: StateFlow<ChapterCommen
 private val ChapterCommentsAction.Composer.opensComposer: Boolean
     get() = this is ChapterCommentsAction.StartNewThread || this is ChapterCommentsAction.StartReply
 
-private fun MentionAutocomplete.follow(action: ChapterCommentsAction.Composer) {
+private fun MentionAutocomplete<*>.follow(action: ChapterCommentsAction.Composer) {
     when (action) {
         ChapterCommentsAction.StartNewThread, is ChapterCommentsAction.StartEdit -> forget()
         is ChapterCommentsAction.StartReply -> {
@@ -67,7 +68,7 @@ private fun MentionAutocomplete.follow(action: ChapterCommentsAction.Composer) {
 
             if (pseudo != null && action.toUserId != null) remember(action.toUserId, pseudo)
         }
-        ChapterCommentsAction.CloseComposer -> cancelSearch()
+        ChapterCommentsAction.CloseComposer, ChapterCommentsAction.CancelComposer -> cancelSearch()
         is ChapterCommentsAction.PickMention -> {
             remember(action.user.id, action.user.pseudo)
             cancelSearch()

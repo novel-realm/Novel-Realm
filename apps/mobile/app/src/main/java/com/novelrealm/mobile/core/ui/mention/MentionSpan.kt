@@ -1,6 +1,10 @@
 package com.novelrealm.mobile.core.ui.mention
 
+import com.novelrealm.client.model.DirectMentionResponse
 import com.novelrealm.client.model.MentionResponse
+
+/** A mention of a private message, by the name its text has; one kept by an older version was written as the pseudo. */
+internal fun DirectMentionResponse.asWritten() = MentionResponse(handle ?: pseudo, pseudo, id)
 
 internal data class MentionSpan(val start: Int, val end: Int, val userId: Long) {
 

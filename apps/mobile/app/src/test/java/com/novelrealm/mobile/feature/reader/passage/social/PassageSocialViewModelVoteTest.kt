@@ -1,0 +1,110 @@
+package com.novelrealm.mobile.feature.reader.passage.social
+
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.client.model.CommentVotesResponse
+import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.core.data.account.FakeProfileApi
+import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
+import com.novelrealm.mobile.core.data.discussion.FakeGifApi
+import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
+import com.novelrealm.mobile.core.data.live.chapterLiveRepository
+import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
+import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
+import com.novelrealm.mobile.core.data.passage.PassageRepository
+import com.novelrealm.mobile.core.data.passage.chapterActivity
+import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+private const val CHAPTER_ID = 7L
+private const val BLOCK = 3
+private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
+
+class PassageSocialViewModelVoteTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private var thread: List<PassageCommentResponse> = emptyList()
+    private val passageActivityApi = FakePassageActivityApi().apply { onActivity = { chapterActivity() } }
+    private val passageCommentApi = FakePassageCommentApi().apply { onThread = { thread } }
+
+    private fun viewModel(): PassageSocialViewModel {
+        val composer = DiscussionComposerStore(
+            userRepository(FakeProfileApi().apply { onMe = { throw IOException("offline") } }),
+            GifRepository(FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(true) } }),
+            CoroutineScope(mainDispatcherRule.dispatcher),
+            signedInGifFavorites(),
+        )
+
+        val updates = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository())
+
+        return PassageSocialViewModel(CHAPTER_ID, PassageRepository(passageActivityApi, passageCommentApi),
+            updates, composer, AnchorRepository(FakeAnnotationAnchorApi()))
+    }
+
+    @Test
+    fun aSecondTapWaitsForTheVoteOnItsWayAndTheNextVoteClearsTheFailure() = runTest {
+        val refused = CompletableDeferred<Unit>()
+        var sent = 0
+        thread = listOf(comment(1))
+        passageCommentApi.onVoteOnComment = { _, _ ->
+            sent++
+            refused.await()
+
+            throw IOException("offline")
+        }
+
+        val viewModel = viewModel()
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        repeat(2) { viewModel.onAction(PassageSocialAction.VoteComment(1, 1)) }
+        assertEquals(1, viewModel.uiState.value.thread.single().myVote)
+
+        refused.complete(Unit)
+
+        assertEquals(1, sent)
+        assertEquals(listOf(comment(1)), viewModel.uiState.value.thread)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
+
+        passageCommentApi.onVoteOnComment = { id, body -> CommentVotesResponse(id, 0, 1, body.value) }
+        viewModel.onAction(PassageSocialAction.VoteComment(1, 1))
+
+        assertEquals(1, viewModel.uiState.value.thread.single().myVote)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun aVoteThatGoesThroughKeepsTheFailureOfAnotherVote() = runTest {
+        val accepted = CompletableDeferred<Unit>()
+        thread = listOf(comment(1), comment(2))
+        passageCommentApi.onVoteOnComment = { id, body ->
+            if (id == 2L) throw IOException("offline")
+
+            accepted.await()
+            CommentVotesResponse(id, 0, 1, body.value)
+        }
+
+        val viewModel = viewModel()
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        viewModel.onAction(PassageSocialAction.VoteComment(1, 1))
+        viewModel.onAction(PassageSocialAction.VoteComment(2, 1))
+        accepted.complete(Unit)
+
+        assertEquals(listOf(1, 0), viewModel.uiState.value.thread.map { it.myVote })
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
+    }
+}

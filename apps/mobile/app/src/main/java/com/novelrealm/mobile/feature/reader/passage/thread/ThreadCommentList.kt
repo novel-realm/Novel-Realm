@@ -110,7 +110,7 @@ private fun ThreadRows(content: ThreadRowsContent, list: LazyListState, onAction
         }
 
         CommentArrivals(uiState.arrivals.size, { onAction(PassageSocialAction.ShowArrivals) },
-            Modifier.align(Alignment.TopCenter))
+            Modifier.align(Alignment.TopCenter), below = true)
     }
 }
 

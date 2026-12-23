@@ -37,7 +37,6 @@ class PassageSocialUiStateTest {
 
         assertEquals(original, state.replyTo)
         assertEquals("", state.draft)
-        assertTrue(listOf(original).participants().isEmpty())
     }
 
     @Test

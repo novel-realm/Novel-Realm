@@ -36,6 +36,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -130,6 +131,40 @@ class CommentDraftRecoveryTest {
         model.onAction(ChapterCommentsAction.Send)
 
         assertEquals(listOf(30L), received)
+    }
+
+    @Test
+    fun anEditClosedByMistakeComesBackUnlessItChangedNothing() = runTest {
+        val model = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
+
+        for ((written, kept) in listOf("Original, longer" to "Original, longer", "Original" to "Original")) {
+            model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
+            model.onAction(ChapterCommentsAction.ChangeDraft(written))
+            model.onAction(ChapterCommentsAction.CloseComposer)
+            model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
+            runCurrent()
+
+            assertEquals(kept, model.uiState.value.draft)
+        }
+
+        assertEquals(emptyList<String>(), folder.root.resolve("10").list()?.toList())
+    }
+
+    @Test
+    fun anEditGivenUpWithAnnulerDoesNotComeBackAndAReplyDoes() = runTest {
+        val model = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
+
+        for ((open, kept) in listOf(ChapterCommentsAction.StartEdit(MyRoot, null) to "Original",
+            ReplyToCarole to "Written")) {
+            model.onAction(open)
+            model.onAction(ChapterCommentsAction.ChangeDraft("Written"))
+            model.onAction(ChapterCommentsAction.CancelComposer)
+            assertFalse(model.uiState.value.composerOpen)
+
+            model.onAction(open)
+            runCurrent()
+            assertEquals(kept, model.uiState.value.draft)
+        }
     }
 
     @Test

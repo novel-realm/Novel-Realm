@@ -109,7 +109,6 @@ class PassageSocialViewModelTest {
 
         assertEquals(mapOf(BLOCK to block), state.activity)
         assertEquals(4L, state.orphanedComments)
-        assertEquals(true, state.gifAvailable)
     }
 
     @Test
@@ -141,7 +140,7 @@ class PassageSocialViewModelTest {
             assertEquals(emptyMap<Int, BlockActivityResponse>(), removed.activity)
         }
 
-        assertEquals(List(2) { ReactToPassageRequest(BLOCK, FIRE) }, reactions)
+        assertEquals(listOf(true, false).map { ReactToPassageRequest(BLOCK, FIRE, active = it) }, reactions)
     }
 
     @Test

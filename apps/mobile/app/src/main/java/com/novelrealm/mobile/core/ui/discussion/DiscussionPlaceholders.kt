@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -48,13 +49,22 @@ fun NrAppearance.DiscussionError(message: String, modifier: Modifier = Modifier,
     }
 }
 
+/** Says that the comment a notification or a profile led to is not among those the member can read. */
 @Composable
-fun CommentArrivals(count: Int, onShow: () -> Unit, modifier: Modifier = Modifier) {
+fun MissingCommentNotice(modifier: Modifier = Modifier) = NrText(NrTextRole.Secondary,
+    stringResource(R.string.ui_discussion_comment_missing_message), modifier.fillMaxWidth()
+        .padding(vertical = NrSpace.sm).semantics { liveRegion = LiveRegionMode.Polite })
+
+/** Offers [count] new comments, which land on top of the discussion, or [below] the others where the newest is last. */
+@Composable
+fun CommentArrivals(count: Int, onShow: () -> Unit, modifier: Modifier = Modifier, below: Boolean = false) {
     if (count == 0) return
 
     val label = pluralStringResource(R.plurals.ui_discussion_arrival_count, count, count)
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        NrButton(NrButtonSpec(label, NrButtonKind.Tonal, icon = Icons.Outlined.ArrowUpward), onShow,
+        val arrow = if (below) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward
+
+        NrButton(NrButtonSpec(label, NrButtonKind.Tonal, icon = arrow), onShow,
             Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

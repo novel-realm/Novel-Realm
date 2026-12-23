@@ -15,27 +15,23 @@ import kotlinx.coroutines.launch
 internal class DiscussionComposerStore(private val users: UserRepository, private val gifs: GifRepository,
     private val scope: CoroutineScope, private val gifFavorites: GifFavoritesRepository) : AutoCloseable {
     private var profile: Deferred<ApiResult<UserResponse>>? = null
-    private var favoritesSynced = false
 
     suspend fun mentionSuggestions(place: MentionPlace, query: String) = users.mentionSuggestions(place, query)
 
     suspend fun gifsAvailable() = gifs.isAvailable()
 
-    /** The reader's favourite GIFs, which the hearts on the GIFs of the messages show; synced once per reader. */
+    /** The reader's favourite GIFs, which the hearts on the GIFs of the messages show; synced once per member. */
     fun gifFavorites(): StateFlow<List<GifResponse>> {
         val favorites = gifFavorites.favorites()
 
-        synchronized(this) {
-            if (!favoritesSynced) scope.launch { gifFavorites.syncOnce() }
-            favoritesSynced = true
-        }
+        scope.launch { gifFavorites.syncOnce() }
 
         return favorites
     }
 
     /**
-     * Adds [gif] to the reader's favourites or takes it out, at once; the request outlives the panel. A refusal of
-     * the server, after which the change is undone, reaches [onRefused].
+     * Adds [gif] to the reader's favourites or takes it out, at once; the request outlives the panel. A refusal, after
+     * which nothing changed, reaches [onRefused].
      */
     fun toggleGifFavorite(gif: GifResponse, onRefused: (ApiResult.Error) -> Unit) {
         scope.launch {

@@ -14,11 +14,15 @@ fun pendingComment(body: String, author: AvatarIdentity, gif: GifResponse?,
         body = body.trim(),
         gif = gif, mine = true, spoiler = spoiler, sending = true)
 
+/**
+ * The messages that wait for the reader to ask for them: those [held] already, and those written since the [previous]
+ * ones. An older message the discussion did not hold was uncovered, by a deletion or a block lifted: it is not new.
+ */
 fun heldArrivals(previous: List<ThreadComment>, incoming: List<ThreadComment>, held: Set<Long>): Set<Long> {
-    val known = previous.flatMap { listOf(it.id) + it.replies.map(ThreadComment::id) }.toSet()
+    val newest = previous.flatMap { listOf(it) + it.replies }.maxOfOrNull(ThreadComment::id) ?: 0
 
     return incoming.flatMap { listOf(it) + it.replies }
-        .filter { !it.deleted && !it.mine && (it.id in held || it.id !in known) }
+        .filter { !it.deleted && !it.mine && (it.id in held || it.id > newest) }
         .mapTo(linkedSetOf(), ThreadComment::id)
 }
 

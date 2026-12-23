@@ -40,17 +40,17 @@ class CommentRepository(
     suspend fun update(commentId: Long, body: String, mentionedUserIds: List<Long>): ApiResult<ChapterCommentResponse> =
         safeApiCall { commentApi.update(commentId, UpdateChapterCommentRequest(body, mentionedUserIds)) }
 
-    /** Adds or removes the emoji: the server decides which from the current state. */
-    suspend fun react(commentId: Long, emoji: String): ApiResult<CommentReactionsResponse> =
-        safeApiCall { feedbackApi.react(commentId, ReactToCommentRequest(emoji)) }
+    /** Puts the emoji on the message, or takes it back when not [active]: sent twice, it counts once. */
+    suspend fun react(commentId: Long, emoji: String, active: Boolean): ApiResult<CommentReactionsResponse> =
+        safeApiCall { feedbackApi.react(commentId, ReactToCommentRequest(emoji, active)) }
 
     /** Who put which emoji on the message, newest first. */
     suspend fun reactors(commentId: Long): ApiResult<List<ReactorResponse>> =
         safeApiCall { feedbackApi.reactors(commentId) }
 
-    /** Casts, switches or withdraws the vote: the server decides which from the current state. */
-    suspend fun vote(commentId: Long, value: Int): ApiResult<CommentVotesResponse> =
-        safeApiCall { feedbackApi.vote(commentId, VoteOnCommentRequest(value)) }
+    /** Votes this way, or takes that vote back when not [active]: sent twice, it counts once. */
+    suspend fun vote(commentId: Long, value: Int, active: Boolean): ApiResult<CommentVotesResponse> =
+        safeApiCall { feedbackApi.vote(commentId, VoteOnCommentRequest(value, active)) }
 
     suspend fun delete(commentId: Long): ApiResult<Unit> = safeApiCall { commentApi.delete(commentId) }
 

@@ -4,7 +4,6 @@ import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.mobile.core.data.account.mentionCandidate
 import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageComment
@@ -109,26 +108,6 @@ class PassageSocialUiStateUpdatesTest {
         )
 
         assertEquals(expected, updated)
-    }
-
-    @Test
-    fun theParticipantsAreTheOtherNamedAuthorsOfTheThreadOnce() {
-        val thread = listOf(
-            commentBy(1, userId = 10, pseudo = "Alice").copy(replies = listOf(commentBy(2, 11, "Bob"))),
-            commentBy(3, userId = 10, pseudo = "Alice"),
-            commentBy(4, userId = 12, pseudo = "Moi", mine = true),
-            commentBy(5, userId = 13, pseudo = " "),
-            comment(6),
-        )
-
-        assertEquals(listOf(mentionCandidate(10, "Alice"), mentionCandidate(11, "Bob")), thread.participants())
-    }
-
-    @Test
-    fun theParticipantsAreCappedAtEight() {
-        val thread = (1L..12L).map { id -> commentBy(id, userId = id, pseudo = "Lecteur $id") }
-
-        assertEquals((1L..8L).toList(), thread.participants().map { it.id })
     }
 }
 
