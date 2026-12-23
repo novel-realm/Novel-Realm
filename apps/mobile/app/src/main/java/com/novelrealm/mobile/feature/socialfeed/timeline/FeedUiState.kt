@@ -1,39 +1,43 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import com.novelrealm.client.model.ReportReason
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.ui.error.catalogueText
+import com.novelrealm.mobile.core.ui.block.BlockPrompt
+import com.novelrealm.mobile.core.data.account.Restriction
+import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.publication.after
 import com.novelrealm.mobile.core.data.publication.withoutPublication
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.ui.error.withoutStatusText
 import com.novelrealm.mobile.R
 import androidx.annotation.StringRes
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.core.ui.noticequeue.notices
-import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.net.HttpURLConnection.HTTP_GONE
-import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 enum class FeedScope(@StringRes val label: Int) {
     Following(R.string.feed_following_label), Community(R.string.feed_community_label),
 }
 
 /** The page after the posts shown: nothing asked, on its way, or failed, which the end of the list says. */
-enum class OlderPage { Idle, Loading, Failed }
+sealed interface OlderPage {
+    data object Idle : OlderPage
+    data object Loading : OlderPage
+    data class Failed(val error: UiText) : OlderPage
+}
 
 /**
  * A tab of the Fil: its posts, the arrivals waiting above them, the page after, and what the member did to it on this
  * device: the runs of hidden posts they opened, the posts they revealed, the posts they removed or hid, the members
- * they silenced, the errors and retries, the deletions [deleting] still waiting for their « Annuler », the
- * post they report or whose author they block, the posts on their way or failed, and [sentId], the post the member
- * sent last. [pulling] while a pull to refresh waits for its page; [older] while the page after loads or once it
- * failed; [remembered] is the tab the Fil last showed.
+ * they silenced, the errors and retries, the deletions [deleting] and the failed posts given up [abandoning] still
+ * waiting for their « Annuler », the post they report or whose author they block, the posts on their way or failed,
+ * and [sentId], the post the member sent last, which only the next page shows while [awaitsSent]. [pulling] while a
+ * pull to refresh waits for its page; [older] while the page after loads or once it failed; [remembered] is the tab
+ * the Fil last showed.
  */
 data class FeedUiState(
     val posts: List<SocialPostResponse> = emptyList(),
@@ -47,16 +51,19 @@ data class FeedUiState(
     val silenced: Set<Long> = emptySet(),
     val notices: List<NrNotice> = emptyList(),
     val deleting: List<PendingCommit<Long>> = emptyList(),
+    val abandoning: List<PendingCommit<String>> = emptyList(),
     val reporting: SocialPostResponse? = null,
-    val blocking: SocialPostResponse? = null,
+    val blocking: BlockPrompt? = null,
     val outbox: List<OutboxPost> = emptyList(),
     val sentId: Long? = null,
+    val awaitsSent: Boolean = false,
     val revealed: Map<Long, SocialPostResponse> = emptyMap(),
     val pulling: Boolean = false,
     val older: OlderPage = OlderPage.Idle,
     val remembered: FeedScope? = null,
 ) {
-    val canLoadMore get() = cursor != null && !busy && error == null
+    /** The page after comes on its own while the member scrolls; once it failed, only when they ask for it again. */
+    val canLoadMore get() = cursor != null && !busy && older !is OlderPage.Failed
 
     val visible: List<SocialPostResponse> get() {
         val withdrawn = deleting.keys()
@@ -70,8 +77,14 @@ data class FeedUiState(
         }
     }
 
-    /** The snackbars of the tab: the deletions with their « Annuler », then the other notices. */
-    val shownNotices: List<NrNotice> get() = deleting.notices() + notices
+    val shownOutbox: List<OutboxPost> get() {
+        val abandoned = abandoning.keys()
+
+        return outbox.filterNot { it.key in abandoned }
+    }
+
+    /** The snackbars of the tab: the removals with their « Annuler », then the other notices. */
+    val shownNotices: List<NrNotice> get() = deleting.notices() + abandoning.notices() + notices
 
     /** A reveal sent before a withdrawal cannot replace the surviving discussion or caption. */
     internal fun revealing(original: SocialPostResponse, open: SocialPostResponse): FeedUiState {
@@ -84,6 +97,13 @@ data class FeedUiState(
         val updated = if (original.spoilerHidden) edit(open.id) { open } else this
 
         return updated.copy(revealed = revealed + (open.id to open))
+    }
+
+    /** A mute hides the posts of its member for as long as it lasts, even those an older page brings back. */
+    internal fun afterRestriction(change: RestrictionChange): FeedUiState = when {
+        change.restriction != Restriction.Mute -> this
+        change.active -> copy(silenced = silenced + change.memberId)
+        else -> copy(silenced = silenced - change.memberId)
     }
 
     /**
@@ -100,7 +120,7 @@ data class FeedUiState(
 
     val rows: List<FeedRow> get() = feedRows(visible, opened)
 
-    val sending: Boolean get() = outbox.isNotEmpty()
+    val sending: Boolean get() = shownOutbox.isNotEmpty()
 
     /** Read to the end: no page left after the last post. */
     val caughtUp: Boolean get() = loaded && cursor == null && error == null && visible.isNotEmpty()
@@ -170,25 +190,23 @@ internal fun FeedUiState.hearted(id: Long, reacted: Boolean, count: Long): FeedU
 
 /** What another screen did to a post, applied here at once. */
 internal fun FeedUiState.applied(change: PostChange): FeedUiState = when (change) {
-    is PostChange.Reacted -> hearted(change.id, change.reacted, change.count)
-    is PostChange.Replied -> edit(change.id) { it.copy(replyCount = change.count) }
+    is PostChange.Published -> withSent(change.post)
+    is PostChange.Reacted, is PostChange.Replied -> after(change)
     is PostChange.Visibility -> if (change.hidden) copy(removed = removed + change.id,
         pending = pending.filterNot { it.id == change.id }) else copy(removed = removed - change.id)
-    is PostChange.Removal -> afterRemoval(change)
+    is PostChange.Removal -> after(change).copy(revealed = revealed.filterValues { !change.matches(it) })
 }
 
-private fun FeedUiState.afterRemoval(change: PostChange.Removal): FeedUiState =
-    copy(posts = posts.afterRemoval(change), pending = pending.afterRemoval(change),
-        revealed = revealed.filterValues { !change.matches(it) })
+private fun FeedUiState.after(change: PostChange): FeedUiState =
+    copy(posts = posts.after(change), pending = pending.after(change))
 
-internal fun List<SocialPostResponse>.afterRemoval(change: PostChange.Removal): List<SocialPostResponse> =
-    mapNotNull { post -> if (change.matches(post)) change.remaining(post) else post }
-
-internal fun ApiResult.Error.feedMessage(): UiText = catalogueText() ?: when (code) {
-    null -> withoutStatusText(UiText.Resource(R.string.error_network_unreachable_message))
-    HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE -> UiText.Resource(R.string.feed_post_unavailable_message)
-    else -> UiText.Resource(R.string.error_request_failed_message)
-}
+/**
+ * A post the member just published shows on top; the list goes up to it, unless it was shared from the page of a
+ * novel, where the member still is.
+ */
+private fun FeedUiState.withSent(post: SocialPostResponse): FeedUiState =
+    if (post.id in removed) this else copy(posts = (listOf(post) + posts).distinctBy { it.id },
+        sentId = post.id.takeUnless { post.kind == SocialPostKind.REVIEW } ?: sentId)
 
 internal fun SocialPostResponse.isLaterThan(other: SocialPostResponse): Boolean {
     val order = java.time.Instant.parse(publishedAt).compareTo(java.time.Instant.parse(other.publishedAt))
@@ -207,15 +225,23 @@ internal fun FeedUiState.refreshed(rows: List<SocialPostResponse>, next: String?
 
     val pendingRows = arrivals.filterNot { it.id in removed || it.author.id in silenced }
 
-    return copy(posts = visible + older, pending = pendingRows, cursor = if (older.isEmpty()) next else cursor)
+    return copy(posts = (visible + older).keeping(posts.filter { it.id in removed }), pending = pendingRows,
+        cursor = if (older.isEmpty()) next else cursor)
 }
+
+/** The server leaves out the posts [hidden]: each stays in its place, for « Annuler » to show it again at once. */
+private fun List<SocialPostResponse>.keeping(hidden: List<SocialPostResponse>): List<SocialPostResponse> =
+    hidden.filterNot { post -> any { it.id == post.id } }.fold(this) { rows, post ->
+        val place = rows.indexOfFirst(post::isLaterThan).takeIf { it >= 0 } ?: rows.size
+
+        rows.take(place) + post + rows.drop(place)
+    }
 
 sealed interface FeedAction {
     data object Refresh : FeedAction
     data object Poll : FeedAction
     data object More : FeedAction
     data object ShowArrivals : FeedAction
-    data object Retry : FeedAction
     data class Replace(val post: SocialPostResponse) : FeedAction
     data class Expand(val posts: List<Long>) : FeedAction
     data class Delete(val post: SocialPostResponse) : FeedAction

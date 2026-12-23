@@ -8,12 +8,24 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
+import com.novelrealm.mobile.core.data.paging.ListSlice
+import com.novelrealm.mobile.core.data.paging.READ_AGAIN_ROWS
+import com.novelrealm.mobile.core.data.paging.readAgain
 import com.novelrealm.mobile.core.data.publication.FeedTabStore
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.publication.after
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.network.map
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.noticequeue.ImmediateGesture
+import com.novelrealm.mobile.core.ui.noticequeue.ImmediateGestures
 import com.novelrealm.mobile.di.appContainer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,21 +48,23 @@ class FeedViewModel(
     private val state = MutableStateFlow(FeedUiState(remembered = tabs?.read()?.let(::scopeNamed)))
     val uiState: StateFlow<FeedUiState> = state.asStateFlow()
     private val moderation = FeedModeration(viewModelScope, services, state) { change -> state.update(change) }
-    private val hearts = mutableSetOf<Long>()
-    private val removalsDuringPage = mutableListOf<PostChange.Removal>()
-    private val hiddenDuringPage = mutableSetOf<Long>()
+    private val hearts = ImmediateGestures<Long>(viewModelScope)
+    private var since = PageChanges()
+    private var olderPage: Job? = null
 
     init {
         viewModelScope.launch { services.outbox.posts.collect { posts -> state.update { it.copy(outbox = posts) } } }
-        viewModelScope.launch { services.outbox.sent.collect { post -> state.update { it.withSent(post) } } }
-        viewModelScope.launch { services.relationships.blockedMembers.collect(::forgetAuthor) }
         viewModelScope.launch {
-            services.relationships.muteChanges.collect { change ->
-                if (change.muted) forgetAuthor(change.memberId)
-                state.update { current ->
-                    val authors = current.silenced
-                    current.copy(silenced = if (change.muted) authors + change.memberId else authors - change.memberId)
-                }
+            services.outbox.sentUnread.collect { _ ->
+                state.update { it.copy(awaitsSent = true) }
+                onAction(FeedAction.Refresh)
+            }
+        }
+
+        viewModelScope.launch {
+            services.relationships.restrictionChanges.collect { change ->
+                if (change.active) forgetAuthor(change.memberId)
+                state.update { it.afterRestriction(change) }
             }
         }
 
@@ -59,16 +73,10 @@ class FeedViewModel(
         }
     }
 
-    private data class Request(val cursor: String?, val older: Boolean, val boundary: SocialPostResponse?,
-        val rows: List<SocialPostResponse> = emptyList())
-
-    private var failed: Request? = null
-
     /** A mute or block can come from any screen. Discard older copies even during a refresh. */
     private fun forgetAuthor(id: Long) {
-        if (state.value.busy) hiddenDuringPage += id
+        if (state.value.busy) since.restricted += id
 
-        failed = failed?.let { it.copy(rows = it.rows.filterNot { post -> post.author.id == id }) }
         state.update { current ->
             current.copy(posts = current.posts.filterNot { it.author.id == id },
                 pending = current.pending.filterNot { it.author.id == id },
@@ -76,24 +84,20 @@ class FeedViewModel(
         }
     }
 
-    /** A refresh can have rows in a pending response, or saved for a retry, outside the visible tab. */
+    /** The page on its way may have left the server before [change]. */
     private fun applyChange(change: PostChange) {
-        if (change is PostChange.Removal) {
-            if (state.value.busy) removalsDuringPage += change
-            else failed = failed?.let { it.copy(rows = it.rows.afterRemoval(change)) }
-        }
+        if (state.value.busy) since.changes += change
 
         state.update { it.applied(change) }
     }
 
     fun onAction(action: FeedAction) {
         when (action) {
-            FeedAction.Refresh -> start(false, state.value.posts.lastOrNull())
-            FeedAction.Poll -> start(false, state.value.posts.firstOrNull())
-            FeedAction.More -> start(true, null)
+            FeedAction.Refresh -> refresh()
+            FeedAction.Poll -> readHead(state.value.posts.firstOrNull())
+            FeedAction.More -> readOlder()
             FeedAction.ShowArrivals -> state.update { it.withArrivals() }
             FeedAction.Pull -> pull()
-            FeedAction.Retry -> failed?.let(::load)
             is FeedAction.Replace -> state.update { it.withPost(action.post) }
             is FeedAction.Expand -> state.update { it.copy(opened = it.opened + action.posts) }
             else -> act(action)
@@ -107,35 +111,29 @@ class FeedViewModel(
             is FeedAction.Shown -> tabs?.write(action.scope.name)
             is FeedAction.Say -> moderation.say(action.message)
             is FeedAction.RetryOutbox -> services.outbox.retry(action.key)
-            is FeedAction.AbandonOutbox -> services.outbox.abandon(action.key)
             else -> moderation.onAction(action)
         }
     }
 
     /**
      * The heart changes on the tap; the server's answer then sets the count, or the heart goes back with a notice. A
-     * second tap while the first is on its way waits for it.
+     * quick tap can carry the post as it was drawn before the last answer: the tab says what it is now.
      */
-    private fun react(post: SocialPostResponse) {
-        if (post.deleted || !hearts.add(post.id)) return
+    private fun react(drawn: SocialPostResponse) {
+        val post = state.value.posts.firstOrNull { it.id == drawn.id } ?: drawn
+
+        if (post.deleted) return
 
         val reveal = post.id in state.value.revealed
 
-        state.update { it.toggledHeart(post.id) }
-        viewModelScope.launch {
-            when (val result = services.publications.postReaction(post.id, post.reacted, reveal)) {
-                is ApiResult.Success -> state.update {
-                    it.hearted(post.id, result.data.reacted, result.data.reactionCount)
-                }
-                is ApiResult.Error -> {
-                    state.update { it.hearted(post.id, post.reacted, post.reactionCount) }
-                    moderation.say(com.novelrealm.mobile.core.designsystem.text.UiText.Resource(
-                        com.novelrealm.mobile.R.string.feed_like_failed_message))
-                }
-            }
-
-            hearts.remove(post.id)
-        }
+        hearts.run(post.id, ImmediateGesture(
+            show = { state.update { it.toggledHeart(post.id) } },
+            undo = { _ ->
+                state.update { it.hearted(post.id, post.reacted, post.reactionCount) }
+                moderation.say(UiText.Resource(R.string.feed_like_failed_message))
+            },
+            send = { services.publications.postReaction(post.id, post.reacted, reveal) },
+        )) { answer -> state.update { it.hearted(post.id, answer.reacted, answer.reactionCount) } }
     }
 
     private fun reveal(post: SocialPostResponse) {
@@ -150,7 +148,7 @@ class FeedViewModel(
                 is ApiResult.Success -> result.data.takeUnless { it.spoilerHidden }?.let { open ->
                     state.update { it.revealing(post, open) }
                 }
-                is ApiResult.Error -> moderation.say(result.feedMessage())
+                is ApiResult.Error -> moderation.say(result.toUiText())
             }
         }
     }
@@ -158,80 +156,75 @@ class FeedViewModel(
     private fun pull() {
         state.update { it.withArrivals() }
         state.update { it.copy(pulling = true) }
-        start(false, state.value.posts.lastOrNull())
+        refresh()
 
         if (!state.value.busy) state.update { it.copy(pulling = false) }
     }
 
-    /** A refresh or a poll first tries again what failed, so that the Fil recovers on its own once back online. */
-    private fun start(older: Boolean, boundary: SocialPostResponse?) {
-        val retry = failed.takeUnless { older }
-
-        if (retry != null) return load(retry)
-
-        val cursor = state.value.cursor.takeIf { older }
-
-        val lastPending = state.value.pending.lastOrNull().takeUnless { older }
-
-        if (failed == null && (!older || cursor != null)) load(Request(cursor, older, boundary ?: lastPending))
-    }
-
-    private fun load(request: Request) {
-        if (state.value.busy) return
-        state.update { current ->
-            current.copy(busy = true, error = current.error.takeIf { current.loaded },
-                older = if (request.older) OlderPage.Loading else current.older)
+    /** The newest posts do not wait for an older page still on its way: the end of the list asks for it again. */
+    private fun refresh() {
+        if (state.value.older == OlderPage.Loading) {
+            olderPage?.cancel()
+            state.update { it.copy(busy = false, older = OlderPage.Idle) }
         }
 
-        viewModelScope.launch {
-            var next: Request? = request
-
-            while (next != null) next = readPage(next)
-        }
+        readHead(state.value.lastReadAgain)
     }
 
     /**
-     * A refresh that fails with posts shown says so once, in a notice, until one succeeds again; the page after says so
-     * at the end of the list.
+     * Reads the Fil again from its first post down to [boundary]. Whatever failed before, the older page included, the
+     * newest posts come first: a refresh that fails with posts shown says so once, in a notice, until one succeeds. One
+     * cut before it met the posts shown fails too, as posts would be missing between the two.
      */
-    private suspend fun readPage(request: Request): Request? {
-        when (val result = feed.page(request.cursor)) {
-            is ApiResult.Error -> {
-                val first = state.value.error == null && state.value.loaded && !request.older
+    private fun readHead(boundary: SocialPostResponse?) {
+        if (state.value.busy) return
 
-                failed = request.copy(rows = reconcile(request.rows))
-                state.update {
-                    it.copy(busy = false, pulling = false, error = result.feedMessage(),
-                        older = if (request.older) OlderPage.Failed else it.older)
-                }
+        val last = boundary ?: state.value.pending.lastOrNull()
+        val first = state.value.posts.firstOrNull()
 
-                if (first) moderation.offerRetry { onAction(FeedAction.Retry) }
+        since = PageChanges()
+        state.update { it.copy(busy = true, error = it.error.takeIf { _ -> it.loaded }) }
+        viewModelScope.launch {
+            val read = readAgain(SocialPostResponse::id, ::slice, joins = { rows -> rows.reaches(first) }) { rows ->
+                rows.reaches(last)
             }
-            is ApiResult.Success -> {
-                val page = result.data
-                val rows = reconcile(request.rows + page.items)
-                val boundary = request.boundary
 
-                if (page.nextCursor != null && boundary != null && rows.lastOrNull()?.isLaterThan(boundary) != false) {
-                    return request.copy(cursor = page.nextCursor, rows = rows)
+            val rows = since.newest(read.dataOrNull()?.items.orEmpty())
+
+            when (read) {
+                is ApiResult.Error -> {
+                    val unsaid = state.value.error == null && state.value.loaded
+
+                    state.update { it.copy(busy = false, pulling = false, error = read.toUiText()) }
+
+                    if (unsaid) moderation.offerRetry { onAction(FeedAction.Refresh) }
                 }
-
-                failed = null
-                state.update { it.withPage(request.older, rows, page.nextCursor) }
+                is ApiResult.Success -> state.update { it.withHead(rows, read.data.cursor) }
             }
         }
-
-        return null
     }
 
-    private fun reconcile(rows: List<SocialPostResponse>): List<SocialPostResponse> {
-        val visible = if (hiddenDuringPage.isEmpty()) rows else rows.filterNot { it.author.id in hiddenDuringPage }
-        val updated = removalsDuringPage.fold(visible) { posts, change -> posts.afterRemoval(change) }
-        hiddenDuringPage.clear()
-        removalsDuringPage.clear()
+    /** The page after the posts shown, which the end of the list asks for and, once it failed, offers to read again. */
+    private fun readOlder() {
+        val cursor = state.value.cursor
 
-        return updated
+        if (state.value.busy || cursor == null) return
+
+        since = PageChanges()
+        state.update { it.copy(busy = true, older = OlderPage.Loading) }
+        olderPage = viewModelScope.launch {
+            val read = slice(cursor)
+            val rows = since.applied(read.dataOrNull()?.items.orEmpty())
+
+            when (read) {
+                is ApiResult.Error -> state.update { it.copy(busy = false, older = OlderPage.Failed(read.toUiText())) }
+                is ApiResult.Success -> state.update { it.withOlder(rows, read.data.cursor) }
+            }
+        }
     }
+
+    private suspend fun slice(cursor: String?): ApiResult<ListSlice<SocialPostResponse, String>> =
+        feed.page(cursor).map { ListSlice(it.items, it.nextCursor) }
 
     companion object {
         fun factory(scope: FeedScope) = viewModelFactory {
@@ -247,18 +240,47 @@ class FeedViewModel(
     }
 }
 
-private fun scopeNamed(name: String): FeedScope? = FeedScope.entries.firstOrNull { it.name == name }
+/**
+ * What happened since a page was asked for, which its answer may not know: it would bring back a post deleted
+ * meanwhile, or the posts of a member just muted, and leave out the one just published.
+ */
+private class PageChanges {
+    val changes = mutableListOf<PostChange>()
+    val restricted = mutableSetOf<Long>()
 
-private fun FeedUiState.withPage(older: Boolean, rows: List<SocialPostResponse>, cursor: String?): FeedUiState {
-    val page = if (older) copy(posts = (posts + rows).distinctBy { it.id }, cursor = cursor)
-        else refreshed(rows, cursor)
+    fun applied(rows: List<SocialPostResponse>): List<SocialPostResponse> =
+        changes.fold(rows.filterNot { it.author.id in restricted }) { posts, change -> posts.after(change) }
 
-    return page.copy(loaded = true, busy = false, pulling = false, error = null, older = OlderPage.Idle)
+    /** The newest posts, under those the member published since. */
+    fun newest(rows: List<SocialPostResponse>): List<SocialPostResponse> {
+        val read = rows.mapTo(mutableSetOf()) { it.id }
+        val published = changes.filterIsInstance<PostChange.Published>().map { it.post }.filterNot { it.id in read }
+
+        return applied(published.asReversed() + rows)
+    }
 }
 
-/** A post the member sent shows on top, where it was waiting, once the server has it. */
-private fun FeedUiState.withSent(post: SocialPostResponse): FeedUiState =
-    if (post.id in removed) this else copy(posts = (listOf(post) + posts).distinctBy { it.id }, sentId = post.id)
+private fun scopeNamed(name: String): FeedScope? = FeedScope.entries.firstOrNull { it.name == name }
+
+/** Whether these posts, newest first, go down to [post]: always when there is none to meet. */
+private fun List<SocialPostResponse>.reaches(post: SocialPostResponse?): Boolean =
+    post == null || lastOrNull()?.isLaterThan(post) == false
+
+/** The last post a refresh reads again, however far down the member went. */
+private val FeedUiState.lastReadAgain: SocialPostResponse?
+    get() = posts.getOrNull(READ_AGAIN_ROWS - 1) ?: posts.lastOrNull()
+
+/** The arrivals of a poll wait above the posts; those of a pull show at once, as the member asked for them. */
+private fun FeedUiState.withHead(rows: List<SocialPostResponse>, cursor: String?): FeedUiState {
+    val sent = rows.firstOrNull { it.mine }?.id?.takeIf { awaitsSent }
+    val page = refreshed(rows, cursor).let { if (pulling) it.withArrivals() else it }
+
+    return page.copy(loaded = true, busy = false, pulling = false, error = null,
+        older = OlderPage.Idle, sentId = sent ?: sentId, awaitsSent = false)
+}
+
+private fun FeedUiState.withOlder(rows: List<SocialPostResponse>, cursor: String?): FeedUiState =
+    copy(posts = (posts + rows).distinctBy { it.id }, cursor = cursor, busy = false, older = OlderPage.Idle)
 
 private fun FeedUiState.withArrivals(): FeedUiState =
     copy(posts = (pending + posts).distinctBy { row -> row.id }, pending = emptyList())

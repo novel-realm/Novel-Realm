@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.novelrealm.client.api.SocialFeedApi
+import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
 import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.PostContentResponse
@@ -180,6 +181,31 @@ class FeedScreenScreenshotTest {
     }
 
     @Test
+    fun turningThePageSendsTheRemovalAnnouncedOnTheTabLeft() {
+        val withdrawn = mutableListOf<Long>()
+        val publications = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
+            override suspend fun withdraw(id: Long) { withdrawn += id }
+        }
+
+        val navigation = FeedNavigation({}, {}, {}, {}, {}, { _, _ -> })
+        val following = model(community = false, publications = publications)
+        val post = posts.first { it.replyCount == 0L }
+        val compose = screenshots.compose
+        val removed = compose.activity.getString(R.string.feed_post_deleted_message)
+        screenshots.show { FeedScreen(navigation, following = following, community = model(community = true)) }
+
+        compose.runOnIdle { following.onAction(FeedAction.Delete(post)) }
+        compose.onNodeWithText(removed).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList<Long>(), withdrawn) }
+
+        compose.onNodeWithText(compose.activity.getString(FeedScope.Community.label), useUnmergedTree = true)
+            .performClick()
+
+        compose.onNodeWithText(removed).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf(post.id), withdrawn) }
+    }
+
+    @Test
     fun scrollingTheFeedDownHidesTheBottomBarAndScrollingUpBringsItBack() {
         val bar = NrHidingBarState()
         val navigation = FeedNavigation({}, {}, {}, {}, {}, { _, _ -> }, bottomBar = bar)
@@ -214,19 +240,22 @@ class FeedScreenScreenshotTest {
         NavigationBar(NavigationItems(tabs, 1) {})
     }
 
-    private fun model(community: Boolean, shown: List<SocialPostResponse> = posts): FeedViewModel {
+    private fun model(community: Boolean, shown: List<SocialPostResponse> = posts,
+        publications: SocialPublicationApi = unusedApi()): FeedViewModel {
         val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
             override suspend fun feed(scope: SocialFeedApi.ScopeFeed?, cursor: String?, limit: Int?) =
                 CursorPageResponseSocialPostResponse(if (community) emptyList() else shown, null)
+
+            override suspend fun post(id: Long, preview: Boolean?) = shown.first { it.id == id }.copy(deleted = true)
         }
 
         val scope = CoroutineScope(Dispatchers.Main)
-        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
+        val changes = SocialPublicationRepository(feed, unusedApi(), publications, unusedApi(), unusedApi())
         val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root.resolve(community.toString()), { null },
-            "outbox"), OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
+            "outbox"), OutboxServers(ComposerRepository(unusedApi(), unusedApi()), changes))
         val members = MemberApiFixture()
 
-        return FeedViewModel(SocialFeedRepository(feed, community), publications, members.relationships,
+        return FeedViewModel(SocialFeedRepository(feed, community), changes, members.relationships,
             members.members, outbox)
     }
 

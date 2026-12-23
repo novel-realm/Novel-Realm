@@ -108,6 +108,17 @@ class FeedUiStateTest {
     }
 
     @Test
+    fun aPostHiddenFromItsPageComesBackInItsPlaceWhenTheUndoFollowsAReadingWithoutIt() {
+        val posts = listOf(post(3, 3), post(2, 2), post(1, 1))
+        val hidden = FeedUiState(posts = posts, loaded = true).applied(PostChange.Visibility(posts[1], hidden = true))
+
+        val readAgain = hidden.refreshed(listOf(posts[0], posts[2]), null)
+
+        assertEquals(listOf(posts[0], posts[2]), readAgain.visible)
+        assertEquals(posts, readAgain.applied(PostChange.Visibility(posts[1], hidden = false)).visible)
+    }
+
+    @Test
     fun aPollAtTheSameTimestampKeepsTheOlderPageAndItsCursor() {
         val first = post(8, 3)
         val older = post(2, 1)
