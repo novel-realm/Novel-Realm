@@ -21,8 +21,9 @@ import com.novelrealm.platform.web.CursorPageResponse;
 
 /**
  * The comments of a member under chapters and on passages, merged by date in one query. A visitor is not shown a reply
- * in a thread closed to them by a block with its opener; the member keeps all of theirs, which they may delete. A
- * comment passes the spoiler gate of the database, {@code spoiler_open}, or a reveal opens it on demand.
+ * in a thread closed to them by a block with its opener, nor what they reported, a thread with its first comment; the
+ * member keeps all of theirs, which they may delete. A comment passes the spoiler gate of the database,
+ * {@code spoiler_open}, or a reveal opens it on demand.
  */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -38,9 +39,11 @@ class MemberCommentsService {
                     AND v.value = 1 AND NOT social_hidden(:viewer, v.user_id)) AS likes,
                 CASE m.kind
                     WHEN 'CHAPTER' THEN (SELECT count(*) FROM chapter_comment r WHERE r.parent_id = m.id
-                        AND r.deleted_at IS NULL AND NOT social_hidden(:viewer, r.user_id))
+                        AND r.deleted_at IS NULL AND NOT social_hidden(:viewer, r.user_id)
+                        AND NOT comment_reported(:viewer, m.source_kind, r.id))
                     ELSE (SELECT count(*) FROM passage_annotation r WHERE r.parent_id = m.id AND r.kind = 'COMMENT'
-                        AND r.deleted_at IS NULL AND NOT social_hidden(:viewer, r.user_id)) END AS reply_count
+                        AND r.deleted_at IS NULL AND NOT social_hidden(:viewer, r.user_id)
+                        AND NOT comment_reported(:viewer, m.source_kind, r.id)) END AS reply_count
             FROM (
                 SELECT 'CHAPTER' AS kind, 'CHAPTER_COMMENT' AS source_kind, c.id, c.chapter_id, NULL::int AS block_index,
                     NULL::varchar AS text_hash, NULL::varchar AS prev_hash, NULL::varchar AS next_hash,
@@ -57,7 +60,8 @@ class MemberCommentsService {
             JOIN chapters ch ON ch.id = m.chapter_id JOIN novels n ON n.id = ch.novel_id
             CROSS JOIN LATERAL (SELECT comment_marked(m.source_kind, m.id) AS marked) mark
             CROSS JOIN LATERAL (SELECT (:reveal OR spoiler_open(:viewer, :member, m.chapter_id, mark.marked)) AS open) gate
-            WHERE (NOT m.reply OR :viewer = :member OR comment_can_visit(:viewer, m.source_kind, m.id))
+            WHERE (:viewer = :member OR (NOT comment_reported(:viewer, m.source_kind, m.id)
+                AND (NOT m.reply OR comment_can_visit(:viewer, m.source_kind, m.id))))
             """;
 
     private final JdbcClient jdbc;

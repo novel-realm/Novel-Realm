@@ -17,6 +17,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.ArgumentCaptor;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
@@ -51,7 +52,7 @@ class PassageActivityServiceSiteTextTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final PassageActivityService service = new PassageActivityService(mock(CommunityPolicyService.class),
             annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory,
-            mock(ApplicationEventPublisher.class));
+            mock(CommunityReportService.class), mock(ApplicationEventPublisher.class));
 
     @BeforeEach
     void signIn() {

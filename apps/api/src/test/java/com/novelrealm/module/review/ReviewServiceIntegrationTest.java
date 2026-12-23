@@ -24,11 +24,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
@@ -52,6 +54,9 @@ class ReviewServiceIntegrationTest {
 
     @Autowired
     private ReviewService reviews;
+
+    @MockitoBean
+    private CommunityReportService reports;
 
     @Autowired
     private DataSource dataSource;

@@ -1,5 +1,7 @@
 package com.novelrealm.module.account.directory;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -9,24 +11,30 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.failure.AccountErrorKind;
+import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind.Platform;
 
-/** The target id survives withdrawal. Only the two live references drive personal feed visibility. */
+/** The target id survives withdrawal. The two live references drive the visibility of the feed, the id that of the rest. */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 public class CommunityReportService {
 
     public enum Target { MEMBER, POST, REPLY, CHAPTER_COMMENT, PASSAGE_COMMENT, REVIEW, MESSAGE, CONVERSATION }
 
+    /** Nothing has this id: it stands in an empty list, which a {@code not in} of JPQL cannot take. */
+    private static final long NOTHING = 0L;
+
     private final JdbcClient jdbc;
     private final CommunityPolicyService policy;
     private final ReportMediaService media;
+    private final UserRepository users;
 
-    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media) {
+    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media, UserRepository users) {
         this.jdbc = jdbc;
         this.policy = policy;
         this.media = media;
+        this.users = users;
     }
 
     /**
@@ -81,6 +89,16 @@ public class CommunityReportService {
     public void settle(Target kind, long target) {
         jdbc.sql("UPDATE social_report SET reviewed_at = now() WHERE kind = ? AND target_id = ? AND reviewed_at IS NULL")
                 .params(kind.name(), target).update();
+    }
+
+    /**
+     * What {@code reader} reported of a kind: it leaves everything they read, reviewed or not, as a reported post does.
+     * Never empty, to bind to a {@code not in}; an anonymous reader reported nothing.
+     */
+    public Collection<Long> reportedBy(@Nullable Long reader, Target kind) {
+        List<Long> reported = reader == null ? List.of() : users.reportedBy(reader, kind.name());
+
+        return reported.isEmpty() ? List.of(NOTHING) : reported;
     }
 
     /** Project only reportable fields. A conversation report has no access to the transcript. */

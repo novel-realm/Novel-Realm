@@ -1,11 +1,7 @@
 package com.novelrealm.module.social.moderation;
 
-import java.util.function.Function;
-
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +12,7 @@ import com.novelrealm.module.account.directory.SocialReportRequest;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.PostActivityEvent;
+import com.novelrealm.module.social.follow.ContributionReportedEvent;
 import com.novelrealm.module.social.follow.MemberRestrictionEvent;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
@@ -25,10 +22,6 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class MemberSafetyService {
 
     enum RestrictionKind { BLOCK, MUTE }
-
-    // The mapper query(SocialReportResponse.class) uses, typed without the null of a single column.
-    private static final RowMapper<SocialReportResponse> REPORTS =
-            new SimplePropertyRowMapper<>(SocialReportResponse.class);
 
     // The row is locked before its deletion is read: the function alone would judge it as it was before the wait.
     private static final String REPORTED_COMMENT =
@@ -138,6 +131,7 @@ class MemberSafetyService {
         if (viewer == author) throw SocialAccessService.invalid(SocialErrorKind.SELF_TARGET);
 
         reports.submit(viewer, author, kind, target, null, request.code(), describe(request));
+        events.publishEvent(new ContributionReportedEvent(viewer));
     }
 
     private void lockReportedAuthor(long viewer, long author) {
@@ -171,18 +165,6 @@ class MemberSafetyService {
         return CursorPageResponse.fromOffset(rows, limit, offset);
     }
 
-    @Transactional(readOnly = true)
-    CursorPageResponse<SocialReportResponse> unresolved(@Nullable String cursor, int limit) {
-        var rows = jdbc.sql("""
-                SELECT id, reporter_id, member_id, kind, post_id, reply_id,
-                    CASE WHEN reason_code = 'IMPERSONATION' THEN 'OTHER' ELSE reason_code END AS reason_code,
-                    reason, created_at FROM social_report
-                WHERE kind IN ('MEMBER','POST','REPLY') AND reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
-                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
-
-        return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
-    }
-
     /** A report without a reason must say what is wrong in words. */
     private static @Nullable String describe(SocialReportRequest request) {
         if (request.reasonCode() == null && request.words() == null) {
@@ -190,14 +172,6 @@ class MemberSafetyService {
         }
 
         return request.words();
-    }
-
-    void review(long report) {
-        int changed = jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE kind IN ('MEMBER','POST','REPLY') AND id = ?").param(report).update();
-
-        if (changed == 0) {
-            throw SocialAccessService.unavailable();
-        }
     }
 
     private record ReplyAuthors(long replyAuthor, long postAuthor) {}

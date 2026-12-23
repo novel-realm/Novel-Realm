@@ -15,6 +15,7 @@ import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.social.feed.PostActivityEvent;
+import com.novelrealm.module.social.follow.ContributionReportedEvent;
 import com.novelrealm.module.social.follow.MemberFollowEvent;
 import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
 import com.novelrealm.module.social.follow.MemberRestrictionEvent;
@@ -122,6 +123,12 @@ class SocialNoticeListener {
     @EventListener
     void restrictionChanged(MemberRestrictionEvent event) {
         signal(event.block() ? List.of(event.viewer(), event.member()) : List.of(event.viewer()));
+    }
+
+    /** The lines about the comment reported, or its thread, leave the bell of the member who reported it. */
+    @EventListener
+    void contributionReported(ContributionReportedEvent event) {
+        signal(List.of(event.viewer()));
     }
 
     /** First: the follows this account leaves take their lines along, and nothing would tell whose bell held them. */

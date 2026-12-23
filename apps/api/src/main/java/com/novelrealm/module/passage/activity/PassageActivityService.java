@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -32,7 +34,8 @@ import com.novelrealm.platform.web.ApiException;
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
  * when the chapter opens, and the reactions a reader toggles on a block. The server holds no text of the chapter, so
  * an anchor counts at the index it was written at; the same counts also go out one per anchor, for the app to place
- * on its own blocks. The comments and reactions of the members hidden from the reader are not counted.
+ * on its own blocks. The comments and reactions of the members hidden from the reader are not counted,
+ * nor are the comments the reader reported.
  */
 @Service
 class PassageActivityService {
@@ -43,6 +46,7 @@ class PassageActivityService {
     private final PassageAnnotationRepository annotationRepository;
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
+    private final CommunityReportService reports;
 
     private final CommunityPolicyService policy;
     private final ApplicationEventPublisher events;
@@ -51,11 +55,13 @@ class PassageActivityService {
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
+            CommunityReportService reports,
             ApplicationEventPublisher events) {
         this.policy = policy;
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
+        this.reports = reports;
         this.events = events;
     }
 
@@ -65,7 +71,8 @@ class PassageActivityService {
         anchorService.requireChapter(chapterId);
         Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
-        List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden);
+        List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden,
+                reports.reportedBy(userId, Target.PASSAGE_COMMENT));
         List<ReactionTallyProjection> reactions = annotationRepository.tallyReactions(chapterId, userId, hidden);
 
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();

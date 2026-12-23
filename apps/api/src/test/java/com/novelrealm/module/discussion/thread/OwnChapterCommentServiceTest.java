@@ -20,6 +20,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -52,6 +53,7 @@ class OwnChapterCommentServiceTest {
     private final OwnChapterCommentService service = new OwnChapterCommentService(mock(CommunityPolicyService.class),
             commentRepository,
             userDirectory,
+            mock(CommunityReportService.class),
             new ChapterCommentResponseService(new CommentSummaryService(userDirectory, mentions, reactions, votes)),
             new CommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)),
             events);
@@ -67,7 +69,7 @@ class OwnChapterCommentServiceTest {
         ChapterCommentEntity root = comment(10L, AUTHOR_ID, null);
         ChapterCommentEntity reply = comment(11L, 8L, root);
         when(commentRepository.findById(10L)).thenReturn(Optional.of(root));
-        when(commentRepository.findVisibleRepliesOf(List.of(10L), HiddenMembersProjection.none().asParameter()))
+        when(commentRepository.findVisibleRepliesOf(List.of(10L), HiddenMembersProjection.none().asParameter(), List.of()))
                 .thenReturn(List.of(reply));
 
         ChapterCommentResponse response = service.update(EMAIL, 10L, new UpdateChapterCommentRequest("  New text  ", null));
@@ -125,7 +127,7 @@ class OwnChapterCommentServiceTest {
         verify(reactions).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(votes).deleteFor(SourceKind.CHAPTER_COMMENT, deletedIds);
         verify(commentRepository, never()).delete(root);
-        verify(commentRepository, never()).findVisibleRepliesOf(any(), any());
+        verify(commentRepository, never()).findVisibleRepliesOf(any(), any(), any());
         verify(events).publishEvent(new MessageDeletedEvent(SourceKind.CHAPTER_COMMENT, 10L));
         verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT));
     }

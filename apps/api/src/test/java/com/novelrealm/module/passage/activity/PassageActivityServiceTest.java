@@ -22,6 +22,7 @@ import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
@@ -61,7 +62,8 @@ class PassageActivityServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageActivityService service = new PassageActivityService(mock(CommunityPolicyService.class),
-            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory, events);
+            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory,
+            mock(CommunityReportService.class), events);
 
     @BeforeEach
     void signIn() {
@@ -73,7 +75,7 @@ class PassageActivityServiceTest {
 
     @Test
     void placesTheActivityAtTheIndexEachAnchorWasWrittenAtAndOrphansNoComment() {
-        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY)).thenReturn(List.of(
+        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY, List.of())).thenReturn(List.of(
                 comments(0, MOVED_HASH, 2), comments(1, BlockHashes.of("Gone line"), 3)));
         when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID, NOBODY)).thenReturn(List.of(
                 reactionsOnTheMovedLine(FIRE, 1, false), reactionsOnTheMovedLine(HEART, 4, true)));
@@ -175,7 +177,7 @@ class PassageActivityServiceTest {
 
     @Test
     void listsAnEmojiOfTheReaderOnceWhenTwoOfItsAnchorsWereWrittenAtTheBlock() {
-        when(annotationRepository.tallyComments(TWIN_CHAPTER_ID, NOBODY)).thenReturn(List.of());
+        when(annotationRepository.tallyComments(TWIN_CHAPTER_ID, NOBODY, List.of())).thenReturn(List.of());
         when(annotationRepository.tallyReactions(TWIN_CHAPTER_ID, READER_ID, NOBODY)).thenReturn(List.of(
                 reactions(0, TWIN_HASH, FIRE, 1, true), reactions(0, OTHER_HASH, FIRE, 1, true)));
 
@@ -211,7 +213,7 @@ class PassageActivityServiceTest {
 
     @Test
     void countsTheBareAndTheQualifiedFormsOfAnEmojiAsOne() {
-        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY)).thenReturn(List.of());
+        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY, List.of())).thenReturn(List.of());
         when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID, NOBODY)).thenReturn(List.of(
                 reactionsOnTheMovedLine(BARE_HEART, 1, true), reactionsOnTheMovedLine(HEART, 2, false)));
 
@@ -226,7 +228,7 @@ class PassageActivityServiceTest {
         Passage withNeighbours = new Passage(1, MOVED_HASH, OPENING_HASH, null);
         Passage writtenBefore = new Passage(1, MOVED_HASH, null, null);
         Passage gone = new Passage(0, BlockHashes.of("Gone line"), null, OPENING_HASH);
-        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY)).thenReturn(List.of(
+        when(annotationRepository.tallyComments(CHAPTER_ID, NOBODY, List.of())).thenReturn(List.of(
                 comments(withNeighbours, 2), comments(gone, 3), comments(writtenBefore, 1)));
         when(annotationRepository.tallyReactions(CHAPTER_ID, READER_ID, NOBODY))
                 .thenReturn(List.of(reactions(withNeighbours, new Tally(HEART, 4, true))));

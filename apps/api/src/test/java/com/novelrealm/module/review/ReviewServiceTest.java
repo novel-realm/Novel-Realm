@@ -24,6 +24,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -44,8 +46,9 @@ class ReviewServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
     private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
-    private final ReviewService service = new ReviewService(policy, reviewRepository, userDirectory, novelCatalog, mergeLog,
-            mock(ApplicationEventPublisher.class));
+    private final CommunityReportService reports = mock(CommunityReportService.class);
+    private final ReviewService service = new ReviewService(policy, reviewRepository, userDirectory,
+            reports, novelCatalog, mergeLog, mock(ApplicationEventPublisher.class));
 
     @Test
     void createsAReviewWithABlankTextAsNoText() {
@@ -104,7 +107,8 @@ class ReviewServiceTest {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
         when(userDirectory.hiddenFrom(AUTHOR.id())).thenReturn(new HiddenMembersProjection(Set.of(9L)));
         ReviewEntity review = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null));
-        when(reviewRepository.findByNovelIdAndUserIdNotIn(NOVEL_ID, Set.of(9L), bounded))
+        when(reports.reportedBy(AUTHOR.id(), Target.REVIEW)).thenReturn(List.of(12L));
+        when(reviewRepository.findByNovelIdAndUserIdNotInAndIdNotIn(NOVEL_ID, Set.of(9L), List.of(12L), bounded))
                 .thenReturn(new PageImpl<>(List.of(review), bounded, 1));
         when(userDirectory.cardsByIds(Set.of(AUTHOR.id()))).thenReturn(Map.of(AUTHOR.id(), AUTHOR));
 

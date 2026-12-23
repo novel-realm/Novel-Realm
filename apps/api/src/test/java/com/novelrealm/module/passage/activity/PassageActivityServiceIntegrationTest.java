@@ -23,10 +23,12 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -54,6 +56,9 @@ class PassageActivityServiceIntegrationTest {
     private static final String OTHER = BlockHashes.of("Other line");
     /** Odd, so that toggles run one after the other leave the emoji on the block. */
     private static final int TOGGLES = 7;
+
+    @MockitoBean
+    private CommunityReportService reports;
 
     @Autowired
     private PassageActivityService service;

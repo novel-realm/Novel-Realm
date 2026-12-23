@@ -150,6 +150,59 @@ class DiscussionRestrictionGateTest {
     }
 
     @Test
+    void aReportedCommentLeavesItsReporterWithTheThreadItOpenedAndNobodyElse() throws Exception {
+        long note = call(alice, "GET", passage(), null, 200).at("/0/id").asLong();
+        long reply = threads(alice).at("/content/1/replies/0/id").asLong();
+        comment(alice, bobRoot);
+        assertThat(count(alice)).isEqualTo(5);
+        assertThat(bell(alice)).contains(reply);
+
+        report(alice, "CHAPTER_COMMENT", reply);
+        assertThat(threads(alice).at("/content/1/replies").size()).isZero();
+        assertThat(count(alice)).isEqualTo(4);
+        assertThat(bell(alice)).doesNotContain(reply);
+
+        report(alice, "CHAPTER_COMMENT", bobRoot);
+        report(alice, "PASSAGE_COMMENT", note);
+        report(alice, "PASSAGE_COMMENT", note);
+        jdbc.sql("UPDATE social_report SET reviewed_at = now() WHERE reporter_id = ? AND target_id = ?")
+                .params(alice.id(), bobRoot).update();
+        assertThat(rootIds(threads(alice))).containsExactly(aliceRoot);
+        assertThat(threads(alice).get("totalElements").asLong()).isEqualTo(1);
+        assertThat(count(alice)).isEqualTo(1);
+        assertThat(call(alice, "GET", "/api/novels/" + novel + "/comment-counts", null, 200).get(String.valueOf(chapter))
+                .asLong()).isEqualTo(1);
+        assertThat(call(alice, "GET", passage(), null, 200).size()).isZero();
+        assertThat(call(alice, "GET", "/api/chapters/" + chapter + "/activity", null, 200).at("/blocks/0/commentCount")
+                .asLong()).isZero();
+
+        assertThat(rootIds(threads(carol))).containsExactly(bobRoot, aliceRoot);
+        assertThat(count(bob)).isEqualTo(5);
+        assertThat(call(carol, "GET", passage(), null, 200).size()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT kind FROM social_report WHERE reporter_id = ? AND reviewed_at IS NULL ORDER BY kind")
+                .param(alice.id()).query(String.class).list()).containsExactly("CHAPTER_COMMENT", "PASSAGE_COMMENT");
+    }
+
+    @Test
+    void aReportedReviewLeavesItsReporterWithThePostThatSharesIt() throws Exception {
+        String reviews = "/api/novels/" + novel + "/reviews";
+        call(bob, "PUT", reviews, Map.of("body", "Worth reading", "rating", 5), 200);
+        long review = call(alice, "GET", reviews, null, 200).at("/content/0/id").asLong();
+        long post = jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, novel_id, review_id)
+                VALUES (?, 'REVIEW', ?, ?) RETURNING id
+                """).params(bob.id(), novel, review).query(Long.class).single();
+        call(alice, "GET", "/api/social/posts/" + post, null, 200);
+
+        report(alice, "REVIEW", review);
+
+        assertThat(call(alice, "GET", reviews, null, 200).get("totalElements").asLong()).isZero();
+        call(alice, "GET", "/api/social/posts/" + post, null, 404);
+        assertThat(call(carol, "GET", reviews, null, 200).get("totalElements").asLong()).isEqualTo(1);
+        call(carol, "GET", "/api/social/posts/" + post, null, 200);
+    }
+
+    @Test
     void aMuteHidesTheMutedMemberFromTheMuterOnlyAndRestrictsNothing() throws Exception {
         call(alice, "PUT", "/api/me/mutes/" + bob.id(), null, 204);
         outlastTheFloodLimit();
@@ -323,6 +376,18 @@ class DiscussionRestrictionGateTest {
         jdbc.sql("UPDATE chapter_comment SET created_at = created_at - interval '1 minute' WHERE id = ?").param(id).update();
 
         return id;
+    }
+
+    private void report(Member reader, String kind, long target) throws Exception {
+        call(reader, "POST", "/api/community/" + kind + "/" + target + "/reports", Map.of("reasonCode", "SPAM"), 204);
+    }
+
+    /** The comments the lines of the bell are about, as its unread count goes through the same rule. */
+    private List<Long> bell(Member reader) {
+        return jdbc.sql("""
+                SELECT comment_id FROM notification
+                WHERE user_id = ? AND notification_listed(id, user_id, actor_id, type, comment_kind, comment_id)
+                """).param(reader.id()).query((row, index) -> row.getLong("comment_id")).list();
     }
 
     private void outlastTheFloodLimit() {

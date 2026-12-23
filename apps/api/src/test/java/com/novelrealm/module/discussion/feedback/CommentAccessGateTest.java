@@ -89,11 +89,13 @@ class CommentAccessGateTest {
         impose(restriction);
 
         for (long message : new long[]{root, reply}) {
-            gestures("/api/comments/" + message, "CHAPTER_COMMENT", message, restriction);
+            gestures("/api/comments/" + message, restriction);
             call(reader, "POST", chapterComments(), Map.of("body", "Mine", "parentId", message),
                     allowed(restriction) ? 201 : 404);
             outlastTheFloodLimit();
         }
+
+        reportsCloseTheThread("CHAPTER_COMMENT", "/api/comments/", root, reply, restriction);
     }
 
     @ParameterizedTest
@@ -104,12 +106,16 @@ class CommentAccessGateTest {
         impose(restriction);
 
         for (long message : new long[]{root, reply}) {
-            gestures("/api/passages/comments/" + message, "PASSAGE_COMMENT", message, restriction);
+            gestures("/api/passages/comments/" + message, restriction);
             call(reader, "GET", "/api/passages/annotations/" + message + "/anchor", null,
                     restriction == Restriction.NONE ? 200 : 404);
             call(reader, "POST", passageComments(), passageBody(message), allowed(restriction) ? 201 : 404);
             outlastTheFloodLimit();
         }
+
+        reportsCloseTheThread("PASSAGE_COMMENT", "/api/passages/comments/", root, reply, restriction);
+        call(reader, "GET", "/api/passages/annotations/" + reply + "/anchor", null, 404);
+        call(reader, "POST", passageComments(), passageBody(root), 404);
     }
 
     @Test
@@ -122,7 +128,8 @@ class CommentAccessGateTest {
         call(reader, "PUT", "/api/passages/comments/" + root + "/vote", Map.of("value", 1), 404);
         call(reader, "POST", passageComments(), passageBody(root), 404);
         report("PASSAGE_COMMENT", root, 404);
-        gestures("/api/passages/comments/" + reply, "PASSAGE_COMMENT", reply, Restriction.NONE);
+        gestures("/api/passages/comments/" + reply, Restriction.NONE);
+        report("PASSAGE_COMMENT", reply, 204);
     }
 
     @Test
@@ -138,12 +145,23 @@ class CommentAccessGateTest {
                 .query(String.class).list()).containsExactly("Text", "Text");
     }
 
-    private void gestures(String path, String kind, long message, Restriction restriction) throws Exception {
+    /** A report may be sent again after a lost answer. Until then the thread takes gestures, and none afterwards. */
+    private void reportsCloseTheThread(String kind, String path, long root, long reply, Restriction restriction)
+            throws Exception {
+        int accepted = allowed(restriction) ? 204 : 404;
+
+        report(kind, root, accepted);
+        report(kind, root, accepted);
+        report(kind, reply, accepted);
+        call(reader, "PUT", path + reply + "/reactions", Map.of("emoji", "🔥"), 404);
+        call(reader, "PUT", path + root + "/vote", Map.of("value", 1), 404);
+    }
+
+    private void gestures(String path, Restriction restriction) throws Exception {
         int expected = allowed(restriction) ? 200 : 404;
         call(reader, "PUT", path + "/reactions", Map.of("emoji", "🔥"), expected);
         call(reader, "PUT", path + "/vote", Map.of("value", 1), expected);
         call(reader, "GET", path + "/reactions", null, expected);
-        report(kind, message, allowed(restriction) ? 204 : 404);
     }
 
     private void report(String kind, long message, int expected) throws Exception {

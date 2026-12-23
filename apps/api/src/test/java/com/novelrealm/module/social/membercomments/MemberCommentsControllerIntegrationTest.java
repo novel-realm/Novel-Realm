@@ -207,6 +207,28 @@ class MemberCommentsControllerIntegrationTest {
     }
 
     @Test
+    void whatAVisitorReportedLeavesTheProfileForThemAloneWithTheRepliesOfItsThread() throws Exception {
+        long root = comment("chapter_comment", opener, "Root", null);
+        comment("chapter_comment", author, "In the thread", root);
+        long passage = comment("passage_annotation", author, "On a passage", null);
+        long kept = chapterComment(first, "Answered", "2026-12-01 10:00:00");
+        long answer = comment("chapter_comment", opener, "Answer", kept);
+        showComments(true);
+        assertThat(call(viewer, author.comments(), 200).at("/items/2/replyCount").asLong()).isEqualTo(1);
+
+        reported("CHAPTER_COMMENT", root, opener);
+        reported("CHAPTER_COMMENT", answer, opener);
+        reported("PASSAGE_COMMENT", passage, author);
+
+        JsonNode page = call(viewer, author.comments(), 200);
+        assertThat(bodies(page)).containsExactly("Answered");
+        assertThat(page.at("/items/0/replyCount").asLong()).isZero();
+        call(viewer, "POST", author.comments() + "/PASSAGE/" + passage + "/reveal", 404);
+        assertThat(bodies(call(author, author.comments(), 200))).hasSize(3);
+        assertThat(bodies(call(opener, author.comments(), 200))).hasSize(3);
+    }
+
+    @Test
     void anUnmarkedReplyUnderAMarkedCommentIsGatedAsInItsThread() throws Exception {
         long root = comment("passage_annotation", opener, "The captain falls", null);
         comment("passage_annotation", author, "He dies there", root);
@@ -224,6 +246,8 @@ class MemberCommentsControllerIntegrationTest {
 
     @Test
     void theTitleOfAChapterWaitsBehindTheVeilWithTheComment() throws Exception {
+        jdbc.sql("UPDATE chapters SET address = '/interlude', source_number = NULL WHERE id = ?").param(second)
+                .update();
         long comment = chapterComment(second, "The twist", "2026-12-01 10:00:00");
         showComments(true);
         read(viewer, first);
@@ -234,6 +258,9 @@ class MemberCommentsControllerIntegrationTest {
         assertThat(gated.get("chapterTitle").asString()).isEmpty();
         assertThat(gated.get("chapterNumber").asInt()).isEqualTo(2);
         assertThat(gated.at("/chapterRef/chapterId").asLong()).isEqualTo(second);
+        assertThat(gated.at("/chapterRef/address").asString()).isEqualTo("/interlude");
+        assertThat(gated.at("/chapterRef/number").isNull()).isTrue();
+        assertThat(gated.at("/chapterRef/title").asString()).isEmpty();
         assertThat(call(viewer, "POST", author.comments() + "/CHAPTER/" + comment + "/reveal", 200).get("chapterTitle")
                 .asString()).isEqualTo("Title");
     }
@@ -313,6 +340,12 @@ class MemberCommentsControllerIntegrationTest {
                 .param(id).update();
 
         return id;
+    }
+
+    private void reported(String kind, long target, Member writer) {
+        jdbc.sql("""
+                INSERT INTO social_report(reporter_id, member_id, kind, target_id, reason_code) VALUES (?, ?, ?, ?, 'SPAM')
+                """).params(viewer.id(), writer.id(), kind, target).update();
     }
 
     private void restrict(Member owner, Member member, String kind) {

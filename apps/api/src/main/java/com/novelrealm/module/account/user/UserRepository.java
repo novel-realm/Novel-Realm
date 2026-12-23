@@ -84,6 +84,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query(value = "SELECT DISTINCT member_id FROM social_restrictions_for(:viewer)", nativeQuery = true)
     List<Long> hiddenFrom(@Param("viewer") Long viewer);
 
+    /** The targets of a kind {@code reader} reported, reviewed or not. */
+    @Query(value = "SELECT target_id FROM social_report WHERE reporter_id = :reader AND kind = :kind", nativeQuery = true)
+    List<Long> reportedBy(@Param("reader") Long reader, @Param("kind") String kind);
+
     default List<UserEntity> findMentionCandidates(String query, List<Long> closestFirst, Long excludedId, int limit) {
         return searchByPseudo(query.strip(), closestFirst.toArray(Long[]::new), excludedId, limit, true);
     }

@@ -20,6 +20,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -48,7 +49,7 @@ class ChapterThreadServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final ChapterThreadService service = new ChapterThreadService(
-            commentRepository, mock(ChapterLookupService.class), userDirectory,
+            commentRepository, mock(ChapterLookupService.class), userDirectory, mock(CommunityReportService.class),
             new ChapterCommentResponseService(new CommentSummaryService(
                     userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class))));
 
@@ -63,9 +64,9 @@ class ChapterThreadServiceTest {
         tombstone.softDelete();
         ChapterCommentEntity reply = comment(11L, READER_ID, tombstone);
         ReflectionTestUtils.setField(reply, "updatedAt", WRITTEN_AT.plusSeconds(60));
-        when(commentRepository.findRootsDiscussed(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 10)))
+        when(commentRepository.findRootsDiscussed(CHAPTER_ID, NOBODY.asParameter(), List.of(), PageRequest.of(0, 10)))
                 .thenReturn(page(tombstone));
-        when(commentRepository.findVisibleRepliesOf(List.of(10L), NOBODY.asParameter())).thenReturn(List.of(reply));
+        when(commentRepository.findVisibleRepliesOf(List.of(10L), NOBODY.asParameter(), List.of())).thenReturn(List.of(reply));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         when(userDirectory.cardsByIds(anyCollection()))
                 .thenReturn(Map.of(
@@ -90,7 +91,7 @@ class ChapterThreadServiceTest {
 
     @Test
     void marksNoMessageAsMineForAnAnonymousReader() {
-        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 50)))
+        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), List.of(), PageRequest.of(0, 50)))
                 .thenReturn(page(comment(10L, READER_ID, null)));
 
         ChapterCommentPageResponse threads =
@@ -107,11 +108,11 @@ class ChapterThreadServiceTest {
     @Test
     void theFirstPageCountsEveryMessageOfTheChapterAndTheNextOnesDoNot() {
         ChapterCommentEntity root = comment(10L, READER_ID, null);
-        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(0, 10)))
+        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), List.of(), PageRequest.of(0, 10)))
                 .thenReturn(page(root));
-        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), PageRequest.of(1, 10)))
+        when(commentRepository.findRootsRecent(CHAPTER_ID, NOBODY.asParameter(), List.of(), PageRequest.of(1, 10)))
                 .thenReturn(page(root));
-        when(commentRepository.countByChapters(List.of(CHAPTER_ID), NOBODY.asParameter()))
+        when(commentRepository.countByChapters(List.of(CHAPTER_ID), NOBODY.asParameter(), List.of()))
                 .thenReturn(List.of(count(7L)));
 
         ChapterCommentPageResponse first = service.listThreads(null, CHAPTER_ID, new ThreadPageRequest(null, 0, 10));
@@ -119,7 +120,7 @@ class ChapterThreadServiceTest {
 
         assertThat(first.total()).isEqualTo(7L);
         assertThat(next.total()).isNull();
-        verify(commentRepository).countByChapters(List.of(CHAPTER_ID), NOBODY.asParameter());
+        verify(commentRepository).countByChapters(List.of(CHAPTER_ID), NOBODY.asParameter(), List.of());
     }
 
     private static ChapterCommentCount count(long messages) {
