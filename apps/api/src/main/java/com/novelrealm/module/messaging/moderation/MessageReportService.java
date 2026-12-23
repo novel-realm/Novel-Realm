@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
+import com.novelrealm.module.account.directory.SocialReportRequest;
+import com.novelrealm.module.account.directory.SocialReportRequest.ReportReason;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
@@ -37,29 +39,41 @@ class MessageReportService {
     }
 
     @Transactional
-    void report(long viewer, long conversation, @Nullable Long message, String reason) {
+    void report(long viewer, long conversation, @Nullable Long message, SocialReportRequest request) {
         var context = access.lock(viewer, conversation);
 
         if (context.firstSender() == null || (message != null && messages.requireMessage(viewer, conversation, message).senderId() == viewer)) {
             throw MessagingAccessService.invalid(MessagingErrorKind.REPORT_TARGET_REQUIRED);
         }
 
-        String category = switch (reason.strip()) {
-            case "HARASSMENT", "INAPPROPRIATE", "SPAM", "OTHER" -> reason.strip();
-            default -> "OTHER";
-        };
+        SocialReportRequest report = typed(request);
 
         if (message == null) {
-            reports.submit(viewer, context.peer(), Target.CONVERSATION, conversation, null, category, reason.strip());
+            reports.submit(viewer, context.peer(), Target.CONVERSATION, conversation, null, report.code(), report.words());
         } else {
-            reports.submit(viewer, context.peer(), Target.MESSAGE, message, conversation, category, reason.strip());
+            reports.submit(viewer, context.peer(), Target.MESSAGE, message, conversation, report.code(), report.words());
         }
+    }
+
+    /** The app up to 1.11.0 sends the code of the reason it offers as the words of the report. */
+    private static SocialReportRequest typed(SocialReportRequest request) {
+        if (request.reasonCode() != null) {
+            return request;
+        }
+
+        String words = request.words();
+
+        return switch (words) {
+            case "HARASSMENT", "INAPPROPRIATE", "SPAM", "OTHER" -> new SocialReportRequest(ReportReason.valueOf(words), null);
+            case null, default -> request;
+        };
     }
 
     CursorPageResponse<DirectReportResponse> unresolved(@Nullable String cursor, int limit) {
         var rows = jdbc.sql("""
                 SELECT coalesce(legacy_dm_id, id) AS id, reporter_id, conversation_id,
-                    CASE WHEN kind = 'MESSAGE' THEN target_id END AS message_id, reason, created_at FROM social_report
+                    CASE WHEN kind = 'MESSAGE' THEN target_id END AS message_id,
+                    coalesce(reason, reason_code, 'OTHER') AS reason, created_at FROM social_report
                 WHERE conversation_id IS NOT NULL AND reviewed_at IS NULL AND coalesce(legacy_dm_id, id) < ?
                 ORDER BY coalesce(legacy_dm_id, id) DESC LIMIT ?
                 """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();

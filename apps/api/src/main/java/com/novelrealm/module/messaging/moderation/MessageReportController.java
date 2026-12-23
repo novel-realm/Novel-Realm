@@ -1,8 +1,6 @@
 package com.novelrealm.module.messaging.moderation;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -17,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
+import com.novelrealm.module.account.directory.SocialReportRequest;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -36,14 +35,14 @@ class MessageReportController {
 
     @PostMapping("/conversations/{id}/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reportConversation(@PathVariable long id, @Valid @RequestBody DirectReportRequest request, Authentication auth) {
-        reports.report(access.viewer(auth.getName()), id, null, request.reason());
+    void reportConversation(@PathVariable long id, @Valid @RequestBody SocialReportRequest request, Authentication auth) {
+        reports.report(access.viewer(auth.getName()), id, null, request);
     }
 
     @PostMapping("/conversations/{id}/messages/{messageId}/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reportMessage(@PathVariable long id, @PathVariable long messageId, @Valid @RequestBody DirectReportRequest request, Authentication auth) {
-        reports.report(access.viewer(auth.getName()), id, messageId, request.reason());
+    void reportMessage(@PathVariable long id, @PathVariable long messageId, @Valid @RequestBody SocialReportRequest request, Authentication auth) {
+        reports.report(access.viewer(auth.getName()), id, messageId, request);
     }
 
     @GetMapping("/reports")
@@ -60,7 +59,4 @@ class MessageReportController {
         admins.require(auth);
         reports.review(id);
     }
-
-    record DirectReportRequest(@NotBlank(message = "{MESSAGE_REPORT_REASON_REQUIRED}")
-            @Size(max = 1000, message = "{MESSAGE_REPORT_REASON_TOO_LONG}") String reason) {}
 }

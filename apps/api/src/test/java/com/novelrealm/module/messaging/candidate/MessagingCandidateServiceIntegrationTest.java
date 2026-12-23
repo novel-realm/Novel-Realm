@@ -82,6 +82,43 @@ class MessagingCandidateServiceIntegrationTest {
     }
 
     @Test
+    void aRequestStaysPendingOnBothSidesUntilItIsAccepted() throws Exception {
+        Member stranger = api.member("Stranger");
+        long chat = api.open(alice, stranger);
+        String thread = MessagingApiClient.CHATS + "/" + chat;
+        api.send(alice, chat, "Hello");
+
+        assertThat(candidate(stranger).get("reach").asString()).isEqualTo("PENDING");
+        assertThat(reach(stranger, alice)).isEqualTo("PENDING");
+
+        api.call(stranger, "PUT", thread + "/accept", null, 204);
+
+        assertThat(candidate(stranger).get("reach").asString()).isEqualTo("OPEN");
+        assertThat(reach(stranger, alice)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void aDeclinedRequestLooksPendingToItsSender() throws Exception {
+        Member stranger = api.member("Stranger");
+        long chat = api.open(alice, stranger);
+        api.send(alice, chat, "Hello");
+
+        api.call(stranger, "DELETE", MessagingApiClient.CHATS + "/" + chat + "/request", null, 204);
+
+        assertThat(candidate(stranger).get("reach").asString()).isEqualTo("PENDING");
+        assertThat(reach(stranger, alice)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void aMemberWhoAcceptsNobodyIsClosedBeforeTheirRequestIsPending() throws Exception {
+        Member stranger = api.member("Stranger");
+        api.send(alice, api.open(alice, stranger), "Hello");
+        api.call(stranger, "PATCH", SETTINGS, Map.of("whoCanWrite", "NOBODY"), 200);
+
+        assertThat(candidate(stranger).get("reach").asString()).isEqualTo("CLOSED");
+    }
+
+    @Test
     void blockedMembersAreNeverCandidates() throws Exception {
         Member blocked = api.member("Blocked");
         api.follow(alice, blocked);
@@ -124,14 +161,36 @@ class MessagingCandidateServiceIntegrationTest {
         Member expected = named("Écho_%" + tag);
         named("EchoXmore" + tag);
         String query = "?q=ECHO_%25" + tag;
+        long chat = api.open(alice, expected);
+        api.send(alice, chat, "Hello");
 
         JsonNode recipients = api.get(alice, CANDIDATES + query).get("items");
         JsonNode members = api.get(alice, "/api/members/search" + query).get("items");
+        JsonNode conversations = api.get(alice, MessagingApiClient.CHATS + query).get("items");
 
         assertThat(recipients.size()).isOne();
         assertThat(members.size()).isOne();
         assertThat(recipients.at("/0/member/id").asLong()).isEqualTo(expected.id());
         assertThat(members.at("/0/id").asLong()).isEqualTo(expected.id());
+        assertThat(conversations.size()).isOne();
+        assertThat(conversations.at("/0/id").asLong()).isEqualTo(chat);
+    }
+
+    @Test
+    void aSearchGoesOnPastItsFirstPage() throws Exception {
+        String tag = Long.toString(System.nanoTime(), 36);
+        Member first = named("A" + tag);
+        Member second = named("B" + tag);
+        Member third = named("C" + tag);
+        String query = CANDIDATES + "?limit=2&q=" + tag;
+
+        JsonNode page = api.get(alice, query);
+        JsonNode rest = api.get(alice, query + "&cursor=" + page.get("nextCursor").asString());
+
+        assertThat(page.get("items")).extracting(row -> row.at("/member/id").asLong())
+                .containsExactly(first.id(), second.id());
+        assertThat(rest.get("items")).extracting(row -> row.at("/member/id").asLong()).containsExactly(third.id());
+        assertThat(rest.get("nextCursor").isNull()).isTrue();
     }
 
     @Test
@@ -163,6 +222,10 @@ class MessagingCandidateServiceIntegrationTest {
             api.clean();
             Works.remove(jdbc, List.of(first, second, theirsOnly));
         }
+    }
+
+    private String reach(Member viewer, Member member) throws Exception {
+        return api.get(viewer, CANDIDATES + "/" + member.id()).get("reach").asString();
     }
 
     private void showcase(Member member, long... novels) {

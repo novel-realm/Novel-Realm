@@ -42,6 +42,14 @@ public class MessagingAccessService {
                 + ".user_id AND former.deleted_at IS NOT NULL))";
     }
 
+    /**
+     * The SQL condition, given the alias of the member's own row, for the messages of a conversation to count in the envelope
+     * and to ring: the member neither muted it nor left it in the archives, which the next message brings it back from.
+     */
+    public static String heardBy(String member) {
+        return "(NOT " + member + ".muted AND NOT " + member + ".archived)";
+    }
+
     private static String blockedBy(String owner, String member) {
         return "EXISTS (SELECT 1 FROM social_restriction r WHERE r.kind = 'BLOCK' AND r.owner_id = " + owner
                 + ".user_id AND r.member_id = " + member + ".user_id)";
@@ -103,6 +111,13 @@ public class MessagingAccessService {
 
         if (!context.accepted()) {
             throw conflict(MessagingErrorKind.REQUEST_NOT_ACCEPTED);
+        }
+    }
+
+    /** A request is answered, never emptied: without its only message it could be neither accepted nor declined. */
+    public void requireAnswered(ConversationAccessProjection context) {
+        if (context.state().equals("REQUEST")) {
+            throw conflict(MessagingErrorKind.REQUEST_DECLINE_REQUIRED);
         }
     }
 

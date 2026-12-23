@@ -62,8 +62,8 @@ public class MessageInteractionService {
         boolean same = jdbc.sql("SELECT body = ? FROM dm_message WHERE id = ?").params(text, id)
                 .query(Boolean.class).single();
 
-        if (same && jdbc.sql("SELECT user_id FROM dm_mention WHERE message_id = ? ORDER BY user_id")
-                .param(id).query(Long.class).list().equals(mentions)) return;
+        if (same && jdbc.sql("SELECT user_id FROM dm_mention WHERE message_id = ?")
+                .param(id).query(Long.class).list().containsAll(mentions)) return;
 
         policy.record(viewer, CommunityPolicyService.Action.MESSAGE);
         int changed = jdbc.sql("""
@@ -75,7 +75,7 @@ public class MessageInteractionService {
             throw new ApiException(MessagingErrorKind.EDIT_WINDOW_OVER, Map.of("minutes", 15));
         }
 
-        writer.replaceMentions(id, viewer, mentions);
+        writer.linkMentions(id, viewer, text, mentions);
         stream.changed(context, id, EventKind.UPDATED, true);
         stream.refreshPeerAlerts(context);
     }
@@ -106,20 +106,33 @@ public class MessageInteractionService {
                 """).param(id).update();
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();
         jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ?").param(id).update();
+        events.publishEvent(new DirectActivityEvent.NoticesChanged(viewer, conversation));
         stream.changed(context, id, EventKind.UPDATED, true);
         stream.refreshPeerAlerts(context);
     }
 
     public void hide(long viewer, long conversation, long id) {
         var context = access.lock(viewer, conversation);
+        access.requireAnswered(context);
+
         int changed = jdbc.sql("""
                 INSERT INTO dm_hidden(message_id, user_id) SELECT id, ? FROM dm_message WHERE id = ? AND conversation_id = ?
                 ON CONFLICT DO NOTHING
                 """).params(viewer, id, conversation).update();
 
         if (changed > 0) {
+            events.publishEvent(new DirectActivityEvent.NoticesChanged(viewer, conversation));
             stream.changed(context, id, EventKind.UPDATED, false);
             stream.refreshAlerts(viewer);
+
+            return;
+        }
+
+        boolean known = jdbc.sql("SELECT EXISTS (SELECT 1 FROM dm_message WHERE id = ? AND conversation_id = ?)")
+                .params(id, conversation).query(Boolean.class).single();
+
+        if (!known) {
+            throw MessagingAccessService.unavailable();
         }
     }
 

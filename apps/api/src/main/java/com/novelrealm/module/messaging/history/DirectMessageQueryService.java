@@ -28,7 +28,6 @@ import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.history.DirectMessageResponse.DeliveryStatus;
 import com.novelrealm.module.messaging.history.DirectMessageResponse.ReactionResponse;
 import com.novelrealm.module.messaging.history.DirectMessageResponse.ReplyResponse;
-import com.novelrealm.module.messaging.projection.DirectMemberResponse;
 import com.novelrealm.module.messaging.share.MessageShareResponse;
 import com.novelrealm.module.messaging.share.MessageShareService;
 import com.novelrealm.module.messaging.share.MessageShareService.PostShare;
@@ -153,18 +152,19 @@ public class DirectMessageQueryService {
         }).toList();
     }
 
-    private Map<Long, List<DirectMemberResponse>> mentions(long viewer, Collection<Long> ids) {
-        record Mention(long messageId, long userId) {}
-        var rows = jdbc.sql("SELECT message_id, user_id FROM dm_mention WHERE message_id IN (:ids) ORDER BY user_id")
-                .param("ids", ids).query((r, i) -> new Mention(r.getLong(1), r.getLong(2))).list();
+    private Map<Long, List<DirectMentionResponse>> mentions(long viewer, Collection<Long> ids) {
+        record Mention(long messageId, long userId, String handle) {}
+        var rows = jdbc.sql("SELECT message_id, user_id, handle FROM dm_mention WHERE message_id IN (:ids) ORDER BY user_id")
+                .param("ids", ids).query((r, i) -> new Mention(r.getLong(1), r.getLong(2), r.getString(3))).list();
         var visible = directory.directMentionCards(rows.stream().map(Mention::userId).distinct().toList(), viewer, false);
-        var mentions = new HashMap<Long, List<DirectMemberResponse>>();
+        var mentions = new HashMap<Long, List<DirectMentionResponse>>();
 
         for (var entry : rows) {
             var card = visible.get(entry.userId());
 
             if (card != null) {
-                mentions.computeIfAbsent(entry.messageId(), key -> new ArrayList<>()).add(DirectMemberResponse.from(card));
+                mentions.computeIfAbsent(entry.messageId(), key -> new ArrayList<>())
+                        .add(DirectMentionResponse.from(card, entry.handle()));
             }
         }
 

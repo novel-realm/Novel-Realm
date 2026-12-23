@@ -112,6 +112,8 @@ class MessagingStreamServiceIntegrationTest {
         long message = api.send(bob, chat, "Open again");
 
         assertThat(nextData(blocked)).hasValueSatisfying(data -> assertThat(data).contains("RECEIPT", "\"messageId\":" + received));
+        assertThat(nextData(blocker)).as("the bell follows the lifted block")
+                .hasValueSatisfying(data -> assertThat(data).contains("unreadCount"));
         assertThat(nextData(blocker)).hasValueSatisfying(data -> assertThat(data).contains("\"messageId\":" + message));
     }
 

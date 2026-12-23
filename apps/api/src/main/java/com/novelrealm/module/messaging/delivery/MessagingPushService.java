@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.delivery.DirectAlertResponse.PreviewResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
@@ -26,11 +27,12 @@ public class MessagingPushService {
     private static final int PAGE_SIZE = 25;
     private static final int HISTORY_SIZE = 5;
     private static final String VISIBLE = """
-            m.sender_id <> r.user_id AND NOT r.muted AND r.state <> 'DECLINED'
+            m.sender_id <> r.user_id AND r.state <> 'DECLINED'
             AND greatest(r.read_id, r.alert_after_id) < m.id
             AND m.removed_at IS NULL AND NOT social_blocked(r.user_id, m.sender_id)
             AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = m.id AND h.user_id = r.user_id)
-            """;
+            AND
+            """ + MessagingAccessService.heardBy("r");
 
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;

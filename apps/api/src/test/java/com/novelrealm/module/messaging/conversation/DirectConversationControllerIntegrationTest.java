@@ -312,6 +312,7 @@ class DirectConversationControllerIntegrationTest {
     void privateProfilesDefaultToFollowersWhileTheExplicitSettingUsesTheOppositeEdge() throws Exception {
         patch(bob, PRIVACY, Map.of("privateProfile", true));
         assertThat(get(bob, SETTINGS).get("effectiveAudience").asString()).isEqualTo("FOLLOWERS");
+        assertThat(get(alice, SETTINGS).get("defaultAudience").asString()).isEqualTo("EVERYONE");
         call(alice, "POST", CHATS, Map.of("memberId", bob.id()), 403);
         call(alice, "PUT", FOLLOWS + bob.id(), null, 200);
         call(alice, "POST", CHATS, Map.of("memberId", bob.id()), 403);
@@ -324,6 +325,7 @@ class DirectConversationControllerIntegrationTest {
         assertThat(get(bob, CHATS).at("/items/0/status").asString()).isEqualTo("ACTIVE");
         patch(bob, SETTINGS, Map.of("whoCanWrite", "NOBODY"));
         call(alice, "POST", CHATS + "/" + chat + "/messages", text("No"), 403);
+        assertThat(get(bob, SETTINGS).get("defaultAudience").asString()).isEqualTo("FOLLOWERS");
         patch(bob, SETTINGS, Map.of("useProfileDefault", true));
         assertThat(get(bob, SETTINGS).get("effectiveAudience").asString()).isEqualTo("FOLLOWERS");
     }
@@ -382,8 +384,8 @@ class DirectConversationControllerIntegrationTest {
         assertThat(listed.at("/member/avatarUrl").isNull()).isTrue();
         assertThat(get(bob, UNREAD).get("unreadConversationCount").asLong()).isOne();
 
-        call(bob, "POST", messages + "/" + insult + "/reports", Map.of("reason", "HARASSMENT"), 204);
-        call(bob, "POST", thread + "/reports", Map.of("reason", "HARASSMENT"), 204);
+        call(bob, "POST", messages + "/" + insult + "/reports", Map.of("reasonCode", "HARASSMENT"), 204);
+        call(bob, "POST", thread + "/reports", Map.of("reasonCode", "HARASSMENT"), 204);
         assertThat(jdbc.sql("SELECT evidence::text FROM social_report WHERE conversation_id = ? AND kind = 'MESSAGE'")
                 .param(chat).query(String.class).single()).contains("Insult");
         assertThat(jdbc.sql("SELECT count(*) FROM social_report WHERE conversation_id = ? AND kind = 'CONVERSATION'")
@@ -391,6 +393,24 @@ class DirectConversationControllerIntegrationTest {
 
         call(bob, "DELETE", thread, null, 204);
         assertThat(get(bob, CHATS).get("items").size()).isZero();
+    }
+
+    @Test
+    void theReportOfAMessageKeepsItsReasonApartFromTheWordsOfTheReader() throws Exception {
+        long chat = active();
+        String thread = CHATS + "/" + chat;
+        String typed = thread + "/messages/" + send(alice, chat, "One") + "/reports";
+        String fromAnEarlierApp = thread + "/messages/" + send(alice, chat, "Two") + "/reports";
+        String inWords = thread + "/messages/" + send(alice, chat, "Three") + "/reports";
+
+        call(bob, "POST", typed, Map.of("reasonCode", "HARASSMENT"), 204);
+        call(bob, "POST", fromAnEarlierApp, Map.of("reason", "HARASSMENT"), 204);
+        call(bob, "POST", inWords, Map.of("reason", " They insult me "), 204);
+        call(bob, "POST", thread + "/reports", Map.of("reasonCode", "SPOILER"), 400);
+        call(bob, "POST", thread + "/reports", Map.of("reason", "  "), 400);
+
+        assertThat(jdbc.sql("SELECT concat(reason_code, ' / ', reason) FROM social_report WHERE conversation_id = ? ORDER BY id")
+                .param(chat).query(String.class).list()).containsExactly("HARASSMENT / ", "HARASSMENT / ", " / They insult me");
     }
 
     @Test
@@ -432,7 +452,7 @@ class DirectConversationControllerIntegrationTest {
         assertThat(request.get("status").asString()).isEqualTo("INCOMING_REQUEST");
         assertThat(request.get("closed").asBoolean()).isTrue();
         call(bob, "PUT", thread + "/accept", null, 403);
-        call(bob, "POST", thread + "/messages/" + message + "/reports", Map.of("reason", "SPAM"), 204);
+        call(bob, "POST", thread + "/messages/" + message + "/reports", Map.of("reasonCode", "SPAM"), 204);
         call(bob, "DELETE", thread + "/request", null, 204);
         assertThat(get(bob, UNREAD).get("requestCount").asLong()).isZero();
         call(bob, "GET", thread, null, 404);
@@ -720,8 +740,9 @@ class DirectConversationControllerIntegrationTest {
                 "mentionedUserIds", List.of(bob.id())), 201);
         assertThat(mentions.at("/mentions/0/id").asLong()).isEqualTo(bob.id());
         put(outsider, BLOCKS + alice.id(), null);
-        call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "@member",
-                "mentionedUserIds", List.of(outsider.id())), 400);
+        var unlinked = call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "TEXT", "text", "@" + outsider.name(),
+                "mentionedUserIds", List.of(outsider.id())), 201);
+        assertThat(unlinked.get("mentions").size()).isZero();
         call(bob, "POST", url + "/" + gif.get("id").asLong() + "/reports", Map.of("reason", "Contenu abusif"), 204);
         call(outsider, "POST", url + "/" + gif.get("id").asLong() + "/reports", Map.of("reason", "Autre"), 404);
     }

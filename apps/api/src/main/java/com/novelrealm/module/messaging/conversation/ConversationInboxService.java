@@ -1,9 +1,6 @@
 package com.novelrealm.module.messaging.conversation;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -31,11 +28,12 @@ public class ConversationInboxService {
             JOIN dm_member p ON p.conversation_id = c.id AND p.user_id <> m.user_id
             """;
     private static final String VISIBLE = " WHERE m.user_id = :viewer AND " + MessagingAccessService.readableBy("m", "p");
-    private static final String UNREAD = """
-            SELECT count(*) FROM dm_message u WHERE u.conversation_id = c.id AND u.sender_id <> m.user_id
+    private static final String UNREAD_MESSAGES = """
+            FROM dm_message u WHERE u.conversation_id = c.id AND u.sender_id <> m.user_id
                 AND u.id > m.read_id AND u.removed_at IS NULL
                 AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = u.id AND h.user_id = m.user_id)
             """;
+    private static final String UNREAD = "SELECT count(*) " + UNREAD_MESSAGES;
     private static final String ROWS = """
             SELECT c.id, p.user_id AS peer, m.muted, m.pinned, m.archived, coalesce(last.id, 0) AS activity,
                 CASE WHEN c.first_sender IS NULL THEN 'DRAFT' WHEN m.state = 'REQUEST' THEN 'INCOMING_REQUEST'
@@ -65,10 +63,10 @@ public class ConversationInboxService {
         return jdbc.sql("""
                 SELECT coalesce(sum(n), 0) AS unread_count,
                     coalesce(sum(n) FILTER (WHERE state = 'REQUEST'), 0) AS request_unread_count,
-                    count(*) FILTER (WHERE (state = 'REQUEST' OR NOT archived) AND NOT muted AND n > 0) AS unread_conversation_count,
-                    count(*) FILTER (WHERE state = 'REQUEST' AND started) AS request_count,
+                    count(*) FILTER (WHERE heard AND n > 0) AS unread_conversation_count,
+                    count(*) FILTER (WHERE state = 'REQUEST' AND started AND shown) AS request_count,
                     count(*) FILTER (WHERE state = 'ACTIVE' AND archived AND shown) AS archived_count
-                """ + " FROM (SELECT m.state, m.archived, m.muted, c.first_sender IS NOT NULL AS started, EXISTS ("
+                """ + " FROM (SELECT m.state, m.archived, " + MessagingAccessService.heardBy("m") + " AS heard, c.first_sender IS NOT NULL AS started, EXISTS ("
                 + "SELECT 1 FROM dm_message v WHERE v.conversation_id = c.id AND NOT EXISTS ("
                 + "SELECT 1 FROM dm_hidden h WHERE h.message_id = v.id AND h.user_id = m.user_id)) AS shown, ("
                 + UNREAD + ") AS n " + PARTICIPANTS + VISIBLE + ") counts")
@@ -86,44 +84,25 @@ public class ConversationInboxService {
         CursorPageResponse.limit(limit);
         String folder = switch (filter) {
             case "inbox" -> "m.state = 'ACTIVE' AND NOT m.archived";
+            case "unread" -> "m.state = 'ACTIVE' AND NOT m.archived AND EXISTS (SELECT 1 " + UNREAD_MESSAGES + ")";
             case "requests" -> "m.state = 'REQUEST'";
             case "archived" -> "m.state = 'ACTIVE' AND m.archived";
             default -> throw MessagingAccessService.invalid(MessagingErrorKind.UNKNOWN_INBOX);
         };
 
         Cursor boundary = Cursor.parse(cursor);
-        String needle = query.strip().toLowerCase(Locale.ROOT);
-        var matches = new ArrayList<InboxRow>();
-        var members = new java.util.HashMap<Long, UserCardProjection>();
-        int batch = needle.isEmpty() ? limit + 1 : Math.max(50, limit + 1);
+        var rows = jdbc.sql(ROWS + " AND c.first_sender IS NOT NULL AND last.id IS NOT NULL AND " + folder + """
+                 AND EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id
+                     AND strpos(search_fold(u.pseudo), search_fold(:query)) > 0)
+                 AND (m.pinned, coalesce(last.id, 0), c.id) < (:pin, :activity, :id)
+                 ORDER BY m.pinned DESC, coalesce(last.id, 0) DESC, c.id DESC LIMIT :limit
+                """).param("viewer", viewer).param("query", query.strip()).param("pin", boundary.pinned())
+                .param("activity", boundary.activity()).param("id", boundary.id()).param("limit", limit + 1)
+                .query(INBOX_ROWS).list();
+        var members = directory.cardsByIds(rows.stream().map(InboxRow::peer).toList());
+        var last = messages.byIds(viewer, rows.stream().limit(limit).map(InboxRow::activity).toList());
 
-        while (matches.size() <= limit) {
-            var rows = jdbc.sql(ROWS + " AND c.first_sender IS NOT NULL AND last.id IS NOT NULL AND " + folder + """
-                     AND (m.pinned, coalesce(last.id, 0), c.id) < (:pin, :activity, :id)
-                     ORDER BY m.pinned DESC, coalesce(last.id, 0) DESC, c.id DESC LIMIT :batch
-                    """).param("viewer", viewer).param("pin", boundary.pinned()).param("activity", boundary.activity())
-                    .param("id", boundary.id()).param("batch", batch).query(INBOX_ROWS).list();
-            var cards = directory.cardsByIds(rows.stream().map(InboxRow::peer).toList());
-
-            for (var row : rows) {
-                var card = cards.get(row.peer());
-
-                if (card != null && card.pseudo().toLowerCase(Locale.ROOT).contains(needle)) {
-                    members.put(row.peer(), card);
-                    matches.add(row);
-                }
-            }
-
-            if (rows.size() < batch) {
-                break;
-            }
-
-            boundary = rows.getLast().cursor();
-        }
-
-        var last = messages.byIds(viewer, matches.stream().limit(limit).map(InboxRow::activity).filter(id -> id > 0).toList());
-
-        return CursorPageResponse.from(matches, limit,
+        return CursorPageResponse.from(rows, limit,
                 row -> response(row, Objects.requireNonNull(members.get(row.peer())), last), row -> row.cursor().encoded());
     }
 
