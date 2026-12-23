@@ -109,7 +109,7 @@ private fun ComposerBody(state: ComposerUiState, navigation: ComposerNavigation,
     val me = state.me
     val colors = materialAppearance().colors
     val gap = Modifier.padding(top = NrSpace.md)
-    val alone = state.draft.card == null && state.draft.images.isEmpty() && state.bookCard == null
+    val alone = state.draft.run { card == null && images.isEmpty() && reviewId == null } && state.bookCard == null
 
     Row(modifier.fillMaxWidth().verticalScroll(rememberScrollState())
         .padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.sm, bottom = NrSpace.lg),

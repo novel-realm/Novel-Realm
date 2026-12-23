@@ -10,10 +10,13 @@ import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SuggestedChapter
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.communitypick.linkNovel
 import com.novelrealm.mobile.core.data.communitypick.markRead
 import com.novelrealm.mobile.core.data.communitypick.readNovel
 import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.DraftImage
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
@@ -28,6 +31,7 @@ import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
+import java.io.File
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
@@ -36,6 +40,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -61,13 +66,15 @@ class ComposerViewModelTest {
     private var handle: SavedStateHandle? = null
     private var gate: CompletableDeferred<Unit>? = null
 
-    /** The words of each post the server received, in the order they arrived. */
+    /** Each post the server received, and its words, in the order they arrived. */
+    private val requests = mutableListOf<CreateSocialPostRequest>()
     private val received = mutableListOf<String?>()
 
     private val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
         override suspend fun publish(idempotencyKey: String, createSocialPostRequest: CreateSocialPostRequest):
             SocialPostResponse {
             gate?.await()
+            requests += createSocialPostRequest
             received += createSocialPostRequest.text
 
             if (offline) throw IOException("offline")
@@ -193,6 +200,58 @@ class ComposerViewModelTest {
     }
 
     @Test
+    fun aReviewJoinsTheDraftThatWaitedAndLeavesWithItsWordsAndItsMarkAlone() {
+        val picture = DraftImage(folder.newFile("waiting.jpg").path, 800, 600)
+        drafts().save(PostDraft(text = "Read it in one night", images = listOf(picture), spoiler = true))
+
+        val model = model(sharedReview())
+        val opened = model.uiState.value
+        model.onAction(ComposerAction.Publish)
+
+        val sent = requests.single()
+        assertEquals("Les Marées d'Ardent" to "A slow start", opened.draft.review?.run { title to body })
+        assertFalse(opened.canAddImages || opened.canAddCard || opened.canAnchor)
+        assertEquals(CreateSocialPostRequest(reviewId = 9, spoiler = true, text = "Read it in one night"), sent)
+        assertEquals(PostDraft(key = kept()?.key.orEmpty(), images = listOf(picture)), kept())
+        assertTrue(File(picture.path).exists())
+    }
+
+    @Test
+    fun aReviewTakenOffGivesBackWhatWaitedBehindItAndDoesNotComeBack() {
+        handle = saved(sharedReview())
+        drafts().save(PostDraft(text = "Prologue", images = listOf(DraftImage("/tmp/a.jpg", 800, 600))))
+
+        val model = model()
+        model.onAction(ComposerAction.RemoveReview)
+
+        val restored = model().uiState.value.draft
+        assertEquals(listOf(null, null, 1), restored.run { listOf(reviewId, review, images.size) })
+        assertEquals("Prologue", kept()?.text)
+    }
+
+    @Test
+    fun aReviewSharedWithoutANetworkWaitsInTheOutboxAndNothingStaysInTheComposer() {
+        offline = true
+
+        val model = model(sharedReview())
+        model.onAction(ComposerAction.Write("Read it in one night"))
+        model.onAction(ComposerAction.Publish)
+
+        val failed = outbox.posts.value.single().draft
+        val edited = model(ComposerRoute(outboxKey = failed.key)).uiState.value.draft
+        assertEquals(9L to "Read it in one night", failed.reviewId to failed.text)
+        assertEquals("A slow start", edited.review?.body)
+        assertNull(kept())
+    }
+
+    /** The review of « Les Marées d'Ardent », the work 30 of the server, as its reviews open the composer with it. */
+    private fun sharedReview(): ComposerRoute {
+        runBlocking { fixture.linkNovel(tides.novel.id, serverNovelId = 30) }
+
+        return ComposerRoute.withReview(9, DraftReview(serverNovelId = 30, rating = 4, body = "A slow start"))
+    }
+
+    @Test
     fun opensWithNothingLinkedThoughTheServerSuggestsTheChapterReadLast() {
         val model = model()
 
@@ -299,5 +358,6 @@ class ComposerViewModelTest {
 
     private fun saved(route: ComposerRoute) = handle ?: SavedStateHandle(mapOf(
         ComposerRoute::outboxKey.name to route.outboxKey, ComposerRoute::quoteId.name to route.quoteId,
-        ComposerRoute::passage.name to route.passage))
+        ComposerRoute::passage.name to route.passage, ComposerRoute::reviewId.name to route.reviewId,
+        ComposerRoute::review.name to route.review))
 }

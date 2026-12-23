@@ -32,6 +32,13 @@ class CommunityPickRepository(private val handler: DatabaseHandler) {
         }
     }
 
+    /** The novel of the phone that stands for the server's work [serverNovelId]; null when it holds none. */
+    suspend fun novelOfWork(serverNovelId: Long): PickedNovel? = handler.await {
+        community_pickQueries.novelOfWork(serverNovelId).awaitAsOneOrNull()?.let { id ->
+            novelQueries.getNovelById(id).awaitAsOneOrNull()?.let { PickedNovel(it.remote_title, it.remote_cover) }
+        }
+    }
+
     /** The chapters of [novelId] still listed, the latest first. */
     suspend fun chapters(novelId: Long): List<PickChapter> = handler.await {
         community_pickQueries.pickChapters(novelId).awaitAsList().map { PickChapter(it.chapterId, it.name,

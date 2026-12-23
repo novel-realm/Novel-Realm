@@ -182,6 +182,17 @@ class OutboxDeliveryTest {
         assertEquals(emptyList<SocialPostResponse?>(), published)
     }
 
+    @Test
+    fun wordsWrittenWithAReviewAlreadyInTheFeedStayInTheQueueWithTheReason() = runTest {
+        refusals += refusal(HTTP_CONFLICT, "REVIEW_ALREADY_POSTED")
+
+        deliver(PostDraft(text = "Read it in one night", reviewId = 9))
+
+        val failure = (phases.single() as OutboxPhase.Failed).reason as PostFailure.Request
+        assertEquals("REVIEW_ALREADY_POSTED", failure.error.reason)
+        assertEquals(0, shared)
+    }
+
     private suspend fun deliver(draft: PostDraft) =
         OutboxDelivery(draft, OutboxServers(ComposerRepository(unusedApi(), media), publications()), track).run()
 

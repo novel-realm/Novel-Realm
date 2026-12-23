@@ -43,7 +43,7 @@ internal class ComposerViewModel(
     private val drafts: ComposerDraftStore,
     private val outbox: PostOutboxRepository,
     quotes: QuoteRepository,
-    picks: CommunityPickRepository,
+    private val picks: CommunityPickRepository,
 ) : ViewModel() {
     private val route = saved.composerRoute()
 
@@ -80,6 +80,7 @@ internal class ComposerViewModel(
             }
             is ComposerAction.PickCard -> pick { it.withCard(action.quote.id, CardPassage.from(action.quote)) }
             ComposerAction.RemoveCard -> change { it.withoutCard() }
+            ComposerAction.RemoveReview -> change { it.withoutReview() }
             is ComposerAction.PickBook -> pick { it.withBook(action.novel) }
             ComposerAction.RemoveBook -> change { it.copy(book = null) }
             is ComposerAction.PickChapter -> pick { it.withChapter(action.chapter) }
@@ -102,18 +103,18 @@ internal class ComposerViewModel(
     }
 
     /**
-     * Shows the failed post the composer opened on, else the draft kept, with the card La Forge sends attached: once,
-     * so that a member who removed it does not find it again after Android killed the app. The queue of the outbox is a
-     * file too, which the changes of its post reach off the main thread.
+     * Shows the failed post the composer opened on, else the draft kept, with the card or the review of the route
+     * attached: once, so that a member who removed it does not find it again after Android killed the app. The queue of
+     * the outbox is a file too, which the changes of its post reach off the main thread.
      */
     private suspend fun open() {
         val kept = editing ?: drafts.load() ?: PostDraft()
 
         state.update { it.copy(draft = kept, opened = true) }
 
-        route.card?.takeUnless { saved.contains(CARD_ATTACHED) }?.let { (quoteId, passage) ->
-            saved[CARD_ATTACHED] = true
-            change { it.withCard(quoteId, passage) }
+        if (!saved.contains(ATTACHED)) route.attachment(picks)?.let { attach ->
+            saved[ATTACHED] = true
+            change(attach)
         }
 
         // An emptied post waits for the member to leave: they may be about to write it again.
@@ -176,12 +177,12 @@ internal class ComposerViewModel(
 
         if (!current.canPublish || publishing) return
 
-        val draft = current.draft.copy(text = current.draft.text.trim())
+        val draft = current.draft.leaving().copy(text = current.draft.text.trim())
 
         publishing = true
         viewModelScope.launch {
             val queued = mayPublish(current) && outbox.offMain {
-                send(draft).also { taken -> if (taken && editing == null) drafts.clear() }
+                send(draft).also { taken -> if (taken && editing == null) drafts.published(current.draft) }
             }
 
             if (queued) {
@@ -217,7 +218,7 @@ internal class ComposerViewModel(
     }
 
     companion object {
-        private const val CARD_ATTACHED = "composer-card-attached"
+        private const val ATTACHED = "composer-card-attached"
         private const val SEARCH_DELAY_MS = 300L
 
         val Factory = viewModelFactory {
@@ -234,4 +235,5 @@ internal class ComposerViewModel(
 
 /** The route as the navigation stores it, its arguments named after its properties. */
 private fun SavedStateHandle.composerRoute() = ComposerRoute(get<Long>(ComposerRoute::quoteId.name),
-    get<String>(ComposerRoute::passage.name), get<String>(ComposerRoute::outboxKey.name))
+    get<String>(ComposerRoute::passage.name), get<String>(ComposerRoute::outboxKey.name),
+    get<Long>(ComposerRoute::reviewId.name), get<String>(ComposerRoute::review.name))

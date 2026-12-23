@@ -10,7 +10,8 @@ import kotlinx.serialization.Serializable
 /**
  * The one post a member is writing: their words, at most one attachment (a card or up to [MAX_IMAGES] images), an
  * optional book, and whether they declare it a [spoiler]; or the review [reviewId] they share, which brings its own
- * words and its book. [key] is born with the draft and identifies its publication, so that a retry never posts twice.
+ * book and shows in the composer as [review]: whatever else the draft carried waits behind it. [key] is born with the
+ * draft and identifies its publication, so that a retry never posts twice.
  */
 @Serializable
 data class PostDraft(
@@ -23,11 +24,19 @@ data class PostDraft(
     val earlierVersionPublished: Boolean = false,
     val removedSincePublished: Boolean = false,
     val reviewId: Long? = null,
+    val review: DraftReview? = null,
 ) {
     internal fun keepUnsentEdits() = underNewKey().copy(earlierVersionPublished = true)
 
     /** The server published this post and removed it since: its key never publishes again. A review leaves as it is. */
     internal fun keepRemoved() = underNewKey().copy(removedSincePublished = reviewId == null)
+
+    /** What « Publier » sends: beside a review, the words and the mark alone. */
+    internal fun leaving() = if (reviewId == null) this else copy(card = null, images = emptyList(), book = null)
+
+    /** What the composer keeps once the post left: the attachment that waited behind its review, if any. */
+    internal fun staying() =
+        PostDraft(card = card, images = images, book = book).takeUnless { reviewId == null || it.isEmpty }
 
     internal fun withoutUploads() = copy(images = images.map { it.copy(mediaId = null) })
 
@@ -88,6 +97,14 @@ data class DraftBook(
 /** A quote of the member, attached as its card: La Forge prints it, the server reads its text. */
 @Serializable
 data class DraftCard(val quoteId: Long, val passage: CardPassage)
+
+/**
+ * A review of the member as the composer shows it, attached to the post that shares it: its stars and its words as they
+ * were then, and the novel it is about, the server's [serverNovelId], as the phone names it.
+ */
+@Serializable
+data class DraftReview(val serverNovelId: Long, val rating: Int, val body: String? = null, val title: String? = null,
+    val cover: String? = null)
 
 /**
  * A picture of the gallery, re-encoded on this device into [path], and the words a screen reader says for it. [mediaId]

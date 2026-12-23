@@ -16,8 +16,9 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
         folder?.save(NAME, PostDraft.serializer(), draft.takeUnless { it.isEmpty })
     }
 
-    fun clear() {
-        folder?.clear(NAME)
+    /** [draft] left as a post: only what waited behind its review is still to publish. */
+    fun published(draft: PostDraft) {
+        draft.staying()?.let(::save) ?: folder?.clear(NAME)
     }
 
     private suspend fun moved(folder: DraftFolder): PostDraft? {

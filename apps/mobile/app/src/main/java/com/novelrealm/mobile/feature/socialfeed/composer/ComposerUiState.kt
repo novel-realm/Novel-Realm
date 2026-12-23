@@ -8,6 +8,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.DraftBook
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftImage
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.communitypick.PickChapter
 import com.novelrealm.mobile.core.data.communitypick.PickNovel
@@ -45,27 +46,30 @@ data class ComposerUiState(
 ) {
     val canPublish: Boolean get() = draft.canPublish && !encoding
 
-    /** « Photo »: not with a card nor past four images. */
-    val canAddImages: Boolean get() = draft.card == null && draft.images.size < PostDraft.MAX_IMAGES && !encoding
+    private val sharesReview: Boolean get() = draft.reviewId != null
 
-    /** « Carte »: not with images. */
-    val canAddCard: Boolean get() = draft.images.isEmpty() && !encoding
+    /** « Photo »: not with a card or a review, nor past four images. */
+    val canAddImages: Boolean get() = draft.card == null && !sharesReview &&
+        draft.images.size < PostDraft.MAX_IMAGES && !encoding
 
-    /** « Roman »: not with a card, which holds the book to its quote's chapter. */
-    val canAnchor: Boolean get() = draft.card == null
+    /** « Carte »: not with images nor a review. */
+    val canAddCard: Boolean get() = draft.images.isEmpty() && !sharesReview && !encoding
+
+    /** « Roman »: not with a card, which holds the book to its quote's chapter, nor a review, which brings its own. */
+    val canAnchor: Boolean get() = draft.card == null && !sharesReview
 
     /** After the image budget is exhausted: Photo then says so, without opening the gallery for nothing. */
     val imagesAllowed: Boolean get() = context?.imagesAllowed != false
 
-    /** The card of the novel under the words; a quote's card shows its book already. */
-    val bookCard: BookCardLine? get() = draft.book?.takeIf { draft.card == null }?.let {
+    /** The card of the novel under the words; a quote's card and a review show their book already. */
+    val bookCard: BookCardLine? get() = draft.book?.takeIf { canAnchor }?.let {
         BookCardLine(it.title, it.cover, bookLine(it))
     }
 
     /** One quiet line under the post says who will see it: nobody else while declared a spoiler, else the readers. */
     val audience: AudienceLine? get() = when {
         draft.spoiler -> AudienceLine(UiText.Resource(R.string.feed_spoiler_audience), declared = true)
-        else -> draft.book?.takeUnless { it.wholeNovel }?.let { AudienceLine(chapterAudience(it)) }
+        else -> draft.book?.takeUnless { it.wholeNovel || sharesReview }?.let { AudienceLine(chapterAudience(it)) }
     }
 
     /** The novels the sheet lists: those read last while nothing is typed, else those the search finds. */
@@ -87,6 +91,7 @@ sealed interface ComposerAction {
     data class RemoveImage(val index: Int) : ComposerAction
     data class PickCard(val quote: QuoteResponse) : ComposerAction
     data object RemoveCard : ComposerAction
+    data object RemoveReview : ComposerAction
     data class PickBook(val novel: PickNovel) : ComposerAction
     data object RemoveBook : ComposerAction
 
@@ -100,8 +105,8 @@ sealed interface ComposerAction {
     data object ClearMessage : ComposerAction
 }
 
-/** The card of a quote, which replaces any image and fixes the book to the quote's chapter. */
-internal fun PostDraft.withCard(quoteId: Long, passage: CardPassage): PostDraft = copy(
+/** The card of a quote, which replaces any image or review and fixes the book to the quote's chapter. */
+internal fun PostDraft.withCard(quoteId: Long, passage: CardPassage): PostDraft = withoutReview().copy(
     card = DraftCard(quoteId, passage), images = emptyList(),
     book = DraftBook(passage.novel, passage.cover, serverNovelId = passage.novelId,
         chapterNumber = passage.chapter.toDouble(), locked = true, chapterTitle = passage.chapterTitle),
@@ -110,6 +115,11 @@ internal fun PostDraft.withCard(quoteId: Long, passage: CardPassage): PostDraft 
 /** A quote's server-only book cannot supply a chapter once the quote is no longer sent. */
 internal fun PostDraft.withoutCard(): PostDraft =
     copy(card = null, book = book?.takeIf { it.localNovelId > 0 }?.copy(locked = false))
+
+/** A review of the member, in place of the one attached before; the card, images and book wait behind it. */
+internal fun PostDraft.withReview(id: Long, review: DraftReview): PostDraft = copy(reviewId = id, review = review)
+
+internal fun PostDraft.withoutReview(): PostDraft = copy(reviewId = null, review = null)
 
 /** A novel of the phone, at the chapter the member read last, or the whole of it when they read none. */
 internal fun PostDraft.withBook(novel: PickNovel): PostDraft {

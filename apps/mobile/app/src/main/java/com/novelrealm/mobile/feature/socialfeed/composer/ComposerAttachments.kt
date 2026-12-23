@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftImage
+import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerReviewCard
 import com.novelrealm.mobile.core.designsystem.button.NrMediaButton
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
@@ -38,13 +39,18 @@ import com.novelrealm.mobile.core.ui.activity.MediaGrid
 import com.novelrealm.mobile.core.ui.activity.imagesRatio
 import java.io.File
 
-/** What the draft carries: its card, which La Forge edits on a tap, or its images, as the Fil will lay them out. */
+/**
+ * What the draft carries: the review it shares, its card, which La Forge edits on a tap, or its images, as the Fil will
+ * lay them out.
+ */
 @Composable
 internal fun ComposerAttachment(state: ComposerUiState, navigation: ComposerNavigation, send: (ComposerAction) -> Unit,
     modifier: Modifier = Modifier) {
     val card = state.draft.card
+    val review = state.draft.review
 
     when {
+        review != null -> ComposerReviewCard(review, { send(ComposerAction.RemoveReview) }, modifier)
         card != null -> AttachedCard(card, navigation, { send(ComposerAction.RemoveCard) }, modifier)
         state.draft.images.isNotEmpty() -> AttachedImages(state.draft.images, state.encoding, modifier) {
             send(ComposerAction.RemoveImage(it))

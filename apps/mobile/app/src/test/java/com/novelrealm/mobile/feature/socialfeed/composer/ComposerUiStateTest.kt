@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.communitypick.PickChapter
 import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.data.composer.DraftImage
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -45,6 +46,17 @@ class ComposerUiStateTest {
         assertEquals(draft, draft.withChapter(null))
         assertNull(ComposerUiState(draft).bookCard)
         assertEquals(14.0, draft.withoutCard().withBook(novel).withChapter(chapter).book?.chapterNumber)
+    }
+
+    @Test
+    fun aCardTakesThePlaceOfAReviewAndABookHiddenBehindAReviewVeilsNobody() {
+        val review = DraftReview(serverNovelId = 30, rating = 4)
+        val draft = PostDraft(text = "Quelle fin").withBook(read).withReview(9, review)
+
+        assertNull(ComposerUiState(draft).bookCard)
+        assertNull(ComposerUiState(draft).audience)
+        assertEquals(read.title, ComposerUiState(draft.withoutReview()).bookCard?.title)
+        assertNull(draft.withCard(9, passage).request().reviewId)
     }
 
     @Test

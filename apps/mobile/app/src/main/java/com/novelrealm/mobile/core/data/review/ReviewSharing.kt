@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.review
 
-import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import kotlinx.coroutines.flow.Flow
@@ -13,13 +12,16 @@ class ReviewSharing(private val outbox: PostOutboxRepository) {
     fun waiting(id: Long): Flow<OutboxPost?> = outbox.posts.map { it.sharing(id) }.distinctUntilChanged()
 
     /** A publication that failed goes again under its own key, so that a lost answer never posts the review twice. */
-    suspend fun publish(id: Long) {
-        outbox.offMain { send(posts.value.sharing(id)?.draft ?: PostDraft(reviewId = id)) }
+    suspend fun retry(id: Long) {
+        outbox.offMain { posts.value.sharing(id)?.let { send(it.draft) } }
     }
 
-    /** The review is gone: its publication, if it failed, has nothing left to publish. */
+    /**
+     * The review is gone: its publication, if it failed, has nothing left to publish, unless the member wrote words
+     * with it, which wait in the Fil until they send them alone or give them up.
+     */
     fun forget(id: Long) {
-        outbox.posts.value.sharing(id)?.let { outbox.abandon(it.key) }
+        outbox.posts.value.sharing(id)?.takeIf { it.draft.text.isBlank() }?.let { outbox.abandon(it.key) }
     }
 
     private fun List<OutboxPost>.sharing(id: Long) = find { it.draft.reviewId == id }

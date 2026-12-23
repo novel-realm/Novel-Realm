@@ -48,6 +48,7 @@ import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.app.shell.ShellScreen
 import com.novelrealm.mobile.app.statebanner.AppStatePanel
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
@@ -94,6 +95,7 @@ import com.novelrealm.mobile.feature.review.overview.ReviewsNavigation
 import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
 import com.novelrealm.mobile.feature.review.overview.ReviewsScreen
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
+import com.novelrealm.mobile.feature.socialfeed.composer.ComposerRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 @Composable
@@ -264,8 +266,14 @@ private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack) {
     novelDestinations(stack)
 
     screen<ReviewsRoute>(stack) { nav ->
-        ReviewsScreen(ReviewsNavigation(nav.back, nav.route(), openPost = { nav.navigate(PostRoute(it)) },
-            openMember = { nav.navigate(PublicProfileRoute(it)) }))
+        val route = nav.route<ReviewsRoute>()
+
+        ReviewsScreen(ReviewsNavigation(nav.back, route, openPost = { nav.navigate(PostRoute(it)) },
+            openMember = { nav.navigate(PublicProfileRoute(it)) }, share = {
+                val composer = ComposerRoute.withReview(it.id, DraftReview(route.novelId, it.rating, it.body))
+
+                nav.move { pushSingleTop(composer) }
+            }))
     }
 }
 

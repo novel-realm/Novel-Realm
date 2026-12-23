@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.review.overview
 
 import androidx.lifecycle.viewModelScope
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
+import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.outbox.OutboxPhase
 import com.novelrealm.mobile.core.data.outbox.PostFailure
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
@@ -47,6 +48,8 @@ class ReviewsActionTest {
         onSummary = { reviewSummaryResponse(1) }
         onMyReview = { mine }
     }
+
+    private val shared = PostDraft(reviewId = 9L)
 
     private val drafts by lazy {
         LocalDraftStore(CoroutineScope(main.dispatcher), { folder.root }) { 7L }.open()
@@ -105,8 +108,7 @@ class ReviewsActionTest {
 
         val model = viewModel(outbox)
 
-        model.onAction(ReviewsAction.Publish)
-        model.onAction(ReviewsAction.Publish)
+        outbox.send(shared)
         assertEquals(1, attempts)
         assertEquals("From elsewhere", model.uiState.value.myBody)
         assertEquals(86L, model.uiState.value.shareable?.postId)
@@ -117,7 +119,7 @@ class ReviewsActionTest {
     @Test
     fun anEditSavedWhileThePublicationEndsKeepsItsWordsAndGetsItsPost() = runTest {
         val read = CompletableDeferred<Unit>()
-        val model = viewModel(outbox { _, _ ->
+        val outbox = outbox { _, _ ->
             val published = mine.copy(postId = 85L)
             reviewApi.onMyReview = {
                 read.await()
@@ -125,11 +127,13 @@ class ReviewsActionTest {
             }
 
             85L
-        })
+        }
+
+        val model = viewModel(outbox)
 
         reviewApi.onUpsert = { body -> mine.copy(body = body.body) }
 
-        model.onAction(ReviewsAction.Publish)
+        outbox.send(shared)
         model.onAction(ReviewsAction.ChangeBody("Newer words"))
         model.onAction(ReviewsAction.Save)
         read.complete(Unit)
@@ -143,7 +147,7 @@ class ReviewsActionTest {
         val outbox = outbox { _, _ -> throw refusal(TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS") }
         val model = viewModel(outbox)
 
-        model.onAction(ReviewsAction.Publish)
+        outbox.send(shared)
 
         val failure = (model.uiState.value.publication as OutboxPhase.Failed).reason as PostFailure.Request
         assertEquals(TOO_MANY_REQUESTS, failure.error.code)
@@ -157,6 +161,19 @@ class ReviewsActionTest {
     }
 
     @Test
+    fun theWordsWrittenWithAReviewStayInTheFilOnceTheReviewIsDeleted() = runTest {
+        val outbox = outbox { _, _ -> throw refusal(TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS") }
+        val model = viewModel(outbox)
+        outbox.send(shared.copy(text = "Read it in one night"))
+
+        reviewApi.onDeleteMine = {}
+        model.onAction(ReviewsAction.Delete)
+        model.resolveDeletion(undo = false)
+
+        assertEquals("Read it in one night", outbox.posts.value.single().draft.text)
+    }
+
+    @Test
     fun aPublicationGoesOnOnceTheReviewsAreClosedAndShowsWhenTheyOpenAgain() = runTest {
         val answer = CompletableDeferred<Unit>()
         val outbox = outbox { _, _ ->
@@ -166,7 +183,7 @@ class ReviewsActionTest {
         }
 
         val closed = viewModel(outbox)
-        closed.onAction(ReviewsAction.Publish)
+        outbox.send(shared)
         closed.viewModelScope.cancel()
 
         val reopened = viewModel(outbox)
@@ -190,16 +207,17 @@ class ReviewsActionTest {
             85L
         }
 
-        viewModel(outbox(publish)).onAction(ReviewsAction.Publish)
+        outbox(publish).send(shared)
 
-        val restored = viewModel(outbox(publish))
-        restored.onAction(ReviewsAction.Publish)
+        val outbox = outbox(publish)
+        val restored = viewModel(outbox)
+        restored.onAction(ReviewsAction.RetryPublication)
         assertEquals(keys[0], keys[1])
         assertEquals(85L, restored.uiState.value.shareable?.postId)
 
         mine = mine.copy(postId = null)
         restored.onAction(ReviewsAction.Returned)
-        restored.onAction(ReviewsAction.Publish)
+        outbox.send(PostDraft(reviewId = 9L))
         assertEquals(2, keys.distinct().size)
     }
 

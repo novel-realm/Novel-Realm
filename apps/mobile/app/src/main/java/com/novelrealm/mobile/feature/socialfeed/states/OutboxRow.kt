@@ -44,7 +44,7 @@ import java.io.File
 /**
  * A post of the member on its way, on top of the tab: its first image and a bar that fills as the images leave; a line
  * while it waits for the posts before it; then « Réessayer » and « Abandonner » when it failed, and a tap that opens it
- * again in the composer, unless it shares a review, which is written elsewhere.
+ * again in the composer.
  */
 @Composable
 fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = Modifier) {
@@ -64,7 +64,7 @@ fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = M
 
             OutboxLine(post.draft, label ?: stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_message))
         }
-        is OutboxPhase.Failed -> Row(modifier.clickable(enabled = post.draft.reviewId == null,
+        is OutboxPhase.Failed -> Row(modifier.clickable(
             onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_post_description),
             onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {

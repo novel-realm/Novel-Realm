@@ -24,7 +24,7 @@ internal interface OutboxTrack {
     /** The server has the post; [post] is null when its answer could not be read. */
     fun published(post: SocialPostResponse?)
 
-    /** The review of the post was already in the feed, shared from another device: there is nothing left to send. */
+    /** The review of the post was already in the feed, shared from another device, and the post says nothing more. */
     fun alreadyShared()
 }
 
@@ -76,7 +76,7 @@ internal class OutboxDelivery(
             is ApiResult.Success -> track.published(result.data)
             is ApiResult.Error -> when {
                 fate == WriteFate.Delivered -> track.published(null)
-                result.reason == "REVIEW_ALREADY_POSTED" -> track.alreadyShared()
+                result.reason == "REVIEW_ALREADY_POSTED" && draft.text.isBlank() -> track.alreadyShared()
                 else -> track.phase(OutboxPhase.Failed(PostFailure.Request(result)))
             }
         }

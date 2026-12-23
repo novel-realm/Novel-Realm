@@ -45,6 +45,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
@@ -88,7 +89,7 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
         }
 
         page.shareable?.takeUnless { editing && page.dirty }?.let { review ->
-            ReviewPublication(review.postId, page, navigation.openPost, viewModel::onAction)
+            ReviewPublication(review, page, navigation, viewModel::onAction)
         }
     }
 }
@@ -178,8 +179,9 @@ private fun editorFeedback(page: ReviewsUiState, onAction: (ReviewsAction) -> Un
 }
 
 @Composable
-private fun ReviewPublication(postId: Long?, page: ReviewsUiState, open: (Long) -> Unit,
+private fun ReviewPublication(review: ReviewResponse, page: ReviewsUiState, navigation: ReviewsNavigation,
     send: (ReviewsAction) -> Unit) {
+    val postId = review.postId
     val failure = page.publicationError
     val label = when {
         postId != null -> R.string.feed_published_view_label
@@ -195,7 +197,11 @@ private fun ReviewPublication(postId: Long?, page: ReviewsUiState, open: (Long) 
             Modifier.padding(horizontal = NrSpace.lg))
 
         NrButton(NrButtonSpec(stringResource(label), NrButtonKind.Text, status), {
-            if (postId != null) open(postId) else send(ReviewsAction.Publish)
+            when {
+                postId != null -> navigation.openPost(postId)
+                failure != null -> send(ReviewsAction.RetryPublication)
+                else -> navigation.share(review)
+            }
         }, Modifier.fillMaxWidth())
     }
 }

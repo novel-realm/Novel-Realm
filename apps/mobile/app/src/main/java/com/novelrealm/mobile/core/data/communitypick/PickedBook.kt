@@ -17,6 +17,8 @@ data class PickNovel(
     val readAt: Instant? = null,
 )
 
+data class PickedNovel(val title: String, val cover: String?)
+
 /** A chapter of the phone a post or a message may name; its [number] is null when its site gives it none. */
 data class PickChapter(val chapterId: Long, val name: String, val number: Double?, val read: Boolean = false)
 
