@@ -6,6 +6,7 @@ import com.novelrealm.client.model.SyncNovelPull
 import com.novelrealm.client.model.SyncResponse
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.sync.EchoedValue
+import com.novelrealm.mobile.core.data.sync.MergedCategory
 import com.novelrealm.mobile.core.data.sync.PulledValue
 import com.novelrealm.mobile.core.data.sync.acknowledgeChapters
 import com.novelrealm.mobile.core.data.sync.acknowledgeNovels
@@ -44,7 +45,15 @@ class SyncResponseApplier(
     private val handler: DatabaseHandler,
     private val locks: NovelWriteLocks,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val onCategoryMerged: (MergedCategory) -> Unit = {},
+    private val onServerReset: suspend () -> Unit = {},
 ) {
+
+    /** The profile applied [merges]: what names a category outside of it, as the settings do, follows. */
+    fun followMerges(merges: List<MergedCategory>) = merges.forEach(onCategoryMerged)
+
+    /** The server lost what it held: what it took outside of the batches, as the custom covers, goes again. */
+    suspend fun followReset() = onServerReset()
 
     suspend fun apply(response: SyncResponse, sent: SentRows, mode: ApplyMode = ApplyMode.Sync) {
         if (mode == ApplyMode.Sync) acknowledge(sent, response.appliedBatch.toString())

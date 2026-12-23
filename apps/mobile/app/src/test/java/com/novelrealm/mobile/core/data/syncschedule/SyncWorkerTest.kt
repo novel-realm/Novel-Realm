@@ -15,7 +15,6 @@ import com.novelrealm.mobile.core.data.syncrun.SITE
 import com.novelrealm.mobile.core.data.syncrun.SyncDevice
 import com.novelrealm.mobile.core.data.syncrun.SyncOutcome
 import com.novelrealm.mobile.core.data.syncrun.TOLERANCE_MILLIS
-import com.novelrealm.mobile.core.database.profile.ProfileKey
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -27,17 +26,6 @@ private const val HOUR_MILLIS = 3_600_000L
 
 /** A stamp ahead of the server's clock but within what it accepts. */
 private const val LATER_MILLIS = 90_000L
-
-/** No job runs in these tests: they run the sync themselves. */
-private object NoWork : SyncWork {
-    override fun sync(profile: ProfileKey, delayMillis: Long, attempt: Int) = Unit
-
-    override fun syncPeriodically(profile: ProfileKey) = Unit
-
-    override fun uploadCovers(profile: ProfileKey) = Unit
-
-    override suspend fun cancel(profile: ProfileKey) = Unit
-}
 
 /**
  * The sync of plan 2.10 against [FakeSyncServer], the model of the server that follows the shared vectors: what a
@@ -244,42 +232,20 @@ class SyncWorkerTest {
     }
 
     @Test
-    fun aRetryableRefusalGoesAgainOnceTheIndexChanges() = runTest {
-        val server = FakeSyncServer().apply { refusedSources += SITE }
+    fun aReadingTimeAnEarlierVersionCountedBelowZeroIsSentAsNoneAndSetBack() = runTest {
+        val server = FakeSyncServer()
         val phone = SyncDevice.open(server)
-        val scheduler = SyncScheduler(NoWork, phone.loop, phone.fixture.handler, backgroundScope, object : SyncHooks {})
 
         phone.addNovel()
-        phone.sync()
-        phone.sync()
-
-        assertTrue(server.requests.last().novels.isEmpty())
-
-        server.refusedSources.clear()
-        scheduler.onIndexChanged()
+        readAndPosition(phone)
+        phone.execute("UPDATE history SET read_duration = -593463, read_duration_unsynced = -593463")
         phone.sync()
 
-        assertEquals(1, server.requests.last().novels.size)
-        assertEquals(listOf(0L, 0L), listOf(phone.number("SELECT count(*) FROM sync_rejection"), phone.pending()))
-    }
-
-    @Test
-    fun theChaptersOfARefusedNovelKeepTheirMarksUntilItGoesAgain() = runTest {
-        val server = FakeSyncServer().apply { refusedSources += SITE }
-        val phone = SyncDevice.open(server)
-        val scheduler = SyncScheduler(NoWork, phone.loop, phone.fixture.handler, backgroundScope, object : SyncHooks {})
-
-        phone.addNovel()
-        phone.markRead(phone.chapterRows().first().id)
-        phone.sync()
-        server.refusedSources.clear()
-        scheduler.onIndexChanged()
-        phone.sync()
-
-        val chapter = server.novels.values.single().chapters.values.first()
-
-        assertEquals(true, chapter.read?.value)
-        assertEquals(0L, phone.pending())
+        assertEquals(0L, server.requests.first().novels.single().chapters.minOf { it.durationAdd })
+        assertEquals(listOf(0L, 0L), listOf(
+            phone.number("SELECT read_duration FROM history"),
+            phone.number("SELECT read_duration_unsynced FROM history"),
+        ))
     }
 
     @Test

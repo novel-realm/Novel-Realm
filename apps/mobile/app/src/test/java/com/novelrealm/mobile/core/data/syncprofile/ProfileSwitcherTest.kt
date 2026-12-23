@@ -3,12 +3,12 @@ package com.novelrealm.mobile.core.data.syncprofile
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
+import com.novelrealm.mobile.core.data.download.DownloadTestbed
+import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.source.online.HttpSource
@@ -16,25 +16,23 @@ import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.syncapply.SyncResponseApplier
 import com.novelrealm.mobile.core.data.syncrun.PULL_AFTER_MERGE
 import com.novelrealm.mobile.core.data.syncrun.PULL_FIRST
-import com.novelrealm.mobile.core.database.Database
+import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.FAVORITE_TIME
-import com.novelrealm.mobile.core.database.driver.DatabaseOpener
+import com.novelrealm.mobile.core.database.ProfilesFixture
 import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.networkNovel
-import com.novelrealm.mobile.core.database.profile.DatabaseHandler
-import com.novelrealm.mobile.core.database.profile.DeviceIdentity
-import com.novelrealm.mobile.core.database.profile.ProfileDatabase
 import com.novelrealm.mobile.core.database.profile.ProfileKey
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import java.io.File
-import java.util.Properties
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,28 +41,16 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private val ACCOUNT = ProfileKey.Account(7)
+private val OTHER_ACCOUNT = ProfileKey.Account(8)
 
-/** Opens each profile in a file of [folder], as the phone does, the schema created in a new one. */
-private class FileOpener(private val folder: File) : DatabaseOpener {
-    override suspend fun open(fileName: String): SqlDriver {
-        val file = File(folder.apply { mkdirs() }, fileName)
-        val fresh = !file.exists()
-        val driver = JdbcSqliteDriver("jdbc:sqlite:${file.path}", Properties().apply { put("foreign_keys", "true") })
-
-        if (fresh) Database.Schema.create(driver).await()
-
-        return driver
-    }
-}
-
-/** The steps of a switch, in the order they ran; [stopping] holds the stop as a running job would. */
+/** The steps of a switch, in the order they ran; [stopping] runs during the stop as the end of a job would. */
 private class RecordingSteps : ProfileSteps {
     val calls = mutableListOf<String>()
-    var stopping = CompletableDeferred(Unit)
+    var stopping: suspend () -> Unit = {}
 
     override suspend fun stop(profile: ProfileKey) {
         calls += "stop ${profile.name}"
-        stopping.await()
+        stopping()
         calls += "stopped ${profile.name}"
     }
 
@@ -75,6 +61,10 @@ private class RecordingSteps : ProfileSteps {
     override suspend fun withoutSync(block: suspend () -> Unit) {
         calls += "close and open"
         block()
+    }
+
+    override suspend fun opened(profile: ProfileKey) {
+        calls += "opened ${profile.name}"
     }
 
     override fun start(profile: ProfileKey) {
@@ -93,15 +83,16 @@ private class RecordingSteps : ProfileSteps {
 /** A phone with its profile files in a folder, switched as the session changes. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private class Phone(folder: File, scope: TestScope) {
-    val profileFolder = File(folder, "profiles")
-    val opener = FileOpener(profileFolder)
-    val profiles = ProfileDatabase(opener, DeviceIdentity(File(folder, "devices")), UnconfinedTestDispatcher())
-    val handler = DatabaseHandler(profiles, UnconfinedTestDispatcher())
-    val files = ProfileFiles(profileFolder)
+    private val databases = ProfilesFixture(folder)
+    val profileFolder = databases.profileFolder
+    val opener = databases.opener
+    val profiles = databases.profiles
+    val handler = databases.handler
+    val files = databases.files
     val steps = RecordingSteps()
     val writes = ProfileWrites(profiles, scope.backgroundScope)
     val switcher = ProfileSwitcher(profiles, handler, writes,
-        FirstSignIn(profiles, files, opener) { SyncResponseApplier(it, NovelWriteLocks()) }, files, steps)
+        FirstSignIn(profiles, files, opener) { SyncResponseApplier(it, NovelWriteLocks()) }, steps)
 
     suspend fun addNovel(title: String, read: Int? = null): Long {
         val source = SourceRepository(handler).ensureSource("site")
@@ -228,9 +219,10 @@ class ProfileSwitcherTest {
 
         val novel = phone.addNovel("River")
         val queued = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
 
         phone.steps.calls.clear()
-        phone.steps.stopping = CompletableDeferred()
+        phone.steps.stopping = stopped::await
         phone.writes.launch {
             queued.await()
             NovelRepository(phone.handler).update(NovelUpdate(novel) { notes = "queued" })
@@ -245,12 +237,12 @@ class ProfileSwitcherTest {
         assertEquals(listOf("stop 7"), phone.steps.calls)
 
         phone.writes.launch { NovelRepository(phone.handler).update(NovelUpdate(novel) { notes = "dropped" }) }
-        phone.steps.stopping.complete(Unit)
+        stopped.complete(Unit)
         switching.join()
         phone.switcher.switchTo(ACCOUNT)
 
-        assertEquals(listOf("stop 7", "stopped 7", "notifications 7", "close and open", "start local", "restart"),
-            phone.steps.calls.take(6))
+        assertEquals(listOf("stop 7", "stopped 7", "notifications 7", "close and open", "opened local",
+            "start local", "restart"), phone.steps.calls.take(7))
         assertEquals("queued", phone.handler.await { novelQueries.getNovelById(novel).awaitAsOneOrNull()?.user_notes })
     }
 
@@ -276,5 +268,42 @@ class ProfileSwitcherTest {
         assertEquals(accountNovel, localNovel)
         assertEquals("", phone.handler.await { novelQueries.getNovelById(localNovel).awaitAsOne().user_notes })
     }
-}
 
+    @Test
+    fun aSwitchWaitsForNoSiteAndAnAnswerThatComesAfterItLeavesEveryQueueAlone() = runTest {
+        val phone = Phone(folder.root, this)
+        val bed = DownloadTestbed.over(DatabaseFixture.open(), backgroundScope,
+            UnconfinedTestDispatcher(testScheduler), phone.handler)
+        val (novel, chapters) = bed.novelWithChapters(3)
+        val answered = CompletableDeferred<Unit>()
+
+        phone.switcher.switchTo(OTHER_ACCOUNT)
+        phone.addNovel("Mountain")
+        bed.store.addAll(chapters.map { Download(bed.source, novel, it) })
+        phone.switcher.switchTo(ACCOUNT)
+        phone.addNovel("River")
+        phone.steps.stopping = bed.downloader::close
+        // A page already arriving, whose read cannot be cancelled
+        bed.source.answer = {
+            withContext(NonCancellable) { answered.await() }
+            "Text"
+        }
+
+        bed.manager.downloadChapters(novel, chapters)
+        runCurrent()
+        launch { phone.switcher.switchTo(OTHER_ACCOUNT) }
+        runCurrent()
+
+        assertEquals(listOf(chapters[0].url), bed.source.requests)
+        assertEquals(OTHER_ACCOUNT, phone.profiles.session.value?.key)
+
+        answered.complete(Unit)
+        runCurrent()
+
+        assertEquals(chapters.map { it.id }, bed.store.restore().map { it.chapterId })
+
+        phone.switcher.switchTo(ACCOUNT)
+
+        assertEquals(chapters.map { it.id }, bed.store.restore().map { it.chapterId })
+    }
+}

@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.sync.MergedCategory
 import com.novelrealm.mobile.core.data.syncapply.SyncResponseApplier
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
@@ -29,8 +30,11 @@ const val SITE = "site"
 /** A device of the account: its own profile database, syncing with [server]. */
 class SyncDevice private constructor(val fixture: DatabaseFixture, val server: FakeSyncServer, val sourceId: Long) {
 
+    val mergedCategories = mutableListOf<MergedCategory>()
+
     val loop = SyncLoop(fixture.handler, fixture.profiles, server,
-        SyncResponseApplier(fixture.handler, NovelWriteLocks()), SYNC_JSON) { server.now() }
+        SyncResponseApplier(fixture.handler, NovelWriteLocks(), onCategoryMerged = { mergedCategories += it }),
+        SYNC_JSON) { server.now() }
 
     val deviceId: String get() = checkNotNull(fixture.profiles.session.value).deviceId
 

@@ -1,9 +1,7 @@
 package com.novelrealm.mobile.core.data.syncschedule
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.novelrealm.mobile.core.data.sync.markRefusedRow
 import com.novelrealm.mobile.core.data.syncrun.SyncLoop
 import com.novelrealm.mobile.core.data.syncrun.SyncOutcome
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
@@ -42,8 +40,9 @@ interface SyncHooks {
  * Every trigger of the sync (plan 2.10.8). A write pushes 5 s after the last one; a finished chapter, the app leaving
  * the screen, the library update, a pull to refresh and the server's `sync` push go at once; the return to the app
  * pulls when the last sync is over a minute old; a job runs every six hours. A community call first flushes what waits,
- * within 1.5 s. A failed sync tries again after 30 s, then twice as long each time up to an hour; a 401 stops it until
- * the session comes back. Only the open account profile syncs: the signed-out profile never does.
+ * within 1.5 s. A failed sync tries again after 30 s, then twice as long each time up to an hour, and no trigger waits
+ * for that try; a 401 stops it until the session comes back. Only the open account profile syncs: the signed-out
+ * profile never does.
  */
 class SyncScheduler(
     private val work: SyncWork,
@@ -76,7 +75,17 @@ class SyncScheduler(
     fun requestSync() {
         val profile = account ?: return
 
-        if (queued.compareAndSet(false, true)) work.sync(profile, 0, 0)
+        if (queued.compareAndSet(false, true)) work.sync(profile)
+    }
+
+    /** The member asked for a sync: what the server refused goes again too, since its rows kept their marks. */
+    fun requestMemberSync() {
+        if (account == null) return
+
+        scope.launch {
+            handler.write { database.sync_rejectionQueries.removeAll() }
+            requestSync()
+        }
     }
 
     /** The app came back to the screen: a pull when the last one is over a minute old. */
@@ -107,17 +116,6 @@ class SyncScheduler(
         return withTimeoutOrNull(budget) { !hasPending() || loop.run() == SyncOutcome.Done } ?: false
     }
 
-    /** The index of the extensions changed: a row refused for a source it did not know yet goes again. */
-    suspend fun onIndexChanged() {
-        if (account == null) return
-
-        handler.write {
-            database.sync_rejectionQueries.getRejections().awaitAsList().filter { it.retryable }.forEach {
-                markRefusedRow(it.entity, it.entity_key)
-            }
-        }
-    }
-
     /** The profile [profile] opened: its periodic job, and a first sync. */
     fun start(profile: ProfileKey) {
         if (profile !is ProfileKey.Account) return
@@ -142,14 +140,14 @@ class SyncScheduler(
 
         when (loop.run(profile)) {
             SyncOutcome.Done -> hooks.afterSync(profile)
-            SyncOutcome.Retry -> work.sync(profile, backoff(attempt).inWholeMilliseconds, attempt + 1)
+            SyncOutcome.Retry -> work.retry(profile, backoff(attempt).inWholeMilliseconds, attempt + 1)
             // The network layer heard the same 401 first: it ended the session, and the account's file goes with it.
             SyncOutcome.AccountDeleted, SyncOutcome.NotSignedIn, SyncOutcome.Unauthorized, is SyncOutcome.Failed -> Unit
         }
     }
 
-    /** Whether rows wait for a push. */
-    suspend fun hasPending(): Boolean = handler.await { sync_statusQueries.countPending().awaitAsOne() } > 0
+    /** Whether rows wait for a push, those the server refused aside: they would not go. */
+    suspend fun hasPending(): Boolean = handler.await { sync_statusQueries.countUnsent().awaitAsOne() }.pending > 0
 }
 
 /** The wait before the try after [attempt] failed ones: 30 s, then twice as long each time, at most an hour. */

@@ -143,12 +143,19 @@ class SyncLoop(
         }
 
         val refused = SyncAnswers.storeRejections(handler, response, batch.sent, clock())
+        val accepted = batch.sent.without(refused)
         val pullEnded = state.pullFirst?.takeUnless { response.more }
 
         SyncAnswers.clampClock(handler, response)
-        applier.apply(response, batch.sent.without(refused))
+        applier.apply(response, accepted)
+        SyncAnswers.forgetRejections(handler, response, accepted, refused)
         SyncAnswers.finish(handler, response, sentAt, clock())
-        pullEnded?.let { SyncAnswers.endPullFirst(handler, repository, it) }
+
+        if (pullEnded == PULL_AFTER_RESET) applier.followReset()
+
+        val joined = pullEnded?.let { SyncAnswers.endPullFirst(handler, repository, it) }
+
+        applier.followMerges(SyncAnswers.categoryMergesOf(response) + joined.orEmpty())
 
         return response.more || pullEnded != null
     }

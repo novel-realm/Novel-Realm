@@ -25,10 +25,33 @@ class CoverTransfer(
     private val clock: Clock = Clock.System,
 ) {
 
+    /** Whether an image the open profile names waits for its upload. */
+    suspend fun hasPending(): Boolean = pending().isNotEmpty()
+
     /** Sends the covers waiting; false when one must go again later. */
     suspend fun upload(): Boolean = withContext(io) {
-        covers.pending().all { sha256 -> uploadOne(sha256) }
+        pending().all { sha256 -> uploadOne(sha256) }
     }
+
+    /** The images that wait while the server has their novel: a novel that waits too counts for its cover. */
+    suspend fun countLeftBehind(): Int =
+        pending().intersect(handler.await { sync_collectQueries.getSentCustomCovers().awaitAsList() }.toSet()).size
+
+    /** The server lost the images it held: those the profile names and this device keeps go up again. */
+    suspend fun sendAgain() {
+        val named = named()
+
+        withContext(io) { named.filter { covers.file(it) != null }.forEach(covers::waitForUpload) }
+    }
+
+    // The folder is of the phone: an image the open profile does not name waits for the account that chose it
+    private suspend fun pending(): List<String> {
+        val waiting = withContext(io) { covers.pending() }
+
+        return if (waiting.isEmpty()) waiting else waiting.intersect(named().toSet()).toList()
+    }
+
+    private suspend fun named(): List<String> = handler.await { sync_collectQueries.getCustomCovers().awaitAsList() }
 
     /**
      * Fetches the images the profile names and this device lacks; one that fails comes at the next sync. The novels
@@ -36,11 +59,10 @@ class CoverTransfer(
      * loader draws it in place of the site's cover it drew meanwhile.
      */
     suspend fun downloadMissing() {
-        val named = handler.await { sync_collectQueries.getCustomCovers().awaitAsList() }
-            .filter { CustomCovers.isHash(it) && covers.file(it) == null }
+        val missing = named().filter { CustomCovers.isHash(it) && covers.file(it) == null }
 
         val arrived = withContext(io) {
-            named.filter { sha256 ->
+            missing.filter { sha256 ->
                 val bytes = safeApiCall { api.download(sha256).use { it.bytes() } }
 
                 bytes is ApiResult.Success && covers.storeDownloaded(sha256, bytes.data)

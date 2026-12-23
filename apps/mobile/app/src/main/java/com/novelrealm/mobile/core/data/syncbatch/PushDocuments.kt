@@ -54,7 +54,7 @@ internal fun GetSyncNovels.toPush(
 
 /** A chapter entry: every group of the chapter the member set, and the reading time added since the last push. */
 internal fun GetDirtyChapterEntries.toPush(): SyncChapterPush = SyncChapterPush(
-    durationAdd = if (history_dirty == true) read_duration_unsynced ?: 0 else 0,
+    durationAdd = durationToSend,
     name = remote_name,
     number = remote_chapter_number,
     url = remote_url,
@@ -78,8 +78,15 @@ internal fun GetDirtyChapterEntries.toSent(key: String): SentChapter = SentChapt
     marked = sync_dirty,
     positionVersion = position_version.takeIf { position_dirty == true },
     historyVersion = history_version.takeIf { history_dirty == true },
-    duration = if (history_dirty == true) read_duration_unsynced ?: 0 else 0,
+    duration = durationToSend,
 )
+
+/**
+ * The reading time to send. A clock set back during a reading left some phones less than none, which the server refuses
+ * with the whole batch: they send none, and the acknowledged batch brings the row back to zero.
+ */
+private val GetDirtyChapterEntries.durationToSend: Long
+    get() = if (history_dirty == true) (read_duration_unsynced ?: 0).coerceAtLeast(0) else 0
 
 /** A membership, or null for a category whose uuid the server could not read. */
 internal fun GetDirtyMembershipsOfNovels.toPush(): SyncMembership? =

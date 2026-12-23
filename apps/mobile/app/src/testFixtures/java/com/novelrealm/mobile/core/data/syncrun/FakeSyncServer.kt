@@ -116,7 +116,7 @@ class FakeSyncServer(var now: () -> Long = System::currentTimeMillis, private va
     private var seq = 0L
     private var ids = 0L
     private val preferences = mutableMapOf<String, Pair<Stamped<String>, Long>>()
-    private val clears = mutableMapOf<String, Pair<Long, Long>>()
+    val clears = mutableMapOf<String, Pair<Long, Long>>()
     private val workMerges = mutableListOf<Pair<SyncWorkMerge, Long>>()
     private val categoryMergeLog = mutableListOf<Pair<SyncCategoryMerge, Long>>()
     private val said = mutableMapOf<UUID, Said>()
@@ -182,7 +182,7 @@ class FakeSyncServer(var now: () -> Long = System::currentTimeMillis, private va
     private fun apply(request: SyncRequest, words: Said) {
         val by = request.deviceId.toString()
 
-        request.historyClears.forEach { clear(it, by, words) }
+        request.historyClears.forEach { push -> refusal(push)?.let { words.rejected += it } ?: clear(push, by, words) }
         request.categories.forEach { category(it, by, words) }
         request.preferences.forEach { preference(it, by, words) }
         request.novels.forEach { novel ->
@@ -190,6 +190,18 @@ class FakeSyncServer(var now: () -> Long = System::currentTimeMillis, private va
         }
 
         mergeCategoriesOfOneName(words)
+    }
+
+    /** A clear of a novel of a refused source, as one the quota of the account leaves no room for. */
+    private fun refusal(clear: SyncHistoryClear): SyncRejection? {
+        val source = clear.scope.substringBefore('|')
+        val kind = SyncRejectionKind.SYNC_QUOTA_REACHED
+
+        if (source !in refusedSources) return null
+
+        return SyncRejection(categoryUuid = null, chapterUrl = null, entity = SyncEntity.HISTORY_CLEAR,
+            message = kind.value, preferenceKey = null, reason = kind, retryable = true, source = source,
+            url = clear.scope.substringAfter('|'))
     }
 
     private fun refusal(novel: SyncNovelPush): SyncRejection? {
@@ -200,8 +212,7 @@ class FakeSyncServer(var now: () -> Long = System::currentTimeMillis, private va
         }
 
         return SyncRejection(categoryUuid = null, chapterUrl = null, entity = SyncEntity.NOVEL, message = kind.value,
-            preferenceKey = null, reason = kind, retryable = kind == SyncRejectionKind.SYNC_SOURCE_INVALID,
-            source = novel.source, url = novel.url)
+            preferenceKey = null, reason = kind, retryable = false, source = novel.source, url = novel.url)
     }
 
     private fun stamper(by: String, words: Said, where: (SyncGroup) -> SyncClamped) = Stamper(by, words, now(), where)

@@ -86,6 +86,12 @@ class CoverCache(root: () -> File) {
     /** Deletes the custom cover whose image hashes to [hash]; whether a file went. */
     fun deleteCustomCover(hash: String?): Boolean = getCustomCoverFile(hash)?.let { it.exists() && it.delete() } == true
 
+    /** Deletes every cover, the custom ones too. */
+    fun clear() {
+        cacheDir.deleteRecursively()
+        customCoverCacheDir.mkdirs()
+    }
+
     private fun folder(name: String): File = File(root, name).also { it.mkdirs() }
 }
 

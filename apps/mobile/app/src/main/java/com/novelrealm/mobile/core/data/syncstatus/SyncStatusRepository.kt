@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.core.data.syncstatus
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.novelrealm.mobile.core.data.syncprofile.ProfileSwitcher
+import com.novelrealm.mobile.core.data.synccover.CoverTransfer
 import com.novelrealm.mobile.core.data.syncrun.SyncLoop
 import com.novelrealm.mobile.core.data.syncschedule.SyncScheduler
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
@@ -26,47 +26,50 @@ data class SyncStatus(
     val failing: Boolean,
 )
 
+/** The changes that never reached the server: those [waiting] for the next push, and those it [refused] to take. */
+data class UnsentChanges(val waiting: Long, val refused: Long)
+
 /** The sync as the member sees it: its state, a sync on request, and the flush before a sign-out. */
 class SyncStatusRepository(
     private val handler: DatabaseHandler,
     private val loop: SyncLoop,
     private val scheduler: SyncScheduler,
-    private val switcher: ProfileSwitcher,
+    private val covers: CoverTransfer,
 ) {
 
     fun status(): Flow<SyncStatus> = combine(
-        handler.subscribeToOne { sync_statusQueries.countPending() },
+        handler.subscribeToOne { sync_statusQueries.countUnsent() },
         handler.subscribeToOne { sync_rejectionQueries.countRejections() },
         handler.subscribeToList { sync_statusQueries.getSyncMeta() },
-    ) { pending, refused, meta ->
+    ) { unsent, refused, meta ->
         val values = meta.associate { it.key to it.value_ }
 
         SyncStatus(
             signedIn = loop.account != null,
             lastSyncAt = values[MetaKeys.LAST_SYNC_AT]?.toLongOrNull(),
-            pending = pending,
+            pending = unsent.pending,
             refused = refused,
             failing = values[MetaKeys.LAST_SYNC_ERROR] != null,
         )
     }
 
     /** A sync now, the member asked for it. */
-    fun syncNow() = scheduler.requestSync()
+    fun syncNow() = scheduler.requestMemberSync()
 
     /**
-     * Before a sign-out: the changes waiting go, within 5 s, and the count of those still waiting comes back, 0 when
-     * all reached the server or the profile never syncs.
+     * Before a sign-out: the changes waiting go, then the images of the covers chosen here, within 5 s, and those that
+     * did not reach the server come back, none when the profile never syncs.
      */
-    suspend fun flushBeforeSignOut(): Long {
-        if (loop.account == null) return 0
+    suspend fun flushBeforeSignOut(): UnsentChanges {
+        if (loop.account == null) return UnsentChanges(0, 0)
 
-        withTimeoutOrNull(SIGN_OUT_BUDGET) { loop.run() }
+        withTimeoutOrNull(SIGN_OUT_BUDGET) {
+            loop.run()
+            covers.upload()
+        }
 
-        return handler.await { sync_statusQueries.countPending().awaitAsOne() }
-    }
+        val unsent = handler.await { sync_statusQueries.countUnsent().awaitAsOne() }
 
-    /** The member signs out and removes this phone's data: the account's file goes once the sign-out closed it. */
-    suspend fun removeOnSignOut() {
-        loop.account?.let { switcher.accountDeleted(it) }
+        return UnsentChanges(unsent.pending + covers.countLeftBehind(), unsent.refused)
     }
 }

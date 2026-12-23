@@ -44,6 +44,7 @@ data class SentRows(
             },
             memberships = memberships.filterNot { it.novelId in novelIds },
             categories = categories.filterNot { (RejectedEntity.CATEGORY to it.uuid) in refused },
+            clears = clears.filterNot { (RejectedEntity.HISTORY_CLEAR to it.scope) in refused },
             preferences = preferences.filterNot { (RejectedEntity.PREFERENCE to it.key) in refused },
         )
     }
@@ -53,6 +54,7 @@ data class SentRows(
         RejectedEntity.NOVEL -> novels.firstOrNull { it.key == key }?.version
         RejectedEntity.CHAPTER -> chapters.firstOrNull { it.key == key }?.version
         RejectedEntity.CATEGORY -> categories.firstOrNull { it.uuid == key }?.version
+        RejectedEntity.HISTORY_CLEAR -> clears.firstOrNull { it.scope == key }?.clearedAt
         else -> preferences.firstOrNull { it.key == key }?.version
     }
 }

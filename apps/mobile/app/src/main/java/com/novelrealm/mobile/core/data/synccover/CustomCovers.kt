@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.core.data.synccover
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.novelrealm.mobile.core.data.cover.CoverCache
+import com.novelrealm.mobile.core.data.syncprofile.ProfileDatabases
 import java.io.File
 import java.security.MessageDigest
 
@@ -31,9 +33,14 @@ class CustomCovers(private val cache: CoverCache) {
     fun store(bytes: ByteArray): String {
         val sha256 = cache.setCustomCoverToCache(bytes.inputStream())
 
-        marker(sha256).createNewFile()
+        waitForUpload(sha256)
 
         return sha256
+    }
+
+    /** The server does not hold [sha256], which goes up at the next upload. */
+    fun waitForUpload(sha256: String) {
+        marker(sha256).createNewFile()
     }
 
     /** The image of the cover [sha256], when this device holds it. */
@@ -64,6 +71,16 @@ class CustomCovers(private val cache: CoverCache) {
     fun forget(sha256: String) {
         uploaded(sha256)
         cache.deleteCustomCover(sha256)
+    }
+
+    /** Deletes the images no profile of this phone names, and their markers: those of an account erased. */
+    suspend fun forgetUnnamed(databases: ProfileDatabases) {
+        val named = databases.files.profiles().flatMapTo(HashSet()) { profile ->
+            databases.read(profile) { sync_collectQueries.getCustomCovers().awaitAsList() }
+        }
+
+        cache.customCoverFolder.listFiles().orEmpty().filterNot { it.name.removeSuffix(PENDING_SUFFIX) in named }
+            .forEach(File::delete)
     }
 
     private fun marker(sha256: String) = File(cache.customCoverFolder, sha256 + PENDING_SUFFIX)

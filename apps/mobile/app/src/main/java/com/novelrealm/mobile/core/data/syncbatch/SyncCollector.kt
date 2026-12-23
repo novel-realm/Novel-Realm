@@ -28,6 +28,7 @@ object RejectedEntity {
     const val CHAPTER = "chapter"
     const val CATEGORY = "category"
     const val PREFERENCE = "preference"
+    const val HISTORY_CLEAR = "history_clear"
 }
 
 /** Who sends the batch, and from where in the account's changes it pulls. */
@@ -79,7 +80,9 @@ class SyncCollector(private val clock: () -> Long = System::currentTimeMillis) {
                     .filterNot { refused.has(RejectedEntity.CATEGORY, it.uuid, it.sync_version) }
                     .mapNotNull { row -> row.toPush()?.let { row to it } }
                     .take(SyncLimits.CATEGORIES)
-                val clears = database.history_clearQueries.getDirtyClears().awaitAsList().take(SyncLimits.CLEARS)
+                val clears = database.history_clearQueries.getDirtyClears().awaitAsList()
+                    .filterNot { refused.has(RejectedEntity.HISTORY_CLEAR, it.scope, it.cleared_at) }
+                    .take(SyncLimits.CLEARS)
                 val preferences = database.synced_preferenceQueries.getDirtyPreferences().awaitAsList()
                     .filter { it.key in SyncedPreferenceKey.keys }
                     .filterNot { refused.has(RejectedEntity.PREFERENCE, it.key, it.sync_version) }
