@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
+import com.novelrealm.mobile.core.ui.report.reporting
 
 private const val CAROUSEL_MIN = 4
 
@@ -68,18 +70,35 @@ data class SuggestedReaders(
 }
 
 /**
- * [failed] says on the screen why a follow or a dismissal did not go through, and takes the failure off the list;
- * [menu] is what a held suggestion offers, [pick] what an item does to the member.
+ * What a suggestion leads to: the reader's profile, a [message] to them, and the full list. [failed] says on the screen
+ * why a follow or a dismissal did not go through, and takes the failure off the list.
  */
 data class SuggestionEvents(
     val open: (PersonIdentity) -> Unit,
     val follow: (Long) -> Unit,
     val dismiss: (Long) -> Unit,
+    val message: (Long) -> Unit,
     val seeAll: () -> Unit,
     val failed: (MemberFeedback) -> Unit,
-    val menu: List<MemberMenuItem>,
-    val pick: (PersonIdentity, MemberMenuItem) -> Unit,
 )
+
+/** The one menu of a suggested reader, whatever list or carousel shows them. */
+@Composable
+@ReadOnlyComposable
+fun suggestionMenu(person: PersonIdentity, message: (Long) -> Unit, dismiss: (Long) -> Unit): MemberMenuSpec {
+    val reports = reporting()
+
+    return MemberMenuSpec(SuggestionMenuItems) { item ->
+        when (item) {
+            MemberMenuItem.Message -> message(person.id)
+            MemberMenuItem.Report -> reports.member(person.id, person.pseudo)
+            else -> dismiss(person.id)
+        }
+    }
+}
+
+private val SuggestionMenuItems =
+    listOf(MemberMenuItem.Message, MemberMenuItem.StopSuggesting, MemberMenuItem.Report)
 
 private val SeeAllWidth = NrSocialGeometry.suggestionsWidth
 
@@ -114,7 +133,7 @@ fun SuggestionsSection(readers: SuggestedReaders, shown: Int, events: Suggestion
             readers.rows.take(shown).forEach { suggestion ->
                 key(suggestion.member.id) {
                     MemberRow(suggestion.spec(readers), events.of(suggestion),
-                        MemberMenuSpec(events.menu) { events.pick(suggestion.member.identity(), it) })
+                        suggestionMenu(suggestion.member.identity(), events.message, events.dismiss))
                 }
             }
         }
@@ -151,7 +170,7 @@ private fun ReaderCards(readers: SuggestedReaders, events: SuggestionEvents, mod
                 val motion = if (reduced) Modifier else Modifier.animateItem(fadeInSpec = null,
                     placementSpec = tween(Duration.enter, easing = Curve.standard), fadeOutSpec = tween(Duration.exit))
                 val person = suggestion.member.identity()
-                val menu = MemberMenuSpec(events.menu) { events.pick(person, it) }
+                val menu = suggestionMenu(person, events.message, events.dismiss)
 
                 MemberMenuHost(person.pseudo, menu, motion) { open ->
                     val card = PersonCardEvents(events.of(suggestion).copy(hold = open)) { events.dismiss(person.id) }

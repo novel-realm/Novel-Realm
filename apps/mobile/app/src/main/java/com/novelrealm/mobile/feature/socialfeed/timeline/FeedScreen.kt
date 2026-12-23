@@ -222,7 +222,7 @@ private fun FeedPages(tabs: FeedTabs, navigation: FeedNavigation) {
     val pager = tabs.pager
     // The pager, not the tabs built anew on every state, so that the hooks of the posts stay equal and they skip.
     val elsewhere = FeedElsewhere({ scope.launch { pager.animateScrollToPage(FeedScope.Community.ordinal) } },
-        navigation.readers, navigation.member)
+        navigation.readers, navigation.member, navigation.message)
     val sharing = rememberPostSharing(navigation) { tabs.models[tabs.pager.currentPage].onAction(FeedAction.Say(it)) }
     val sheet = menu != null || tabs.states.any { it.reporting != null || it.blocking != null }
 

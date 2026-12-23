@@ -86,8 +86,7 @@ private data class MemberListEvents(val page: MemberListPage, val send: (MemberL
             MemberMenuItem.RemoveFollower -> send(MemberListAction.RemoveFollower(person.id))
             MemberMenuItem.Mute -> send(MemberListAction.Mute(person.id))
             MemberMenuItem.Unmute -> send(MemberListAction.Mute(person.id, muted = false))
-            MemberMenuItem.StopSuggesting -> send(MemberListAction.DismissSuggestion(person.id))
-            MemberMenuItem.ForgetRecent -> Unit
+            MemberMenuItem.StopSuggesting, MemberMenuItem.ForgetRecent -> Unit
         }
     }
 
@@ -217,10 +216,9 @@ private fun LazyListScope.suggestionItems(state: MemberListUiState, events: Memb
 
     if (suggested.failed || state.query.isNotBlank() || state.page.cursor != null) return
 
-    val menu = listOf(MemberMenuItem.Message, MemberMenuItem.StopSuggesting, MemberMenuItem.Report)
     val actions = SuggestionEvents({ events.navigation.onProfile(it.id) },
         { events.send(MemberListAction.FollowSuggestion(it)) }, { events.send(MemberListAction.DismissSuggestion(it)) },
-        events.navigation.onSearch, { events.send(MemberListAction.SuggestionFailed(it)) }, menu, events::pick)
+        events.navigation.onMessage, events.navigation.onSearch, { events.send(MemberListAction.SuggestionFailed(it)) })
 
     when {
         rows.isEmpty() && !(suggested.loaded && suggested.rows.isEmpty()) -> item(key = "suggestions") {

@@ -105,7 +105,9 @@ private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (Feed
 
     if (carousel) {
         item(key = "suggestions") {
-            SuggestedReadersPanel(SuggestionLinks(hooks.navigation.member, hooks.navigation.readers) {
+            val navigation = hooks.navigation
+
+            SuggestedReadersPanel(SuggestionLinks(navigation.member, navigation.message, navigation.readers) {
                 send(FeedAction.Say(it))
             })
         }

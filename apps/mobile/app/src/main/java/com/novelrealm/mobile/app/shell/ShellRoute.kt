@@ -65,6 +65,7 @@ internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = Fe
     compose = { open(ComposerRoute()) },
     editPost = { open(ComposerRoute(outboxKey = it)) },
     send = { open(SendItem.post(it)) },
+    message = { open(ConversationRoute(memberId = it)) },
 )
 
 internal fun profileNavigation(open: (Any) -> Unit, back: (() -> Unit)? = null) = ProfileNavigation(

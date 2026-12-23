@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.ui.person.MemberMenuItem
 import com.novelrealm.mobile.core.ui.person.PersonCarousel
 import com.novelrealm.mobile.core.ui.person.SuggestionEvents
 import com.novelrealm.mobile.feature.profile.overview.ProfileAction
@@ -23,13 +22,12 @@ internal fun ProfileSimilarPanel(args: ProfileSimilarArgs, modifier: Modifier = 
         open = { args.navigation.onOpen(PublicProfileRoute(it.id)) },
         follow = { send(ProfileSimilarAction.Follow(it)) },
         dismiss = { send(ProfileSimilarAction.Dismiss(it)) },
+        message = args.navigation.onMessage,
         seeAll = args.navigation.onFindReaders,
         failed = { failure ->
             args.onAction(ProfileAction.SuggestionError(failure))
             send(ProfileSimilarAction.NoticeHandled(failure.id))
         },
-        menu = listOf(MemberMenuItem.StopSuggesting),
-        pick = { person, _ -> send(ProfileSimilarAction.Dismiss(person.id)) },
     )
 
     PersonCarousel(state, events, modifier, close = { args.onAction(ProfileAction.CloseSimilar) })
