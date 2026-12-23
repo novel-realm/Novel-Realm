@@ -16,10 +16,12 @@ import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -34,7 +36,7 @@ class PrivacyViewModelTest {
         sharedShelfIds = emptyList(), showcaseNovelIds = listOf(12L), showComments = false, showStats = false,
         accent = null, pinnedPostId = null, spoilers = SpoilerMode.READING)
 
-    private fun members(handle: (SocialPreferencesRequest?) -> SocialPreferencesResponse): MemberRepository {
+    private fun members(handle: suspend (SocialPreferencesRequest?) -> SocialPreferencesResponse): MemberRepository {
         val profiles = object : MemberProfileApi by unusedApi<MemberProfileApi>() {
             override suspend fun preferences() = handle(null)
 
@@ -91,6 +93,27 @@ class PrivacyViewModelTest {
 
         model.onAction(PrivacyAction.Load())
         assertNull(model.uiState.value.error)
+    }
+
+    @Test
+    fun aServerOutOfReachStillShowsThePageOfTheMembersBlockedAndMuted() = runTest {
+        val retried = CompletableDeferred<SocialPreferencesResponse>()
+        var calls = 0
+        val model = PrivacyViewModel(members { if (++calls == 1) throw IOException("offline") else retried.await() },
+            users, shelves())
+        val loading = model.uiState.value.isShown
+
+        model.onAction(PrivacyAction.Load())
+
+        val failed = model.uiState.value
+
+        model.onAction(PrivacyAction.Load())
+
+        val retrying = model.uiState.value
+
+        assertFalse(loading)
+        assertTrue(failed.isShown && failed.error != null)
+        assertTrue(retrying.isShown && retrying.busy)
     }
 
     @Test

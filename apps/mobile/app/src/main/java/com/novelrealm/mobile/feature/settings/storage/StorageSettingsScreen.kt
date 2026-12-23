@@ -51,7 +51,7 @@ fun StorageSettingsScreen(navigation: StorageSettingsNavigation, modifier: Modif
 
     if (confirm) {
         NrConfirmDialog(NrConfirmation(stringResource(R.string.settings_delete_downloads_confirm),
-            stringResource(R.string.settings_delete_downloads_warning), stringResource(R.string.common_delete),
+            stringResource(R.string.settings_delete_all_downloads_warning), stringResource(R.string.common_delete),
             destructive = true),
             NrConfirmEvents({
                 confirm = false

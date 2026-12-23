@@ -7,33 +7,12 @@ import org.junit.Test
 class NotificationSettingsScreenTest {
     private val device = DeviceNotifications(true, emptyList()) {}
     private val labels = NotificationSettingsLabels("Device", "Allow notifications", "Enabled", "Disabled",
-        "On", "Off", "Direct messages", "Show preview", "Library", "Hide titles", "On this device")
-
-    private fun previewRow(state: NotificationSettingsUiState): Preference.Switch {
-        val group = notificationPreferences(device, state, labels) {}.last() as Preference.Group
-
-        return group.items.single() as Preference.Switch
-    }
+        "On", "Off", "Library", "Hide titles", "On this device")
 
     @Test
-    fun thePreviewRowShowsTheServerDefaultDisabledUntilTheAccountAnswers() {
-        val row = previewRow(NotificationSettingsUiState(busy = true))
-
-        assertEquals(listOf(true, true, false), listOf(row.visible, row.checked, row.options.enabled))
-    }
-
-    @Test
-    fun thePreviewRowTakesTheValueOfTheAccountOnceItAnswers() {
-        val row = previewRow(NotificationSettingsUiState(previews = false))
-
-        assertEquals(listOf(true, false, true), listOf(row.visible, row.checked, row.options.enabled))
-    }
-
-    @Test
-    fun libraryPrivacyIsAvailableEvenWhileMessagePreviewsAreLoading() {
+    fun libraryTitlesAreHiddenByASwitchOfThisDevice() {
         val actions = mutableListOf<NotificationSettingsAction>()
-        val state = NotificationSettingsUiState(busy = true)
-        val rows = notificationPreferences(device, state, labels) { actions += it }
+        val rows = notificationPreferences(device, NotificationSettingsUiState(), labels) { actions += it }
         val library = rows.single { it.title == labels.library } as Preference.Group
         val privacy = library.items.single() as Preference.Switch
 

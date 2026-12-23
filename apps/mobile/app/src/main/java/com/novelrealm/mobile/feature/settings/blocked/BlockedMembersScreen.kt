@@ -12,9 +12,6 @@ import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MemberSummaryResponse
-import com.novelrealm.mobile.core.designsystem.button.NrButton
-import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
-import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -28,6 +25,7 @@ import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 import com.novelrealm.mobile.core.ui.person.PersonRow
 import com.novelrealm.mobile.core.ui.person.PersonRowEvents
 import com.novelrealm.mobile.core.ui.person.PersonRowSpec
@@ -44,8 +42,8 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
     val queue = memberErrors(state.notices) { id -> send(BlockedMembersAction.NoticeHandled(id)) }
     ReloadEffect { send(BlockedMembersAction.Load) }
 
-    if (state.canLoadMore) {
-        LoadMoreEffect(list) { send(BlockedMembersAction.More) }
+    if (!state.loading && state.nextPage.canStart()) {
+        LoadMoreEffect(list, state.nextPage.cursor) { send(BlockedMembersAction.More) }
     }
 
     val muted = state.muted
@@ -60,10 +58,8 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
                 }
             }
 
-            if (state.error != null && state.members.isNotEmpty()) item {
-                NrButton(NrButtonSpec(stringResource(R.string.common_retry), NrButtonKind.Text), {
-                    send(state.retry)
-                })
+            if (state.nextPage.showFooter) item(key = "more") {
+                NextPageFooter(state.nextPage, { send(BlockedMembersAction.RetryMore) })
             }
         }
     }
@@ -71,8 +67,8 @@ internal fun BlockedMembersScreen(navigation: BlockedMembersNavigation, modifier
 
 @Composable
 private fun BlockedRow(member: MemberSummaryResponse, muted: Boolean, open: () -> Unit, restore: () -> Unit) {
-    val label = if (muted) R.string.settings_unmute_label else R.string.settings_unblock_label
-    val action = if (muted) R.string.settings_unmute_member_label else R.string.settings_unblock_member_label
+    val label = if (muted) R.string.settings_unmute_label else R.string.common_unblock
+    val action = if (muted) R.string.settings_unmute_member_label else R.string.common_unblock_member_label
     val trailing = PersonTrailing.Pill(stringResource(label), stringResource(action, member.pseudo))
 
     PersonRow(PersonRowSpec(member.identity(), trailing = trailing), PersonRowEvents(open, follow = restore))
@@ -80,13 +76,15 @@ private fun BlockedRow(member: MemberSummaryResponse, muted: Boolean, open: () -
 
 @Composable
 private fun blockedPhase(state: BlockedMembersUiState, retry: () -> Unit): NrPhase {
-    val error = state.error
+    val reason = state.error?.toUiText()?.resolve()
+    val action = NrMessageActionSpec(stringResource(R.string.common_retry), retry)
 
     return when {
+        state.members.isNotEmpty() && reason != null -> NrPhase.Error(NrMessage(reason, "", action), hasContent = true)
         state.members.isNotEmpty() -> NrPhase.Content
         state.loading -> NrPhase.Loading(NrSkeletonPattern.Row)
-        error != null -> NrPhase.Error(NrMessage(stringResource(R.string.settings_blocked_load_error),
-            error.toUiText().resolve(), NrMessageActionSpec(stringResource(R.string.common_retry), retry)))
+        reason != null ->
+            NrPhase.Error(NrMessage(stringResource(R.string.settings_blocked_load_error), reason, action))
         state.muted -> NrPhase.Empty(NrMessage(stringResource(R.string.settings_muted_empty_title),
             stringResource(R.string.settings_muted_empty_message)))
         else -> NrPhase.Empty(NrMessage(stringResource(R.string.settings_blocked_empty_title),
