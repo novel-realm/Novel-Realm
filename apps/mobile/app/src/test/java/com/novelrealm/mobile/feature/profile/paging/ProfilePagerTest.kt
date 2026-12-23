@@ -99,7 +99,7 @@ class ProfilePagerTest {
     }
 
     @Test
-    fun aFailedRefreshKeepsTheRowsWithoutAnError() = runTest {
+    fun aFailedRefreshKeepsTheRowsAndSaysWhyUntilTheNextOneSucceeds() = runTest {
         var offline = false
         val pager = ProfilePager(this, Entry::id) {
             if (offline) ApiResult.Error(null, "offline") else ApiResult.Success(ProfileSlice(listOf(Entry(1)), null))
@@ -114,6 +114,16 @@ class ProfilePagerTest {
         assertEquals(listOf(Entry(1)), pager.page.value.items)
         assertNull(pager.page.value.error)
         assertFalse(pager.page.value.refreshing)
+        assertEquals(ApiResult.Error(null, "offline"), pager.page.value.refreshError)
+
+        pager.refresh()
+        testScheduler.runCurrent()
+        assertEquals(ApiResult.Error(null, "offline"), pager.page.value.refreshError)
+
+        offline = false
+        pager.refresh()
+        testScheduler.runCurrent()
+        assertNull(pager.page.value.refreshError)
     }
 
     @Test
@@ -170,5 +180,134 @@ class ProfilePagerTest {
         assertEquals(listOf(null, "1", "2"), cursors)
         assertNull(pager.page.value.cursor)
         assertFalse(pager.page.value.refreshing)
+    }
+
+    @Test
+    fun aRowDeletedFromNumberedPagesSkipsNoneOfTheNextOnes() = runTest {
+        val server = (1L..45L).toMutableList()
+        val pager = ProfilePager(this, Entry::id, numbered = 20) { cursor ->
+            val page = cursor?.toInt() ?: 0
+            val next = "${page + 1}".takeIf { (page + 1) * 20 < server.size }
+
+            ApiResult.Success(ProfileSlice(server.drop(page * 20).take(20).map { Entry(it) }, next))
+        }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+
+        listOf(1L, 2L, 3L).forEach { gone ->
+            server.remove(gone)
+            pager.change { rows -> rows.filterNot { it.id == gone } }
+            pager.refresh()
+            testScheduler.runCurrent()
+        }
+
+        repeat(2) {
+            pager.load(first = false)
+            testScheduler.runCurrent()
+        }
+
+        assertEquals((4L..45L).toList(), pager.page.value.items.map { it.id })
+    }
+
+    @Test
+    fun aRowDeletedSkipsNoneEvenWhenTheRowsCannotBeReadAgain() = runTest {
+        val server = (1L..45L).toMutableList()
+        var offline = false
+        val pager = ProfilePager(this, Entry::id, numbered = 20) { cursor ->
+            val page = cursor?.toInt() ?: 0
+            val next = "${page + 1}".takeIf { (page + 1) * 20 < server.size }
+
+            if (offline) ApiResult.Error(null, "offline")
+            else ApiResult.Success(ProfileSlice(server.drop(page * 20).take(20).map { Entry(it) }, next))
+        }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+
+        offline = true
+        server.remove(1L)
+        pager.change { rows -> rows.filterNot { it.id == 1L } }
+        pager.refresh()
+        testScheduler.runCurrent()
+        offline = false
+
+        repeat(3) {
+            pager.load(first = false)
+            testScheduler.runCurrent()
+        }
+
+        assertEquals((2L..45L).toList(), pager.page.value.items.map { it.id })
+    }
+
+    @Test
+    fun aReturnShowsNoSignOfReadingAndKeepsWhatTheMemberRevealed() = runTest {
+        val reply = CompletableDeferred<ApiResult<ProfileSlice<Entry>>>()
+        var returned = false
+        val pager = ProfilePager(this, Entry::id) {
+            if (returned) reply.await() else ApiResult.Success(ProfileSlice(listOf(Entry(1)), null))
+        }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+        pager.reveal(1) { ApiResult.Success(Entry(1, "The ending")) }
+        testScheduler.runCurrent()
+
+        val shown = pager.page.value
+        returned = true
+        pager.refresh()
+        testScheduler.runCurrent()
+        assertEquals(shown, pager.page.value)
+
+        reply.complete(ApiResult.Success(ProfileSlice(listOf(Entry(2), Entry(1)), null)))
+        testScheduler.runCurrent()
+        assertEquals(listOf(Entry(2), Entry(1, "The ending")), pager.page.value.items)
+    }
+
+    @Test
+    fun theNextPageAskedDuringAReturnWaitsForItsCursor() = runTest {
+        val reply = CompletableDeferred<ApiResult<ProfileSlice<Entry>>>()
+        val cursors = mutableListOf<String?>()
+        var returned = false
+        val pager = ProfilePager(this, Entry::id) { cursor ->
+            cursors += cursor
+
+            when {
+                cursor != null -> ApiResult.Success(ProfileSlice(listOf(Entry(3)), null))
+                returned -> reply.await()
+                else -> ApiResult.Success(ProfileSlice(listOf(Entry(1)), "old"))
+            }
+        }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+        returned = true
+        pager.refresh()
+        pager.load(first = false)
+        testScheduler.runCurrent()
+        reply.complete(ApiResult.Success(ProfileSlice(listOf(Entry(2), Entry(1)), "new")))
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(null, null, "new"), cursors)
+        assertEquals(listOf(2L, 1L, 3L), pager.page.value.items.map { it.id })
+        assertFalse(pager.page.value.loading)
+    }
+
+    @Test
+    fun aFailedReturnLeavesTheRowsAndTheirCursor() = runTest {
+        var offline = false
+        val pager = ProfilePager(this, Entry::id) {
+            if (offline) ApiResult.Error(null, "offline") else ApiResult.Success(ProfileSlice(listOf(Entry(1)), "next"))
+        }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+
+        val shown = pager.page.value
+        offline = true
+        pager.refresh()
+        testScheduler.runCurrent()
+
+        assertEquals(shown.copy(refreshError = ApiResult.Error(null, "offline")), pager.page.value)
     }
 }

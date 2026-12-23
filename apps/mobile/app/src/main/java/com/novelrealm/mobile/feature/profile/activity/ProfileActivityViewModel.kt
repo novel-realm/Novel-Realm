@@ -8,13 +8,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.paging.ListSlice
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
-import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.data.publication.after
+import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
-import com.novelrealm.mobile.feature.profile.paging.ProfileSlice
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -25,10 +26,7 @@ import kotlinx.coroutines.launch
 class ProfileActivityViewModel(handle: SavedStateHandle, private val content: ProfileContentRepository) : ViewModel() {
     private val member = ProfileTabKey.from(handle)
     private val pager = ProfilePager(viewModelScope, SocialPostResponse::id) { cursor ->
-        when (val result = content.posts(member.memberId, KINDS, cursor)) {
-            is ApiResult.Error -> result
-            is ApiResult.Success -> ApiResult.Success(ProfileSlice(result.data.items, result.data.nextCursor))
-        }
+        content.posts(member.memberId, KINDS, cursor, member.preview).map { ListSlice(it.items, it.nextCursor) }
     }
 
     val uiState: StateFlow<ProfileActivityUiState> = pager.page.map { ProfileActivityUiState(it) }
@@ -37,26 +35,17 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
     init {
         pager.load(true)
 
-        if (!member.owner) viewModelScope.launch {
-            content.visibility.collect { change ->
-                if (change.authorId == member.memberId && change.kind in KINDS) {
-                    pager.visibility(change.id, change.hidden)
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            content.removals.collect { change ->
-                afterRemoval(change)
-            }
-        }
+        viewModelScope.launch { content.changes.collect(::follow) }
     }
 
-    private fun afterRemoval(change: PostChange.Removal) {
-        pager.change { items ->
-            items.mapNotNull { post ->
-                if (change.matches(post)) change.remaining(post)?.takeUnless { it.deleted } else post
+    private fun follow(change: PostChange) {
+        when (change) {
+            is PostChange.Visibility -> if (!member.owner && change.authorId == member.memberId &&
+                change.kind in KINDS) pager.visibility(change.id, change.hidden)
+            is PostChange.Published -> if (change.post.author.id == member.memberId && change.post.kind in KINDS) {
+                pager.change { items -> (listOf(change.post) + items).distinctBy { it.id } }
             }
+            else -> pager.change { items -> items.after(change).filterNot { it.deleted } }
         }
 
         // A quote's remaining caption joins Activity for the first time once its card leaves the grid.
@@ -66,6 +55,7 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
     fun onAction(action: ProfileActivityAction) {
         when (action) {
             is ProfileActivityAction.Load -> pager.load(action.first)
+            ProfileActivityAction.Returned -> pager.refresh()
             is ProfileActivityAction.Reveal -> pager.reveal(action.id) { content.revealPost(action.id) }
             is ProfileActivityAction.Open, is ProfileActivityAction.OpenNovel -> Unit
         }

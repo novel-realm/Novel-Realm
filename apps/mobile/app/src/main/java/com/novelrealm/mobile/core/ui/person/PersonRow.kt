@@ -100,7 +100,7 @@ fun PersonRow(spec: PersonRowSpec, events: PersonRowEvents, modifier: Modifier =
 
             if (stacked) Trailing(spec.trailing, events)
 
-            if (spec.trailing is PersonTrailing.Answers) Answers(spec.trailing, events)
+            if (spec.trailing is PersonTrailing.Answers) RequestAnswerPills(spec.trailing.busy, events.answer)
         }
 
         if (!stacked) Trailing(spec.trailing, events)
@@ -163,18 +163,18 @@ private fun Trailing(trailing: PersonTrailing, events: PersonRowEvents) {
     }
 }
 
-/** « Accepter » and « Refuser » under the text of a received request, as the inbox answers one. */
+/** « Accepter » and « Refuser » under the text of a received follow request; [answer] takes true to accept. */
 @Composable
-private fun Answers(answers: PersonTrailing.Answers, events: PersonRowEvents) {
-    Row(Modifier.padding(top = NrSpace.sm), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+fun RequestAnswerPills(busy: Boolean, answer: (accept: Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.padding(top = NrSpace.sm), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         NrPillButton(
-            NrPillSpec(stringResource(R.string.common_accept), NrPillStyle.Filled, answers.busy,
+            NrPillSpec(stringResource(R.string.common_accept), NrPillStyle.Filled, busy,
                 clickLabel = stringResource(R.string.common_accept_request),
-                size = NrPillSize.Dense), { events.answer(true) })
+                size = NrPillSize.Dense), { answer(true) })
         NrPillButton(
             NrPillSpec(stringResource(R.string.common_decline), NrPillStyle.Outlined,
                 clickLabel = stringResource(R.string.common_decline_request),
-                size = NrPillSize.Dense), { events.answer(false) })
+                size = NrPillSize.Dense), { if (!busy) answer(false) })
     }
 }
 

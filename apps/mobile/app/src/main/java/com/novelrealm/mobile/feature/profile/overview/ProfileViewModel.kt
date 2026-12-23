@@ -11,10 +11,11 @@ import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
+import com.novelrealm.mobile.core.data.account.Restriction
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
+import com.novelrealm.mobile.core.ui.block.BlockPrompt
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
@@ -22,6 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -54,14 +56,9 @@ class ProfileViewModel(
         }
 
         viewModelScope.launch {
-            relationships.muteChanges.collect { change ->
-                if (change.memberId == memberId) state.update { it.muted(change.muted) }
-            }
-        }
-
-        viewModelScope.launch {
-            relationships.blockedMembers.collect { id ->
-                if (id == memberId) afterBlock()
+            relationships.restrictionChanges.filter { it.memberId == memberId }.collect { change ->
+                if (change.blocks) afterBlock()
+                else if (change.restriction == Restriction.Mute) state.update { it.muted(change.active) }
             }
         }
     }
@@ -80,6 +77,10 @@ class ProfileViewModel(
                 refresh()
             }
             is ProfileAction.Change -> state.value.profile?.member?.id?.let { change(it, action.command) }
+            is ProfileAction.AskBlock -> state.update { current ->
+                val member = current.profile?.member?.takeIf { action.open }
+                current.copy(blocking = member?.let { BlockPrompt(it.id, it.pseudo) })
+            }
             is ProfileAction.SuggestionError -> state.update { it.copy(notices = it.notices + action.feedback) }
             is ProfileAction.NoticeHandled -> state.update { current ->
                 current.copy(notices = current.notices.filterNot { it.id == action.id })
@@ -157,14 +158,11 @@ class ProfileViewModel(
         if (preview || state.value.busy) return
 
         read?.cancel()
-        state.update { it.copy(busy = true, loading = false) }
+        state.update { it.copy(busy = true, loading = false, blocking = it.blocking?.copy(busy = true, error = null)) }
         viewModelScope.launch {
             when (val result = relationships.change(id, command)) {
                 is ApiResult.Error -> {
-                    state.update {
-                        it.copy(busy = false, notices = it.notices + MemberFeedback(result))
-                    }
-
+                    state.update { it.afterRefusal(command, result) }
                     refresh()
                 }
                 is ApiResult.Success -> {

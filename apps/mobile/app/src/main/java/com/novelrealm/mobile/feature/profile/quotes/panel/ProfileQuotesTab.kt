@@ -112,7 +112,8 @@ private fun LazyGridScope.quoteCards(state: ProfileQuotesUiState, onAction: (Pro
     lift: NrLiftState) {
     items(state.ordered, key = { cardKey(it, it == state.pinned) }) { tile ->
         val pinned = tile == state.pinned
-        val look = TileLook(state.card(tile, pinned), tile.key in state.selection, pinned, state.veil(tile))
+        val look = TileLook(state.card(tile, pinned), tile.key in state.selection, pinned, state.veil(tile),
+            state.page.revealErrors[tile.id])
         val events = tileEvents(TileContext(tile, pinned, lift), state, onAction)
 
         QuoteCardTile(tile, look, events)

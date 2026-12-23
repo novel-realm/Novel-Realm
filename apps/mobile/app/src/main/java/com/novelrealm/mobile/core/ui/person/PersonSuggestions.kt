@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,27 +45,46 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Curve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 
-/** A few suggested readers as a section or a carousel draws them; [loading] shows skeletons in their place. */
-data class SuggestionsView(val rows: List<MemberSuggestionResponse>, val busy: Set<Long> = emptySet(),
-    val loading: Boolean = false, val skeletons: Int = 0)
+private const val CAROUSEL_MIN = 4
 
-/** [menu] is what a held suggestion offers, [pick] what an item does to the member. */
+/**
+ * Readers suggested to the viewer, or close to a profile. [loaded] says the list arrived, even empty; [failed] that it
+ * could not; [touched] holds the suggestions followed or dismissed; [notices] the follows and dismissals that failed.
+ */
+data class SuggestedReaders(
+    val rows: List<MemberSuggestionResponse> = emptyList(),
+    val loaded: Boolean = false,
+    val failed: Boolean = false,
+    val busy: Set<Long> = emptySet(),
+    val touched: Set<Long> = emptySet(),
+    val notices: List<MemberFeedback> = emptyList(),
+) {
+    /** A carousel starts with four readers or more, and folds away once each was followed or dismissed. */
+    val carouselShown: Boolean
+        get() = loaded && !failed && (rows.size >= CAROUSEL_MIN || touched.isNotEmpty()) &&
+            rows.any { it.member.id !in touched }
+}
+
+/**
+ * [failed] says on the screen why a follow or a dismissal did not go through, and takes the failure off the list;
+ * [menu] is what a held suggestion offers, [pick] what an item does to the member.
+ */
 data class SuggestionEvents(
     val open: (PersonIdentity) -> Unit,
     val follow: (Long) -> Unit,
     val dismiss: (Long) -> Unit,
     val seeAll: () -> Unit,
-    val menu: List<MemberMenuItem> = listOf(MemberMenuItem.StopSuggesting),
-    val pick: (PersonIdentity, MemberMenuItem) -> Unit = { person, item ->
-        if (item == MemberMenuItem.StopSuggesting) dismiss(person.id)
-    },
+    val failed: (MemberFeedback) -> Unit,
+    val menu: List<MemberMenuItem>,
+    val pick: (PersonIdentity, MemberMenuItem) -> Unit,
 )
 
 private val SeeAllWidth = NrSocialGeometry.suggestionsWidth
 
-private fun MemberSuggestionResponse.spec(view: SuggestionsView) =
-    member.toPersonRow(MemberRowLook(member.id in view.busy, reason?.toPersonReason()))
+private fun MemberSuggestionResponse.spec(readers: SuggestedReaders) =
+    member.toPersonRow(MemberRowLook(member.id in readers.busy, reason?.toPersonReason()))
 
 private fun SuggestionEvents.of(suggestion: MemberSuggestionResponse): PersonRowEvents {
     val member = suggestion.member
@@ -72,18 +92,28 @@ private fun SuggestionEvents.of(suggestion: MemberSuggestionResponse): PersonRow
     return PersonRowEvents({ open(member.identity()) }, follow = { follow(member.id) })
 }
 
-/** « Suggestions pour vous » in a column: full rows with their reason, then « Voir tout ». */
 @Composable
-fun SuggestionsSection(view: SuggestionsView, events: SuggestionEvents, modifier: Modifier = Modifier) {
+private fun FailureEffect(readers: SuggestedReaders, events: SuggestionEvents) {
+    val failure = readers.notices.firstOrNull() ?: return
+
+    SideEffect(failure.id) { events.failed(failure) }
+}
+
+/** « Suggestions pour vous » in a column: [shown] full rows at most with their reason, then « Voir tout ». */
+@Composable
+fun SuggestionsSection(readers: SuggestedReaders, shown: Int, events: SuggestionEvents,
+    modifier: Modifier = Modifier) {
+    FailureEffect(readers, events)
+
     Column(modifier.fillMaxWidth()) {
         ListGroupHeader(stringResource(R.string.ui_person_suggestions_title))
 
-        if (view.loading) {
-            PersonSkeletonList(rows = view.skeletons)
+        if (!readers.loaded) {
+            PersonSkeletonList(rows = shown)
         } else {
-            view.rows.forEach { suggestion ->
+            readers.rows.take(shown).forEach { suggestion ->
                 key(suggestion.member.id) {
-                    MemberRow(suggestion.spec(view), events.of(suggestion),
+                    MemberRow(suggestion.spec(readers), events.of(suggestion),
                         MemberMenuSpec(events.menu) { events.pick(suggestion.member.identity(), it) })
                 }
             }
@@ -96,10 +126,18 @@ fun SuggestionsSection(view: SuggestionsView, events: SuggestionEvents, modifier
 
 /**
  * « Suggestions pour vous » as a row of cards that snaps from one to the next, ending on a « Voir tout » tile; a
- * profile closes it with [close] rather than opening the full list.
+ * profile closes it with [close] rather than opening the full list. It shows by the rule of [SuggestedReaders].
  */
 @Composable
-fun PersonCarousel(view: SuggestionsView, events: SuggestionEvents, modifier: Modifier = Modifier,
+fun PersonCarousel(readers: SuggestedReaders, events: SuggestionEvents, modifier: Modifier = Modifier,
+    close: (() -> Unit)? = null) {
+    FailureEffect(readers, events)
+
+    if (readers.carouselShown) ReaderCards(readers, events, modifier, close)
+}
+
+@Composable
+private fun ReaderCards(readers: SuggestedReaders, events: SuggestionEvents, modifier: Modifier = Modifier,
     close: (() -> Unit)? = null) {
     val list = rememberLazyListState()
     val reduced = rememberReducedMotion()
@@ -109,7 +147,7 @@ fun PersonCarousel(view: SuggestionsView, events: SuggestionEvents, modifier: Mo
         LazyRow(state = list, contentPadding = PaddingValues(horizontal = NrSpace.lg, vertical = NrSpace.sm),
             horizontalArrangement = Arrangement.spacedBy(NrLayout.rowGap),
             flingBehavior = rememberSnapFlingBehavior(list)) {
-            items(view.rows, key = { it.member.id }) { suggestion ->
+            items(readers.rows, key = { it.member.id }) { suggestion ->
                 val motion = if (reduced) Modifier else Modifier.animateItem(fadeInSpec = null,
                     placementSpec = tween(Duration.enter, easing = Curve.standard), fadeOutSpec = tween(Duration.exit))
                 val person = suggestion.member.identity()
@@ -117,7 +155,7 @@ fun PersonCarousel(view: SuggestionsView, events: SuggestionEvents, modifier: Mo
 
                 MemberMenuHost(person.pseudo, menu, motion) { open ->
                     val card = PersonCardEvents(events.of(suggestion).copy(hold = open)) { events.dismiss(person.id) }
-                    PersonCard(suggestion.spec(view), card)
+                    PersonCard(suggestion.spec(readers), card)
                 }
             }
 

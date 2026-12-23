@@ -7,6 +7,7 @@ sealed interface ProfileAction {
     data object Refresh : ProfileAction
     data object Pull : ProfileAction
     data class Change(val command: MemberCommand) : ProfileAction
+    data class AskBlock(val open: Boolean) : ProfileAction
     data class SuggestionError(val feedback: MemberFeedback) : ProfileAction
     data class NoticeHandled(val id: String) : ProfileAction
     data object CloseSimilar : ProfileAction

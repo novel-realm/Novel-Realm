@@ -154,7 +154,8 @@ private fun PostCard(post: SocialPostResponse, events: PostMediaActions, focused
                         stringResource(R.string.ui_card_unavailable_description)),
                     Modifier.size(NrSize.iconAction))
             }
-            is CardPrint.Printed -> Image(print.image, "« $quoted »", box, contentScale = ContentScale.Crop)
+            is CardPrint.Printed -> Image(print.image, stringResource(R.string.ui_card_quote_description, quoted), box,
+                contentScale = ContentScale.Crop)
         }
     }
 }

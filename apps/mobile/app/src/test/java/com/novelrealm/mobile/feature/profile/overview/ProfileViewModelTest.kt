@@ -12,6 +12,8 @@ import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
@@ -207,6 +209,27 @@ class ProfileViewModelTest {
         assertTrue(page.uiState.value.notices.isEmpty())
         assertEquals(false, page.uiState.value.profile?.blocked)
         assertEquals("Une bio", page.uiState.value.profile?.member?.bio)
+    }
+
+    @Test
+    fun aRefusedBlockKeepsItsConfirmationOpenWithTheReason() = runTest {
+        api.blockFailure = IOException("offline")
+
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        page.onAction(ProfileAction.AskBlock(open = true))
+        page.onAction(ProfileAction.Change(MemberCommand.Block))
+
+        val refused = page.uiState.value
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), refused.blocking?.error)
+        assertEquals(false, refused.blocking?.busy)
+        assertTrue(refused.notices.isEmpty())
+
+        api.blockFailure = null
+        page.onAction(ProfileAction.Change(MemberCommand.Block))
+
+        assertNull(page.uiState.value.blocking)
+        assertEquals(true, page.uiState.value.profile?.blocked)
     }
 
     @Test

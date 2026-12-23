@@ -24,14 +24,13 @@ import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
-import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
-import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
-import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
+import com.novelrealm.mobile.core.ui.block.BlockMemberDialog
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.ui.notification.NotificationBell
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
+import com.novelrealm.mobile.feature.profile.overview.ProfileAction
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 import com.novelrealm.mobile.core.ui.report.ReportTarget
 import com.novelrealm.mobile.core.ui.report.reporting
@@ -41,7 +40,7 @@ import com.novelrealm.mobile.core.ui.report.reporting
  * visitor finds the safety actions in the overflow.
  */
 @Composable
-internal fun ProfileTopActions(state: ProfileUiState, navigation: ProfileNavigation, change: (MemberCommand) -> Unit) {
+internal fun ProfileTopActions(state: ProfileUiState, navigation: ProfileNavigation, send: (ProfileAction) -> Unit) {
     if (state.preview) return
 
     val context = LocalContext.current
@@ -59,7 +58,12 @@ internal fun ProfileTopActions(state: ProfileUiState, navigation: ProfileNavigat
             { navigation.onPreview(profile.member.id) })
     }
 
-    if (profile != null && !state.owner) VisitorMenu(profile, state.busy, change)
+    if (profile != null && !state.owner) VisitorMenu(profile, state.busy, send)
+
+    state.blocking?.let { prompt ->
+        BlockMemberDialog(prompt, { send(ProfileAction.Change(MemberCommand.Block)) },
+            { send(ProfileAction.AskBlock(open = false)) })
+    }
 
     NotificationBell(navigation.bell)
 
@@ -77,29 +81,19 @@ internal fun shareProfile(context: Context, pseudo: String) {
 }
 
 @Composable
-private fun VisitorMenu(profile: MemberProfileResponse, busy: Boolean,
-    change: (MemberCommand) -> Unit) {
+private fun VisitorMenu(profile: MemberProfileResponse, busy: Boolean, send: (ProfileAction) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var blocking by rememberSaveable { mutableStateOf(false) }
     val reports = reporting()
     val member = profile.member
     val report = ReportTarget(ReportKind.MEMBER, member.id, member.id, member.pseudo, profile.blocked)
-    val items = safetyItems(profile.actions, change, { reports.open(report) }, { blocking = true })
+    val items = safetyItems(profile.actions, { send(ProfileAction.Change(it)) }, { reports.open(report) },
+        { send(ProfileAction.AskBlock(open = true)) })
 
     if (items.isEmpty()) return
 
     NrMenu(NrMenuSpec(expanded, items), { expanded = false }) {
         NrIconButton(NrIconButtonSpec(stringResource(R.string.profile_options_label), Icons.Outlined.MoreVert),
             { if (!busy) expanded = true })
-    }
-
-    if (blocking) {
-        NrConfirmDialog(NrConfirmation(stringResource(R.string.profile_block_confirm, profile.member.pseudo),
-            stringResource(R.string.profile_block_help), stringResource(R.string.common_block), destructive = true),
-            NrConfirmEvents({
-                blocking = false
-                change(MemberCommand.Block)
-            }, { blocking = false }))
     }
 }
 

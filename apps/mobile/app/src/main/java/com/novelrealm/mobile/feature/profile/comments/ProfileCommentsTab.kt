@@ -24,9 +24,10 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
 import com.novelrealm.mobile.core.designsystem.previewmenu.NrPreviewEvents
 import com.novelrealm.mobile.core.designsystem.previewmenu.NrPreviewMenu
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.feature.profile.content.OnlyYouNotice
 import com.novelrealm.mobile.feature.profile.content.TabPlaceholder
 import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
+import com.novelrealm.mobile.feature.profile.content.onlyYouNotice
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabEdges
 
 /**
  * The comments of a profile, the newest first, each in its chapter. The owner deletes one from its long press. [list]
@@ -34,14 +35,11 @@ import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
  */
 @Composable
 internal fun ProfileCommentsTab(state: ProfileCommentsUiState, onAction: (ProfileCommentsAction) -> Unit,
-    contentPadding: PaddingValues, list: LazyListState = rememberLazyListState()) {
-    val padding = PaddingValues(top = NrSpace.sm, bottom = NrSpace.hero + contentPadding.calculateBottomPadding())
+    edges: ProfileTabEdges, list: LazyListState = rememberLazyListState()) {
+    val padding = PaddingValues(top = NrSpace.sm, bottom = NrSpace.hero + edges.padding.calculateBottomPadding())
 
     LazyColumn(Modifier.fillMaxSize(), list, padding) {
-        if (state.onlyYou) {
-            item(key = "only-you") { OnlyYouNotice({ onAction(ProfileCommentsAction.Customize) }) }
-        }
-
+        onlyYouNotice(edges)
         items(state.rows, key = { it.comment.rowKey }) { row -> CommentListItem(row, state, onAction) }
 
         if (state.page.empty) {

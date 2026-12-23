@@ -23,6 +23,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -34,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.person.FaceStack
 import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
@@ -81,13 +83,18 @@ private fun Counter(count: ProfileCount, figure: Color) {
     val colors = MaterialTheme.colorScheme
     val input = count.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
     val spoken = pluralStringResource(count.label, count.value.toInt(), count.value.toInt())
+    val short = compactCount(count.value)
     val text = buildAnnotatedString {
-        append(spoken)
-
         val number = count.value.toString()
         val start = spoken.indexOf(number)
 
-        if (start >= 0) addStyle(SpanStyle(figure, fontWeight = FontWeight.Bold), start, start + number.length)
+        if (start < 0) {
+            append(spoken)
+        } else {
+            append(spoken.take(start))
+            withStyle(SpanStyle(figure, fontWeight = FontWeight.Bold)) { append(short) }
+            append(spoken.drop(start + number.length))
+        }
     }
 
     Box(Modifier.heightIn(min = NrSize.touch).clip(NrShape.small).then(input).clearAndSetSemantics {

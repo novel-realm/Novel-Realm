@@ -55,8 +55,8 @@ internal fun PrivateProfileNotice(profile: MemberProfileResponse, onUnblock: () 
         NrText(NrTextRole.Secondary, detail, options = NrTextOptions(color = muted, textAlign = TextAlign.Center))
 
         if (profile.blocked) {
-            NrPillButton(NrPillSpec(stringResource(R.string.profile_unblock_label), NrPillStyle.Outlined,
-                clickLabel = stringResource(R.string.profile_unblock_member_label, pseudo)), onUnblock,
+            NrPillButton(NrPillSpec(stringResource(R.string.common_unblock), NrPillStyle.Outlined,
+                clickLabel = stringResource(R.string.common_unblock_member_label, pseudo)), onUnblock,
                 Modifier.padding(top = NrSpace.sm))
         }
     }

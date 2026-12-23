@@ -35,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.avatar.identity
@@ -58,6 +59,7 @@ fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, revealed: B
     val press = remember { MutableInteractionSource() }
     val gestures = if (post.deleted) events.copy(menu = null) else events
     val words = Modifier.articleGestures(gestures, press, null)
+    val veil = post.postVeil(revealed)
 
     Column(modifier.fillMaxWidth().articleGestures(gestures, press, LocalIndication.current)
         .padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.md, bottom = NrSpace.xs)) {
@@ -66,22 +68,21 @@ fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, revealed: B
             Column(Modifier.weight(1f)) {
                 NameLine(post, events.author, words)
                 PostModerationLabel(post)
-                TimelineBody(post, events, revealed, words)
+                TimelineBody(post, events, veil, words)
 
                 post.bookCard()?.let { book ->
                     PostBookCard(book, post.content?.rating, events.book, Modifier.padding(top = NrSpace.sm))
                 }
 
-                Box(Modifier.padding(top = NrSpace.xs)) { PostActionRow(post, events) }
+                Box(Modifier.padding(top = NrSpace.xs)) { PostActionRow(post, veil, events) }
             }
         }
     }
 }
 
 @Composable
-private fun TimelineBody(post: SocialPostResponse, events: ArticleEvents, revealed: Boolean,
+private fun TimelineBody(post: SocialPostResponse, events: ArticleEvents, veil: NrVeilReason?,
     modifier: Modifier = Modifier) {
-    val veil = post.postVeil(revealed)
     val inset = Modifier.padding(top = NrSpace.hair)
 
     if (veil != null) {

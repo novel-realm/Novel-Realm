@@ -32,6 +32,3 @@ fun VeiledRun(count: Int, expand: () -> Unit, modifier: Modifier = Modifier) {
     NrSpoilerLine(pluralStringResource(R.plurals.ui_post_beyond_count, count, count), expand,
         modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md), MaterialTheme.typography.post)
 }
-
-/** Whether a reveal is on its way, and why the last one failed. */
-data class SpoilerStatus(val busy: Boolean = false, val error: String? = null)

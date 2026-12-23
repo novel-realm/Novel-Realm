@@ -4,21 +4,22 @@ import com.novelrealm.client.model.FollowRequestSummaryResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
+import com.novelrealm.mobile.core.ui.person.SuggestedReaders
 import com.novelrealm.mobile.feature.member.rows.PeoplePage
 
 /**
- * One tab of the member lists. [privateList] says the member's lists are closed to the viewer; [summary] is the
- * requests row of the owner's Followers tab; [ownerPseudo] names the signed-in member when a route has no username;
- * [suggestions] fill the owner's Following tab when it is empty or short; [removals] are the rows taken away whose
- * notice still offers Undo.
+ * One tab of the member lists, with the rows of the filter [found]. [privateList] says the member's lists are closed
+ * to the viewer; [summary] is the requests row of the owner's Followers tab; [ownerPseudo] names the signed-in member
+ * when a route has no username; [suggestions] fill the owner's Following tab when it is empty or short; [removals] are
+ * the rows taken away whose notice still offers Undo.
  */
 data class MemberListUiState(
     val page: PeoplePage<MemberSummaryResponse> = PeoplePage(),
     val query: String = "",
+    val found: String = "",
     val refreshing: Boolean = false,
     val privateList: Boolean = false,
     val busy: Set<Long> = emptySet(),
@@ -55,6 +56,8 @@ internal fun MemberListUiState.answered() =
     copy(summary = summary?.let { it.copy(received = (it.received - 1).coerceAtLeast(0)) })
 
 internal fun MemberListUiState.withRows(rows: List<MemberSummaryResponse>) = copy(page = page.copy(rows = rows))
+
+internal fun MemberListUiState.without(id: Long) = withRows(page.rows.filterNot { it.id == id })
 
 internal fun MemberListUiState.withRelation(id: Long, relation: MemberRelationStatus) =
     withRows(page.rows.map { if (it.id == id) it.copy(relation = relation) else it })

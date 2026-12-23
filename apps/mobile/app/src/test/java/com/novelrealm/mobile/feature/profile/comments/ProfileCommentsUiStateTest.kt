@@ -4,6 +4,7 @@ import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
@@ -44,6 +45,16 @@ class ProfileCommentsUiStateTest {
                 COMMENT_REMOVED, UiText.Resource(R.string.common_undo)))))
 
         assertEquals(listOf(CommentRow(second, true, first = true)), state.rows)
+    }
+
+    @Test
+    fun aRevealThatFailedSaysSoOnItsOwnComment() {
+        val comments = listOf(comment(1, FIRST_CHAPTER), comment(2, FIRST_CHAPTER))
+        val offline = ApiResult.Error(null, "offline")
+        val state = ProfileCommentsUiState(page = ProfilePage(comments, loading = false,
+            revealErrors = mapOf(comments.last().rowId to offline)))
+
+        assertEquals(listOf(null, offline), state.rows.map { it.revealError })
     }
 
     private fun comment(id: Long, chapter: Long, kind: MemberCommentKind = MemberCommentKind.CHAPTER) =

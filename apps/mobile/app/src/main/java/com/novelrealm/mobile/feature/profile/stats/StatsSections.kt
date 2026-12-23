@@ -63,7 +63,7 @@ internal fun StatsSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** The figures of the period; the owner also sees the run of days they are on and their longest. */
+/** The figures of the period; the owner also sees the run of days they are on and their longest, over the years. */
 @Composable
 internal fun StatsOverview(stats: MemberStatsResponse) {
     val figures = listOfNotNull(
@@ -114,7 +114,10 @@ internal fun StatsMonths(stats: MemberStatsResponse) {
     val summary = if (best == null) stringResource(R.string.profile_stats_no_reading) else stringResource(
         R.string.profile_stats_best_month_description, best.first,
         pluralStringResource(R.plurals.profile_stats_chapter_count, best.second.toInt(), best.second))
-    StatsSection(stringResource(R.string.profile_stats_each_month)) { NrBarChart(bars, summary) }
+    StatsSection(stringResource(R.string.profile_stats_each_month)) {
+        if (stats.chaptersRead == 0L) NrText(NrTextRole.Meta, stringResource(R.string.profile_stats_empty_period))
+        else NrBarChart(bars, summary)
+    }
 }
 
 /** The last six months day by day; only the owner sees it. */

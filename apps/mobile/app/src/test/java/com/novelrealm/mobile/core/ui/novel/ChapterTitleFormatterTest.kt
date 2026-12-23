@@ -9,6 +9,9 @@ import org.junit.Test
 
 private const val CHAPTER_NUMBER = 7
 
+/** 12.1 as the phone stores it: a source reads it as a Float, which its row widens to a Double. */
+private const val STORED_12_1 = 12.100000381469727
+
 class ChapterTitleFormatterTest {
 
     @Test
@@ -23,6 +26,26 @@ class ChapterTitleFormatterTest {
     }
 
     @Test
+    fun aNumberShowsTheDecimalsOfItsSiteWithoutThoseOfItsStorage() {
+        assertEquals("12", formatChapterNumber(12.0))
+        assertEquals("12.5", formatChapterNumber(12.5))
+        assertEquals("12.1", formatChapterNumber(STORED_12_1))
+        assertEquals("1.4", formatChapterNumber(1.4f))
+        assertEquals("0.5", formatChapterNumber(0.5))
+    }
+
+    @Test
+    fun aChapterWithoutANumberShowsItsTitleAloneAndNeverAZero() {
+        assertEquals(UiText.Raw("Prologue"), chapterLine("Prologue", null))
+        assertEquals(UiText.Raw("Prologue"), chapterLine("Prologue", -1.0, short = true))
+        assertEquals(UiText.Raw("Prologue"), chapterReference("Prologue", null))
+        assertEquals(UiText.Resource(R.string.common_chapter_label), chapterLine("", null))
+        assertEquals(UiText.Resource(R.string.common_chapter_label), chapterDisplayTitle("", -1.0))
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf("12.1")),
+            chapterReference("La digue", STORED_12_1))
+    }
+
+    @Test
     fun aTitleNamesItsNumberInFrenchOrEnglish() {
         assertTrue(titleNamesNumber("Chapitre 12", 12))
         assertTrue(titleNamesNumber("Chapitre 1 — La marée 1", 1))
@@ -32,6 +55,9 @@ class ChapterTitleFormatterTest {
         assertTrue(titleNamesNumber("Ch. 12", 12))
         assertTrue(titleNamesNumber("12. L'éveil", 12))
         assertTrue(titleNamesNumber("Chapitre 007", 7))
+        assertTrue(titleNamesNumber("Chapter 12.5 - Nightmare", 12.5))
+        assertTrue(titleNamesNumber("Chapitre 12,10 - La digue", STORED_12_1))
+        assertTrue(titleNamesNumber("12,5. Le phare", 12.5))
     }
 
     @Test
@@ -43,20 +69,21 @@ class ChapterTitleFormatterTest {
         assertFalse(titleNamesNumber("Chapter chapter 124", 124))
         assertFalse(titleNamesNumber("L'éveil du 12", 12))
         assertFalse(titleNamesNumber("Review chapter", 1))
+        assertFalse(titleNamesNumber("10,000 Years Later", 10))
     }
 
     @Test
     fun theChapterLineShowsTheNumberOnce() {
-        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(7)), chapterLine(" ", CHAPTER_NUMBER))
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("7")), chapterLine(" ", CHAPTER_NUMBER))
         assertEquals(
             UiText.Resource(R.string.ui_chapter_title_label,
-                listOf(UiText.Resource(R.string.common_chapter_number, listOf(7)), "L'éveil")),
+                listOf(UiText.Resource(R.string.common_chapter_number, listOf("7")), "L'éveil")),
                     chapterLine("L'éveil", CHAPTER_NUMBER))
         assertEquals(UiText.Raw("Chapter 7 - 7: Slave Caravan"),
             chapterLine("Chapter 7 - 7: Slave Caravan", CHAPTER_NUMBER))
         assertEquals(
             UiText.Resource(R.string.ui_chapter_title_label,
-                listOf(UiText.Resource(R.string.common_chapter_number, listOf(7)), "Chapter 6: Journey (1)")),
+                listOf(UiText.Resource(R.string.common_chapter_number, listOf("7")), "Chapter 6: Journey (1)")),
                     chapterLine("Chapter 6: Journey (1)", CHAPTER_NUMBER))
     }
 }

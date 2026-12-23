@@ -1,6 +1,11 @@
 package com.novelrealm.mobile.feature.profile.paging
 
+import com.novelrealm.mobile.core.data.paging.ListSlice
+import com.novelrealm.mobile.core.data.paging.READ_AGAIN_ROWS
+import com.novelrealm.mobile.core.data.paging.over
+import com.novelrealm.mobile.core.data.paging.readAgain
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabReading
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,7 +18,7 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 /**
  * [refreshing] is true while the first page loads again over what the list already shows: the list keeps its rows, and
- * the first answer replaces them.
+ * the first answer replaces them. [refreshError] says why rows that stay could not be read again.
  */
 data class ProfilePage<T>(
     val items: List<T> = emptyList(),
@@ -23,23 +28,33 @@ data class ProfilePage<T>(
     val revealing: Set<Long> = emptySet(),
     val revealErrors: Map<Long, ApiResult.Error> = emptyMap(),
     val refreshing: Boolean = false,
+    val refreshError: ApiResult.Error? = null,
 ) {
     internal val empty: Boolean get() = items.isEmpty() && cursor == null && (!loading || refreshing) && error == null
 }
 
-internal data class ProfileSlice<T>(val items: List<T>, val cursor: String?)
+internal val ProfilePage<*>.reading: ProfileTabReading get() = ProfileTabReading(refreshing, refreshError)
 
+internal typealias ProfileSlice<T> = ListSlice<T, String>
+
+/**
+ * A list of a profile, page after page. The cursor of a list of numbered pages is the page to read next, each of
+ * [numbered] rows: a row deleted moves the rows after it to other pages.
+ */
 internal class ProfilePager<T>(
     private val scope: CoroutineScope,
     private val key: (T) -> Long,
+    private val numbered: Int? = null,
     private val fetch: suspend (String?) -> ApiResult<ProfileSlice<T>>,
 ) {
     private val current = MutableStateFlow(ProfilePage<T>())
     val page = current.asStateFlow()
     private var request: Job? = null
+    private var rereading: Job? = null
     private var revision = 0L
-    private var depth = 0
     private val hidden = mutableSetOf<Long>()
+    private val revealed = mutableSetOf<Long>()
+    private val changesDuringRead = mutableListOf<(List<T>) -> List<T>>()
 
     fun isHidden(id: Long) = id in hidden
 
@@ -54,86 +69,94 @@ internal class ProfilePager<T>(
     }
 
     fun load(first: Boolean) {
-        val cursor = if (first) null else current.value.cursor ?: return
+        if (!first && (current.value.loading || current.value.cursor == null)) return
 
-        if (!first && current.value.loading) return
+        if (first) {
+            stop()
+            revision++
+            revealed.clear()
+        }
 
-        request?.cancel()
+        // The page after waits for the rows read again, which may move its cursor.
+        val before = rereading
 
-        if (first) revision++
         current.update { if (first) it.restarted() else it.copy(loading = true, error = null) }
         request = scope.launch {
-            val result = fetch(cursor)
-
-            deepened(result, first)
-            current.update { it.withPage(result, first) }
+            before?.join()
+            readPage(first)
         }
+    }
+
+    private suspend fun readPage(first: Boolean) {
+        val cursor = current.value.cursor.takeUnless { first }
+
+        if (!first && cursor == null) return current.update { it.copy(loading = false) }
+
+        val result = fetch(cursor)
+
+        current.update { it.withPage(result, first) }
+        changesDuringRead.clear()
+    }
+
+    private fun stop() {
+        request?.cancel()
+        rereading?.cancel()
+        changesDuringRead.clear()
     }
 
     /**
-     * Reads again every page the list holds, keeping its rows on screen meanwhile: a return to the list keeps the place
-     * of a member far down it, as a first load would not.
+     * Reads again the rows the list shows, with no sign of it, for a return to the list or once a row left it: the
+     * list keeps the place of a member far down it and the texts they revealed. A failure leaves the rows as they
+     * are and says why; a list that shows none loads as it did the first time.
      */
     fun refresh() {
-        val pages = depth.coerceAtLeast(1)
+        val shown = current.value
 
-        request?.cancel()
-        revision++
-        current.update { it.restarted() }
-        request = scope.launch {
-            val result = readPages(pages)
-            current.update { it.withPage(result, first = true) }
+        if (shown.items.isEmpty() && !shown.empty) return load(first = true)
+
+        stop()
+        current.update { it.copy(loading = false, refreshing = false) }
+        rereading = scope.launch {
+            val rows = shown.items.size.coerceAtMost(READ_AGAIN_ROWS)
+            val result = readAgain(key, fetch) { it.size >= rows }
+
+            current.update { it.readAgain(result) }
+            changesDuringRead.clear()
         }
     }
 
-    private fun deepened(result: ApiResult<*>, first: Boolean) {
-        if (result is ApiResult.Success) depth = if (first) 1 else depth + 1
-    }
+    private fun ProfilePage<T>.readAgain(result: ApiResult<ProfileSlice<T>>): ProfilePage<T> = when (result) {
+        is ApiResult.Success -> {
+            val rows = result.data.over(ListSlice(items, cursor), key) { count -> following(count, numbered) }
+            val open = items.filter { key(it) in revealed }.associateBy(key)
 
-    /** The first [pages] pages as one slice, with the cursor after the last; fewer when the list ends sooner. */
-    private suspend fun readPages(pages: Int): ApiResult<ProfileSlice<T>> {
-        val items = mutableListOf<T>()
-        var cursor: String? = null
-        var read = 0
-
-        do {
-            val slice = when (val result = fetch(cursor)) {
-                is ApiResult.Error -> return result
-                is ApiResult.Success -> result.data
-            }
-
-            items += slice.items
-            cursor = slice.cursor
-            read++
-        } while (read < pages && cursor != null)
-
-        depth = read
-
-        return ApiResult.Success(ProfileSlice(items, cursor))
-    }
-
-    /** What the list keeps while its first page loads again: its rows, or the placeholder of an empty list. */
-    private fun ProfilePage<T>.restarted(): ProfilePage<T> {
-        val shown = items.isNotEmpty() || empty
-
-        return if (shown) ProfilePage(items, cursor, refreshing = true) else ProfilePage()
+            copy(items = rows.items.upToDate().map { open[key(it)] ?: it }, cursor = rows.cursor, error = null,
+                refreshError = null)
+        }
+        is ApiResult.Error -> if (result.code in accessDenied) ProfilePage(loading = false, error = result)
+            else copy(cursor = following(items.size, numbered), refreshError = result)
     }
 
     private fun ProfilePage<T>.withPage(result: ApiResult<ProfileSlice<T>>, first: Boolean) = when (result) {
-        is ApiResult.Success -> {
-            val incoming = result.data.items.filterNot { key(it) in hidden }
-            copy(items = ((if (first) emptyList() else items) + incoming).distinctBy(key),
-                cursor = result.data.cursor, loading = false, error = null, refreshing = false)
-        }
+        is ApiResult.Success -> copy(
+            items = ((if (first) emptyList() else items) + result.data.items.upToDate()).distinctBy(key),
+            cursor = result.data.cursor, loading = false, error = null, refreshing = false,
+            refreshError = refreshError.takeUnless { first })
         is ApiResult.Error -> when {
             result.code in accessDenied -> ProfilePage(loading = false, error = result)
-            refreshing -> copy(loading = false, refreshing = false)
+            refreshing -> copy(loading = false, refreshing = false, refreshError = result)
             else -> copy(loading = false, error = result)
         }
     }
 
+    /** The rows of the server without those hidden since, and with what changed while they were on their way. */
+    private fun List<T>.upToDate(): List<T> =
+        changesDuringRead.fold(filterNot { key(it) in hidden }) { rows, change -> change(rows) }
+
     /** Changes the items loaded, after a write the server confirmed, without loading them again. */
     fun change(transform: (List<T>) -> List<T>) {
+        if (request?.isActive == true || rereading?.isActive == true) changesDuringRead += transform
+
         current.update { it.copy(items = transform(it.items)) }
     }
 
@@ -147,16 +170,32 @@ internal class ProfilePager<T>(
 
             if (generation != revision) return@launch
 
-            current.update { it.copy(revealing = it.revealing - id).withReveal(id, result) }
+            if (result is ApiResult.Success) revealed += id
+
+            current.update { it.copy(revealing = it.revealing - id).withReveal(id, result, key) }
         }
     }
+}
 
-    private fun ProfilePage<T>.withReveal(id: Long, result: ApiResult<T>) = when (result) {
-        is ApiResult.Success -> copy(items = items.map { if (key(it) == id) result.data else it })
-        is ApiResult.Error -> if (result.code in accessDenied) {
-            copy(items = items.filterNot { key(it) == id }, error = result)
-        } else copy(revealErrors = revealErrors + (id to result))
-    }
+/**
+ * The cursor after the first [count] rows: numbered pages, each of [numbered] rows, start from the rows left once some
+ * were deleted.
+ */
+private fun ProfilePage<*>.following(count: Int, numbered: Int?): String? =
+    if (numbered == null || cursor == null) cursor else (count / numbered).toString()
+
+/** What the list keeps while its first page loads again: its rows, or the placeholder of an empty list. */
+private fun <T> ProfilePage<T>.restarted(): ProfilePage<T> {
+    val shown = items.isNotEmpty() || empty
+
+    return if (shown) ProfilePage(items, cursor, refreshing = true) else ProfilePage()
+}
+
+private fun <T> ProfilePage<T>.withReveal(id: Long, result: ApiResult<T>, key: (T) -> Long) = when (result) {
+    is ApiResult.Success -> copy(items = items.map { if (key(it) == id) result.data else it })
+    is ApiResult.Error -> if (result.code in accessDenied) {
+        copy(items = items.filterNot { key(it) == id }, error = result)
+    } else copy(revealErrors = revealErrors + (id to result))
 }
 
 private val accessDenied = setOf(HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_GONE)

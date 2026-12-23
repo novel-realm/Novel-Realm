@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -33,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.feature.profile.content.OnlyYouNotice
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
 
 private const val MOSAIC_SIDE = 2
@@ -51,16 +53,23 @@ fun OwnShelvesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     LaunchedEffect(args.scrollToTop, grid) { args.scrollToTop.collect { grid.animateScrollToItem(0) } }
 
     if (!state.isLoading && state.shelves.isEmpty()) {
-        EmptyScreen(stringResource(R.string.library_shelf_manager_empty), modifier.padding(padding))
+        Column(modifier) {
+            args.edges.onShow?.let { OnlyYouNotice(it) }
+            EmptyScreen(stringResource(R.string.library_shelf_manager_empty), Modifier.padding(padding))
+        }
 
         return
     }
 
     LazyVerticalGrid(GridCells.Adaptive(NrSize.gridMin + NrSpace.xxl), modifier.fillMaxSize(), grid,
-        PaddingValues(start = NrSpace.lg, top = NrSpace.lg, end = NrSpace.lg,
+        PaddingValues(start = NrSpace.lg, top = if (args.onlyYou) NrSpace.none else NrSpace.lg, end = NrSpace.lg,
             bottom = padding.calculateBottomPadding() + NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.lg),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        args.edges.onShow?.let { show ->
+            item(key = "only-you", span = { GridItemSpan(maxLineSpan) }) { OnlyYouNotice(show, start = NrSpace.none) }
+        }
+
         items(state.shelves, key = { it.id }) { shelf -> ShelfTile(shelf) }
     }
 }

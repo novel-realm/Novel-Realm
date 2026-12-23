@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.feature.member.rows
 
 import com.novelrealm.mobile.core.network.ApiResult
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,6 +16,24 @@ class PeoplePageTest {
         assertTrue(shown.started(first = false).appending)
         assertFalse(shown.started(first = true).appending)
         assertFalse(PeoplePage<Long>().started(first = false).appending)
+    }
+
+    @Test
+    fun onlyAFailedRefreshOverRowsSaysThatTheyCouldNotBeReadAgain() {
+        val down = ApiResult.Error(500, "down")
+
+        assertEquals(down, shown.started(first = true).failed(down, first = true).refreshError)
+        assertNull(shown.started(first = false).failed(down, first = false).refreshError)
+        assertNull(PeoplePage<Long>().failed(down, first = true).refreshError)
+        assertNull(shown.failed(down, first = true).started(first = true).refreshError)
+    }
+
+    @Test
+    fun theRowsOfAnotherSearchLeaveWhenTheNewOneFails() {
+        val failed = shown.failed(ApiResult.Error(500, "down"), first = true)
+
+        assertEquals(listOf(1L, 2L), failed.kept(ofThisSearch = true).rows)
+        assertEquals(PeoplePage<Long>(loaded = true, error = failed.error), failed.kept(ofThisSearch = false))
     }
 
     @Test

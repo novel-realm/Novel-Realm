@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.profile.showcase
 
 import com.novelrealm.client.model.ShowcaseNovelResponse
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.network.ApiResult
 
 internal const val MAX_SHOWCASE = 3
@@ -18,7 +19,8 @@ data class ShowcaseUiState(
     val saving: Boolean = false,
     val saved: Boolean = false,
     val linking: Long? = null,
-    val unlinked: Boolean = false,
+    /** Why the novel picked last could not be shown, when the server did not name it. */
+    val unlinked: LinkStanding? = null,
 ) {
     internal val hasChanges get() = books != null && selected != original
 

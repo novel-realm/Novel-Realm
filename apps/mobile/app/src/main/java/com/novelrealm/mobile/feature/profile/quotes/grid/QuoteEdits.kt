@@ -37,13 +37,15 @@ internal class QuoteGrid(
 /**
  * What the owner changes from the grid: the pin, the publications, the deletions. Each shows at once, the pinned card
  * moving first or back in its place and the counts of the profile following, so that nothing loads again. A deletion
- * waits for its Undo action, and is sent when [scope] ends if it still waits.
+ * waits for its Undo action, and is sent when [scope] ends if it still waits. In a [preview], the pinned card is read
+ * as members see it.
  */
 internal class QuoteEdits(
     private val scope: CoroutineScope,
     private val content: ProfileContentRepository,
     private val quotes: QuoteRepository,
     private val grid: QuoteGrid,
+    private val preview: Boolean = false,
 ) {
     private val state = grid.state
     var pinnedPost: Long? = null
@@ -65,7 +67,7 @@ internal class QuoteEdits(
         }
 
         scope.launch {
-            val post = (content.post(postId) as? ApiResult.Success)?.data ?: return@launch
+            val post = (content.post(postId, preview) as? ApiResult.Success)?.data ?: return@launch
 
             if (pinnedPost != postId || grid.published.isHidden(postId)) return@launch
 
@@ -150,7 +152,9 @@ internal class QuoteEdits(
     private fun deleted(quote: Long, published: Boolean) {
         if (state.value.pinned?.quoteId == quote) pinnedPost = null
 
+        // The quotes come by numbered pages: reading them again keeps the next page from skipping one.
         grid.saved.change { items -> items.filterNot { it.quoteId == quote } }
+        grid.saved.refresh()
         grid.published.change { items -> items.filterNot { it.quoteId == quote } }
         grid.change { if (it.pinned?.quoteId == quote) it.copy(pinned = null) else it }
 
@@ -167,7 +171,7 @@ internal class QuoteEdits(
      */
     fun follow(reprint: (Long) -> Unit) {
         scope.launch {
-            content.removals.filterIsInstance<PostChange.Withdrawn>().collect { withdrawn(it.id) }
+            content.changes.filterIsInstance<PostChange.Withdrawn>().collect { withdrawn(it.id) }
         }
 
         scope.launch {
@@ -178,7 +182,7 @@ internal class QuoteEdits(
         }
 
         scope.launch {
-            content.sentPosts.collect { post ->
+            content.changes.filterIsInstance<PostChange.Published>().collect { (post) ->
                 val quote = post.content?.quoteId ?: return@collect
 
                 grid.saved.change { items -> items.map { if (it.quoteId == quote) it.copy(postId = post.id) else it } }

@@ -14,7 +14,7 @@ sealed interface ProfileContentNavigation {
     /** A chapter the community names, at the passage or the comment it asks for, which the root resolves. */
     data class Chapter(val chapter: CommunityChapter) : ProfileContentNavigation
 
-    data class Publication(val postId: Long) : ProfileContentNavigation
+    data class Publication(val postId: Long, val revealed: Boolean = false) : ProfileContentNavigation
     data class Media(val post: SocialPostResponse, val index: Int) : ProfileContentNavigation
 
     /**

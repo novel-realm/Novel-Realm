@@ -9,16 +9,18 @@ import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.communitypick.linkNovel
 import com.novelrealm.mobile.core.data.communitypick.readNovel
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
-import kotlin.time.Duration.Companion.seconds
 
 class ShowcaseViewModelTest {
     @get:Rule val main = MainDispatcherRule()
@@ -112,7 +114,7 @@ class ShowcaseViewModelTest {
         assertEquals(listOf(novel.id), asked)
         assertEquals(listOf(50L), page.uiState.value.selected)
         assertEquals(listOf(50L), page.uiState.value.books?.map { it.id })
-        assertFalse(page.uiState.value.unlinked)
+        assertNull(page.uiState.value.unlinked)
     }
 
     @Test
@@ -127,6 +129,6 @@ class ShowcaseViewModelTest {
 
         assertEquals(emptyList<Long>(), page.uiState.value.selected)
         assertEquals(listOf(-novel.id), page.uiState.value.books?.map { it.id })
-        assertTrue(page.uiState.value.unlinked)
+        assertEquals(LinkStanding.DELAYED, page.uiState.value.unlinked)
     }
 }

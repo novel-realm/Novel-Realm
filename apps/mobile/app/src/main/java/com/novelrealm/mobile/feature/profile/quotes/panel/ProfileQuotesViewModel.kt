@@ -9,12 +9,16 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.ThumbnailRequest
+import com.novelrealm.mobile.core.data.paging.ListSlice
+import com.novelrealm.mobile.core.data.passage.QUOTES_PER_PAGE
 import com.novelrealm.mobile.core.data.passage.QuoteFilter
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.isLastPage
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.di.appContainer
@@ -31,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,15 +53,16 @@ class ProfileQuotesViewModel(
 ) : ViewModel() {
     private val member = ProfileTabKey.from(handle)
     private val thumbnails = QuoteThumbnails.create(media, "id/${member.memberId}".takeIf { member.owner })
-    private val all = ProfilePager(viewModelScope, QuoteTile::id, ::savedQuotes)
-    private val published = ProfilePager(viewModelScope, QuoteTile::id, ::publishedQuotes)
+    private val all = ProfilePager(viewModelScope, QuoteTile::id, QUOTES_PER_PAGE, ::savedQuotes)
+    private val published = ProfilePager(viewModelScope, QuoteTile::id, fetch = ::publishedQuotes)
     private val local = MutableStateFlow(ProfileQuotesUiState(member.owner,
         if (member.owner) QuoteSegment.All else QuoteSegment.Published))
     private val grid = QuoteGrid(local, { change -> local.update(change) }, all, published)
-    private val edits = QuoteEdits(viewModelScope, content, quotes, grid)
+    private val edits = QuoteEdits(viewModelScope, content, quotes, grid, member.preview)
     private val spoilers = QuoteSpoilers(viewModelScope, quotes, grid)
     private val prints = QuotePrints(viewModelScope, thumbnails, grid, member.pseudo, member.owner)
     private var publishedLoaded = false
+    private val shown get() = if (local.value.segment == QuoteSegment.All) all else published
 
     val uiState: StateFlow<ProfileQuotesUiState> = combine(local, all.page, published.page) { state, saved, shown ->
         state.copy(page = if (state.segment == QuoteSegment.All) saved else shown)
@@ -67,7 +73,7 @@ class ProfileQuotesViewModel(
         edits.pinned(member.pinnedPostId)
 
         if (member.owner) edits.follow(prints::reprint) else viewModelScope.launch {
-            content.visibility.collect { change ->
+            content.changes.filterIsInstance<PostChange.Visibility>().collect { change ->
                 if (change.authorId != member.memberId || change.kind != SocialPostKind.QUOTE) return@collect
                 published.visibility(change.id, change.hidden)
 
@@ -79,6 +85,7 @@ class ProfileQuotesViewModel(
     fun onAction(action: ProfileQuotesAction) {
         when (action) {
             is ProfileQuotesAction.Load -> load(action.first)
+            ProfileQuotesAction.Returned -> shown.refresh()
             is ProfileQuotesAction.SelectSegment -> select(action.segment)
             is ProfileQuotesAction.Print -> prints.print(action)
             is ProfileQuotesAction.Forget -> prints.forget(cardKey(action.tile, action.pinned))
@@ -114,13 +121,11 @@ class ProfileQuotesViewModel(
     }
 
     private fun load(first: Boolean) {
-        val segment = local.value.segment
-
-        if (segment == QuoteSegment.Published) publishedLoaded = true
+        if (local.value.segment == QuoteSegment.Published) publishedLoaded = true
 
         if (first) local.update { it.copy(selection = emptySet()) }
 
-        (if (segment == QuoteSegment.All) all else published).load(first)
+        shown.load(first)
     }
 
     private fun select(segment: QuoteSegment) {
@@ -132,19 +137,14 @@ class ProfileQuotesViewModel(
     private suspend fun savedQuotes(cursor: String?): ApiResult<ProfileSlice<QuoteTile>> {
         val page = cursor?.toIntOrNull() ?: 0
 
-        return when (val result = quotes.list(QuoteFilter(), page)) {
-            is ApiResult.Error -> result
-            is ApiResult.Success -> ApiResult.Success(ProfileSlice(result.data.content.map(QuoteTile::of),
-                (page + 1).toString().takeUnless { result.data.isLastPage }))
+        return quotes.list(QuoteFilter(), page).map {
+            ListSlice(it.content.map(QuoteTile::of), (page + 1).toString().takeUnless { _ -> it.isLastPage })
         }
     }
 
     private suspend fun publishedQuotes(cursor: String?): ApiResult<ProfileSlice<QuoteTile>> =
-        when (val result = content.posts(member.memberId, listOf(SocialPostKind.QUOTE), cursor)) {
-            is ApiResult.Error -> result
-            is ApiResult.Success -> ApiResult.Success(ProfileSlice(result.data.items.map(QuoteTile::of),
-                result.data.nextCursor))
-        }
+        content.posts(member.memberId, listOf(SocialPostKind.QUOTE), cursor, member.preview)
+            .map { ListSlice(it.items.map(QuoteTile::of), it.nextCursor) }
 
     private fun toggle(tile: QuoteTile) {
         if (!member.owner) return
@@ -183,7 +183,12 @@ class ProfileQuotesViewModel(
         published.reveal(tile.id) {
             when (val result = content.revealPost(tile.id)) {
                 is ApiResult.Error -> result
-                is ApiResult.Success -> ApiResult.Success(QuoteTile.of(result.data))
+                is ApiResult.Success -> {
+                    val shown = QuoteTile.of(result.data)
+
+                    local.update { it.revealed(shown) }
+                    ApiResult.Success(shown)
+                }
             }
         }
     }

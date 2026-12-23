@@ -106,16 +106,16 @@ class ReaderSearchViewModel(private val handle: SavedStateHandle, private val re
                 val page = when (result) {
                     is ApiResult.Success ->
                         current.results.arrived(result.data.items, result.data.nextCursor, first) { it.id }
-                    is ApiResult.Error -> current.results.failed(result, first)
+                    is ApiResult.Error -> current.results.failed(result, first).kept(query == current.found)
                 }
 
-                current.copy(results = page, refreshing = false)
+                current.copy(results = page, found = query, refreshing = false)
             }
         }
     }
 
     private fun loadSuggestions(first: Boolean) {
-        val cursor = if (first) null else state.value.suggestions.cursor ?: return
+        val cursor = if (first) null else state.value.suggestions.following() ?: return
         suggestions?.cancel()
         state.update { it.copy(suggestions = it.suggestions.started(first)) }
 

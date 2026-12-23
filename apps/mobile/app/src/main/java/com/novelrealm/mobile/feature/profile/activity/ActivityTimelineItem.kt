@@ -39,22 +39,23 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostBody
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
 import com.novelrealm.mobile.core.ui.activity.PostModerationLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
-import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
 import com.novelrealm.mobile.core.ui.activity.bookCard
 import com.novelrealm.mobile.core.ui.activity.postVeil
+import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
+import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
 
-/** What an item of the timeline does: open the publication, open its novel, reveal it. */
-internal data class TimelineEvents(val onOpen: () -> Unit, val onNovel: () -> Unit, val onReveal: () -> Unit,
-    val onMedia: (Int) -> Unit)
+/** What an item of the timeline does: open the publication, as revealed here, open its novel, reveal it. */
+internal data class TimelineEvents(val onOpen: (revealed: Boolean) -> Unit, val onNovel: () -> Unit,
+    val onReveal: () -> Unit, val onMedia: (Int) -> Unit)
 
-/** How an item sits in the timeline, and the state of its veil. */
-internal data class TimelinePlace(val span: RailSpan, val spoiler: SpoilerStatus)
+internal data class TimelinePlace(val span: RailSpan, val revealError: ApiResult.Error? = null)
 
 /** A review or a reading recap on the timeline of a profile. */
 @Composable
@@ -68,7 +69,7 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
         if (post.spoilerHidden) events.onReveal()
     }
 
-    Box(modifier.fillMaxWidth().clickable(onClick = events.onOpen)
+    Box(modifier.fillMaxWidth().clickable { events.onOpen(revealed) }
         .padding(start = NrSpace.sm, end = NrSpace.lg)) {
         Box(Modifier.matchParentSize()) { ActivityRail(post.kindIcon, place.span) }
         Column(Modifier.fillMaxWidth().padding(start = RailWidth + NrSpace.md, top = NrSpace.sm, bottom = NrSpace.xl),
@@ -78,7 +79,7 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
             Muted { NrText(NrTextRole.Meta, "$publication · $relativeTime") }
 
             PostModerationLabel(post)
-            TimelinePublication(post, veil, events.copy(onReveal = reveal), place.spoiler)
+            TimelinePublication(post, veil, events.copy(onReveal = reveal), place.revealError)
             post.bookCard()?.let { PostBookCard(it, post.content?.rating, events.onNovel) }
 
             if (veil == null) Reception(post)
@@ -88,10 +89,10 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
 
 @Composable
 private fun TimelinePublication(post: SocialPostResponse, veil: NrVeilReason?, events: TimelineEvents,
-    spoiler: SpoilerStatus) {
+    revealError: ApiResult.Error?) {
     if (veil != null) {
         PostVeil(veil, events.onReveal)
-        spoiler.error?.let { NrText(NrTextRole.Secondary, it) }
+        ProfileRevealError(revealError)
     } else {
         Column { PostBody(post, PostMediaActions(events.onMedia)) }
     }
@@ -120,7 +121,7 @@ private fun Counter(icon: ImageVector, count: Long, @androidx.annotation.Plurals
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
         NrIcon(NrIconSpec(icon, description), Modifier.size(NrSize.iconMeta))
-        NrText(NrTextRole.Meta, count.toString())
+        NrText(NrTextRole.Meta, compactCount(count))
     }
 }
 

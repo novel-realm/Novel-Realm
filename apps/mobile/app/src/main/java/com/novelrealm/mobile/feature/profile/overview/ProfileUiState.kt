@@ -7,6 +7,8 @@ import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.block.BlockPrompt
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import java.time.Instant
 import java.time.ZoneId
@@ -25,6 +27,7 @@ data class ProfileUiState(
     val similar: Boolean = false,
     val reach: MessagingCandidateResponse? = null,
     val fromConversation: Boolean = false,
+    val blocking: BlockPrompt? = null,
 ) {
     val owner: Boolean get() = profile?.audience == MemberAudience.OWNER
 }
@@ -70,7 +73,16 @@ internal fun ProfileUiState.afterCommand(command: MemberCommand, relation: Membe
     val left = command == MemberCommand.Unfollow || command == MemberCommand.CancelRequest
 
     return copy(profile = profile?.afterChange(command, relation), loading = true, busy = false,
-        unavailable = false, error = null, similar = (similar || followed) && !left && command != MemberCommand.Block)
+        unavailable = false, error = null, blocking = null,
+        similar = (similar || followed) && !left && command != MemberCommand.Block)
+}
+
+/** The confirmation of a block says why the server refused it; any other command says it in a notice. */
+internal fun ProfileUiState.afterRefusal(command: MemberCommand, refusal: ApiResult.Error): ProfileUiState {
+    val prompt = blocking?.takeIf { command == MemberCommand.Block }
+        ?: return copy(busy = false, notices = notices + MemberFeedback(refusal))
+
+    return copy(busy = false, blocking = prompt.copy(busy = false, error = refusal.toUiText()))
 }
 
 internal fun ProfileUiState.reported(): ProfileUiState {

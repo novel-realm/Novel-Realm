@@ -16,6 +16,8 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -142,6 +144,30 @@ class MemberListViewModelTest {
         assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
         assertTrue(model.uiState.value.notices.isEmpty())
         assertEquals(1L, model.uiState.value.summary?.received)
+    }
+
+    @Test
+    fun aRequestAnsweredInTheInboxLeavesTheListAndTheCountFollows() = runTest {
+        val model = viewModel(MemberListTab.Received)
+        advanceUntilIdle()
+
+        relationships.change(2, MemberCommand.Accept)
+        advanceUntilIdle()
+
+        assertEquals(listOf(3L), model.uiState.value.rows.map { it.id })
+        assertEquals(1L, model.uiState.value.summary?.received)
+    }
+
+    @Test
+    fun aSuggestionThatFailedJoinsTheNoticesOfTheList() = runTest {
+        val model = viewModel(MemberListTab.Following)
+        val failure = MemberFeedback(ApiResult.Error(null, "offline"))
+        advanceUntilIdle()
+
+        model.onAction(MemberListAction.SuggestionFailed(failure))
+        advanceUntilIdle()
+
+        assertEquals(listOf(failure), model.uiState.value.notices)
     }
 
     @Test

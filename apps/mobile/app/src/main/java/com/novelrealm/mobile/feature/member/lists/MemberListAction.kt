@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.member.lists
 
+import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
+
 sealed interface MemberListAction {
     data object Refresh : MemberListAction
     data object Retry : MemberListAction
@@ -13,5 +15,5 @@ sealed interface MemberListAction {
     data class NoticeHandled(val id: String, val undo: Boolean) : MemberListAction
     data class FollowSuggestion(val memberId: Long) : MemberListAction
     data class DismissSuggestion(val memberId: Long) : MemberListAction
-    data class SuggestionNoticeHandled(val id: String) : MemberListAction
+    data class SuggestionFailed(val feedback: MemberFeedback) : MemberListAction
 }

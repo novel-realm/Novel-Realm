@@ -38,8 +38,6 @@ import androidx.compose.ui.semantics.contentDescription
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.imageLoader
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.Options
 import com.novelrealm.mobile.core.designsystem.color.NrPigment
@@ -51,10 +49,10 @@ import com.novelrealm.mobile.core.network.resolveImageUrl
 const val COVER_RATIO_BOOK = NrLayout.coverRatio
 const val COVER_RATIO_SQUARE = 1f
 
-/** How a cover is framed, and asked: with the [headers] of its source. */
+/** How a cover is framed. */
 @Immutable
 data class CoverFrame(val ratio: Float = COVER_RATIO_BOOK, val shape: Shape = NrShape.medium,
-    val fallbackTitle: String? = null, val artworkKey: String? = null, val headers: Map<String, String> = emptyMap())
+    val fallbackTitle: String? = null, val artworkKey: String? = null)
 
 private val bindings = listOf(Accents.emerald, Accents.azure, Accents.crimson, Accents.amber, Accents.violet)
 
@@ -93,30 +91,25 @@ internal fun NovelArtwork(cover: Any?, contentDescription: String?, modifier: Mo
     if (url == null) {
         Spacer(clipped.paint(missing))
     } else {
-        CoverImage(rememberCoverRequest(url, frame.headers), missing, clipped)
+        CoverImage(rememberCoverRequest(url), missing, clipped)
     }
 }
 
 /**
  * The cover at the size of its place, which draws at once the copy in memory of the same image at another size, such
- * as the thumbnail of a list under the larger cover of a novel's page, until its own size arrives. A cover of a site
- * is asked with the [headers] of its source, as Mihon's covers are, such as the Referer a site asks of its images.
+ * as the thumbnail of a list under the larger cover of a novel's page, until its own size arrives. The calls of the
+ * images give the cover of a site the headers of its source, such as the Referer a site asks of its images.
  */
 @Composable
-fun rememberCoverRequest(url: Any, headers: Map<String, String> = emptyMap()): ImageRequest {
+fun rememberCoverRequest(url: Any): ImageRequest {
     val context = LocalContext.current.applicationContext
 
-    return remember(context, url, headers) {
+    return remember(context, url) {
         val request = ImageRequest.Builder(context).data(url)
         // The key of the copy in memory: the address itself, or what the app's keyer gives the data, as for a novel.
         val key = if (url is String) url else context.imageLoader.components.key(url, Options(context))
 
         if (key != null) request.placeholderMemoryCacheKey(key)
-
-        if (headers.isNotEmpty()) {
-            request.httpHeaders(NetworkHeaders.Builder().apply { headers.forEach { (name, value) -> set(name, value) } }
-                .build())
-        }
 
         request.build()
     }

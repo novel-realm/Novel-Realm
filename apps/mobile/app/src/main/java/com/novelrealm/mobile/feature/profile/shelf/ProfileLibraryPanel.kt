@@ -2,11 +2,11 @@ package com.novelrealm.mobile.feature.profile.shelf
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,12 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import coil3.compose.AsyncImage
 import com.novelrealm.client.model.SharedShelfResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -32,8 +31,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
+import com.novelrealm.mobile.core.ui.novel.NovelArtwork
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
 
@@ -85,9 +84,7 @@ private fun ShelfMosaic(shelf: SharedShelfResponse) {
         covers.chunked(MOSAIC_SIDE).forEach { line ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NrLayout.gridGap)) {
                 line.forEach { url ->
-                    Box(Modifier.weight(1f).fillMaxSize()) {
-                        AsyncImage(resolveImageUrl(url), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    }
+                    NovelArtwork(url, null, Modifier.weight(1f).fillMaxHeight(), CoverFrame(shape = RectangleShape))
                 }
             }
         }

@@ -28,34 +28,31 @@ class ProfileStatsViewModel(handle: SavedStateHandle, private val content: Profi
 
     val uiState: StateFlow<ProfileStatsUiState> = state.asStateFlow()
 
-    init {
-        load(StatsPeriod.YEAR)
-    }
-
     fun onAction(action: ProfileStatsAction) {
         when (action) {
             is ProfileStatsAction.SelectPeriod -> select(action.period)
-            ProfileStatsAction.Refresh -> load(state.value.period)
+            ProfileStatsAction.Refresh -> load(state.value.period, pulled = true)
+            ProfileStatsAction.Shown -> load(state.value.period)
             is ProfileStatsAction.OpenNovel -> Unit
         }
     }
 
     private fun select(period: StatsPeriod) {
-        state.update { it.copy(period = period, error = null) }
-
-        if (period !in state.value.loaded) load(period)
+        state.update { it.copy(period = period) }
+        load(period)
     }
 
-    private fun load(period: StatsPeriod) {
+    private fun load(period: StatsPeriod, pulled: Boolean = false) {
         request?.cancel()
-        state.update { it.copy(loading = true, error = null) }
+        state.update { it.copy(loading = true, refreshing = pulled, error = null) }
         request = viewModelScope.launch {
             val result = content.stats(member.memberId, StatsQuery(period, ZoneId.systemDefault().id, member.preview))
 
             state.update {
                 when (result) {
-                    is ApiResult.Success -> it.copy(loaded = it.loaded + (period to result.data), loading = false)
-                    is ApiResult.Error -> it.copy(error = result, loading = false)
+                    is ApiResult.Success -> it.copy(loaded = it.loaded + (period to result.data), loading = false,
+                        refreshing = false)
+                    is ApiResult.Error -> it.copy(error = result, loading = false, refreshing = false)
                 }
             }
         }

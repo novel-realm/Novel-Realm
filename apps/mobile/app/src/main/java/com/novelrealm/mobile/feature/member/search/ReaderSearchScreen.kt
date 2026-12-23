@@ -13,10 +13,10 @@ import com.novelrealm.mobile.core.designsystem.appbar.PillSearchBar
 import com.novelrealm.mobile.core.designsystem.appbar.PillSearchOptions
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
-import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
 import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
+import com.novelrealm.mobile.feature.member.rows.refreshFeedback
 
 /**
  * “Search for readers”: the field is open in the bar from the start; before typing, the faces of the readers
@@ -32,7 +32,10 @@ fun ReaderSearchScreen(navigation: ReaderSearchNavigation, modifier: Modifier = 
     val queue = memberNotices(notices) { id, undo -> send(ReaderSearchAction.NoticeHandled(id, undo)) }
     val options = PillSearchOptions(stringResource(R.string.member_search_readers_hint), navigation.onBack)
 
-    NrScreen(NrFrame.Detail(), NrScreenFeedback(notices = queue), modifier) { padding ->
+    val page = if (state.idle) state.suggestions else state.results
+    val feedback = page.refreshFeedback { send(ReaderSearchAction.Retry) }
+
+    NrScreen(NrFrame.Detail(), feedback.copy(notices = queue), modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             PillSearchBar(state.query, { send(ReaderSearchAction.Query(it)) }, options)
             ReaderSearchBody(state, ReaderSearchEvents(send, navigation))
