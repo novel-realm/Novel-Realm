@@ -124,6 +124,7 @@
         <item quantity="many">%1$d caractères restants</item>
         <item quantity="other">%1$d caractères restants</item>
     </plurals>
+    <string name="kit_theme_default_label">Par défaut</string>
     <string name="kit_theme_dynamic_label">Dynamique</string>
     <string name="kit_theme_from_banner_label">À partir de la bannière</string>
     <string name="kit_theme_green_apple_label">Pomme verte</string>
@@ -136,12 +137,6 @@
     <string name="kit_theme_system_default_label">Système</string>
     <string name="kit_theme_light_label">Clair</string>
     <string name="kit_theme_dark_label">Sombre</string>
-    <string name="kit_theme_crimson_label">Cramoisi</string>
-    <string name="kit_theme_ember_label">Braise</string>
-    <string name="kit_theme_amber_label">Ambre</string>
-    <string name="kit_theme_emerald_label">Émeraude</string>
-    <string name="kit_theme_azure_label">Azur</string>
-    <string name="kit_theme_violet_label">Violet</string>
     <string name="kit_theme_sepia_label">Sépia</string>
     <string name="kit_theme_pure_black_label">Noir profond</string>
     <string name="kit_theme_sans_serif_label">Sans serif</string>
@@ -357,6 +352,7 @@
         <item quantity="other">%1$d lecteurs suggérés</item>
     </plurals>
     <string name="ui_chapter_title_label">%1$s · %2$s</string>
+    <string name="ui_chapter_unread_label">Un chapitre que vous n’avez pas lu</string>
     <plurals name="ui_chapter_total_count">
         <item quantity="one">%1$d chapitre</item>
         <item quantity="many">%1$d chapitres</item>
@@ -610,6 +606,7 @@
     <string name="settings_sync_title">Synchronisation</string>
     <string name="settings_sync_last_label">Dernière synchronisation : %1$s</string>
     <string name="settings_sync_never_label">Pas encore synchronisé</string>
+    <string name="settings_sync_refused_setting_label">Un réglage</string>
     <string name="settings_sync_failing_label">dernier essai échoué</string>
     <plurals name="settings_sync_pending_count">
         <item quantity="one">%1$d changement en attente</item>
@@ -659,7 +656,6 @@
     <string name="appearance_app_theme_label">Thème de l’application</string>
     <string name="appearance_app_theme_summary">Palette, couleurs dynamiques</string>
     <string name="appearance_pure_black_label">Noir pur</string>
-    <string name="appearance_accent_color_label">Couleur d’accent</string>
 
     <!-- auth -->
 
@@ -875,6 +871,7 @@
     </plurals>
     <string name="feed_chapter_load_failed_message">Impossible de charger les chapitres.</string>
     <string name="feed_remove_novel_description">Retirer le roman</string>
+    <string name="feed_remove_review_description">Retirer l’avis</string>
     <string name="feed_tool_photo_label">Photo</string>
     <string name="feed_tool_card_label">Carte</string>
     <string name="feed_tool_novel_label">Roman</string>
@@ -1263,7 +1260,7 @@
     <string name="messages_send_label">Envoyer</string>
     <string name="messages_send_request_one">Votre message arrivera dans ses demandes</string>
     <string name="messages_send_request_many">Arrivera dans les demandes de %1$s</string>
-    <string name="messages_send_request_note">Une demande tient en un message : votre texte n’y sera pas joint.</string>
+    <string name="messages_send_request_note">Une demande tient en un message. Votre texte restera dans la conversation, à envoyer quand la demande sera acceptée.</string>
     <string name="messages_send_failed">Non envoyé à %1$s · %2$s</string>
     <string name="messages_send_closed">N’accepte pas vos messages</string>
     <string name="messages_send_note_hint">Ajouter un message</string>
@@ -1280,7 +1277,7 @@
     <string name="messages_compose_editing">Modifier le message</string>
     <string name="messages_compose_reply_to">Réponse à %1$s</string>
     <string name="messages_compose_reply_to_you">Réponse à votre message</string>
-    <string name="messages_outbox_request_one_message">Une demande tient en un message : envoyez la carte ou le texte.</string>
+    <string name="messages_outbox_request_one_message">Une demande tient en un message. Le reste attend ici : envoyez-le quand elle sera acceptée.</string>
     <string name="messages_conversation_settings_label">Paramètres des messages</string>
     <string name="messages_conversation_report_label">Signaler la conversation</string>
     <string name="messages_conversation_block_member_label">Bloquer %1$s</string>
@@ -1355,6 +1352,7 @@
     <string name="novel_chapter_settings_ok_label">OK</string>
     <string name="novel_chapter_read_state">Lu</string>
     <string name="novel_chapter_bookmarked_state">Signet</string>
+    <string name="novel_chapter_removed_state">retiré du site</string>
     <string name="novel_chapter_progress_state">%1$d %% lu</string>
     <string name="novel_chapter_progress_short">" · %1$d %%"</string>
     <string name="novel_read_chapter_description">Lire le chapitre</string>
@@ -1394,8 +1392,8 @@
     <string name="novel_manage_shelves_label">Modifier les catégories</string>
     <string name="novel_reading_status_label">Statut de lecture</string>
     <string name="novel_search_chapter_label">Rechercher un chapitre</string>
-    <string name="novel_bookmark_chapter_label">Marquer le chapitre</string>
-    <string name="novel_remove_bookmark_label">Retirer des favoris</string>
+    <string name="novel_bookmark_chapter_label">Ajouter un signet</string>
+    <string name="novel_remove_bookmark_label">Retirer le signet</string>
     <string name="novel_mark_previous_as_read_label">Marquer les précédents comme lus</string>
     <string name="novel_chapters_unavailable_empty">Les chapitres sont indisponibles.</string>
     <string name="novel_chapters_empty">Aucun chapitre pour le moment.</string>
@@ -1828,7 +1826,7 @@
     <string name="reader_settings_text_size_label">Taille du texte</string>
     <string name="reader_settings_text_size_value">%1$d sp</string>
     <string name="reader_private_label">Lecture privée</string>
-    <string name="reader_private_summary">La progression, le temps de lecture et l’historique ne sont pas enregistrés. Les favoris et les interactions restent actifs. Les sites voient toujours les requêtes.</string>
+    <string name="reader_private_summary">La progression, le temps de lecture et l’historique ne sont pas enregistrés. Les signets et les interactions restent actifs. Les sites voient toujours les requêtes.</string>
     <string name="reader_settings_display_heading">Affichage</string>
     <string name="reader_settings_background_label">Fond de lecture</string>
     <string name="reader_settings_font_label">Police</string>
@@ -2164,7 +2162,7 @@
     <string name="settings_remove_after_read_third_label">Troisième chapitre lu avant la fin</string>
     <string name="settings_remove_after_read_fourth_label">Quatrième chapitre lu avant la fin</string>
     <string name="settings_remove_after_read_fifth_label">Cinquième chapitre lu avant la fin</string>
-    <string name="settings_remove_bookmarked_label">Autoriser la suppression des chapitres marqués</string>
+    <string name="settings_remove_bookmarked_label">Autoriser la suppression automatique des chapitres avec un signet</string>
     <string name="settings_remove_excluded_shelves_label">Catégories exclues</string>
     <string name="settings_download_new_unread_only_label">Uniquement les chapitres non lus</string>
     <string name="settings_download_new_shelves_details">Les romans des catégories exclues ne sont pas téléchargés, même s’ils sont aussi dans une catégorie incluse.</string>
@@ -2187,7 +2185,7 @@
     <!-- updates -->
 
     <string name="updates_empty">Pas de mises à jour récentes</string>
-    <string name="updates_bookmarked_state">Marqué</string>
+    <string name="updates_bookmarked_state">Signet</string>
     <string name="updates_progress_label">" • %1$d %%"</string>
     <string name="updates_last_updated_message">Dernière mise à jour de la bibliothèque : %1$s</string>
     <string name="updates_last_updated_never">Jamais</string>
@@ -2197,7 +2195,7 @@
     <string name="updates_filter_downloaded_label">Téléchargés</string>
     <string name="updates_filter_unread_label">Non lus</string>
     <string name="updates_filter_started_label">Commencés</string>
-    <string name="updates_filter_bookmarked_label">Marqués</string>
+    <string name="updates_filter_bookmarked_label">Signets</string>
 
     <!-- error_api -->
 
@@ -2305,12 +2303,12 @@
     <string name="error_api_sync_batch_too_large">Une synchronisation envoie au plus %1$s chapitres à la fois</string>
     <string name="error_api_sync_cover_hash_mismatch">L’image ne correspond pas à son empreinte</string>
     <string name="error_api_sync_cover_not_found">Aucune couverture trouvée</string>
-    <string name="error_api_sync_source_invalid">Cette clé de source n’est pas valide</string>
-    <string name="error_api_sync_address_invalid">Cette adresse n’est pas écrite comme sa source l’écrit</string>
-    <string name="error_api_sync_notes_too_long">Ces notes sont trop longues</string>
-    <string name="error_api_sync_quota_reached">Votre bibliothèque a atteint sa taille maximale</string>
+    <string name="error_api_sync_source_invalid">Le site de ce roman n’est pas reconnu. Rien n’est perdu sur ce téléphone.</string>
+    <string name="error_api_sync_address_invalid">L’adresse de ce roman ou d’un de ses chapitres n’est pas reconnue. Rien n’est perdu sur ce téléphone.</string>
+    <string name="error_api_sync_notes_too_long">Vos notes sont trop longues. Raccourcissez-les pour enregistrer ce roman dans votre compte.</string>
+    <string name="error_api_sync_quota_reached">Votre bibliothèque a atteint sa taille maximale. Rien n’est perdu sur ce téléphone.</string>
     <string name="error_api_sync_cover_quota_reached">Vous avez atteint le nombre maximal de couvertures personnalisées</string>
-    <string name="error_api_sync_preference_invalid">Ce réglage n’est pas valide</string>
+    <string name="error_api_sync_preference_invalid">Votre compte n’a pas pris ce réglage. Il reste sur ce téléphone.</string>
     <string name="error_api_annotation_not_found">Annotation introuvable</string>
     <string name="error_api_passage_not_in_chapter">Ce passage n’existe pas dans ce chapitre</string>
     <string name="error_api_selection_empty">La sélection est vide</string>

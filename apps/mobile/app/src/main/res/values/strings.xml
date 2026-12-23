@@ -175,6 +175,7 @@
         <item quantity="one">%1$d character left</item>
         <item quantity="other">%1$d characters left</item>
     </plurals>
+    <string name="kit_theme_default_label">Default</string>
     <string name="kit_theme_dynamic_label">Dynamic</string>
     <string name="kit_theme_from_banner_label">From banner</string>
     <string name="kit_theme_green_apple_label">Green apple</string>
@@ -187,12 +188,6 @@
     <string name="kit_theme_system_default_label">System default</string>
     <string name="kit_theme_light_label">Light</string>
     <string name="kit_theme_dark_label">Dark</string>
-    <string name="kit_theme_crimson_label">Crimson</string>
-    <string name="kit_theme_ember_label">Ember</string>
-    <string name="kit_theme_amber_label">Amber</string>
-    <string name="kit_theme_emerald_label">Emerald</string>
-    <string name="kit_theme_azure_label">Azure</string>
-    <string name="kit_theme_violet_label">Violet</string>
     <string name="kit_theme_sepia_label">Sepia</string>
     <string name="kit_theme_pure_black_label">Pure black</string>
     <string name="kit_theme_sans_serif_label">Sans serif</string>
@@ -459,6 +454,8 @@
     </plurals>
     <!-- %1$s is the chapter number label. %2$s is the original chapter title. -->
     <string name="ui_chapter_title_label">%1$s · %2$s</string>
+    <!-- Names a chapter whose site gives it no number, where its title would be a spoiler. -->
+    <string name="ui_chapter_unread_label">A chapter you have not read</string>
     <!-- %1$d is the number of chapters. -->
     <plurals name="ui_chapter_total_count">
         <item quantity="one">%1$d chapter</item>
@@ -735,6 +732,8 @@
     <string name="settings_sync_title">Sync</string>
     <string name="settings_sync_last_label">Last sync: %1$s</string>
     <string name="settings_sync_never_label">Not synced yet</string>
+    <!-- The title of a refused setting, where the other lines give the title of a novel or the name of a category. -->
+    <string name="settings_sync_refused_setting_label">A setting</string>
     <string name="settings_sync_failing_label">last try failed</string>
     <plurals name="settings_sync_pending_count">
         <item quantity="one">%1$d change waiting</item>
@@ -785,7 +784,6 @@
     <string name="appearance_app_theme_label">App theme</string>
     <string name="appearance_app_theme_summary">Palette, dynamic colors</string>
     <string name="appearance_pure_black_label">Pure black</string>
-    <string name="appearance_accent_color_label">Accent color</string>
 
     <!-- auth -->
 
@@ -1033,6 +1031,8 @@
     <string name="feed_chapter_load_failed_message">Couldn’t load the chapters.</string>
     <!-- Spoken by TalkBack on the remove novel button. -->
     <string name="feed_remove_novel_description">Remove novel</string>
+    <!-- Takes the member’s review off the post being written; the review itself stays. -->
+    <string name="feed_remove_review_description">Remove review</string>
     <string name="feed_tool_photo_label">Photo</string>
     <string name="feed_tool_card_label">Card</string>
     <string name="feed_tool_novel_label">Novel</string>
@@ -1542,7 +1542,7 @@
     <string name="messages_send_request_one">Your message will arrive in their requests</string>
     <!-- %1$s is a list of member handles. -->
     <string name="messages_send_request_many">Will arrive in %1$s’s requests</string>
-    <string name="messages_send_request_note">A request can only contain one message, so your note won’t be included.</string>
+    <string name="messages_send_request_note">A request can only contain one message. Your note will stay in the conversation, for you to send once the request is accepted.</string>
     <!-- %1$s is a list of member handles; %2$s is an optional failure reason. -->
     <string name="messages_send_failed">Not sent to %1$s · %2$s</string>
     <string name="messages_send_closed">Doesn’t accept your messages</string>
@@ -1565,7 +1565,7 @@
     <!-- %1$s is the member’s handle. -->
     <string name="messages_compose_reply_to">Reply to %1$s</string>
     <string name="messages_compose_reply_to_you">Reply to your message</string>
-    <string name="messages_outbox_request_one_message">A request can only contain one message. Send the card or text.</string>
+    <string name="messages_outbox_request_one_message">A request can only contain one message. The rest waits here: send it once the request is accepted.</string>
     <string name="messages_conversation_settings_label">Messaging settings</string>
     <string name="messages_conversation_report_label">Report conversation</string>
     <!-- %1$s is the member’s handle. -->
@@ -1661,6 +1661,8 @@
     <string name="novel_chapter_read_state">Read</string>
     <!-- State of a chapter saved as a bookmark. -->
     <string name="novel_chapter_bookmarked_state">Bookmarked</string>
+    <!-- After the date of a downloaded chapter its site no longer lists: « 6 Dec 2026 · removed from the site ». -->
+    <string name="novel_chapter_removed_state">removed from the site</string>
     <!-- State spoken by TalkBack. %1$d: reading progress percentage. -->
     <string name="novel_chapter_progress_state">%1$d%% read</string>
     <!-- Short progress label. %1$d: reading progress percentage. -->
@@ -2752,7 +2754,7 @@
     <string name="settings_remove_after_read_third_label">Third to last read chapter</string>
     <string name="settings_remove_after_read_fourth_label">Fourth to last read chapter</string>
     <string name="settings_remove_after_read_fifth_label">Fifth to last read chapter</string>
-    <string name="settings_remove_bookmarked_label">Allow deleting bookmarked chapters</string>
+    <string name="settings_remove_bookmarked_label">Allow automatic deletion of bookmarked chapters</string>
     <string name="settings_remove_excluded_shelves_label">Excluded categories</string>
     <string name="settings_download_new_unread_only_label">Only download unread chapters</string>
     <string name="settings_download_new_shelves_details">Novels in excluded categories will not be downloaded even if they are also in included categories.</string>
@@ -2900,12 +2902,12 @@
     <string name="error_api_sync_batch_too_large">A sync sends at most %1$s chapters at once.</string>
     <string name="error_api_sync_cover_hash_mismatch">The image does not match its hash.</string>
     <string name="error_api_sync_cover_not_found">No cover was found.</string>
-    <string name="error_api_sync_source_invalid">This source key is not valid.</string>
-    <string name="error_api_sync_address_invalid">This address is not written as its source writes it.</string>
-    <string name="error_api_sync_notes_too_long">These notes are too long.</string>
-    <string name="error_api_sync_quota_reached">Your library has reached its size limit.</string>
+    <string name="error_api_sync_source_invalid">The site of this novel is not recognized. Nothing is lost on this phone.</string>
+    <string name="error_api_sync_address_invalid">The address of this novel or of one of its chapters is not recognized. Nothing is lost on this phone.</string>
+    <string name="error_api_sync_notes_too_long">Your notes are too long. Shorten them to save this novel to your account.</string>
+    <string name="error_api_sync_quota_reached">Your library has reached its size limit. Nothing is lost on this phone.</string>
     <string name="error_api_sync_cover_quota_reached">You have reached the maximum number of custom covers.</string>
-    <string name="error_api_sync_preference_invalid">This setting is not valid.</string>
+    <string name="error_api_sync_preference_invalid">Your account did not take this setting. It stays on this phone.</string>
     <string name="error_api_annotation_not_found">Annotation not found.</string>
     <string name="error_api_passage_not_in_chapter">This passage isn’t in this chapter.</string>
     <string name="error_api_selection_empty">The selection can’t be empty.</string>
