@@ -118,9 +118,8 @@ internal class PassageDraftStore(private val state: StateFlow<PassageSocialUiSta
         val reply = saved.reply
 
         if (reply != null && slot == field) {
-            recovery.keep(replySlot(field, reply.id), saved)
+            recovery.keep(replySlot(field, reply.id), saved, movedFrom = field)
             recovery.lastWritten.set(field, replySlot(field, reply.id))
-            recovery.clear(field)
         }
 
         mentions.restore(saved.mentions)

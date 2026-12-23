@@ -75,11 +75,15 @@ internal class DraftRecovery<D : UnsentDraft, R : Any>(
         reading?.cancel()
     }
 
-    fun keep(slot: String, draft: D) {
+    /** Keeps [draft] in [slot]. One [movedFrom] another slot leaves that one, with its unconfirmed submission. */
+    fun keep(slot: String, draft: D, movedFrom: String? = null) {
         stopReading()
+        movedFrom?.let { submissions[it] }?.let { submissions.restore(slot, it) }
 
         if (draft.isEmpty) clear(slot)
         else drafts?.save(name(slot), serializer, StoredDraft(draft, submissions[slot]), screen)
+
+        movedFrom?.let(::clear)
     }
 
     fun clear(slot: String) {

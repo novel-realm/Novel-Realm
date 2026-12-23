@@ -55,6 +55,26 @@ class DraftRecoveryTest {
     }
 
     @Test
+    fun aDraftMovedAfterARestartSendsTheUnconfirmedRequestAgainUnderTheSameKey() = runTest {
+        val drafts = drafts()
+        val keys = mutableListOf<String>()
+        val offline: suspend (String) -> ApiResult<Unit> = { key ->
+            keys += key
+            ApiResult.Error(null, "Offline")
+        }
+
+        screen(drafts).send(SLOT, "Sent", TextDraft("Sent"), offline)
+
+        val after = screen(drafts)
+        after.resume(SLOT) { after.keep("reply", it, movedFrom = SLOT) }
+        runCurrent()
+        after.send("reply", "Sent", TextDraft("Sent"), offline)
+
+        assertEquals(listOf(keys.first(), keys.first()), keys)
+        assertNull(saved(drafts))
+    }
+
+    @Test
     fun aScreenHearsOfTheDraftOfItsPlaceThatAnotherOneSent() = runTest {
         val drafts = drafts()
         val sender = screen(drafts)
