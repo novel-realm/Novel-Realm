@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.AuthProviderType
+import com.novelrealm.mobile.core.data.accountdata.LocalAccountData
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.HTTP_TOO_MANY_REQUESTS
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.error.catalogueText
@@ -23,11 +25,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private const val HTTP_TOO_MANY_REQUESTS = 429
-
 class AccountViewModel(
     private val userRepository: UserRepository,
     private val sessionStore: SessionStore,
+    private val accountData: LocalAccountData,
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(AccountUiState())
@@ -35,6 +36,11 @@ class AccountViewModel(
 
     init {
         load()
+        viewModelScope.launch {
+            val alone = accountData.isAlone()
+
+            mutableUiState.update { it.copy(aloneOnPhone = alone) }
+        }
     }
 
     private fun load() {
@@ -99,7 +105,11 @@ class AccountViewModel(
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { AccountViewModel(appContainer().userRepository, appContainer().sessionStore) }
+            initializer {
+                val container = appContainer()
+
+                AccountViewModel(container.userRepository, container.sessionStore, container.accountData)
+            }
         }
     }
 }

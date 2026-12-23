@@ -23,23 +23,32 @@ enum class MemberListTab { Known, Followers, Following, Received, Sent }
 /** A follow, an unfollow or a cancelled request that succeeded, so every list showing [memberId] can follow it. */
 data class RelationChange(val memberId: Long, val relation: MemberRelationStatus)
 
-data class MuteChange(val memberId: Long, val muted: Boolean)
+/** What a member sets on another: a block closes each to the other, a mute silences one for the member alone. */
+enum class Restriction { Block, Mute }
+
+/**
+ * A [restriction] the server confirmed on [memberId], [active] once set and false once lifted. Whatever shows words
+ * of this member follows it: the lists drop them, the discussions are read again.
+ */
+data class RestrictionChange(val memberId: Long, val restriction: Restriction, val active: Boolean) {
+    val blocks: Boolean get() = active && restriction == Restriction.Block
+}
 
 class RelationshipRepository(private val follows: MemberFollowApi, private val safety: MemberSafetyApi,
     private val suggestionApi: MemberSuggestionApi, private val forgetRecent: (Long) -> Unit = {}) {
     private val reports = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
     val reportedMembers = reports.asSharedFlow()
-    private val mutes = MutableSharedFlow<MuteChange>(extraBufferCapacity = CHANGE_BUFFER)
-    val muteChanges = mutes.asSharedFlow()
+    private val restricted = MutableSharedFlow<RestrictionChange>(extraBufferCapacity = CHANGE_BUFFER)
+    val restrictionChanges = restricted.asSharedFlow()
     private val changes = MutableSharedFlow<RelationChange>(extraBufferCapacity = CHANGE_BUFFER)
     val relationChanges = changes.asSharedFlow()
+    private val answered = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
+
+    /** The members whose follow request was accepted or refused, on whatever screen: it waits nowhere any more. */
+    val answeredRequests = answered.asSharedFlow()
     private val hidden = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
     private val unavailable = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
     val unavailableProfiles = unavailable.asSharedFlow()
-
-    /** A confirmed block removes the member's posts too. A closed account keeps its contributions. */
-    private val blocks = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
-    val blockedMembers = blocks.asSharedFlow()
 
     /** Members no longer to suggest anywhere: unavailable, dismissed, muted or blocked from any screen. */
     val unsuggested = hidden.asSharedFlow()
@@ -94,22 +103,21 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
 
         if (relation != null) changes.tryEmit(RelationChange(memberId, relation))
 
-        if (result is ApiResult.Success) announceRestriction(memberId, command)
+        if (result is ApiResult.Success) {
+            if (command == MemberCommand.Accept || command == MemberCommand.Refuse) answered.emit(memberId)
+
+            announceRestriction(memberId, command)
+        }
     }
 
     private suspend fun announceRestriction(memberId: Long, command: MemberCommand) {
-        when (command) {
-            MemberCommand.Block -> {
-                blocks.emit(memberId)
-                profileUnavailable(memberId)
-            }
-            MemberCommand.Mute, MemberCommand.Unmute -> {
-                val muted = command == MemberCommand.Mute
-                mutes.emit(MuteChange(memberId, muted))
+        val change = command.restrictionOn(memberId) ?: return
 
-                if (muted) hidden.emit(memberId)
-            }
-            else -> Unit
+        restricted.emit(change)
+
+        when {
+            change.blocks -> profileUnavailable(memberId)
+            change.active -> hidden.emit(memberId)
         }
     }
 
@@ -127,6 +135,14 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
     private companion object {
         const val CHANGE_BUFFER = 16
     }
+}
+
+private fun MemberCommand.restrictionOn(memberId: Long): RestrictionChange? = when (this) {
+    MemberCommand.Block -> RestrictionChange(memberId, Restriction.Block, active = true)
+    MemberCommand.Unblock -> RestrictionChange(memberId, Restriction.Block, active = false)
+    MemberCommand.Mute -> RestrictionChange(memberId, Restriction.Mute, active = true)
+    MemberCommand.Unmute -> RestrictionChange(memberId, Restriction.Mute, active = false)
+    else -> null
 }
 
 /** The commands that restrict a member or answer their follow, which change no relation the viewer holds. */

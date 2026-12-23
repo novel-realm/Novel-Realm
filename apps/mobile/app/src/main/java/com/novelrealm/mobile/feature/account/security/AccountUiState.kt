@@ -25,7 +25,10 @@ data class PasswordForm(
             confirmation == newPassword
 }
 
-/** [pseudo] is what the user types again to confirm the deletion of the account. */
+/**
+ * [pseudo] is what the user types again to confirm the deletion of the account; [aloneOnPhone], no other account has
+ * data on this phone, whose downloads and sessions of the sites go with the account.
+ */
 data class AccountUiState(
     val pseudo: String = "",
     val isGoogleAccount: Boolean = false,
@@ -33,6 +36,7 @@ data class AccountUiState(
     val isChangingPassword: Boolean = false,
     val passwordError: UiText? = null,
     val passwordChanged: Boolean = false,
+    val aloneOnPhone: Boolean = false,
     val isDeleting: Boolean = false,
     val deleteError: UiText? = null,
     val accountDeleted: Boolean = false,

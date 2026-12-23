@@ -44,7 +44,7 @@ internal fun RegisterContent(
         state = uiState,
         events = AuthFormEvents(
             onSubmit = { pseudo, email, password -> onAction(RegisterAction.Submit(pseudo, email, password)) },
-            onEdit = { field -> if (uiState.error != null) onAction(RegisterAction.Edit(field)) },
+            onEdit = { field -> onAction(RegisterAction.Edit(field)) },
             onSwitch = { onAction(RegisterAction.OpenLogin) },
         ),
         modifier = modifier,

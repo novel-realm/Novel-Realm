@@ -41,7 +41,7 @@ internal fun LoginContent(
         state = uiState,
         events = AuthFormEvents(
             onSubmit = { _, email, password -> onAction(LoginAction.Submit(email, password)) },
-            onEdit = { field -> if (uiState.error != null) onAction(LoginAction.Edit(field)) },
+            onEdit = { field -> onAction(LoginAction.Edit(field)) },
             onSwitch = { onAction(LoginAction.OpenRegister) },
         ),
         modifier = modifier,

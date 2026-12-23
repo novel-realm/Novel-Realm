@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.auth.form
 
 import androidx.annotation.StringRes
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.account.PSEUDO_LENGTH
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
 enum class AuthField(@StringRes val label: Int) {
@@ -11,7 +12,6 @@ enum class AuthField(@StringRes val label: Int) {
 internal data class AuthError(val message: UiText?, val field: AuthField? = null,
     val fieldErrors: Map<AuthField, UiText> = emptyMap())
 
-private val PSEUDO_LENGTH = 3..30
 private const val MINIMUM_PASSWORD_LENGTH = 8
 
 // The API refuses a new password over the 72 bytes bcrypt hashes; the sign-in itself keeps no limit.

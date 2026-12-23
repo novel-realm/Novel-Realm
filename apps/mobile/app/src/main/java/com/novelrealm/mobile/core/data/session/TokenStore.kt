@@ -43,7 +43,13 @@ class TokenStore internal constructor(
         }
     }
 
-    fun adoptToken(token: String) = writeToken(token)
+    /**
+     * Keeps [refreshed], which the server sent back to a call that carried [used]: nothing changes when the session has
+     * another token by then, or none, since the call answered may be of an account that signed out meanwhile.
+     */
+    fun adoptToken(used: String, refreshed: String) = synchronized(tokenLock) {
+        if (getToken() == used) writeToken(refreshed)
+    }
 
     /** Waits for the Keystore the first time: call it off the main thread. */
     fun getToken(): String? = synchronized(tokenLock) {

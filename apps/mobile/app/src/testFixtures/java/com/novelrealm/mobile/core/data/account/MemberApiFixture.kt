@@ -35,6 +35,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     var muted = false
     var muteFailure: Exception? = null
     var blocked = false
+    var blockFailure: Exception? = null
     var unblockFailure: Exception? = null
     var reportFailure: Exception? = null
     private val reported = mutableSetOf<Long>()
@@ -51,6 +52,9 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
         muted = muted, privateProfile = privateAccount, pseudo = "Noé", relation = relation)
     var suggested = emptyList<MemberSuggestionResponse>()
     val dismissals = mutableListOf<Pair<Long, Boolean>>()
+    var suggestionPage: suspend (String?) -> CursorPageResponseMemberSuggestionResponse =
+        { CursorPageResponseMemberSuggestionResponse(suggested, null) }
+
     var searchPage: suspend (String, String?) -> CursorPageResponseMemberSummaryResponse =
         { _, _ -> CursorPageResponseMemberSummaryResponse(listOf(reader), null) }
 
@@ -140,6 +144,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
         override suspend fun unmute(memberId: Long) { muted = false }
 
         override suspend fun block(memberId: Long) {
+            blockFailure?.let { throw it }
             blocked = true
             relation = MemberRelationStatus.NONE
         }
@@ -161,8 +166,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     }
 
     private val suggestions = object : MemberSuggestionApi by unusedApi() {
-        override suspend fun suggestions(cursor: String?, limit: Int?) =
-            CursorPageResponseMemberSuggestionResponse(suggested, null)
+        override suspend fun suggestions(cursor: String?, limit: Int?) = suggestionPage(cursor)
 
         override suspend fun similar(id: Long, limit: Int?) = suggested
 

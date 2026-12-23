@@ -1,7 +1,14 @@
 package com.novelrealm.mobile.core.data.session
 
+import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,11 +63,50 @@ class TokenStoreTest {
     fun anAdoptedTokenReplacesTheOneInMemoryAndInTheVault() {
         val store = newStore().apply { saveSession(TOKEN, PSEUDO) }
 
-        store.adoptToken("refreshed.token")
+        store.adoptToken(TOKEN, "refreshed.token")
 
         assertEquals("refreshed.token", store.getToken())
         assertEquals("refreshed.token", newStore().getToken())
         assertEquals(PSEUDO, store.getPseudo())
+    }
+
+    @Test
+    fun aTokenRefreshedForAFormerSessionNeverReplacesTheOneOfTheNext() {
+        val store = newStore().apply { saveSession(TOKEN, PSEUDO); saveUserId(7) }
+
+        answerRefreshedAfter(store) {
+            store.clear()
+            store.saveSession("friend.token", "Ami")
+        }
+
+        assertEquals("friend.token", store.getToken())
+        assertEquals("friend.token", newStore().getToken())
+    }
+
+    @Test
+    fun aTokenRefreshedAfterASignOutNeverComesBackToTheVault() {
+        val store = newStore().apply { saveSession(TOKEN, PSEUDO); saveUserId(7) }
+
+        answerRefreshedAfter(store) { store.clear() }
+
+        assertNull(store.getToken())
+        assertNull(vault.read())
+    }
+
+    /** A call that left with the token of [store] is answered with a renewed one, [meanwhile] done on the way. */
+    private fun answerRefreshedAfter(store: TokenStore, meanwhile: () -> Unit) {
+        val server = Interceptor { chain ->
+            meanwhile()
+
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .header(AuthInterceptor.REFRESHED_TOKEN_HEADER, "refreshed.token").body("".toResponseBody()).build()
+        }
+
+        OkHttpClient.Builder()
+            .addInterceptor(AuthInterceptor(store::getToken, store::adoptToken) {})
+            .addInterceptor(server)
+            .build()
+            .newCall(Request.Builder().url("http://localhost/api/novels").build()).execute().close()
     }
 
     @Test
