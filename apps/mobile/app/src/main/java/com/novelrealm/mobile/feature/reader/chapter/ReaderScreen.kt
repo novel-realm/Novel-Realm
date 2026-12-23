@@ -61,6 +61,7 @@ import com.novelrealm.mobile.feature.reader.quote.creation.QuoteConfirmationBann
 import com.novelrealm.mobile.feature.reader.quote.creation.QuotePanel
 import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.feature.reader.quote.toolbar.QuoteSelectionPanel
+import com.novelrealm.mobile.feature.reader.readtime.onEachTouch
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
@@ -156,7 +157,7 @@ private fun NrAppearance.ReaderSurface(
     val style = rememberReaderStyle(uiState.preferences, this)
 
     ReaderEffect(uiState, screen, onAction, dark)
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().onEachTouch { onAction(ReaderAction.Moved) }) {
         ReaderFrame(uiState, screen, style, onAction)
 
         if (uiState.chapter != null) ReaderOverlayPanel(uiState, screen, onAction, style)

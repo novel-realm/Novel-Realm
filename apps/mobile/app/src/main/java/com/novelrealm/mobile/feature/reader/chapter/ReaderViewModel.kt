@@ -113,7 +113,7 @@ class ReaderViewModel(
             is ReaderAction.Read -> read(action)
             ReaderAction.Finish -> finish(position.last)
             ReaderAction.Paused -> pause()
-            ReaderAction.Resumed -> progress.restartReadTimer()
+            is ReaderAction.ReadTime -> progress.readTime(action)
             ReaderAction.ToggleFavorite -> toggleBookmark()
             ReaderAction.ThreadOpened -> {
                 savedStateHandle.threadOpened = true

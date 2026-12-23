@@ -18,8 +18,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
@@ -31,6 +29,7 @@ import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.UNMEASURED_PERCENT
 import com.novelrealm.mobile.feature.reader.page.target
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
+import com.novelrealm.mobile.feature.reader.readtime.ReadTimeEffect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
@@ -50,7 +49,6 @@ internal fun ReaderEffect(
     val prefs = uiState.preferences
     val lightPaper = prefs.theme == ReaderTheme.LIGHT || prefs.theme == ReaderTheme.SEPIA
     val chromeVisible = screen.chrome.pageCovered || screen.chrome.barsVisible && !screen.quote.presented
-    val send by rememberUpdatedState(onAction)
 
     KeepScreenOnEffect(prefs.keepScreenOn)
     SystemBarsEffect(
@@ -58,10 +56,7 @@ internal fun ReaderEffect(
         hide = prefs.fullscreen && !screen.chrome.pageCovered && (!screen.chrome.barsVisible || screen.quote.presented),
     )
 
-    // Mihon counts the time read between a resume and a pause of the reader.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { send(ReaderAction.Resumed) }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { send(ReaderAction.Paused) }
-
+    ReadTimeEffect(screen, onAction)
     ReadingPositionEffect(uiState, screen, onAction)
 }
 

@@ -57,7 +57,16 @@ sealed interface ReaderAction {
     /** The reader left the screen, or came back to it: the time read is counted between the two. */
     data object Paused : ReaderAction
 
-    data object Resumed : ReaderAction
+    /** What starts the time read again, or stops it while the reader stays on the screen. */
+    sealed interface ReadTime : ReaderAction
+
+    data object Resumed : ReadTime
+
+    /** The member touched the reader, or its page moved: the time read goes on. */
+    data object Moved : ReadTime
+
+    /** A panel covers the text, or none does any more: the time read stops meanwhile. */
+    data class Covered(val covered: Boolean) : ReadTime
 
     /** Scrolls the page to a share of its height, from the slider of the bottom bar. */
     data class Seek(val fraction: Float) : ReaderAction

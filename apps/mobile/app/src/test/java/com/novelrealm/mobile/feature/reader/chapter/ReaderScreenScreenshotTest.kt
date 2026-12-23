@@ -1,15 +1,21 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
@@ -221,6 +227,60 @@ class ReaderScreenScreenshotTest {
         screenshots.compose.onNodeWithText(paragraphs[1]).performTouchInput { swipeUp() }
 
         assertTrue(ReaderAction.DismissFailure in actions)
+    }
+
+    @Test
+    fun theTimeReadStopsUnderThePanelsOfThePageAndUnderAWindowOverTheReader() {
+        val focus = mutableStateOf(true)
+        val window = object : WindowInfo {
+            override val isWindowFocused: Boolean by focus
+        }
+
+        val actions = mutableListOf<ReaderAction>()
+        val compose = screenshots.compose
+
+        provideThePanels(NO_CHAPTER_ID)
+        screenshots.show {
+            CompositionLocalProvider(LocalWindowInfo provides window) { ReaderContent(read, actions::add) }
+        }
+
+        compose.onNodeWithText(paragraphs.last()).performClick()
+
+        listOf(false, true).forEach {
+            focus.value = it
+            compose.waitForIdle()
+        }
+
+        compose.onNodeWithContentDescription(text(R.string.reader_bar_settings_description)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(false, true, false, true),
+            actions.filterIsInstance<ReaderAction.Covered>().map { it.covered })
+    }
+
+    @Test
+    fun aTouchAndAPageMovedWithoutOneKeepTheTimeReadGoing() {
+        val content = List(LONG_CHAPTER) { "Ligne $it." }.joinToString("\n")
+        val actions = mutableListOf<ReaderAction>()
+        val compose = screenshots.compose
+
+        provideThePanels(NO_CHAPTER_ID)
+        screenshots.show {
+            ReaderContent(read.copy(chapter = read.chapter?.copy(content = content)), actions::add)
+        }
+
+        val moved = listOf(
+            { compose.onNodeWithText("Ligne 1.").performClick() },
+            { compose.onNode(hasScrollToIndexAction()).performScrollToIndex(FAR_BLOCK) },
+        ).map { move ->
+            compose.waitForIdle()
+            actions.clear()
+            move()
+            compose.waitForIdle()
+            ReaderAction.Moved in actions
+        }
+
+        assertEquals(listOf(true, true), moved)
     }
 
     @Test
