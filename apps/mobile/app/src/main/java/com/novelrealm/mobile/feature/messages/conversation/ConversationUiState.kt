@@ -7,21 +7,26 @@ import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MemberProfileResponse
+import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messagecache.readOnly
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import com.novelrealm.mobile.feature.messages.draft.PendingMessage
+import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.messages.info.ReportStep
 import java.util.UUID
 
-/** A message leaving the timeline: hidden for the viewer, or withdrawn for both. */
-internal data class MessageRemoval(val messageId: Long, val everyone: Boolean)
+/** A message leaving the timeline: hidden for the viewer or withdrawn for both, or dropped before it was sent. */
+internal sealed interface MessageRemoval {
+    data class Sent(val messageId: Long, val everyone: Boolean) : MessageRemoval
+    data class Unsent(val clientId: UUID) : MessageRemoval
+}
 
 /** Pending removals carry their own undo control, separate from ordinary notices. */
 internal data class ConversationNotice(val message: UiText, val id: String = UUID.randomUUID().toString()) {
@@ -46,7 +51,6 @@ internal data class ConversationUiState(
     val profile: MemberProfileResponse? = null,
     val reach: MessagingReach? = null,
     val common: CommonNovelsResponse? = null,
-    val refused: Boolean = false,
     val typing: Boolean = false,
     val gifAvailable: Boolean = false,
     /** The reader's favourite GIFs, for the heart on each GIF of the conversation. */
@@ -62,6 +66,7 @@ internal data class ConversationUiState(
     val removals: List<PendingCommit<MessageRemoval>> = emptyList(),
     val reportStep: ReportStep? = null,
     val blocking: Boolean = false,
+    val refusedBlocks: Int = 0,
 ) {
     val readOnly get() = chat?.readOnly == true
 
@@ -77,15 +82,19 @@ internal data class ConversationUiState(
     val canUnsend get() = !readOnly || chat?.member?.deleted == true
     val canWrite get() = !readOnly && !closedToYou &&
         chat?.status in setOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE)
+
+    /** A member who takes no more messages still takes the reactions of a conversation they accepted. */
+    val canReact get() = !readOnly && chat?.status == ConversationStatus.ACTIVE
     val incoming get() = chat?.status == ConversationStatus.INCOMING_REQUEST
     val outgoing get() = chat?.status == ConversationStatus.OUTGOING_REQUEST
     val firstRequest get() = reach == MessagingReach.REQUEST && chat?.status == ConversationStatus.DRAFT
-    val closedToYou get() = refused || reach == MessagingReach.CLOSED && chat?.status == ConversationStatus.DRAFT
+    val closedToYou get() = reach == MessagingReach.CLOSED
     val ready get() = chat != null && !loading
 
     /** The messages as the timeline shows them: the removals waiting for their snackbar already applied. */
     val visibleMessages: List<DirectMessageResponse> get() {
-        val pendingRemovals = removals.associate { it.key.messageId to it.key.everyone }
+        val pendingRemovals = removals.keys().filterIsInstance<MessageRemoval.Sent>()
+            .associate { it.messageId to it.everyone }
 
         if (pendingRemovals.isEmpty()) return messages
 
@@ -99,8 +108,15 @@ internal data class ConversationUiState(
     }
 }
 
+internal val DirectMessageResponse.withheld: Boolean? get() = post?.spoilerHidden ?: share?.spoilerHidden
+
 internal fun DirectMessageResponse.withdrawn() = copy(removed = true, text = null, share = null, post = null,
     gifUrl = null, reply = null, reactions = emptyList(), mentions = emptyList())
+
+/** What writing to the member meets; the field of a conversation with no message yet opens on the first answer. */
+internal fun ConversationUiState.reached(member: MessagingCandidateResponse): ConversationUiState =
+    if (readOnly) this else copy(reach = member.reach, common = member.commonNovels,
+        focusField = focusField || reach == null && chat?.status == ConversationStatus.DRAFT)
 
 /** The state once the screen acknowledged [action], which asks nothing of the server. */
 internal fun ConversationUiState.settled(action: ConversationAction): ConversationUiState = when (action) {

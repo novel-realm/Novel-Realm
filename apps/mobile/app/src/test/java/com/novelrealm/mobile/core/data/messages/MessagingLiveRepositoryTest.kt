@@ -33,6 +33,10 @@ import kotlin.time.Duration.Companion.seconds
 private val UNREAD = UnreadResponse(0, 0, 0, 2, 3)
 private const val RECEIPT_EVENT =
     """{"conversationId":7,"expiresAt":null,"kind":"RECEIPT","messageId":9,"typing":null}"""
+private const val MESSAGE_EVENT =
+    """{"conversationId":7,"expiresAt":null,"kind":"MESSAGE","messageId":10,"typing":null}"""
+private const val TYPING_EVENT =
+    """{"conversationId":7,"expiresAt":null,"kind":"TYPING","messageId":null,"typing":true}"""
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessagingLiveRepositoryTest {
@@ -104,6 +108,27 @@ class MessagingLiveRepositoryTest {
         advanceTimeBy(3.seconds + 1.milliseconds)
 
         assertEquals(listOf(EventKind.REFRESH, EventKind.REFRESH), kinds)
+    }
+
+    @Test
+    fun theChangesOfABurstArriveTogetherWithoutThoseWhoType() = runTest {
+        val repository = repository(flow {
+            for (event in listOf(RECEIPT_EVENT, TYPING_EVENT, MESSAGE_EVENT)) {
+                emit(LiveSignal.Received(ServerSentEvent("messaging", event)))
+            }
+
+            delay(1.seconds)
+            emit(LiveSignal.Received(ServerSentEvent("messaging", MESSAGE_EVENT)))
+
+            awaitCancellation()
+        })
+
+        val bursts = mutableListOf<List<EventKind>>()
+
+        backgroundScope.launch { repository.bursts.collect { burst -> bursts += burst.map { it.kind } } }
+        advanceTimeBy(2.seconds)
+
+        assertEquals(listOf(listOf(EventKind.RECEIPT, EventKind.MESSAGE), listOf(EventKind.MESSAGE)), bursts)
     }
 
     @Test

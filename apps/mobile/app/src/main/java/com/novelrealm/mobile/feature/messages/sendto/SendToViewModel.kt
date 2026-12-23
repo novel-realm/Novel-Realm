@@ -4,19 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.client.model.ConversationStatus
+import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messagecache.readOnly
+import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
-import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -31,45 +33,49 @@ private const val SEARCH_DELAY = 250L
 private const val RECENT_COUNT = 8
 
 /**
- * The « Envoyer » sheet: the people the item may go to, the pick, and the sending to each of them, which a failure
+ * The « Envoyer » sheet: the people the item may go to, the pick, and the sending to each of them, which a refusal
  * leaves open for a retry. It lives as long as the activity, so its snackbar outlives the sheet.
  */
 internal class SendToViewModel(private val directory: MessageDirectoryRepository,
-    private val conversationRepository: ConversationRepository, messageRepository: MessageRepository) : ViewModel() {
+    private val conversationRepository: ConversationRepository, outbox: MessageOutboxRepository) : ViewModel() {
     private val state = MutableStateFlow(SendToUiState())
     val uiState: StateFlow<SendToUiState> = state
-    private val delivery = SendDelivery(conversationRepository, messageRepository)
+    private val delivery = SendDelivery(conversationRepository, outbox)
     private var search: Job? = null
 
     fun onAction(action: SendToAction) {
         when (action) {
-            is SendToAction.Open -> open(action.item)
+            is SendToAction.Open -> if (state.value.item != action.item) open(action.item)
+            SendToAction.Close -> state.update { it.reopened(item = null) }
             is SendToAction.Search -> if (action.query != state.value.query) load(action.query)
             SendToAction.More -> more(retry = false)
             SendToAction.RetryMore -> more(retry = true)
             SendToAction.Retry -> load(state.value.query)
             is SendToAction.Toggle -> toggle(action.person)
-            is SendToAction.Note -> note(action.text)
+            is SendToAction.Note -> state.update { it.copy(note = action.text) }
             SendToAction.Send -> if (state.value.canSend) send()
-            SendToAction.Acknowledge -> state.update { it.copy(receipt = null) }
+            is SendToAction.Acknowledge -> state.update {
+                it.copy(receipts = it.receipts.filterNot { receipt -> receipt.id == action.id })
+            }
         }
     }
 
     private fun open(item: SendItem) {
-        val current = state.value
-
-        if (current.item != item || !current.sending) {
-            state.value = SendToUiState(item = item, recents = current.recents, people = current.people)
-        }
-
+        state.update { it.reopened(item) }
         loadRecents()
         load("")
     }
 
+    /** The conversations the device kept stand in for the recent ones until the server answers. */
     private fun loadRecents() = viewModelScope.launch {
+        if (state.value.recents.isEmpty()) {
+            val kept = conversationRepository.cachedInbox()?.rows.orEmpty().recipients().take(RECENT_COUNT)
+
+            state.update { if (it.recents.isEmpty()) it.copy(recents = kept) else it }
+        }
+
         val chats = conversationRepository.list(Mailbox.Inbox, limit = RECENT_COUNT).dataOrNull() ?: return@launch
-        val recents = chats.items.filterNot { it.readOnly }
-            .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
+        val recents = chats.items.recipients()
 
         state.update { it.copy(recents = recents).withFreshPicks() }
 
@@ -85,9 +91,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
     /** People followed before typing; while typing, the conversations found first, then everyone else found. */
     private fun load(query: String) {
         search?.cancel()
-        state.update {
-            it.copy(query = query, people = emptyList(), nextPage = NextPage(), loading = true, error = null)
-        }
+        state.update { it.searching(query) }
 
         search = viewModelScope.launch {
             if (query.isNotBlank()) delay(SEARCH_DELAY)
@@ -99,16 +103,14 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
 
             when (page) {
                 is ApiResult.Success -> {
-                    val found = chats.await()?.dataOrNull()?.items.orEmpty()
-                        .filterNot { it.readOnly }
-                        .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id) }
+                    val found = chats.await()?.dataOrNull()?.items.orEmpty().recipients()
                     val people = merged(found, page.data.items.map { it.recipient() })
                     state.update {
-                        it.copy(people = people, nextPage = NextPage(page.data.nextCursor), loading = false)
-                            .withFreshPicks()
+                        it.copy(found = query, people = people, nextPage = NextPage(page.data.nextCursor),
+                            loading = false).withFreshPicks()
                     }
                 }
-                is ApiResult.Error -> state.update { it.copy(loading = false, error = page.wording()) }
+                is ApiResult.Error -> state.update { it.searchFailed(page.wording()) }
             }
         }
     }
@@ -140,39 +142,41 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
         if (!person.enabled || current.sending || current.sent(person)) return
 
         state.update {
-            val picked = if (person.id in it.pickedIds) it.picked.filterNot { row -> row.id == person.id }
-                else it.picked + person
-
-            it.copy(picked = picked, deliveries = it.deliveries - person.id)
+            it.copy(picked = if (person.id in it.pickedIds) it.picked.filterNot { row -> row.id == person.id }
+                else it.picked + person)
         }
     }
 
-    /** A note changed before it went takes a new client id, as the server keeps one text per id. */
-    private fun note(text: String) = state.update { current ->
-        current.copy(note = MessageDraft(text = text).withTextLimit().text, deliveries = current.deliveries.mapValues {
-            if (it.value.textSent) it.value else it.value.copy(textKey = UUID.randomUUID())
-        })
-    }
-
+    /** The parcel goes on once the sheet closed or opened on another item: each result says which parcel it is of. */
     private fun send() {
         val current = state.value
         val item = current.item ?: return
         val parcel = SendParcel(item, current.note.trim())
 
-        state.update { now ->
-            now.copy(sending = true, deliveries = now.deliveries.mapValues { it.value.copy(error = null) })
-        }
+        state.update { it.copy(parcel = parcel, deliveries = it.deliveries - it.failed.map { row -> row.id }.toSet()) }
 
         viewModelScope.launch {
-            current.picked.filterNot { current.sent(it) }.map { person ->
+            val results = current.picked.filterNot(current::sent).map { person ->
                 async {
-                    val from = state.value.deliveries[person.id] ?: Delivery()
-                    val result = delivery.deliver(person, parcel, current.withText(person), from)
-                    state.update { it.copy(deliveries = it.deliveries + (person.id to result)) }
+                    person.id to delivery.deliver(person, parcel, current.withText(person),
+                        current.deliveries[person.id] ?: Delivery())
                 }
-            }.awaitAll()
+            }.awaitAll().toMap()
 
-            state.update { it.finished() }
+            finish(parcel, current.picked, current.deliveries + results)
+        }
+    }
+
+    private fun finish(parcel: SendParcel, people: List<Recipient>, deliveries: Map<Long, Delivery>) {
+        val shown = state.value.parcel == parcel
+        val refused = people.mapNotNull { deliveries[it.id] }.filter { it.error != null }
+
+        if (shown) refused.forEach(delivery::takeBack)
+
+        state.update { now ->
+            if (shown && refused.isNotEmpty()) now.copy(parcel = null, deliveries = deliveries)
+            else now.copy(parcel = now.parcel?.takeUnless { shown }, done = now.done || shown,
+                receipts = now.receipts + receiptOf(people, deliveries))
         }
     }
 
@@ -180,27 +184,47 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
         val Factory = viewModelFactory { initializer {
             val container = appContainer()
             SendToViewModel(container.messageDirectoryRepository, container.conversationRepository,
-                container.messageRepository)
+                container.messageOutbox)
         } }
     }
 }
 
-/** Everyone got the item: the sheet gives way to the receipt; else it stays, the failures marked. */
-internal fun SendToUiState.finished(): SendToUiState {
-    if (failed.isNotEmpty()) return copy(sending = false)
+/** The sheet on [item], or closed on none, with the people already known and what is still to be said. */
+private fun SendToUiState.reopened(item: SendItem?) =
+    SendToUiState(item = item, recents = recents, people = people.takeIf { found.isBlank() }.orEmpty(),
+        receipts = receipts)
 
-    val single = picked.singleOrNull()?.let { deliveries[it.id]?.conversationId }
+private fun SendToUiState.searching(query: String): SendToUiState {
+    val kept = if (query.isBlank() == this.query.isBlank()) people else emptyList()
 
-    return copy(sending = false, receipt = SendReceipt(picked.size, single))
+    return copy(query = query, people = kept, nextPage = NextPage(), loading = true, error = null)
 }
 
-/** The people picked take the reach the lists learned of them since. */
+/** The rows of another search would pass for the answer to this one. */
+private fun SendToUiState.searchFailed(reason: UiText) =
+    copy(people = if (found == query) people else emptyList(), loading = false, error = reason)
+
+/** The people of the conversations that still take a message. */
+private fun List<DirectConversationResponse>.recipients(): List<Recipient> = filterNot { it.readOnly }
+    .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id, it.knownReach()) }
+
+/** A request still waiting for its answer takes no other message: the phone knows it before the server says so. */
+private fun DirectConversationResponse.knownReach(): MessagingReach? = when (status) {
+    ConversationStatus.INCOMING_REQUEST, ConversationStatus.OUTGOING_REQUEST -> MessagingReach.PENDING
+    else -> null
+}
+
+/**
+ * The people picked take the reach the lists learned of them since: one who turns out to be out of reach is let go.
+ * Once the item reached a person their pick stays as it was, or their own request, now pending, would drop it.
+ */
 internal fun SendToUiState.withFreshPicks(): SendToUiState {
     val known = (recents + people).filter { it.reach != null }.associateBy { it.id }
 
     return copy(picked = picked.map { person ->
-        known[person.id]?.let { it.copy(conversationId = it.conversationId ?: person.conversationId) } ?: person
-    })
+        known[person.id]?.takeUnless { deliveries[person.id]?.itemTaken == true }
+            ?.let { it.copy(conversationId = it.conversationId ?: person.conversationId) } ?: person
+    }.filter { it.enabled })
 }
 
 /** The conversations found keep their place first, with the reach the people found say of them. */

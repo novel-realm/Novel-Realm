@@ -6,7 +6,6 @@ import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.MemberSuggestionApi
-import com.novelrealm.client.api.MessageReportApi
 import com.novelrealm.client.api.MessagingCandidateApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialFeedApi
@@ -19,24 +18,26 @@ import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
-import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
 import java.util.UUID
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -60,6 +61,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
@@ -71,17 +73,19 @@ private val wireJson = Json {
 class SendToViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
+    @get:Rule val folder = TemporaryFolder()
+
     private val book =
         MessageShareResponse(null, null, null, null, null, 5, null, "Le Nom du vent", null, null, false, false)
     private val margaux = Recipient(2, "Margaux", null, conversationId = 8, reach = MessagingReach.OPEN)
     private val kenji = Recipient(3, "Kenji", null, reach = MessagingReach.OPEN)
     private val server = MessagingServer()
-    private val viewModel = viewModel()
+    private val viewModel by lazy { viewModel() }
 
     @Test
     fun aRecipientPageRetryKeepsPicksAndStopsAtTheFinalCursor() = runTest {
         val pages = MessagePagingFixture()
-        val model = SendToViewModel(pages.directory, pages.conversations, pages.messages)
+        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
         model.onAction(SendToAction.Open(SendItem.Share(book)))
         model.onAction(SendToAction.Toggle(model.uiState.value.people.single()))
         model.onAction(SendToAction.More)
@@ -106,12 +110,29 @@ class SendToViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun thePeopleFoundStayWhileTheMemberTypesAndNeverStandForThoseFollowed() = runTest {
+        val pages = MessagePagingFixture()
+        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        model.onAction(SendToAction.Open(SendItem.Share(book)))
+        model.onAction(SendToAction.Search("K"))
+        advanceUntilIdle()
+
+        model.onAction(SendToAction.Search("Ke"))
+        assertEquals(listOf(kenji.id), model.uiState.value.people.map { it.id })
+
+        model.onAction(SendToAction.Close)
+
+        assertEquals(emptyList<Recipient>(), model.uiState.value.people)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun aConversationClosedByTheOtherMemberIsNeitherARecentNorAResult() = runTest {
         val pages = MessagePagingFixture()
         pages.chats = listOf(DirectConversationResponse(archived = false, closed = true, id = 9, lastMessage = null,
             member = DirectMemberResponse(avatarUrl = null, id = 4, pseudo = "Zoé"), muted = false, pinned = false,
             status = ConversationStatus.ACTIVE, unreadCount = 0))
-        val model = SendToViewModel(pages.directory, pages.conversations, pages.messages)
+        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
 
         model.onAction(SendToAction.Open(SendItem.Share(book)))
 
@@ -134,8 +155,8 @@ class SendToViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(listOf("open 3", "send 103 NOVEL"), server.writes)
-        assertEquals(UiText.Resource(R.string.messages_send_receipt_one), state.receipt?.message)
-        assertEquals(103L, state.receipt?.conversationId)
+        assertEquals(UiText.Resource(R.string.messages_send_receipt_one), state.receipts.single().message)
+        assertEquals(103L, state.receipts.single().conversationId)
     }
 
     @Test
@@ -150,12 +171,12 @@ class SendToViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(setOf("send 8 NOVEL", "send 8 TEXT", "open 3", "send 103 NOVEL", "send 103 TEXT"),
             server.writes.toSet())
-        assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2), state.receipt?.message)
-        assertNull(state.receipt?.conversationId)
+        assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2), state.receipts.single().message)
+        assertNull(state.receipts.single().conversationId)
     }
 
     @Test
-    fun aFailureKeepsTheSheetOpenAndARetrySendsOnlyWhatDidNotGoUnderTheSameKey() = runTest {
+    fun aRefusalKeepsTheSheetOpenAndARetrySendsOnlyWhatDidNotGo() = runTest {
         server.failing += 103L
         viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
         viewModel.onAction(SendToAction.Toggle(margaux))
@@ -164,21 +185,20 @@ class SendToViewModelTest {
         settled()
 
         val failed = viewModel.uiState.value
-        assertNull(failed.receipt)
+        assertEquals(emptyList<SendReceipt>(), failed.receipts)
+        assertFalse(failed.done)
         assertEquals(listOf(kenji.id), failed.failed.map { it.id })
         assertTrue(failed.sent(margaux))
         assertEquals(UiText.Resource(R.string.messages_send_retry), failed.buttonLabel())
 
-        val refusedKey = server.keys.last()
         server.failing.clear()
         server.writes.clear()
-        server.keys.clear()
         viewModel.onAction(SendToAction.Send)
         settled()
 
         assertEquals(listOf("send 103 NOVEL"), server.writes)
-        assertEquals(listOf(refusedKey), server.keys)
-        assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2), viewModel.uiState.value.receipt?.message)
+        assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2),
+            viewModel.uiState.value.receipts.single().message)
     }
 
     @Test
@@ -191,7 +211,65 @@ class SendToViewModelTest {
         settled()
 
         assertEquals(listOf("open 3", "send 103 POST 42"), server.writes)
-        assertEquals(UiText.Resource(R.string.messages_send_receipt_one), viewModel.uiState.value.receipt?.message)
+        assertEquals(UiText.Resource(R.string.messages_send_receipt_one),
+            viewModel.uiState.value.receipts.single().message)
+    }
+
+    @Test
+    fun aPersonWhoseRequestWaitsForAnAnswerIsNotOfferedAndIsLetGoOnceTheListsKnow() = runTest {
+        val pages = MessagePagingFixture()
+        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        val waiting = kenji.copy(reach = MessagingReach.PENDING)
+
+        model.onAction(SendToAction.Open(SendItem.Share(book)))
+        model.onAction(SendToAction.Toggle(waiting))
+
+        assertFalse(waiting.enabled)
+        assertEquals(emptySet<Long>(), model.uiState.value.pickedIds)
+
+        val picked = SendToUiState(people = listOf(waiting), picked = listOf(margaux, kenji))
+        assertEquals(listOf(margaux), picked.withFreshPicks().picked)
+    }
+
+    @Test
+    fun aRequestStillWaitingIsNotOfferedEvenWhenTheServerCannotSaySo() = runTest {
+        val pages = MessagePagingFixture()
+        pages.chats = listOf(DirectConversationResponse(archived = false, id = 9, lastMessage = null,
+            member = DirectMemberResponse(avatarUrl = null, id = 4, pseudo = "Zoé"), muted = false, pinned = false,
+            status = ConversationStatus.OUTGOING_REQUEST, unreadCount = 0))
+        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+
+        model.onAction(SendToAction.Open(SendItem.Share(book)))
+
+        val waiting = model.uiState.value.recents.single()
+        model.onAction(SendToAction.Toggle(waiting))
+
+        assertTrue(waiting.pending)
+        assertEquals(emptySet<Long>(), model.uiState.value.pickedIds)
+    }
+
+    @Test
+    fun ourOwnRequestNowPendingKeepsThePersonItReachedAmongThePicks() {
+        val stranger = kenji.copy(reach = MessagingReach.REQUEST)
+        val sent = SendToUiState(people = listOf(kenji.copy(reach = MessagingReach.PENDING)), picked = listOf(stranger),
+            deliveries = mapOf(kenji.id to Delivery(itemTaken = true)))
+
+        assertEquals(listOf(stranger), sent.withFreshPicks().picked)
+        assertEquals(listOf(stranger), sent.rows())
+    }
+
+    @Test
+    fun anAnswerThatDoesNotReadIsStillAMessageThatLeft() = runTest {
+        server.unreadable += 103L
+        viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
+        viewModel.onAction(SendToAction.Toggle(kenji))
+        viewModel.onAction(SendToAction.Send)
+        settled()
+
+        assertEquals(listOf("open 3", "send 103 NOVEL"), server.writes)
+        assertEquals(emptyList<Recipient>(), viewModel.uiState.value.failed)
+        assertEquals(UiText.Resource(R.string.messages_send_receipt_one),
+            viewModel.uiState.value.receipts.single().message)
     }
 
     @Test
@@ -244,18 +322,23 @@ class SendToViewModelTest {
                 retrofit.create(MemberProfileApi::class.java), retrofit.create(SocialFeedApi::class.java)))
 
         return SendToViewModel(directory, ConversationRepository(retrofit.create(DirectConversationApi::class.java)),
-            MessageRepository(retrofit.create(DirectMessageApi::class.java),
-                retrofit.create(MessageReportApi::class.java)))
+            outbox(retrofit.create(DirectMessageApi::class.java)))
     }
+
+    /** Its writes to the disk can end after the test, when [Dispatchers.Main] is no longer set. */
+    private fun outbox(api: DirectMessageApi) =
+        MessageOutboxFixture(CoroutineScope(mainDispatcherRule.dispatcher), folder.root, api).outbox()
 
     /**
      * Answers the lists with empty pages, opens conversation 100 + the member's id, and records each write as
-     * « open 3 » or « send 103 NOVEL »; a send to a conversation of [failing] answers 500.
+     * « open 3 » or « send 103 NOVEL »; a send to a conversation of [failing] is refused, and one of [unreadable] gets
+     * an empty object.
      */
     private class MessagingServer : Interceptor {
         val writes = mutableListOf<String>()
-        val keys = mutableListOf<String>()
+        private var sent = 0L
         val failing = mutableSetOf<Long>()
+        val unreadable = mutableSetOf<Long>()
 
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
@@ -285,23 +368,22 @@ class SendToViewModelTest {
         private fun send(path: String, body: String): Pair<Int, String> {
             val chat = path.split('/').dropLast(1).last().toLong()
             val kind = Regex(""""kind":"(\w+)"""").find(body)!!.groupValues[1]
-            keys += Regex(""""clientId":"([^"]+)"""").find(body)!!.groupValues[1]
 
-            if (chat in failing) return SERVER_ERROR to """{"message":"Indisponible"}"""
+            if (chat in failing) return BAD_REQUEST to """{"message":"Indisponible"}"""
 
             val target = Regex(""""objectId":(\d+)""").find(body)?.groupValues?.get(1)?.takeIf { kind == "POST" }
             writes += listOfNotNull("send $chat $kind", target).joinToString(" ")
 
-            val sent = PendingMessage.from(MessageDraft(text = "ok")).bubble(chat, 1).copy(id = keys.size.toLong())
+            val stored = PendingMessage.from(MessageDraft(text = "ok")).bubble(chat, 1).copy(id = ++sent)
 
-            return OK to wireJson.encodeToString(sent)
+            return OK to if (chat in unreadable) "{}" else wireJson.encodeToString(stored)
         }
     }
 
     private companion object {
         const val OK = 200
         const val NOT_FOUND = 404
-        const val SERVER_ERROR = 500
+        const val BAD_REQUEST = 400
         const val TIMEOUT = 5_000L
     }
 }

@@ -33,21 +33,21 @@ class FollowedChapterLiveApiTest {
 
     @Test
     fun onlyNotificationEventsAndReconnectionsRefreshTheBell() = runTest {
-        var refreshes = 0
+        val bells = mutableListOf<BellChange?>()
 
-        backgroundScope.launch { tap.bellChanges.collect { refreshes++ } }
+        backgroundScope.launch { tap.bellChanges.collect { bells += it } }
         backgroundScope.launch { tap.watch(signals).collect {} }
         runCurrent()
         signals.emit(LiveSignal.Opened)
         runCurrent()
         signals.emit(discussion(FIRST_CHAPTER))
         signals.emit(LiveSignal.Received(ServerSentEvent("messaging", "{}")))
-        signals.emit(LiveSignal.Received(ServerSentEvent("notification", "{}")))
+        signals.emit(LiveSignal.Received(ServerSentEvent("notification", """{"seq":9,"unreadCount":2}""")))
         runCurrent()
         signals.emit(LiveSignal.Opened)
         runCurrent()
 
-        assertEquals(3, refreshes)
+        assertEquals(listOf(null, BellChange(seq = 9, unreadCount = 2), null), bells)
     }
 
     @Test

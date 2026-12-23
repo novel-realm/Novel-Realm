@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.info
 
+import com.novelrealm.client.model.ReportReason
 import com.novelrealm.mobile.core.designsystem.report.NrReportOptions
 import com.novelrealm.mobile.core.designsystem.report.NrReportSubject
 import androidx.compose.foundation.layout.Arrangement
@@ -30,14 +31,15 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.report.toApiReason
 import com.novelrealm.mobile.feature.messages.chrome.wording
 
 /**
  * A report on its way: of the conversation when [messageId] is null; [sending] is the reason being sent, [failure] why
  * the last one was not.
  */
-internal data class ReportStep(val messageId: Long? = null, val sending: String? = null, val sent: Boolean = false,
-    val failure: UiText? = null) {
+internal data class ReportStep(val messageId: Long? = null, val sending: ReportReason? = null,
+    val sent: Boolean = false, val failure: UiText? = null) {
     fun answered(result: ApiResult<Unit>): ReportStep = copy(sending = null, sent = result is ApiResult.Success,
         failure = (result as? ApiResult.Error)?.reportFailure())
 }
@@ -46,7 +48,7 @@ internal data class ReportStep(val messageId: Long? = null, val sending: String?
 private fun ApiResult.Error.reportFailure(): UiText = if (reason == "ALREADY_REPORTED") wording()
     else UiText.Resource(com.novelrealm.mobile.R.string.messages_report_failed_message)
 
-internal data class ReportEvents(val onReason: (String) -> Unit, val onBlock: () -> Unit, val onClose: () -> Unit,
+internal data class ReportEvents(val onReason: (ReportReason) -> Unit, val onBlock: () -> Unit, val onClose: () -> Unit,
     val canBlock: Boolean = true)
 
 /** The report as a sheet of its own, from a message or from a request of the list. */
@@ -72,7 +74,7 @@ internal fun ReportContent(step: ReportStep, peer: String, events: ReportEvents)
             else com.novelrealm.mobile.R.string.messages_report_message_question)
         SheetLine(question)
 
-        NrReportOptions(NrReportSubject.Private, step.sending) { events.onReason(it.name) }
+        NrReportOptions(NrReportSubject.Private, step.sending?.name) { events.onReason(it.toApiReason()) }
 
         step.failure?.let { SheetLine(it.resolve(), error = true) }
     }

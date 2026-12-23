@@ -47,3 +47,9 @@ internal fun messageFeedback(loading: Boolean, error: UiText?, hasContent: Boole
 @Composable
 internal fun messageOffline(): Boolean =
     !networkAvailable()
+
+/**
+ * The feedback of a screen whose list alone gives way to what it waits for or what failed: the search and the filters
+ * above the list stay, since they are the way out of it.
+ */
+internal fun NrScreenFeedback.aroundList(): NrScreenFeedback = copy(phase = NrPhase.Content)

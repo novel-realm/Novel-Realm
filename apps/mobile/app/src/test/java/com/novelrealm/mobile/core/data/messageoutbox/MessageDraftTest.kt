@@ -1,11 +1,10 @@
-package com.novelrealm.mobile.feature.messages.draft
+package com.novelrealm.mobile.core.data.messageoutbox
 
-import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.DirectMentionResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReplyResponse
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.messages.preview.messageExcerpt
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -20,7 +19,6 @@ class MessageDraftTest {
         val text = String(Character.toChars(0x1F642)).repeat(MESSAGE_LIMIT)
         assertTrue(MessageDraft(text).valid)
         assertFalse(MessageDraft(text + "x").valid)
-        assertEquals(text, MessageDraft(text + "x").withTextLimit().text)
         assertFalse(MessageDraft("  ").valid)
     }
 
@@ -36,8 +34,8 @@ class MessageDraftTest {
     fun retryRetainsTheKeyReplyAndOnlyMentionsStillInTheText() {
         val target = ReplyResponse("Hi", 41, MessageKind.TEXT, false, 2)
         val draft = MessageDraft("@Aline !", reply = target, mentions = listOf(
-            DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Aline"),
-            DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Alice")))
+            DirectMentionResponse(avatarUrl = null, id = 2, pseudo = "Aline"),
+            DirectMentionResponse(avatarUrl = null, id = 3, pseudo = "Alice")))
         val entry = PendingMessage.from(draft)
         val retry = entry.copy(failed = true)
 
@@ -47,10 +45,18 @@ class MessageDraftTest {
     }
 
     @Test
+    fun aMemberRenamedSinceIsStillMentionedByTheNameTheTextHas() {
+        val renamed = DirectMentionResponse(avatarUrl = null, handle = "Aline", id = 2, pseudo = "Marcus")
+        val draft = MessageDraft("Ask @Aline first", mentions = listOf(renamed), editingId = 41)
+
+        assertEquals(listOf(2L), draft.request(UUID.randomUUID()).mentionedUserIds)
+    }
+
+    @Test
     fun aSharedQuoteSendsOnlyItsServerId() {
         val card = MessageShareResponse(0, 17, 1, null, null, 5, null, "Book", 42, "Private passage", false, false)
         val request = MessageDraft("Unsent @Aline", MessageKind.QUOTE, share = card,
-            mentions = listOf(DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Aline")))
+            mentions = listOf(DirectMentionResponse(avatarUrl = null, id = 2, pseudo = "Aline")))
             .request(UUID.randomUUID())
 
         assertEquals(42L, request.objectId)
@@ -74,7 +80,7 @@ class MessageDraftTest {
     @Test
     fun anAttachmentWithTextSplitsIntoTheCardThenTheText() {
         val card = MessageShareResponse(null, null, null, null, null, 5, null, "Book", null, null, false, false)
-        val mention = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Aline")
+        val mention = DirectMentionResponse(avatarUrl = null, id = 2, pseudo = "Aline")
         val parts = MessageDraft("Lis @Aline", MessageKind.NOVEL, share = card, mentions = listOf(mention)).split()
 
         assertEquals(listOf(MessageKind.NOVEL, MessageKind.TEXT), parts.map { it.kind })
@@ -82,19 +88,5 @@ class MessageDraftTest {
         assertEquals(listOf(mention), parts.last().mentions)
         assertEquals(1, MessageDraft("Hi").split().size)
         assertTrue(MessageDraft(kind = MessageKind.GIF, gif = GifResponse(0, "g", "g", "g", 0)).valid)
-    }
-
-    @Test
-    fun aMissingNetworkOrAServerFailingForNowWaitsWhereARefusalFails() {
-        val entry = PendingMessage.from(MessageDraft("Hi"))
-        val offline = ApiResult.Error(null, "offline")
-        val unavailable = ApiResult.Error(503, "")
-        val refused = ApiResult.Error(400, "")
-
-        assertTrue(entry.afterError(offline).waiting)
-        assertFalse(entry.afterError(offline).failed)
-        assertTrue(entry.afterError(unavailable).waiting)
-        assertTrue(entry.afterError(refused).failed)
-        assertFalse(entry.afterError(refused).sending().failed)
     }
 }

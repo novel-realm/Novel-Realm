@@ -26,13 +26,13 @@ class MessagingWireTest {
     }
 
     @Test
-    fun retrofitWritesTheThreeServerFolderNames() {
+    fun retrofitWritesTheServerFolderNames() {
         val retrofit = Retrofit.Builder().baseUrl("https://example.test/").addConverterFactory(MessageFolderConverter)
             .build()
         val converter = retrofit.stringConverter<DirectConversationApi.FilterConversations>(
             DirectConversationApi.FilterConversations::class.java, emptyArray())
 
-        assertEquals(listOf("inbox", "requests", "archived"), DirectConversationApi.FilterConversations.entries.map {
-            converter.convert(it) })
+        assertEquals(listOf("inbox", "unread", "requests", "archived"),
+            DirectConversationApi.FilterConversations.entries.map { converter.convert(it) })
     }
 }

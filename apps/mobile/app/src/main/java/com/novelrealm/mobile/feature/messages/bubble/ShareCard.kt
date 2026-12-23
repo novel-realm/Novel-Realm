@@ -29,6 +29,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.network.resolveImageUrl
@@ -104,9 +106,15 @@ private fun PostAuthor(author: AvatarIdentity) {
     }
 }
 
+/** What a shared post says, a quote between the marks of the language, not the guillemets the server puts around it. */
+internal fun MessagePostResponse.words(): UiText? = excerpt?.let { words ->
+    if (quoted) UiText.Resource(R.string.messages_send_quote_preview,
+        listOf(words.removePrefix("« ").removeSuffix(" »"))) else UiText.Raw(words)
+}
+
 @Composable
 private fun PostWords(post: MessagePostResponse) {
-    val excerpt = post.excerpt
+    val excerpt = post.words()?.resolve()
     val thumbnail = post.thumbnailUrl
 
     if (excerpt == null && thumbnail == null) return

@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.messages.sharing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,14 +132,25 @@ private fun ShareList(state: SharePickerUiState, choose: (ShareChoice) -> Unit, 
     LoadMoreEffect(list, more)
     LaunchedEffect(state.book, current) { if (current > 0) list.scrollToItem(current) }
     // A fixed height: the sheet does not follow its content when it grows after it has opened.
-    LazyColumn(Modifier.fillMaxWidth().height(NrSize.gridMin * LIST_HEIGHT_CELLS), list) {
-        recentItems(recent, recentLabel, choose)
-        items(state.rows, key = { "row-${it.key}" }) {
-            ShareRow(it, choose)
-        }
+    Column(Modifier.fillMaxWidth().height(NrSize.gridMin * LIST_HEIGHT_CELLS)) {
+        PickStatus(state, retry)
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), list) {
+            recentItems(recent, recentLabel, choose)
+            items(state.rows, key = { "row-${it.key}" }) {
+                ShareRow(it, choose)
+            }
 
-        listStatus(state, recent.isEmpty(), retry)
+            listStatus(state, recent.isEmpty(), retry)
+        }
     }
+}
+
+/** What becomes of the row picked, over the rows wherever they are scrolled: its link under way, or why it failed. */
+@Composable
+private fun PickStatus(state: SharePickerUiState, retry: () -> Unit) {
+    if (state.linking) return NrLoadingFooter()
+
+    state.unlinked?.let { NrPageError(it.message.resolve(), retry) }
 }
 
 /** « Reprendre » or « Lus récemment » over the reader's latest novels, when there are some. */
@@ -154,7 +166,7 @@ private fun LazyListScope.listStatus(state: SharePickerUiState, noRecent: Boolea
     val error = state.error
 
     when {
-        state.loading || state.linking -> item(key = "loading") { NrLoadingFooter() }
+        state.loading -> item(key = "loading") { NrLoadingFooter() }
         error != null -> item(key = "error") { NrPageError(error.resolve(), retry) }
         state.rows.isEmpty() && noRecent -> item(key = "empty") {
             EmptyContent(stringResource(com.novelrealm.mobile.R.string.messages_share_no_results),

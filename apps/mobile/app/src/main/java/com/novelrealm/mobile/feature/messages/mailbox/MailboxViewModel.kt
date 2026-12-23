@@ -10,6 +10,7 @@ import com.novelrealm.client.model.CursorPageResponseDirectConversationResponse
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.EventKind
 import com.novelrealm.client.model.MessagingStreamResponse
+import com.novelrealm.client.model.ReportReason
 import com.novelrealm.mobile.core.data.messagecache.CachedInbox
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
@@ -36,9 +37,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 private const val SEARCH_DELAY = 220L
-
-/** How many pages « Non lues » reads on its own to find the unread conversations an older page holds. */
-private const val UNREAD_PAGES = 5
 private val TYPING_FALLBACK: Duration = Duration.ofSeconds(6)
 private const val FILTER = "filter"
 
@@ -55,49 +53,54 @@ internal class MailboxViewModel(
 ) : ViewModel() {
     private val filter = saved.get<String>(FILTER)?.let { MailboxFilter.valueOf(it) } ?: MailboxFilter.All
     private val folder = filter.folder
-    private val state = MutableStateFlow(MailboxUiState(folder, saved["query"] ?: "", unreadOnly = filter.unreadOnly))
+    private val state = MutableStateFlow(MailboxUiState(folder, saved["query"] ?: ""))
     val uiState: StateFlow<MailboxUiState> = state
     private var stream: Job? = null
     private var loading: Job? = null
-    private var unreadPages = 0
     private var depth = 1
     private val writes = Mutex()
     private val requests = MailboxRequests(MailboxRequestRepositories(repository, messageRepository,
         directoryRepository), viewModelScope, { state.value }) { change -> state.update(change) }
     private val cacheable get() = filter == MailboxFilter.All && state.value.query.isEmpty()
 
+    init {
+        viewModelScope.launch {
+            repository.leftConversations.collect { chatId -> state.update { it.without(chatId) } }
+        }
+    }
+
     fun onAction(action: MailboxAction) {
         when (action) {
             MailboxAction.Start -> start()
             MailboxAction.Stop -> stream?.cancel()
-            MailboxAction.Retry -> {
-                state.update { it.copy(writeError = null) }
-                load()
-            }
+            MailboxAction.Retry -> load()
             MailboxAction.More, MailboxAction.RetryMore -> with(state.value) {
                 if (pagingEnabled && nextPage.canStart(action == MailboxAction.RetryMore)) load(more = true)
             }
             is MailboxAction.Search -> search(action.value)
             is MailboxAction.Change -> change(action)
             is MailboxAction.MarkRead -> markRead(action.chat)
+            is MailboxAction.NoticeTaken -> state.update {
+                it.copy(notices = it.notices.filterNot { notice -> notice.id == action.id })
+            }
             else -> requests.run(action)
         }
     }
 
     private fun start() {
-        if (state.value.rows.isEmpty() && cacheable) viewModelScope.launch {
-            repository.cachedInbox()?.let { cached ->
-                state.update {
-                    if (it.loading && it.query.isEmpty() && it.rows.isEmpty()) {
-                        it.copy(rows = cached.rows, nextPage = NextPage(cached.next))
-                    } else it
-                }
-            }
-        }
-
+        showCached()
         load()
         stream?.cancel()
-        stream = viewModelScope.launch { liveRepository.events.collect(::receive) }
+        stream = viewModelScope.launch {
+            launch { liveRepository.bursts.collect { load() } }
+            liveRepository.events.collect(::receive)
+        }
+    }
+
+    private fun showCached() {
+        if (state.value.lacksRows && cacheable) viewModelScope.launch {
+            repository.cachedInbox()?.let { cached -> state.update { it.standingIn(cached) } }
+        }
     }
 
     private fun receive(event: MessagingStreamResponse) {
@@ -105,7 +108,6 @@ internal class MailboxViewModel(
 
         if (event.kind != EventKind.TYPING) {
             if (chatId != null) state.update { it.withTyping(chatId, null) }
-            load()
         } else if (chatId != null) {
             val until = if (event.typing == true) typingEnd(event.expiresAt) else null
             state.update { it.withTyping(chatId, until) }
@@ -123,6 +125,7 @@ internal class MailboxViewModel(
         state.update { it.copy(query = query.orEmpty(), searching = query != null, nextPage = NextPage()) }
         depth = 1
         load(wait = true)
+        showCached()
     }
 
     private fun load(more: Boolean = false, wait: Boolean = false) {
@@ -138,7 +141,10 @@ internal class MailboxViewModel(
             ensureActive()
 
             when (result) {
-                is ApiResult.Error -> state.update { it.failed(more, result.wording()) }
+                is ApiResult.Error -> {
+                    state.update { it.failed(more, result.wording()) }
+                    showCached()
+                }
                 is ApiResult.Success -> loaded(result.data, more)
             }
         }
@@ -152,22 +158,7 @@ internal class MailboxViewModel(
 
         val unread = if (more) null else liveRepository.unread().dataOrNull()
 
-        if (unread != null) {
-            state.update { it.withSummary(unread) }
-
-            if (cacheable) repository.cacheInbox(CachedInbox(page.items, page.nextCursor, unread))
-        }
-
-        seekUnread(more)
-    }
-
-    /** Under « Non lues », reads the next page by itself while unread conversations are still to be found. */
-    private fun seekUnread(more: Boolean) {
-        unreadPages = if (more) unreadPages + 1 else 0
-
-        if (state.value.missesUnread && unreadPages < UNREAD_PAGES) {
-            viewModelScope.launch { onAction(MailboxAction.More) }
-        }
+        if (unread != null && cacheable) repository.cacheInbox(CachedInbox(page.items, page.nextCursor, unread))
     }
 
     private fun change(action: MailboxAction.Change) = viewModelScope.launch {
@@ -179,13 +170,12 @@ internal class MailboxViewModel(
             when (val result = repository.update(chat.id, action.command.patch(!previous))) {
                 is ApiResult.Success -> {
                     state.update {
-                        if (it.query == mailbox.query) it.changed(result.data, action.command)
-                            .copy(writeError = null) else it
+                        if (it.query == mailbox.query) it.changed(result.data, action.command) else it
                     }
 
                     load()
                 }
-                is ApiResult.Error -> state.update { it.copy(writeError = result.wording()) }
+                is ApiResult.Error -> state.update { it.refused(result.wording()) }
             }
         }
     }
@@ -238,11 +228,8 @@ private class MailboxRequests(private val repositories: MailboxRequestRepositori
             val result = repositories.conversations.decide(chat.id, true)
 
             update {
-                if (result is ApiResult.Error) {
-                    it.copy(answering = it.answering - chat.id, writeError = result.wording())
-                } else {
-                    it.accepted(chat.id)
-                }
+                if (result is ApiResult.Error) it.copy(answering = it.answering - chat.id).refused(result.wording())
+                else it.accepted(chat.id)
             }
         }
     }
@@ -252,7 +239,7 @@ private class MailboxRequests(private val repositories: MailboxRequestRepositori
         update { it.copy(safety = safety) }
     }
 
-    private fun report(safety: RequestSafety, reason: String) {
+    private fun report(safety: RequestSafety, reason: ReportReason) {
         val step = safety.report ?: return
 
         if (step.sending != null) return
@@ -269,16 +256,12 @@ private class MailboxRequests(private val repositories: MailboxRequestRepositori
         set(safety.copy(blocking = true))
         scope.launch {
             val chat = safety.chat
+            val result = repositories.directory.block(chat.member.id)
+            current = null
 
-            when (val result = repositories.directory.block(chat.member.id)) {
-                is ApiResult.Success -> {
-                    current = null
-                    update { it.blocked(chat.id) }
-                }
-                is ApiResult.Error -> {
-                    current = safety
-                    update { it.copy(safety = safety, writeError = result.wording()) }
-                }
+            // The step closes on a refusal too: its sheet would cover the notice that says why.
+            update {
+                if (result is ApiResult.Error) it.copy(safety = null).refused(result.wording()) else it.blocked(chat.id)
             }
         }
     }

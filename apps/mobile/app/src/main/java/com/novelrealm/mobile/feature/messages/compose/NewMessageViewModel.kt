@@ -31,8 +31,10 @@ import kotlinx.coroutines.launch
 private const val SEARCH_DELAY = 250L
 private const val RECENT_COUNT = 5
 
+/** [candidates] are the people [found], which stay while the member types the next search. */
 internal data class NewMessageUiState(
     val query: String = "",
+    val found: String = "",
     val recents: List<DirectConversationResponse> = emptyList(),
     val recentDetails: Map<Long, MessagingCandidateResponse> = emptyMap(),
     val candidates: List<MessagingCandidateResponse> = emptyList(),
@@ -59,6 +61,7 @@ internal sealed interface NewMessageRow {
         /** Where the message would go when it would not simply arrive, else the relation, else the bio. */
         val line: UiText? get() = when (reach) {
             MessagingReach.REQUEST -> UiText.Resource(R.string.messages_compose_request_delivery_state)
+            MessagingReach.PENDING -> UiText.Resource(R.string.messages_compose_request_pending_state)
             MessagingReach.CLOSED -> UiText.Resource(R.string.messages_compose_cannot_receive_state)
             else -> relation ?: bio?.trim()?.takeIf { it.isNotEmpty() }?.let { UiText.Raw(it) }
         }
@@ -138,7 +141,9 @@ internal class NewMessageViewModel(private val directory: MessageDirectoryReposi
     private fun load(query: String) {
         job?.cancel()
         state.update {
-            it.copy(query = query, candidates = emptyList(), nextPage = NextPage(), loading = true, error = null)
+            val kept = if (query.isBlank() == it.query.isBlank()) it.candidates else emptyList()
+
+            it.copy(query = query, candidates = kept, nextPage = NextPage(), loading = true, error = null)
         }
 
         job = viewModelScope.launch {
@@ -149,9 +154,14 @@ internal class NewMessageViewModel(private val directory: MessageDirectoryReposi
 
             when (page) {
                 is ApiResult.Success -> state.update {
-                    it.copy(candidates = page.data.items, nextPage = NextPage(page.data.nextCursor), loading = false)
+                    it.copy(found = query, candidates = page.data.items, nextPage = NextPage(page.data.nextCursor),
+                        loading = false)
                 }
-                is ApiResult.Error -> state.update { it.copy(loading = false, error = page.wording()) }
+                is ApiResult.Error -> state.update {
+                    val kept = if (it.found == query) it.candidates else emptyList()
+
+                    it.copy(candidates = kept, loading = false, error = page.wording())
+                }
             }
         }
     }

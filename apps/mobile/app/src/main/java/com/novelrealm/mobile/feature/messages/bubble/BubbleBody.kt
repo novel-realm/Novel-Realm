@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.DirectMessageResponse
-import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
@@ -53,9 +52,13 @@ import com.novelrealm.mobile.core.ui.gif.GifRatioCache
 import com.novelrealm.mobile.core.ui.gif.GifSource
 import com.novelrealm.mobile.core.ui.gif.attachedGif
 import com.novelrealm.mobile.core.ui.gif.gifAspectRatio
+import com.novelrealm.mobile.core.ui.mention.MentionGestures
+import com.novelrealm.mobile.core.ui.mention.MentionStyle
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
+import com.novelrealm.mobile.core.ui.mention.asWritten
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.conversation.withheld
 
 /** What a message shows: a bubble of text, or, without one, an emoji run, a GIF or a shared card. */
 @Composable
@@ -74,25 +77,26 @@ internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, controls: Bubble
         share != null -> ShareCard(share, Modifier.shareGestures(item, events, controls.hold))
         msg.gifUrl != null -> MessageGif(msg, item, events)
         isEmojiOnly(msg.text) -> NrText(NrTextRole.Display, msg.text.orEmpty().trim())
-        else -> TextBubble(item, events)
+        else -> TextBubble(item, events, controls.hold)
     }
 }
 
 @Composable
-private fun TextBubble(item: BubbleItem, events: BubbleEvents) {
+private fun TextBubble(item: BubbleItem, events: BubbleEvents, hold: () -> Unit) {
     val msg = item.message
+    val gestures = MentionGestures(events.nav.onMember, hold.takeIf { item.hasMenu })
     val colors = MaterialTheme.colorScheme
     val fill = if (item.mine) colors.primary else colors.surfaceVariant
     val ink = if (item.mine) colors.onPrimary else colors.onSurface
 
     Column(Modifier.clip(nrBubbleShape(item.position, item.mine)).background(fill)
         .heightIn(min = NrSize.touch - NrSpace.sm).padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        CompositionLocalProvider(LocalContentColor provides ink) { MessageText(msg, item.mine, events) }
+        CompositionLocalProvider(LocalContentColor provides ink) { MessageText(msg, item.mine, gestures) }
     }
 }
 
 @Composable
-private fun MessageText(msg: DirectMessageResponse, mine: Boolean, events: BubbleEvents) {
+private fun MessageText(msg: DirectMessageResponse, mine: Boolean, gestures: MentionGestures) {
     val style = MaterialTheme.typography.bodyLarge.copy(color = LocalContentColor.current)
 
     if (msg.mentions.isEmpty()) {
@@ -101,11 +105,10 @@ private fun MessageText(msg: DirectMessageResponse, mine: Boolean, events: Bubbl
         return
     }
 
-    val text = MentionedText(msg.text.orEmpty(), msg.mentions.map { MentionResponse(it.pseudo, it.pseudo, it.id) })
+    val text = MentionedText(msg.text.orEmpty(), msg.mentions.map { it.asWritten() })
     val scheme = MaterialTheme.colorScheme
 
-    MentionText(text, style, accent = if (mine) scheme.onPrimary else scheme.primary,
-        onMentionClick = events.nav.onMember)
+    MentionText(text, MentionStyle(style, if (mine) scheme.onPrimary else scheme.primary), gestures = gestures)
 }
 
 @Composable
@@ -152,8 +155,9 @@ private fun MessageGif(msg: DirectMessageResponse, item: BubbleItem, events: Bub
 
 /** The veil of the card a message shares, a post or a book, or null while it shows. */
 internal val BubbleItem.veil: NrVeilReason?
-    get() = message.post?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
-        ?: message.share?.let { veilOf(it.spoilerHidden, it.spoiler, mine, revealed) }
+    get() = message.withheld?.let { withheld ->
+        veilOf(withheld, (message.post?.spoiler ?: message.share?.spoiler) == true, mine, revealed)
+    }
 
 /** One tap lifts the local mark and requests any text the server withheld. */
 internal fun BubbleItem.reveal(events: BubbleEvents, liftMark: () -> Unit) {
@@ -169,15 +173,16 @@ internal fun BubbleItem.reveal(events: BubbleEvents, liftMark: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.shareGestures(item: BubbleItem, events: BubbleEvents, hold: () -> Unit) = combinedClickable(
     onLongClick = { if (item.message.id > 0) hold() },
-    onClick = { if (item.message.id > 0) tapMessage(item.message, events) },
+    onClick = { if (item.message.id > 0) tapMessage(item, events) },
 )
 
-internal fun tapMessage(msg: DirectMessageResponse, events: BubbleEvents) {
+internal fun tapMessage(item: BubbleItem, events: BubbleEvents) {
+    val msg = item.message
     val share = msg.share
     val post = msg.post
 
     when {
-        post != null && !msg.removed -> tapPost(msg.id, post, events)
+        post != null && !msg.removed -> tapPost(item, post, events)
         share == null || msg.removed -> events.send(ConversationAction.RevealTime(msg.id))
         share.spoilerHidden -> events.send(ConversationAction.Reveal(msg.id))
         msg.kind == MessageKind.QUOTE -> events.send(ConversationAction.Anchor(msg.id))
@@ -194,9 +199,12 @@ private fun openShare(share: MessageShareResponse, events: BubbleEvents) {
         share.chapterRef))
 }
 
-/** A shared post opens its page; veiled, a tap reveals it; gone, it shows the time as a plain message does. */
-private fun tapPost(id: Long, post: MessagePostResponse, events: BubbleEvents) = when {
-    !post.available -> events.send(ConversationAction.RevealTime(id))
-    post.spoilerHidden -> events.send(ConversationAction.Reveal(id))
-    else -> events.nav.onPost(post.postId)
+/**
+ * A shared post opens its page, unveiled once its card is; veiled, a tap reveals it; gone, it shows the time as a plain
+ * message does.
+ */
+private fun tapPost(item: BubbleItem, post: MessagePostResponse, events: BubbleEvents) = when {
+    !post.available -> events.send(ConversationAction.RevealTime(item.message.id))
+    post.spoilerHidden -> events.send(ConversationAction.Reveal(item.message.id))
+    else -> events.nav.onPost(post.postId, item.revealed)
 }

@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.messages.conversation
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,25 @@ class ConversationUiStateTest {
         assertFalse(closed.canWrite)
         assertFalse(closed.canUnsend)
         assertEquals(R.string.messages_conversation_closed, closed.readOnlyNotice)
+    }
+
+    @Test
+    fun aMemberWhoStoppedTakingMessagesClosesTheFieldOfEveryStateButNotTheReactions() {
+        for (status in listOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE)) {
+            val state = ConversationUiState(chat = chat.copy(status = status), reach = MessagingReach.CLOSED)
+
+            assertTrue(state.closedToYou)
+            assertFalse(state.canWrite)
+            assertEquals(status == ConversationStatus.ACTIVE, state.canReact)
+        }
+    }
+
+    @Test
+    fun aRequestAlreadySentLeavesTheFieldOfTheOthersAlone() {
+        val pending = ConversationUiState(chat = chat, reach = MessagingReach.PENDING)
+
+        assertFalse(pending.closedToYou)
+        assertTrue(pending.canWrite)
     }
 
     @Test

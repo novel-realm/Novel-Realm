@@ -79,7 +79,7 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
 
         withContext(dispatcher) {
             val directory = folder() ?: return@withContext
-            val inbox = read<CachedInbox>(directory, INBOX)
+            val inbox = json.read<CachedInbox>(File(directory, INBOX))
 
             if (inbox != null && inbox.rows.any { latest[it.id]?.supersedes(it) == true }) {
                 val updated = inbox.copy(rows = inbox.rows.map { latest[it.id] ?: it })
@@ -88,7 +88,7 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
 
             for ((id, chat) in latest) {
                 val name = "$CONVERSATION$id.json"
-                val page = read<CachedConversation>(directory, name) ?: continue
+                val page = json.read<CachedConversation>(File(directory, name)) ?: continue
 
                 if (chat.supersedes(page.chat)) {
                     val messages = page.messages.map { it.withoutProfile(chat.member) }
@@ -99,28 +99,23 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
         }
     }
 
+    /** The conversation [id] left the lists of the member: the next cold start no longer draws it. */
+    suspend fun dropConversation(id: Long) {
+        inbox()?.takeIf { kept -> kept.rows.any { it.id == id } }
+            ?.let { kept -> saveInbox(kept.copy(rows = kept.rows.filterNot { it.id == id })) }
+
+        withContext(dispatcher) { folder()?.let { File(it, "$CONVERSATION$id.json").delete() } }
+    }
+
+    /** Deletes what the device keeps of the messages of [accountId]. */
+    suspend fun forget(accountId: Long) {
+        withContext(dispatcher) { File(root, accountId.toString()).deleteRecursively() }
+    }
+
     private fun folder(): File? = account()?.let { File(root, it.toString()) }
 
-    private fun trimConversations(folder: File) {
-        val pages = folder.listFiles { file -> file.name.startsWith(CONVERSATION) }.orEmpty()
-
-        pages.sortedByDescending { it.lastModified() }.drop(KEPT_CONVERSATIONS).forEach { it.delete() }
-    }
-
     private suspend inline fun <reified T> read(name: String): T? = withContext(dispatcher) {
-        folder()?.let { read<T>(it, name) }
-    }
-
-    private inline fun <reified T> read(folder: File, name: String): T? {
-        val file = File(folder, name).takeIf { it.isFile } ?: return null
-
-        return try {
-            json.decodeFromString<T>(file.readText())
-        } catch (_: IOException) {
-            null
-        } catch (_: SerializationException) {
-            null
-        }
+        folder()?.let { json.read<T>(File(it, name)) }
     }
 
     private suspend fun write(name: String, text: String) = withContext(dispatcher) {
@@ -137,4 +132,18 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
             // A cache that cannot be written only costs the next cold start its instant list.
         }
     }
+}
+
+private inline fun <reified T> Json.read(file: File): T? = try {
+    if (file.isFile) decodeFromString<T>(file.readText()) else null
+} catch (_: IOException) {
+    null
+} catch (_: SerializationException) {
+    null
+}
+
+private fun trimConversations(folder: File) {
+    val pages = folder.listFiles { file -> file.name.startsWith(CONVERSATION) }.orEmpty()
+
+    pages.sortedByDescending { it.lastModified() }.drop(KEPT_CONVERSATIONS).forEach { it.delete() }
 }

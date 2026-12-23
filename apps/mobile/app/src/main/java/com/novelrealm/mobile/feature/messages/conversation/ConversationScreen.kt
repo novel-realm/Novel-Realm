@@ -28,10 +28,11 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
+import com.novelrealm.mobile.core.ui.lifecycle.ArrivalEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.core.ui.noticequeue.notices
 import com.novelrealm.mobile.feature.messages.bubble.BubbleEvents
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.draft.ComposerEvents
@@ -68,7 +69,11 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
         onPauseOrDispose { viewModel.onAction(ConversationAction.Stop) }
     }
 
-    SideEffect(online) { if (online) viewModel.onAction(ConversationAction.Online) }
+    SideEffect(online) { if (online) viewModel.onAction(ConversationAction.Refresh) }
+    ArrivalEffect(navigation.message, state.chat != null && !state.loading) {
+        viewModel.onAction(ConversationAction.JumpToReply(it))
+    }
+
     MoveWhenResumed(state.exit != null) { state.exit?.let { leave(it, state, session, navigation.onBack) } }
     MoveWhenResumed(state.anchor != null) {
         state.anchor?.let {
@@ -114,7 +119,7 @@ internal fun ConversationExit.pendingRemoval(id: Long): ConversationRemoval? = w
 }
 
 @Composable
-private fun ConversationContent(state: ConversationUiState, nav: ConversationNavigation,
+internal fun ConversationContent(state: ConversationUiState, nav: ConversationNavigation,
     send: (ConversationAction) -> Unit, palette: ReactionPalette) {
     val overlay = rememberOverlayState()
     val focus = remember { FocusRequester() }
@@ -149,8 +154,7 @@ private data class ConversationBars(val composer: ComposerEvents, val focus: Foc
 @Composable
 private fun ConversationFrame(state: ConversationUiState, events: BubbleEvents, bars: ConversationBars) {
     val chat = state.chat
-    val error = state.error?.takeUnless { chat != null }
-    val feedback = messageFeedback(state.loading && chat == null, error, chat != null || state.refused) {
+    val feedback = messageFeedback(state.loading && chat == null, state.error, chat != null || state.closedToYou) {
         events.send(ConversationAction.Refresh)
     }
 
@@ -165,11 +169,7 @@ private fun ConversationFrame(state: ConversationUiState, events: BubbleEvents, 
     }
 }
 
-private fun ConversationUiState.noticeItems(): List<NrNotice> = notices.map { it.notice } + removals.map { pending ->
-    val text = if (pending.key.everyone) R.string.messages_bubble_removed_message
-        else R.string.messages_bubble_deleted_message
-    NrNotice(pending.notice.id, UiText.Resource(text), UiText.Resource(R.string.common_undo))
-}
+private fun ConversationUiState.noticeItems(): List<NrNotice> = notices.map { it.notice } + removals.notices()
 
 @Composable
 private fun conversationTopBar(state: ConversationUiState, nav: ConversationNavigation): NrTopBarSpec? {
@@ -207,8 +207,8 @@ private fun BottomBar(state: ConversationUiState, events: BubbleEvents, bars: Co
         state.incoming -> RequestFooter(state, RequestFooterEvents(
             { events.send(ConversationAction.Decide(it)) }, bars.block))
         readOnlyNotice != null -> ReadOnlyFooter(readOnlyNotice)
-        state.outgoing -> OutgoingFooter(peer)
         state.closedToYou -> ClosedFooter(peer)
+        state.outgoing -> OutgoingFooter(peer)
         state.canWrite -> Column {
             if (state.firstRequest) RequestNotice(peer)
             MessageComposer(state, bars.composer, bars.focus, events.palette)

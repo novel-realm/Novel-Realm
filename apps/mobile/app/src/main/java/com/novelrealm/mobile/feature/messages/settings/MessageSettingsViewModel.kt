@@ -28,23 +28,30 @@ internal class MessageSettingsViewModel(private val repository: MessagingSetting
     private val state = MutableStateFlow(MessageSettingsUiState())
     val uiState: StateFlow<MessageSettingsUiState> = state
 
+    /** The change the server refused, which a retry sends again; null when it is the reading that failed. */
+    private var refused: MessagingSettingsRequest? = null
+
     init { load(null) }
 
     fun onAction(action: MessageSettingsAction) {
         if (state.value.busy) return
 
         when (action) {
-            MessageSettingsAction.Retry -> load(null)
+            MessageSettingsAction.Retry -> load(refused)
             is MessageSettingsAction.Change -> load(action.patch)
         }
     }
 
     private fun load(patch: MessagingSettingsRequest?) {
+        refused = null
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             when (val result = if (patch == null) repository.get() else repository.update(patch)) {
                 is ApiResult.Success -> state.value = MessageSettingsUiState(result.data, busy = false)
-                is ApiResult.Error -> state.update { it.copy(busy = false, error = result.wording()) }
+                is ApiResult.Error -> {
+                    refused = patch
+                    state.update { it.copy(busy = false, error = result.wording()) }
+                }
             }
         }
     }

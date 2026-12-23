@@ -1,19 +1,30 @@
 package com.novelrealm.mobile.feature.messages.mailbox
 
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.api.MessagingStreamApi
 import com.novelrealm.client.model.ConversationStatus
+import com.novelrealm.client.model.CursorPageResponseDirectConversationResponse
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.PreferencesRequest
 import com.novelrealm.client.model.UnreadResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
+import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -23,9 +34,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class MailboxViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
+    @get:Rule val folder = TemporaryFolder()
 
     private val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
         member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), muted = false, pinned = false,
@@ -37,12 +50,7 @@ class MailboxViewModelTest {
         val pages = MessagePagingFixture()
         pages.chats = listOf(chat, chat.copy(id = 9))
 
-        val api = object : MessagingStreamApi by unusedApi<MessagingStreamApi>() {
-            override suspend fun unread() = UnreadResponse(0, 0, 0, 0, 0)
-        }
-
-        val live = MessagingLiveRepository(api, emptyFlow(), Json, backgroundScope)
-        val model = MailboxViewModel(pages.conversations, live, pages.messages, pages.directory, SavedStateHandle())
+        val model = MailboxViewModel(pages.conversations, live(), pages.messages, pages.directory, SavedStateHandle())
         model.onAction(MailboxAction.Retry)
         runCurrent()
         model.onAction(MailboxAction.More)
@@ -60,6 +68,115 @@ class MailboxViewModelTest {
         assertEquals(listOf(null, "second", "second"), pages.cursors)
         assertEquals(pages.chats, model.uiState.value.rows)
         assertFalse(model.uiState.value.nextPage.showFooter)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aChangeTheServerNeverGotSaysSoOnceAndKeepsTheRowsWithoutAskingToReloadThem() = runTest {
+        val pages = MessagePagingFixture()
+        var reads = 0
+        val api = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
+            override suspend fun conversations(filter: DirectConversationApi.FilterConversations?, q: String?,
+                cursor: String?, limit: Int?): CursorPageResponseDirectConversationResponse {
+                reads++
+
+                return CursorPageResponseDirectConversationResponse(listOf(chat), null)
+            }
+
+            override suspend fun update(id: Long, preferencesRequest: PreferencesRequest) = throw IOException("offline")
+
+            override suspend fun accept(id: Long) = throw IOException("offline")
+        }
+
+        val model = MailboxViewModel(ConversationRepository(api), live(), pages.messages, pages.directory,
+            SavedStateHandle())
+
+        model.onAction(MailboxAction.Retry)
+        runCurrent()
+        model.onAction(MailboxAction.Change(chat, MailboxCommand.Archive))
+        model.onAction(MailboxAction.Accept(chat))
+        runCurrent()
+
+        val refused = model.uiState.value
+        assertEquals(List(2) { UiText.Resource(R.string.error_network_unreachable_message) },
+            refused.notices.map { it.message })
+        assertNull(refused.error)
+        assertEquals(listOf(chat), refused.rows)
+        assertEquals(emptySet<Long>(), refused.answering)
+
+        refused.notices.forEach { model.onAction(MailboxAction.NoticeTaken(it.id)) }
+
+        assertEquals(refused.copy(notices = emptyList()), model.uiState.value)
+        assertEquals(1, reads)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aConversationDeletedOrRefusedLeavesTheListWithoutTheLiveStream() = runTest {
+        val pages = MessagePagingFixture()
+        val others = listOf(chat, chat.copy(id = 9), chat.copy(id = 10))
+        val api = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
+            override suspend fun conversations(filter: DirectConversationApi.FilterConversations?, q: String?,
+                cursor: String?, limit: Int?) = CursorPageResponseDirectConversationResponse(others, null)
+
+            override suspend fun delete(id: Long) = if (id == 10L) throw IOException("offline") else Unit
+
+            override suspend fun decline(id: Long) = Unit
+        }
+
+        val conversations = ConversationRepository(api)
+        val model = MailboxViewModel(conversations, live(), pages.messages, pages.directory, SavedStateHandle())
+        model.onAction(MailboxAction.Retry)
+        runCurrent()
+
+        conversations.delete(chat.id)
+        conversations.decide(9, accept = false)
+        conversations.delete(10)
+        runCurrent()
+
+        assertEquals(listOf(10L), model.uiState.value.rows.map { it.id })
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun leavingASearchShowsTheInboxOfTheDeviceWhileTheServerIsSlow() = runTest {
+        val pages = MessagePagingFixture()
+        val found = chat.copy(id = 9)
+        val slow = CompletableDeferred<Unit>()
+        var answered = true
+        val api = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
+            override suspend fun conversations(filter: DirectConversationApi.FilterConversations?, q: String?,
+                cursor: String?, limit: Int?): CursorPageResponseDirectConversationResponse {
+                if (!answered) slow.await()
+
+                return CursorPageResponseDirectConversationResponse(if (q.isNullOrEmpty()) listOf(chat)
+                    else listOf(found), null)
+            }
+        }
+
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, mainDispatcherRule.dispatcher)
+        val model = MailboxViewModel(ConversationRepository(api, cache), live(), pages.messages, pages.directory,
+            SavedStateHandle())
+
+        model.onAction(MailboxAction.Retry)
+        runCurrent()
+        model.onAction(MailboxAction.Search("Reader"))
+        advanceUntilIdle()
+        assertEquals(listOf(found), model.uiState.value.rows)
+
+        answered = false
+        model.onAction(MailboxAction.Search(null))
+        runCurrent()
+
+        assertEquals(listOf(chat), model.uiState.value.rows)
+    }
+
+    private fun TestScope.live(): MessagingLiveRepository {
+        val api = object : MessagingStreamApi by unusedApi<MessagingStreamApi>() {
+            override suspend fun unread() = UnreadResponse(0, 0, 0, 0, 0)
+        }
+
+        return MessagingLiveRepository(api, emptyFlow(), Json, backgroundScope)
     }
 
     @Test
@@ -114,7 +231,7 @@ class MailboxViewModelTest {
 
     @Test
     fun archiveAndUnarchiveRemoveTheConversationFromItsCurrentFolder() {
-        for (folder in listOf(Mailbox.Inbox, Mailbox.Archived)) {
+        for (folder in listOf(Mailbox.Inbox, Mailbox.Unread, Mailbox.Archived)) {
             val archived = folder == Mailbox.Archived
             val state = MailboxUiState(folder, rows = listOf(chat.copy(archived = archived)))
             val changed = state.changed(chat.copy(archived = !archived), MailboxCommand.Archive)

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.mobile.core.ui.mention.MentionEdit
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestions
 
 /** The suggestions above the field while an « @ » followed by a letter is typed; there is no mention button. */
@@ -15,13 +16,17 @@ internal fun MessageMentionsPanel(lookup: MentionLookup, onPick: (DirectMemberRe
     modifier: Modifier = Modifier,
     viewModel: MessageMentionsViewModel = viewModel(factory = MessageMentionsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val peer = lookup.peer
+    val typed = lookup.typed
 
-    SideEffect(lookup.query, peer.id) { viewModel.onAction(MessageMentionsAction.Query(lookup.query, peer)) }
+    SideEffect(typed, lookup.peer.id) {
+        viewModel.onAction(if (typed == null) MessageMentionsAction.Close
+            else MessageMentionsAction.Write(typed.text, typed.caret, lookup.peer))
+    }
+
     MentionSuggestions(state, { member ->
         onPick(DirectMemberResponse(avatarUrl = member.avatarUrl, id = member.id, pseudo = member.pseudo))
-    }, { viewModel.onAction(MessageMentionsAction.Query(null, peer)) }, modifier)
+    }, { if (typed != null) viewModel.onAction(MessageMentionsAction.Dismiss(typed.text, typed.caret)) }, modifier)
 }
 
-/** What the suggestions answer: the [query] typed after the « @ », or none, in the conversation with [peer]. */
-internal data class MentionLookup(val query: String?, val peer: DirectMemberResponse)
+/** What the suggestions answer: the text [typed] and its caret, null once nothing is, to be sent to [peer]. */
+internal data class MentionLookup(val typed: MentionEdit?, val peer: DirectMemberResponse)

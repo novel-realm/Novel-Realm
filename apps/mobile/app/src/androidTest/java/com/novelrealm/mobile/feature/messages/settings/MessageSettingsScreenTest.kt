@@ -26,7 +26,8 @@ class MessageSettingsScreenTest {
 
     @Test
     fun inheritedAudienceAndFailedReceiptUpdatesKeepTheirRetryPath() {
-        val initial = MessagingSettingsResponse(EffectiveAudience.FOLLOWERS, true, true, null)
+        val initial = MessagingSettingsResponse(EffectiveAudience.FOLLOWERS, EffectiveAudience.FOLLOWERS, true,
+            true, null)
         val saving = CompletableDeferred<MessagingSettingsResponse>()
         var reads = 0
         var patch: MessagingSettingsRequest? = null

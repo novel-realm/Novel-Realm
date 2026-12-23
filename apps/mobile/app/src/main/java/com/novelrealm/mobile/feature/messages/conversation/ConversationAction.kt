@@ -5,6 +5,7 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.ReportReason
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import java.util.UUID
 
@@ -13,7 +14,6 @@ internal sealed interface ConversationAction {
     data object Stop : ConversationAction
     data object Refresh : ConversationAction
     data object Older : ConversationAction
-    data object Online : ConversationAction
     data object Send : ConversationAction
     data object CancelContext : ConversationAction
     data object ClearAttachment : ConversationAction
@@ -28,15 +28,18 @@ internal sealed interface ConversationAction {
     data class Gif(val gif: GifResponse) : ConversationAction
     data class ToggleGifFavorite(val gif: GifResponse) : ConversationAction
     data class Share(val kind: MessageKind, val card: MessageShareResponse) : ConversationAction
-    data class Mention(val member: DirectMemberResponse) : ConversationAction
+    /** Mentions [member], whose name [text] now holds in place of the « @ » being typed. */
+    data class Mention(val member: DirectMemberResponse, val text: String) : ConversationAction
     data class Reply(val message: DirectMessageResponse) : ConversationAction
     data class Edit(val message: DirectMessageResponse) : ConversationAction
     data class Retry(val clientId: UUID) : ConversationAction
+    data class Rework(val clientId: UUID) : ConversationAction
+    data class Discard(val clientId: UUID) : ConversationAction
     data class React(val message: DirectMessageResponse, val emoji: String) : ConversationAction
     data class Remove(val id: Long, val everyone: Boolean) : ConversationAction
     data class OpenReport(val messageId: Long?) : ConversationAction
     data object DismissReport : ConversationAction
-    data class Report(val reason: String) : ConversationAction
+    data class Report(val reason: ReportReason) : ConversationAction
     data class Reveal(val id: Long) : ConversationAction
     data class Anchor(val id: Long) : ConversationAction
     data class RevealTime(val id: Long) : ConversationAction

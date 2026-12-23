@@ -1,81 +1,80 @@
 package com.novelrealm.mobile.feature.messages.draft
 
-import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.DirectMentionResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.EditRequest
 import com.novelrealm.client.model.MessageKind
+import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.client.model.ReplyResponse
-import com.novelrealm.mobile.core.network.hasReason
-import com.novelrealm.mobile.core.data.messagecache.readOnly
-import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messagecache.readOnly
+import com.novelrealm.mobile.core.data.messageoutbox.MENTION_LIMIT
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
+import com.novelrealm.mobile.core.data.messageoutbox.SendOutcome
+import com.novelrealm.mobile.core.data.messageoutbox.UnsentMessages
+import com.novelrealm.mobile.core.data.messageoutbox.of
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.WriteFate
-import com.novelrealm.mobile.core.network.writeFate
-import com.novelrealm.mobile.core.ui.mention.applyMention
+import com.novelrealm.mobile.core.network.hasReason
+import com.novelrealm.mobile.feature.messages.bubble.editable
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
+import com.novelrealm.mobile.feature.messages.thread.changeTo
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.time.Instant
 import java.util.UUID
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
 
 /**
- * The draft and the messages on their way, kept across process death. A send that fails for now, by [writeFate],
- * waits: it goes again when the network comes back, and on its own in [scope], later and later while the server keeps
- * failing.
+ * The field and the unsent messages of the open conversation, as [outbox] keeps and sends them whatever becomes of the
+ * screen. This side shows them, and asks for the conversation again through [refresh] once the server settled one,
+ * with what it changed when it took it.
  */
 internal class ConversationOutbox(private val updates: ConversationUpdates,
-    private val repository: MessageRepository, private val saved: SavedStateHandle, scope: CoroutineScope) {
-    private val posting = Mutex()
-    private val resend = Resend(scope) { online() }
+    private val outbox: MessageOutboxRepository,
+    private val refresh: suspend (Set<MessagingStreamResponse>) -> Unit) {
+    /** The last draft sent and the messages it made: declining the rules of the community gives it back whole. */
+    private var sent: Pair<MessageDraft, List<PendingMessage>>? = null
 
-    init {
-        val restored = saved.get<String>("outbox")?.let { Json.decodeFromString<List<PendingMessage>>(it) }.orEmpty()
-        val draft = saved.get<String>("draft")?.let { Json.decodeFromString<MessageDraft>(it) } ?: MessageDraft()
-        updates.submit { it.copy(draft = draft, pending = restored.map { row -> row.copy(waiting = !row.failed) }) }
+    /** Shows what the conversation [id] kept, then what becomes of it, for as long as the screen lives. */
+    suspend fun follow(id: Long): Unit = coroutineScope {
+        change { it.reopened(updates.snapshot().messages) }
+        launch {
+            outbox.outcomes.filter { it.conversationId == id }.collect { outcome ->
+                if (outcome is SendOutcome.Declined) giveBack(outcome.keys) else updates.hear(outcome)
+
+                val stored = (outcome as? SendOutcome.Sent)?.message
+                launch { refresh(stored?.let { changeTo(id, it.id) }.orEmpty()) }
+            }
+        }
+
+        outbox.unsent.collect { unsent -> updates.show(unsent.of(id)) }
     }
 
     fun compose(action: ConversationAction) {
+        change { it.composed(action) }
+
         val state = updates.snapshot()
-        val draft = state.draft
-        val next = when (action) {
-            is ConversationAction.Text -> draft.copy(text = action.value)
-            is ConversationAction.Reply -> draft.copy(reply = action.message.replyPreview(), editingId = null)
-            is ConversationAction.Edit -> {
-                updates.submit { it.copy(stash = it.stash ?: draft) }
-                MessageDraft(text = action.message.text.orEmpty(), editingId = action.message.id,
-                    mentions = action.message.mentions)
+
+        when (action) {
+            is ConversationAction.Reply, is ConversationAction.Edit ->
+                updates.submit { it.copy(focusField = true) }
+            is ConversationAction.Mention -> if (state.draft.mentions.none { it.id == action.member.id }) {
+                // The name stays in the text as plain words: the member hears it, as under a chapter.
+                updates.notify(ConversationNotice(UiText.Plural(R.plurals.error_api_too_many_message_mentions,
+                    MENTION_LIMIT)))
             }
-            is ConversationAction.Gif -> draft.copy(kind = MessageKind.GIF,
-                gif = action.gif, share = null)
-            is ConversationAction.Share -> draft.copy(kind = action.kind, share = action.card, gif = null)
-            is ConversationAction.Mention -> draft.copy(text = applyMention(draft.text, action.member.pseudo),
-                mentions = (draft.mentions + action.member).distinctBy { it.id }.take(MENTION_LIMIT))
-            ConversationAction.CancelContext -> draft.cancelled(state.stash)
-            else -> return
+            else -> Unit
         }
-
-        if (action is ConversationAction.CancelContext && draft.editingId != null) {
-            updates.submit { it.copy(stash = null) }
-        }
-
-        setDraft(next)
-
-        if (action is ConversationAction.Reply) updates.submit { it.copy(focusField = true) }
     }
-
-    fun clearAttachment() = setDraft(updates.snapshot().draft.let { MessageDraft(text = it.text,
-        mentions = it.mentions, reply = it.reply) })
 
     suspend fun send() {
         val current = updates.snapshot()
@@ -91,202 +90,140 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         }
     }
 
-    private suspend fun sendNew(id: Long, draft: MessageDraft) {
+    fun retry(key: UUID) {
+        val chat = updates.snapshot().chat?.takeUnless { it.readOnly } ?: return
+
+        outbox.send(chat.id) { it.retried(key.toString()) }
+    }
+
+    /** Puts an unsent message back in the field, unless it is leaving or something is written there. */
+    fun rework(key: UUID) {
+        change { it.reworked(key.toString()) }
+        updates.submit { it.copy(focusField = true) }
+    }
+
+    /** Takes an unsent message out, so that it no longer leaves, and returns what puts it back; null once it leaves. */
+    fun takeOut(key: UUID): (() -> Unit)? {
+        val taken = updates.snapshot().chat?.let { outbox.takeOut(it.id, key.toString()) } ?: return null
+
+        return { outbox.putBack(taken) }
+    }
+
+    /** Drops the messages the server already shows, and stops those of a conversation that closed. */
+    fun reconcile() {
+        val current = updates.snapshot()
+        val peer = current.chat?.takeIf { it.readOnly }?.member
+        val confirmed = current.messages.confirmedKeys()
+
+        change { unsent -> unsent.without(confirmed).let { if (peer == null) it else it.closed(peer) } }
+    }
+
+    private fun sendNew(id: Long, draft: MessageDraft) {
         val now = Instant.now()
         val entries = draft.split().mapIndexed { index, part ->
             PendingMessage.from(part, now.plusMillis(index.toLong()))
         }
 
-        setDraft(MessageDraft())
-        updates.submit { it.copy(pending = it.pending + entries) }
-        persist()
-
-        for ((index, entry) in entries.withIndex()) {
-            if (!post(id, entry)) {
-                val remaining = entries.drop(index)
-                val restore = if (index == 0) draft else entry.draft
-                updates.restoreAfterDecline(remaining) { setDraft(restore) }
-                persist()
-
-                break
-            }
-        }
-    }
-
-    suspend fun retry(key: UUID) {
-        val entry = updates.snapshot().pending.find { it.clientId == key && (it.failed || it.waiting) } ?: return
-        val id = updates.snapshot().chat?.id ?: return
-
-        post(id, entry)
-    }
-
-    /** The network is back: every waiting message goes again, oldest first, with its own client id. */
-    suspend fun online() {
-        val id = updates.snapshot().chat?.id ?: return
-
-        val waiting = updates.snapshot().pending.filter { it.waiting }.sortedBy { it.time }
-
-        for (entry in waiting) {
-            val pending = updates.snapshot().pending.any { it.key == entry.key && it.waiting }
-
-            if (pending && !post(id, entry)) {
-                updates.pauseWaiting()
-                persist()
-
-                break
-            }
-        }
-    }
-
-    /** Sends [entry] unless it left the outbox while this send waited for the one before, so that it goes once. */
-    private suspend fun post(id: Long, entry: PendingMessage): Boolean = posting.withLock {
-        val current = updates.snapshot()
-
-        if (current.readOnly || current.pending.none { it.key == entry.key }) return@withLock true
-
-        updates.mark(entry.key) { it.sending() }
-
-        when (val result = repository.send(id, entry.draft.request(entry.clientId))) {
-            is ApiResult.Success -> {
-                resend.reset()
-                updates.submit { state ->
-                    state.copy(pending = state.pending.filterNot { it.key == entry.key },
-                        messages = (state.messages + result.data).distinctBy { it.id }.sortedBy { it.id })
-                }
-            }
-            is ApiResult.Error -> {
-                if (result.reason == "COMMUNITY_TERMS_REQUIRED") {
-                    updates.mark(entry.key) { it.afterError(result) }
-                    persist()
-
-                    return@withLock false
-                }
-
-                updates.failed(entry, result, resend::later)
-            }
-        }
-
-        persist()
-        true
+        sent = draft to entries
+        outbox.send(id) { it.with(entries).copy(draft = MessageDraft()) }
+        updates.show(outbox.unsent.value.of(id))
     }
 
     private suspend fun edit(id: Long, draft: MessageDraft, messageId: Long) {
         updates.submit { it.copy(busy = true) }
 
-        when (val result = repository.edit(id, messageId, EditRequest(draft.text.trim(), draft.mentionedIds))) {
+        when (val result = outbox.messages.edit(id, messageId, EditRequest(draft.text.trim(), draft.mentionedIds))) {
             is ApiResult.Success -> {
                 updates.submit { current ->
                     current.copy(messages = current.messages.map { if (it.id == messageId) result.data else it })
                 }
 
-                if (updates.snapshot().draft == draft) setDraft(updates.snapshot().stash ?: MessageDraft())
-                updates.submit { it.copy(stash = null) }
+                change { if (it.draft == draft) it.withoutEdit() else it.copy(stash = null) }
             }
             is ApiResult.Error -> updates.notify(ConversationNotice(result.wording()))
         }
 
         updates.submit { it.copy(busy = false) }
+        refresh(changeTo(id, messageId))
     }
 
-    fun reconcile() {
-        val keys = updates.snapshot().messages.mapNotNull { it.clientId?.toString() }.toSet()
-        updates.submit { state ->
-            val pending = state.pending.filterNot { it.key in keys }
-            val peer = state.chat?.takeIf { it.readOnly }?.member ?: return@submit state.copy(pending = pending)
-            state.copy(draft = state.draft.withoutProfile(peer), stash = state.stash?.withoutProfile(peer),
-                pending = pending.map {
-                    it.copy(draft = it.draft.withoutProfile(peer), failed = true, waiting = false)
-                })
-        }
+    /**
+     * Declining the rules returns the unposted attachment and text to the field together, unless it was used since, and
+     * says what the message needs to leave.
+     */
+    private fun giveBack(declined: Set<String>) {
+        updates.notify(ConversationNotice(UiText.Resource(R.string.error_api_community_terms_required)))
 
-        if (updates.snapshot().readOnly) saved["draft"] = Json.encodeToString(updates.snapshot().draft)
-        persist()
+        val (draft, entries) = sent ?: return
+        val unposted = entries.filter { it.key in declined }
+        val restored = if (unposted == entries) draft else unposted.firstOrNull()?.draft ?: return
+        val keys = unposted.mapTo(mutableSetOf()) { it.key }
+
+        change { if (it.draft.blank) it.without(keys).copy(draft = restored) else it }
     }
 
-    private fun setDraft(draft: MessageDraft) {
-        val accepted = draft.withTextLimit()
-        saved["draft"] = Json.encodeToString(accepted)
-        updates.submit { it.copy(draft = accepted) }
+    private fun change(change: (UnsentMessages) -> UnsentMessages) {
+        val id = updates.snapshot().chat?.id ?: return
 
-        if (accepted != draft) {
-            updates.notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_character_limit)))
-        }
-    }
-
-    private fun persist() { saved["outbox"] = Json.encodeToString(updates.snapshot().pending) }
-}
-
-/** Keep a newer draft intact. Otherwise return the unposted attachment and text to the editor together. */
-private fun ConversationUpdates.restoreAfterDecline(entries: List<PendingMessage>, restore: () -> Unit) {
-    val keys = entries.map { it.key }.toSet()
-
-    if (snapshot().draft == MessageDraft()) {
-        submit { state -> state.copy(pending = state.pending.filterNot { it.key in keys }) }
-        restore()
-    } else {
-        entries.forEach { entry -> mark(entry.key) { it.copy(failed = true, waiting = false) } }
+        outbox.change(id, change)
+        updates.show(outbox.unsent.value.of(id))
     }
 }
 
-/** After declining the rules, resume only by an explicit retry, even after the next connectivity change. */
-private fun ConversationUpdates.pauseWaiting() = submit { state ->
-    state.copy(pending = state.pending.map { if (it.waiting) it.copy(failed = true, waiting = false) else it })
+private fun ConversationUpdates.show(unsent: UnsentMessages) = submit { state ->
+    state.copy(draft = unsent.draft, stash = unsent.stash,
+        pending = unsent.without(state.messages.confirmedKeys()).pending)
 }
 
-private const val FIRST_RESEND_MILLIS = 5_000L
-private const val LAST_RESEND_MILLIS = 300_000L
-
-/**
- * Sends the waiting messages again, through [send], after a pause that doubles up to a few minutes while the sends keep
- * failing, and starts over once one goes.
- */
-private class Resend(private val scope: CoroutineScope, private val send: suspend () -> Unit) {
-    private var job: Job? = null
-    private var pause = FIRST_RESEND_MILLIS
-
-    fun later() {
-        if (job != null) return
-
-        val wait = pause
-
-        pause = (pause * 2).coerceAtMost(LAST_RESEND_MILLIS)
-        job = scope.launch {
-            delay(wait)
-            job = null
-            send()
-        }
+private fun ConversationUpdates.hear(outcome: SendOutcome) {
+    if (outcome is SendOutcome.Sent && outcome.message != null) submit { state ->
+        state.copy(pending = state.pending.filterNot { it.clientId == outcome.message.clientId },
+            messages = (state.messages + outcome.message).distinctBy { it.id }.sortedBy { it.id })
     }
 
-    fun reset() {
-        pause = FIRST_RESEND_MILLIS
+    if (outcome is SendOutcome.Refused) {
+        if (outcome.error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN)) submit {
+            it.copy(reach = MessagingReach.CLOSED)
+        } else notify(ConversationNotice(outcome.error.wording()))
     }
 }
 
-/**
- * Settles a send that failed: a failure for now waits and [later] sends it again; a refusal fails it, with a notice,
- * or closes the field when the member may not write here. An answer that did not decode came with the message on the
- * server, which the next refresh shows.
- */
-private fun ConversationUpdates.failed(entry: PendingMessage, error: ApiResult.Error, later: () -> Unit) {
-    when (error.writeFate) {
-        WriteFate.Delivered -> submit { current ->
-            current.copy(pending = current.pending.filterNot { it.key == entry.key })
-        }
-        WriteFate.Later -> {
-            mark(entry.key) { it.afterError(error) }
-            later()
-        }
-        WriteFate.Refused -> {
-            mark(entry.key) { it.afterError(error) }
+private fun List<DirectMessageResponse>.confirmedKeys(): Set<String> =
+    mapNotNullTo(mutableSetOf()) { it.clientId?.toString() }
 
-            if (error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN)) submit { it.copy(refused = true) }
-            else notify(ConversationNotice(error.wording()))
-        }
-    }
+/** An edit left in the field is only taken up again while the server still accepts it. */
+private fun UnsentMessages.reopened(messages: List<DirectMessageResponse>): UnsentMessages {
+    val edited = draft.editingId ?: return this
+    val open = messages.any { it.id == edited && it.editable(Instant.now()) }
+
+    return if (open) this else withoutEdit()
 }
+
+private fun UnsentMessages.composed(action: ConversationAction): UnsentMessages = when (action) {
+    is ConversationAction.Text -> copy(draft = draft.copy(text = action.value))
+    is ConversationAction.Reply ->
+        copy(draft = draft.copy(reply = action.message.replyPreview(), editingId = null))
+    is ConversationAction.Edit -> copy(stash = stash ?: draft, draft = MessageDraft(
+        text = action.message.text.orEmpty(), editingId = action.message.id, mentions = action.message.mentions))
+    is ConversationAction.Gif -> copy(draft = draft.copy(kind = MessageKind.GIF, gif = action.gif, share = null))
+    is ConversationAction.Share -> copy(draft = draft.copy(kind = action.kind, share = action.card, gif = null))
+    is ConversationAction.Mention -> copy(draft = draft.mentioning(action))
+    ConversationAction.CancelContext ->
+        if (draft.editingId != null) withoutEdit() else copy(draft = draft.cancelled())
+    ConversationAction.ClearAttachment ->
+        copy(draft = MessageDraft(text = draft.text, mentions = draft.mentions, reply = draft.reply))
+    else -> this
+}
+
+/** The members whose name the text lost since they were picked no longer count towards the limit. */
+private fun MessageDraft.mentioning(mention: ConversationAction.Mention): MessageDraft {
+    val member = mention.member
+    val written = copy(text = mention.text).mentionedIds
+    val others = mentions.filter { it.id in written && it.id != member.id }
+
+    return copy(text = mention.text, mentions = (others + member.asMention()).take(MENTION_LIMIT))
+}
+
+private fun DirectMemberResponse.asMention() = DirectMentionResponse(avatarUrl, deleted, id, pseudo, handle = pseudo)
 
 private fun DirectMessageResponse.replyPreview() = ReplyResponse(text, id, kind, removed, senderId)
-
-private fun ConversationUpdates.mark(key: String, change: (PendingMessage) -> PendingMessage) = submit { current ->
-    current.copy(pending = current.pending.map { if (it.key == key) change(it) else it })
-}

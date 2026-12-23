@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,14 +36,15 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrFloatingButton
+import com.novelrealm.mobile.core.designsystem.frame.NrContentState
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
+import com.novelrealm.mobile.core.designsystem.scroll.StayAtTopEffect
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -56,6 +58,7 @@ import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.paging.NextPageFooter
+import com.novelrealm.mobile.feature.messages.chrome.aroundList
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.entry.ConversationRemoval
 import com.novelrealm.mobile.feature.messages.entry.MessageSessionAction
@@ -85,8 +88,27 @@ internal fun MailboxScreen(navigation: MailboxNavigation, folder: String, modifi
     val lists = MailboxFilter.entries.associateWith { rememberLazyListState() }
     val shared by session.uiState.collectAsStateWithLifecycle()
 
+    MailboxFilter.entries.forEach { MailboxRefusalsPanel(it, session::onAction) }
     MailboxFilterScreen(MailboxShell(navigation, shared, session::onAction,
         MailboxFilters(filter, lists.getValue(filter)) { filter = it }), modifier)
+}
+
+@Composable
+private fun mailbox(filter: MailboxFilter): MailboxViewModel =
+    viewModel(key = "mailbox-${filter.name}", factory = MailboxViewModel.factory(filter))
+
+/** Hands the session why a change of [filter] was refused: the member may be on another filter by then. */
+@Composable
+private fun MailboxRefusalsPanel(filter: MailboxFilter, tell: (MessageSessionAction) -> Unit,
+    viewModel: MailboxViewModel = mailbox(filter)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    SideEffect(state.notices) {
+        state.notices.forEach {
+            tell(MessageSessionAction.Say(it))
+            viewModel.onAction(MailboxAction.NoticeTaken(it.id))
+        }
+    }
 }
 
 /** What the mailbox lends the list of each filter: the way out, the session, and the filters. */
@@ -96,8 +118,7 @@ private data class MailboxShell(val nav: MailboxNavigation, val session: Message
 /** The list of the filter shown, whose ViewModel the filter keys. */
 @Composable
 private fun MailboxFilterScreen(shell: MailboxShell, modifier: Modifier = Modifier,
-    viewModel: MailboxViewModel = viewModel(key = "mailbox-${shell.filters.current.name}",
-        factory = MailboxViewModel.factory(shell.filters.current))) {
+    viewModel: MailboxViewModel = mailbox(shell.filters.current)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(viewModel) {
@@ -116,48 +137,45 @@ private fun MailboxContent(page: MailboxPage, modifier: Modifier = Modifier) {
     val state = page.state
     val list = page.filters.list
     val rows = state.shownRows.filterNot { it.id in page.session.removed }
-    val feedback = messageFeedback(state.loading && !state.searching, state.writeError ?: state.error,
-        rows.isNotEmpty()) { page.send(MailboxAction.Retry) }
+    val feedback = messageFeedback(state.loading && !state.searching, state.error, rows.isNotEmpty()) {
+        page.send(MailboxAction.Retry)
+    }
+
     val bar = if (state.searching) null else NrTopBarSpec(stringResource(R.string.messages_mailbox_title),
         page.nav.onBack,
         actions = { MailboxActions({ page.send(MailboxAction.Search("")) }, page.nav.onSettings) })
-    val writes = state.folder == Mailbox.Inbox && !state.searching
 
-    NrScreen(NrFrame.Detail(bar), feedback.copy(notices = noticeQueue(page)), modifier) { padding ->
+    NrScreen(NrFrame.Detail(bar), feedback.aroundList(), modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (state.searching) SearchBar(state.query) { page.send(MailboxAction.Search(it)) }
             else FilterPills(page.filters, page.session.unread)
 
             Box(Modifier.weight(1f)) {
-                MailboxList(page.copy(state = state.copy(rows = rows)), list)
+                NrContentState(feedback, PaddingValues()) {
+                    MailboxList(page.copy(state = state.copy(rows = rows)), list)
+                }
 
-                if (writes) NewMessageButton(page, Modifier.align(Alignment.BottomEnd))
+                if (state.canCompose) NewMessageButton(page, Modifier.align(Alignment.BottomEnd))
             }
         }
     }
 }
 
 /**
- * An icon alone, as Instagram starts a conversation. The FAB lives in the page while the snackbar lives in the
- * scaffold, which hit-tests the page first: left under a snackbar, the FAB would take the tap meant for « Annuler ».
- * It rises above the snackbar while one shows.
+ * An icon alone, as Instagram starts a conversation. It rises above the snackbar of the session, of one line or two,
+ * which the root would otherwise draw over it.
  */
 @Composable
 private fun NewMessageButton(page: MailboxPage, modifier: Modifier = Modifier) {
     val shown = page.session.notices.isNotEmpty()
     val motion = materialAppearance().motion
     val description = stringResource(R.string.messages_mailbox_new_message_description)
-    val lift by animateDpAsState(if (shown) NrSize.touch else NrSpace.none,
+    val lift by animateDpAsState(if (shown) NrSize.twoLineRow else NrSpace.none,
         if (motion == NrMotion.Full) tween(Duration.normal) else snap(), label = "fab lift")
 
     Box(modifier.padding(NrSpace.lg).padding(bottom = lift)) {
         NrFloatingButton(FloatingButtonSpec(description, NrGlyphs.NewMessage, page.nav.onCompose))
     }
-}
-
-/** Only deferred removals and errors follow the member between folders. */
-private fun noticeQueue(page: MailboxPage) = NrNoticeQueue(page.session.notices) { id, result ->
-    page.tell(MessageSessionAction.Resolve(id, result))
 }
 
 @Composable
@@ -170,12 +188,14 @@ private fun MailboxList(page: MailboxPage, list: LazyListState) {
         LoadMoreEffect(list, state.nextPage.cursor) { page.send(MailboxAction.More) }
     }
 
+    StayAtTopEffect(list, state.rows.map { it.id })
+
     LazyColumn(Modifier.fillMaxWidth(), list, PaddingValues(bottom = NrSize.touch + NrSize.bar - NrSpace.xxl)) {
         if (state.folder == Mailbox.Requests && state.rows.isNotEmpty()) item(key = "about") { RequestsAbout() }
 
         items(state.rows, key = { it.id }) { chat ->
-            MailboxRow(MailboxRowSpec(chat, state.folder, day, state.typing(chat.id, now), chat.id in state.answering),
-                rowEvents(page, chat))
+            MailboxRow(MailboxRowSpec(chat, state.folder, day, state.typing(chat.id, now), chat.id in state.answering,
+                refused = chat.id in page.session.refused), rowEvents(page, chat))
         }
 
         if (state.pagingEnabled && state.nextPage.showFooter) {
@@ -207,8 +227,8 @@ private fun LazyItemScope.MailboxEmpty(page: MailboxPage) {
             Modifier.fillParentMaxSize())
         state.folder == Mailbox.Requests -> EmptyContent(stringResource(R.string.messages_mailbox_requests_empty),
             Modifier.fillParentMaxSize())
-        page.filters.current == MailboxFilter.Unread ->
-            EmptyContent(stringResource(R.string.messages_mailbox_unread_empty), Modifier.fillParentMaxSize())
+        state.folder == Mailbox.Unread -> EmptyContent(stringResource(R.string.messages_mailbox_unread_empty),
+            Modifier.fillParentMaxSize())
         state.folder == Mailbox.Archived -> EmptyContent(stringResource(R.string.messages_mailbox_archived_empty),
             Modifier.fillParentMaxSize())
         else -> EmptyContent(stringResource(R.string.messages_mailbox_empty),

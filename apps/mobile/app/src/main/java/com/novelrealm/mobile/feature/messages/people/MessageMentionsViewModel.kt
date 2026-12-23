@@ -7,14 +7,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
-import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.mention.activeMentionToken
+import com.novelrealm.mobile.core.ui.mentionpicker.MentionAutocomplete
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.mentionpicker.narrowSuggestions
 import com.novelrealm.mobile.di.appContainer
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 private const val SHOWN = 5
 
@@ -30,35 +30,48 @@ internal fun mentionSuggestions(peer: DirectMemberResponse, following: List<Dire
 }
 
 internal sealed interface MessageMentionsAction {
-    data class Query(val query: String?, val peer: DirectMemberResponse) : MessageMentionsAction
+    /** The member writes [draft] to [peer], the caret at [caret]. */
+    data class Write(val draft: String, val caret: Int, val peer: DirectMemberResponse) : MessageMentionsAction
+
+    data class Dismiss(val draft: String, val caret: Int) : MessageMentionsAction
+
+    /** A name was picked, the message left, or another text took the field. */
+    data object Close : MessageMentionsAction
 }
 
+/** Whom the message being written may mention, suggested from the first letter after the « @ ». */
 internal class MessageMentionsViewModel(private val directory: MessageDirectoryRepository) : ViewModel() {
     private val state = MutableStateFlow(MentionSuggestionsUiState.Closed)
     val uiState: StateFlow<MentionSuggestionsUiState> = state
-    private var job: Job? = null
+    private var peer: DirectMemberResponse? = null
+    private val mentions = MentionAutocomplete(::suggestions, viewModelScope, { peer },
+        known = { peer, query -> mentionSuggestions(peer, emptyList(), query) }) { state.value = it }
 
     fun onAction(action: MessageMentionsAction) {
         when (action) {
-            is MessageMentionsAction.Query -> search(action.query, action.peer)
+            is MessageMentionsAction.Write -> {
+                val named = activeMentionToken(action.draft, action.caret)?.query.orEmpty().isNotEmpty()
+                peer = action.peer.takeIf { named }
+                mentions.suggest(action.draft, action.caret)
+            }
+            is MessageMentionsAction.Dismiss -> mentions.dismiss(action.draft, action.caret)
+            MessageMentionsAction.Close -> {
+                mentions.forget()
+                state.value = MentionSuggestionsUiState.Closed
+            }
         }
     }
 
-    private fun search(query: String?, peer: DirectMemberResponse) {
-        job?.cancel()
+    private suspend fun suggestions(peer: DirectMemberResponse, query: String):
+        ApiResult<List<MentionSuggestionResponse>> = when (val result = directory.following(query)) {
+        is ApiResult.Success -> {
+            val following = result.data.items.map {
+                DirectMemberResponse(avatarUrl = it.avatarUrl, id = it.id, pseudo = it.pseudo)
+            }
 
-        if (query.isNullOrEmpty()) {
-            state.value = MentionSuggestionsUiState.Closed
-
-            return
+            ApiResult.Success(mentionSuggestions(peer, following, query))
         }
-
-        state.value = MentionSuggestionsUiState(query, mentionSuggestions(peer, emptyList(), query), loading = true)
-        job = viewModelScope.launch {
-            val following = directory.following(query).dataOrNull()?.items.orEmpty()
-                .map { DirectMemberResponse(avatarUrl = it.avatarUrl, id = it.id, pseudo = it.pseudo) }
-            state.value = MentionSuggestionsUiState(query, mentionSuggestions(peer, following, query))
-        }
+        is ApiResult.Error -> result
     }
 
     companion object {

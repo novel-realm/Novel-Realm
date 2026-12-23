@@ -31,8 +31,8 @@ data class DiscussionChange(val kind: SourceKind, val blockIndex: Int?)
 @Serializable
 private class DiscussionEventData(val kind: SourceKind, val blockIndex: Int? = null)
 
-// After a reconnection, what changed while the stream was down is unknown: everything may have.
-private val CHANGES_MISSED = listOf(
+/** Everything of the discussion may have changed, as after a reconnection: what the stream missed is unknown. */
+internal val DISCUSSION_CHANGED = listOf(
     DiscussionChange(SourceKind.CHAPTER_COMMENT, blockIndex = null),
     DiscussionChange(SourceKind.PASSAGE_COMMENT, blockIndex = null),
 )
@@ -102,7 +102,7 @@ class ChapterLiveRepository(
         try {
             liveApi.connect(chapterId).collect { signal ->
                 when (signal) {
-                    LiveSignal.Opened -> if (policy.opened()) CHANGES_MISSED.forEach { emit(it) }
+                    LiveSignal.Opened -> if (policy.opened()) DISCUSSION_CHANGED.forEach { emit(it) }
                     is LiveSignal.Received -> signal.event.toDiscussionChange()?.let { emit(it) }
                 }
             }
