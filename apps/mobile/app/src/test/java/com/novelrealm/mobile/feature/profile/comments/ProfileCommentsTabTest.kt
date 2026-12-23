@@ -7,6 +7,8 @@ import androidx.compose.ui.test.performClick
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabEdges
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
@@ -54,5 +56,16 @@ class ProfileCommentsTabTest {
         compose.onNodeWithText(compose.activity.getString(R.string.kit_spoiler_reveal_label)).performClick()
 
         assertEquals(listOf<ProfileCommentsAction>(ProfileCommentsAction.Reveal(comment)), actions)
+    }
+
+    @Test
+    fun aVeiledCommentOnAChapterItsSiteDoesNotNumberSaysOnlyThatItIsUnread() {
+        val interlude = comment.copy(chapterNumber = 4,
+            chapterRef = chapterRefResponse(comment.chapterId, ordinal = 4, title = "").copy(number = null))
+        val open = interlude.copy(chapterTitle = "The gulls", body = "Words", spoilerHidden = false)
+
+        assertEquals(UiText.Resource(R.string.ui_chapter_unread_label), interlude.chapterLine())
+        assertEquals(UiText.Raw("The gulls"), open.chapterLine())
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf("10")), comment.chapterLine())
     }
 }

@@ -33,7 +33,6 @@ import com.novelrealm.mobile.core.ui.activity.PostBody
 import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostDeletionLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
-import com.novelrealm.mobile.core.ui.activity.bookCard
 import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.avatar.identity
@@ -56,9 +55,7 @@ internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents,
             PostModerationLabel(post, Modifier.padding(top = NrSpace.sm))
             FocusedBody(post, events, veil)
 
-            post.bookCard()?.let { book ->
-                PostBookCard(book, post.content?.rating, events.book, Modifier.padding(top = NrSpace.md))
-            }
+            PostBookCard(post, events.book, Modifier.padding(top = NrSpace.md))
 
             fullTimeLabel(post.publishedAt, rememberDatePatterns()).resolve().takeIf { it.isNotEmpty() }?.let {
                 NrText(NrTextRole.Meta, it, Modifier.padding(top = NrSpace.md))

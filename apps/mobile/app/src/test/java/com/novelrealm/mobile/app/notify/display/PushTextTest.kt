@@ -2,6 +2,7 @@ package com.novelrealm.mobile.app.notify.display
 
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,6 +19,18 @@ class PushTextTest {
             UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
                 UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw("3")))))),
             text(REPLY))
+    }
+
+    @Test
+    fun aChapterItsSiteDoesNotNumberIsNeverGivenANumberOfItsOwn() {
+        val interlude = chapterRefResponse(70, ordinal = 3, title = "").copy(number = null)
+        val veiled = text(REPLY.copy(excerpt = null, chapterRef = interlude)).body
+        val open = text(REPLY.copy(chapterRef = interlude.copy(title = "The gulls"))).body
+
+        assertEquals(UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
+            UiText.Resource(R.string.ui_chapter_unread_label))), veiled)
+        assertEquals(UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
+            UiText.Raw("The gulls"))), open)
     }
 
     @Test

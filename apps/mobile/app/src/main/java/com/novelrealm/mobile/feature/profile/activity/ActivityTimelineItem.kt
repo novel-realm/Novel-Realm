@@ -45,7 +45,6 @@ import com.novelrealm.mobile.core.ui.activity.PostBody
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
 import com.novelrealm.mobile.core.ui.activity.PostModerationLabel
 import com.novelrealm.mobile.core.ui.activity.PostVeil
-import com.novelrealm.mobile.core.ui.activity.bookCard
 import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
@@ -80,7 +79,7 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
 
             PostModerationLabel(post)
             TimelinePublication(post, veil, events.copy(onReveal = reveal), place.revealError)
-            post.bookCard()?.let { PostBookCard(it, post.content?.rating, events.onNovel) }
+            PostBookCard(post, events.onNovel)
 
             if (veil == null) Reception(post)
         }

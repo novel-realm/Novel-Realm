@@ -18,9 +18,17 @@ class ActivityArticleTest {
 
     @Test
     fun aVeiledChapterWithoutTitleShowsItsNumberAlone() {
-        val line = bookCardLine(book(chapterNumber = 40, chapterTitle = null))
+        val line = bookCardLine(book(chapterNumber = 40, chapterTitle = null), veiled = true)
 
         assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("40")), line)
+    }
+
+    @Test
+    fun aChapterItsSiteDoesNotNumberIsUnreadWhileVeiledThenShowsItsTitle() {
+        val interlude = book(chapterNumber = 4).copy(chapterUnnumbered = true)
+
+        assertEquals(UiText.Resource(R.string.ui_chapter_unread_label), bookCardLine(interlude, veiled = true))
+        assertEquals(UiText.Raw("The gulls"), bookCardLine(interlude.copy(chapterTitle = "The gulls")))
     }
 
     @Test

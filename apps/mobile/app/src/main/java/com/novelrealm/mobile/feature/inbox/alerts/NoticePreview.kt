@@ -5,6 +5,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.novel.unnumberedChapterLine
 
 /** What a row shows under its headline: the text acted on, the spoiler line in its place, or nothing. */
 internal sealed interface NoticePreview {
@@ -24,7 +25,11 @@ internal fun SocialNoticeResponse.preview(): NoticePreview = when {
 internal fun SocialNoticeResponse.metaLine(time: String): List<UiText> = buildList {
     if (noticeKind.onComment) {
         novelTitle?.takeIf(String::isNotBlank)?.let { add(UiText.Raw(it)) }
-        chapterNumber?.let { add(UiText.Resource(R.string.inbox_notice_chapter_short, listOf(it))) }
+
+        val unnumbered = unnumberedChapterLine(chapterRef, veiled = preview() == NoticePreview.Masked)
+
+        (unnumbered ?: chapterNumber?.let { UiText.Resource(R.string.inbox_notice_chapter_short, listOf(it)) })
+            ?.let(::add)
     }
 
     time.takeIf(String::isNotBlank)?.let { add(UiText.Raw(it)) }

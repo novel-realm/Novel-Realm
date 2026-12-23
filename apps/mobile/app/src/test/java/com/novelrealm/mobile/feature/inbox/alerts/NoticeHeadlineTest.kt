@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.inbox.alerts
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.data.inbox.NoticeHeadline
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
@@ -109,6 +110,18 @@ class NoticeHeadlineTest {
         assertEquals(listOf(UiText.Raw("Dune"), UiText.Resource(R.string.inbox_notice_chapter_short, listOf(5)),
             time), inboxNotice("bell-6").metaLine("relative-time"))
         assertEquals(listOf(time), inboxNotice("social-5", "NEW_FOLLOWER").metaLine("relative-time"))
+    }
+
+    @Test
+    fun aChapterItsSiteDoesNotNumberIsNamedByItsTitleOnceTheServerGivesIt() {
+        val interlude = chapterRefResponse(70, ordinal = 4, title = "").copy(number = null)
+        val veiled = inboxNotice("bell-7").copy(excerpt = null, chapterRef = interlude)
+        val marked = veiled.copy(chapterRef = interlude.copy(title = "The gulls"))
+        val numbered = veiled.copy(chapterRef = interlude.copy(number = 5.toBigDecimal()))
+
+        assertEquals(UiText.Resource(R.string.ui_chapter_unread_label), veiled.metaLine("")[1])
+        assertEquals(UiText.Raw("The gulls"), marked.metaLine("")[1])
+        assertEquals(UiText.Resource(R.string.inbox_notice_chapter_short, listOf(5)), numbered.metaLine("")[1])
     }
 
     private fun single(notice: SocialNoticeResponse) = NoticeGroup(listOf(notice))

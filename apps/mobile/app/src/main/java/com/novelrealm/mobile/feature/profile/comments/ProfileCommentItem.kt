@@ -50,6 +50,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
@@ -64,6 +65,7 @@ import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.novel.chapterLine
+import com.novelrealm.mobile.core.ui.novel.veiledChapterLine
 import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
 
 private val ContextCoverWidth = NrSocialGeometry.inlineCover
@@ -151,13 +153,20 @@ private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) 
         Column(Modifier.weight(1f)) {
             NrText(NrTextRole.Item, comment.novelTitle,
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
-            Muted { NrText(NrTextRole.Meta,
-                chapterLine(comment.chapterTitle, comment.chapterNumber, short = true).resolve(),
+            Muted { NrText(NrTextRole.Meta, comment.chapterLine().resolve(),
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis)) }
         }
 
         Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt).resolve()) }
     }
+}
+
+/** The chapter of a comment, whose title stays behind the veil with its words. */
+internal fun MemberCommentResponse.chapterLine(): UiText {
+    val number = chapterNumber.takeUnless { chapterRef != null && chapterRef.number == null }
+
+    return if (spoilerHidden) veiledChapterLine(number, short = true)
+        else chapterLine(chapterTitle, number, short = true)
 }
 
 /** The passage a passage comment answers, or the comment it replies to. */

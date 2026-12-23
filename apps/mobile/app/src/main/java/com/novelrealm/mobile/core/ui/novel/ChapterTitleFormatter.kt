@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.novel
 
+import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.text.DecimalFormat
@@ -40,6 +41,23 @@ fun chapterLine(title: String, chapterNumber: Number?, short: Boolean = false): 
         else -> UiText.Resource(R.string.ui_chapter_title_label, listOf(numberLabel(number, short), shown))
     }
 }
+
+/**
+ * [chapterLine] behind a spoiler veil: a chapter its site does not number cannot be named without its title, which may
+ * give away what happens there.
+ */
+fun veiledChapterLine(chapterNumber: Number?, short: Boolean = false): UiText =
+    if (chapterNumber == null || chapterNumber.toDouble() < 0) UiText.Resource(R.string.ui_chapter_unread_label)
+    else numberLabel(chapterNumber, short)
+
+/**
+ * How a notice names a chapter its site does not number, null for any other: by its title, which the server keeps back
+ * behind the veil until the member has read the chapter.
+ */
+internal fun unnumberedChapterLine(chapter: ChapterRefResponse?, veiled: Boolean): UiText? =
+    chapter?.takeIf { it.number == null }?.let {
+        if (veiled && it.title.isBlank()) veiledChapterLine(null) else chapterLine(it.title, null)
+    }
 
 /** A chapter where its line has no room: « Ch. 12.5 », or its title when its site gives it no number. */
 fun chapterReference(title: String, chapterNumber: Number?): UiText =
