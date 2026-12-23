@@ -4,11 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.ChapterAnchors
-import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
-import com.novelrealm.mobile.core.data.chapteractivity.PlacedChapter
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.chaptertext.SOURCE_MISSING
 import com.novelrealm.mobile.core.data.chaptertext.withText
@@ -21,21 +19,20 @@ import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.HttpMessagePolicy
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import com.novelrealm.mobile.feature.reader.failure.ReaderSiteFailure
 import com.novelrealm.mobile.feature.reader.failure.readerSiteFailure
-import com.novelrealm.mobile.feature.reader.failure.siteFailurePhase
+import com.novelrealm.mobile.feature.reader.failure.siteFailureMessage
 import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
 import com.novelrealm.mobile.feature.reader.page.PageDisplay
 import com.novelrealm.mobile.feature.reader.page.PageOpening
-import com.novelrealm.mobile.feature.reader.page.PassageFocus
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
-import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
 import com.novelrealm.mobile.feature.reader.session.ReaderChapter
@@ -45,7 +42,7 @@ import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 data class ReaderNotice(val id: Long, val message: UiText)
 
 /** The novel of the chapter read, as the bars and the cards name it. */
-data class ReaderNovel(val title: String, val author: String?, val cover: String?)
+data class ReaderNovel(val id: Long, val title: String, val author: String?, val cover: String?)
 
 /** A position another device wrote for the chapter on the page, which the page moves to; [id] tells two apart. */
 data class PulledPosition(val id: Long, val position: ChapterPosition)
@@ -58,7 +55,7 @@ data class ReaderFailure(val message: UiText, val site: ReaderSiteFailure? = nul
 
 internal fun ApiResult.Error.toReaderFailure(): ReaderFailure =
     if (reason == SOURCE_MISSING) ReaderFailure(UiText.Resource(R.string.reader_source_missing_message))
-    else ReaderFailure(toUiText(HttpMessagePolicy.ServerUnavailable), readerSiteFailure(), isConnectionFailure)
+    else ReaderFailure(toUiText(), readerSiteFailure(), isConnectionFailure)
 
 data class ReaderUiState(
     /** What the reader was opened for, whose passage applies to the chapter it names only. */
@@ -84,6 +81,8 @@ data class ReaderUiState(
     val anchors: ChapterAnchors? = null,
     /** Where the passage the route opens [chapter] on landed, once placed by its anchor. */
     val passage: PassageLanding? = null,
+    /** The thread the route asks for, to open once: its passage is located, and its community ready, by then. */
+    val thread: PassageSocialAction.OpenThread? = null,
 ) {
     val previousChapter: Chapter? get() = viewer?.prevChapter
 
@@ -97,21 +96,21 @@ data class ReaderUiState(
     val socialChapterId: Long
         get() = community.link.serverChapterId?.takeIf { community.community == Community.READY } ?: NO_CHAPTER_ID
 
-    /**
-     * The passage the page brings into view, and the comment of it to show: where its anchor landed, else the index
-     * the route names. A passage gone from the text opens its thread apart, with the excerpt its comment kept.
-     */
-    fun passageFocus(): PassageFocus {
-        if (chapter?.id != route.chapterId) return PassageFocus()
-
-        val comment = route.commentId ?: NO_COMMENT
-
-        return when (val landing = passage) {
-            is PassageLanding.Found -> PassageFocus(landing.block, comment, landed = landing.anchor)
-            is PassageLanding.Moved -> PassageFocus(NO_BLOCK, comment, landing.anchor.moved())
-            null -> PassageFocus(route.block ?: NO_BLOCK, comment)
+    /** The paragraph the page brings into view: where the passage of the route landed, else the index it names. */
+    val requestedBlock: Int
+        get() = when {
+            chapter?.id != route.chapterId -> NO_BLOCK
+            passage == null -> route.block ?: NO_BLOCK
+            else -> (passage as? PassageLanding.Found)?.block ?: NO_BLOCK
         }
-    }
+
+    /** The comment to show in the discussion under the chapter, for a route that names no passage. */
+    val discussionComment: Long
+        get() = route.commentId?.takeIf { chapter?.id == route.chapterId && route.block == null } ?: NO_COMMENT
+
+    /** Whether the member opened the chapter to read it, rather than for a passage or a comment. */
+    internal val openedToRead: Boolean
+        get() = chapter?.id != route.chapterId || route.commentId == null && route.block == null
 
     /** The passage [text] of the chapter as a card names it, with the server's ids; none while unlinked. */
     fun cardPassage(text: String): CardPassage? {
@@ -145,36 +144,49 @@ data class ReaderUiState(
         val novel = opened.novel
 
         return copy(isLoading = false, loadingAdjacent = false, failure = null, chapter = chapter.withText(content),
-            novel = ReaderNovel(novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
+            novel = ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
             viewer = viewer?.takeIf { it.currChapter.id == chapter.id }, opening = opening, pulled = null,
             isBookmarked = chapter.bookmark, isRead = chapter.read, community = ChapterCommunity(Community.CONNECTING),
-            anchors = null, passage = null)
+            anchors = null, passage = null, thread = null)
     }
-
-    /** The hashes of the paragraphs of [chapterId] and where its passage landed, while it is the chapter shown. */
-    internal fun placed(chapterId: Long, placed: PlacedChapter): ReaderUiState =
-        if (chapter?.id == chapterId) copy(anchors = placed.anchors, passage = placed.landing) else this
 
     /** The neighbour [action] opens, previous or next. */
     internal fun neighbour(action: ReaderAction): Chapter? =
         if (action == ReaderAction.OpenPrevious) previousChapter else nextChapter
 
+    /** A text asked for: in place of the chapter shown, which stays meanwhile, or on the skeleton without one. */
+    internal fun loading(): ReaderUiState =
+        copy(isLoading = chapter == null, loadingAdjacent = chapter != null, failure = null)
+
     /** The text that did not come, for [failure]: the loading over, the chapter shown kept. */
     internal fun failed(failure: ReaderFailure): ReaderUiState =
         copy(isLoading = false, loadingAdjacent = false, failure = failure)
 
+    /**
+     * The passage of the route placed at [landing], its [thread] to open. A comment whose passage is gone opens its
+     * thread apart; a quote has none, and a notice added under [noticeId] says that its passage is gone.
+     */
+    internal fun located(landing: PassageLanding?, thread: PassageSocialAction.OpenThread?, noticeId: Long) =
+        copy(passage = landing, thread = thread).let {
+            if (landing is PassageLanding.Moved && route.commentId == null)
+                it.withNotice(noticeId, UiText.Resource(R.string.reader_quote_moved_notice)) else it
+        }
+
     internal fun withNotice(id: Long, message: UiText): ReaderUiState =
         copy(notices = notices + ReaderNotice(id, message))
+}
 
-    /** A notice of a community not ready yet, added under [id], or one the member dismissed, removed. */
-    internal fun noticed(action: ReaderAction, id: Long): ReaderUiState =
-        if (action is ReaderAction.DismissNotice) copy(notices = notices.filterNot { it.id == action.id })
-        else withNotice(id, communityNotice(community.community))
+/** The state once the page showed what [action] names, or with the notice [noticeId] of a community not ready yet. */
+internal fun ReaderUiState.heard(action: ReaderAction, noticeId: Long): ReaderUiState = when (action) {
+    is ReaderAction.PulledShown -> if (pulled?.id == action.id) copy(pulled = null) else this
+    is ReaderAction.DismissNotice -> copy(notices = notices.filterNot { it.id == action.id })
+    ReaderAction.CommunityPending -> withNotice(noticeId, communityNotice(community.community))
+    else -> copy(failure = null)
 }
 
 /** Where the page shows the chapter first: where it was left, at the passage or the discussion asked, or saved. */
 internal fun ReaderUiState.opening(screen: ReaderScreenState): PageOpening = when {
-    screen.visit.initialized -> PageOpening.Kept(screen.visit.kept)
+    screen.visit.initialized -> screen.visit.kept
     chapter?.id == route.chapterId && route.commentId != null && route.block == null -> PageOpening.Discussion
     screen.focus.requestedBlock >= 0 -> PageOpening.Passage(screen.focus.requestedBlock)
     opening != ChapterPosition.START -> PageOpening.Saved(opening)
@@ -195,39 +207,35 @@ private val HYPHEN_IN_WORD = Regex("""(?<=\p{L})-(?=\p{L})""")
 internal fun breakableHeading(title: String): String = title.replace(HYPHEN_IN_WORD, "-​")
 
 /** What the reader says when the community of the chapter is asked for before it is ready. */
-internal fun communityNotice(community: Community): UiText = UiText.Resource(
-    if (community == Community.OFF) R.string.reader_community_off_notice
-    else R.string.reader_community_connecting_notice,
-)
+internal fun communityNotice(community: Community): UiText = when (community) {
+    Community.OFF -> UiText.Resource(R.string.reader_community_off_notice)
+    Community.DELAYED -> unlinkedNovelText(refused = false)
+    Community.CHAPTER_DELAYED -> UiText.Resource(R.string.reader_community_off_message)
+    Community.REFUSED -> unlinkedNovelText(refused = true)
+    Community.READY, Community.CONNECTING -> UiText.Resource(R.string.reader_community_connecting_notice)
+}
 
+/**
+ * What the reader shows: a text on the page keeps it and its bars whatever becomes of a neighbour, whose [failure] is
+ * told over it instead.
+ */
 @Composable
-internal fun readerPhase(uiState: ReaderUiState, onAction: (ReaderAction) -> Unit): NrPhase {
-    val failure = uiState.failure
-    val shown = !uiState.chapter?.content.isNullOrBlank()
+internal fun readerPhase(uiState: ReaderUiState, failure: NrMessage?): NrPhase = when {
+    uiState.isLoading -> NrPhase.Loading(NrSkeletonPattern.Text)
+    !uiState.chapter?.content.isNullOrBlank() -> NrPhase.Content
+    failure != null -> NrPhase.Error(failure)
+    else -> NrPhase.Empty(NrMessage(stringResource(R.string.reader_phase_empty_title), ""))
+}
+
+/** Why the text asked for did not come, and what the member can do about it. */
+@Composable
+internal fun failureMessage(failure: ReaderFailure, onAction: (ReaderAction) -> Unit): NrMessage {
+    val retry = NrMessageActionSpec(stringResource(R.string.common_retry), { onAction(ReaderAction.Retry) })
 
     return when {
-        uiState.isLoading -> NrPhase.Loading(NrSkeletonPattern.Text)
-        failure?.site != null -> siteFailurePhase(failure.site, shown, { onAction(ReaderAction.Retry) }) { url ->
-            onAction(ReaderAction.OpenWebView(url))
-        }
-
-        failure != null -> failurePhase(failure, shown) { onAction(ReaderAction.Retry) }
-        !shown -> NrPhase.Empty(NrMessage(stringResource(R.string.reader_phase_empty_title), ""))
-        else -> NrPhase.Content
+        failure.site != null -> siteFailureMessage(failure.site, retry) { onAction(ReaderAction.OpenWebView(it)) }
+        failure.offline && !networkAvailable() -> NrMessage(stringResource(R.string.reader_phase_offline_title),
+            stringResource(R.string.reader_phase_offline_message), retry)
+        else -> NrMessage(stringResource(R.string.reader_phase_unavailable_title), failure.message.resolve(), retry)
     }
 }
-
-@Composable
-private fun failurePhase(failure: ReaderFailure, shown: Boolean, onRetry: () -> Unit): NrPhase {
-    val retry = NrMessageActionSpec(stringResource(R.string.common_retry), onRetry)
-
-    return if (failure.offline && !networkAvailable()) {
-        NrPhase.Offline(NrMessage(stringResource(R.string.reader_phase_offline_title),
-            stringResource(R.string.reader_phase_offline_message), retry), shown)
-    } else {
-        NrPhase.Error(NrMessage(stringResource(R.string.reader_phase_unavailable_title), failure.message.resolve(),
-            retry), shown)
-    }
-}
-
-private fun StoredAnchor.moved(): MovedPassage = MovedPassage(listOf(this), excerpt)

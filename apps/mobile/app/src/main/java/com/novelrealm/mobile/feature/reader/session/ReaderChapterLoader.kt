@@ -11,12 +11,10 @@
 // getChapterList, loadChapter, preload) and app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt.
 // Modified for Novel Realm: the part of Mihon's reader view model that loads, apart from its state; the chapter and its
 // novel read first, so that the text is asked for before the list of the novel; one text per chapter, from
-// ChapterTextLoader; the preparation of a text (its words shaped, then once the server knows it, its marks and hashes)
-// in place of the pages decoded.
+// ChapterTextLoader; the preparation of a text (its words shaped) in place of the pages decoded.
 package com.novelrealm.mobile.feature.reader.session
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
-import com.novelrealm.mobile.core.data.chaptercache.LoadedText
 import com.novelrealm.mobile.core.data.chaptercache.TextRequest
 import com.novelrealm.mobile.core.data.chaptertext.ReaderRepository
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -38,6 +36,7 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
         private set
 
     private var preloaded: Long? = null
+    private var completed: Long? = null
 
     /**
      * The chapter [chapterId] and its novel, null when the database no longer holds them. The row is read each time,
@@ -62,6 +61,22 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
         return viewerChapters(chapters, chapterId) ?: ViewerChapters(opened.chapter, null, null, 0, 0)
     }
 
+    /**
+     * The chapter of [opened] in the whole list of its novel, when the phone held only some of it, as a chapter opened
+     * from a message or a notification does: null when the list was whole, was asked for already, or drops the chapter.
+     */
+    suspend fun completedChapters(opened: ReaderChapter): ViewerChapters? {
+        val novel = opened.novel
+
+        if (novel.chapterListCompleteAt != null || completed == novel.id) return null
+
+        repository.completeList(novel, opened.chapter.id)
+        completed = novel.id
+        chapters = repository.getChapters(novel)
+
+        return viewerChapters(chapters, opened.chapter.id)
+    }
+
     /** Keeps [chapterId] marked read in the list, as the finish wrote it, for the next deletion and duplicates. */
     fun markRead(chapterId: Long) {
         chapters = chapters.map { if (it.id == chapterId) it.copy(read = true) else it }
@@ -71,19 +86,11 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
 
     fun peek(request: TextRequest): String? = repository.peekText(request)
 
-    suspend fun load(request: TextRequest): ApiResult<LoadedText> = repository.loadText(request)
+    suspend fun load(request: TextRequest): ApiResult<String> = repository.loadText(request)
 
     /** Shapes the words of [content], the text of [chapterId], from the paragraph [block] the page opens on. */
     fun shape(chapterId: Long, content: String, block: Int) {
         repository.preparation.shapeText(chapterId, content, block)
-    }
-
-    /**
-     * Once the server knows the chapter: the marks under its paragraphs fetched, in the background, into the memory
-     * the text panel draws them from.
-     */
-    fun fetchMarks(serverChapterId: Long) {
-        scope.launch { repository.preparation.fetchMarks(serverChapterId) }
     }
 
     /**
@@ -97,7 +104,7 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
         scope.launch {
             val loaded = repository.loadText(repository.textRequest(novel, chapter))
 
-            if (loaded is ApiResult.Success) shape(chapter.id, loaded.data.content, 0)
+            if (loaded is ApiResult.Success) shape(chapter.id, loaded.data, 0)
         }
     }
 }

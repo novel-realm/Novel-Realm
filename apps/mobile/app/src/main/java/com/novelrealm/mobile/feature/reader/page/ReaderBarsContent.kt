@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +90,7 @@ internal data class ReaderBarsContent(
     val hasNext: Boolean,
     val surface: Color,
     val pageUrl: String? = null,
+    val novelId: Long? = null,
 )
 
 private const val FULL_PERCENT = 100f
@@ -114,12 +116,17 @@ internal fun NrAppearance.ReaderTopBar(
 
     val motion = appearance.motion
     val top = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    val openNovel = stringResource(R.string.common_open_novel)
+    // The title leads to the page of its novel, as Mihon's.
+    val novelLink = content.novelId?.let { id ->
+        Modifier.clickable(onClickLabel = openNovel) { onAction(ReaderAction.OpenNovel(id)) }
+    } ?: Modifier
 
     AnimatedVisibility(visible, enter = fadeIn(motion.effect()), exit = fadeOut(motion.effect())) {
         Column(Modifier.fillMaxWidth().drawBehind {
             drawRect(content.surface, Offset(0f, -top), Size(size.width, size.height + top))
         }) {
-            AppBar(titleContent = { AppBarTitle(content.title, subtitle = content.subtitle) }, modifier =
+            AppBar(titleContent = { AppBarTitle(content.title, novelLink, content.subtitle) }, modifier =
                 Modifier.height(readerTopBarHeight()), options = AppBarOptions(navigateUp = { onAction(
                 ReaderAction.Back) }, windowInsets = WindowInsets(0), backgroundColor = content.surface, actions = {
                 val bookmark = if (content.isFavorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder

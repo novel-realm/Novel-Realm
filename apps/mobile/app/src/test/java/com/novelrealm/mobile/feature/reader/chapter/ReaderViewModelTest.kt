@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.turbine.test
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.chapter.Chapter
@@ -9,9 +8,6 @@ import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.chapter.PositionRepository
 import com.novelrealm.mobile.core.data.chaptercache.CachedChapter
-import com.novelrealm.mobile.core.data.link.ChapterLink
-import com.novelrealm.mobile.core.data.link.LinkReason
-import com.novelrealm.mobile.core.data.link.LinkRepository
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
@@ -20,8 +16,6 @@ import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
-import com.novelrealm.mobile.feature.reader.page.Community
-import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -43,13 +37,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val SERVER_NOVEL = 50L
-private const val SERVER_CHAPTER = 500L
 private const val UNKNOWN_CHAPTER = 99L
 private const val LARGE_FONT_SIZE = 24
 private val MIDDLE = ChapterPosition(1, 4_000)
 
-/** The reader opens on its text first, from the nearest place that has it, and its community follows the link. */
+/** The reader opens on its text first, from the nearest place that has it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
@@ -152,58 +144,6 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun theCommunityWaitsForTheLinkAsksForItFirstThenSwitchesOn() = runTest(main.dispatcher) {
-        seed()
-        session.onAuthenticated("token", "reader", 1L)
-
-        val viewModel = open(chapters[0])
-        val waiting = viewModel.uiState.value
-        val job = bed.database.handler.await { link_jobQueries.getJob(novel.id).awaitAsOneOrNull() }
-
-        assertEquals(Community.CONNECTING, waiting.community.community)
-        assertEquals(NO_CHAPTER_ID, waiting.socialChapterId)
-        assertEquals(LinkReason.COMMUNITY.priority, job?.reason)
-        assertEquals(1, bed.linkRequests)
-
-        LinkRepository(bed.database.handler).setNovelIds(novel.id, SERVER_NOVEL, null)
-        LinkRepository(bed.database.handler).setChapterLinks(listOf(ChapterLink(chapters[0].id, SERVER_CHAPTER, 1)))
-
-        val linked = viewModel.uiState.value
-
-        assertEquals(Community.READY, linked.community.community)
-        assertEquals(SERVER_CHAPTER, linked.socialChapterId)
-        assertEquals(SERVER_NOVEL, linked.cardPassage("Quote")?.novelId)
-        assertEquals(listOf(SERVER_CHAPTER), bed.preparation.marks)
-        assertNotNull(linked.anchors)
-    }
-
-    @Test
-    fun signedOutTheCommunityIsOffAndTheServerIsNotAsked() = runTest(main.dispatcher) {
-        seed()
-
-        val state = open(chapters[0]).uiState.value
-
-        assertEquals(Community.OFF, state.community.community)
-        assertEquals(0, bed.linkRequests)
-        assertEquals(siteText(chapters[0].url), state.chapter?.content)
-    }
-
-    @Test
-    fun aNovelTheServerRefusedKeepsItsCommunityOffAndItsTextReads() = runTest(main.dispatcher) {
-        seed()
-        session.onAuthenticated("token", "reader", 1L)
-        bed.database.handler.write {
-            database.link_jobQueries.enqueue(novel.id, 0, 0)
-            database.link_jobQueries.recordRefusal(nextAt = 1, refusedAt = 1, error = null, novelId = novel.id)
-        }
-
-        val state = open(chapters[0]).uiState.value
-
-        assertEquals(Community.OFF, state.community.community)
-        assertEquals(siteText(chapters[0].url), state.chapter?.content)
-    }
-
-    @Test
     fun anOpenedChapterShowsItsTitleItsNovelAndItsBookmark() = runTest(main.dispatcher) {
         seed()
         rows.update(ChapterUpdate(chapters[1].id) { bookmark = true })
@@ -213,7 +153,7 @@ class ReaderViewModelTest {
         assertFalse(state.isLoading)
         assertNull(state.failure)
         assertEquals(chapters[1].name, state.chapter?.title)
-        assertEquals(ReaderNovel(novel.title, novel.author, novel.thumbnailUrl), state.novel)
+        assertEquals(ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), state.novel)
         assertTrue(state.isBookmarked)
         assertFalse(state.isRead)
     }
@@ -228,6 +168,24 @@ class ReaderViewModelTest {
         assertNull(state.nextChapter)
         assertEquals(1, state.viewer?.rank)
         assertEquals(1, state.viewer?.count)
+    }
+
+    @Test
+    fun aChapterAloneOnThePhoneFindsItsNeighboursOnceTheListOfItsNovelIsComplete() = runTest(main.dispatcher) {
+        seed(count = 1)
+
+        val asked = mutableListOf<Pair<Long, Long>>()
+
+        bed.completeList = { partial, reading ->
+            asked += partial.id to reading
+            bed.database.chapters(partial.id, 3)
+        }
+
+        val viewModel = open(chapters[0])
+
+        assertEquals(listOf(novel.id to chapters[0].id), asked)
+        assertEquals(3, viewModel.uiState.value.viewer?.count)
+        assertTrue(viewModel.uiState.value.hasNext || viewModel.uiState.value.hasPrevious)
     }
 
     @Test
@@ -300,6 +258,50 @@ class ReaderViewModelTest {
         assertEquals(chapters[1].id, viewModel.uiState.value.chapter?.id)
         assertNull(viewModel.uiState.value.failure)
         assertFalse(rows.getChapterById(chapters[0].id)!!.read)
+    }
+
+    @Test
+    fun aRetryAfterANeighbourFailedKeepsTheChapterReadOnScreen() = runTest(main.dispatcher) {
+        seed()
+
+        val viewModel = open(chapters[0])
+
+        bed.source.failure = IOException("unreachable")
+        viewModel.onAction(ReaderAction.OpenNext)
+        bed.source.failure = null
+
+        viewModel.uiState.test {
+            assertNotNull(awaitItem().failure)
+
+            viewModel.onAction(ReaderAction.Retry)
+
+            val loading = awaitItem()
+
+            assertTrue(loading.loadingAdjacent)
+            assertFalse(loading.isLoading)
+            assertEquals(chapters[0].id, loading.chapter?.id)
+            assertNull(loading.failure)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun theFailureOfANeighbourLeavesOnceTheMemberReadsOn() = runTest(main.dispatcher) {
+        seed()
+
+        val viewModel = open(chapters[0])
+
+        bed.source.failure = IOException("unreachable")
+        viewModel.onAction(ReaderAction.OpenNext)
+        viewModel.onAction(ReaderAction.Read(chapters[0].id, MIDDLE, 20))
+
+        assertNull(viewModel.uiState.value.failure)
+
+        viewModel.onAction(ReaderAction.OpenNext)
+        viewModel.onAction(ReaderAction.DismissFailure)
+
+        assertNull(viewModel.uiState.value.failure)
+        assertEquals(chapters[0].id, viewModel.uiState.value.chapter?.id)
     }
 
     @Test

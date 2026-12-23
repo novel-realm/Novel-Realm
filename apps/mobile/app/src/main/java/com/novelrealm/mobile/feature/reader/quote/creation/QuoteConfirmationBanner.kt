@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +49,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
@@ -98,7 +100,8 @@ fun BoxScope.QuoteConfirmationBanner(
     policy: NrMotion = platformMotion(),
 ) {
     val accessibility = LocalAccessibilityManager.current
-    val message = quote.uiState.confirmation
+    val failed = quote.uiState.markError != null
+    val message = quote.uiState.said
     val confirmationText = message?.resolve()
     val motion = quote.motion
     val haptic = rememberNrHaptics()
@@ -122,7 +125,8 @@ fun BoxScope.QuoteConfirmationBanner(
         flight = null
         motion.launch = null
         landed = true
-        haptic.confirm()
+
+        haptic.answer(failed)
 
         val timeout = accessibility?.calculateRecommendedTimeoutMillis(CONFIRMATION_MILLIS, containsControls = true)
         delay(timeout ?: CONFIRMATION_MILLIS)
@@ -142,27 +146,33 @@ fun BoxScope.QuoteConfirmationBanner(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = BannerBottom),
         ) {
-            ConfirmationChip(text, quote.uiState.savedQuote?.spoiler == true,
+            ConfirmationChip(ChipMessage(text, failed), quote.uiState.savedQuote?.spoiler == true,
                 { quote.onAction(ChapterQuoteAction.ToggleSpoiler) }) { quote.uiState.savedQuote?.let(onCreateCard) }
         }
     }
 }
 
-/** “Quote saved”, the eye that marks it as a spoiler, and the way to its card. */
+private fun NrHaptics.answer(failed: Boolean) = if (failed) reject() else confirm()
+
+private data class ChipMessage(val text: String, val failed: Boolean)
+
+/** “Quote saved”, or why its mark went back, the eye that marks it as a spoiler, and the way to its card. */
 @Composable
-private fun ConfirmationChip(text: String, spoiler: Boolean, onToggleSpoiler: () -> Unit, onCreateCard: () -> Unit) {
+private fun ConfirmationChip(message: ChipMessage, spoiler: Boolean, onToggleSpoiler: () -> Unit,
+    onCreateCard: () -> Unit) {
     QuoteSurface(Modifier.padding(horizontal = NrSpace.lg)) {
         val colors = materialColors()
         Row(Modifier.padding(start = NrSpace.md, end = NrSpace.xs), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(NrSize.iconAction).background(colors.accentFill, NrShape.circle),
                 contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(LocalContentColor provides colors.onAccentFill) {
-                    NrIcon(NrIconSpec(Icons.Rounded.Check, size = NrSize.iconMeta))
+                    NrIcon(NrIconSpec(if (message.failed) Icons.Rounded.PriorityHigh else Icons.Rounded.Check,
+                        size = NrSize.iconMeta))
                 }
             }
 
             Spacer(Modifier.width(NrSpace.sm))
-            NrText(NrTextRole.Label, text,
+            NrText(NrTextRole.Label, message.text,
                 Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite })
             NrSpoilerToggle(spoiler, onToggleSpoiler)
             NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_quote_create_card_label),

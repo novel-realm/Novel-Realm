@@ -4,13 +4,14 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
-import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
+import com.novelrealm.mobile.core.data.chapter.positionOf
 import com.novelrealm.mobile.core.data.chaptercache.CachedChapter
 import com.novelrealm.mobile.core.data.chaptercache.ChapterTextLoader
-import com.novelrealm.mobile.core.data.chaptercache.LoadedText
 import com.novelrealm.mobile.core.data.chaptercache.MissingSourceException
 import com.novelrealm.mobile.core.data.chaptercache.TextRequest
+import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
 import com.novelrealm.mobile.core.data.link.LinkReason
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novellookup.toSChapter
@@ -18,6 +19,7 @@ import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
@@ -27,23 +29,30 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * What the server calls the chapter read and its novel, null until the link lane reported them, and whether the
- * server refused the novel, whose community then stays off.
+ * What the server calls the chapter read and its novel, null until the link lane reported them, the [standing] of the
+ * novel's report, and whether it is [settled]: done, with no other waiting, so that a chapter still without an id is
+ * one the server left out.
  */
 data class CommunityLink(
     val serverChapterId: Long? = null,
     val serverChapterNumber: Long? = null,
     val serverNovelId: Long? = null,
-    val refused: Boolean = false,
+    val standing: LinkStanding = LinkStanding.NONE,
+    val settled: Boolean = false,
 )
 
-/** The pieces of the reader's repository: the profile's database, its rows, the texts and their preparation. */
+/**
+ * The pieces of the reader's repository: the profile's database, its rows, the texts and their preparation, and
+ * [completeList], which asks the server and the site for the chapters the phone lacks of a novel, around the one read,
+ * and never fails.
+ */
 class ReaderSources(
     val handler: DatabaseHandler,
     val chapters: ChapterRepository,
     val novels: NovelRepository,
     val texts: ChapterTextLoader,
     val preparation: ChapterPreparation,
+    val completeList: suspend (novel: Novel, reading: Long) -> Unit = { _, _ -> },
 )
 
 /**
@@ -61,14 +70,9 @@ class ReaderRepository(
     private val families = ConcurrentHashMap<Long, String>()
 
     val preparation: ChapterPreparation get() = sources.preparation
+    val completeList: suspend (novel: Novel, reading: Long) -> Unit get() = sources.completeList
 
-    /** The chapter [chapterId] with the position kept for it, which its row alone does not carry. */
-    suspend fun getChapter(chapterId: Long): Chapter? {
-        val chapter = sources.chapters.getChapterById(chapterId) ?: return null
-        val position = handler.await { chapter_positionQueries.getPosition(chapterId, positionOf).awaitAsOneOrNull() }
-
-        return position?.let { chapter.copy(position = it) } ?: chapter
-    }
+    suspend fun getChapter(chapterId: Long): Chapter? = sources.chapters.getChapterById(chapterId)
 
     suspend fun getNovel(novelId: Long): Novel? = sources.novels.getNovelOrNull(novelId)
 
@@ -89,7 +93,7 @@ class ReaderRepository(
         handler.subscribeToOneOrNull { link_jobQueries.getJob(novelId) },
     ) { chapter, novel, job ->
         CommunityLink(chapter?.server_chapter_id, chapter?.server_number, novel?.server_novel_id,
-            job?.refused_at != null)
+            LinkStanding.of(job, clock.now()), settled = job == null && novel?.server_edition_id != null)
     }.distinctUntilChanged()
 
     /** Asks the link lane for the server ids of [novelId] before any other novel, as a community surface needs them. */
@@ -113,7 +117,7 @@ class ReaderRepository(
     fun peekText(request: TextRequest): String? = sources.texts.peek(request)
 
     /** Use the installed source to resolve the public chapter page even for a chapter read offline. */
-    fun chapterUrl(request: TextRequest): String? = try {
+    suspend fun chapterUrl(request: TextRequest): String? = try {
         sources.texts.pageUrl(request)?.toHttpUrlOrNull()
             ?.takeIf { it.username.isEmpty() && it.password.isEmpty() }?.toString()
     } catch (_: IllegalArgumentException) {
@@ -125,7 +129,7 @@ class ReaderRepository(
      * The text of [request], from the memory, the download, the cache or the site, or why none came: the site's
      * failure as the reader words it, a lost connection, or a source the index no longer lists.
      */
-    suspend fun loadText(request: TextRequest): ApiResult<LoadedText> {
+    suspend fun loadText(request: TextRequest): ApiResult<String> {
         val result = sourceResult { sources.texts.load(request) }
         val failure = result.exceptionOrNull() ?: return ApiResult.Success(result.getOrThrow())
 
@@ -140,7 +144,3 @@ class ReaderRepository(
 
 /** Why a text could not come from a site: the index of the extensions lists no source for it. */
 const val SOURCE_MISSING = "SOURCE_MISSING"
-
-private val positionOf = { _: Long, block: Long, blockOffset: Long, _: Long, _: Boolean, _: Long ->
-    ChapterPosition(block, blockOffset)
-}

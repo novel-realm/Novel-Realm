@@ -74,12 +74,13 @@ class PassageRepositoryTest {
     fun aReactionSendsTheAnchorOfItsParagraph() = runTest {
         val server = ServerStub(REACTION_JSON)
 
-        repository(server).react(CHAPTER_ID, BLOCK_INDEX, FIRE, AnchorTrio("a1", null, "c3"))
+        repository(server).react(CHAPTER_ID, BLOCK_INDEX, EmojiGesture(FIRE, true), AnchorTrio("a1", null, "c3"))
 
         val sent = Json.parseToJsonElement(server.body()).jsonObject
         assertEquals("PUT /api/chapters/7/passages/reactions", server.line())
         assertEquals(JsonPrimitive("a1"), sent["textHash"])
         assertEquals(JsonPrimitive("c3"), sent["nextHash"])
+        assertEquals(JsonPrimitive(true), sent["active"])
         assertFalse(sent.containsKey("prevHash"))
     }
 
@@ -111,7 +112,8 @@ class PassageRepositoryTest {
 
         val targets = listOf(StoredAnchor(BLOCK_INDEX, "a1", "b2", "c3"), StoredAnchor(9, "f6", null, "c3"))
 
-        val answers = PassageRepository(activity, FakePassageCommentApi()).react(CHAPTER_ID, BLOCK_INDEX, FIRE, targets)
+        val answers = PassageRepository(activity, FakePassageCommentApi())
+            .react(CHAPTER_ID, BLOCK_INDEX, EmojiGesture(FIRE, true), targets)
 
         assertEquals(listOf(BLOCK_INDEX, 9), sent.map { it.blockIndex })
         assertEquals(listOf("a1", "f6"), sent.map { it.textHash })
@@ -148,7 +150,8 @@ class PassageRepositoryTest {
         val activity = FakePassageActivityApi()
         activity.onReact = { throw refusal(UNPROCESSABLE, "ANCHOR_INVALID") }
 
-        PassageRepository(activity, FakePassageCommentApi(), logged::add).react(CHAPTER_ID, BLOCK_INDEX, FIRE, null)
+        PassageRepository(activity, FakePassageCommentApi(), logged::add)
+            .react(CHAPTER_ID, BLOCK_INDEX, EmojiGesture(FIRE, true), null)
 
         assertEquals(emptyList<String>(), logged)
     }

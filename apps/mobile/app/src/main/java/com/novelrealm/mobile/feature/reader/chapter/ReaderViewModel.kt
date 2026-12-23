@@ -22,11 +22,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.ChapterAnchors
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
-import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
-import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
-import com.novelrealm.mobile.core.data.chaptercache.LoadedText
-import com.novelrealm.mobile.core.data.chaptercache.TextOrigin
+import com.novelrealm.mobile.core.data.chapteractivity.land
 import com.novelrealm.mobile.core.data.chaptertext.ReaderProgressRepository
 import com.novelrealm.mobile.core.data.chaptertext.ReaderRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
@@ -39,7 +38,6 @@ import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
-import com.novelrealm.mobile.feature.reader.session.ReadChapter
 import com.novelrealm.mobile.feature.reader.session.ReaderChapter
 import com.novelrealm.mobile.feature.reader.session.ReaderChapterLoader
 import com.novelrealm.mobile.feature.reader.session.ReaderCommunityGate
@@ -57,15 +55,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The share of the text read past which the next chapter is prepared, and downloaded ahead. */
-private const val PRELOAD_PERCENT = 25
+/** The share of the text read past which the next chapter is prepared, and those after it downloaded, as Mihon's. */
+private const val AHEAD_PERCENT = 25
 private const val FINISHED_PERCENT = 100
 private val EMPTY_TITLE = R.string.reader_phase_empty_title
 
 /**
  * The chapter being read and its neighbours, from the phone's database. The text never waits for anything but itself:
  * the chapter's row and its novel are read, then the text from the memory, the download, the cache or the site, while
- * the list of the novel's chapters is read beside it for the neighbours. The community of the chapter follows once the
+ * the list of the novel's chapters is read beside it for the neighbours, and completed after it when the phone holds
+ * only some of them. The community of the chapter follows once the
  * server knows the chapter.
  */
 class ReaderViewModel(
@@ -74,7 +73,7 @@ class ReaderViewModel(
     private val readerProgressRepository: ReaderProgressRepository,
     private val readerPreferences: ReaderPreferences,
     sessionStore: SessionStore,
-    private val chapterActivityRepository: ChapterActivityRepository,
+    private val anchorRepository: AnchorRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<ReaderRoute>()
@@ -93,7 +92,6 @@ class ReaderViewModel(
     private val gate = ReaderCommunityGate(readerRepository, sessionStore.isAuthenticated)
 
     private var opened: ReaderChapter? = null
-    private var origin: TextOrigin? = null
     private var viewer: ViewerChapters? = null
     private var load: Job? = null
     private var watch: Job? = null
@@ -104,21 +102,27 @@ class ReaderViewModel(
     private var pulledId = 0L
 
     init {
-        loadChapter(requested, ChapterLoad.OPEN)
+        loadChapter(requested)
     }
 
     fun onAction(action: ReaderAction) {
         when (action) {
             ReaderAction.OpenPrevious, ReaderAction.OpenNext ->
-                reading.value.neighbour(action)?.let { loadChapter(it.id, ChapterLoad.ADJACENT) }
-            ReaderAction.Retry -> if (!reading.value.isLoading) loadChapter(requested, ChapterLoad.RETRY)
+                reading.value.neighbour(action)?.let { loadChapter(it.id) }
+            ReaderAction.Retry -> if (!reading.value.isLoading) loadChapter(requested)
             is ReaderAction.Read -> read(action)
             ReaderAction.Finish -> finish(position.last)
             ReaderAction.Paused -> pause()
             ReaderAction.Resumed -> progress.restartReadTimer()
             ReaderAction.ToggleFavorite -> toggleBookmark()
-            ReaderAction.CommunityPending, is ReaderAction.DismissNotice ->
-                reading.update { it.noticed(action, ++noticeId) }
+            ReaderAction.ThreadOpened -> {
+                savedStateHandle.threadOpened = true
+                reading.update { it.copy(thread = null) }
+            }
+
+            ReaderAction.CommunityPending, is ReaderAction.DismissNotice, ReaderAction.DismissFailure,
+            is ReaderAction.PulledShown -> reading.update { it.heard(action, ++noticeId) }
+            ReaderAction.RetryCommunity -> viewModelScope.launch { gate.retry(opened) }
             else -> readerPreferences.apply(action)
         }
     }
@@ -130,7 +134,7 @@ class ReaderViewModel(
         if (!readerProgressRepository.incognito) downloads.deletePending()
     }
 
-    private fun loadChapter(chapterId: Long, kind: ChapterLoad) {
+    private fun loadChapter(chapterId: Long) {
         // Mihon's change of chapter: what the chapter left waits to write is written, and a new reading time starts.
         if (opened != null) {
             pause()
@@ -138,53 +142,53 @@ class ReaderViewModel(
         }
 
         load?.cancel()
-        watch?.cancel()
         requested = chapterId
-        reading.update {
-            if (kind == ChapterLoad.ADJACENT) it.copy(loadingAdjacent = true) else it.copy(isLoading = true)
-        }
+        reading.update { it.loading() }
 
         load = viewModelScope.launch {
             val chapter = loader.chapter(chapterId)
                 ?: return@launch reading.update { it.failed(ReaderFailure(UiText.Resource(EMPTY_TITLE))) }
 
-            launch {
-                val found = loader.viewerChapters(chapter)
-
+            val placed = { found: ViewerChapters ->
                 viewer = found
                 reading.update { if (it.chapter?.id == found.currChapter.id) it.copy(viewer = found) else it }
             }
 
+            val listed = launch { placed(loader.viewerChapters(chapter)) }
+
             val request = loader.request(chapter)
 
-            when (val text = loader.peek(request)?.let { ApiResult.Success(LoadedText(it, TextOrigin.MEMORY)) }
-                ?: loader.load(request)) {
+            when (val text = loader.peek(request)?.let { ApiResult.Success(it) } ?: loader.load(request)) {
                 is ApiResult.Success -> showChapter(chapter.copy(pageUrl = readerRepository.chapterUrl(request)),
                     text.data)
                 is ApiResult.Error -> reading.update { it.failed(text.toReaderFailure()) }
             }
+
+            listed.join()
+            loader.completedChapters(chapter)?.let(placed)
         }
     }
 
-    private fun showChapter(opened: ReaderChapter, loaded: LoadedText) {
+    private fun showChapter(opened: ReaderChapter, content: String) {
         val chapter = opened.chapter
         // Mihon opens a chapter read from its start, and another where the member left it.
         val opening = if (chapter.read) ChapterPosition.START else chapter.position
 
-        loader.shape(chapter.id, loaded.content, opening.block.toInt())
+        loader.shape(chapter.id, content, opening.block.toInt())
 
         if (!readerProgressRepository.incognito) {
-            progress.keepBlockCount(chapter, loaded.content)
+            progress.keepBlockCount(chapter, content)
             downloads.onChapterOpened(chapter.id)
         }
 
         savedStateHandle.showReading(chapter.id)
         this.opened = opened
-        origin = loaded.origin
         position.opened(chapter.position)
         preparedFor = null
-        reading.update { it.shown(opened, loaded.content, opening, viewer) }
+        reading.update { it.shown(opened, content, opening, viewer) }
 
+        // The chapter left is followed until this one takes its place: a neighbour that fails leaves it on the page.
+        watch?.cancel()
         watch = viewModelScope.launch {
             val scope = this
 
@@ -200,27 +204,30 @@ class ReaderViewModel(
         }
     }
 
-    private fun community(scope: CoroutineScope, community: ChapterCommunity) {
-        reading.update { it.copy(community = community) }
-
+    /**
+     * The community of the chapter shown. Its paragraphs are hashed before it is ready: its marks, its threads and
+     * what the member writes there go by the hashes. Only the passage of the route waits for the server.
+     */
+    private suspend fun community(scope: CoroutineScope, community: ChapterCommunity) {
+        val chapter = reading.value.chapter ?: return
         val serverId = community.link.serverChapterId?.takeIf { community.community == Community.READY }
-        val chapter = reading.value.chapter
+        val anchors = serverId?.let { anchorRepository.anchorsOf(it, chapter.content) }
 
-        if (serverId == null || chapter == null || preparedFor == serverId) return
+        reading.update { it.copy(community = community, anchors = anchors ?: it.anchors) }
+
+        if (anchors == null || preparedFor == serverId) return
 
         preparedFor = serverId
-        loader.fetchMarks(serverId)
-        scope.launch {
-            val target = route.passageTarget(chapter.id, chapterActivityRepository)
-            val placed = chapterActivityRepository.place(serverId, chapter.content, target)
 
-            reading.update { it.placed(chapter.id, placed) }
+        if (chapter.id == route.chapterId && route.block != null) scope.launch { locate(anchors) }
+    }
 
-            // A comment whose passage is gone opens its thread apart; a quote has none, and says it is gone.
-            if (placed.landing is PassageLanding.Moved && route.commentId == null) {
-                reading.update { it.withNotice(++noticeId, UiText.Resource(R.string.reader_quote_moved_notice)) }
-            }
-        }
+    /** Places the passage of the route by the [anchors] of its chapter, then asks for its thread, if it names one. */
+    private suspend fun locate(anchors: ChapterAnchors) {
+        val landing = route.passageTarget(anchorRepository)?.let(anchors::land)
+        val thread = route.threadAt(landing).takeUnless { savedStateHandle.threadOpened }
+
+        reading.update { it.located(landing, thread, ++noticeId) }
     }
 
     private fun read(action: ReaderAction.Read) {
@@ -228,16 +235,21 @@ class ReaderViewModel(
         val finishing = action.percent >= FINISHED_PERCENT
 
         // The page moving itself to a position another device wrote is not the member moving it.
-        if (!position.settled(action.position, finishing) || readerProgressRepository.incognito) return
+        if (!position.settled(action.position, finishing)) return
 
-        if (finishing) finish(action.position)
-        else progress.savePosition(opened.chapter.id, action.position)
+        reading.update { it.copy(failure = null) }
 
-        reading.value.viewer?.let { viewer ->
-            downloads.onRead(ReadChapter(opened.novel, viewer, origin == TextOrigin.DOWNLOAD), action.percent)
+        val next = reading.value.nextChapter?.takeIf { action.percent > AHEAD_PERCENT }
 
-            if (action.percent > PRELOAD_PERCENT) viewer.nextChapter?.let { loader.preload(opened.novel, it) }
+        // Private reading keeps no trace of what is read, and the next chapter prepared is not one.
+        if (!readerProgressRepository.incognito) {
+            if (finishing) finish(action.position)
+            else progress.savePosition(opened.chapter.id, action.position)
+
+            next?.let { downloads.downloadNextChapters(opened.novel, opened.chapter, it) }
         }
+
+        next?.let { loader.preload(opened.novel, it) }
     }
 
     /** Mihon's progress on complete: the chapter finished, its duplicates read, the download behind it deleted. */
@@ -270,8 +282,6 @@ class ReaderViewModel(
         opened?.let { progress.flushReadTimer(it.chapter.id) }
     }
 
-    private enum class ChapterLoad { OPEN, ADJACENT, RETRY }
-
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -285,7 +295,7 @@ class ReaderViewModel(
                     readerProgressRepository = reader.progressRepository,
                     readerPreferences = container.readerPreferences,
                     sessionStore = container.sessionStore,
-                    chapterActivityRepository = reader.chapterActivityRepository,
+                    anchorRepository = container.anchorRepository,
                 )
             }
         }

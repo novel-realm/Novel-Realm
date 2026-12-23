@@ -8,18 +8,15 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
-import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeState
@@ -103,37 +100,14 @@ fun CoverPageEffect(covering: Boolean, chrome: ReaderChromeState) {
 }
 
 /**
- * The passage the reader came for, as a quote or a notification names it. [requestedComment] is a comment to show: in
- * the thread of the passage once the page reached it, in the thread of the passage [moved] out of the text, or in the
- * discussion under the chapter without a passage. [landed] is the passage as stored that the link placed on the
- * paragraph, whose comments its thread holds.
+ * What the reader came for, as a quote or a notification names it: the passage at [requestedBlock], or
+ * [discussionComment], a comment to show in the discussion under the chapter.
  */
 @Stable
-class PassageFocus(
-    val requestedBlock: Int = NO_BLOCK,
-    val requestedComment: Long = NO_COMMENT,
-    val moved: MovedPassage? = null,
-    val landed: StoredAnchor? = null,
-) {
+class PassageFocus(val requestedBlock: Int = NO_BLOCK, val discussionComment: Long = NO_COMMENT) {
 
     var highlightedBlock by mutableIntStateOf(NO_BLOCK)
         private set
-
-    /** The comment whose passage thread is to open now that the page shows its passage; taken once. */
-    var threadComment by mutableLongStateOf(NO_COMMENT)
-        private set
-
-    /** The comment to show in the discussion under the chapter, as it has no passage. */
-    val discussionComment: Long
-        get() = requestedComment.takeIf { requestedBlock < 0 && moved == null } ?: NO_COMMENT
-
-    fun reached() {
-        if (requestedBlock >= 0 || moved != null) threadComment = requestedComment
-    }
-
-    fun threadOpened() {
-        threadComment = NO_COMMENT
-    }
 
     suspend fun highlight(index: Int) {
         highlightedBlock = index
@@ -153,8 +127,11 @@ sealed interface PageOpening {
     /** At the position kept for it, on this phone or another. */
     data class Saved(val position: ChapterPosition) : PageOpening
 
-    /** At the first line on screen when the page was left: after a rotation, or after the process was ended. */
-    data class Kept(val anchor: TextAnchor?) : PageOpening
+    /**
+     * At the first line on screen when the page was left, for a rotation, another screen or the end of the process, or
+     * [below] pixels down the end of the chapter when it was left in the discussion.
+     */
+    data class Kept(val anchor: TextAnchor?, val below: Int? = null) : PageOpening
 
     /** At a passage, just under the top bar. */
     data class Passage(val block: Int) : PageOpening
@@ -237,7 +214,21 @@ class ReaderScreenState internal constructor(
         progressFromScroll(previous, current, inDiscussion)?.let {
             lastReadingPercent = it
             lastReadingPosition = position
+            visit.moved = true
         }
+    }
+
+    /**
+     * Records a chapter that shows whole as read when it opens at [opening], as Mihon does one of a single page: the
+     * member has nothing to scroll.
+     */
+    internal fun recordWhole(opening: PageOpening, position: ChapterPosition) {
+        val fromText = opening == PageOpening.Top || opening is PageOpening.Saved
+
+        if (!fromText || !page.whole) return
+
+        lastReadingPercent = FULL_PERCENT
+        lastReadingPosition = position
     }
 
     suspend fun seek(fraction: Float) {
@@ -245,6 +236,10 @@ class ReaderScreenState internal constructor(
 
         page.state.scrollToItem(index, offset)
     }
+
+    /** Brings the paragraph at [block] on screen, just under the top bar, [topInset] pixels high. */
+    internal suspend fun showPassage(block: Int, topInset: Int) =
+        page.state.scrollToItem(page.item(block), page.gapAbove(block) - topInset)
 
     /** The block to quote, or `null` when the index lies outside the chapter. */
     fun quotedBlock(index: Int): Int? = index.takeIf { it in blocks.indices }
@@ -286,7 +281,13 @@ fun rememberReaderScreenState(
 data class ChapterKeys(val page: Long, val chapterId: Long = page)
 
 /**
- * Whether the page took its place once, and the first line on screen when it was left, which a recreated page shows
- * again: the line, not the pixels, since the text may lay out otherwise in the new window.
+ * Whether the page took its place once, and where it was left, which a recreated page shows again: the line, not the
+ * pixels, since the text may lay out otherwise in the new window. [passage] is the paragraph
+ * the page opened on, and [moved] whether it moved since, for as long as it is not recreated.
  */
-internal class ReaderPageVisit(val kept: TextAnchor? = null, var initialized: Boolean = false)
+internal class ReaderPageVisit(
+    val kept: PageOpening.Kept = PageOpening.Kept(null),
+    var initialized: Boolean = false,
+    var passage: Int = NO_BLOCK,
+    var moved: Boolean = false,
+)

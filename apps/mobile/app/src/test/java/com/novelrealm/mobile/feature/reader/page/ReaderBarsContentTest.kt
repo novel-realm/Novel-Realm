@@ -1,7 +1,11 @@
 package com.novelrealm.mobile.feature.reader.page
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -50,6 +54,23 @@ class ReaderBarsContentTest {
 
         assertEquals(listOf(ReaderAction.OpenWebView(url)), actions)
         compose.onNodeWithText(context.getString(R.string.reader_site_open_webview_label)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theTitleLeadsToThePageOfItsNovelOnceTheNovelIsKnown() {
+        var novelId by mutableStateOf<Long?>(null)
+
+        compose.setContent {
+            val content = ReaderBarsContent("Dune", "Chapter 3", false, false, false, Color.White, null, novelId)
+            NovelRealmTheme { ReaderTopBar(true, content) { actions.add(it) } }
+        }
+
+        compose.onNodeWithText("Chapter 3").assertHasNoClickAction()
+        novelId = 7
+        compose.onNodeWithText("Dune").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(ReaderAction.OpenNovel(7)), actions)
     }
 
     @Test

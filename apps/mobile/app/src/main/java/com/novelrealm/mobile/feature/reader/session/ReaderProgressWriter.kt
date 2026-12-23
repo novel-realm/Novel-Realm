@@ -12,7 +12,8 @@
 // Modified for Novel Realm: the part of Mihon's reader view model that writes, apart from its state; the paragraph and
 // its share in place of the page; the finish through FinishChapter, the reader's only way to set its time; the writes
 // queued by ReaderProgressRepository, so that they land in order after the reader closes, in the profile it opened in;
-// the number of paragraphs of a chapter shown kept for its rows.
+// the number of paragraphs of a chapter shown kept for its rows; the time read measured apart from the clock of the
+// phone, which may be set while the member reads.
 package com.novelrealm.mobile.feature.reader.session
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
@@ -22,7 +23,8 @@ import com.novelrealm.mobile.core.data.history.HistoryUpdate
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,12 +43,13 @@ class ReaderProgressWriter(
     private val repository: ReaderProgressRepository,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
+    private val timer: TimeSource = TimeSource.Monotonic,
 ) {
 
     private val generation = repository.generation()
     private var pendingSave: Job? = null
     private var pending: Pair<Long, ChapterPosition>? = null
-    private var chapterReadStartTime: Instant? = null
+    private var chapterReadStart: TimeMark? = null
 
     /** Writes [position] for [chapterId] once the reader stayed on it [PROGRESS_SAVE_DELAY]. */
     fun savePosition(chapterId: Long, position: ChapterPosition) {
@@ -105,19 +108,19 @@ class ReaderProgressWriter(
     }
 
     fun restartReadTimer() {
-        chapterReadStartTime = clock.now()
+        chapterReadStart = timer.markNow()
     }
 
     /** Adds the time read since the timer started to the history of [chapterId], and stops the timer. */
     fun flushReadTimer(chapterId: Long) {
-        val start = chapterReadStartTime ?: return
+        val start = chapterReadStart ?: return
 
-        chapterReadStartTime = null
+        chapterReadStart = null
 
         if (repository.incognito) return
 
         val endTime = clock.now()
-        val sessionReadDuration = (endTime - start).inWholeMilliseconds
+        val sessionReadDuration = start.elapsedNow().inWholeMilliseconds
 
         repository.launch(generation) { saveHistory(HistoryUpdate(chapterId, endTime, sessionReadDuration)) }
     }

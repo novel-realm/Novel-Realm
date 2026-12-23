@@ -14,8 +14,5 @@ sealed interface PassageLanding {
     data class Moved(val anchor: StoredAnchor) : PassageLanding
 }
 
-/** A chapter with the hashes of its paragraphs, and where the passage it opens on landed, if it opens on one. */
-data class PlacedChapter(val anchors: ChapterAnchors, val landing: PassageLanding? = null)
-
 internal fun ChapterAnchors.land(anchor: StoredAnchor): PassageLanding =
     locate(anchor).paragraph?.let { PassageLanding.Found(it, anchor) } ?: PassageLanding.Moved(anchor)

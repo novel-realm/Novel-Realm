@@ -11,15 +11,19 @@ import java.io.IOException
 
 /**
  * An [AnnotationAnchorApi] that answers through [onAnchor], which a test replaces, and keeps the annotations asked
- * for. A call no test set up fails as an unreachable network does, which leaves the reader on the index of its route.
+ * for, and those asked for though they may be spoilers. A call no test set up fails as an unreachable network does,
+ * which leaves the reader on the index of its route.
  */
 class FakeAnnotationAnchorApi : AnnotationAnchorApi {
 
     val requested = mutableListOf<Long>()
+    val revealed = mutableListOf<Long>()
     var onAnchor: suspend (Long) -> AnnotationAnchorResponse = { throw IOException("No anchor set up") }
 
     override suspend fun anchor(annotationId: Long, reveal: Boolean?): AnnotationAnchorResponse {
         requested += annotationId
+
+        if (reveal == true) revealed += annotationId
 
         return onAnchor(annotationId)
     }

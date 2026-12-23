@@ -26,8 +26,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
+import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
+import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -39,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import com.novelrealm.mobile.feature.reader.chapter.breakableHeading
+import com.novelrealm.mobile.feature.reader.chapter.communityNotice
 import com.novelrealm.mobile.feature.reader.chapter.displayTitle
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsPanel
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterDiscussion
@@ -103,7 +107,8 @@ internal fun ColumnScope.ChapterEndSection(
     Spacer(Modifier.height(NrSpace.xxl))
 
     if (content.display.community != Community.READY) {
-        CommunityWaiting(content.display, Modifier.padding(horizontal = inset))
+        CommunityWaiting(content.display, { onAction(ReaderAction.RetryCommunity) },
+            Modifier.padding(horizontal = inset))
 
         return
     }
@@ -120,17 +125,29 @@ internal fun ColumnScope.ChapterEndSection(
 
 /**
  * In place of the discussion of a chapter the server does not know yet: its skeleton while the server learns of it,
- * a line once the server will not know it. The comments are asked for once the chapter has its id.
+ * a line once the server will not know it, which [onRetry] asks again when the server may. The comments are asked for
+ * once the chapter has its id.
  */
 @Composable
-private fun CommunityWaiting(display: PageDisplay, modifier: Modifier = Modifier) {
+private fun CommunityWaiting(display: PageDisplay, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     if (display.community == Community.CONNECTING) {
         NrSkeleton(NrSkeletonPattern.Row, modifier.fillMaxWidth(), owner = display.style.appearance)
 
         return
     }
 
-    CompositionLocalProvider(LocalContentColor provides display.style.foreground.copy(alpha = 0.74f)) {
-        NrText(NrTextRole.Meta, stringResource(R.string.reader_community_off_message), modifier.fillMaxWidth())
+    val off = display.community == Community.OFF
+    val line = if (off) stringResource(R.string.reader_community_off_message)
+        else communityNotice(display.community).resolve()
+
+    Column(modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalContentColor provides display.style.foreground.copy(alpha = 0.74f)) {
+            NrText(NrTextRole.Meta, line)
+        }
+
+        if (!off) {
+            NrButton(NrButtonSpec(stringResource(R.string.common_retry), NrButtonKind.Text), onRetry,
+                owner = display.style.appearance)
+        }
     }
 }

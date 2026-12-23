@@ -197,6 +197,24 @@ class ReaderViewModelProgressTest {
     }
 
     @Test
+    fun aPageMovedToAPositionPulledIsNotMovedThereAgainWhenItIsBuiltAgain() = runTest(main.dispatcher) {
+        seed()
+
+        val viewModel = open(chapters[0])
+        positions.setPosition(chapters[0].id, MIDDLE)
+
+        val first = requireNotNull(viewModel.uiState.value.pulled)
+        positions.setPosition(chapters[0].id, ChapterPosition(1, 6_000))
+        viewModel.onAction(ReaderAction.PulledShown(first.id))
+
+        val second = requireNotNull(viewModel.uiState.value.pulled)
+        viewModel.onAction(ReaderAction.PulledShown(second.id))
+
+        assertEquals(ChapterPosition(1, 6_000), second.position)
+        assertNull(viewModel.uiState.value.pulled)
+    }
+
+    @Test
     fun aChapterOpensWhereItWasLeftAndAChapterReadFromItsStart() = runTest(main.dispatcher) {
         seed()
         positions.setPosition(chapters[0].id, MIDDLE)
@@ -237,10 +255,31 @@ class ReaderViewModelProgressTest {
         assertEquals(emptyList<String>(), bed.downloads.aheadFrom)
 
         viewModel.onAction(ReaderAction.Read(chapters[0].id, ChapterPosition(0, 5_000), 30))
-        viewModel.onAction(ReaderAction.Read(chapters[0].id, ChapterPosition(0, 9_999), 100))
 
         assertEquals(listOf(chapters[1].url), bed.downloads.aheadFrom)
+
+        viewModel.onAction(ReaderAction.Read(chapters[0].id, ChapterPosition(0, 9_999), 100))
+
         assertEquals(listOf(chapters[0].url), bed.downloads.finished)
+    }
+
+    @Test
+    fun eachDownloadedChapterReadInARowDownloadsAheadAsTheMemberReadsOn() = runTest(main.dispatcher) {
+        seed(count = 4)
+        DownloadPreferences(bed.preferences).autoDownloadWhileReading.set(2)
+        chapters.take(2).forEach { bed.download(novel.url, it.url, "One.\nTwo.") }
+
+        val viewModel = open(chapters[0])
+
+        viewModel.onAction(ReaderAction.Read(chapters[0].id, ChapterPosition(0, 5_000), 30))
+        advanceUntilIdle()
+        viewModel.onAction(ReaderAction.OpenNext)
+        viewModel.onAction(ReaderAction.Read(chapters[1].id, ChapterPosition(0, 5_000), 30))
+        viewModel.onAction(ReaderAction.Read(chapters[1].id, ChapterPosition(1, 0), 60))
+        advanceUntilIdle()
+
+        // Asked again past the quarter: the next chapter may have been downloading still the first time.
+        assertEquals(listOf(chapters[1].url, chapters[2].url, chapters[2].url), bed.downloads.aheadFrom)
     }
 
     @Test
@@ -313,6 +352,24 @@ class ReaderViewModelProgressTest {
         assertEquals(emptyList<String>(), bed.downloads.aheadFrom)
         assertEquals(emptyList<String>(), bed.downloads.finished)
         assertEquals(0, bed.downloads.pendingDeletions)
+    }
+
+    @Test
+    fun theNextChapterIsPreparedPastAQuarterInPrivateReadingToo() = runTest(main.dispatcher) {
+        seed()
+        BasePreferences(bed.preferences).incognitoMode.set(true)
+
+        val viewModel = open(chapters[0])
+
+        viewModel.onAction(ReaderAction.Read(chapters[0].id, ChapterPosition(0, 5_000), 20))
+        advanceUntilIdle()
+
+        assertEquals(listOf(chapters[0].url), bed.source.read)
+
+        viewModel.onAction(ReaderAction.Read(chapters[0].id, MIDDLE, 40))
+        advanceUntilIdle()
+
+        assertEquals(listOf(chapters[0].url, chapters[1].url), bed.source.read)
     }
 
     @Test

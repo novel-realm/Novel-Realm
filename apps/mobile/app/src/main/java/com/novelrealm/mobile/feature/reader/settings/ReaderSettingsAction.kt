@@ -12,6 +12,9 @@ sealed interface ReaderSettingsAction {
 
     data class Spoilers(val mode: SpoilerMode) : ReaderSettingsAction
 
+    /** Asks the account again for what just failed: its spoiler setting, or the choice it refused. */
+    data object RetrySpoilers : ReaderSettingsAction
+
     data class PrivateReading(val enabled: Boolean) : ReaderSettingsAction
 
     data object Back : ReaderSettingsAction

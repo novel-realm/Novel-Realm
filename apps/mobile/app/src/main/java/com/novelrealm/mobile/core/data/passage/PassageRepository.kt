@@ -20,6 +20,9 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
 
+/** An emoji the reader wants on a passage, or no longer when not [active]: sent twice, it counts once. */
+data class EmojiGesture(val emoji: String, val active: Boolean)
+
 /**
  * The reactions and comments attached to a passage (a block) of a chapter. The activity of every block comes in one
  * call, a chapter often having fifty paragraphs scrolled past in one gesture; a thread loads only when it is opened.
@@ -32,7 +35,7 @@ class PassageRepository(
     private val mismatchLog: (String) -> Unit = ::logAnchorMismatch,
 ) {
 
-    /** The activity of the last chapters, which the reader opens with and the panel of the text then takes. */
+    /** The activity of the last chapters, which the panel of the text draws while it asks for it again. */
     val activities = PassageActivityMemory { chapterId -> safeApiCall { passageActivityApi.activity(chapterId) } }
 
     /** Always a new request, which [activities] then holds. */
@@ -68,45 +71,44 @@ class PassageRepository(
         safeApiCall { passageCommentApi.comment(chapterId, request, key) }
             .alsoLogMismatch(chapterId, request.blockIndex, mismatchLog)
 
-    /**
-     * Adds or removes the emoji on the paragraph at [blockIndex], whose [anchor] the app computed: the server decides
-     * which from the current state.
-     */
     suspend fun react(
         chapterId: Long,
         blockIndex: Int,
-        emoji: String,
+        gesture: EmojiGesture,
         anchor: AnchorTrio?,
     ): ApiResult<PassageReactionResponse> {
-        val request = ReactToPassageRequest(blockIndex, emoji, nextHash = anchor?.nextHash,
-            prevHash = anchor?.previousHash, textHash = anchor?.textHash)
+        val request = ReactToPassageRequest(blockIndex, gesture.emoji, active = gesture.active,
+            nextHash = anchor?.nextHash, prevHash = anchor?.previousHash, textHash = anchor?.textHash)
 
         return safeApiCall { passageActivityApi.react(chapterId, request) }
             .alsoLogMismatch(chapterId, blockIndex, mismatchLog)
     }
 
     /**
-     * Adds or removes the emoji on each passage of [targets], named as stored, or on the paragraph at [blockIndex] by
+     * Puts or takes back an emoji on each passage of [targets], named as stored, or on the paragraph at [blockIndex] by
      * its index alone without one: one answer per request.
      */
     suspend fun react(
         chapterId: Long,
         blockIndex: Int,
-        emoji: String,
+        gesture: EmojiGesture,
         targets: List<StoredAnchor>,
     ): List<ApiResult<PassageReactionResponse>> =
-        if (targets.isEmpty()) listOf(react(chapterId, blockIndex, emoji, anchor = null))
-        else targets.map { react(chapterId, it.blockIndex, emoji, it.trio) }
+        if (targets.isEmpty()) listOf(react(chapterId, blockIndex, gesture, anchor = null))
+        else targets.map { react(chapterId, it.blockIndex, gesture, it.trio) }
 
-    suspend fun reactToComment(annotationId: Long, emoji: String): ApiResult<CommentReactionsResponse> =
-        safeApiCall { passageCommentApi.reactToComment(annotationId, ReactToCommentRequest(emoji)) }
+    /** Puts the emoji on the comment, or takes it back when not [active]: sent twice, it counts once. */
+    suspend fun reactToComment(annotationId: Long, emoji: String, active: Boolean):
+        ApiResult<CommentReactionsResponse> =
+        safeApiCall { passageCommentApi.reactToComment(annotationId, ReactToCommentRequest(emoji, active)) }
 
     /** Who put which emoji on the comment of a passage, newest first. */
     suspend fun commentReactors(annotationId: Long): ApiResult<List<ReactorResponse>> =
         safeApiCall { passageCommentApi.commentReactors(annotationId) }
 
-    suspend fun voteComment(annotationId: Long, value: Int): ApiResult<CommentVotesResponse> =
-        safeApiCall { passageCommentApi.voteOnComment(annotationId, VoteOnCommentRequest(value)) }
+    /** Votes this way, or takes that vote back when not [active]: sent twice, it counts once. */
+    suspend fun voteComment(annotationId: Long, value: Int, active: Boolean): ApiResult<CommentVotesResponse> =
+        safeApiCall { passageCommentApi.voteOnComment(annotationId, VoteOnCommentRequest(value, active)) }
 
     suspend fun delete(annotationId: Long): ApiResult<Unit> = safeApiCall { passageCommentApi.delete(annotationId) }
 

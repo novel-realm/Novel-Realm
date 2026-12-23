@@ -4,13 +4,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.chaptertext.SiteFailure
 import com.novelrealm.mobile.core.data.chaptertext.siteError
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
+import com.novelrealm.mobile.feature.reader.chapter.ReaderFailure
+import com.novelrealm.mobile.feature.reader.chapter.failureMessage
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -38,11 +42,9 @@ class ReaderSiteFailureTest {
 
     private fun show(failure: ReaderSiteFailure) {
         screen.show {
-            val phase = siteFailurePhase(failure, hasContent = false, { actions += ReaderAction.Retry }) { url ->
-                actions += ReaderAction.OpenWebView(url)
-            }
+            val message = failureMessage(ReaderFailure(UiText.Raw(""), failure)) { actions += it }
 
-            NrScreen(NrFrame.Detail(), NrScreenFeedback(phase)) {}
+            NrScreen(NrFrame.Detail(), NrScreenFeedback(NrPhase.Error(message))) {}
         }
     }
 
@@ -55,7 +57,7 @@ class ReaderSiteFailureTest {
     fun aCheckOfCloudflareOpensThePageOfTheChapterInTheWebView() {
         show(ReaderSiteFailure(SiteFailure.CHALLENGE, PAGE))
 
-        message(R.string.reader_site_challenge_title, R.string.reader_site_challenge_message).assertIsDisplayed()
+        message(R.string.reader_site_challenge_title, R.string.error_site_cloudflare_message).assertIsDisplayed()
         screen.compose.onNodeWithText("Ouvrir dans la WebView").performClick()
         screen.compose.onNodeWithText(text(R.string.common_retry)).performClick()
 

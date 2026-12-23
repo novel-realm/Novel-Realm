@@ -4,10 +4,12 @@ import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
 import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.network.retryAfter
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareSolveException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteRateLimitedException
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -24,7 +26,7 @@ private const val NOT_FOUND = 404
 private const val GONE = 410
 private const val SERVER_ERROR = 503
 
-class SiteFailureTest {
+class SiteErrorTest {
 
     private fun failureOf(exception: IOException) = exception.toSiteError(PAGE).siteFailure
 

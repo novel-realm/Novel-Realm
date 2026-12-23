@@ -42,6 +42,7 @@ import com.novelrealm.mobile.feature.reader.page.ChapterPage
 import com.novelrealm.mobile.feature.reader.page.ChapterPageContent
 import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
+import com.novelrealm.mobile.feature.reader.page.PassageFocus
 import com.novelrealm.mobile.feature.reader.page.ReaderAdjacentLoading
 import com.novelrealm.mobile.feature.reader.page.ReaderBackBar
 import com.novelrealm.mobile.feature.reader.page.ReaderBarsContent
@@ -53,6 +54,7 @@ import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
 import com.novelrealm.mobile.feature.reader.page.Reflow
 import com.novelrealm.mobile.feature.reader.page.readerPageInsets
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
+import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlay
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteChapter
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteConfirmationBanner
@@ -88,6 +90,7 @@ fun ReaderScreen(
                 is ReaderAction.OpenUser -> navigation.onOpenUser(action.userId)
                 ReaderAction.SendTo -> uiState.chapterShare()?.let(navigation.onSendTo)
                     ?: uiState.chapter?.let { viewModel.onAction(ReaderAction.CommunityPending) }
+                is ReaderAction.OpenNovel -> navigation.onOpenNovel(action.novelId)
                 is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url)
                 else -> viewModel.onAction(action)
             }
@@ -110,7 +113,9 @@ internal fun NrAppearance.ReaderContent(
     val blocks = remember(chapter?.content) { chapter?.content?.let(::readerBlocks).orEmpty() }
     val pageKey = chapter?.id ?: NO_CHAPTER_ID
     val chapterId = uiState.socialChapterId
-    val focus = remember(pageKey, uiState.passage) { uiState.passageFocus() }
+    val focus = remember(pageKey, uiState.requestedBlock) {
+        PassageFocus(uiState.requestedBlock, uiState.discussionComment)
+    }
 
     QuotePanel(QuoteChapter(chapterId, blocks), onCreateCard = { text, range ->
         val passage = uiState.cardPassage(text)
@@ -167,11 +172,12 @@ private fun ReaderFrame(
     style: ReaderStyle,
     onAction: (ReaderAction) -> Unit,
 ) {
-    val phase = readerPhase(uiState, onAction)
+    val failure = uiState.failure?.let { failureMessage(it, onAction) }
+    val phase = readerPhase(uiState, failure)
     val visible = screen.chrome.barsVisible && !screen.quote.presented
     val bars = ReaderBarsContent(uiState.novel?.title ?: uiState.chapter?.displayTitle?.resolve().orEmpty(),
         chapterSubtitle(uiState), uiState.isBookmarked, uiState.hasPrevious, uiState.hasNext,
-        MaterialTheme.colorScheme.surface, uiState.pageUrl)
+        MaterialTheme.colorScheme.surface, uiState.pageUrl, uiState.novel?.id)
     val saved = if (uiState.isRead) FULL_PERCENT else 0
     val bottomVisible = visible && !screen.chrome.pageCovered
     val frame = NrFrame.Immersive(
@@ -190,7 +196,8 @@ private fun ReaderFrame(
     )
 
     val feedback = NrScreenFeedback(if (phase is NrPhase.Loading) NrPhase.Content else phase,
-        notices = readerNotices(uiState, onAction), appearance = style.appearance)
+        banner = failure.takeIf { phase == NrPhase.Content }, notices = readerNotices(uiState, onAction),
+        appearance = style.appearance)
     NrScreen(frame, feedback) { style.appearance.ReaderFrameContent(uiState, screen, style, onAction) }
 }
 
@@ -277,10 +284,10 @@ private fun BoxScope.ReaderOverlayPanel(
             onReset = { onAction(ReaderAction.ResetPreferences) }, onDismiss = screen.chrome::closeSettings)
     }
 
-    // The comments of the chapter are asked for once its end comes near, and only once its community is ready.
-    if (screen.discussionNear && uiState.community.community == Community.READY) CommentComposerPanel(screen = screen)
+    // The comments of the chapter are asked for once its end comes near.
+    if (uiState.community.community == Community.READY && screen.discussionNear) CommentComposerPanel(screen = screen)
 
-    PassageOverlayPanel(screen, uiState.display(style), onAction)
+    PassageOverlayPanel(screen, PassageOverlay(uiState.thread, appearance.motion), onAction)
 
     QuoteConfirmationBanner(quote = screen.quote, policy = appearance.motion,
         onCreateCard = { onAction(ReaderAction.CreateCard(CardSource.of(it))) })
