@@ -29,7 +29,7 @@ The palettes are Mihon's, colour for colour, so a control must take the same rol
 
 ## Type, space and shape
 
-Android uses the system font family. Each `NrTextRole` selects a style from the active Material typography. The web site uses Sora for headings and Figtree for interface text.
+Android uses the system font family. Each `NrTextRole` selects a style from the active Material typography. The web site uses Figtree.
 
 | Role | Material style | Where it appears |
 |---|---|---|
@@ -137,6 +137,12 @@ The reader has its own ambience, independent of the theme of the app, and it is 
 | **Noir profond** (OLED) | `oled` | `#000000` | `#BFBFC6` |
 
 The identifiers are those the former web reader stored in the same field of the account. [Reading](../features/reading.md#reader-settings) lists the other settings of the reader.
+
+## The web site
+
+The public page of the web site wears the default theme of the app, in its light or dark version after the setting of the device, and offers no other. The tokens of `apps/web/src/styles/index.css` carry the names of shadcn and the values of the table of [Colour and depth](#colour-and-depth): `background` is the canvas, `muted` the subtle surface, `foreground` and `muted-foreground` the two inks, `border` the divider and `primary` the accent. As in the app, a large area is always neutral, and the accent goes to what a visitor can press.
+
+The rift of the hero is the exception. It has tokens of its own, `rift` for its depth and `rift-lit`, `rift-plain` and `rift-shaded` for the faces of its wall, all taken from the blues of the same scheme. [The web site](../architecture/web.md#the-public-page) explains how the page draws it.
 
 ## Debug catalogue
 

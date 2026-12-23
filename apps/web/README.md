@@ -1,6 +1,6 @@
 # Novel Realm on the web
 
-The web site of Novel Realm, a React 19 application in TypeScript built by Vite. Today it is one page, which offers the APK of the latest release of the app, read from `GET /api/releases/latest`; the rest is a skeleton kept for a future web app, with its toolchain, its checks and its typed access to the API. Its interface is in French. [The web site](../../docs/architecture/web.md) describes its layers, its folders and how the API contract reaches its screens.
+The web site of Novel Realm, a React 19 application in TypeScript built by Vite. Today it is one page, which presents the app and offers the APK of its latest release, read from `GET /api/releases/latest`; the rest is a skeleton kept for a future web app, with its toolchain, its checks and its typed access to the API. The page is in French or English, after the language of the browser. [The web site](../../docs/architecture/web.md) describes its layers, its folders and how the API contract reaches its screens.
 
 ## Requirements
 
@@ -59,4 +59,4 @@ The tools of the checks read their configuration from this folder, which the gua
 
 The unit tests live in `__tests__/unit/` and run with Vitest in jsdom. `__tests__/support/` holds what they share: `stub-api.ts` answers `fetch` by route, and `render-with-client.tsx` renders with a fresh query client and a memory router.
 
-The end-to-end tests live in `__tests__/e2e/` and run Playwright against the running development stack, at http://localhost:5173 or at `E2E_BASE_URL`. They open the download page, which shows the APK of the release a deployed server offers, or says that a development stack runs none. Install the browser once with `npx playwright install chromium`.
+The end-to-end tests live in `__tests__/e2e/` and run Playwright against the running development stack, at http://localhost:5173 or at `E2E_BASE_URL`. They open the public page, whose download button leads to the APK of a deployed server or, on a development stack, to the releases on GitHub. Install the browser once with `npx playwright install chromium`.

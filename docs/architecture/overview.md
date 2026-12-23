@@ -1,6 +1,6 @@
 # System overview
 
-Novel Realm is a reader of light novels with a social layer: readers keep a library, read chapters mirrored from their source, discuss chapters and passages, follow each other, post to a feed and write to each other. This page explains the system as a whole, in the context and container views of the [C4 model](https://c4model.com/), then the qualities its architecture aims for. The other architecture guides, listed at the end, each describe one part in depth.
+Novel Realm is a reader of light novels with a social layer: readers keep a library, read chapters from the sites that publish them, discuss chapters and passages, follow each other, post to a feed and write to each other. This page explains the system as a whole, in the context and container views of the [C4 model](https://c4model.com/), then the qualities its architecture aims for. The other architecture guides, listed at the end, each describe one part in depth.
 
 ## Context
 
@@ -11,27 +11,27 @@ The following diagram shows the system in its context:
 ```mermaid
 flowchart LR
   accTitle: System context of Novel Realm
-  accDescr: A reader uses Novel Realm and an operator releases it through GitHub. Novel Realm mirrors novels from chikari.moe, offers a Google sign-in that no client shows today, sends pushes through Firebase Cloud Messaging, searches GIFs on KLIPY, sends mail through an SMTP server, holds a tunnel to Cloudflare and downloads updates of the app from GitHub.
+  accDescr: A reader uses Novel Realm and an operator releases it through GitHub. Novel Realm reads novels from their sites through its extensions, offers a Google sign-in that no client shows today, sends pushes through Firebase Cloud Messaging, searches GIFs on KLIPY, sends mail through an SMTP server, holds a tunnel to Cloudflare and downloads its extensions and the updates of the app from GitHub.
   reader(["Reader<br>[Person]<br>Reads, discusses and follows"])
   operator(["Operator<br>[Person]<br>Runs the server"])
   system["Novel Realm<br>[Software system]<br>Library, reader, discussions, feed, messages"]
-  source["chikari.moe<br>[External system]<br>Source of the novels"]
+  source["Novel sites<br>[External systems]<br>Publish the novels"]
   google["Google<br>[External system]<br>Sign-in, unused by the clients"]
   fcm["Firebase Cloud Messaging<br>[External system]<br>Push to Android devices"]
   klipy["KLIPY<br>[External system]<br>GIF search"]
   smtp["SMTP server<br>[External system]<br>Welcome mail"]
   cloudflare["Cloudflare<br>[External system]<br>Tunnel and HTTPS"]
-  github["GitHub<br>[External system]<br>Actions, GHCR, Releases"]
+  github["GitHub<br>[External system]<br>Actions, GHCR, Releases, extensions"]
   reader -- "Reads with the app" --> system
   operator -- "Starts a release" --> github
   github -- "Deploys the release<br>[self-hosted runner]" --> system
   system -- "Holds the tunnel open<br>[outbound connection]" --> cloudflare
-  system -- "Mirrors novels<br>[HTTPS, JSON]" --> source
+  system -- "Reads novels through the extensions<br>[HTTPS]" --> source
+  system -- "Downloads the extensions and the APK of an update<br>[HTTPS]" --> github
   system -- "Completes the sign-in<br>[OAuth2]" --> google
   system -- "Sends pushes<br>[HTTPS]" --> fcm
   system -- "Searches GIFs<br>[HTTPS, JSON]" --> klipy
   system -- "Sends mail<br>[SMTP]" --> smtp
-  system -- "Downloads the APK of an update<br>[HTTPS]" --> github
   classDef person stroke-width:3px
   classDef container stroke-width:2px
   classDef external stroke-dasharray:6 4
@@ -44,7 +44,7 @@ The C4 diagrams of these guides share one key: a person has a thick stroke and r
 
 The novels come from the sites the app reads through its extensions, and members report them to the server, as [Sheet reports](../features/sheets.md) describes; the ingestion that mirrored [chikari.moe](https://chikari.moe) into the database is gone, as [Novel ingestion](../features/ingestion.md) recalls. The API still offers a Google sign-in through an OAuth2 round trip, which no client shows since the web site became a download page; the app signs in with an email and a password only. Firebase Cloud Messaging carries the pushes of the bell and of direct messages to Android devices, and the server sends none without a Firebase key. KLIPY answers the GIF search of the comments and messages, and the API stands between the app and KLIPY so that the key stays on the server. An SMTP server, Gmail's in `application.yml`, sends the welcome mail of an account.
 
-Cloudflare brings the public HTTPS traffic in: `cloudflared` keeps an outbound connection to it, so the server opens no port on its router. GitHub plays three parts. Its Actions build a release when the operator starts one, GHCR keeps the images of the release and a self-hosted runner on the server deploys them. When the app changes, its APK is attached to the GitHub release, and the app downloads it from there when its update prompt offers a newer version, as [Releases and deployment](../operations/deployment.md#the-update-prompt-of-the-app) explains.
+Cloudflare brings the public HTTPS traffic in: `cloudflared` keeps an outbound connection to it, so the server opens no port on its router. GitHub plays four parts. Its Actions build a release when the operator starts one, GHCR keeps the images of the release and a self-hosted runner on the server deploys them. When the app changes, its APK is attached to the GitHub release, and the app downloads it from there when its update prompt offers a newer version, as [Releases and deployment](../operations/deployment.md#the-update-prompt-of-the-app) explains. Its repository [novel-realm/extensions](https://github.com/novel-realm/extensions) holds the extensions: the app downloads them to read the sites, and the API reads their index to check the sheets members report, as [Extensions](../features/extensions.md) explains.
 
 ## Containers
 
@@ -55,7 +55,7 @@ The following diagram shows the containers and how they reach each other and the
 ```mermaid
 flowchart LR
   accTitle: Containers of Novel Realm
-  accDescr: The reader uses the Android app and downloads it from the web site. The app calls the API through Cloudflare and the cloudflared tunnel, the web site relays its requests to the API through nginx and the API stores its data in PostgreSQL and its images in the uploads volume. The API sends pushes through Firebase Cloud Messaging, which delivers them to the app, mirrors novels from chikari.moe and completes the Google sign-in.
+  accDescr: The reader uses the Android app and downloads it from the web site. The app reads novels from their sites through its extensions and calls the API through Cloudflare and the cloudflared tunnel, the web site relays its requests to the API through nginx and the API stores its data in PostgreSQL and its images in the uploads volume. The API sends pushes through Firebase Cloud Messaging, which delivers them to the app, and completes the Google sign-in.
   reader(["Reader<br>[Person]"])
   subgraph system["Novel Realm [Software system]"]
     app["Android app<br>[Container: Kotlin, Jetpack Compose]<br>Every feature of the product"]
@@ -67,11 +67,12 @@ flowchart LR
   end
   cloudflare["Cloudflare<br>[External system]"]
   fcm["Firebase Cloud Messaging<br>[External system]"]
-  source["chikari.moe<br>[External system]"]
+  source["Novel sites<br>[External systems]"]
   google["Google<br>[External system]"]
   reader -- "Reads with" --> app
   reader -- "Downloads the app<br>[browser]" --> web
   app -- "Calls and listens<br>[HTTPS, JSON, SSE, bearer token]" --> cloudflare
+  app -- "Reads novels through the extensions<br>[HTTPS]" --> source
   cloudflare -- "Forwards<br>[tunnel]" --> tunnel
   tunnel -- "Forwards<br>[HTTP]" --> api
   web -- "Relays /api/ and /uploads/<br>[HTTP]" --> api
@@ -79,7 +80,6 @@ flowchart LR
   api -- "Writes and serves<br>[files]" --> uploads
   api -- "Sends pushes<br>[HTTPS]" --> fcm
   fcm -- "Delivers pushes" --> app
-  api -- "Mirrors novels<br>[HTTPS, JSON]" --> source
   api -- "Completes the sign-in<br>[OAuth2]" --> google
   classDef person stroke-width:3px
   classDef container stroke-width:2px
@@ -103,7 +103,7 @@ One server runs everything. A single Compose project holds the API, the database
 
 Two clients come from one contract. The API describes its endpoints in a committed OpenAPI file, from which the app generates its Kotlin client at every build and the web site its TypeScript types. A change of the API therefore shows in both clients before it ships. [The API contract](contract.md) explains the chain and the check of breaking changes, which matters because an installed app cannot be forced to update at once.
 
-The app is the only client of the features: the web site offers it to download and nothing more. A feature of the product is therefore described from the app's side in the [feature guides](../features/reading.md).
+The app is the only client of the features: the web site presents it, offers it to download, and does nothing more. A feature of the product is therefore described from the app's side in the [feature guides](../features/reading.md).
 
 ## The architecture guides
 

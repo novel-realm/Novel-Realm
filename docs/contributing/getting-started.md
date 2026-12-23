@@ -52,7 +52,7 @@ The API also needs the OAuth client of a Google Cloud project, an ID and a secre
 
 2. Follow the log of the API with `mise stack:logs api`. It compiles the API, then logs `Started ApiApplication` once the API answers. Stop following with Ctrl+C.
 
-3. Open http://localhost:5173 in a browser. The web site shows its download page, which says that the stack runs no release of the app.
+3. Open http://localhost:5173 in a browser. The web site shows its public page. The stack runs no release of the app, so its download buttons lead to the releases on GitHub.
 
 ## Run the app
 
