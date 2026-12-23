@@ -692,6 +692,8 @@ CREATE TABLE IF NOT EXISTS social_report (
 );
 CREATE INDEX IF NOT EXISTS report_reader_post ON social_report (reporter_id, post_id) WHERE kind = 'POST';
 CREATE INDEX IF NOT EXISTS report_reader_reply ON social_report (reporter_id, reply_id) WHERE kind = 'REPLY';
+-- The functions below hide a reported comment or review by its target, which the reports consolidated further down fill.
+ALTER TABLE social_report ADD COLUMN IF NOT EXISTS target_id bigint;
 
 CREATE TABLE IF NOT EXISTS social_notice (
     id bigserial PRIMARY KEY,
@@ -760,10 +762,21 @@ LANGUAGE sql STABLE AS $$
         AND NOT a.is_private
 $$;
 
--- What shows by itself leaves out blocks and the viewer's own mutes; nothing for a comment that is gone.
+-- A reported comment leaves the reader who reported it, as a reported post does, and takes the thread it opened along.
+CREATE OR REPLACE FUNCTION comment_reported(viewer bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = viewer AND kind = source
+        AND target_id IN (message, CASE source
+            WHEN 'CHAPTER_COMMENT' THEN (SELECT parent_id FROM chapter_comment WHERE id = message)
+            WHEN 'PASSAGE_COMMENT' THEN (SELECT parent_id FROM passage_annotation WHERE id = message) END))
+$$;
+
+-- What shows by itself leaves out blocks, the viewer's own mutes and what they reported; nothing for a comment that is
+-- gone.
 CREATE OR REPLACE FUNCTION comment_can_read(viewer bigint, source text, message bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$
-    SELECT coalesce(bool_and(NOT social_hidden(viewer, author)), false) FROM comment_authors(source, message) author
+    SELECT coalesce(bool_and(NOT social_hidden(viewer, author)), false) AND NOT comment_reported(viewer, source, message)
+    FROM comment_authors(source, message) author
 $$;
 
 -- A deliberate gesture, such as a reply, a reaction or a report, stops at a block only: a mute limits nothing.
@@ -783,12 +796,13 @@ LANGUAGE sql STABLE AS $$
         END, false)
 $$;
 
--- The bell leaves out the members its owner hides, and the whole threads they opened, as the discussion does. A line whose
--- comment is gone keeps the test on its actor alone.
+-- The bell leaves out the members its owner hides, what they reported, and the whole threads these opened, as the
+-- discussion does. A line whose comment is gone keeps the test on its actor alone.
 CREATE OR REPLACE FUNCTION notification_visible(recipient bigint, actor bigint, source text, message bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT NOT social_hidden(recipient, actor)
         AND NOT EXISTS (SELECT 1 FROM comment_authors(source, message) author WHERE social_hidden(recipient, author))
+        AND NOT comment_reported(recipient, source, message)
 $$;
 
 -- Approved readers retain access to a private author's posts after both sides of the follow have gone.
@@ -831,11 +845,14 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
             SELECT 1 FROM social_report WHERE reporter_id = viewer AND reply_id = entry.id AND kind = 'REPLY'))
 $$;
 
--- Within an author's audience, apply the same moderation and personal restrictions to a post and its replies.
+-- Within an author's audience, apply the same moderation and personal restrictions to a post and its replies. A reported
+-- review leaves with the posts that share it.
 CREATE OR REPLACE FUNCTION social_post_allowed(viewer bigint, entry social_post) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT (entry.hidden_at IS NULL OR entry.author_id = viewer)
         AND NOT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = viewer AND post_id = entry.id AND kind = 'POST')
+        AND (entry.review_id IS NULL OR NOT EXISTS (
+            SELECT 1 FROM social_report WHERE reporter_id = viewer AND target_id = entry.review_id AND kind = 'REVIEW'))
         AND NOT EXISTS (SELECT 1 FROM social_hidden_post WHERE owner_id = viewer AND post_id = entry.id)
 $$;
 
@@ -1060,6 +1077,14 @@ CREATE INDEX IF NOT EXISTS member_chapter_read ON member_chapter (user_id, chapt
 CREATE INDEX IF NOT EXISTS member_chapter_chapter ON member_chapter (chapter_id) WHERE chapter_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS member_chapter_finished ON member_chapter (user_id, finished_at DESC)
     WHERE finished_at IS NOT NULL;
+
+-- Every finish of a member's chapters, which their reading days, streaks, calendar and hours count: member_chapter keeps
+-- the last one alone (2026-12-23_44_chapter_finishes).
+CREATE TABLE IF NOT EXISTS member_chapter_finish (
+    member_chapter_id bigint NOT NULL REFERENCES member_chapter ON DELETE CASCADE,
+    finished_at       timestamptz NOT NULL,
+    PRIMARY KEY (member_chapter_id, finished_at)
+);
 
 -- When a member read a chapter, for the stats, the suggestions of readers and the novels in common: its last finish, else
 -- its last reading. A clear of the history takes that reading away, not the position it reached, whose date then stands
@@ -1365,6 +1390,9 @@ ALTER TABLE social_report ALTER COLUMN target_id SET NOT NULL;
 -- One open report per reader and target. Detail: db/migrations/2026-12-21_35_repeat_reports.sql
 CREATE UNIQUE INDEX IF NOT EXISTS report_one_per_reader ON social_report (reporter_id, kind, target_id)
     WHERE reviewed_at IS NULL AND expired_at IS NULL;
+-- What a reader reported leaves them. Detail: db/migrations/2026-12-23_45_reported_contributions.sql
+CREATE INDEX IF NOT EXISTS report_reader_content ON social_report (reporter_id, kind, target_id)
+    WHERE kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT', 'REVIEW');
 CREATE INDEX IF NOT EXISTS report_case ON social_report(kind, target_id, id DESC);
 CREATE INDEX IF NOT EXISTS report_pending ON social_report(id DESC) WHERE reviewed_at IS NULL;
 CREATE INDEX IF NOT EXISTS report_retention ON social_report(coalesce(reviewed_at, created_at)) WHERE expired_at IS NULL;
