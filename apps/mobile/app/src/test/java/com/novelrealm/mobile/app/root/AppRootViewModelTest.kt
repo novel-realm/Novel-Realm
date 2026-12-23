@@ -2,13 +2,14 @@ package com.novelrealm.mobile.app.root
 
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
+import com.novelrealm.mobile.core.data.preferences.AppTheme
+import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.network.CommunityTerms
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.shade.LOCAL_NOTIFICATION_ID
 import com.novelrealm.mobile.core.data.shade.PushTarget
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
@@ -71,10 +72,11 @@ class AppRootViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         preferences.themeMode.set(ThemeMode.DARK)
-        preferences.accent.set(AccentId.AMBER)
+        preferences.appTheme.set(AppTheme.NORD)
 
         assertEquals(
-            AppRootUiState(isSignedIn = false, themeMode = ThemeMode.DARK, accent = AccentId.AMBER),
+            AppRootUiState(isSignedIn = false, themeMode = ThemeMode.DARK,
+                themeChoice = AppThemeChoice(AppTheme.NORD)),
             viewModel.uiState.value,
         )
     }

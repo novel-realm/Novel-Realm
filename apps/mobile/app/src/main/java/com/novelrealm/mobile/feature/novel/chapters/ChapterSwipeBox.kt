@@ -114,10 +114,12 @@ private fun BoxScope.SwipeBackground(spec: NrSwipeSpec, offset: Float, threshold
     val towardEnd = offset > 0f
     val command = if (towardEnd) spec.start else spec.end
     val colors = MaterialTheme.colorScheme
-    val color = if (abs(offset) >= threshold) colors.primaryContainer else colors.surfaceContainerLowest
+    val armed = abs(offset) >= threshold
+    val color = if (armed) colors.primaryContainer else colors.surfaceContainerLowest
+    val ink = if (armed) colors.onPrimaryContainer else colors.onSurface
 
     Box(Modifier.matchParentSize().background(color).padding(horizontal = NrSpace.lg),
         contentAlignment = if (towardEnd) Alignment.CenterStart else Alignment.CenterEnd) {
-        command?.let { NrIcon(NrIconSpec(it.icon, null), tint = colors.onPrimaryContainer) }
+        command?.let { NrIcon(NrIconSpec(it.icon, null), tint = ink) }
     }
 }

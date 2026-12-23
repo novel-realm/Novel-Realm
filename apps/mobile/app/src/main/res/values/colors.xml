@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The window background at launch, before Compose draws. Same values as NovelBackgroundLight and
-         NovelBackgroundDark in ui/theme/Color.kt. -->
-    <color name="novel_background_light">#FFFAFAFA</color>
-    <color name="novel_background_dark">#FF0A0A0C</color>
+    <!-- The window background at launch, before Compose draws. The backgrounds of the default theme,
+         in TachiyomiColorScheme.kt. -->
+    <color name="novel_background_light">#FFFEFBFF</color>
+    <color name="novel_background_dark">#FF1B1B1F</color>
 </resources>

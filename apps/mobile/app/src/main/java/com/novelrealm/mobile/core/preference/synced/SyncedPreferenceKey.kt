@@ -11,7 +11,6 @@ package com.novelrealm.mobile.core.preference.synced
  */
 enum class SyncedPreferenceKey(val key: String, val kind: Kind) {
     THEME_MODE("themeMode", Kind.STRING),
-    ACCENT("accent", Kind.STRING),
     APP_THEME("appTheme", Kind.STRING),
     PURE_BLACK("pureBlack", Kind.BOOLEAN),
     READER_THEME("reader.themeId", Kind.STRING),

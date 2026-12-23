@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.appearance.theme
 
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppTheme
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
@@ -29,17 +28,14 @@ class AppearanceViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         viewModel.onAction(AppearanceAction.SelectThemeMode(ThemeMode.DARK))
-        viewModel.onAction(AppearanceAction.SelectAccent(AccentId.entries.last()))
-
         viewModel.onAction(AppearanceAction.SelectAppTheme(AppTheme.NORD))
         viewModel.onAction(AppearanceAction.SetPureBlack(true))
 
-        val expected = AppearanceUiState(themeMode = ThemeMode.DARK, accent = AccentId.entries.last(),
-            choice = AppThemeChoice(AppTheme.NORD, true))
+        val expected = AppearanceUiState(themeMode = ThemeMode.DARK, choice = AppThemeChoice(AppTheme.NORD, true))
         assertEquals(expected, viewModel.uiState.value)
         assertEquals(expected.choice, store.appearance().themeChoice)
         assertEquals(ThemeMode.DARK, store.themeMode.get())
-        assertEquals(AccentId.entries.last(), store.accent.get())
+        assertEquals(AppTheme.NORD, store.appTheme.get())
     }
 
     @Test

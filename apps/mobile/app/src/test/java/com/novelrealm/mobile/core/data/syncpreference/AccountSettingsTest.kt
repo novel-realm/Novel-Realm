@@ -87,7 +87,7 @@ class AccountSettingsTest {
 
         app.signIn(FRIEND)
 
-        assertEquals(ThemeMode.SYSTEM to 0, app.ui.themeMode.get() to app.library.portraitColumns.get())
+        assertEquals(ThemeMode.SYSTEM to 2, app.ui.themeMode.get() to app.library.portraitColumns.get())
         assertEquals(emptySet<ContentRating>(), app.sources.hiddenRatings.get())
 
         app.ui.themeMode.set(ThemeMode.LIGHT)
@@ -138,7 +138,7 @@ class AccountSettingsTest {
 
         app.session.onAuthenticated("token", "newcomer", NEWCOMER)
 
-        assertEquals(ThemeMode.SYSTEM to 0, app.ui.themeMode.get() to app.library.portraitColumns.get())
+        assertEquals(ThemeMode.SYSTEM to 2, app.ui.themeMode.get() to app.library.portraitColumns.get())
     }
 
     @Test

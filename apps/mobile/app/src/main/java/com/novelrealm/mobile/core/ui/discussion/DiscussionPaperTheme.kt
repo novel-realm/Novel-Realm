@@ -12,6 +12,6 @@ private const val LIGHT_INK_LUMINANCE = 0.5f
 internal fun DiscussionPaperTheme(ink: Color, appearance: NrAppearance, content: @Composable NrAppearance.() -> Unit) {
     val darkPaper = ink.luminance() > LIGHT_INK_LUMINANCE
 
-    val paper = NrAppearance(darkPaper, appearance.accent, appearance.motion, appearance.choice)
+    val paper = NrAppearance(darkPaper, appearance.motion, appearance.choice)
     NovelRealmTheme(paper, content)
 }

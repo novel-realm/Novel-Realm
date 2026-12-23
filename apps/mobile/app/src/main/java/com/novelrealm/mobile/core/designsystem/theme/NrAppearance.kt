@@ -10,13 +10,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.luminance
 import com.novelrealm.mobile.core.designsystem.color.NrColors
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
+import com.novelrealm.mobile.core.designsystem.colorscheme.system.fixedColorScheme
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 
 @Immutable
-data class NrAppearance(val dark: Boolean, val accent: AccentPalette, val motion: NrMotion,
+data class NrAppearance(val dark: Boolean, val motion: NrMotion,
     val choice: PaletteOptions = PaletteOptions(), private val scheme: ColorScheme? = null) {
-    val colors = NrColors(dark, accent, scheme)
+    val colors = NrColors(dark, scheme ?: fixedColorScheme(choice.theme, dark))
 
     internal fun resolved(scheme: ColorScheme) = copy(scheme = scheme)
 
@@ -41,16 +42,7 @@ internal fun materialAppearance(): NrAppearance {
     val scheme = MaterialTheme.colorScheme
     val motion = platformMotion()
 
-    return remember(scheme, dark, motion) {
-        val accent = AccentPalette.names.asSequence().map(AccentPalette::named).firstOrNull {
-            val base = NrColors(dark, it)
-            base.accentInk == scheme.primary && base.accentSoft == scheme.primaryContainer &&
-                base.canvas == scheme.background
-        }
-
-        if (accent != null) NrAppearance(dark, accent, motion)
-        else NrAppearance(dark, AccentPalette.Default, motion).resolved(scheme)
-    }
+    return remember(scheme, dark, motion) { NrAppearance(dark, motion).resolved(scheme) }
 }
 
 @Composable

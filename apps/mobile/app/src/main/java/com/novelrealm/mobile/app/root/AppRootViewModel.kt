@@ -184,7 +184,6 @@ private fun SessionStore.rootState(isSignedIn: Boolean, appearance: AppAppearanc
     pendingTarget: PushTarget?, banner: OwnBanner) = AppRootUiState(
     isSignedIn = isSignedIn,
     themeMode = appearance.themeMode,
-    accent = appearance.accent,
     themeChoice = appearance.themeChoice,
     pendingTarget = pendingTarget?.takeIf { it.conversationId == null || it.recipientId != null &&
         it.recipientId == userId() },

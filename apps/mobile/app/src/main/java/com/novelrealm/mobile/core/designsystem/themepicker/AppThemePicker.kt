@@ -59,8 +59,7 @@ fun AppThemePicker(choice: PaletteOptions, onSelect: (ThemePalette) -> Unit, mod
             val active = theme == selected
             Column(Modifier.width(columnWidth).selectable(active, role = Role.RadioButton) { onSelect(theme) }
                 .padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val preview = NrAppearance(appearance.dark, appearance.accent, appearance.motion,
-                    choice.copy(theme = theme))
+                val preview = NrAppearance(appearance.dark, appearance.motion, choice.copy(theme = theme))
                 NovelRealmTheme(preview) { AppThemePreviewItem(active, Modifier.width(PreviewWidth)) }
                 Spacer(Modifier.height(8.dp))
                 Text(labels.getValue(theme), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, minLines = 2,

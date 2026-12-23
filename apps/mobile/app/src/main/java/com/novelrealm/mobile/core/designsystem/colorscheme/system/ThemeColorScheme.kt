@@ -24,10 +24,10 @@ import com.novelrealm.mobile.core.designsystem.colorscheme.pastel.CatppuccinColo
 import com.novelrealm.mobile.core.designsystem.colorscheme.pastel.LavenderColorScheme
 import com.novelrealm.mobile.core.designsystem.colorscheme.pastel.StrawberryColorScheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.designsystem.theme.materialScheme
 import com.novelrealm.mobile.core.designsystem.tonal.seedColorScheme
 
 private val palettes = mapOf(
+    ThemePalette.DEFAULT to TachiyomiColorScheme,
     ThemePalette.CATPPUCCIN to CatppuccinColorScheme,
     ThemePalette.GREEN_APPLE to GreenAppleColorScheme,
     ThemePalette.LAVENDER to LavenderColorScheme,
@@ -43,8 +43,9 @@ private val palettes = mapOf(
     ThemePalette.MONOCHROME to MonochromeColorScheme,
 )
 
-internal fun fixedColorScheme(theme: ThemePalette, dark: Boolean): ColorScheme? =
-    palettes[theme]?.let { if (dark) it.darkScheme else it.lightScheme }
+/** The palette of [theme], the default one for a theme drawn from the phone or from a banner. */
+internal fun fixedColorScheme(theme: ThemePalette, dark: Boolean): ColorScheme =
+    (palettes[theme] ?: TachiyomiColorScheme).let { if (dark) it.darkScheme else it.lightScheme }
 
 @Composable
 internal fun themeColorScheme(appearance: NrAppearance): ColorScheme {
@@ -61,7 +62,7 @@ private fun resolvedColorScheme(context: Context, appearance: NrAppearance): Col
         dynamic ->
             if (appearance.dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         choice.theme == ThemePalette.BANNER && choice.seed != null -> seedColorScheme(choice.seed, appearance.dark)
-        else -> fixedColorScheme(choice.theme, appearance.dark) ?: appearance.materialScheme()
+        else -> fixedColorScheme(choice.theme, appearance.dark)
     }
 
     return if (appearance.dark && choice.pureBlack) scheme.pureBlack(dynamic) else scheme

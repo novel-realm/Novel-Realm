@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
@@ -36,7 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-private val appearance = NrAppearance(dark = false, accent = AccentPalette.Default, motion = NrMotion.Full)
+private val appearance = NrAppearance(dark = false, motion = NrMotion.Full)
 private val CAT = gif(id = "cat", url = "https://gif/cat.gif")
 private const val PAST_THE_LONG_PRESS_MILLIS = 100L
 

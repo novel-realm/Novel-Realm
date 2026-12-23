@@ -15,15 +15,16 @@ class ThemeColorSchemeTest {
         assertEquals(ThemePalette.BANNER, ThemePalette.available(dynamic = true)[2])
         assertFalse(ThemePalette.MONET in ThemePalette.available(dynamic = false))
         assertFalse(ThemePalette.BANNER in ThemePalette.available(dynamic = true, banner = false))
-        assertEquals(null, fixedColorScheme(ThemePalette.BANNER, dark = false))
+        assertEquals(TachiyomiColorScheme.lightScheme, fixedColorScheme(ThemePalette.BANNER, dark = false))
+        assertEquals(TachiyomiColorScheme.darkScheme, fixedColorScheme(ThemePalette.DEFAULT, dark = true))
 
         val drawn = setOf(ThemePalette.DEFAULT, ThemePalette.MONET, ThemePalette.BANNER)
         val fixed = ThemePalette.entries.filter { it !in drawn }
         assertEquals(13, fixed.size)
 
         fixed.forEach { theme ->
-            val light = requireNotNull(fixedColorScheme(theme, false))
-            val dark = requireNotNull(fixedColorScheme(theme, true))
+            val light = fixedColorScheme(theme, false)
+            val dark = fixedColorScheme(theme, true)
             assertNotEquals(theme.id, light.background, dark.background)
             assertTrue(theme.id, light.onSurface != light.surface && dark.onSurface != dark.surface)
         }
@@ -31,9 +32,9 @@ class ThemeColorSchemeTest {
 
     @Test
     fun pureBlackKeepsTheAccentAndUsesMihonsSurfaceLevels() {
-        val dark = requireNotNull(fixedColorScheme(ThemePalette.CATPPUCCIN, true))
+        val dark = fixedColorScheme(ThemePalette.CATPPUCCIN, true)
         assertEquals(Color(0xFFCBA6F7), dark.primary)
-        assertEquals(Color(0xFF8839EF), fixedColorScheme(ThemePalette.CATPPUCCIN, false)?.primary)
+        assertEquals(Color(0xFF8839EF), fixedColorScheme(ThemePalette.CATPPUCCIN, false).primary)
 
         val oled = dark.pureBlack(dynamic = false)
         assertEquals(Color.Black, oled.background)

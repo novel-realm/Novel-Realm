@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.preference.settings
 
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppTheme
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
@@ -32,7 +31,7 @@ class UiPreferencesTest {
         preferences.appTheme.set(AppTheme.NORD)
         preferences.themeDarkAmoled.set(true)
 
-        val expected = AppAppearance(ThemeMode.DARK, AccentId.DEFAULT, AppThemeChoice(AppTheme.NORD, true))
+        val expected = AppAppearance(ThemeMode.DARK, AppThemeChoice(AppTheme.NORD, true))
 
         assertEquals(AppAppearance(), seen.first())
         assertEquals(expected, seen.last())
@@ -58,7 +57,7 @@ class UiPreferencesTest {
 
         signedIn.value = ProfileKey.Account(4)
 
-        assertEquals(listOf(AppAppearance(), AppAppearance(ThemeMode.DARK, AccentId.DEFAULT,
+        assertEquals(listOf(AppAppearance(), AppAppearance(ThemeMode.DARK,
             AppThemeChoice(AppTheme.NORD, true))), seen)
     }
 
@@ -68,10 +67,10 @@ class UiPreferencesTest {
         val preferences = UiPreferences(store)
 
         preferences.themeMode.set(ThemeMode.DARK)
-        preferences.accent.set(AccentId.AMBER)
+        preferences.appTheme.set(AppTheme.NORD)
         preferences.dateFormat.set(CalendarDateFormat.ISO)
 
-        assertEquals(mapOf("themeMode" to ThemeMode.DARK, "accent" to AccentId.AMBER),
+        assertEquals(mapOf("themeMode" to ThemeMode.DARK, "appTheme" to AppTheme.NORD),
             store.getAll() - CalendarDateFormat.KEY)
         assertNull(SyncedPreferenceKey.of(CalendarDateFormat.KEY))
     }

@@ -65,76 +65,28 @@ object NrSharedTokens {
     }
 
     object Light {
-        val canvas = Color(0xFFFAFAFA)
-        val surface = Color(0xFFFFFFFF)
-        val surfaceSubtle = Color(0xFFF4F4F5)
-        val surfaceRaised = Color(0xFFFFFFFF)
         val ink = Color(0xFF0A0A0C)
-        val inkMuted = Color(0xFF71717A)
-        val inkOnSubtle = Color(0xFF63636D)
-        val outline = Color(0xFFE4E4E7)
-        val outlineStrong = Color(0xFF63636D)
         val successInk = Color(0xFF166534)
         val successSurface = Color(0xFFDCFCE7)
         val warningInk = Color(0xFF854D0E)
         val warningSurface = Color(0xFFFEF3C7)
-        val dangerInk = Color(0xFFB91C1C)
-        val dangerSurface = Color(0xFFFEE2E2)
-        val onDanger = Color(0xFFFFFFFF)
-        val onAccentFill = Color(0xFF0A0A0C)
         val onMedia = Color(0xFFFFFFFF)
     }
 
     object Dark {
-        val canvas = Color(0xFF0A0A0C)
-        val surface = Color(0xFF17171B)
-        val surfaceSubtle = Color(0xFF232329)
-        val surfaceRaised = Color(0xFF232329)
-        val ink = Color(0xFFF4F4F5)
-        val inkMuted = Color(0xFFA1A1AA)
-        val inkOnSubtle = Color(0xFFA1A1AA)
-        val outline = Color(0xFF3F3F46)
-        val outlineStrong = Color(0xFF85858F)
         val successInk = Color(0xFF86EFAC)
         val successSurface = Color(0xFF143223)
         val warningInk = Color(0xFFFCD34D)
         val warningSurface = Color(0xFF332913)
-        val dangerInk = Color(0xFFFCA5A5)
-        val dangerSurface = Color(0xFF3B1C22)
-        val onDanger = Color(0xFF0A0A0C)
-        val onAccentFill = Color(0xFF0A0A0C)
         val onMedia = Color(0xFFFFFFFF)
     }
 
     object Accents {
-        val crimson = AccentPalette(
-            Color(0xFFF43F5E), Color(0xFFE11D48), Color(0xFFFB7185),
-            Color(0xFFBE123C), Color(0xFFFFD9DE), Color(0xFF3B252C),
-        )
-
-        val ember = AccentPalette(
-            Color(0xFFF97316), Color(0xFFEA580C), Color(0xFFFB923C),
-            Color(0xFF9A3412), Color(0xFFFFE0C7), Color(0xFF3B2B20),
-        )
-
-        val amber = AccentPalette(
-            Color(0xFFF59E0B), Color(0xFFD97706), Color(0xFFFBBF24),
-            Color(0xFF92400E), Color(0xFFFCEBC4), Color(0xFF3B321C),
-        )
-
-        val emerald = AccentPalette(
-            Color(0xFF10B981), Color(0xFF059669), Color(0xFF34D399),
-            Color(0xFF065F46), Color(0xFFC9F2E2), Color(0xFF1C352F),
-        )
-
-        val azure = AccentPalette(
-            Color(0xFF3B82F6), Color(0xFF2563EB), Color(0xFF60A5FA),
-            Color(0xFF1D4ED8), Color(0xFFD4E3FF), Color(0xFF232E3F),
-        )
-
-        val violet = AccentPalette(
-            Color(0xFF8B5CF6), Color(0xFF7C3AED), Color(0xFFA78BFA),
-            Color(0xFF6D28D9), Color(0xFFE6DCFD), Color(0xFF2E2A3F),
-        )
+        val crimson = AccentPalette(Color(0xFFF43F5E), Color(0xFFFB7185), Color(0xFFBE123C))
+        val ember = AccentPalette(Color(0xFFF97316), Color(0xFFFB923C), Color(0xFF9A3412))
+        val amber = AccentPalette(Color(0xFFF59E0B), Color(0xFFFBBF24), Color(0xFF92400E))
+        val emerald = AccentPalette(Color(0xFF10B981), Color(0xFF34D399), Color(0xFF065F46))
+        val azure = AccentPalette(Color(0xFF3B82F6), Color(0xFF60A5FA), Color(0xFF1D4ED8))
+        val violet = AccentPalette(Color(0xFF8B5CF6), Color(0xFFA78BFA), Color(0xFF6D28D9))
     }
 }

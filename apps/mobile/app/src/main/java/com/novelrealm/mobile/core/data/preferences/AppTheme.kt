@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import com.novelrealm.mobile.R
 
 enum class AppTheme(val id: String, @param:StringRes val label: Int) {
-    DEFAULT("novel-realm", R.string.app_name),
+    DEFAULT("novel-realm", R.string.kit_theme_default_label),
     MONET("monet", R.string.kit_theme_dynamic_label),
     BANNER("banner", R.string.kit_theme_from_banner_label),
     CATPPUCCIN("catppuccin", R.string.kit_theme_catppuccin_label),

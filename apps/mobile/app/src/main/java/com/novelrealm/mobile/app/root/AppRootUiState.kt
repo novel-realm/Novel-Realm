@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.app.root
 
 import com.novelrealm.mobile.core.data.shade.PushTarget
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.OwnBanner
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
@@ -14,7 +13,6 @@ import com.novelrealm.mobile.core.data.preferences.ThemeMode
 data class AppRootUiState(
     val isSignedIn: Boolean,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accent: AccentId = AccentId.DEFAULT,
     val pendingTarget: PushTarget? = null,
     val accountId: Long? = null,
     val themeChoice: AppThemeChoice = AppThemeChoice(),

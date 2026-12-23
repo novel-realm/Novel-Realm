@@ -38,7 +38,6 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.network.resolveImageUrl
@@ -76,8 +75,7 @@ fun AppRootScreen(
     }
 
     val palette = PaletteOptions.fromId(uiState.themeChoice.theme.id, uiState.themeChoice.pureBlack)
-    val appearance = NrAppearance(darkTheme, AccentPalette.named(uiState.accent.id), systemMotion(),
-        palette.copy(seed = seed))
+    val appearance = NrAppearance(darkTheme, systemMotion(), palette.copy(seed = seed))
 
     NovelRealmTheme(appearance) {
         NrSurface(NrSurfaceSpec(NrSurfaceRole.Canvas, NrShape.none), modifier.fillMaxSize()) {

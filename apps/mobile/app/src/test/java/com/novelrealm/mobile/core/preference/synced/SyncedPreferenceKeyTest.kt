@@ -13,10 +13,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// Decision D10 of the local-first plan, under the names the server keeps in `member_preference`.
+// Decision D10 of the local-first plan, under the names the server keeps in `member_preference`. The accent, which only
+// tinted a default theme the app no longer has, left the list.
 private val D10_KEYS = mapOf(
     "themeMode" to SyncedPreferenceKey.Kind.STRING,
-    "accent" to SyncedPreferenceKey.Kind.STRING,
     "appTheme" to SyncedPreferenceKey.Kind.STRING,
     "pureBlack" to SyncedPreferenceKey.Kind.BOOLEAN,
     "reader.themeId" to SyncedPreferenceKey.Kind.STRING,

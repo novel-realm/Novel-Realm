@@ -38,7 +38,6 @@ import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.ThemePalette
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.sheet.DialogSystemBars
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.reader.chapter.ReaderContent
@@ -107,7 +106,7 @@ class AppThemePickerTest {
         compose.setContent {
             var theme by remember { mutableStateOf(ThemePalette.DEFAULT) }
             val choice = PaletteOptions(theme, pureBlack = true)
-            NovelRealmTheme(NrAppearance(true, AccentPalette.Amber, NrMotion.Instant, choice)) {
+            NovelRealmTheme(NrAppearance(true, NrMotion.Instant, choice)) {
                 val scheme = MaterialTheme.colorScheme
                 val tokens = this.colors
                 val paper = rememberReaderStyle(ReaderSettings(theme = ReaderTheme.SEPIA))
@@ -139,11 +138,11 @@ class AppThemePickerTest {
             val context = LocalContext.current
             val choice = PaletteOptions(ThemePalette.MONET)
             val values = mutableListOf<Color>()
-            NovelRealmTheme(NrAppearance(false, AccentPalette.Crimson, NrMotion.Instant, choice)) {
+            NovelRealmTheme(NrAppearance(false, NrMotion.Instant, choice)) {
                 values.add(MaterialTheme.colorScheme.primary)
             }
 
-            NovelRealmTheme(NrAppearance(true, AccentPalette.Crimson, NrMotion.Instant, choice)) {
+            NovelRealmTheme(NrAppearance(true, NrMotion.Instant, choice)) {
                 values.add(MaterialTheme.colorScheme.primary)
             }
 
@@ -165,10 +164,12 @@ class AppThemePickerTest {
         val theme = PaletteOptions(ThemePalette.NORD, pureBlack = true)
         val resources = InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent {
-            NovelRealmTheme(NrAppearance(true, AccentPalette.Crimson, NrMotion.Instant, theme)) {
+            NovelRealmTheme(NrAppearance(true, NrMotion.Instant, theme)) {
                 ReaderContent(state, {}, Modifier.testTag("reader"))
             }
         }
+
+        compose.onNodeWithTag("reader").performClick()
 
         val settings = resources.getString(R.string.reader_bar_settings_description)
         val controls = compose.onNodeWithContentDescription(settings)

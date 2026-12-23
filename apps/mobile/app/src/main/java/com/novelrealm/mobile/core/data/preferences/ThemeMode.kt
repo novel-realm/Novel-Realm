@@ -15,18 +15,3 @@ enum class ThemeMode(val id: String, @param:StringRes val label: Int) {
         fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM
     }
 }
-
-enum class AccentId(val id: String, @param:StringRes val label: Int) {
-    CRIMSON("crimson", R.string.kit_theme_crimson_label),
-    EMBER("ember", R.string.kit_theme_ember_label),
-    AMBER("amber", R.string.kit_theme_amber_label),
-    EMERALD("emerald", R.string.kit_theme_emerald_label),
-    AZURE("azure", R.string.kit_theme_azure_label),
-    VIOLET("violet", R.string.kit_theme_violet_label);
-
-    companion object {
-        val DEFAULT = CRIMSON
-
-        fun fromId(id: String?): AccentId = entries.firstOrNull { it.id == id } ?: DEFAULT
-    }
-}

@@ -10,7 +10,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import java.util.TimeZone
@@ -30,7 +29,7 @@ const val SCREENSHOT_SDK = 36
 
 private const val SCREENSHOTS = "src/test/screenshots"
 private const val ZONE = "Europe/Paris"
-private val appearance = NrAppearance(dark = false, accent = AccentPalette.Default, motion = NrMotion.Full)
+private val appearance = NrAppearance(dark = false, motion = NrMotion.Full)
 
 /**
  * Renders a composable under Robolectric's native graphics and hands the image to Roborazzi, which records it under

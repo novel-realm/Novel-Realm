@@ -25,15 +25,13 @@ import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
-internal data class CatalogOptions(val dark: Boolean, val accent: String, val motion: NrMotion?, val compact: Boolean)
+internal data class CatalogOptions(val dark: Boolean, val motion: NrMotion?, val compact: Boolean)
 
 internal data class CatalogChanges(
     val theme: (Boolean) -> Unit,
-    val accent: (String) -> Unit,
     val motion: (NrMotion?) -> Unit,
     val width: (Boolean) -> Unit,
 )
@@ -49,8 +47,6 @@ internal fun NrAppearance.CatalogSettings(options: CatalogOptions, changes: Cata
             ) {
                 CatalogChoices("Thème", listOf("Clair", "Sombre"),
                     if (options.dark) 1 else 0) { changes.theme(it == 1) }
-                CatalogChoices("Accent", listOf("Cramoisi", "Braise", "Ambre", "Émeraude", "Azur", "Violet"),
-                    AccentPalette.names.indexOf(options.accent)) { changes.accent(AccentPalette.names[it]) }
                 val motions = listOf(null, NrMotion.Full, NrMotion.Reduced, NrMotion.Instant)
                 CatalogChoices("Mouvement", listOf("Système", "Complet", "Réduit", "Aucun"),
                     motions.indexOf(options.motion)) {
