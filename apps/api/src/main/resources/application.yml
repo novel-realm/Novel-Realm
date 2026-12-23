@@ -135,6 +135,32 @@ app:
         attempts: 600
         window: 1h
 
+  # What the members share (CommunityPolicyService). A higher terms-version asks every member to accept the rules again
+  # before their next contribution. The limits are per member: a day for image and request, a minute for the others. The
+  # evidence of a report nobody reviewed goes after pending-evidence-days. See docs/architecture/security.md.
+  community:
+    terms-version: 1
+    pending-evidence-days: 180
+    limits:
+      comment: 120
+      post: 60
+      image: 500
+      message: 300
+      request: 100
+      reaction: 600
+      follow: 240
+      report: 120
+      review: 60
+      profile: 60
+
+  # The event streams a member may hold at once, one per open device: the oldest gives way to the next.
+  live:
+    max-devices: 10
+
+  # true converts the profile pictures stored before they were re-encoded, once, at the start of one instance.
+  images:
+    migrate: false
+
   # Server-only releases keep the previous APK. Older deployments supplied only the server version.
   # APP_MINIMUM_VERSION makes every older app update before it goes on. See docs/operations/deployment.md.
   release:

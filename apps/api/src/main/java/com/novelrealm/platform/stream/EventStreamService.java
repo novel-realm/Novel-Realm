@@ -70,7 +70,7 @@ public class EventStreamService {
 
     private final int maxDevices;
 
-    EventStreamService(@Qualifier(EXECUTOR) Executor executor, @Value("${app.live.max-devices:10}") int maxDevices) {
+    EventStreamService(@Qualifier(EXECUTOR) Executor executor, @Value("${app.live.max-devices}") int maxDevices) {
         this.maxDevices = maxDevices;
         this.executor = executor;
     }

@@ -1407,6 +1407,35 @@
         ],
         "type": "object"
       },
+      "DirectMentionResponse": {
+        "properties": {
+          "avatarUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "deleted": {
+            "default": false,
+            "type": "boolean"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "avatarUrl",
+          "deleted",
+          "id",
+          "pseudo"
+        ],
+        "type": "object"
+      },
       "DirectMessagePageResponse": {
         "properties": {
           "afterCursor": {
@@ -1561,7 +1590,7 @@
           },
           "mentions": {
             "items": {
-              "$ref": "#/components/schemas/DirectMemberResponse"
+              "$ref": "#/components/schemas/DirectMentionResponse"
             },
             "type": "array"
           },
@@ -1648,19 +1677,6 @@
         },
         "required": [
           "emoji"
-        ],
-        "type": "object"
-      },
-      "DirectReportRequest": {
-        "properties": {
-          "reason": {
-            "maxLength": 1000,
-            "minLength": 0,
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason"
         ],
         "type": "object"
       },
@@ -1953,12 +1969,6 @@
                 "args": [],
                 "status": 403
               },
-              "COMMENT_RATE_LIMITED": {
-                "args": [
-                  "seconds"
-                ],
-                "status": 429
-              },
               "COMMUNITY_TERMS_REQUIRED": {
                 "args": [],
                 "status": 403
@@ -2123,12 +2133,6 @@
               "IMAGES_NOT_YET_ALLOWED": {
                 "args": [],
                 "status": 403
-              },
-              "IMAGE_DAILY_LIMIT": {
-                "args": [
-                  "limit"
-                ],
-                "status": 429
               },
               "IMAGE_EXPIRED": {
                 "args": [],
@@ -2297,20 +2301,6 @@
                 "args": [],
                 "status": 409
               },
-              "MESSAGE_REPORT_REASON_REQUIRED": {
-                "args": [],
-                "status": 400
-              },
-              "MESSAGE_REPORT_REASON_TOO_LONG": {
-                "args": [
-                  "max"
-                ],
-                "status": 400
-              },
-              "MESSAGE_REQUEST_DAILY_LIMIT": {
-                "args": [],
-                "status": 429
-              },
               "MESSAGE_SELF_TARGET": {
                 "args": [],
                 "status": 400
@@ -2407,12 +2397,6 @@
               "POST_CHAPTER_NOVEL_MISMATCH": {
                 "args": [],
                 "status": 400
-              },
-              "POST_DAILY_LIMIT": {
-                "args": [
-                  "limit"
-                ],
-                "status": 429
               },
               "POST_DISCUSSION_HIDDEN": {
                 "args": [],
@@ -2976,12 +2960,6 @@
                 "args": [],
                 "status": 403
               },
-              "COMMENT_RATE_LIMITED": {
-                "args": [
-                  "seconds"
-                ],
-                "status": 429
-              },
               "COMMUNITY_TERMS_REQUIRED": {
                 "args": [],
                 "status": 403
@@ -3146,12 +3124,6 @@
               "IMAGES_NOT_YET_ALLOWED": {
                 "args": [],
                 "status": 403
-              },
-              "IMAGE_DAILY_LIMIT": {
-                "args": [
-                  "limit"
-                ],
-                "status": 429
               },
               "IMAGE_EXPIRED": {
                 "args": [],
@@ -3320,20 +3292,6 @@
                 "args": [],
                 "status": 409
               },
-              "MESSAGE_REPORT_REASON_REQUIRED": {
-                "args": [],
-                "status": 400
-              },
-              "MESSAGE_REPORT_REASON_TOO_LONG": {
-                "args": [
-                  "max"
-                ],
-                "status": 400
-              },
-              "MESSAGE_REQUEST_DAILY_LIMIT": {
-                "args": [],
-                "status": 429
-              },
               "MESSAGE_SELF_TARGET": {
                 "args": [],
                 "status": 400
@@ -3430,12 +3388,6 @@
               "POST_CHAPTER_NOVEL_MISMATCH": {
                 "args": [],
                 "status": 400
-              },
-              "POST_DAILY_LIMIT": {
-                "args": [
-                  "limit"
-                ],
-                "status": 429
               },
               "POST_DISCUSSION_HIDDEN": {
                 "args": [],
@@ -4275,7 +4227,7 @@
           },
           "mentions": {
             "items": {
-              "$ref": "#/components/schemas/MemberMentionResponse"
+              "$ref": "#/components/schemas/MentionResponse"
             },
             "type": "array"
           },
@@ -4387,26 +4339,6 @@
         },
         "required": [
           "relation"
-        ],
-        "type": "object"
-      },
-      "MemberMentionResponse": {
-        "properties": {
-          "handle": {
-            "type": "string"
-          },
-          "pseudo": {
-            "type": "string"
-          },
-          "userId": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "handle",
-          "pseudo",
-          "userId"
         ],
         "type": "object"
       },
@@ -4787,6 +4719,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "quoted": {
+            "default": false,
+            "type": "boolean"
+          },
           "spoiler": {
             "type": "boolean"
           },
@@ -4804,6 +4740,7 @@
           "bookTitle",
           "excerpt",
           "postId",
+          "quoted",
           "spoiler",
           "spoilerHidden",
           "thumbnailUrl"
@@ -4933,6 +4870,7 @@
         "enum": [
           "OPEN",
           "REQUEST",
+          "PENDING",
           "CLOSED"
         ],
         "type": "string"
@@ -4964,6 +4902,9 @@
       },
       "MessagingSettingsResponse": {
         "properties": {
+          "defaultAudience": {
+            "$ref": "#/components/schemas/EffectiveAudience"
+          },
           "effectiveAudience": {
             "$ref": "#/components/schemas/EffectiveAudience"
           },
@@ -4983,6 +4924,7 @@
           }
         },
         "required": [
+          "defaultAudience",
           "effectiveAudience",
           "pushPreviews",
           "readReceipts",
@@ -6390,6 +6332,10 @@
       },
       "ReactToCommentRequest": {
         "properties": {
+          "active": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "emoji": {
             "minLength": 1,
             "type": "string"
@@ -6402,6 +6348,10 @@
       },
       "ReactToPassageRequest": {
         "properties": {
+          "active": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "blockIndex": {
             "format": "int32",
             "minimum": 0,
@@ -6776,8 +6726,6 @@
       "SheetChapterRequest": {
         "properties": {
           "address": {
-            "maxLength": 512,
-            "minLength": 0,
             "type": "string"
           },
           "name": {
@@ -6883,7 +6831,7 @@
             "type": "array"
           },
           "coverUrl": {
-            "maxLength": 255,
+            "maxLength": 500,
             "minLength": 0,
             "nullable": true,
             "pattern": "^https://\\S+$",
@@ -7145,6 +7093,11 @@
           "kind": {
             "type": "string"
           },
+          "messageId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "novelId": {
             "format": "int64",
             "nullable": true,
@@ -7170,6 +7123,11 @@
           "read": {
             "type": "boolean"
           },
+          "replyId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "seq": {
             "format": "int64",
             "type": "integer"
@@ -7192,11 +7150,13 @@
           "excerpt",
           "id",
           "kind",
+          "messageId",
           "novelId",
           "novelRef",
           "novelTitle",
           "postId",
           "read",
+          "replyId",
           "seq"
         ],
         "type": "object"
@@ -8080,7 +8040,6 @@
           },
           "durationAdd": {
             "format": "int64",
-            "minimum": 0,
             "type": "integer"
           },
           "finished": {
@@ -8194,7 +8153,8 @@
           "NOVEL",
           "CHAPTER",
           "CATEGORY",
-          "PREFERENCE"
+          "PREFERENCE",
+          "HISTORY_CLEAR"
         ],
         "type": "string"
       },
@@ -9189,12 +9149,6 @@
                 "args": [],
                 "status": 403
               },
-              "COMMENT_RATE_LIMITED": {
-                "args": [
-                  "seconds"
-                ],
-                "status": 429
-              },
               "COMMUNITY_TERMS_REQUIRED": {
                 "args": [],
                 "status": 403
@@ -9359,12 +9313,6 @@
               "IMAGES_NOT_YET_ALLOWED": {
                 "args": [],
                 "status": 403
-              },
-              "IMAGE_DAILY_LIMIT": {
-                "args": [
-                  "limit"
-                ],
-                "status": 429
               },
               "IMAGE_EXPIRED": {
                 "args": [],
@@ -9533,20 +9481,6 @@
                 "args": [],
                 "status": 409
               },
-              "MESSAGE_REPORT_REASON_REQUIRED": {
-                "args": [],
-                "status": 400
-              },
-              "MESSAGE_REPORT_REASON_TOO_LONG": {
-                "args": [
-                  "max"
-                ],
-                "status": 400
-              },
-              "MESSAGE_REQUEST_DAILY_LIMIT": {
-                "args": [],
-                "status": 429
-              },
               "MESSAGE_SELF_TARGET": {
                 "args": [],
                 "status": 400
@@ -9643,12 +9577,6 @@
               "POST_CHAPTER_NOVEL_MISMATCH": {
                 "args": [],
                 "status": 400
-              },
-              "POST_DAILY_LIMIT": {
-                "args": [
-                  "limit"
-                ],
-                "status": 429
               },
               "POST_DISCUSSION_HIDDEN": {
                 "args": [],
@@ -10114,6 +10042,10 @@
       },
       "VoteOnCommentRequest": {
         "properties": {
+          "active": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "value": {
             "format": "int32",
             "type": "integer"
@@ -14009,6 +13941,15 @@
               },
               "type": "array"
             }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -14466,6 +14407,7 @@
             "schema": {
               "enum": [
                 "inbox",
+                "unread",
                 "requests",
                 "archived"
               ],
@@ -15407,7 +15349,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DirectReportRequest"
+                "$ref": "#/components/schemas/SocialReportRequest"
               }
             }
           },
@@ -15521,7 +15463,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DirectReportRequest"
+                "$ref": "#/components/schemas/SocialReportRequest"
               }
             }
           },
@@ -17763,6 +17705,80 @@
         ]
       }
     },
+    "/api/social/notifications/unread": {
+      "put": {
+        "operationId": "SocialInbox_unreadGroup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keys",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
+    "/api/social/notifications/unread-count": {
+      "get": {
+        "operationId": "SocialInbox_inboxUnreadCount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialInbox"
+        ]
+      }
+    },
     "/api/social/notifications/{id}": {
       "get": {
         "operationId": "SocialInbox_noticeTarget",
@@ -17987,6 +18003,15 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
