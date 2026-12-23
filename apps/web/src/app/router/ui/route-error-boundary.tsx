@@ -7,7 +7,7 @@ export function RouteErrorBoundary() {
   const detail = isRouteErrorResponse(error) ? `${String(error.status)} ${error.statusText}` : null
 
   return (
-    <div className='dark flex min-h-[60vh] flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground'>
+    <div className='flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center'>
       <h1 className='font-heading text-2xl font-bold tracking-tight'>Une erreur est survenue</h1>
       <p className='max-w-md text-sm text-muted-foreground'>
         La page n'a pas pu s'afficher. Réessaie dans un instant{detail === null ? '.' : ` (${detail}).`}
