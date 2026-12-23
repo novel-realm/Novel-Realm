@@ -1,0 +1,55 @@
+package com.novelrealm.mobile.feature.reader.session
+
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
+import com.novelrealm.mobile.core.database.SEED_TIME
+import com.novelrealm.mobile.core.database.chapters
+import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.feature.reader.chapter.ReaderTestbed
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReaderChapterLoaderTest {
+
+    @Test
+    fun aChapterTheSiteRemovedLeadsToTheOnesAroundItAndTheyLeadBackToIt() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        // In the reader's order: the site lists the newest first
+        val ids = bed.database.chapters(bed.database.novel().id, 3).sortedByDescending { it.sourceOrder }.map { it.id }
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+
+        ChapterListRepository(bed.database.handler)
+            .updateFromRemote(ChapterListChange(removedIds = listOf(ids[1]), removedAt = SEED_TIME))
+
+        val removed = loader.viewerChapters(checkNotNull(loader.chapter(ids[1])))
+        val next = loader.viewerChapters(checkNotNull(loader.chapter(ids[2])))
+
+        assertEquals(listOf(ids[0], ids[1], ids[2]),
+            listOf(removed.prevChapter?.id, removed.currChapter.id, removed.nextChapter?.id))
+        assertEquals(ids[1], next.prevChapter?.id)
+    }
+
+    @Test
+    fun theReaderGoesThroughARemovedChapterWhileItIsDownloadedAndTheSiteHasNoOtherOfItsNumber() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        val novel = bed.database.novel()
+        val rows = bed.database.chapters(novel.id, 4).sortedByDescending { it.sourceOrder }
+        val twin = networkChapter(novel.id, 2).copy(url = "/moved/2")
+
+        ChapterListRepository(bed.database.handler).updateFromRemote(ChapterListChange(added = listOf(twin),
+            removedIds = rows.drop(1).map { it.id }, removedAt = SEED_TIME))
+        // Two of the removed ones are downloaded, and the site lists another of the number of the second
+        listOf(rows[1], rows[2]).forEach { bed.download(novel.url, it.url, "A text") }
+
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+
+        loader.viewerChapters(checkNotNull(loader.chapter(rows[0].id)))
+
+        assertEquals(listOf(rows[0].url, rows[1].url, "/moved/2"), loader.chapters.map { it.url })
+    }
+}

@@ -81,8 +81,10 @@ fun getChapterSort(novel: Novel, sortDescending: Boolean = novel.sortDescending(
         Novel.CHAPTER_SORTING_NUMBER -> compareBy { it.chapterNumber }
         Novel.CHAPTER_SORTING_UPLOAD_DATE -> compareBy { it.dateUpload }
         Novel.CHAPTER_SORTING_ALPHABET -> Comparator { first, second -> collator.compare(first.name, second.name) }
-        // The site lists the newest first: its order read backwards is the oldest first.
-        else -> compareByDescending { it.sourceOrder }
+        // The site lists the newest first: its order read backwards is the oldest first. A chapter the site removed
+        // holds the place of the one it came after
+        else -> compareByDescending<Chapter> { it.sourceOrder }.thenBy { it.removedAt != null }
+            .thenBy { it.chapterNumber }
     }
 
     return if (sortDescending) ascending.reversed() else ascending

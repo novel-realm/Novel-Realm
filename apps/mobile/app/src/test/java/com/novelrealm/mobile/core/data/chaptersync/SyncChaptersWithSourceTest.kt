@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.core.data.chaptersync
 
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
+import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
 import com.novelrealm.mobile.core.data.source.PagedSource
+import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.siteChapters
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
@@ -17,7 +19,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A site list of chapters 1 to 12 without chapter 4, the newest first. */
-private val WITHOUT_FOUR = siteChapters(1..12).filterNot { it.url == "/chapter/4" }
+private val WITHOUT_FOUR = siteChapters(1..12).without(4)
+
+/** This list of a site less its chapters [numbers]. */
+private fun List<SChapter>.without(vararg numbers: Int) = filterNot { it.chapterNumber.toInt() in numbers }
 
 class SyncChaptersWithSourceTest {
 
@@ -68,6 +73,55 @@ class SyncChaptersWithSourceTest {
         harness.list(novel, PagedSource(WITHOUT_FOUR.chunked(4)))
 
         assertEquals(FLOW_START, harness.rows(novel.id).getValue("/chapter/4").state_removed_at)
+    }
+
+    @Test
+    fun aRemovedChapterKeepsItsPlaceAsTheSiteAddsAndDropsOthers() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.fixture.novel()
+
+        harness.downloadedUrls += listOf("/chapter/4", "/chapter/5", "/chapter/1")
+        harness.list(novel, PagedSource(siteChapters(1..12).chunked(4)))
+        harness.list(novel, PagedSource(siteChapters(1..13).without(4).chunked(4)))
+        harness.list(novel, PagedSource(siteChapters(1..15).without(4, 5, 1).chunked(4)))
+
+        val order = getChapterSort(novel, sortDescending = false)
+
+        assertEquals((1..15).map { "/chapter/$it" },
+            harness.chapterList.getAllChaptersByNovelId(novel.id).sortedWith(order).map { it.url })
+    }
+
+    @Test
+    fun aListThatChangesNothingLeavesTheRemovedChaptersWhereTheyAre() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.fixture.novel()
+
+        harness.downloadedUrls += "/chapter/4"
+        harness.list(novel, PagedSource(siteChapters(1..12).chunked(4)))
+        harness.list(novel, PagedSource(WITHOUT_FOUR.chunked(4)))
+
+        val before = harness.rows(novel.id)
+
+        harness.list(novel, PagedSource(WITHOUT_FOUR.chunked(4)))
+
+        assertEquals(before, harness.rows(novel.id))
+    }
+
+    @Test
+    fun aChapterTheSitePublishesAgainIsNoLongerRemoved() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.fixture.novel()
+
+        harness.downloadedUrls += "/chapter/4"
+        harness.list(novel, PagedSource(siteChapters(1..12).chunked(4)))
+        harness.list(novel, PagedSource(WITHOUT_FOUR.chunked(4)))
+
+        val announced = harness.list(novel, PagedSource(siteChapters(1..12).chunked(4)))
+        val listed = harness.chapters.getChaptersByNovelId(novel.id)
+            .sortedWith(getChapterSort(novel, sortDescending = false))
+
+        assertEquals((1..12).map { "/chapter/$it" }, listed.map { it.url })
+        assertEquals(emptyList<Long>(), announced.map { it.id })
     }
 
     @Test

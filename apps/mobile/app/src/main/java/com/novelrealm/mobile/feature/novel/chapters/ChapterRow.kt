@@ -77,6 +77,9 @@ data class ChapterRowUiState(
 ) {
     val read: Boolean get() = chapter.read
 
+    /** Whether the site no longer lists the chapter, which the page shows only while it is downloaded. */
+    val removed: Boolean get() = chapter.removedAt != null
+
     /** How far the chapter was read, while it is started and not finished. */
     val startedPercent: Int? get() = chapter.position.percentRead(chapter.blockCount, read)
 }
@@ -108,8 +111,9 @@ internal fun ChapterRow(row: ChapterRowUiState, actions: ChapterRowActions, modi
     val readLabel = stringResource(if (row.read) R.string.novel_chapter_read_state else R.string.common_unread_state)
     val bookmarkLabel = stringResource(R.string.novel_chapter_bookmarked_state)
     val progressLabel = row.startedPercent?.let { stringResource(R.string.novel_chapter_progress_state, it) }
-    val stateParts = listOfNotNull(readLabel, bookmarkLabel.takeIf { row.chapter.bookmark }, progressLabel)
-        .joinToString(", ")
+    val removedLabel = stringResource(R.string.novel_chapter_removed_state)
+    val stateParts = listOfNotNull(readLabel, bookmarkLabel.takeIf { row.chapter.bookmark }, progressLabel,
+        removedLabel.takeIf { row.removed }).joinToString(", ")
     val clickLabel = stringResource(if (row.selectionActive) R.string.common_select
         else R.string.novel_read_chapter_description)
     val longClickLabel = stringResource(if (row.selectionActive) R.string.novel_select_through_description
@@ -176,7 +180,7 @@ private fun ChapterTitleLine(row: ChapterRowUiState, textAlpha: Float) {
     }
 }
 
-/** Mihon's line under a chapter's title: its date, how far it was read, and the group that published it. */
+/** Mihon's line under a chapter's title: its date, how far it was read, whether its site removed it, and its group. */
 @Composable
 private fun ChapterSubtitle(row: ChapterRowUiState) {
     val color = MaterialTheme.colorScheme.onSurface
@@ -191,6 +195,12 @@ private fun ChapterSubtitle(row: ChapterRowUiState) {
         row.startedPercent?.let {
             NrText(NrTextRole.Inherit, stringResource(R.string.novel_chapter_progress_short, it),
                 options = NrTextOptions(style = style, color = color.copy(alpha = READ_ALPHA), maxLines = 1))
+        }
+
+        if (row.removed) {
+            NrText(NrTextRole.Inherit, SUBTITLE_SEPARATOR + stringResource(R.string.novel_chapter_removed_state),
+                options = NrTextOptions(style = style, color = color.copy(alpha = alpha), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis))
         }
 
         scanlator?.let {

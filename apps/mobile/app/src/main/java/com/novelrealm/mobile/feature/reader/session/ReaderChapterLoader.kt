@@ -56,7 +56,7 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
     suspend fun viewerChapters(opened: ReaderChapter): ViewerChapters {
         val chapterId = opened.chapter.id
 
-        if (chapters.none { it.id == chapterId }) chapters = repository.getChapters(opened.novel)
+        if (chapters.none { it.id == chapterId }) chapters = repository.getChapters(opened.novel, opened.chapter)
 
         return viewerChapters(chapters, chapterId) ?: ViewerChapters(opened.chapter, null, null, 0, 0)
     }
@@ -72,7 +72,7 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
 
         repository.completeList(novel, opened.chapter.id)
         completed = novel.id
-        chapters = repository.getChapters(novel)
+        chapters = repository.getChapters(novel, opened.chapter)
 
         return viewerChapters(chapters, opened.chapter.id)
     }

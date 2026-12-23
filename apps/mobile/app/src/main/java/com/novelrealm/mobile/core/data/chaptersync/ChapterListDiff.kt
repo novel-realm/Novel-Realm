@@ -23,14 +23,17 @@ import com.novelrealm.mobile.core.data.chapter.CompletedList
 import com.novelrealm.mobile.core.data.chapter.MarkStamps
 import com.novelrealm.mobile.core.data.novellookup.toChapter
 import com.novelrealm.mobile.core.data.source.novel.SChapter
+import kotlin.time.Instant
 
 /**
- * What one list of [novelId] compares with: its [dates], and the numbers the member had read when it started, which a
- * new chapter of one of them is stored read under when [markDuplicateRead].
+ * What one list of [novelId] compares with: its [dates], the time by which every row of the last complete one was
+ * fetched, null before the first, and the numbers the member had read when it started, which a new chapter of one of
+ * them is stored read under when [markDuplicateRead].
  */
 data class ChapterSyncContext(
     val novelId: Long,
     val dates: ChapterSyncDates,
+    val listedUntil: Instant?,
     val readNumbers: Set<Double>,
     val markDuplicateRead: Boolean,
 )
@@ -78,8 +81,8 @@ object ChapterListDiff {
 
     /**
      * The end of a complete list: the rows it no longer names dropped, those it names ordered as it orders them and
-     * listed, the marks of the dropped rows carried to the rows this list added under their numbers, with the [stamps]
-     * of those marks.
+     * listed, the removed ones put back among them, the marks of the dropped rows carried to the rows this list added
+     * under their numbers, with the [stamps] of those marks.
      */
     fun complete(context: ChapterSyncContext, complete: CompleteList, stamps: Map<Long, MarkStamps>):
         ChapterListChange {
@@ -93,10 +96,62 @@ object ChapterListDiff {
             listedIds = listed.filter { it.provisional || it.removedAt != null }.map { it.id },
             orders = listed.mapNotNull { row ->
                 order.getValue(row.url).takeIf { it != row.sourceOrder }?.let { ChapterOrder(row.id, it) }
-            },
+            } + removedOrders(context, complete, dropped, order),
             carried = ChapterCarryOver.carry(dropped, listed.filter { it.id in complete.added }, stamps),
             completedAt = CompletedList(context.novelId, context.dates.flowStart),
         )
+    }
+
+    /**
+     * The place of each row the site removed, now or before: that of the listed chapter which came right after it, the
+     * sort of the chapters telling the two apart. Its own place still counts the chapters before it in the last
+     * complete list, so that the [dropped] ones and those added or listed again since are left out of the count.
+     */
+    private fun removedOrders(context: ChapterSyncContext, complete: CompleteList, dropped: List<Chapter>,
+        order: Map<String, Long>): List<ChapterOrder> {
+        val standing = complete.rows
+            .filter { it.url in order && it.id !in complete.added && context.wasListed(it) }
+            .map { order.getValue(it.url).toInt() }
+            .sorted()
+
+        val gone = dropped.filterNot { it.provisional }.map { it.sourceOrder }
+
+        return complete.rows.filter { it.url !in order }.mapNotNull { row ->
+            // The server's order of a provisional row says nothing of its place in the list of the site
+            val gap = if (row.provisional) {
+                complete.list.indices
+            } else {
+                val before = (row.sourceOrder.toInt() - gone.count { it < row.sourceOrder }).coerceIn(0, standing.size)
+
+                standing.getOrElse(before - 1) { -1 } + 1 until standing.getOrElse(before) { complete.list.size }
+            }
+
+            val place = complete.list.placeOf(row, gap).toLong()
+
+            place.takeIf { it != row.sourceOrder }?.let { ChapterOrder(row.id, it) }
+        }
+    }
+
+    /** Whether the last complete list held [row], which a list cut short since may have stored too. */
+    private fun ChapterSyncContext.wasListed(row: Chapter): Boolean =
+        listedUntil != null && row.dateFetch <= listedUntil && !row.provisional && row.removedAt == null
+
+    /**
+     * The place of [removed], whose neighbours stand at the two ends of the [gap] this list fills: past the chapters
+     * whose numbers follow up to its own, as when the site gives its chapters other addresses.
+     */
+    private fun List<SChapter>.placeOf(removed: Chapter, gap: IntRange): Int {
+        val after = gap.last + 1
+        var last = getOrNull(after)?.chapterNumber ?: 0f
+
+        return gap.reversed().asSequence()
+            .filter { get(it).chapterNumber >= 0f }
+            .takeWhile { index ->
+                val number = get(index).chapterNumber
+
+                (number in last..removed.chapterNumber.toFloat()).also { last = number }
+            }
+            .lastOrNull() ?: after
     }
 
     private fun ChapterSyncContext.isRead(chapter: Chapter): Boolean =

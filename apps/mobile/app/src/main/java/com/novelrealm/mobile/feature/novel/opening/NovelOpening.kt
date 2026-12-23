@@ -52,7 +52,8 @@ internal fun NovelPageRepository.openedNovel(novelId: Long, marks: ChapterMarkRe
 }
 
 /**
- * The list of [novel]'s chapters as drawn, read once its rows, its settings, its swipes or its [downloads] changed.
+ * The list of [novel]'s chapters as drawn, read once its rows, its settings, its swipes or its [downloads] changed. A
+ * chapter the site removed is in it while it is downloaded.
  * While the site lists them, [hold] tells which rows are drawn: see [ListingHold].
  */
 internal fun NovelPageRepository.rows(novel: Flow<Novel>, novelId: Long, downloads: ChapterDownloads,
@@ -63,7 +64,11 @@ internal fun NovelPageRepository.rows(novel: Flow<Novel>, novelId: Long, downloa
     emitAll(combine(novel, listed, look(), downloads.downloadedOnly, downloads.changes) {
             row, (chapterRows, mode), look, downloadedOnly, _ ->
         val states = ChapterDownloadView(downloadedOnly, downloads.statesOf(row, chapterRows))
-        val shown = growth.shown(mode, chapterRows) { all ->
+        val kept = chapterRows.filter {
+            it.removedAt == null || states.states[it.id] == Download.State.DOWNLOADED
+        }
+
+        val shown = growth.shown(mode, kept) { all ->
             all.applyFilters(row, downloadedOnly) { states.states[it.id] == Download.State.DOWNLOADED }
         }
 

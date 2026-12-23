@@ -137,7 +137,10 @@ class SyncChaptersWithSource(
 
         val dates = ChapterSyncDates.of(novel, options.clock.now())
 
-        return ChapterSyncContext(novel.id, dates, readNumbers, markDuplicateRead)
+        // The server may add rows while a list runs, whose end then writes the last update of the novel
+        val listedUntil = novel.chapterListCompleteAt?.let { maxOf(it, novel.lastUpdate ?: it) }
+
+        return ChapterSyncContext(novel.id, dates, listedUntil, readNumbers, markDuplicateRead)
     }
 
     private suspend fun writePage(context: ChapterSyncContext, run: ChapterSyncRun, list: List<SChapter>) {

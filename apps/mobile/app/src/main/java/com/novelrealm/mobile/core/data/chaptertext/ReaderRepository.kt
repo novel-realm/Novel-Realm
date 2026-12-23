@@ -76,9 +76,22 @@ class ReaderRepository(
 
     suspend fun getNovel(novelId: Long): Novel? = sources.novels.getNovelOrNull(novelId)
 
-    /** The chapters of [novel] from the first to the last, in the order of the novel's sort, as Mihon's reader. */
-    suspend fun getChapters(novel: Novel): List<Chapter> =
-        sources.chapters.getChaptersByNovelId(novel.id).sortedWith(getChapterSort(novel, sortDescending = false))
+    /**
+     * The chapters of [novel] from the first to the last, in the order of the novel's sort, as Mihon's reader. The ones
+     * its site removed are among them while they are downloaded, as on the novel page, unless the site lists their
+     * number again under another address; the one [opened] always is, so that it leads to those around it.
+     */
+    suspend fun getChapters(novel: Novel, opened: Chapter): List<Chapter> {
+        val (removed, listed) = sources.chapters.getChaptersByNovelId(novel.id, withRemoved = true)
+            .partition { it.removedAt != null }
+        val numbers = listed.filter { it.isRecognizedNumber }.mapTo(HashSet()) { it.chapterNumber }
+        val kept = removed.filter {
+            it.id == opened.id ||
+                (it.chapterNumber !in numbers && sources.texts.isDownloaded(textRequest(novel, it)))
+        }
+
+        return (listed + kept).sortedWith(getChapterSort(novel, sortDescending = false))
+    }
 
     /** The position kept for [chapterId], whoever wrote it: this reader, or another device through the sync. */
     fun subscribePosition(chapterId: Long): Flow<ChapterPosition?> =

@@ -46,8 +46,9 @@ class NovelPageRepository internal constructor(
 
     fun novel(novelId: Long): Flow<Novel> = novels.subscribeNovel(novelId)
 
+    /** The chapters of [novelId], those its site removed included, which the page shows while they are downloaded. */
     fun chapters(novelId: Long): Flow<List<Chapter>> =
-        chapters.subscribeChaptersByNovelId(novelId).distinctUntilChanged()
+        chapters.subscribeChaptersByNovelId(novelId, withRemoved = true).distinctUntilChanged()
 
     fun link(novelId: Long): Flow<NovelLink?> = links.subscribeNovelLink(novelId)
 
