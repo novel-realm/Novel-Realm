@@ -147,7 +147,7 @@ class PassageSocialUiStateTest {
         assertEquals("Hello", updated.draft)
         assertEquals(true, updated.replyTo?.deleted)
         assertFalse(updated.canSend)
-        assertTrue(updated.afterDraft(PassageSocialAction.CancelReply).canSend)
+        assertFalse(updated.afterDraft(PassageSocialAction.CancelReply).canSend)
     }
 
     private fun openDraft() = PassageSocialUiState(

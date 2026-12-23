@@ -59,6 +59,7 @@ import com.novelrealm.mobile.core.ui.discussion.visibleDiscussion
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
+import com.novelrealm.mobile.feature.reader.comment.composer.displayTitle
 import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.feature.reader.reactors.ReactorsPanel
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
@@ -121,8 +122,10 @@ internal fun NrAppearance.ChapterCommentsContent(uiState: ChapterCommentsUiState
                 uiState.attachedGif?.let { gifDescription }.orEmpty()
             }
 
-            ComposerPrompt(kept.takeIf { uiState.target == ComposerTarget.NewThread },
-                onOpen = { onAction(ChapterCommentsAction.StartNewThread) })
+            val answered = if (uiState.target is ComposerTarget.Reply) uiState.displayTitle.resolve() else null
+
+            ComposerPrompt(kept.takeUnless { uiState.nothingTyped || uiState.target is ComposerTarget.Edit },
+                onOpen = { onAction(uiState.reopening()) }, answered = answered)
         }
 
         if (uiState.commentMissing) MissingCommentNotice()
@@ -251,4 +254,11 @@ private fun threadActions(
         onHighlightShown = { onAction(ChapterCommentsAction.HighlightShown) },
         gifFavorites = GifFavoriteHearts(gifFavorites) { onAction(ChapterCommentsAction.ToggleGifFavorite(it)) },
     )
+}
+
+/** What a tap on the field at rest opens: the comment it shows, whoever it answers. */
+private fun ChapterCommentsUiState.reopening(): ChapterCommentsAction = when (val shown = target) {
+    is ComposerTarget.Reply ->
+        ChapterCommentsAction.StartReply(shown.rootId, null, shown.toPseudo, mention = false, shown.toCommentId)
+    else -> ChapterCommentsAction.StartNewThread
 }

@@ -30,6 +30,9 @@ import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.comment.composer.commentDrafts
 import com.novelrealm.mobile.feature.reader.live.ANY_BLOCK
 import com.novelrealm.mobile.feature.reader.live.followDiscussion
+import com.novelrealm.mobile.feature.reader.live.onReturn
+import com.novelrealm.mobile.feature.reader.passage.composer.PassageDrafts
+import com.novelrealm.mobile.feature.reader.passage.composer.passageSlot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,6 +102,9 @@ class PassageSocialViewModel internal constructor(
                 watchers = mutableUiState.subscriptionCount,
                 onChanged = ::refreshPassages,
             )
+
+            viewModelScope.onReturn(mutableUiState.subscriptionCount) { drafts.catchUp(anchors) }
+            viewModelScope.launch { recovery.clearsElsewhere.collect { drafts.catchUp(anchors) } }
         }
 
         viewModelScope.launch {
@@ -124,7 +130,7 @@ class PassageSocialViewModel internal constructor(
             is PassageSocialAction.OpenThread -> openThread(action)
             PassageSocialAction.CloseThread -> {
                 threadRequest++
-                drafts.close()
+                drafts.close(anchors)
             }
             PassageSocialAction.Send -> send()
             is PassageSocialAction.FinishRemoval -> removals.resolve(action.noticeId, action.undo)
@@ -206,7 +212,7 @@ class PassageSocialViewModel internal constructor(
         activityRequest++
 
         viewModelScope.launch {
-            val slot = passageSlot(blockIndex, request.textHash)
+            val slot = passageSlot(blockIndex, request.textHash, request.parentId)
             val retry = recovery.isRetry(slot, request)
             val result = recovery.send(slot, request, draft) { key ->
                 passageRepository.comment(chapterId, request, key)

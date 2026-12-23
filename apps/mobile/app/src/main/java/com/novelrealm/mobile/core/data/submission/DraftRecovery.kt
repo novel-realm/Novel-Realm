@@ -5,6 +5,9 @@ import com.novelrealm.mobile.core.network.ApiResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -37,19 +40,33 @@ internal class DraftRecovery<D : UnsentDraft, R : Any>(
     private val scope: CoroutineScope,
     private val format: DraftFormat<D, R>,
 ) {
+    private val screen = Any()
     private var reading: Job? = null
     private val serializer: KSerializer<StoredDraft<D, R>> = StoredDraft.serializer(format.draft, format.request)
     private val submissions = SubmissionKeys<R>()
+    val lastWritten = LastWrittenSlots(drafts, format.place, screen)
+
+    /** Each time another screen sends or erases a draft of this place, which this one may be showing. */
+    val clearsElsewhere: Flow<*> =
+        drafts?.clears?.filter { it.screen !== screen && it.file.name.startsWith(name("")) } ?: emptyFlow<Unit>()
 
     fun resume(slot: String, restore: (D) -> Unit) {
         stopReading()
 
         if (drafts == null) return
 
+        reading = scope.launch { drafts.saved(slot)?.let(restore) }
+    }
+
+    /** Resumes what was last written in [field], a field several slots share, with its slot; else the field's own. */
+    fun resumeLast(field: String, restore: (String, D) -> Unit) {
+        stopReading()
+
+        if (drafts == null) return
+
         reading = scope.launch {
-            drafts.load(name(slot), serializer)?.let { saved ->
-                saved.pending?.let { submissions.restore(slot, it) }
-                restore(saved.draft)
+            for (slot in listOfNotNull(lastWritten.of(field), field)) {
+                drafts.saved(slot)?.let { return@launch restore(slot, it) }
             }
         }
     }
@@ -62,13 +79,17 @@ internal class DraftRecovery<D : UnsentDraft, R : Any>(
         stopReading()
 
         if (draft.isEmpty) clear(slot)
-        else drafts?.save(name(slot), serializer, StoredDraft(draft, submissions[slot]))
+        else drafts?.save(name(slot), serializer, StoredDraft(draft, submissions[slot]), screen)
     }
 
     fun clear(slot: String) {
         submissions.forget(slot)
-        drafts?.clear(name(slot))
+        drafts?.clear(name(slot), screen)
     }
+
+    /** Whether another screen sent or erased the draft of [slot] since it was last written. */
+    fun clearedElsewhere(slot: String): Boolean =
+        drafts?.lastTouch(name(slot))?.let { it.cleared && it.screen !== screen } == true
 
     fun isRetry(slot: String, request: R): Boolean = submissions[slot]?.request == request
 
@@ -82,20 +103,33 @@ internal class DraftRecovery<D : UnsentDraft, R : Any>(
     private suspend fun <T> submitted(slot: String, request: R, draft: D,
         submit: suspend (String) -> ApiResult<T>): ApiResult<T> {
         val attempt = submissions.prepare(slot, request)
-        drafts?.save(name(slot), serializer, StoredDraft(draft, attempt))?.await()
+        drafts?.save(name(slot), serializer, StoredDraft(draft, attempt), screen)?.await()
 
         if (drafts?.isActive() == false) return ApiResult.Error(null, "Session ended")
 
         val result = submit(attempt.key)
 
-        if (result is ApiResult.Success) clear(slot)
-        else if (result.settlesSubmission) {
-            submissions.forget(slot)
-            drafts?.save(name(slot), serializer, StoredDraft(draft))
+        // The member may have come back on another screen, and gone on writing there or erased it all since.
+        val takenOver = drafts?.lastTouch(name(slot))?.let { it.screen !== screen } == true
+
+        when {
+            !result.settlesSubmission -> Unit
+            takenOver -> submissions.forget(slot)
+            result is ApiResult.Success -> clear(slot)
+            else -> {
+                submissions.forget(slot)
+                drafts?.save(name(slot), serializer, StoredDraft(draft), screen)
+            }
         }
 
         return result
     }
+
+    private suspend fun DraftFolder.saved(slot: String): D? =
+        load(name(slot), serializer)?.takeUnless { clearedElsewhere(slot) }?.let { saved ->
+            saved.pending?.let { submissions.restore(slot, it) }
+            saved.draft
+        }
 
     private fun name(slot: String) = "${format.place}-$slot"
 }

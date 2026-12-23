@@ -82,6 +82,10 @@ data class PassageSocialUiState(
     internal val commentMissing: Boolean
         get() = missingCommentId != null && !thread.holds(missingCommentId)
 
+    /** Whether the comment answered is gone: a reply back from the disk only knows it once the thread is read. */
+    internal val answeredGone: Boolean
+        get() = replyTo?.deleted == true && !threadLoading && !threadLoadFailed
+
     /** A passage gone from the text takes no comment: the server anchors a comment on a paragraph of the text. */
     val canSend: Boolean
         get() = !isSending && hasContent && moved == null && canReply
@@ -112,18 +116,19 @@ internal fun PassageSocialUiState.afterDraft(action: PassageSocialAction.Draft):
     PassageSocialAction.InsertMentionTrigger -> insertMentionTrigger(draft, caret).let {
         copy(draft = it.text, caret = it.caret)
     }
-    is PassageSocialAction.SetEditing -> copy(editing = action.active)
+    is PassageSocialAction.SetEditing -> withEditing(action.active)
     PassageSocialAction.ToggleSpoiler -> copy(spoiler = !spoiler)
     is PassageSocialAction.PickMention ->
         replaceMention(draft, caret, action.user.pseudo).let {
             copy(draft = it.text, caret = it.caret, mentions = MentionSuggestionsUiState.Closed)
         }
     PassageSocialAction.DismissMentions -> copy(mentions = MentionSuggestionsUiState.Closed)
-    is PassageSocialAction.StartReply -> {
-        val text = if (nothingTyped) mentionOf(action.comment) else draft
-        copy(editing = true, replyTo = action.comment, draft = text, caret = text.length, error = null)
+    is PassageSocialAction.StartReply -> if (action.comment.id == replyTo?.id) copy(editing = true, error = null) else {
+        val mention = mentionOf(action.comment)
+        withDraftCleared().copy(editing = true, replyTo = action.comment, draft = mention, caret = mention.length,
+            error = null)
     }
-    PassageSocialAction.CancelReply -> (if (nothingTyped) copy(draft = "", caret = 0) else this).copy(replyTo = null)
+    PassageSocialAction.CancelReply -> withDraftCleared()
     is PassageSocialAction.Attachment -> afterAttachment(action)
 }
 
@@ -186,7 +191,7 @@ internal fun PassageSocialUiState.withDeleted(block: Int, id: Long): PassageSoci
     else updated.copy(activity = activity.withCommentCountChange(block, change = -1))
 }
 
-private fun PassageSocialUiState.withDraftCleared(): PassageSocialUiState = copy(
+internal fun PassageSocialUiState.withDraftCleared(): PassageSocialUiState = copy(
     draft = "",
     caret = 0,
     spoiler = false,

@@ -46,7 +46,7 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
         Column(Modifier.heightIn(max = attachmentsHeight).verticalScroll(rememberScrollState())) {
             reply?.let {
                 ComposerContextBar(ComposerContextContent(Icons.AutoMirrored.Filled.Reply,
-                    it.replyTitle(), it.replySnippet()),
+                    uiState.replyTitle(it), it.replySnippet()),
                     { onAction(PassageSocialAction.CancelReply) })
             }
 
@@ -76,10 +76,10 @@ internal fun PassageComposerSection(uiState: PassageSocialUiState, onAction: (Pa
 
 @Composable
 @ReadOnlyComposable
-private fun PassageCommentResponse.replyTitle(): String = when {
-    deleted -> stringResource(R.string.ui_comment_deleted_message)
-    pseudo == null || authorDeleted -> stringResource(R.string.reader_passage_reply_default_label)
-    else -> stringResource(R.string.reader_passage_reply_label, pseudo)
+internal fun PassageSocialUiState.replyTitle(answered: PassageCommentResponse): String = when {
+    answeredGone -> stringResource(R.string.ui_comment_deleted_message)
+    answered.pseudo == null || answered.authorDeleted -> stringResource(R.string.reader_passage_reply_default_label)
+    else -> stringResource(R.string.reader_passage_reply_label, answered.pseudo)
 }
 
 private fun PassageCommentResponse.replySnippet(): String? = when {

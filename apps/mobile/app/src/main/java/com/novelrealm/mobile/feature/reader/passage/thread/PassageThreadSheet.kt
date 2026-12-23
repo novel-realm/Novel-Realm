@@ -26,6 +26,7 @@ import com.novelrealm.mobile.core.ui.discussion.MissingCommentNotice
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.reader.passage.composer.PassageComposerSection
+import com.novelrealm.mobile.feature.reader.passage.composer.replyTitle
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialUiState
 import com.novelrealm.mobile.feature.reader.passage.social.withPendingRemovals
@@ -88,8 +89,10 @@ private fun ThreadFooter(uiState: PassageSocialUiState, onAction: (PassageSocial
         else {
             val gifAttached = stringResource(R.string.reader_comment_gif_attachment_description)
             val kept = uiState.draft.ifBlank { uiState.attachedGif?.let { gifAttached }.orEmpty() }
+
             ComposerPrompt(kept, { onAction(PassageSocialAction.SetEditing(true)) },
-                Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm))
+                Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
+                answered = uiState.replyTo?.let { uiState.replyTitle(it) })
         }
     }
 }

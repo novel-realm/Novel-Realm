@@ -8,11 +8,13 @@ import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mention.replaceMention
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import kotlinx.serialization.Serializable
 
 /** What the composer is doing, one thing at a time: a message cannot be edited while another one is answered. */
 sealed interface ComposerTarget {
     data object NewThread : ComposerTarget
 
+    @Serializable
     data class Reply(val rootId: Long, val toPseudo: String?, val toCommentId: Long = rootId) : ComposerTarget
 
     data class Edit(val comment: ChapterCommentResponse, val rootId: Long?) : ComposerTarget
@@ -39,6 +41,8 @@ data class ChapterCommentsUiState(
     val arrivals: Set<Long> = emptySet(),
     val removals: List<PendingCommit<Long>> = emptyList(),
     val target: ComposerTarget = ComposerTarget.NewThread,
+    /** Whether [target] comes from the disk: its comment may lie on a page of the discussion not read yet. */
+    val targetRecovered: Boolean = false,
     val isSending: Boolean = false,
     /** The failure of an action on the list (deleting, reacting, voting, seeing more), said over the page. */
     val actionError: UiText? = null,
@@ -73,7 +77,7 @@ data class ChapterCommentsUiState(
                 ComposerTarget.NewThread -> return false
             }
 
-            return !holds(id) || removals.any { it.key == id }
+            return (!holds(id) && (endReached || !targetRecovered)) || removals.any { it.key == id }
         }
 
     /** A GIF joins a new message only, one per message: an edit changes the text alone. */
@@ -108,7 +112,9 @@ internal fun ChapterCommentsUiState.afterComposer(action: ChapterCommentsAction.
         )
         is ChapterCommentsAction.StartEdit ->
             withComposerOpen(ComposerTarget.Edit(action.comment, action.rootId), action.comment.body.orEmpty())
-        ChapterCommentsAction.CloseComposer, ChapterCommentsAction.CancelComposer -> withComposerClosed()
+        ChapterCommentsAction.CloseComposer -> withComposerClosed()
+        ChapterCommentsAction.CancelComposer ->
+            if (target == ComposerTarget.NewThread) withComposerClosed() else withComposerClosed().withDraftCleared()
         is ChapterCommentsAction.PickMention ->
             replaceMention(draft, caret, action.user.pseudo).let { edit ->
                 copy(draft = edit.text, caret = edit.caret, mentions = MentionSuggestionsUiState.Closed)
@@ -122,6 +128,7 @@ internal fun ChapterCommentsUiState.afterComposer(action: ChapterCommentsAction.
 internal fun ChapterCommentsUiState.withComposerOpen(target: ComposerTarget, draft: String) = copy(
     composerOpen = true,
     target = target,
+    targetRecovered = false,
     draft = draft,
     caret = draft.length,
     sendError = null,
@@ -139,6 +146,11 @@ internal fun ChapterCommentsUiState.resumesDraft(action: ChapterCommentsAction.C
 private val ChapterCommentsUiState.hasDraft: Boolean
     get() = draft.isNotBlank() || attachedGif != null
 
+/** Whether the draft holds only what the app wrote in it: nothing, or the mention a reply opens with. */
+internal val ChapterCommentsUiState.nothingTyped: Boolean
+    get() = !hasDraft || (attachedGif == null &&
+        (target as? ComposerTarget.Reply)?.toPseudo?.let { draft.trim() == "@$it" } == true)
+
 internal fun ChapterCommentsUiState.withComposerClosed(): ChapterCommentsUiState {
     val closed = copy(
         composerOpen = false,
@@ -147,11 +159,11 @@ internal fun ChapterCommentsUiState.withComposerClosed(): ChapterCommentsUiState
         gifPickerOpen = false,
     )
 
-    return if (target is ComposerTarget.Edit) closed.withDraftCleared() else closed
+    return if (target is ComposerTarget.Edit || nothingTyped) closed.withDraftCleared() else closed
 }
 
-private fun ChapterCommentsUiState.withDraftCleared() =
-    copy(target = ComposerTarget.NewThread, draft = "", caret = 0, attachedGif = null)
+internal fun ChapterCommentsUiState.withDraftCleared() =
+    copy(target = ComposerTarget.NewThread, targetRecovered = false, draft = "", caret = 0, attachedGif = null)
 
 internal fun ChapterCommentsUiState.withPublished(
     created: ChapterCommentResponse,

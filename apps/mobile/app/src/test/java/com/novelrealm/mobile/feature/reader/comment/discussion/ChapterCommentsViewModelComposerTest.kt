@@ -191,7 +191,7 @@ class ChapterCommentsViewModelComposerTest {
     }
 
     @Test
-    fun editingAfterAKeptDraftStartsOnTheMessageAndClosingTheEditForgetsIt() = runTest {
+    fun editingStartsOnTheMessageAndClosingTheEditBringsBackTheCommentKept() = runTest {
         viewModel.onAction(ChapterCommentsAction.StartNewThread)
         viewModel.onAction(ChapterCommentsAction.ChangeDraft("Brouillon"))
         viewModel.onAction(ChapterCommentsAction.CloseComposer)
@@ -202,8 +202,9 @@ class ChapterCommentsViewModelComposerTest {
         viewModel.onAction(ChapterCommentsAction.CloseComposer)
 
         val closed = viewModel.uiState.value
-        assertEquals("", closed.draft)
-        assertNull(closed.attachedGif)
+        assertEquals("Brouillon", closed.draft)
+        assertEquals(ComposerTarget.NewThread, closed.target)
+        assertFalse(closed.composerOpen)
     }
 
     @Test

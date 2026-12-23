@@ -38,6 +38,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -222,47 +223,58 @@ class PassageSocialViewModelDraftTest {
     }
 
     @Test
-    fun answeringOnAStartedDraftOrOneselfKeepsTheDraft() = runTest {
+    fun answeringSomeonePutsTheCommentStartedAsideAndTheCrossBringsItBack() = runTest {
         val viewModel = threadOpen()
         viewModel.onAction(PassageSocialAction.ChangeDraft("Déjà commencé"))
+        viewModel.onAction(PassageSocialAction.ToggleSpoiler)
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
-        assertEquals("Déjà commencé", viewModel.uiState.value.draft)
-
-        viewModel.onAction(PassageSocialAction.ChangeDraft(""))
         viewModel.onAction(PassageSocialAction.StartReply(commentBy(3, userId = 12, pseudo = "Moi", mine = true)))
-        assertEquals("", viewModel.uiState.value.draft)
+        assertEquals("" to false, viewModel.uiState.value.run { draft to spoiler })
         viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob @Moi"))
+
+        viewModel.onAction(PassageSocialAction.CancelReply)
+        assertEquals("Déjà commencé" to true, viewModel.uiState.value.run { draft to spoiler })
+        assertFalse(viewModel.uiState.value.editing)
         viewModel.onAction(PassageSocialAction.Send)
-        assertEquals(emptyList<Long>(), posted.single().mentionedUserIds)
+        assertNull(posted.single().parentId)
+        assertEquals("Déjà commencé", posted.single().body)
     }
 
     @Test
-    fun aMentionNothingWasAddedToFollowsTheNewPersonAnsweredAndLeavesWithTheReply() = runTest {
+    fun aTextWrittenToSomeoneNeverPassesToAnotherPerson() = runTest {
         val viewModel = threadOpen()
+        val bob = PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob"))
+        val carole = PassageSocialAction.StartReply(commentBy(3, userId = 13, pseudo = "Carole"))
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(3, userId = 13, pseudo = "Carole")))
+        viewModel.onAction(bob)
+        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob je ne suis pas d'accord", 4))
+        viewModel.onAction(carole)
         assertEquals("@Carole ", viewModel.uiState.value.draft)
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(4, userId = 12, pseudo = "Moi", mine = true)))
-        assertEquals("", viewModel.uiState.value.draft)
+        viewModel.onAction(bob)
+        assertEquals("@Bob je ne suis pas d'accord" to 4, viewModel.uiState.value.run { draft to caret })
+        viewModel.onAction(PassageSocialAction.Send)
+        assertEquals(2L to listOf(11L), posted.single().run { parentId to mentionedUserIds })
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
-        viewModel.onAction(PassageSocialAction.CancelReply)
-        assertEquals("", viewModel.uiState.value.draft)
-        assertNull(viewModel.uiState.value.replyTo)
+        viewModel.onAction(bob)
+        assertEquals("@Bob ", viewModel.uiState.value.draft)
     }
 
     @Test
-    fun aMentionTheReaderWroteAfterStaysWhenTheReplyIsCancelled() = runTest {
+    fun aReplyLeftWithBackKeepsThePersonAndAnUntouchedOneLeavesTheField() = runTest {
         val viewModel = threadOpen()
         viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
+        viewModel.onAction(PassageSocialAction.SetEditing(false))
+        assertEquals("" to null, viewModel.uiState.value.run { draft to replyTo })
+
+        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
         viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob d'accord"))
+        viewModel.onAction(PassageSocialAction.SetEditing(false))
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK + 1))
+        assertEquals("" to null, viewModel.uiState.value.run { draft to replyTo })
 
-        viewModel.onAction(PassageSocialAction.CancelReply)
-
-        assertEquals("@Bob d'accord", viewModel.uiState.value.draft)
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        assertEquals("@Bob d'accord" to 2L, viewModel.uiState.value.run { draft to replyTo?.id })
     }
 
     @Test
