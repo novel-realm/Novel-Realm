@@ -11,21 +11,22 @@
 // (await, awaitSuccess), and from keiyoushi/extensions-source at f8ef75b4, core/src/main/kotlin/keiyoushi/network/
 // OkHttp.kt (call, get, post) and core/src/main/kotlin/keiyoushi/utils/Json.kt (parseAs).
 // Modified for Novel Realm: without RxJava, without the Fetch tags of keiyoushi's browser headers, with the Json
-// passed by the caller rather than injected, and parseAs decoding from the stream of the body without okio's Json; a
-// 403 or 503 of a Cloudflare server fails as a challenge, by the check of Tachiyomi's CloudflareInterceptor before
-// cf-mitigated, so that it is offered in the WebView rather than tried again.
+// passed by the caller rather than injected, and parseAs decoding from the stream of the body without okio's Json and
+// failing as a changed page on anything else than its JSON; a challenge of Cloudflare the interceptor could not pass
+// fails as one, so that the screens offer it in the WebView, and any other answer fails with its code.
 package com.novelrealm.mobile.core.data.source.http
 
+import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.isChallenge
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import java.io.IOException
-import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.serializer
@@ -79,13 +80,9 @@ private fun IOException.withCallerStack(callStack: Array<StackTraceElement>): IO
 /** Sends this call without blocking a thread, whatever the code of the answer. */
 suspend fun Call.await(): Response = await(Exception(CALLER).stackTrace)
 
-/** The codes and the servers of a page of Cloudflare that blocks the request, as Tachiyomi's interceptor read them. */
-private val CLOUDFLARE_CODES = setOf(HTTP_FORBIDDEN, HTTP_UNAVAILABLE)
-private val CLOUDFLARE_SERVERS = setOf("cloudflare-nginx", "cloudflare")
-
 /**
  * As [await], failing with [HttpException] when the code of the answer is not 2xx, or with a challenge when Cloudflare
- * answered in place of the site.
+ * still asks for one once the interceptor did what it could.
  */
 suspend fun Call.awaitSuccess(): Response {
     val callStack = Exception(CALLER).stackTrace
@@ -100,11 +97,11 @@ suspend fun Call.awaitSuccess(): Response {
     return response
 }
 
-private fun Response.failure(): SiteException {
+/** Why this answer, whose code is outside 2xx, gives no page: a challenge of Cloudflare, or its code. */
+internal fun Response.failure(): SiteException {
     val url = request.url.toString()
-    val cloudflare = code in CLOUDFLARE_CODES && header("Server") in CLOUDFLARE_SERVERS
 
-    return if (cloudflare) CloudflareChallengeException(url) else HttpException(code, url)
+    return if (isChallenge(this)) CloudflareChallengeException(url) else HttpException(code, url)
 }
 
 /** Sends [request] as built, failing with [HttpException] on a code outside 2xx when [ensureSuccess]. */
@@ -135,7 +132,15 @@ suspend fun OkHttpClient.post(
     ensureSuccess: Boolean = true,
 ): Response = call(postRequest(url, headers, body), ensureSuccess)
 
-/** Decodes the body of this answer as [T] with [json] as it streams in, never whole in memory, then closes it. */
+/**
+ * Decodes the body of this answer as [T] with [json] as it streams in, never whole in memory, then closes it. A page in
+ * place of the JSON, as the portal of a Wi-Fi answers, fails with [PageChangedException].
+ */
 @OptIn(ExperimentalSerializationApi::class)
-inline fun <reified T> Response.parseAs(json: Json): T =
-    use { json.decodeFromStream(serializer<T>(), it.body.byteStream()) }
+inline fun <reified T> Response.parseAs(json: Json): T = use {
+    try {
+        json.decodeFromStream(serializer<T>(), it.body.byteStream())
+    } catch (failure: SerializationException) {
+        throw PageChangedException(it.request.url.toString(), "JSON", failure)
+    }
+}

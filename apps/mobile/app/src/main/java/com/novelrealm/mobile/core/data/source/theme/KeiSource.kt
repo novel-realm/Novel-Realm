@@ -23,12 +23,14 @@ import com.novelrealm.mobile.core.data.source.novel.NovelsPage
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareInterceptor
+import com.novelrealm.mobile.core.sitenetwork.images.SiteHosts
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimit
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimitInterceptor as HostRateLimitInterceptor
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -63,6 +65,11 @@ abstract class KeiSource(
     val hosts: List<String> get() = (listOf(site.baseUrl) + site.mirrors).mapNotNull { it.toHttpUrlOrNull()?.host }
         .distinct()
 
+    /** The addresses the site answers on, at which a link pasted in the search opens, `www.` aside, or under them. */
+    protected open val addresses: List<String> get() = listOf(site.baseUrl) + site.mirrors
+
+    private val siteHosts by lazy { SiteHosts(mapOf(site.key to addresses)) }
+
     /**
      * The address an image of the site at [url] is read from: its own, unless the pages of the site still name a host
      * of images that no longer serves them, which a source then swaps for the host that does.
@@ -92,18 +99,22 @@ abstract class KeiSource(
     /** A page of the novels matching [query] and [filters]; a query that is an address goes to [getNovelsByUrl]. */
     abstract suspend fun getSearchNovelList(page: Int, query: String, filters: FilterList): NovelsPage
 
-    /** The novel at [url], an address on the site pasted in the search, or null when it names none. */
-    protected open suspend fun getNovelByUrl(url: HttpUrl): SNovel? =
-        throw UnsupportedOperationException("$name does not open addresses")
+    /** The novel at [url], an address pasted in the search, put at the host of the site, or null when it names none. */
+    protected abstract suspend fun getNovelByUrl(url: HttpUrl): SNovel?
 
     /** The novels at [url], a listing of the site pasted in the search; by default the one novel it names. */
     protected open suspend fun getNovelsByUrl(url: HttpUrl, page: Int): NovelsPage =
         NovelsPage(listOfNotNull(getNovelByUrl(url)), hasNextPage = false)
 
+    // An address of another site opens nothing, without a request.
     final override suspend fun getSearchNovel(page: Int, query: String, filters: FilterList): NovelsPage {
         val url = query.toHttpUrlOrNull()
 
-        return if (url != null) getNovelsByUrl(url, page) else getSearchNovelList(page, query, filters)
+        return when {
+            url == null -> getSearchNovelList(page, query, filters)
+            siteHosts.siteAt(url.host) != null -> getNovelsByUrl(url.at(baseUrl.toHttpUrl()), page)
+            else -> NovelsPage(emptyList(), hasNextPage = false)
+        }
     }
 
     /** Whether the filters need data from the site, such as its genres: [fetchFilterData] then fetches it. */
@@ -120,16 +131,16 @@ abstract class KeiSource(
         if (!supportsFilterFetching) return getFilterList(data = null)
 
         val kept = filterCache.read()
-        val stale = kept?.fresh != true
-        val built = kept?.let {
-            try {
-                getFilterList(it.data)
-            } catch (_: IllegalArgumentException) {
-                null
+        val built = kept?.data?.toFilters { getFilterList(it) }
+
+        // An answer that gives no filter, such as a notice in place of the page, must not be kept for three days
+        if (built == null || !kept.fresh) {
+            filterCache.refresh(force = kept != null && built == null) {
+                fetchFilterData().also { data ->
+                    requireNotNull(data.toFilters { getFilterList(it) }) { "$name answered no data for its filters" }
+                }
             }
         }
-
-        if (built == null || stale) filterCache.refresh { fetchFilterData() }
 
         return built ?: FilterList(
             buildList {
@@ -142,6 +153,17 @@ abstract class KeiSource(
         )
     }
 }
+
+/** The filters [build] makes of this data, or null when it adds none to those without data: another shape, or empty. */
+private fun JsonElement.toFilters(build: (JsonElement?) -> FilterList): FilterList? = try {
+    build(this).takeIf { it.size > build(null).size }
+} catch (_: IllegalArgumentException) {
+    null
+}
+
+/** This address at the scheme, the host and the port of [home]. */
+private fun HttpUrl.at(home: HttpUrl): HttpUrl =
+    newBuilder().scheme(home.scheme).host(home.host).port(home.port).build()
 
 private fun MutableList<Interceptor>.moveLast(predicate: (Interceptor) -> Boolean) {
     firstOrNull(predicate)?.let { interceptor ->

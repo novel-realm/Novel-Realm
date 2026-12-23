@@ -127,5 +127,7 @@ class SheetRequestsTest {
         assertEquals("/", addressOf("HTTPS://alpha.example.org"))
         assertEquals("/c/1?page=2", addressOf("http://alpha.example.org/c/1?page=2"))
         assertEquals("alpha://c/1", addressOf("alpha://c/1"))
+        assertEquals("/c/1", addressOf("//alpha.example.org/c/1"))
+        assertEquals("/?c=1", addressOf("https://alpha.example.org?c=1"))
     }
 }

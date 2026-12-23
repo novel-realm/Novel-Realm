@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.source.theme.FilterDataCache
 import com.novelrealm.mobile.core.data.source.theme.ThemeSettings
 import com.novelrealm.mobile.core.data.source.themeSettingsOf
 import com.novelrealm.mobile.core.data.source.themedSite
+import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
@@ -55,6 +56,8 @@ private fun recordedSite(request: Request): SiteAnswer? = when (request.url.enco
     "${NOVEL}chapter-4/" -> SiteAnswer(recorded("madara/chapter-locked.html"))
     "${NOVEL}chapter-5/" -> SiteAnswer(recorded("madara/chapter-short.html"))
     "/" -> SiteAnswer(recorded("madara/novel.html")).takeIf { request.url.queryParameter("p") == "101" }
+    "/wp-admin/admin-ajax.php" -> SiteAnswer(recorded("madara/chapters.html"))
+    "/manga/empty/" -> SiteAnswer(recorded("madara/novel.html").replace(NOVEL, "/manga/empty/"))
     "/manga/empty/ajax/chapters/" -> SiteAnswer("<div class=\"listing-chapters_wrap\"></div>")
     "/manga/walled/" -> SiteAnswer("""<div class="login-wall"><p>Log in to see this novel.</p></div>""")
     else -> null
@@ -85,11 +88,27 @@ class MadaraBaseTest {
     }
 
     @Test
-    fun aNovelWhosePostIdIsKeptListsItsChaptersWithoutItsPage() = runTest {
-        val chapters = source().getNovelUpdate(KEPT, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
+    fun aListAskedByThePostIdNeedsNoPageOfTheNovel() = runTest {
+        val source = source("""{"site": {"sendViewCount": false}, "chapters": {"mode": "adminAjax"}}""")
+
+        val chapters = source.getNovelUpdate(KEPT, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
 
         assertEquals(3, chapters.size)
-        assertEquals(listOf("${NOVEL}ajax/chapters/"), stub.paths)
+        assertEquals(listOf("/wp-admin/admin-ajax.php"), stub.paths)
+    }
+
+    @Test
+    fun theChaptersOfANovelWhosePathChangedAreAskedAtItsNewAddress() = runTest {
+        val moved = KEPT.copy(url = "/manga/lantern-keeper/")
+
+        val chapters = source().getNovelUpdate(moved, emptyList(), fetchDetails = false, fetchChapters = true)
+            .chapters()
+
+        assertEquals(3, chapters.size)
+        assertEquals(
+            listOf("/manga/lantern-keeper/", "/?post_type=wp-manga&p=101", "${NOVEL}ajax/chapters/"),
+            stub.paths,
+        )
     }
 
     @Test
@@ -114,6 +133,20 @@ class MadaraBaseTest {
         assertEquals("The Lantern Keeper", novel.title)
         assertEquals("/manga/lantern-keeper/", novel.url)
         assertEquals(listOf("/manga/lantern-keeper/", "/?post_type=wp-manga&p=101"), stub.paths)
+    }
+
+    @Test
+    fun aChallengeInPlaceOfThePageOfANovelIsNoOrdinaryError() = runTest {
+        val challenge = SiteAnswer("", 403, mapOf("Server" to "cloudflare", "cf-mitigated" to "challenge"))
+        val stub = SiteStub { challenge }
+        val source = Madara(themeSettingsOf(themedSite("madara", BASE_URL, QUIET)), stub.client,
+            filterCacheIn(folder.root))
+
+        val failure = runCatching {
+            source.getNovelUpdate(LANTERN, emptyList(), fetchDetails = true, fetchChapters = false).novel()
+        }.exceptionOrNull()
+
+        assertEquals("$BASE_URL$NOVEL", (failure as? CloudflareChallengeException)?.url)
     }
 
     @Test

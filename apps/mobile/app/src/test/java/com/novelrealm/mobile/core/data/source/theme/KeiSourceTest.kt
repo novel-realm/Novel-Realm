@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.core.data.source.theme
 
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
+import com.novelrealm.mobile.core.data.source.filter.Filter
+import com.novelrealm.mobile.core.data.source.filter.FilterLabel
 import com.novelrealm.mobile.core.data.source.filter.FilterList
 import com.novelrealm.mobile.core.data.source.http.RateLimitInterceptor
 import com.novelrealm.mobile.core.data.source.http.rateLimit
@@ -17,12 +19,20 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,13 +61,24 @@ private object NoSolver : ChallengeSolver {
     override fun solve(request: Request, clearance: String?) = Unit
 }
 
-/** A source of the example site: its search answers the query it got, its addresses one novel each. */
+/**
+ * A source of the example site: its search answers the query it got, its addresses one novel each, described by the
+ * address asked, and its filters are the names [genres] answers.
+ */
 private class ExampleSource(
     site: SiteDefinition,
     cache: FilterDataCache,
     network: OkHttpClient = OkHttpClient(),
     override val versionId: Int = 1,
+    private val genres: (() -> JsonElement)? = null,
 ) : KeiSource(site, network, cache) {
+
+    override val supportsFilterFetching: Boolean get() = genres != null
+
+    override suspend fun fetchFilterData(): JsonElement = checkNotNull(genres)()
+
+    override fun getFilterList(data: JsonElement?): FilterList =
+        FilterList(data?.jsonArray.orEmpty().map { Filter.Header(it.jsonPrimitive.content) })
 
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder =
         rateLimit(2).addInterceptor(OF_THE_SOURCE).addNetworkInterceptor(LATER)
@@ -69,7 +90,8 @@ private class ExampleSource(
     override suspend fun getSearchNovelList(page: Int, query: String, filters: FilterList) =
         NovelsPage(listOf(SNovel(url = "/search", title = query)), hasNextPage = false)
 
-    override suspend fun getNovelByUrl(url: HttpUrl) = SNovel(url = url.encodedPath, title = "Opened")
+    override suspend fun getNovelByUrl(url: HttpUrl) =
+        SNovel(url = url.encodedPath, title = "Opened", description = url.toString())
 
     override suspend fun getNovelUpdate(
         novel: SNovel,
@@ -85,6 +107,8 @@ class KeiSourceTest {
 
     @get:Rule
     val folder = TemporaryFolder()
+
+    private val answers = ArrayDeque<JsonElement>()
 
     private fun source(site: SiteDefinition = SITE, network: OkHttpClient = OkHttpClient()) =
         ExampleSource(site, FilterDataCache(File(folder.root, "filters.json"), CoroutineScope(Job())), network)
@@ -123,6 +147,53 @@ class KeiSourceTest {
 
         assertEquals(listOf("/novel/a-river/"), opened.novels.map { it.url })
         assertEquals(listOf("a river"), searched.novels.map { it.title })
+    }
+
+    @Test
+    fun anAddressOfAnyHostOfTheSiteOpensAtItsOwnHostAndOneOfAnotherSiteOpensNothing() = runTest {
+        val source = source(SITE.copy(mirrors = listOf("https://example.net")))
+        val opened = listOf("www.example.org", "example.net", "www.example.net", "m.example.org").map { host ->
+            source.getSearchNovel(1, "http://$host/novel/a-river/?from=home", FilterList()).novels.single()
+        }
+
+        val elsewhere = source.getSearchNovel(1, "https://notexample.org/novel/a-river/", FilterList())
+
+        assertEquals(setOf("https://example.org/novel/a-river/?from=home"), opened.mapTo(HashSet()) { it.description })
+        assertEquals(emptyList<SNovel>(), elsewhere.novels)
+    }
+
+    @Test
+    fun dataThatGivesNoFilterIsAskedAgainRatherThanKept() = runTest {
+        val file = File(folder.root, "filters.json")
+        val scope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+        val source = ExampleSource(SITE, FilterDataCache(file, scope), genres = { answers.removeFirst() })
+
+        answers.addLast(JsonObject(emptyMap()))
+        answers.addLast(JsonArray(emptyList()))
+        answers.addLast(JsonArray(listOf(JsonPrimitive("Fantasy"))))
+
+        val hints = List(2) { source.getFilterList().map { filter -> filter.name } }
+        val keptMeanwhile = file.exists()
+
+        source.getFilterList()
+
+        assertEquals(List(2) { listOf(FilterLabel.FETCH_HINT.key) }, hints)
+        assertFalse(keptMeanwhile)
+        assertEquals(listOf("Fantasy"), source.getFilterList().map { it.name })
+    }
+
+    @Test
+    fun dataKeptThatNoLongerReadsIsFetchedAgainHoweverYoung() = runTest {
+        val file = File(folder.root, "filters.json").apply { writeText("{}") }
+        val scope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
+        val source = ExampleSource(SITE, FilterDataCache(file, scope), genres = { answers.removeFirst() })
+
+        answers.addLast(JsonArray(listOf(JsonPrimitive("Fantasy"))))
+
+        val before = source.getFilterList().map { it.name }
+
+        assertEquals(listOf(FilterLabel.FETCH_HINT.key), before)
+        assertEquals(listOf("Fantasy"), source.getFilterList().map { it.name })
     }
 
     @Test

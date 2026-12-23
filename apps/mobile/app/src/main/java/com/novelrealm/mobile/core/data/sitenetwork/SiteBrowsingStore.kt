@@ -40,6 +40,13 @@ class SiteBrowsingStore(
     /** Clears the cookies of the site of [url], and tells how many there were. */
     fun clearCookies(url: String): Int = url.toHttpUrlOrNull()?.let { network.cookieJar.remove(it) } ?: 0
 
+    /** Leaves every site: its cookies, where a session is, and what its pages stored on the phone. */
+    suspend fun forgetSites() {
+        // Android answers a removal of the cookies on the thread that asked, which must have a looper
+        withContext(main) { clearCookies() }
+        clearWebViewData()
+    }
+
     /**
      * Mihon's « Clear WebView data »: the cache, form data, history and SSL choices of the WebView, the storage of the
      * pages and the WebView's folder. Tells whether it all went; a WebView being updated may refuse.

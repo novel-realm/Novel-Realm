@@ -13,8 +13,14 @@
 package com.novelrealm.mobile.core.data.source.http
 
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
+import java.net.HttpURLConnection.HTTP_GONE
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 /** A site answered [code], outside 2xx, for [url]. */
 class HttpException(val code: Int, url: String) : SiteException(url, "HTTP error $code for $url") {
     override val httpCode: Int get() = code
+
+    override val failure: SiteFailure
+        get() = if (code == HTTP_NOT_FOUND || code == HTTP_GONE) SiteFailure.NOT_FOUND else SiteFailure.DOWN
 }

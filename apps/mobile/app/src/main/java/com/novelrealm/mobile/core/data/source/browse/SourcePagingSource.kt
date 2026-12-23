@@ -52,7 +52,7 @@ class SourcePagingSource(
 
             val novels = novelsPage.novels.map { it.toDomainNovel(source.id) }
                 .filter { seenNovels.add(it.url) }
-                .let { networkToLocalNovel(it) }
+                .let { networkToLocalNovel(it, (listing as? SourceListing.Search)?.query.orEmpty()) }
 
             LoadResult.Page(novels, prevKey = null, nextKey = if (novelsPage.hasNextPage) page + 1 else null)
         }

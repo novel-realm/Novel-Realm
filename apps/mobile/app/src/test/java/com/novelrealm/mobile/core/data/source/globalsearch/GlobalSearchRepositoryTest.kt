@@ -48,7 +48,7 @@ class GlobalSearchRepositoryTest {
         val network = cached?.client ?: extensions.site.client
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope, network)
 
-        extensions.index.load()
+        extensions.index.current()
         sites.forEach { preferences.addedExtensions += it.key }
         runCurrent()
 

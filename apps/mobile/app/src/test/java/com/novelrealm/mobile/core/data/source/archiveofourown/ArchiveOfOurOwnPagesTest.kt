@@ -92,6 +92,22 @@ class ArchiveOfOurOwnPagesTest {
         assertEquals("chapter index", (failure.exceptionOrNull() as? PageChangedException)?.what)
     }
 
+    // The title of the page alone must not turn a long work into a work of one chapter, nor a row that no longer reads
+    // leave the list: the chapters missing from it would be dropped.
+    @Test
+    fun aChapterIndexTheSiteMovedOrARowOfWhichDoesNotReadHasChanged() {
+        val index = recorded("archiveofourown/navigate.html")
+        val changed = listOf(index.replace("chapter index", "chapter list"),
+            index.replace("<li><a href=", "<li><a data-to="),
+            index.replaceFirst("<li><a href=", "<li><a data-to="))
+
+        val failures = changed.map { page ->
+            runCatching { chaptersOf(page.asJsoup(BASE_URL), "/works/7000001") }.exceptionOrNull()
+        }
+
+        assertEquals(List(changed.size) { "chapter index" }, failures.map { (it as? PageChangedException)?.what })
+    }
+
     @Test
     fun aWorkWhoseTotalIsUnknownIsOngoing() {
         val page = recorded("archiveofourown/oneshot.html").replace(">1/1<", ">1/?<")

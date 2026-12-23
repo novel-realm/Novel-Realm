@@ -70,7 +70,7 @@ abstract class ReadNovelFullBase(site: SiteDefinition, network: OkHttpClient, fi
     protected open fun novelIdOf(novel: SNovel): String? = null
 
     override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
-        val path = url.takeIf { it.host in hosts }?.let(::novelPathOf) ?: return null
+        val path = novelPathOf(url) ?: return null
 
         return novelDetailsParse(novelPageAt((baseUrl + path).toHttpUrl()), path)
     }

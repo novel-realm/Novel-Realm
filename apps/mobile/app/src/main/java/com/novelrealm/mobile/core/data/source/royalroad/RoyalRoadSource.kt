@@ -16,7 +16,6 @@ import com.novelrealm.mobile.core.data.source.text.ChapterTextRules
 import com.novelrealm.mobile.core.data.source.theme.FilterDataCache
 import com.novelrealm.mobile.core.data.source.theme.KeiSource
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimit
-import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl
@@ -78,8 +77,6 @@ class RoyalRoadSource(site: SiteDefinition, network: OkHttpClient, filterCache: 
 
     // An address of a fiction or of one of its chapters, or the short link of a chapter, which names no fiction.
     override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
-        if (url.host.removePrefix(WWW) != siteHost.removePrefix(WWW)) return null
-
         val path = url.encodedPath
         val fiction = fictionPathOf(path) ?: path.takeIf(::isShortChapterLink)?.let { fictions.fictionOfChapter(it) }
 
@@ -124,17 +121,8 @@ class RoyalRoadSource(site: SiteDefinition, network: OkHttpClient, filterCache: 
     private suspend fun listing(url: HttpUrl, page: Int): NovelsPage =
         listingOf(page(url), page).also { fictions.learn(it.novels) }
 
-    // Anubis answers 200 with its check in place of the page; the WebView passes it, the app does not.
-    private suspend fun page(url: HttpUrl): Document {
-        val document = client.get(url, headers).asJsoup()
-
-        if (document.isBrowserCheck()) throw BrowserCheckException(url.toString())
-
-        return document
-    }
+    private suspend fun page(url: HttpUrl): Document = client.get(url, headers).asJsoup()
 }
-
-private const val WWW = "www."
 
 /** The list [list] of the site, `/fictions/weekly-popular` say, at [page]. */
 private fun RoyalRoadSource.list(list: String, page: Int): HttpUrl.Builder = baseUrl.toHttpUrl().newBuilder()

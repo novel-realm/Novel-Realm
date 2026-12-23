@@ -29,10 +29,13 @@ data class ExtensionCatalog(
 data class UnavailableExtension(val key: String, val name: String?, val language: String?, val reason: Reason) {
 
     enum class Reason {
-        /** The file needs a newer engine or a newer schema than this build has: an update of the app brings it. */
+        /**
+         * The file needs a newer engine or a newer schema than this build has, or names a class or the engine of a
+         * theme it lacks: an update of the app brings it.
+         */
         NEEDS_NEWER_APP,
 
-        /** The file is missing, differs from its sha256, or does not decode. */
+        /** The file is missing, differs from its sha256, or does not decode, or the theme it follows is so. */
         BROKEN,
     }
 }
@@ -55,23 +58,30 @@ private sealed interface FileRead<out T> {
 /**
  * The catalog of [indexes], those downloaded last and the one of the APK: the newest names the files, and each file
  * comes from the newest index whose copy of it is usable, so that a file a refresh could not fetch, or that broke,
- * falls back to the copy the APK carries. [bytesOf] gives the bytes of an entry only when they match its sha256, and
- * [hasIcon] tells whether the bytes of a logo are at hand. A site the newest index lists without a logo has none, so
- * that a logo taken down disappears; one whose logo of the newest index is missing shows the newest copy at hand.
+ * falls back to the copy the APK carries. A site is usable only with its theme, and when this build [reads] it.
+ * [bytesOf] gives the bytes of an entry only when they match its sha256, and [hasIcon] tells whether the bytes of a
+ * logo are at hand. A site the newest index lists without a logo has none, so that a logo taken down disappears; one
+ * whose logo of the newest index is missing shows the newest copy at hand.
  */
 internal fun assembleCatalog(
     indexes: List<ExtensionIndex>,
     bytesOf: (ExtensionEntry) -> ByteArray?,
+    reads: (SiteDefinition, ThemeDefinition?) -> Boolean,
     hasIcon: (ExtensionIcon) -> Boolean,
 ): ExtensionCatalog {
     val byRevision = indexes.sortedByDescending { it.revision }
     val newest = byRevision.firstOrNull() ?: return ExtensionCatalog.EMPTY
     val themes = newest.themes.map { entry ->
-        entry to readNewest(byRevision.mapNotNull { it.theme(entry.key) }, bytesOf, ExtensionDecoder::theme)
+        entry to readNewest(byRevision.mapNotNull { it.theme(entry.key) }) {
+            read(it, bytesOf, ExtensionDecoder::theme)
+        }
     }
 
+    val themesByKey = themes.associate { (entry, theme) -> entry.key to theme }
     val sites = newest.sites.map { entry ->
-        entry to readNewest(byRevision.mapNotNull { it.site(entry.key) }, bytesOf, ExtensionDecoder::site)
+        entry to readNewest(byRevision.mapNotNull { it.site(entry.key) }) {
+            read(it, bytesOf, ExtensionDecoder::site).withTheme(themesByKey, reads)
+        }
     }
 
     val icons = newest.sites.filter { it.icon != null }.mapNotNull { entry ->
@@ -94,14 +104,25 @@ private fun ExtensionIndex.theme(key: String): ExtensionEntry? = themes.firstOrN
 
 private fun ExtensionIndex.site(key: String): ExtensionEntry? = sites.firstOrNull { it.key == key }
 
-private fun <T> readNewest(
-    candidates: List<ExtensionEntry>,
-    bytesOf: (ExtensionEntry) -> ByteArray?,
-    decode: (ByteArray) -> T,
-): FileRead<T> {
-    val reads = candidates.map { read(it, bytesOf, decode) }
+private fun <T> readNewest(candidates: List<ExtensionEntry>, read: (ExtensionEntry) -> FileRead<T>): FileRead<T> {
+    val copies = candidates.map(read)
 
-    return reads.firstOrNull { it is FileRead.Usable } ?: reads.first()
+    return copies.firstOrNull { it is FileRead.Usable } ?: copies.first()
+}
+
+/** This site when its theme among [themes] is usable and the build [reads] both, or why it gives no source. */
+private fun FileRead<SiteDefinition>.withTheme(
+    themes: Map<String, FileRead<ThemeDefinition>>,
+    reads: (SiteDefinition, ThemeDefinition?) -> Boolean,
+): FileRead<SiteDefinition> {
+    val site = valueOrNull ?: return this
+    val theme = site.theme?.let { themes[it] ?: FileRead.Unusable(UnavailableExtension.Reason.BROKEN) }
+
+    return when {
+        theme is FileRead.Unusable -> theme
+        reads(site, theme?.valueOrNull) -> this
+        else -> FileRead.Unusable(UnavailableExtension.Reason.NEEDS_NEWER_APP)
+    }
 }
 
 private fun <T> read(

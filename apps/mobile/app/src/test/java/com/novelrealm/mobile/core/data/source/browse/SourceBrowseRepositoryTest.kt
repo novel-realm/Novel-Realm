@@ -51,7 +51,7 @@ class SourceBrowseRepositoryTest {
         val extensions = ExtensionsFixture(SITES, folder.newFolder("probe"), StandardTestDispatcher(testScheduler))
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
 
-        extensions.index.load()
+        extensions.index.current()
         runCurrent()
 
         return registry.sources.value.keys.single()

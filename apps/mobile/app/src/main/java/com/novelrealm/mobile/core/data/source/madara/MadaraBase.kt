@@ -17,7 +17,7 @@
 package com.novelrealm.mobile.core.data.source.madara
 
 import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
-import com.novelrealm.mobile.core.data.source.http.HttpException
+import com.novelrealm.mobile.core.data.source.http.failure
 import com.novelrealm.mobile.core.data.source.http.get
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.novel.SNovel
@@ -43,6 +43,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+
+private val BY_POST_ID = setOf(ChapterMode.ADMIN_AJAX, ChapterMode.ADMIN_AJAX_GET_CHAPTERS)
 
 /**
  * The base of the sources of WordPress sites running the Madara theme and its WP Manga plugin: the page of a novel,
@@ -82,7 +84,8 @@ abstract class MadaraBase(
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SNovelUpdate {
-        val withoutPage = settings.chapters.mode != ChapterMode.PAGE && novel.postId != null
+        // Only these modes ask by the post id alone: the others ask at the address of the novel, which may have changed
+        val withoutPage = novel.postId != null && settings.chapters.mode in BY_POST_ID
         val document = if (fetchChapters && !withoutPage) detailsDocument(novel) else null
 
         return SNovelUpdate(
@@ -151,7 +154,7 @@ abstract class MadaraBase(
         val document = if (page != null && (!moved || postId == null)) {
             page
         } else {
-            val id = postId ?: throw HttpException(response.code, requested.toString())
+            val id = postId ?: throw response.failure()
 
             client.get(postUrl(baseUrl, id), headers).asJsoup()
         }

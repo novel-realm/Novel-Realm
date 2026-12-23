@@ -58,7 +58,7 @@ class ExtensionDetailsViewModelTest {
 
         SITES.forEach { preferences.addedExtensions += it.key }
 
-        if (load) extensions.index.load()
+        if (load) extensions.index.current()
 
         runCurrent()
         sources = SourceListRepository(registry, preferences)

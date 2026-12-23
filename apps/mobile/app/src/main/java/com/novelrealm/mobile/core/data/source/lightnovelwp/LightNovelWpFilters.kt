@@ -33,10 +33,14 @@ internal class TypeList(options: List<FilterOption>) : OptionGroup(FilterLabel.T
 
 internal class GenreList(options: List<FilterOption>) : OptionGroup(FilterLabel.GENRES.key, options)
 
-/** The filters of the series page: the order and the status, then the types and genres once fetched. */
+/**
+ * The filters of the series page, which a search by words does not take: the order and the status, then the types and
+ * genres once fetched.
+ */
 internal fun lightNovelWpFilters(options: ThemeFilterOptions, data: LightNovelWpFilterData): FilterList =
     FilterList(
         listOfNotNull(
+            Filter.Header(FilterLabel.QUERY_IGNORES_FILTERS.key),
             SortFilter(options.orderBy),
             StatusFilter(options.status),
             data.types.takeIf { it.isNotEmpty() }?.let(::TypeList),

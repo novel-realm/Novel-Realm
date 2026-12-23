@@ -68,7 +68,7 @@ class ExtensionIndexRepositoryIconsTest {
     private val store by lazy { ExtensionFileStore(folder.newFolder("extensions")) }
 
     private fun TestScope.repository(site: SiteStub, bundled: Map<String, ByteArray> = BUNDLED) =
-        ExtensionIndexRepository(INDEX_URL.toHttpUrl(), site.client, store, bundled::get,
+        ExtensionIndexRepository(INDEX_URL.toHttpUrl(), site.client, store, AppBuild(bundled::get) { _, _ -> true },
             StandardTestDispatcher(testScheduler))
 
     @Test
@@ -76,7 +76,7 @@ class ExtensionIndexRepositoryIconsTest {
         val network = github(emptyMap())
         val repository = repository(network)
 
-        val catalog = repository.load()
+        val catalog = repository.current()
 
         assertEquals(mapOf("alpha" to ICON_1), catalog.icons)
         assertArrayEquals(LOGO_1, repository.iconBytes(ICON_1))
@@ -143,7 +143,7 @@ class ExtensionIndexRepositoryIconsTest {
         assertEquals(IndexRefresh.UPDATED, repository.refresh())
         assertEquals(listOf("alpha"), repository.catalog.value.sites.map { it.key })
         assertEquals(emptyMap<String, ExtensionIcon>(), repository.catalog.value.icons)
-        assertEquals(emptyMap<String, ExtensionIcon>(), repository(github(emptyMap())).load().icons)
+        assertEquals(emptyMap<String, ExtensionIcon>(), repository(github(emptyMap())).current().icons)
     }
 
     @Test

@@ -22,9 +22,10 @@ import kotlinx.serialization.json.jsonPrimitive
 internal object SheetLimits {
     const val CHAPTERS_PER_CALL = 2_000
     const val CHAPTERS_PER_EDITION = 20_000
+    const val ADDRESS = 512
     const val TITLE = 255
     const val AUTHOR = 255
-    const val COVER = 255
+    const val COVER = 500
     const val CHAPTER_NAME = 1_000
     const val NUMBER_SCALE = 2
     val NUMBER_MAX = BigDecimal("99999999.99")
@@ -32,7 +33,10 @@ internal object SheetLimits {
 
 private const val SECURE_SCHEME = "https://"
 private const val SCHEME_RELATIVE = "//"
-private val WEB_SCHEMES = listOf("http://", SECURE_SCHEME)
+private val WEB_ROOTS = listOf("http://", SECURE_SCHEME, SCHEME_RELATIVE)
+
+/** What ends the host of an address: its path, or its query or fragment when it has none. */
+private val PAGE_STARTS = charArrayOf('/', '?', '#')
 
 /**
  * A novel of the phone as the server keeps it: the [novel] at its address on the source of the site file [siteKey], in
@@ -72,17 +76,22 @@ data class ReportedSheet(
  * the server strips from it, so that a page asked about or found in a report's answer is named as the server names it.
  */
 fun addressOf(url: String): String {
-    val scheme = WEB_SCHEMES.firstOrNull { url.startsWith(it, ignoreCase = true) } ?: return url
-    val path = url.indexOf('/', scheme.length)
+    val scheme = WEB_ROOTS.firstOrNull { url.startsWith(it, ignoreCase = true) } ?: return url
+    val page = url.indexOfAny(PAGE_STARTS, scheme.length)
 
-    return if (path < 0) "/" else url.substring(path)
+    return when {
+        page < 0 -> "/"
+        url[page] == '/' -> url.substring(page)
+        else -> "/" + url.substring(page)
+    }
 }
 
 /**
  * The reports of [this] sheet: the chapters in reading order, oldest first as the server numbers them, in calls of at
  * most [SheetLimits.CHAPTERS_PER_CALL]; every call carries the fields of the novel, so that any of them can go alone.
  * The site lists the newest first, so the reading order is the site's order read backwards. The addresses go as the
- * source gives them, which the server reduces to the path on the site's host and refuses on another host.
+ * source gives them, which the server reduces to the path on the site's host; on another host it refuses the novel, or
+ * leaves the chapter out.
  */
 internal fun SourceSheet.requests(): List<SheetReportRequest> {
     val chapters = chapters.sortedByDescending { it.sourceOrder }

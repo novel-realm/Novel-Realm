@@ -43,6 +43,9 @@ private fun novel(url: String) = SNovel(url, url.removePrefix("/"))
 private fun site(key: String, language: String) = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = key,
     name = "Archive", language = language, baseUrl = "https://archiveofourown.org", kotlin = "ArchiveOfOurOwn")
 
+private val FAMILY = ExtensionCatalog.EMPTY.copy(revision = 1,
+    sites = listOf(site(ORIGINAL, "en"), site(VARIANT, "fr")), families = mapOf(VARIANT to ORIGINAL))
+
 /** A source whose listings answer [pages] by number, and fail past them as a site offline would. */
 private class PagedSource(private val pages: Map<Int, NovelsPage>, override val id: Long = 1L) : CatalogueSource {
     val requests = mutableListOf<String>()
@@ -194,17 +197,32 @@ class SourcePagingSourceTest {
     @Test
     fun aWorkListedByTwoLanguagesOfAFamilyIsOneRowOfTheFamily() = runTest {
         val original = HttpSource.generateId(ORIGINAL)
-        val catalog = ExtensionCatalog.EMPTY.copy(revision = 1,
-            sites = listOf(site(ORIGINAL, "en"), site(VARIANT, "fr")), families = mapOf(VARIANT to ORIGINAL))
         val page = mapOf(1 to NovelsPage(listOf(novel("/works/1")), hasNextPage = false))
 
-        rows().sources.storeCatalog(catalog)
+        rows().sources.storeCatalog(FAMILY)
 
         val french = firstPage(PagedSource(page, id = HttpSource.generateId(VARIANT))).single()
         val english = firstPage(PagedSource(page, id = original)).single()
 
         assertEquals(original, french.source)
         assertEquals(french.id, english.id)
+    }
+
+    /** Every source of a site opens any address of it, whatever the language of the novel there. */
+    @Test
+    fun aNovelFoundByItsAddressIsNotInTheLanguageOfTheVariantThatOpenedIt() = runTest {
+        val variant = HttpSource.generateId(VARIANT)
+        val source = PagedSource(mapOf(1 to NovelsPage(listOf(novel("/works/1")), hasNextPage = false)), id = variant)
+        val address = SourceListing.Search("https://archiveofourown.org/works/1", FilterList())
+
+        rows().sources.storeCatalog(FAMILY)
+        pagingOf(source, address).loadPage(null)
+
+        assertEquals(null, rows().novels.getNovelByUrlAndSourceId("/works/1", HttpSource.generateId(ORIGINAL))?.variant)
+
+        val searched = pagingOf(source, SourceListing.Search("sea", FilterList())).loadPage(null)
+
+        assertEquals(variant, (searched as PagingSource.LoadResult.Page).data.single().listedBy)
     }
 
     @Test

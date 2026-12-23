@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.explore.globalsearch
 
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
 import com.novelrealm.mobile.core.database.networkNovel
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -21,11 +23,6 @@ class GlobalSearchUiStateTest {
         search(3, "Alpha", SearchItemResult.Error(IOException("offline"))),
         search(4, "Lumière", found),
     )
-
-    @Test
-    fun theSourcesWithResultsComeFirstThenThePinnedOnesThenByName() {
-        assertEquals(listOf("Lumière", "Zeta", "Alpha", "Brume"), items.sortedForDisplay().map { it.source.name })
-    }
 
     @Test
     fun theProgressCountsTheAnsweredSourcesAndTheFilterKeepsThoseWithResults() {

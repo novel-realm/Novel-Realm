@@ -38,9 +38,6 @@ private val STATUSES = mapOf(
 /** `/fiction/21220` for any address of the fiction or of one of its chapters, or null for another page. */
 internal fun fictionPathOf(path: String): String? = FICTION_PATH.find(path)?.let { "/fiction/${it.groupValues[1]}" }
 
-/** Whether [this] is the check of Anubis, a proof of work its script solves, rather than the page asked for. */
-internal fun Document.isBrowserCheck(): Boolean = selectFirst("script#anubis_challenge") != null
-
 /** The fictions of a list or of the search at [page], and whether its pagination goes further. */
 internal fun listingOf(document: Document, page: Int): NovelsPage {
     val novels = document.select("div.fiction-list-item").mapNotNull(::cardOf).distinctBy(SNovel::url)

@@ -5,9 +5,12 @@ import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension.Reason.BROKEN
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension.Reason.NEEDS_NEWER_APP
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -72,12 +75,35 @@ class ExtensionIndexRepositoryTest {
             indexUrl = INDEX_URL.toHttpUrl(),
             client = site.client,
             store = store,
-            bundled = bundled::get,
+            build = AppBuild(bundled::get) { _, _ -> true },
             ioDispatcher = StandardTestDispatcher(testScheduler),
             clock = { now },
         )
 
     private val ExtensionIndexRepository.revisions get() = catalog.value.sites.associate { it.key to it.revision }
+
+    @Test
+    fun theCatalogAtHandNeverWaitsForTheIndexOfTheNetwork() = runTest {
+        val answered = CountDownLatch(1)
+        val repository = repository(SiteStub {
+            answered.await()
+
+            throw IOException("offline")
+        })
+
+        val refresh = async { repository.refresh() }
+        val asked = async { repository.current() }
+
+        runCurrent()
+
+        val outcome = asked.isCompleted to refresh.isCompleted
+
+        answered.countDown()
+
+        assertEquals(true to false, outcome)
+        assertEquals(listOf("alpha", "beta"), asked.await().sites.map { it.key })
+        assertEquals(IndexRefresh.FAILED, refresh.await())
+    }
 
     @Test
     fun offlineTheCatalogComesFromTheFilesOfTheApk() = runTest {
@@ -98,7 +124,7 @@ class ExtensionIndexRepositoryTest {
         )
 
         val outcome = repository(remote).refresh()
-        val reopened = repository(offline).load()
+        val reopened = repository(offline).current()
 
         assertEquals(IndexRefresh.UPDATED, outcome)
         assertEquals(listOf("${FOLDER}index.json", "${FOLDER}sites/en/alpha.json"), remote.paths)
@@ -244,11 +270,11 @@ class ExtensionIndexRepositoryTest {
         repository(first).refresh()
         repository(second).refresh()
 
-        val reopened = repository(offline).load()
+        val reopened = repository(offline).current()
 
         repository(third).refresh()
 
         assertEquals(mapOf("gamma" to 1), reopened.sites.associate { it.key to it.revision })
-        assertEquals(mapOf("gamma" to 2), repository(offline).load().sites.associate { it.key to it.revision })
+        assertEquals(mapOf("gamma" to 2), repository(offline).current().sites.associate { it.key to it.revision })
     }
 }

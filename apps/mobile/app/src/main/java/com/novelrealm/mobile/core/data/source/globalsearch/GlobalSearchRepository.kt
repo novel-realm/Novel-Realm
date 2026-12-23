@@ -23,6 +23,7 @@ import com.novelrealm.mobile.core.data.source.http.uncachedUnlessKept
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.data.source.sources.sourceFilter
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.toggle
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,19 +47,19 @@ class GlobalSearchRepository(
     private val searches = ioDispatcher.limitedParallelism(PARALLEL_SEARCHES)
 
     /** The sources a search reaches, only the pinned ones when [pinnedOnly], as Mihon's default. */
-    fun sources(pinnedOnly: Boolean): List<SourceEntry> {
-        val languages = preferences.enabledLanguages.get()
-        val hidden = preferences.disabledSources.get()
-        val hiddenRatings = preferences.hiddenRatings.get()
+    suspend fun sources(pinnedOnly: Boolean): List<SourceEntry> {
+        val filter = preferences.sourceFilter()
         val pinned = preferences.pinnedSources.get()
 
         return registry.getCatalogueSources()
-            .filter { it.lang in languages && it.id.toString() !in hidden }
-            .filterNot { hiddenRatings.isNotEmpty() && registry.siteOf(it.id)?.contentRating in hiddenRatings }
+            .filter { filter.shows(it, registry) }
             .map { SourceEntry(it.id, it.name, it.lang, it.supportsLatest, pinned = it.id.toString() in pinned) }
             .filter { !pinnedOnly || it.pinned }
             .sortedWith(compareBy({ !it.pinned }, { "${it.name.lowercase()} (${it.lang})" }))
     }
+
+    /** Whether the member added an extension at all: without one, no filter of the search finds a source. */
+    suspend fun hasSources(): Boolean = registry.getCatalogueSources().isNotEmpty()
 
     /** Mihon's filter of a global search that shows only the sources with results, kept from one search to the next. */
     val hasResultsOnly: Flow<Boolean> get() = preferences.globalSearchFilterState.changes()
@@ -69,7 +70,7 @@ class GlobalSearchRepository(
     suspend fun search(sourceId: Long, query: String): List<Novel> {
         val novels = searchSite(sourceId, query).map { it.toDomainNovel(sourceId) }.distinctBy { it.url }
 
-        return rows.networkToLocalNovel(novels)
+        return rows.networkToLocalNovel(novels, query)
     }
 
     /** The row of [novel] as it changes, as a card of a result shows it; [novel] itself if it is gone. */

@@ -69,9 +69,12 @@ class ExploreScreenScreenshotTest {
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
-        runBlocking { extensions.index.load() }
+        runBlocking { extensions.index.current() }
         listOf("brumes", "lumiere", "tidewater", "polyglot").forEach { preferences.addedExtensions += it }
-        preferences.pinnedSources += registry.getCatalogueSources().first { it.name == "Tidewater Tales" }.id.toString()
+
+        val pinned = runBlocking { registry.getCatalogueSources() }.first { it.name == "Tidewater Tales" }
+
+        preferences.pinnedSources += pinned.id.toString()
 
         screenshots.provide(SourcesViewModel::class.java, SourcesViewModel(SourceListRepository(registry, preferences)))
         screenshots.provide(ExtensionsViewModel::class.java,

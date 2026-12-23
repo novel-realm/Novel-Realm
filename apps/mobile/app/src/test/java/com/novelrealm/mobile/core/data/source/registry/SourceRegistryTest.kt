@@ -10,13 +10,13 @@ import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -169,19 +169,22 @@ class SourceRegistryTest {
         assertEquals(List(ROUNDS) { 1 }, counts)
     }
 
+    // A screen reopened after the process was killed asks before the first refresh of the index.
     @Test
-    fun aSiteAskedBeforeTheIndexLoadsIsGivenAsSoonAsTheIndexHasIt() = runTest {
-        val registry = registry(backgroundScope)
-        val asked = backgroundScope.async { registry.awaitSourceOfSite("later") }
+    fun aSourceAskedForBeforeTheIndexIsReadWaitsForIt() = runTest {
+        catalog.value = ExtensionCatalog.EMPTY
+        added.value = setOf("chikari")
 
-        catalog.value = catalogOf(CHIKARI)
-        runCurrent()
+        val factory = SourceFactory(OkHttpClient(), folder.root, backgroundScope)
+        val registry = SourceRegistry(catalog, added, factory, backgroundScope, current = {
+            catalogOf(CHIKARI, CHIKARI.copy(key = "library", name = "Library")).also { catalog.value = it }
+        })
 
-        val beforeTheSite = asked.isCompleted
+        val source = registry.getCatalogueSources().single()
 
-        catalog.value = catalogOf(CHIKARI, CHIKARI.copy(key = "later", name = "Later"))
-        runCurrent()
-
-        assertEquals(false to registry.sourceOfSite("later"), beforeTheSite to asked.await())
+        assertEquals("Chikari", source.name)
+        assertSame(source, registry.ofNovel(source.id, siteKey = "library"))
+        assertEquals("Library", registry.ofNovel(sourceId = 7, siteKey = "library")?.name)
+        assertNull(registry.ofNovel(sourceId = 7, siteKey = null))
     }
 }

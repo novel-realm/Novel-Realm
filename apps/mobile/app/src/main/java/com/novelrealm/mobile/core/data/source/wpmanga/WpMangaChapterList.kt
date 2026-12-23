@@ -14,7 +14,7 @@
 package com.novelrealm.mobile.core.data.source.wpmanga
 
 import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
-import com.novelrealm.mobile.core.data.source.http.HttpException
+import com.novelrealm.mobile.core.data.source.http.failure
 import com.novelrealm.mobile.core.data.source.http.parseAs
 import com.novelrealm.mobile.core.data.source.http.post
 import com.novelrealm.mobile.core.data.source.novel.SChapter
@@ -128,7 +128,7 @@ class WpMangaChapterList(
 
         return when {
             response.code == HTTP_NOT_FOUND -> null.also { response.close() }
-            !response.isSuccessful -> throw HttpException(response.code, url.toString()).also { response.close() }
+            !response.isSuccessful -> throw response.failure().also { response.close() }
             else -> response.asJsoup()
         }
     }

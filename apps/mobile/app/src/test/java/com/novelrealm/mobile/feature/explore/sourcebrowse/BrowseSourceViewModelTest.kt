@@ -76,7 +76,7 @@ class BrowseSourceViewModelTest {
         repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
             StandardTestDispatcher(testScheduler))
         favorites = BrowseFavoriteRepository(rows.favorites, StandardTestDispatcher(testScheduler))
-        extensions.index.load()
+        extensions.index.current()
         preferences.addedExtensions += "alpha"
         runCurrent()
 
@@ -201,7 +201,29 @@ class BrowseSourceViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(MissingSource("Lumière", "Lumière (FR)"), model.uiState.value.missing)
+        assertEquals(MissingSource("Lumière", "Lumière (FR)", extensionKey = "lumiere"), model.uiState.value.missing)
+    }
+
+    @Test
+    fun addingTheExtensionOfAMissingSourceOpensTheSearchAsked() = runTest {
+        val id = alphaId()
+
+        rows.sources.storeCatalog(extensions.index.catalog.value)
+        preferences.addedExtensions.set(emptySet())
+        runCurrent()
+
+        val model = viewModel(mapOf("sourceId" to id, "query" to "heavens"))
+
+        runCurrent()
+
+        val missing = checkNotNull(model.uiState.value.missing)
+
+        model.onAction(BrowseSourceAction.AddExtension(checkNotNull(missing.extensionKey)))
+        runCurrent()
+
+        assertEquals(MissingSource("Alpha", "Alpha (EN)", "alpha"), missing)
+        assertNull(model.uiState.value.missing)
+        assertEquals("heavens", (model.uiState.value.listing as SourceListing.Search).query)
     }
 
     @Test

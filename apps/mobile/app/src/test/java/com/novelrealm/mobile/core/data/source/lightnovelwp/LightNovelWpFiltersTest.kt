@@ -31,13 +31,14 @@ class LightNovelWpFiltersTest {
     }
 
     @Test
-    fun theFiltersAreTheOrderTheStatusTheTypesAndTheGenres() {
+    fun theFiltersAreTheOrderTheStatusTheTypesAndTheGenresWhichASearchByWordsIgnores() {
         val names = lightNovelWpFilters(OPTIONS, DATA).map { it.name }
 
-        val labels = listOf(FilterLabel.SORT, FilterLabel.STATUS, FilterLabel.TYPE, FilterLabel.GENRES)
+        val labels = listOf(FilterLabel.QUERY_IGNORES_FILTERS, FilterLabel.SORT, FilterLabel.STATUS, FilterLabel.TYPE,
+            FilterLabel.GENRES)
 
         assertEquals(labels.map { it.key }, names)
-        assertEquals(2, lightNovelWpFilters(OPTIONS, LightNovelWpFilterData()).size)
+        assertEquals(3, lightNovelWpFilters(OPTIONS, LightNovelWpFilterData()).size)
     }
 
     @Test

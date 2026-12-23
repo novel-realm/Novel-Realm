@@ -15,6 +15,9 @@ sealed interface BrowseSourceAction {
 
     data class Search(val query: String) : BrowseSourceAction
 
+    /** Adds the extension [key], which gives the missing source: the browse then opens as it was asked. */
+    data class AddExtension(val key: String) : BrowseSourceAction
+
     data class ShowFilters(val shown: Boolean) : BrowseSourceAction
 
     /** The filter sheet edited a filter of [filters] in place. */

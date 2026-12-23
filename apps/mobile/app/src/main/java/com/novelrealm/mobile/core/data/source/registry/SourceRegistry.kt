@@ -28,42 +28,52 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 
 /**
  * Mihon's source manager: the sources of the extensions the member added, by id. A source is built once per revision
  * of its site file and of its theme file, however many callers ask for it at once, so that its client and its filters
- * outlive a refresh of the index that did not change them. Each site added is told to [stubs], so that its name
- * outlives its file, as Mihon registers a stub source for every source it loads.
+ * outlive a refresh of the index that did not change them. As in Mihon, a source asked for waits for the extensions to
+ * load: [current] reads the index at hand when nothing read it yet, as at a cold start. Each site added is told to
+ * [stubs], so that its name outlives its file, as Mihon registers a stub source for every source it loads.
  */
 class SourceRegistry(
     private val catalog: StateFlow<ExtensionCatalog>,
-    addedExtensions: StateFlow<Set<String>>,
+    private val addedExtensions: StateFlow<Set<String>>,
     private val factory: SourceFactory,
     scope: CoroutineScope,
+    private val current: suspend () -> ExtensionCatalog = { catalog.value },
     stubs: (SiteDefinition) -> Unit = {},
 ) {
     private val built = ConcurrentHashMap<String, BuiltSource>()
 
-    val sources: StateFlow<Map<Long, CatalogueSource>> = combine(catalog, addedExtensions) { current, added ->
-        val sites = current.sites.filter { it.key in added }.onEach(stubs)
-
-        sites.mapNotNull { sourceOf(it, current.themes) }.associateBy { it.id }
+    val sources: StateFlow<Map<Long, CatalogueSource>> = combine(catalog, addedExtensions) { latest, added ->
+        latest.sites.filter { it.key in added }.forEach(stubs)
+        latest.sourcesOf(added)
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     /**
      * The logo of each source by its id, that of its site in the catalog: a logo downloaded after its site file changes
      * no source, so it comes apart from [sources].
      */
-    val icons: Flow<Map<Long, ExtensionIcon>> = combine(sources, catalog) { current, latest ->
-        current.keys.mapNotNull { id -> siteOf(id)?.let { latest.icons[it.key] }?.let { id to it } }.toMap()
+    val icons: Flow<Map<Long, ExtensionIcon>> = combine(sources, catalog) { added, latest ->
+        added.keys.mapNotNull { id -> siteOf(id)?.let { latest.icons[it.key] }?.let { id to it } }.toMap()
     }.distinctUntilChanged()
 
-    fun get(sourceId: Long): CatalogueSource? = sources.value[sourceId]
+    suspend fun get(sourceId: Long): CatalogueSource? = current().sourcesOf(addedExtensions.value)[sourceId]
 
-    fun getCatalogueSources(): List<CatalogueSource> = sources.value.values.toList()
+    suspend fun getCatalogueSources(): List<CatalogueSource> =
+        current().sourcesOf(addedExtensions.value).values.toList()
+
+    /** The source of the site [key], whether the member added its extension or not. */
+    suspend fun ofSite(key: String): CatalogueSource? = current().sourceOf(key)
+
+    /**
+     * The source of a novel stored under [sourceId]: that of the extension the member added, else that of the site
+     * [siteKey] of its family, which a novel of the library reads without its extension.
+     */
+    suspend fun ofNovel(sourceId: Long, siteKey: String?): CatalogueSource? =
+        get(sourceId) ?: siteKey?.let { ofSite(it) }
 
     fun getOnlineSources(): List<HttpSource> = sources.value.values.filterIsInstance<HttpSource>()
 
@@ -73,14 +83,11 @@ class SourceRegistry(
     /** The logo of the site of the source [sourceId], null when its site has none at hand. */
     fun iconOf(sourceId: Long): ExtensionIcon? = siteOf(sourceId)?.let { catalog.value.icons[it.key] }
 
-    /**
-     * The source of the site [key] of the catalog, whether the member added its extension or not: the novels of the
-     * library read their chapters from the sites the server read them from, which the member never added.
-     */
+    /** As [ofSite], from the catalog at hand alone: null before the index is read, for a caller that cannot wait. */
     fun sourceOfSite(key: String): CatalogueSource? = catalog.value.sourceOf(key)
 
-    /** The source of the site [key], waited for until the catalog holds the site, as it does once the index loads. */
-    suspend fun awaitSourceOfSite(key: String): CatalogueSource = catalog.mapNotNull { it.sourceOf(key) }.first()
+    private fun ExtensionCatalog.sourcesOf(added: Set<String>): Map<Long, CatalogueSource> =
+        sites.filter { it.key in added }.mapNotNull { sourceOf(it, themes) }.associateBy { it.id }
 
     private fun ExtensionCatalog.sourceOf(key: String): CatalogueSource? =
         sites.firstOrNull { it.key == key }?.let { sourceOf(it, themes) }

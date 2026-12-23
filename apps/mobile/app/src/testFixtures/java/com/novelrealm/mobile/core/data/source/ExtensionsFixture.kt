@@ -1,11 +1,13 @@
 package com.novelrealm.mobile.core.data.source
 
+import com.novelrealm.mobile.core.data.source.index.AppBuild
 import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.sha256Hex
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.registry.readsSite
 import com.novelrealm.mobile.core.preference.store.Preference
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,13 +22,15 @@ const val RECORDED_SLUG = "i-shall-seal-the-heavens"
 /** The request of the text of chapter 1 of [RECORDED_SLUG]. */
 const val RECORDED_READ = "/api/novels/$RECORDED_SLUG/chapters/1/read"
 
+private const val UNAVAILABLE = 503
 private const val INDEX_URL = "https://raw.example.org/o/r/main/extensions/index.json"
 
 /**
  * A site of the index of the tests. Each is read by the Chikari source, so that every site answers as chikari.moe was
  * recorded. Only the index entry is bundled when a site needs a newer engine. A site at [baseUrl] is
  * read there rather than at `https://<key>.example.org`. A site with a [logo] names `icons/<logo>.png`, which the sites
- * of one logo share; its bytes are no image, which the screenshots never decode.
+ * of one logo share; its bytes are no image, which the screenshots never decode. A site with an [identity] is a
+ * language variant of the site of that key.
  */
 data class TestSite(
     val key: String,
@@ -36,6 +40,7 @@ data class TestSite(
     val adult: Boolean = false,
     val baseUrl: String? = null,
     val logo: String? = null,
+    val identity: String? = null,
 )
 
 /** The path of the logo of [site] in the folder of the extensions, null when it has none. */
@@ -47,13 +52,18 @@ fun logoPath(site: TestSite): String? = site.logo?.let { "icons/$it.png" }
  */
 class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispatcher: CoroutineDispatcher) {
 
-    val site = SiteStub(::recordedChikari)
+    /** The sites that answer nothing but an error, by the key of each. */
+    var failing = emptySet<String>()
+
+    val site = SiteStub { request ->
+        if (request.url.host.substringBefore('.') in failing) SiteAnswer("", UNAVAILABLE) else recordedChikari(request)
+    }
 
     val index = ExtensionIndexRepository(
         indexUrl = INDEX_URL.toHttpUrl(),
         client = site.client,
         store = ExtensionFileStore(File(folder, "extensions")),
-        bundled = bundledFiles(sites)::get,
+        build = AppBuild(bundledFiles(sites)::get, ::readsSite),
         ioDispatcher = ioDispatcher,
     )
 
@@ -65,7 +75,7 @@ class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispa
     ): SourceRegistry {
         val factory = SourceFactory(network, File(folder, "filters"), scope)
 
-        return SourceRegistry(index.catalog, added.stateIn(scope), factory, scope)
+        return SourceRegistry(index.catalog, added.stateIn(scope), factory, scope, index::current)
     }
 }
 
@@ -94,8 +104,11 @@ private fun TestSite.entry(file: ByteArray?, logos: Map<String, ByteArray>): Str
         ""","icon":{"path":"$path","sha256":"${sha256Hex(logos.getValue(path))}"}"""
     }
 
+    val family = identity?.let { ""","identity":"$it"""" }
+
     return """{"key":"$key","path":"sites/$language/$key.json","revision":1,"minAppEngine":$minAppEngine,""" +
-        """"sha256":"${sha256Hex(file ?: ByteArray(0))}","name":"$name","language":"$language"${icon.orEmpty()}}"""
+        """"sha256":"${sha256Hex(file ?: ByteArray(0))}","name":"$name","language":"$language"""" +
+        "${icon.orEmpty()}${family.orEmpty()}}"
 }
 
 /** chikari.moe as recorded under src/test/resources/extensions/chikari, whatever the host, with its chapter 1. */

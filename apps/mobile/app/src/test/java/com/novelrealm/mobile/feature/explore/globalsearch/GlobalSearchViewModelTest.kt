@@ -10,6 +10,8 @@ import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.plusAssign
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import kotlin.time.Instant
@@ -54,7 +56,7 @@ class GlobalSearchViewModelTest {
         rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
         repository = GlobalSearchRepository(registry, preferences, rows.browsed, StandardTestDispatcher(testScheduler))
 
-        extensions.index.load()
+        extensions.index.current()
         SITES.forEach { preferences.addedExtensions += it.key }
         runCurrent()
         preferences.pinnedSources += registry.getCatalogueSources().first { it.name == "Zeta" }.id.toString()
@@ -78,6 +80,44 @@ class GlobalSearchViewModelTest {
 
         assertEquals(listOf("Zeta" to 2), model.results())
         assertEquals(1 to 1, model.uiState.value.progress to model.uiState.value.total)
+    }
+
+    // The library opens the search with a query, which Android gives back once it killed the app in the background.
+    @Test
+    fun aSearchReopenedBeforeTheIndexIsReadSearchesTheSourcesAdded() = runTest {
+        val pinned = viewModel("heavens").also { it.answered() }.uiState.value.items.single().source.id
+        val reopened = ExtensionsFixture(SITES, folder.newFolder("reopened"), StandardTestDispatcher(testScheduler))
+        val registry = reopened.registry(preferences.addedExtensions, backgroundScope)
+        val model = GlobalSearchViewModel(GlobalSearchRepository(registry, preferences, rows.browsed,
+            StandardTestDispatcher(testScheduler)), SavedStateHandle(mapOf("query" to "heavens")))
+
+        model.answered()
+
+        assertEquals(listOf(pinned), model.uiState.value.items.map { it.source.id })
+    }
+
+    @Test
+    fun aSearchWithoutAnyExtensionIsNotOneWithoutAPinnedSource() = runTest {
+        val model = viewModel("heavens")
+
+        model.answered()
+        preferences.pinnedSources.set(emptySet())
+        model.onAction(GlobalSearchAction.ChangeQuery("river"))
+        model.onAction(GlobalSearchAction.Search)
+        runCurrent()
+
+        val unpinned = model.uiState.value
+
+        preferences.addedExtensions.set(emptySet())
+        runCurrent()
+        model.onAction(GlobalSearchAction.ChangeQuery("lake"))
+        model.onAction(GlobalSearchAction.Search)
+        runCurrent()
+
+        val none = model.uiState.value
+
+        assertEquals(listOf(true to true, true to false),
+            listOf(unpinned, none).map { it.noSources to it.anyAdded })
     }
 
     @Test

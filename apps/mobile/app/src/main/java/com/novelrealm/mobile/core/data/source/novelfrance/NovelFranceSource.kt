@@ -70,7 +70,7 @@ class NovelFranceSource(site: SiteDefinition, network: OkHttpClient, filterCache
     override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
         val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
 
-        return if (url.host in hosts && url.encodedPath.startsWith(NOVEL_PATH)) details(slug) else null
+        return if (url.encodedPath.startsWith(NOVEL_PATH)) details(slug) else null
     }
 
     override suspend fun getNovelUpdate(

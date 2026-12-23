@@ -2,10 +2,13 @@ package com.novelrealm.mobile.core.data.source.http
 
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
+import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -58,12 +61,26 @@ class HttpCallsTest {
     }
 
     @Test
-    fun aPageOfCloudflareInPlaceOfTheSiteIsAChallengeAndNotAnOrdinaryError() = runTest {
-        val blocked = SiteStub { SiteAnswer("<title>Just a moment...</title>", 403, mapOf("Server" to "cloudflare")) }
-        val refused = SiteStub { SiteAnswer("", 403, mapOf("Server" to "nginx")) }
+    fun onlyAChallengeOfCloudflareSendsTheMemberToTheWebView() = runTest {
+        val server = mapOf("Server" to "cloudflare")
+        val challenge = SiteStub { SiteAnswer("Just a moment...", 403, server + ("cf-mitigated" to "challenge")) }
+        val blocked = SiteStub { SiteAnswer("Sorry, you have been blocked", 403, server) }
+        val down = SiteStub { SiteAnswer("Web server is down", 503, server) }
 
-        val failures = listOf(blocked, refused).map { it.client.failure() }
+        val failures = listOf(blocked, down).map { (it.client.failure() as? HttpException)?.code }
 
-        assertTrue(failures[0] is CloudflareChallengeException && failures[1] is HttpException)
+        assertTrue(challenge.client.failure() is CloudflareChallengeException)
+        assertEquals(listOf(403, 503), failures)
+    }
+
+    @Test
+    fun aPageInPlaceOfTheJsonOfTheSiteIsAPageThatChanged() = runTest {
+        val portal = SiteStub { SiteAnswer("<html>Sign in to the Wi-Fi</html>") }
+
+        val failure = runCatching {
+            portal.client.get(PAGE, headersOf()).parseAs<List<String>>(Json)
+        }.exceptionOrNull() as? PageChangedException
+
+        assertEquals(PAGE, failure?.url)
     }
 }

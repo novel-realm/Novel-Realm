@@ -42,35 +42,45 @@ enum class IndexRefresh {
  * The themes and sites of the extensions: the index of [indexUrl], downloaded again only when its ETag changed, and of
  * its files only those whose sha256 the app does not have yet. Each file is checked against the sha256 of the index
  * before it is kept in [store]; offline, or for a file a refresh could not fetch, the copy the last complete index
- * names, or else the copy [bundled] in the APK, stands in. The logos of the sites are fetched the same way, but a logo
- * that fails spoils nothing: the copy at hand stays, or the letter of the site, until a later refresh, even one the
- * index answers with a 304, fetches it. The client is that of the sites, never that of the API: the session of the
- * member never leaves for GitHub. Each refresh keeps the time it asked at, by [clock], so that a launch asks again only
- * a day later.
+ * names, or else the copy the APK of the [build] carries, stands in. The logos of the sites are fetched the same way,
+ * but a logo that fails spoils nothing: the copy at hand stays, or the letter of the site, until a later refresh, even
+ * one the index answers with a 304, fetches it. The client is that of the sites, never that of the API: the session of
+ * the member never leaves for GitHub. Each refresh keeps the time it asked at, by [clock], so that a launch asks again
+ * only a day later.
  */
 class ExtensionIndexRepository(
     private val indexUrl: HttpUrl,
     private val client: OkHttpClient,
     private val store: ExtensionFileStore,
-    private val bundled: (String) -> ByteArray?,
+    private val build: AppBuild,
     private val ioDispatcher: CoroutineDispatcher,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val bundled = build.bundled
     private val lock = Mutex()
     private val state = MutableStateFlow(ExtensionCatalog.EMPTY)
 
-    /** Empty until [load] or [refresh] ran once. */
+    /** Empty until [current] or [refresh] ran once. */
     val catalog: StateFlow<ExtensionCatalog> = state.asStateFlow()
 
     /**
      * The bytes of [icon], downloaded or else bundled, only when they are those its sha256 names; never from the
      * network, so that drawing a logo costs no request. It reads the disk: call it off the main thread.
      */
-    fun iconBytes(icon: ExtensionIcon): ByteArray? =
-        icon.takeIf { it.hasSafePath }?.let { verifiedBytes(store, bundled, it.path, it.sha256) }
+    fun iconBytes(icon: ExtensionIcon): ByteArray? = iconBytes(store, bundled, icon)
 
-    /** Reads the catalog from the files at hand, without the network. */
-    suspend fun load(): ExtensionCatalog = withContext(ioDispatcher) { lock.withLock { publish() } }
+    /**
+     * The catalog at hand, read from the files when nothing read it yet, as at a cold start. It takes no lock, which a
+     * refresh holds while it asks the network: each file is checked by its sha256, and a catalog published meanwhile
+     * stays.
+     */
+    suspend fun current(): ExtensionCatalog {
+        if (state.value == ExtensionCatalog.EMPTY) withContext(ioDispatcher) {
+            state.compareAndSet(ExtensionCatalog.EMPTY, readCatalog(store, build))
+        }
+
+        return state.value
+    }
 
     /** Reads the catalog at hand, then the index of [indexUrl] and the files it changed, silently. */
     suspend fun refresh(): IndexRefresh = withContext(ioDispatcher) {
@@ -104,19 +114,17 @@ class ExtensionIndexRepository(
             IndexRefresh.FAILED
         }
 
-        val iconsArrived = outcome == IndexRefresh.UNCHANGED && downloadMissingIcons(localIndexes().newest())
+        val iconsArrived =
+            outcome == IndexRefresh.UNCHANGED && downloadMissingIcons(localIndexes(store, bundled).newest())
 
         if (outcome == IndexRefresh.UPDATED || iconsArrived) publish()
 
         return outcome
     }
 
-    private fun publish(): ExtensionCatalog =
-        assembleCatalog(localIndexes(), { verifiedBytes(store, bundled, it.path, it.sha256) }) { iconBytes(it) != null }
-            .also { state.value = it }
-
-    private fun localIndexes(): List<ExtensionIndex> =
-        listOfNotNull(store.read(INDEX), store.read(PREVIOUS_INDEX), bundled(INDEX)).mapNotNull(::decodedOrNull)
+    private fun publish() {
+        state.value = readCatalog(store, build)
+    }
 
     private suspend fun adopt(response: Response): IndexRefresh = when {
         response.code == HTTP_NOT_MODIFIED -> IndexRefresh.UNCHANGED
@@ -129,7 +137,7 @@ class ExtensionIndexRepository(
     // last index whose files were all fetched stays beside it, to name the copies at hand of the files that failed.
     // The logos stay out of that count: a site reads well without one.
     private suspend fun adoptIndex(bytes: ByteArray, etag: String?): IndexRefresh {
-        val newestRevision = localIndexes().newest()?.revision ?: 0
+        val newestRevision = localIndexes(store, bundled).newest()?.revision ?: 0
         val index = decodedOrNull(bytes)?.takeIf { it.revision >= newestRevision } ?: return IndexRefresh.UNCHANGED
         val missing = (index.themes + index.sites).filter { it.isMissing(store, bundled) }
         val complete = missing.map { download(it.path, it.sha256) }.all { it }
@@ -187,6 +195,16 @@ private fun keepPreviousIndex(store: ExtensionFileStore, complete: Boolean) {
         current != null && store.read(PREVIOUS_INDEX) == null -> store.write(PREVIOUS_INDEX, current)
     }
 }
+
+private fun localIndexes(store: ExtensionFileStore, bundled: (String) -> ByteArray?): List<ExtensionIndex> =
+    listOfNotNull(store.read(INDEX), store.read(PREVIOUS_INDEX), bundled(INDEX)).mapNotNull(::decodedOrNull)
+
+private fun readCatalog(store: ExtensionFileStore, build: AppBuild): ExtensionCatalog =
+    assembleCatalog(localIndexes(store, build.bundled), { verifiedBytes(store, build.bundled, it.path, it.sha256) },
+        build.reads) { iconBytes(store, build.bundled, it) != null }
+
+private fun iconBytes(store: ExtensionFileStore, bundled: (String) -> ByteArray?, icon: ExtensionIcon): ByteArray? =
+    icon.takeIf { it.hasSafePath }?.let { verifiedBytes(store, bundled, it.path, it.sha256) }
 
 /** The bytes at [path], downloaded or else [bundled], only when they are those [sha256] names. */
 private fun verifiedBytes(
