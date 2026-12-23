@@ -234,10 +234,10 @@ class SocialPublicationControllerIntegrationTest {
         call(viewer, "DELETE", POSTS + "/" + post + "/hidden", null, 204);
         call(viewer, "POST", POSTS + "/" + post + "/reports", Map.of("reasonCode", "SPOILER"), 204);
         assertThat(get(viewer, COMMUNITY).get("items").size()).isZero();
-        assertThat(get(moderator, "/api/admin/social/reports").at("/items/0/reasonCode").asString()).isEqualTo("SPOILER");
+        assertThat(get(moderator, "/api/admin/reports?kind=POST").at("/items/0/counts").asString()).isEqualTo("{\"SPOILER\": 1}");
 
         call(moderator, "PUT", "/api/admin/social/posts/" + post + "/chapter", Map.of("chapterId", chapter(9)), 204);
-        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+        assertThat(get(moderator, "/api/admin/reports?kind=POST").get("items").size()).isZero();
         assertThat(get(author, POSTS + "/" + post).at("/book/chapterNumber").asInt()).isEqualTo(9);
         call(moderator, "PUT", "/api/admin/social/posts/" + post + "/hidden", null, 204);
         call(moderator, "GET", POSTS + "/" + post, null, 404);

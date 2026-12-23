@@ -1,11 +1,6 @@
 package com.novelrealm.module.messaging.moderation;
 
-import java.time.Instant;
-
 import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.SimplePropertyRowMapper;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,24 +11,17 @@ import com.novelrealm.module.account.directory.SocialReportRequest.ReportReason;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
-import com.novelrealm.platform.web.CursorPageResponse;
 
 @Service
 class MessageReportService {
 
-    private static final RowMapper<DirectReportResponse> REPORTS =
-            new SimplePropertyRowMapper<>(DirectReportResponse.class);
-
     private final CommunityReportService reports;
-    private final JdbcClient jdbc;
     private final MessagingAccessService access;
     private final MessageWriterService messages;
 
     MessageReportService(
-            CommunityReportService reports,
-            JdbcClient jdbc, MessagingAccessService access, MessageWriterService messages) {
+            CommunityReportService reports, MessagingAccessService access, MessageWriterService messages) {
         this.reports = reports;
-        this.jdbc = jdbc;
         this.access = access;
         this.messages = messages;
     }
@@ -68,24 +56,4 @@ class MessageReportService {
             case null, default -> request;
         };
     }
-
-    CursorPageResponse<DirectReportResponse> unresolved(@Nullable String cursor, int limit) {
-        var rows = jdbc.sql("""
-                SELECT coalesce(legacy_dm_id, id) AS id, reporter_id, conversation_id,
-                    CASE WHEN kind = 'MESSAGE' THEN target_id END AS message_id,
-                    coalesce(reason, reason_code, 'OTHER') AS reason, created_at FROM social_report
-                WHERE conversation_id IS NOT NULL AND reviewed_at IS NULL AND coalesce(legacy_dm_id, id) < ?
-                ORDER BY coalesce(legacy_dm_id, id) DESC LIMIT ?
-                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
-
-        return CursorPageResponse.from(rows, limit, row -> row, row -> Long.toString(row.id()));
-    }
-
-    void review(long report) {
-        if (jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE conversation_id IS NOT NULL AND coalesce(legacy_dm_id, id) = ?").param(report).update() == 0) {
-            throw MessagingAccessService.unavailable();
-        }
-    }
-
-    record DirectReportResponse(long id, long reporterId, long conversationId, @Nullable Long messageId, String reason, Instant createdAt) {}
 }

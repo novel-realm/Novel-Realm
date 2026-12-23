@@ -3,6 +3,8 @@ package com.novelrealm.module.social.moderation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -84,6 +86,28 @@ class ReportQueueServiceIntegrationTest {
         assertThat(submissions.getFirst().snapshot()).contains("After");
         assertThat(submissions.getLast().expired()).isTrue();
         assertThat(submissions.getLast().snapshot()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Target.class)
+    void theQueueListsEveryKindOfReport(Target kind) {
+        long member = member("Reported");
+        long report = jdbc.sql("""
+                INSERT INTO social_report(reporter_id, member_id, target_id, kind, reason_code)
+                VALUES (?, ?, ?, ?, 'SPAM') RETURNING id
+                """).params(member("Reader"), member, member, kind.name()).query(Long.class).single();
+
+        assertThat(queue.cases(kind.name(), null, false, null, 1).items()).singleElement().satisfies(reported -> {
+            assertThat(reported.id()).isEqualTo(report);
+            assertThat(reported.targetId()).isEqualTo(member);
+            assertThat(reported.counts()).isEqualTo("{\"SPAM\": 1}");
+        });
+
+        queue.review(report);
+
+        assertThat(queue.cases(kind.name(), null, false, null, 1).items()).isEmpty();
+        assertThat(queue.cases(kind.name(), null, true, null, 1).items())
+                .extracting(ReportQueueService.CaseResponse::id).containsExactly(report);
     }
 
     /** The same reason and words each time: only the state of the previous report makes this one a new one. */

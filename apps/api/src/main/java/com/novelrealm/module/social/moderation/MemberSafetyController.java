@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.directory.SocialReportRequest;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
@@ -26,11 +25,9 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class MemberSafetyController {
 
     private final MemberSafetyService safety;
-    private final AdminAccessService admins;
 
-    MemberSafetyController(MemberSafetyService safety, AdminAccessService admins) {
+    MemberSafetyController(MemberSafetyService safety) {
         this.safety = safety;
-        this.admins = admins;
     }
 
     /** The members the viewer blocked, the latest block first. */
@@ -94,20 +91,5 @@ class MemberSafetyController {
     void reportReply(@PathVariable long id, @PathVariable long replyId, @Valid @RequestBody SocialReportRequest request,
             Authentication auth) {
         safety.reportReply(auth.getName(), id, replyId, request);
-    }
-
-    @GetMapping("/admin/social/reports")
-    CursorPageResponse<SocialReportResponse> reports(@RequestParam(required = false) @Nullable String cursor,
-            @RequestParam(defaultValue = "20") int limit, Authentication auth) {
-        admins.require(auth);
-
-        return safety.unresolved(cursor, limit);
-    }
-
-    @PutMapping("/admin/social/reports/{id}/reviewed")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void markReviewed(@PathVariable long id, Authentication auth) {
-        admins.require(auth);
-        safety.review(id);
     }
 }
