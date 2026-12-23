@@ -25,10 +25,10 @@ The engine keeps the shape of Mihon's source API, and keiyoushi's `KeiSource` an
 
 ### Consequences
 
-- Good, because a fix to a site is a new revision of one file, which every app receives without a release.
+- Good, because a fix to a site that a theme describes is a new revision of one file, which every app receives without a release.
 - Good, because a file runs no code, so the worst it can do is read its own site wrongly, and it is reviewed like any change of the repository.
 - Good, because the reader never installs, trusts or updates a source.
-- Bad, because a site that the themes and the named behaviours cannot describe needs Kotlin in the app, and waits for a release.
+- Bad, because a site that the themes and the named behaviours cannot describe needs Kotlin in the app, and waits for a release, as does each fix of the Kotlin that reads it.
 - Bad, because the public repository lists the sites the app can read.
 - Bad, because GitHub serves every app: while it cannot be reached, the app and the API keep their last copies, and a new site waits.
 - Bad, because no validator of the folder runs as a check of the repository yet: `node extensions/build-index.mjs --check` and the test `ExtensionsFolderGateTest` are what holds it. Since 2026-12-17 the CI of novel-realm/extensions runs the first on every change.

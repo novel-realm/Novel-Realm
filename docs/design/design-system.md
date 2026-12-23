@@ -20,7 +20,7 @@ A flat list sits directly on the canvas, a group of controls has a subtle backgr
 | Divider | `#E4E4E7` | `#3F3F46` |
 | Functional outline | `#63636D` | `#85858F` |
 
-The same objects hold the pairs of ink and surface for success, warning and danger, and the foreground on a filled accent, `#0A0A0C` in both modes. Links, focused controls and the active navigation label use the action ink of the accent, and each accent also has a soft surface for selections. A selected tab combines an indicator, a heavier label and a filled icon, and a tab badge shows up to 99 before it reads 99+. `NrAppearanceTest` checks that the labels on fills and on neutral surfaces, the status pairs and the button labels under hover and press keep a readable contrast.
+The same objects hold the pairs of ink and surface for success, warning and danger, and the foreground on a filled accent, `#0A0A0C` in both modes. Links, focused controls and the active navigation label use the action ink of the accent, and each accent also has a soft surface for selections. A selected tab combines an indicator, a heavier label and a filled icon, and its badge gives the exact number. A counter elsewhere shows up to 99 before it reads 99+, and up to 9 on the bell, which has less room. `NrAppearanceTest` checks that the labels on fills and on neutral surfaces, the status pairs and the button labels under hover and press keep a readable contrast.
 
 The account chooses one of six accents. The following table gives the fills and action inks of `NrSharedTokens.Accents`, with the French label the settings show:
 
@@ -87,6 +87,10 @@ Apply the same reference check to settings. For example, changing the User-Agent
 For features specific to Novel Realm, let the changed screen convey routine results. Accepting a message request, archiving a conversation or following a reader needs no success banner. Reserve a notice for an error, a retry, an action such as viewing a sent message or a chance to reverse an otherwise unrecoverable removal.
 
 Use `NrSnackbarHost` for Material 3 snackbars. The default duration is short, subject to Android accessibility settings. A prompt that waits for a decision can opt into indefinite duration and an explicit dismiss button. Each pending operation has a distinct ID. Tapping the action completes that operation with `Performed`. Dismissal and expiry both return `Dismissed`.
+
+A removal that offers **Annuler** (undo) hides its row at once and waits in `DeferredCommits`, which sends it when its notice ends. Such a notice carries `endsWithScreen`: `NrSnackbarHost` dismisses it when its screen is left or the app goes to the background, so the removal leaves the phone then. A screen that shows its own notices therefore needs no send of its own when it closes. A removal that already took something away, such as a message that waits for the network, passes `restore` to `stage`, which gives it back on **Annuler**. Give each page of a pager its own host, so that changing the page also ends the notices of the page left.
+
+A gesture drawn before the server answers, such as a like, a vote or a spoiler mark, goes through `ImmediateGestures`. It ignores a second tap on the same item until the first one came back, then keeps the answer of the server or puts the item back and says why, even when the refusal comes after the screen stopped showing the item.
 
 ### Menus and dialogs
 
