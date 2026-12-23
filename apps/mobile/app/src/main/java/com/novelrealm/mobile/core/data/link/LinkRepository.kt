@@ -36,14 +36,9 @@ class LinkRepository(private val handler: DatabaseHandler) {
         database.novel_linkQueries.advanceKnownChapter(serverChapterId, novelId)
     }
 
-    suspend fun setFigures(novelId: Long, figures: NovelFigures) = handler.write {
-        database.novel_linkQueries.setFigures(
-            rating = figures.rating,
-            ratingCount = figures.ratingCount,
-            readerCount = figures.readerCount,
-            figuresAt = figures.at,
-            novelId = novelId,
-        )
+    /** The rating the server just gave of [serverNovelId], for the novels of the phone linked to it. */
+    suspend fun setRating(serverNovelId: Long, rating: Double?, count: Long) = handler.write {
+        database.novel_linkQueries.setRating(rating, count, serverNovelId)
     }
 
     /**

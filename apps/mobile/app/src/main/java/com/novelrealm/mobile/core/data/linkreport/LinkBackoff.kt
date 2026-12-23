@@ -6,8 +6,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * When a novel the link lane could not report goes again: a failure for now (the network, the server's limits, a site
- * that failed) waits twice as long at each attempt, from a minute up to six hours; a refusal of the server waits a day.
+ * When a novel the link lane could not report goes again: a failure for now (the network, a site that failed) waits
+ * twice as long at each attempt, from a minute up to six hours; a refusal of the server waits a day. A limit of the
+ * server waits the time it answers instead.
  */
 internal object LinkBackoff {
     private val FIRST = 1.minutes

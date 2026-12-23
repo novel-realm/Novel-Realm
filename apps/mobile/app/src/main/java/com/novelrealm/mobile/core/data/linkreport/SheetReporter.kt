@@ -14,15 +14,17 @@ import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isTransient
+import com.novelrealm.mobile.core.network.retryAfter
 import com.novelrealm.mobile.core.network.safeApiCall
+import kotlin.time.Duration
 
 /** What became of a novel in the link lane. */
 internal sealed interface LinkOutcome {
     /** The server named the novel and its chapters, or there was nothing left to tell it. */
     data object Linked : LinkOutcome
 
-    /** It goes again later: the network, the server's limits or the site failed. */
-    data class Later(val error: String) : LinkOutcome
+    /** It goes again later: the network or the site failed, or the server's limits asked for a [wait]. */
+    data class Later(val error: String, val wait: Duration? = null) : LinkOutcome
 
     /** The server refused the sheet: it goes again in a day, and the novel's community surfaces stay off. */
     data class Refused(val error: String) : LinkOutcome
@@ -62,5 +64,6 @@ internal class SheetReporter(
     }
 
     private fun ApiResult.Error.outcome(): LinkOutcome =
-        if (isTransient || kind == ApiErrorKind.Decode) LinkOutcome.Later(message) else LinkOutcome.Refused(message)
+        if (isTransient || kind == ApiErrorKind.Decode) LinkOutcome.Later(message, retryAfter)
+        else LinkOutcome.Refused(message)
 }

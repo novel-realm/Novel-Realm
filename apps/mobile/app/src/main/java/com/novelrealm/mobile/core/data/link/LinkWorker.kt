@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.link
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -15,7 +16,9 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.novelrealm.mobile.core.data.linkreport.LinkLane
+import com.novelrealm.mobile.core.data.syncschedule.profileJobTag
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import com.novelrealm.mobile.core.database.profile.ProfileClosedException
 import com.novelrealm.mobile.core.database.profile.ProfileKey
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -30,6 +33,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+private const val LOG_TAG = "LinkWorker"
+
 /**
  * A run of the lane of [profile] after [delay], and how it meets a run of the same kind already asked; an [expedited]
  * run starts at once, for a member who waits on it, while the device's quota allows.
@@ -42,14 +47,17 @@ fun interface LaneSchedule {
     fun schedule(profile: String, expedited: Boolean)
 }
 
-/** Who the link lane works for: a signed-in member, the profile open, and the generation of its database. */
+/** Who the link lane works for: a signed-in member, and the profile open. */
 class LinkSession(private val handler: DatabaseHandler, private val signedIn: StateFlow<Boolean>) {
 
     fun signedIn(): Boolean = signedIn.value
 
     suspend fun profile(): String = handler.session().key.name
 
-    suspend fun generation(): Long = handler.session().generation
+    /** Runs [block] when [profile] is the one open, and never past its closing: see [DatabaseHandler.onProfileOpen]. */
+    suspend fun during(profile: String?, block: suspend (String) -> Unit) = handler.onProfileOpen { open ->
+        if (open.name == profile) block(profile)
+    }
 
     /**
      * The name of each account's profile as it opens while a member is signed in: after a sign-in, once the switch
@@ -66,7 +74,7 @@ class LinkSession(private val handler: DatabaseHandler, private val signedIn: St
 
 /**
  * Asks the link lane for a novel's server ids, and wakes it when a member is signed in: expedited for the reasons a
- * member waits on, and once signed in for the jobs queued before.
+ * member waits on, and once an account opens for the library novels the server has not named.
  */
 class LinkRequests(
     private val jobs: LinkJobRepository,
@@ -84,10 +92,15 @@ class LinkRequests(
         if (session.signedIn()) lane.schedule(session.profile(), expedited)
     }
 
-    /** Wakes the lane when an account's profile opens signed in, if a job waits there, queued while signed out. */
+    /**
+     * Each time an account's profile opens signed in, asks for the ids of the library novels that have none, whatever
+     * lost their request, then wakes the lane if a job waits there.
+     */
     fun followSignIn(scope: CoroutineScope) {
         scope.launch {
             session.accountsOpened().collect { profile ->
+                jobs.enqueueUnlinkedLibrary(clock.now())
+
                 if (jobs.nextAt() != null) lane.schedule(profile, expedited = false)
             }
         }
@@ -96,7 +109,8 @@ class LinkRequests(
 
 /**
  * The work of the link lane, one per profile: it drains the novels whose time has come while the profile it was asked
- * for stays open and a member signed in, then sleeps until the next one is due. A job of another profile is dropped.
+ * for stays open and a member signed in, then sleeps until the next one is due. A job of another profile is dropped,
+ * and a switch of profile cancels the work: the novels wait in the database of theirs, which wakes the lane again.
  */
 class LinkWorker private constructor(
     context: Context,
@@ -106,13 +120,19 @@ class LinkWorker private constructor(
 ) : CoroutineWorker(context, parameters) {
 
     override suspend fun doWork(): Result {
-        val profile = inputData.getString(KEY_PROFILE)
+        if (!session.signedIn()) return Result.success()
 
-        if (!session.signedIn() || profile != session.profile()) return Result.success()
+        try {
+            session.during(inputData.getString(KEY_PROFILE)) { profile -> drain(profile) }
+        } catch (_: ProfileClosedException) {
+            Log.i(LOG_TAG, "The profile closed while the lane read a site")
+        }
 
-        val generation = session.generation()
+        return Result.success()
+    }
 
-        lane.drain { session.generation() == generation }
+    private suspend fun drain(profile: String) {
+        lane.drain()
         lane.nextAt()?.let { next ->
             // The run that sleeps until the next job queues behind itself, rather than cancelling itself
             val policy = if (inputData.getBoolean(KEY_LATER, false)) {
@@ -123,8 +143,6 @@ class LinkWorker private constructor(
 
             enqueue(applicationContext, LaneRun(profile, maxOf(next - Clock.System.now(), SHORTEST_SLEEP), policy))
         }
-
-        return Result.success()
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = linkLaneForeground(applicationContext)
@@ -161,6 +179,7 @@ class LinkWorker private constructor(
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setInputData(workDataOf(KEY_PROFILE to run.profile, KEY_LATER to later))
                 .setInitialDelay(run.delay.inWholeMilliseconds.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+                .addTag(profileJobTag(run.profile))
 
             if (run.expedited && !later) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
 

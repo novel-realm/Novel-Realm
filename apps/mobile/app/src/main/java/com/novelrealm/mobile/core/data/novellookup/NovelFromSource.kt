@@ -50,6 +50,7 @@ fun SNovel.toDomainNovel(sourceId: Long): Novel = Novel(
     coverLastModified = null,
     initialized = initialized,
     lastOpenedAt = null,
+    variant = null,
 )
 
 fun Novel.toSNovel(): SNovel = SNovel(

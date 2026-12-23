@@ -4,6 +4,7 @@ import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.NovelRefResponse
 import com.novelrealm.mobile.core.data.sheetreport.DecimalNumberSerializer
 import java.math.BigDecimal
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 
@@ -14,6 +15,7 @@ sealed interface CommunityBook
  * A novel the community names: the server's work [serverNovelId], and its locator [ref] when the payload carried one,
  * the edition with its site family and its address, which find the novel on the phone or make it there.
  */
+@Serializable
 data class CommunityNovel(val serverNovelId: Long, val ref: NovelRefResponse? = null) : CommunityBook
 
 /**
@@ -29,6 +31,7 @@ data class SiteNovel(val source: String, val address: String, val title: String,
  * carried one, the passage [block] and the [commentId] to show, where the passage was written ([anchor]), and whether
  * the discussion under the chapter opens.
  */
+@Serializable
 data class CommunityChapter(
     val novel: CommunityNovel,
     val serverChapterId: Long,
@@ -61,15 +64,10 @@ private val refJson = Json {
     serializersModule = SerializersModule { contextual(BigDecimal::class, DecimalNumberSerializer) }
 }
 
-/** The locators a push carries as JSON strings, and an intent keeps the same way. */
+/** The chapter a notification leads to, as the JSON its intent keeps, its locators included. */
 object CommunityRefs {
-    fun encode(ref: NovelRefResponse?): String? = ref?.let(refJson::encodeToString)
+    fun encode(chapter: CommunityChapter): String = refJson.encodeToString(chapter)
 
-    fun encode(ref: ChapterRefResponse?): String? = ref?.let(refJson::encodeToString)
-
-    fun novel(json: String?): NovelRefResponse? =
-        json?.let { runCatching { refJson.decodeFromString<NovelRefResponse>(it) }.getOrNull() }
-
-    fun chapter(json: String?): ChapterRefResponse? =
-        json?.let { runCatching { refJson.decodeFromString<ChapterRefResponse>(it) }.getOrNull() }
+    fun chapter(json: String?): CommunityChapter? =
+        json?.let { runCatching { refJson.decodeFromString<CommunityChapter>(it) }.getOrNull() }
 }

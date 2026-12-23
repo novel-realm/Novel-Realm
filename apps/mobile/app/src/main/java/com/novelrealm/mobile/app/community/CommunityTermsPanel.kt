@@ -24,8 +24,11 @@ import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.CommunityTerms
+import com.novelrealm.mobile.core.ui.error.toUiText
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,25 +36,25 @@ internal fun CommunityTermsPanel(terms: CommunityTerms, accept: suspend () -> Ap
     val pending by terms.pending.collectAsStateWithLifecycle()
     val answer = pending ?: return
     var accepting by remember(answer) { mutableStateOf(false) }
-    var failed by remember(answer) { mutableStateOf(false) }
+    var failure by remember(answer) { mutableStateOf<UiText?>(null) }
     val scope = rememberCoroutineScope()
     val submit = {
         if (!accepting) {
             accepting = true
             scope.launch {
-                failed = accept() is ApiResult.Error
+                failure = (accept() as? ApiResult.Error)?.toUiText()
                 accepting = false
 
-                if (!failed) terms.finish(answer, true)
+                if (failure == null) terms.finish(answer, true)
             }
         }
     }
 
-    RulesSheet(accepting, failed, submit) { if (!accepting) terms.finish(answer, false) }
+    RulesSheet(accepting, failure, submit) { if (!accepting) terms.finish(answer, false) }
 }
 
 @Composable
-private fun RulesSheet(accepting: Boolean, failed: Boolean, accept: () -> Unit, leave: () -> Unit) {
+private fun RulesSheet(accepting: Boolean, failure: UiText?, accept: () -> Unit, leave: () -> Unit) {
     val rules = listOf(stringResource(R.string.feed_rule_kindness),
         stringResource(R.string.feed_rule_spoilers),
         stringResource(R.string.feed_rule_content),
@@ -65,7 +68,7 @@ private fun RulesSheet(accepting: Boolean, failed: Boolean, accept: () -> Unit, 
             verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
             rules.forEach { NrText(NrTextRole.Body, it) }
 
-            if (failed) NrText(NrTextRole.Secondary, stringResource(R.string.error_request_failed_message))
+            failure?.let { NrText(NrTextRole.Secondary, it.resolve()) }
 
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
                 NrPillButton(NrPillSpec(stringResource(R.string.feed_rules_later_label),

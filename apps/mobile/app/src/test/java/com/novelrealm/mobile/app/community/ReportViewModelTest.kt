@@ -4,19 +4,28 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.publication.ReportReceipt
 import com.novelrealm.mobile.core.data.publication.ReportReceipts
+import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.designsystem.report.NrReportSubject
 import com.novelrealm.mobile.core.designsystem.report.NrReportReason
 import com.novelrealm.mobile.core.designsystem.report.reasons
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.block.BlockPrompt
+import java.io.IOException
 import com.novelrealm.mobile.core.ui.report.toApiReason
 import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.client.model.ReportReason
+import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.mobile.core.ui.report.ReportTarget
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.account.MEMBER_ID
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
 import java.net.HttpURLConnection.HTTP_CONFLICT
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,6 +37,8 @@ class ReportViewModelTest {
 
     private val api = MemberApiFixture()
     private val handle = SavedStateHandle()
+
+    private val author = SocialActorResponse(avatarUrl = null, id = MEMBER_ID, pseudo = "Reader")
 
     private fun sheet() = ReportViewModel(handle, api.relationships).also {
         if (it.uiState.value.target == null) it.onAction(
@@ -45,7 +56,7 @@ class ReportViewModelTest {
     fun receiptsAreOrderedAndDoNotCrossSessions() {
         val receipts = ReportReceipts()
         val owner = receipts.session
-        val first = ReportReceipt(ReportKind.POST, 1, MEMBER_ID, "Reader")
+        val first = ReportReceipt(ReportKind.POST, 1, author)
         val second = first.copy(id = 2)
 
         receipts.offer(owner, first)
@@ -58,6 +69,29 @@ class ReportViewModelTest {
         receipts.onSessionEnded()
         receipts.offer(owner, first)
         assertTrue(receipts.entries.value.isEmpty())
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aMuteAndABlockAreOfferedOnlyOnAMemberStillThereAndNotBlockedYet() = runTest(main.dispatcher) {
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
+        val receipts = publications.reportReceipts
+        val report = ReportViewModel(handle, api.relationships, publications)
+        backgroundScope.launch { report.watchReceipts() }
+
+        receipts.offer(receipts.session, ReportReceipt(ReportKind.POST, 1, author.copy(deleted = true)))
+        runCurrent()
+
+        assertTrue(report.uiState.value.sent)
+        assertEquals(false, report.uiState.value.target?.restrictable)
+        assertEquals(false, ReportViewModel(handle, api.relationships).uiState.value.target?.restrictable)
+
+        report.onAction(ReportAction.Done)
+        receipts.offer(receipts.session, ReportReceipt(ReportKind.REPLY, 2, author))
+        runCurrent()
+
+        assertEquals(true, report.uiState.value.target?.restrictable)
+        assertFalse(ReportTarget(ReportKind.MEMBER, MEMBER_ID, MEMBER_ID, "Reader", blocked = true).restrictable)
     }
 
     @Test
@@ -111,6 +145,27 @@ class ReportViewModelTest {
         assertTrue(report.uiState.value.finished)
         assertTrue(api.muted)
         assertFalse(api.blocked)
+    }
+
+    @Test
+    fun aRefusedBlockIsSaidInItsConfirmationAndNotInTheSheetBehindIt() {
+        val report = sent()
+        api.muteFailure = IOException("offline")
+        report.onAction(ReportAction.Mute)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), report.uiState.value.error)
+
+        report.onAction(ReportAction.AskBlock(open = true))
+        assertEquals(BlockPrompt(MEMBER_ID, "Reader"), report.uiState.value.blocking)
+        assertEquals(null, report.uiState.value.error)
+
+        api.blockFailure = IOException("offline")
+        report.onAction(ReportAction.Block)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), report.uiState.value.blocking?.error)
+        assertEquals(null, report.uiState.value.error)
+
+        report.onAction(ReportAction.AskBlock(open = false))
+        assertEquals(null, report.uiState.value.blocking)
+        assertFalse(report.uiState.value.finished)
     }
 
     @Test

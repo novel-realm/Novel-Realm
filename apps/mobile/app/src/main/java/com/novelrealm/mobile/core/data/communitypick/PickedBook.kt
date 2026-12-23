@@ -17,11 +17,8 @@ data class PickNovel(
     val readAt: Instant? = null,
 )
 
-/** A chapter of the phone a post or a message may name. */
-data class PickChapter(val chapterId: Long, val name: String, val number: Double, val read: Boolean = false) {
-    /** The number the chapter shows, or null when its site gave it none. */
-    val shownNumber: Int? get() = number.takeIf { it >= 0 }?.toInt()
-}
+/** A chapter of the phone a post or a message may name; its [number] is null when its site gives it none. */
+data class PickChapter(val chapterId: Long, val name: String, val number: Double?, val read: Boolean = false)
 
 /** A shelf of the member, with its library novels, and the server's id that sharing it takes once the sync gave it. */
 data class PickShelf(

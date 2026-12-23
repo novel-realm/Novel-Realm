@@ -58,12 +58,25 @@ class LinkRepositoryTest {
         links.setNovelIds(novel.id, serverNovelId = 7, serverEditionId = 70)
         links.advanceKnownChapter(novel.id, 900)
         links.advanceKnownChapter(novel.id, 800)
-        links.setFigures(novel.id, figures)
+        links.saveLookup(novel.id, null, figures)
 
         val expected = NovelLink(novel.id, 7, 70, 900, figures)
 
         assertEquals(expected, links.getNovelLink(novel.id))
         assertEquals(expected, links.getNovelLinkByServerEdition(70))
+    }
+
+    @Test
+    fun aRatingReadFromTheReviewsReplacesTheOneOfEveryLinkedNovelAndNothingElse() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel()
+        val links = LinkRepository(fixture.handler)
+
+        links.saveLookup(novel.id, ServerIds(7, 70), NovelFigures(4.5, 12, 40, SEED_TIME))
+        links.setRating(serverNovelId = 7, rating = 5.0, count = 13)
+        links.setRating(serverNovelId = 8, rating = 1.0, count = 1)
+
+        assertEquals(NovelFigures(5.0, 13, 40, SEED_TIME), links.getNovelLink(novel.id)?.figures)
     }
 
     @Test

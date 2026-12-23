@@ -28,6 +28,37 @@ enum class LinkReason {
     }
 }
 
+/** Where the report of a novel stands for a member who waits on it, on every surface that needs its server ids. */
+enum class LinkStanding {
+    /** No report waits: the last one is done, or nobody asked for one. */
+    NONE,
+
+    /** The lane reports the novel once the network lets it. */
+    WAITING,
+
+    /** The last report failed: the lane goes again later by itself, or at once when the member asks. */
+    DELAYED,
+
+    /** The server refused the novel. */
+    REFUSED,
+    ;
+
+    val refused: Boolean get() = this == REFUSED
+
+    /** Whether waiting longer brings the member nothing. */
+    val failed: Boolean get() = this == DELAYED || refused
+
+    companion object {
+        /** The standing of the novel whose [job] the lane holds, null when it holds none. */
+        fun of(job: LinkJobRow?, now: Instant): LinkStanding = when {
+            job == null -> NONE
+            job.refused_at != null -> REFUSED
+            job.last_error != null && job.next_at > now.toEpochMilliseconds() -> DELAYED
+            else -> WAITING
+        }
+    }
+}
+
 /** A novel waiting in the link lane: why, from when, how many times it failed, and since when the server refuses it. */
 data class LinkJob(
     val novelId: Long,
@@ -38,8 +69,12 @@ data class LinkJob(
     val lastError: String?,
 )
 
-/** A failed report: when the novel goes again, why, and since when the server refuses it, if it does. */
-data class LinkFailure(val nextAt: Instant, val error: String, val refusedAt: Instant? = null)
+/**
+ * A failed report: when the novel goes again, why, and since when the server refuses it, if it does. One the server
+ * only asked to wait is not [counted], so that its next failure waits no longer for it.
+ */
+data class LinkFailure(val nextAt: Instant, val error: String, val refusedAt: Instant? = null,
+    val counted: Boolean = true)
 
 /** The novels of the link lane, on this device only: the sync never reads the table. */
 class LinkJobRepository(private val handler: DatabaseHandler) {
@@ -47,6 +82,14 @@ class LinkJobRepository(private val handler: DatabaseHandler) {
     /** Asks for [novelId]'s ids by [at]: a novel already waiting keeps the more urgent reason and the earlier time. */
     suspend fun enqueue(novelId: Long, reason: LinkReason, at: Instant) = handler.write {
         database.link_jobQueries.enqueue(novelId, reason.priority, at.toEpochMilliseconds())
+    }
+
+    /**
+     * Asks for the ids of every library novel the server has not named, of a source installed here, by [at]. A novel
+     * already waiting keeps its time: this runs at each opening of an account and must not cut a wait short.
+     */
+    suspend fun enqueueUnlinkedLibrary(at: Instant) = handler.write {
+        database.link_jobQueries.enqueueUnlinkedLibrary(LinkReason.LIBRARY.priority, at.toEpochMilliseconds())
     }
 
     /** The jobs whose time has come, the most urgent first. */
@@ -64,10 +107,11 @@ class LinkJobRepository(private val handler: DatabaseHandler) {
         val nextAt = failure.nextAt.toEpochMilliseconds()
         val refusedAt = failure.refusedAt
 
-        if (refusedAt == null) {
-            queries.recordFailure(nextAt, failure.error, novelId)
-        } else {
-            queries.recordRefusal(nextAt, refusedAt.toEpochMilliseconds(), failure.error, novelId)
+        when {
+            refusedAt != null ->
+                queries.recordRefusal(nextAt, refusedAt.toEpochMilliseconds(), failure.error, novelId)
+            failure.counted -> queries.recordFailure(nextAt, failure.error, novelId)
+            else -> queries.postpone(nextAt, failure.error, novelId)
         }
     }
 
