@@ -74,6 +74,29 @@ class DownloadNotifierTest {
     }
 
     @Test
+    fun aChapterWithoutATitleIsNamedByItsNumber() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val novel = networkNovel().copy(id = 7)
+        val chapter = networkChapter(novel.id, 21).copy(id = 70, name = "")
+        val download = Download(TextSource(), novel, chapter).apply { status = Download.State.DOWNLOADED }
+        val notifier = DownloadNotifier(context, MutableStateFlow(listOf(download))) { "local" }
+        val manager = shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        val number = context.getString(R.string.common_chapter_number, "21")
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        notifier.onProgressChange(download)
+
+        val progress = manager.allNotifications.single().extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+
+        notifier.dismissProgress()
+        notifier.onError(DownloadError(DownloadProblem.UNKNOWN, download))
+
+        val failure = manager.allNotifications.single().extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+
+        assertEquals(listOf("${novel.title} - $number", "${novel.title}: $number"), listOf(progress, failure))
+    }
+
+    @Test
     fun theProgressCountsTheChaptersInErrorAsTheQueueDoesButNotTheOneJustFinished() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val novel = networkNovel().copy(id = 7)

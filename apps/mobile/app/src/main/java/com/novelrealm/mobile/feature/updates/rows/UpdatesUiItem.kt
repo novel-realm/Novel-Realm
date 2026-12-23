@@ -60,6 +60,7 @@ import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_SQUARE
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
+import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import java.time.Instant
 
 /** The updates under the header of the day they were found, a tap opening one and a long press selecting it. */
@@ -140,7 +141,8 @@ private fun UpdateChapterLine(update: UpdatesWithRelations, alpha: Float) {
                 Modifier.padding(end = NrSpace.hair).size(NrNovelGeometry.bookmarkMark), tint = colors.primary)
         }
 
-        NrText(NrTextRole.Inherit, update.chapterName, Modifier.weight(1f, fill = false),
+        NrText(NrTextRole.Inherit, chapterDisplayTitle(update.chapterName, update.chapterNumber).resolve(),
+            Modifier.weight(1f, fill = false),
             NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis, style = style,
                 color = colors.onSurface.copy(alpha = alpha)))
 

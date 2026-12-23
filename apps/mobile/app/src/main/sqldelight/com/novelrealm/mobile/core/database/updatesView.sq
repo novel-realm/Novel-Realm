@@ -43,8 +43,9 @@ AND chapter.state_removed_at IS NULL
 ORDER BY chapter.state_date_fetch DESC;
 
 getRecentUpdatesWithFilters:
-SELECT *
+SELECT updatesView.*, chapter.remote_chapter_number AS chapterNumber
 FROM updatesView
+JOIN chapter ON chapter.id = updatesView.chapterId
 WHERE dateFetch > :after
 AND (:read IS NULL OR read = :read)
 -- Started is some progress without the chapter read; not started is no progress at all
@@ -98,8 +99,9 @@ ORDER BY dateFetch DESC
 LIMIT :limit;
 
 getUpdatesByReadStatus:
-SELECT *
+SELECT updatesView.*, chapter.remote_chapter_number AS chapterNumber
 FROM updatesView
+JOIN chapter ON chapter.id = updatesView.chapterId
 WHERE read = :read
 AND dateFetch > :after
 ORDER BY dateFetch DESC

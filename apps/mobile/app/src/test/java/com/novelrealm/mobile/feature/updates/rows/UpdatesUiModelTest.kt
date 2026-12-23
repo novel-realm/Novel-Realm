@@ -15,7 +15,8 @@ class UpdatesUiModelTest {
 
     private fun update(chapterId: Long, fetched: String = "2025-03-02T10:00:00Z") = UpdatesWithRelations(
         novelId = 1, novelTitle = "A River", chapterId = chapterId, chapterName = "Chapter $chapterId",
-        scanlator = null, chapterUrl = "/chapter/$chapterId", read = false, bookmark = false,
+        chapterNumber = chapterId.toDouble(), scanlator = null, chapterUrl = "/chapter/$chapterId", read = false,
+        bookmark = false,
         position = ChapterPosition.START, blockCount = 40, sourceId = 1, dateFetch = Instant.parse(fetched),
         coverData = NovelCover(1, 1, isNovelFavorite = true, url = null, lastModified = null))
 

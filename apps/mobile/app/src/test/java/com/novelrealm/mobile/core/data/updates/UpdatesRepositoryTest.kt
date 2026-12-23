@@ -43,6 +43,8 @@ class UpdatesRepositoryTest {
         )
 
         assertEquals(listOf(newer[0].id, older[0].id), repository.ids())
+        assertEquals(listOf(1.0, 1.0), repository.subscribeAll(BEFORE, 10, UpdatesFilter()).first()
+            .map { it.chapterNumber })
         assertEquals(listOf(newer[0].id), repository.ids(limit = 1))
         assertEquals(emptyList<Long>(), repository.subscribeAll(SEED_TIME + 1.minutes, 10, UpdatesFilter()).first())
     }

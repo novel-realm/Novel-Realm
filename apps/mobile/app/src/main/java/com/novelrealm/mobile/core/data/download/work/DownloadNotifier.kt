@@ -34,7 +34,9 @@ import com.novelrealm.mobile.core.data.shade.PushTarget
 import com.novelrealm.mobile.core.data.shade.chop
 import com.novelrealm.mobile.core.data.shade.openAppIntent
 import com.novelrealm.mobile.core.data.shade.post
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
+import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import com.novelrealm.mobile.core.ui.siteerror.message
 import kotlinx.coroutines.flow.StateFlow
 
@@ -124,7 +126,7 @@ class DownloadNotifier(
     override fun onError(error: DownloadError) {
         val download = error.download
         val text = appContext.getString(error.message)
-        val title = download?.let { "${it.novel.title}: ${it.chapter.name}" }
+        val title = download?.let { "${it.novel.title}: ${it.chapterTitle(appContext)}" }
             ?: appContext.getString(R.string.notification_download_title)
 
         manager.post(appContext, ERROR_ID, builder(ERROR_CHANNEL)
@@ -147,7 +149,7 @@ class DownloadNotifier(
 
         return builder(PROGRESS_CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(download?.title() ?: appContext.getString(R.string.notification_download_title))
+            .setContentTitle(download?.title(appContext) ?: appContext.getString(R.string.notification_download_title))
             .setContentText(appContext.resources.getQuantityString(
                 R.plurals.notification_download_progress_message, remaining, remaining,
             ))
@@ -185,7 +187,11 @@ private fun NotificationCompat.Builder.showNovel(context: Context, profile: Stri
 }
 
 /** Mihon's "Title - chapter", each part cut short so that the line fits. */
-private fun Download.title(): String = "${novel.title.chop(TITLE_LENGTH)} - ${chapter.name}".chop(LINE_LENGTH)
+private fun Download.title(context: Context): String =
+    "${novel.title.chop(TITLE_LENGTH)} - ${chapterTitle(context)}".chop(LINE_LENGTH)
+
+private fun Download.chapterTitle(context: Context): String =
+    chapterDisplayTitle(chapter.name, chapter.chapterNumber).resolve(context)
 
 @get:StringRes
 private val DownloadWarning.message: Int get() = when (this) {

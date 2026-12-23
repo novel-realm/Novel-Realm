@@ -31,10 +31,10 @@ private val UPDATES = listOf(
 )
 
 private fun update(id: Long, title: String, chapter: String, fetched: String) = UpdatesWithRelations(
-    novelId = title.length.toLong(), novelTitle = title, chapterId = id, chapterName = chapter, scanlator = null,
-    chapterUrl = "/chapter/$id", read = false, bookmark = false, position = ChapterPosition.START, blockCount = null,
-    sourceId = 1, dateFetch = Instant.parse(fetched), coverData = NovelCover(title.length.toLong(), 1,
-        isNovelFavorite = true, url = null, lastModified = null))
+    novelId = title.length.toLong(), novelTitle = title, chapterId = id, chapterName = chapter,
+    chapterNumber = id.toDouble(), scanlator = null, chapterUrl = "/chapter/$id", read = false, bookmark = false,
+    position = ChapterPosition.START, blockCount = null, sourceId = 1, dateFetch = Instant.parse(fetched),
+    coverData = NovelCover(title.length.toLong(), 1, isNovelFavorite = true, url = null, lastModified = null))
 
 private fun state(selected: Set<Long> = emptySet()): UpdatesUiState {
     val items = UPDATES.map { UpdatesItem(it, it.chapterId in selected) }

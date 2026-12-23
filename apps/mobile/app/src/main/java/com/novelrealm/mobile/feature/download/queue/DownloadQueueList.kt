@@ -61,6 +61,7 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import java.time.Instant
 import java.time.ZoneId
@@ -113,7 +114,7 @@ private fun DownloadQueueItem(row: QueueRow, place: QueueRowPlace, onAction: (Do
             Column(Modifier.weight(1f).padding(vertical = MaterialTheme.padding.small),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
                 QueueItemTitle(row)
-                NrText(NrTextRole.Detail, row.chapterName,
+                NrText(NrTextRole.Detail, row.chapterTitle.resolve(),
                     options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
                 SitePauseLine(row)
                 QueueItemProgress(row)

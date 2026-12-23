@@ -16,7 +16,6 @@ package com.novelrealm.mobile.core.data.updates
 import com.novelrealm.mobile.core.data.category.CategoryFilter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.novel.NovelCover
-import com.novelrealm.mobile.core.database.UpdatesView
 import kotlin.time.Instant
 
 data class UpdatesWithRelations(
@@ -24,6 +23,8 @@ data class UpdatesWithRelations(
     val novelTitle: String,
     val chapterId: Long,
     val chapterName: String,
+    /** The number the phone recognized, -1 when it read none. */
+    val chapterNumber: Double,
     val scanlator: String?,
     val chapterUrl: String,
     val read: Boolean,
@@ -43,11 +44,35 @@ data class UpdatesFilter(
     val categories: CategoryFilter = CategoryFilter(),
 )
 
-internal fun UpdatesView.toUpdatesWithRelations(): UpdatesWithRelations = UpdatesWithRelations(
+/** The columns of a query of updatesView, in its order, then the number of the chapter, which the view leaves out. */
+internal data class UpdatesRow(
+    val novelId: Long,
+    val novelTitle: String,
+    val chapterId: Long,
+    val chapterName: String,
+    val scanlator: String?,
+    val chapterUrl: String,
+    val read: Boolean,
+    val bookmark: Boolean,
+    val block: Long,
+    val blockOffset: Long,
+    val blockCount: Long?,
+    val sourceId: Long,
+    val favorite: Boolean,
+    val thumbnailUrl: String?,
+    val coverLastModified: Instant?,
+    val customCover: String?,
+    val dateUpload: Instant?,
+    val dateFetch: Instant,
+    val chapterNumber: Double,
+)
+
+internal fun UpdatesRow.toUpdatesWithRelations(): UpdatesWithRelations = UpdatesWithRelations(
     novelId = novelId,
     novelTitle = novelTitle,
     chapterId = chapterId,
     chapterName = chapterName,
+    chapterNumber = chapterNumber,
     scanlator = scanlator,
     chapterUrl = chapterUrl,
     read = read,
