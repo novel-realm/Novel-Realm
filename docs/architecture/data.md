@@ -15,7 +15,7 @@ A structural change therefore appears twice, as a new migration and in `db/init/
 
 ## Tables by module
 
-Each table is written by one module of the API, as the reviewer rule `backend-modules-and-libraries` asks. Another module may read a table in a query, as `social` reads `member_chapter` for the statistics of a member, and refers to its rows by id, but it never writes them. The ownership below was read from the entities of each module (`@Table`) and from its native `INSERT`, `UPDATE` and `DELETE` statements.
+Each table is written by one module of the API, as the reviewer rule `backend-modules-and-libraries` asks. Another module may read a table in a query, as `social` reads `member_chapter` and `member_chapter_finish` for the statistics of a member, and refers to its rows by id, but it never writes them. The ownership below was read from the entities of each module (`@Table`) and from its native `INSERT`, `UPDATE` and `DELETE` statements.
 
 The following table gives the tables each module writes and the section of this page that draws them:
 
@@ -30,7 +30,7 @@ The following table gives the tables each module writes and the section of this 
 | `passage` | `passage_annotation`, `quote_card` | [Discussion and passages](#discussion-and-passages) |
 | `release` | none: it answers from its configuration with the release the server runs | |
 | `review` | `review` | [Catalogue](#catalogue) |
-| `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
+| `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_chapter_finish`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
 | `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `report_attachment`, `report_image`, `community_usage`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_retained_reader`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
 
 The diagrams below show keys and the columns that give a table its shape, not every column. A table of another domain appears as an empty box, and almost every table also names a member in `users`, so a diagram leaves out the links to `users` that would add nothing to its shape. A solid line is a foreign key; a dotted line is a reference the schema does not enforce, which the text beside the diagram explains.
@@ -252,7 +252,7 @@ What a member shows of themselves lives in `social_preference`: a private profil
 
 `social_in_audience` checks profile privacy, including access to [retained publications](security.md#privacy-and-blocking). `social_can_visit` adds the block check for deliberate visits. `social_can_read` also excludes muted authors from feeds and keeps the previous API's filter for posts and replies during a rollback.
 
-Four functions hold the rules of the chapter and passage comments, for a `source` and an id. `comment_can_read` and `comment_can_visit` ask the two questions above of the comment's author and of the one who opened its thread, as [Privacy and blocking](security.md#privacy-and-blocking) explains. `comment_marked` tells whether the comment or the one that opened its thread carries a spoiler mark. `notification_visible` decides whether a member still hears of a comment, and `notification_listed` which lines of [the bell](../features/notifications.md#the-bell) show.
+Five functions hold the rules of the chapter and passage comments, for a `source` and an id. `comment_reported` tells whether the viewer reported the comment or the one that opened its thread, which `comment_can_read` and `notification_visible` leave out. `comment_can_read` and `comment_can_visit` ask the two questions above of the comment's author and of the one who opened its thread, as [Privacy and blocking](security.md#privacy-and-blocking) explains. `comment_marked` tells whether the comment or the one that opened its thread carries a spoiler mark. `notification_visible` decides whether a member still hears of a comment, and `notification_listed` which lines of [the bell](../features/notifications.md#the-bell) show.
 
 The view `social_shown_novels` lists the novels a member shows anyone who may read their profile, through a shared shelf, a favourite, a review, a chapter comment or a post. [Public profiles](../features/social.md#public-profiles) tells what reads it.
 
@@ -370,17 +370,18 @@ erDiagram
 
 ## Sync
 
-The sync keeps the copy of each member's library, reading, categories and settings that their devices share, as [Sync](../features/sync.md) explains. Its rows are named by natural keys, never by the catalogue's ids: a novel by the family key of its source and its address there, a chapter by its address within the novel, a category by its `uuid`, a setting by its key. `edition_id` and `chapter_id` only cache the catalogue's row at that address once the catalogue holds it, and a deletion in the catalogue sets them to null without touching the member's row. A report that creates an edition or adds chapters to one fills them in the rows that waited for it, which the partial index `member_novel_unlinked` finds by their address. Each value group carries the stamp of its last change in a `*_changed_at` column and the device whose change of it won last in a `*_changed_by` column, or in `changed_by` for a row of one group, a membership or a setting, and each row the `seq` the member's syncs gave it when it last changed: `member_sync_state` holds the last one, and its row lock serialises the syncs of one member. `sync_batch` remembers the batches of the last two weeks, so that a batch sent again applies once, and `sync_device` the last batch each device saw acknowledged. A removal is a row too, a membership with `member` false or a category with `deleted_at`, so that it reaches every device; the member rows are never purged. `member_cover` holds the images of the custom covers by the SHA-256 that `member_novel.custom_cover` names.
+The sync keeps the copy of each member's library, reading, categories and settings that their devices share, as [Sync](../features/sync.md) explains. Its rows are named by natural keys, never by the catalogue's ids: a novel by the family key of its source and its address there, a chapter by its address within the novel, a category by its `uuid`, a setting by its key. `edition_id` and `chapter_id` only cache the catalogue's row at that address once the catalogue holds it, and a deletion in the catalogue sets them to null without touching the member's row. A report that creates an edition or adds chapters to one fills them in the rows that waited for it, which the partial index `member_novel_unlinked` finds by their address. Each value group carries the stamp of its last change in a `*_changed_at` column and the device whose change of it won last in a `*_changed_by` column, or in `changed_by` for a row of one group, a membership or a setting, and each row the `seq` the member's syncs gave it when it last changed: `member_sync_state` holds the last one, and its row lock serialises the syncs of one member. `sync_batch` remembers the batches of the last two weeks, so that a batch sent again applies once, and `sync_device` the last batch each device saw acknowledged. A removal is a row too, a membership with `member` false or a category with `deleted_at`, so that it reaches every device; the member rows are never purged. `member_chapter_finish` holds every time a chapter was read to its end, of which `member_chapter.finished_at` keeps the last. `member_cover` holds the images of the custom covers by the SHA-256 that `member_novel.custom_cover` names.
 
 ```mermaid
 erDiagram
   accTitle: Tables of the sync
-  accDescr: A member has a sync state, batches and devices. Their novels hold chapters and memberships in categories; the clears of their history, their settings and the images of their covers stand beside them. A novel and a chapter may cache the edition and the chapter of the catalogue at their address.
+  accDescr: A member has a sync state, batches and devices. Their novels hold chapters, with each time they were finished, and memberships in categories; the clears of their history, their settings and the images of their covers stand beside them. A novel and a chapter may cache the edition and the chapter of the catalogue at their address.
   users ||--o| member_sync_state : "syncs under"
   users ||--o{ sync_batch : "sent"
   users ||--o{ sync_device : "syncs from"
   users ||--o{ member_novel : "keeps"
   member_novel ||--o{ member_chapter : "holds"
+  member_chapter ||--o{ member_chapter_finish : "was finished at"
   member_novel ||--o{ member_novel_category : "is filed by"
   member_category ||--o{ member_novel_category : "files"
   users ||--o{ member_history_clear : "cleared"
@@ -418,6 +419,10 @@ erDiagram
     bigint read_duration_ms
     bigint chapter_id FK
     bigint seq
+  }
+  member_chapter_finish {
+    bigint member_chapter_id PK, FK
+    timestamptz finished_at PK
   }
   member_category {
     bigint id PK

@@ -1,39 +1,31 @@
 # Design system
 
-A Novel Realm page starts with its content. A book jacket gives a shelf its colour, a chapter title and its first lines identify a reading session, and the canvas, cards and navigation around them use neutral surfaces. The reader chooses an accent for actions and selection, and a separate paper and type setting for the chapter itself. This page explains the tokens behind that look, the Nr kit that carries them in the Android app, and how the web site follows them; [Navigation](navigation.md) maps the screens.
+A Novel Realm page starts with its content. A book jacket gives a shelf its colour, a chapter title and its first lines identify a reading session, and the canvas, cards and navigation around them use neutral surfaces. The reader chooses a theme for the app, and a separate paper and type setting for the chapter itself. This page explains the tokens behind that look, the Nr kit that carries them in the Android app, and how the web site follows them; [Navigation](navigation.md) maps the screens.
 
 The tokens of the app are the Kotlin objects of `core/designsystem/theme/NrSharedTokens.kt` and `core/designsystem/elevation/NrElevation.kt`, under `apps/mobile/app/src/main/java/com/novelrealm/mobile/`. The web site keeps its own in `apps/web/src/styles/index.css`. Much of the kit is adapted from Mihon, which [Build the Android app on Mihon](../decisions/0012-build-the-android-app-on-mihon.md) records along with the principles of simplicity the app follows.
 
 ## Colour and depth
 
-A flat list sits directly on the canvas, a group of controls has a subtle background, a collapsed bar casts a small shadow over the content moving beneath it, and menus and sheets use the raised surface. Android maps these roles onto Material 3, including its surface container scale, and `NrElevation` gives the five physical elevations: 0, 1, 3, 6 and 8 dp for a flat surface, a raised one, a bar, a menu and a modal. The following table gives the neutral roles of `NrSharedTokens.Light` and `NrSharedTokens.Dark`:
+A flat list sits directly on the canvas, a group of controls has a subtle background, a collapsed bar casts a small shadow over the content moving beneath it, and menus and sheets use the raised surface. Android maps these roles onto Material 3, including its surface container scale, and `NrElevation` gives the five physical elevations: 0, 1, 3, 6 and 8 dp for a flat surface, a raised one, a bar, a menu and a modal. The app opens with the default theme of Mihon, `TachiyomiColorScheme` in `core/designsystem/colorscheme/system`, and the following table gives its main roles:
 
-| Role | Light | Dark |
-|---|---|---|
-| Canvas | `#FAFAFA` | `#0A0A0C` |
-| Surface | `#FFFFFF` | `#17171B` |
-| Subtle surface | `#F4F4F5` | `#232329` |
-| Raised surface | `#FFFFFF` | `#232329` |
-| Main ink | `#0A0A0C` | `#F4F4F5` |
-| Secondary ink on canvas or surface | `#71717A` | `#A1A1AA` |
-| Secondary ink on subtle surfaces | `#63636D` | `#A1A1AA` |
-| Divider | `#E4E4E7` | `#3F3F46` |
-| Functional outline | `#63636D` | `#85858F` |
+| Role | Material role | Light | Dark |
+|---|---|---|---|
+| Canvas and surface | `background`, `surface` | `#FEFBFF` | `#1B1B1F` |
+| Subtle surface | `surfaceVariant` | `#F3EDF7` | `#211F26` |
+| Raised surface | `surfaceContainerHigh` | `#FCF7FF` | `#292730` |
+| Main ink | `onSurface` | `#1B1B1F` | `#E3E2E6` |
+| Secondary ink | `onSurfaceVariant` | `#44464F` | `#C5C6D0` |
+| Divider | `outlineVariant` | `#C5C6D0` | `#44464F` |
+| Functional outline | `outline` | `#757780` | `#8F9099` |
+| Accent, for actions and selection | `primary` | `#0058CA` | `#B0C6FF` |
 
-The same objects hold the pairs of ink and surface for success, warning and danger, and the foreground on a filled accent, `#0A0A0C` in both modes. Links, focused controls and the active navigation label use the action ink of the accent, and each accent also has a soft surface for selections. A selected tab combines an indicator, a heavier label and a filled icon, and its badge gives the exact number. A counter elsewhere shows up to 99 before it reads 99+, and up to 9 on the bell, which has less room. `NrAppearanceTest` checks that the labels on fills and on neutral surfaces, the status pairs and the button labels under hover and press keep a readable contrast.
+`NrColors` names these roles for the kit, whatever the theme, and `NrSharedTokens` adds the pairs of ink and surface for success and warning, which Material does not have. Links, focused controls and the active navigation label use the accent. A selected tab combines an indicator, a heavier label and a filled icon, and its badge gives the exact number. A counter elsewhere shows up to 99 before it reads 99+, and up to 9 on the bell, which has less room. `NrAppearanceTest` checks that the labels on fills and on neutral surfaces, the status pairs and the button labels under hover and press keep a readable contrast in the default theme.
 
-The account chooses one of six accents. The following table gives the fills and action inks of `NrSharedTokens.Accents`, with the French label the settings show:
+The **Apparence** screen of the settings offers other themes beside the default one, taken from Mihon too: **Dynamique**, the Material You colours of the wallpaper from Android 12; **À partir de la bannière**, a scheme drawn from the colour of the member's banner; and thirteen fixed schemes, from Catppuccin to Monochrome, in `core/designsystem/colorscheme/`. A **Noir pur** switch turns the dark canvas black. The theme mode, the theme and the black switch are synced preferences, which `UiPreferences` keeps under the keys the server knows them by, so that the sync of a profile carries them from one device to another, as [The Android app](../architecture/mobile.md#the-shared-core) explains.
 
-| Accent | Label | Light fill | Light action ink | Dark fill and action ink |
-|---|---|---|---|---|
-| crimson | **Cramoisi** | `#F43F5E` | `#BE123C` | `#FB7185` |
-| ember | **Braise** | `#F97316` | `#9A3412` | `#FB923C` |
-| amber | **Ambre** | `#F59E0B` | `#92400E` | `#FBBF24` |
-| emerald | **Émeraude** | `#10B981` | `#065F46` | `#34D399` |
-| azure | **Azur** | `#3B82F6` | `#1D4ED8` | `#60A5FA` |
-| violet | **Violet** | `#8B5CF6` | `#6D28D9` | `#A78BFA` |
+The palettes are Mihon's, colour for colour, so a control must take the same roles as in Mihon to look right in all of them. A Material role comes in a pair: `onPrimaryContainer` is made to sit on `primaryContainer`, and is nearly black in the dark Catppuccin. A label without a fill is drawn in `primary`, as `buttonPalette` does, never in the ink of a container. `ButtonPaletteTest` goes through every theme, light and dark, and refuses a button whose label disappears.
 
-Crimson is the default. The accent colours the Novel Realm palette, the one the app opens with, and the **Apparence** screen of the settings offers other palettes beside it, taken from Mihon: **Dynamique**, the Material You colours of the wallpaper from Android 12; **À partir de la bannière**, a scheme drawn from the colour of the member's banner; and thirteen fixed schemes, from Catppuccin to Monochrome, in `core/designsystem/colorscheme/`. A **Noir pur** switch turns the dark canvas black. The theme mode, the accent, the palette and the black switch are synced preferences, which `UiPreferences` keeps under the keys the server knows them by, so that the sync of a profile carries them from one device to another, as [The Android app](../architecture/mobile.md#the-shared-core) explains.
+`NrSharedTokens.Accents` holds six colours apart from the theme, crimson, ember, amber, emerald, azure and violet. A member can give one to their profile, where every visitor sees it, and avatars and covers without a picture take theirs from the same list.
 
 ## Type, space and shape
 
@@ -59,7 +51,7 @@ Space follows the steps of `NrSharedTokens.Space`, from 2 to 48 dp. A page has 1
 
 ## Android foundations
 
-`NovelRealmTheme` resolves the account's mode, palette, accent and motion into an `NrAppearance`, which its content receives and which the components of the kit take as their owner. It uses `MaterialExpressiveTheme` like Mihon. A banner can replace the palette through `SeedTheme` while keeping the parent typography, shapes and motion. Feature screens, shared views in `core/ui` and the app shell use the same controls. To add a variant, extend its family in `core/designsystem` and show it in the debug catalogue. Keep the behaviour specific to a book, account or discussion in its shared view.
+`NovelRealmTheme` resolves the account's mode, theme and motion into an `NrAppearance`, which its content receives and which the components of the kit take as their owner. It uses `MaterialExpressiveTheme` like Mihon. A banner can replace the palette through `SeedTheme` while keeping the parent typography, shapes and motion. Feature screens, shared views in `core/ui` and the app shell use the same controls. To add a variant, extend its family in `core/designsystem` and show it in the debug catalogue. Keep the behaviour specific to a book, account or discussion in its shared view.
 
 Run `node tools/ci/linters/jvm/check-feature-design.mjs --mode strict --base HEAD` from the repository root to check every feature for direct construction of the controls, colours, shapes and dimensions covered by the inventory. The Weaver check currently reports these calls for review. Its scope is `feature/`. Review shared views and the shell separately. A clean inventory cannot detect every control built with layout primitives. Inspect chains of clipping, backgrounds, touch targets and click handlers, especially when a screen assembles a button from an icon and a label. Check the semantics of each state before replacing such a control.
 
@@ -148,14 +140,14 @@ The identifiers are those the former web reader stored in the same field of the 
 
 ## Debug catalogue
 
-The debug application holds a catalogue of the kit, `com.novelrealm.mobile.app.catalog.CatalogActivity`, in the debug source set. Its settings control light or dark mode, the six accents, movement and a compact width. The overview pairs a book grid with a day of reading history, and the family list opens interactive examples of the tokens, the controls, the frames and their states, the galleries adapted from Mihon and a discussion over sepia paper. The examples use local data and jackets of `res/drawable-nodpi`, two of which reproduce public-domain prints by Katsushika Hokusai: [The Great Wave off Kanagawa](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg) and [Fine Wind, Clear Morning](https://commons.wikimedia.org/wiki/File:%E3%80%8C%E5%AF%8C%E5%B6%BD%E4%B8%89%E5%8D%81%E5%85%AD%E6%99%AF_%E5%87%B1%E9%A2%A8%E5%BF%AB%E6%99%B4%E3%80%8D-South_Wind%2C_Clear_Sky_%28Gaif%C5%AB_kaisei%29%2C_also_known_as_Red_Fuji%2C_from_the_series_Thirty-six_Views_of_Mount_Fuji_%28Fugaku_sanj%C5%ABrokkei%29_MET_DP141062.jpg).
+The debug application holds a catalogue of the kit, `com.novelrealm.mobile.app.catalog.CatalogActivity`, in the debug source set. Its settings control light or dark mode, movement and a compact width. The overview pairs a book grid with a day of reading history, and the family list opens interactive examples of the tokens, the controls, the frames and their states, the galleries adapted from Mihon and a discussion over sepia paper. The examples use local data and jackets of `res/drawable-nodpi`, two of which reproduce public-domain prints by Katsushika Hokusai: [The Great Wave off Kanagawa](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg) and [Fine Wind, Clear Morning](https://commons.wikimedia.org/wiki/File:%E3%80%8C%E5%AF%8C%E5%B6%BD%E4%B8%89%E5%8D%81%E5%85%AD%E6%99%AF_%E5%87%B1%E9%A2%A8%E5%BF%AB%E6%99%B4%E3%80%8D-South_Wind%2C_Clear_Sky_%28Gaif%C5%AB_kaisei%29%2C_also_known_as_Red_Fuji%2C_from_the_series_Thirty-six_Views_of_Mount_Fuji_%28Fugaku_sanj%C5%ABrokkei%29_MET_DP141062.jpg).
 
 In **Boutons**, the editor examples show a labelled switch, an action enabled by that switch and a pill for use over a card.
 
 In **États et annulation**, open **État de la liste** and choose **Messages et actions** to preview a brief message, a dismissible confirmation, a retry, an offer to add a novel and a system toast. The examples use the production controls with local state.
 
-Each family is one `CatalogFamily` entry, declared in its own file of the `catalog*` packages of the debug source set, so a family owner can extend its example independently. The activity accepts the extras `dark` (boolean), `accent` (an accent identifier), `theme` and `pureBlack` (a palette and its black switch) and `page` (`overview`, `families`, `shell` or the title of a family). The shell page opens the real navigation of the app with the chosen preview palette, while the account keeps its saved appearance. For example, the following command opens the shell in dark mode with the azure accent:
+Each family is one `CatalogFamily` entry, declared in its own file of the `catalog*` packages of the debug source set, so a family owner can extend its example independently. The activity accepts the extras `dark` (boolean), `theme` and `pureBlack` (a palette and its black switch) and `page` (`overview`, `families`, `shell` or the title of a family). The shell page opens the real navigation of the app with the chosen preview palette, while the account keeps its saved appearance. For example, the following command opens the shell in dark mode with the Nord theme:
 
 ```bash
-adb shell am start -n com.novelrealm.mobile/.app.catalog.CatalogActivity --ez dark true --es accent azure --es page shell
+adb shell am start -n com.novelrealm.mobile/.app.catalog.CatalogActivity --ez dark true --es theme nord --es page shell
 ```
