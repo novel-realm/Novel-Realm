@@ -25,6 +25,7 @@ import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
 import com.novelrealm.mobile.feature.messages.settings.messageNotificationScreen
 import com.novelrealm.mobile.feature.messages.settings.messagePrivacyScreen
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsNavigation
@@ -78,7 +79,7 @@ private val notificationMessages: @Composable () -> PreferenceSection = { messag
 internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
     screen<SettingsRoute>(stack) { nav ->
         val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
-            { nav.navigate(SettingsSearchRoute) })
+            { nav.navigate(SettingsSearchRoute) }, { nav.navigate(NovelRoute(it, fromSource = false)) })
 
         SettingsScreen(navigation) { page -> SettingsPane(page, nav, onLogout) }
     }

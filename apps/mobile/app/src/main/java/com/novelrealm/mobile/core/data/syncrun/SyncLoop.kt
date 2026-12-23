@@ -91,7 +91,13 @@ class SyncLoop(
         val state = SyncMeta.read(handler)
         val batch = state.inflight?.let(::decode) ?: collect(session, key, state, pull)
 
-        return if (batch == null) Round(SyncOutcome.Done, pull = false) else send(batch, state)
+        return if (batch == null) end() else send(batch, state)
+    }
+
+    private suspend fun end(): Round {
+        handler.write { database.sync_rejectionQueries.removeRetried() }
+
+        return Round(SyncOutcome.Done, pull = false)
     }
 
     private suspend fun send(batch: Pair<SyncRequest, InflightBatch>, state: SyncMeta): Round {

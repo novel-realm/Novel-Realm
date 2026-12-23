@@ -16,15 +16,21 @@ private val SIGN_OUT_BUDGET = 5.seconds
 
 /**
  * Where the sync of the open profile stands, for the quiet line of the Settings: when it last succeeded, how many
- * changes wait, how many the server refused. [signedIn] is false for the signed-out profile, which never syncs.
+ * changes wait, what the server refused. [signedIn] is false for the signed-out profile, which never syncs.
  */
 data class SyncStatus(
     val signedIn: Boolean,
     val lastSyncAt: Long?,
     val pending: Long,
-    val refused: Long,
+    val refusals: List<SyncRefusal>,
     val failing: Boolean,
 )
+
+/**
+ * What the server refused, once per novel whatever it refused of it. [reason] is its code, or its own words for a code
+ * the app does not know; [novelId] is null for a category, and [title] too for a setting.
+ */
+data class SyncRefusal(val title: String?, val reason: String, val novelId: Long?)
 
 /** The changes that never reached the server: those [waiting] for the next push, and those it [refused] to take. */
 data class UnsentChanges(val waiting: Long, val refused: Long)
@@ -39,18 +45,26 @@ class SyncStatusRepository(
 
     fun status(): Flow<SyncStatus> = combine(
         handler.subscribeToOne { sync_statusQueries.countUnsent() },
-        handler.subscribeToOne { sync_rejectionQueries.countRejections() },
+        refusals(),
         handler.subscribeToList { sync_statusQueries.getSyncMeta() },
-    ) { unsent, refused, meta ->
+    ) { unsent, refusals, meta ->
         val values = meta.associate { it.key to it.value_ }
 
         SyncStatus(
             signedIn = loop.account != null,
             lastSyncAt = values[MetaKeys.LAST_SYNC_AT]?.toLongOrNull(),
             pending = unsent.pending,
-            refused = refused,
+            refusals = refusals,
             failing = values[MetaKeys.LAST_SYNC_ERROR] != null,
         )
+    }
+
+    private fun refusals(): Flow<List<SyncRefusal>> = combine(
+        handler.subscribeToList { sync_rejectionQueries.getRefusedNovels() },
+        handler.subscribeToList { sync_rejectionQueries.getRefusedOthers() },
+    ) { novels, others ->
+        novels.distinctBy { it.id }.map { SyncRefusal(it.remote_title, it.reason, it.id) } +
+            others.map { SyncRefusal(it.name, it.reason, null) }.distinct()
     }
 
     /** A sync now, the member asked for it. */

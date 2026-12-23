@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.syncrun
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.novelrealm.client.model.SyncEntity
 import com.novelrealm.client.model.SyncRejection
+import com.novelrealm.client.model.SyncRejectionKind
 import com.novelrealm.client.model.SyncResponse
 import com.novelrealm.mobile.core.data.sync.SyncRepository
 import com.novelrealm.mobile.core.data.sync.MergedCategory
@@ -33,7 +34,7 @@ internal object SyncAnswers {
             refused.forEach { (rejection, key) ->
                 val version = sent.versionOf(key.first, key.second) ?: return@forEach
 
-                database.sync_rejectionQueries.upsert(key.first, key.second, rejection.message,
+                database.sync_rejectionQueries.upsert(key.first, key.second, reasonOf(rejection),
                     rejection.retryable, version, now)
             }
         }
@@ -129,6 +130,12 @@ internal object SyncAnswers {
         response.categories.forEach { add(RejectedEntity.CATEGORY to it.uuid.toString()) }
         response.preferences.forEach { add(RejectedEntity.PREFERENCE to it.key) }
         response.historyClears.forEach { add(RejectedEntity.HISTORY_CLEAR to it.scope) }
+    }
+
+    /** The code, which the app words in the language it shows, or the server's words for one it does not know. */
+    private fun reasonOf(rejection: SyncRejection): String = when (val reason = rejection.reason) {
+        SyncRejectionKind.UNKNOWN_DEFAULT_OPEN_API -> rejection.message
+        else -> reason.value
     }
 
     private fun keyOf(rejection: SyncRejection): Pair<String, String>? = when (rejection.entity) {

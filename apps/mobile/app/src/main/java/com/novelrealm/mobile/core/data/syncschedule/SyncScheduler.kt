@@ -83,7 +83,7 @@ class SyncScheduler(
         if (account == null) return
 
         scope.launch {
-            handler.write { database.sync_rejectionQueries.removeAll() }
+            handler.write { database.sync_rejectionQueries.retryAll() }
             requestSync()
         }
     }

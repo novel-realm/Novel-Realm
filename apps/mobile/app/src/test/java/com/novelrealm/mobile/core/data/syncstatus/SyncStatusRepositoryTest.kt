@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.syncstatus
 
+import com.novelrealm.mobile.core.data.category.CategoryRepository
+import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
@@ -7,6 +9,7 @@ import com.novelrealm.mobile.core.data.synccover.CoverTransfer
 import com.novelrealm.mobile.core.data.synccover.CustomCovers
 import com.novelrealm.mobile.core.data.synccover.FakeCoverApi
 import com.novelrealm.mobile.core.data.syncrun.FakeSyncServer
+import com.novelrealm.mobile.core.data.syncrun.SITE
 import com.novelrealm.mobile.core.data.syncrun.SyncDevice
 import com.novelrealm.mobile.core.data.syncschedule.RecordedSyncWork
 import com.novelrealm.mobile.core.data.syncschedule.SyncHooks
@@ -42,7 +45,13 @@ class SyncStatusRepositoryTest {
     private suspend fun SyncDevice.note(text: String) =
         NovelRepository(fixture.handler).update(NovelUpdate(novelRow().id) { notes = text })
 
-    private suspend fun SyncStatusRepository.counts() = status().first().let { it.pending to it.refused }
+    private suspend fun SyncStatusRepository.counts() = status().first().let { it.pending to it.refusals.size.toLong() }
+
+    private suspend fun TestScope.refusalsOf(phone: SyncDevice) = statusOf(phone).status().first().refusals
+
+    private suspend fun SyncDevice.refuse(entity: String, key: String, reason: String) = fixture.handler.write {
+        database.sync_rejectionQueries.upsert(entity, key, reason, retryable = false, syncVersion = 1, at = 0)
+    }
 
     /** A phone whose novel the server refuses for its notes, with a chapter read since. */
     private suspend fun refusedPhone(): SyncDevice {
@@ -125,10 +134,71 @@ class SyncStatusRepositoryTest {
 
         status.syncNow()
         runCurrent()
+
+        assertEquals(2L to 1L, status.counts())
+
         phone.sync()
 
         assertEquals(0L to 1L, status.counts())
         assertEquals(TOO_LONG, phone.novelRow().notes)
+    }
+
+    @Test
+    fun aSyncTheMemberAsksForForgetsTheRefusalOfAChapterThatIsGone() = runTest {
+        val phone = SyncDevice.open(server)
+        val status = statusOf(phone)
+        phone.addNovel()
+        phone.refuse("chapter", "$SITE|/novel/river|/gone", "SYNC_ADDRESS_INVALID")
+
+        phone.sync()
+        assertEquals(1, status.status().first().refusals.size)
+
+        status.syncNow()
+        runCurrent()
+        phone.sync()
+
+        assertEquals(0L to 0L, status.counts())
+    }
+
+    @Test
+    fun aRefusedNovelIsNamedWithTheCodeOfItsReason() = runTest {
+        val phone = refusedPhone()
+
+        assertEquals(listOf(SyncRefusal("River", "SYNC_NOTES_TOO_LONG", phone.novelRow().id)), refusalsOf(phone))
+    }
+
+    @Test
+    fun aNovelRefusedForItselfItsHistoryAndItsChaptersIsNamedOnceForItself() = runTest {
+        val phone = SyncDevice.open(server)
+        val river = phone.addNovel()
+        val delta = phone.addNovel("Delta")
+
+        phone.refuse("history_clear", "$SITE|/novel/river", "SYNC_QUOTA_REACHED")
+        phone.refuse("novel", "$SITE|/novel/river", "SYNC_NOTES_TOO_LONG")
+        phone.refuse("chapter", "$SITE|/novel/river|/c/1", "SYNC_ADDRESS_INVALID")
+        phone.refuse("chapter", "$SITE|/novel/delta|/c/1", "SYNC_ADDRESS_INVALID")
+        phone.refuse("chapter", "$SITE|/novel/delta|/c/2", "SYNC_ADDRESS_INVALID")
+        phone.refuse("novel", "$SITE|/novel/gone", "SYNC_NOTES_TOO_LONG")
+
+        assertEquals(setOf(SyncRefusal("River", "SYNC_NOTES_TOO_LONG", river.id),
+            SyncRefusal("Delta", "SYNC_ADDRESS_INVALID", delta.id)), refusalsOf(phone).toSet())
+    }
+
+    @Test
+    fun aRefusedCategoryIsNamedAndTheRefusedSettingsAreOneLine() = runTest {
+        val phone = SyncDevice.open(server)
+        val categories = CategoryRepository(phone.fixture.handler)
+
+        categories.insert(NewCategory("Adventure", 0))
+
+        val uuid = categories.getAll().single { it.name == "Adventure" }.uuid
+
+        phone.refuse("category", uuid, "SYNC_QUOTA_REACHED")
+        phone.refuse("preference", "reader.font", "SYNC_PREFERENCE_INVALID")
+        phone.refuse("preference", "reader.theme", "SYNC_PREFERENCE_INVALID")
+
+        assertEquals(setOf(SyncRefusal("Adventure", "SYNC_QUOTA_REACHED", null),
+            SyncRefusal(null, "SYNC_PREFERENCE_INVALID", null)), refusalsOf(phone).toSet())
     }
 
     @Test
