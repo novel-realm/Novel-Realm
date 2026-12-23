@@ -158,8 +158,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
         viewModelScope.launch {
             val results = current.picked.filterNot(current::sent).map { person ->
                 async {
-                    person.id to delivery.deliver(person, parcel, current.withText(person),
-                        current.deliveries[person.id] ?: Delivery())
+                    person.id to delivery.deliver(person, parcel, current.deliveries[person.id] ?: Delivery())
                 }
             }.awaitAll().toMap()
 

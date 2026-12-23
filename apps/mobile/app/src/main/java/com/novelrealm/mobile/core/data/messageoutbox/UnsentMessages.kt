@@ -65,7 +65,7 @@ internal data class UnsentMessages(
     fun settled(key: String, outcome: SendOutcome?): UnsentMessages = when (outcome) {
         null -> markedLeaving(PendingMessage::postponed)
         is SendOutcome.Sent -> without(setOf(key))
-        is SendOutcome.Refused -> copy(pending = pending.map {
+        is SendOutcome.Refused -> heldBehindRequest(key, outcome) ?: copy(pending = pending.map {
             if (it.key == key || it.follows == key) it.refused(outcome.error) else it
         })
         is SendOutcome.Declined -> markedLeaving { it.refused(outcome.error) }
@@ -75,6 +75,26 @@ internal data class UnsentMessages(
     fun closed(peer: DirectMemberResponse): UnsentMessages = copy(draft = draft.withoutProfile(peer),
         stash = stash?.withoutProfile(peer),
         pending = pending.map { it.refused().copy(draft = it.draft.withoutProfile(peer)) })
+}
+
+/** The words of [note], which cannot leave yet, in the field after those already there. */
+internal fun UnsentMessages.keeping(note: MessageDraft): UnsentMessages = copy(draft = draft.copy(
+    text = if (draft.text.isBlank()) note.text else "${draft.text}\n${note.text}",
+    reply = draft.reply ?: note.reply,
+    mentions = (draft.mentions + note.mentions).distinctBy { it.id }.take(MENTION_LIMIT)))
+
+/** The field without the [note] that [keeping] put there, unless the member changed it since. */
+internal fun UnsentMessages.givingBack(note: String): UnsentMessages =
+    copy(draft = draft.copy(text = if (draft.text == note) "" else draft.text.removeSuffix("\n$note")))
+
+/**
+ * The words of the message [key] back in the field when the server holds them behind a request the phone did not know
+ * of, such as in a conversation reopened offline. Null for any other refusal, or while the field holds an edit.
+ */
+private fun UnsentMessages.heldBehindRequest(key: String, refusal: SendOutcome.Refused): UnsentMessages? {
+    val words = pending.firstOrNull { it.key == key }?.draft?.takeUnless { it.attached || draft.editingId != null }
+
+    return words?.takeIf { refusal.awaitsAcceptance }?.let { without(setOf(key)).keeping(it) }
 }
 
 /** A message [account] had not sent, taken out of its conversation while its deletion can be undone. */

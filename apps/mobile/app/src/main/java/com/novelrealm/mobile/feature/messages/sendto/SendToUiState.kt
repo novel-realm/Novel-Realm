@@ -31,13 +31,15 @@ internal fun MessagingCandidateResponse.recipient() = Recipient(member.id, membe
 
 /**
  * Where the sending to one person stands. Once [itemTaken], the item is sent or waits in the conversation, and a retry
- * sends the note alone; [refused] names what the server refused, which [error] explains.
+ * sends the note alone; [refused] names what the server refused, which [error] explains; [kept] is the note a request
+ * left in the field of the conversation.
  */
 internal data class Delivery(
     val conversationId: Long? = null,
     val itemTaken: Boolean = false,
     val waiting: Boolean = false,
     val refused: List<String> = emptyList(),
+    val kept: String? = null,
     val error: UiText? = null,
 )
 
@@ -79,9 +81,6 @@ internal data class SendToUiState(
 
     /** A note too long for a message is kept whole and waits to be shortened, as a post does. */
     val noteFits: Boolean get() = note.length <= MESSAGE_LIMIT
-
-    /** Whether [person] gets the note as a second message: a request holds only the item. */
-    fun withText(person: Recipient): Boolean = note.isNotBlank() && !person.request
 
     /** A person who got everything already, or will, is shown so and is not sent it again. */
     fun sent(person: Recipient): Boolean = deliveries[person.id]?.let { it.error == null } ?: false
@@ -137,7 +136,7 @@ internal fun SendToUiState.reachLine(): UiText? {
     }
 }
 
-/** A request holds a single message: the people it goes to get the item without the note. */
+/** A request holds a single message: the people it goes to get the item, and the note stays in their conversation. */
 internal fun SendToUiState.noteLine(): UiText? =
     if (note.isNotBlank() && picked.any { it.request && !sent(it) }) {
         UiText.Resource(R.string.messages_send_request_note)

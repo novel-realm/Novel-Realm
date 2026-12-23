@@ -1,8 +1,11 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
+import com.novelrealm.mobile.core.data.messageoutbox.givingBack
+import com.novelrealm.mobile.core.data.messageoutbox.keeping
 import com.novelrealm.mobile.core.data.messageoutbox.of
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -20,24 +23,27 @@ internal data class SendParcel(val item: SendItem, val note: String, val id: Str
 
 /**
  * Puts the item, then the note as a second message, behind what already waits in the conversation of one person, opened
- * first when they have none: only that needs the server, so without a network the item waits like any message.
+ * first when they have none: only that needs the server, so without a network the item waits like any message. A
+ * request holds the item alone: the note waits in the field of the conversation, for the member to send once accepted.
  */
 internal class SendDelivery(private val conversations: ConversationRepository,
     private val outbox: MessageOutboxRepository) {
     /** Returns once the server answered for each message or could not be reached; a retry goes on [from] the last. */
-    suspend fun deliver(person: Recipient, parcel: SendParcel, withText: Boolean, from: Delivery): Delivery {
+    suspend fun deliver(person: Recipient, parcel: SendParcel, from: Delivery): Delivery {
         val chat = from.conversationId ?: person.conversationId ?: when (val opened = conversations.open(person.id)) {
             is ApiResult.Success -> opened.data.id
             is ApiResult.Error -> return from.copy(error = opened.deliveryError())
         }
 
         val item = parcel.item.takeUnless { from.itemTaken }?.let { PendingMessage.from(it.draft()) }
-        val note = parcel.note.takeIf { withText }?.let { PendingMessage.note(it, item?.key) }
-        val left = settled(chat, listOfNotNull(item, note))
+        val words = parcel.note.takeIf(String::isNotBlank)
+        val note = words?.takeUnless { person.request }?.let { PendingMessage.note(it, item?.key) }
+        val kept = words?.takeIf { person.request }
+        val left = settled(chat, listOfNotNull(item, note), kept)
         val refused = left.filter { it.failed }
 
         return Delivery(chat, itemTaken = item == null || refused.none { it.key == item.key },
-            waiting = left.any { it.waiting }, refused = refused.map { it.key },
+            waiting = left.any { it.waiting }, refused = refused.map { it.key }, kept = kept,
             error = refused.firstOrNull()?.let { it.refusal?.deliveryError() ?: CLOSED })
     }
 
@@ -46,13 +52,16 @@ internal class SendDelivery(private val conversations: ConversationRepository,
         val chat = delivery.conversationId ?: return
 
         delivery.refused.forEach { outbox.takeOut(chat, it) }
+        delivery.kept?.let { note -> outbox.change(chat) { it.givingBack(note) } }
     }
 
-    /** The messages of [entries] the server did not take, once it is known of each. */
-    private suspend fun settled(chat: Long, entries: List<PendingMessage>): List<PendingMessage> {
+    /** The messages of [entries] the server did not take, once it is known of each; [kept] stays in the field. */
+    private suspend fun settled(chat: Long, entries: List<PendingMessage>, kept: String?): List<PendingMessage> {
         val keys = entries.mapTo(mutableSetOf()) { it.key }
 
-        outbox.send(chat) { it.with(entries) }
+        outbox.send(chat) { unsent ->
+            unsent.with(entries).let { if (kept == null) it else it.keeping(MessageDraft(kept)) }
+        }
 
         return outbox.unsent.map { unsent -> unsent.of(chat).pending.filter { it.key in keys } }
             .first { left -> left.none { it.leaving } }

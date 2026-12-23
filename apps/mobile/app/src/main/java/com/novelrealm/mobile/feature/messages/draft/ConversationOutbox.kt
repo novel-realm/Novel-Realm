@@ -24,6 +24,7 @@ import com.novelrealm.mobile.feature.messages.bubble.editable
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
+import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
 import com.novelrealm.mobile.feature.messages.thread.changeTo
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -41,8 +42,7 @@ import kotlinx.coroutines.launch
 internal class ConversationOutbox(private val updates: ConversationUpdates,
     private val outbox: MessageOutboxRepository,
     private val refresh: suspend (Set<MessagingStreamResponse>) -> Unit) {
-    /** The last draft sent and the messages it made: declining the rules of the community gives it back whole. */
-    private var sent: Pair<MessageDraft, List<PendingMessage>>? = null
+    private var sent: SentDraft? = null
 
     /** Shows what the conversation [id] kept, then what becomes of it, for as long as the screen lives. */
     suspend fun follow(id: Long): Unit = coroutineScope {
@@ -83,10 +83,8 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
 
         when {
             !current.canWrite || !draft.valid || current.busy -> Unit
-            current.firstRequest && draft.split().size > 1 ->
-                updates.notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_request_one_message)))
             draft.editingId != null -> edit(id, draft, draft.editingId)
-            else -> sendNew(id, draft)
+            else -> sendNew(id, current)
         }
     }
 
@@ -118,14 +116,29 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         change { unsent -> unsent.without(confirmed).let { if (peer == null) it else it.closed(peer) } }
     }
 
-    private fun sendNew(id: Long, draft: MessageDraft) {
+    /** A request holds one message, the card before its text: what it has no room for stays in the field, for later. */
+    private fun sendNew(id: Long, current: ConversationUiState) {
+        val parts = current.draft.split()
+        val room = when {
+            !current.firstRequest -> parts.size
+            current.requestTaken -> 0
+            else -> 1
+        }
+
+        if (room < parts.size) {
+            updates.notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_request_one_message)))
+        }
+
+        if (room == 0) return
+
         val now = Instant.now()
-        val entries = draft.split().mapIndexed { index, part ->
+        val left = parts.drop(room).firstOrNull() ?: MessageDraft()
+        val entries = parts.take(room).mapIndexed { index, part ->
             PendingMessage.from(part, now.plusMillis(index.toLong()))
         }
 
-        sent = draft to entries
-        outbox.send(id) { it.with(entries).copy(draft = MessageDraft()) }
+        sent = SentDraft(current.draft, entries, left)
+        outbox.send(id) { it.with(entries).copy(draft = left) }
         updates.show(outbox.unsent.value.of(id))
     }
 
@@ -154,12 +167,12 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     private fun giveBack(declined: Set<String>) {
         updates.notify(ConversationNotice(UiText.Resource(R.string.error_api_community_terms_required)))
 
-        val (draft, entries) = sent ?: return
+        val (draft, entries, left) = sent ?: return
         val unposted = entries.filter { it.key in declined }
         val restored = if (unposted == entries) draft else unposted.firstOrNull()?.draft ?: return
         val keys = unposted.mapTo(mutableSetOf()) { it.key }
 
-        change { if (it.draft.blank) it.without(keys).copy(draft = restored) else it }
+        change { if (it.draft.blank || it.draft == left) it.without(keys).copy(draft = restored) else it }
     }
 
     private fun change(change: (UnsentMessages) -> UnsentMessages) {
@@ -169,6 +182,12 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         updates.show(outbox.unsent.value.of(id))
     }
 }
+
+/**
+ * The last draft sent, the messages it made and what it [left] in the field: declining the rules of the community gives
+ * it back whole.
+ */
+private data class SentDraft(val draft: MessageDraft, val entries: List<PendingMessage>, val left: MessageDraft)
 
 private fun ConversationUpdates.show(unsent: UnsentMessages) = submit { state ->
     state.copy(draft = unsent.draft, stash = unsent.stash,
@@ -181,10 +200,12 @@ private fun ConversationUpdates.hear(outcome: SendOutcome) {
             messages = (state.messages + outcome.message).distinctBy { it.id }.sortedBy { it.id })
     }
 
-    if (outcome is SendOutcome.Refused) {
-        if (outcome.error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN)) submit {
-            it.copy(reach = MessagingReach.CLOSED)
-        } else notify(ConversationNotice(outcome.error.wording()))
+    if (outcome is SendOutcome.Refused) when {
+        outcome.error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN) ->
+            submit { it.copy(reach = MessagingReach.CLOSED) }
+        outcome.awaitsAcceptance ->
+            notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_request_one_message)))
+        else -> notify(ConversationNotice(outcome.error.wording()))
     }
 }
 

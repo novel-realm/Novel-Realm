@@ -7,6 +7,7 @@ import com.novelrealm.client.model.DirectMentionResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.refusal
@@ -18,12 +19,15 @@ import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.messageoutbox.UnsentMessages
 import com.novelrealm.mobile.core.data.messageoutbox.of
+import com.novelrealm.mobile.core.data.messageoutbox.stored
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
 import com.novelrealm.mobile.feature.messages.thread.changeTo
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +113,79 @@ class ConversationOutboxTest {
         assertEquals(MessageDraft(), state.draft)
         assertTrue(state.pending.isEmpty())
         assertEquals(listOf(changeTo(chat.id, 1), changeTo(chat.id, 2)), refreshed)
+    }
+
+    @Test
+    fun aFirstRequestTakesTheCardAndItsTextWaitsInTheFieldUntilThePersonAccepts() = runTest {
+        server.open()
+        writeToAStranger(MessageDraft("Lisez-le", MessageKind.NOVEL, share = book))
+
+        outbox.send()
+
+        assertEquals(listOf(MessageKind.NOVEL), server.received.map { it.kind })
+        assertEquals(MessageDraft("Lisez-le"), state.draft)
+        assertEquals(UiText.Resource(R.string.messages_outbox_request_one_message), state.notices.single().message)
+
+        outbox.send()
+        assertEquals(1, server.received.size)
+
+        state = ConversationUiState(chat = chat)
+        opened().send()
+        assertEquals(listOf(null, "Lisez-le"), server.texts)
+        assertEquals(MessageDraft(), state.draft)
+    }
+
+    @Test
+    fun aFirstRequestThatWaitsForTheNetworkHoldsWhatIsWrittenAfterIt() = runTest {
+        writeToAStranger(MessageDraft("Bonjour"))
+        outbox.send()
+        assertEquals(emptyList<ConversationNotice>(), state.notices)
+
+        outbox.compose(ConversationAction.Text("Encore un mot"))
+        outbox.send()
+
+        assertEquals(listOf("Bonjour"), state.pending.map { it.draft.text })
+        assertEquals("Encore un mot", state.draft.text)
+    }
+
+    @Test
+    fun aTextTheServerHoldsBehindARequestTheScreenDidNotKnowComesBackToTheField() = runTest {
+        val member = DirectMentionResponse(null, false, 3, "Aragorn", handle = "Aragorn")
+
+        server.answer = {
+            if (server.received.size == 1) it.stored(1) else throw refusal(HTTP_CONFLICT, "REQUEST_NOT_ACCEPTED")
+        }
+
+        state = state.copy(chat = chat.copy(status = ConversationStatus.DRAFT))
+        write(MessageDraft("Lisez-le @Aragorn", MessageKind.NOVEL, share = book, mentions = listOf(member)))
+
+        outbox.send()
+
+        assertEquals(MessageDraft("Lisez-le @Aragorn", mentions = listOf(member)), state.draft)
+        assertTrue(state.pending.isEmpty())
+        assertEquals(UiText.Resource(R.string.messages_outbox_request_one_message), state.notices.single().message)
+    }
+
+    @Test
+    fun aRefusedCardOfAFirstRequestLeavesItsTextInTheFieldAndTheCardToSendAgain() = runTest {
+        server.answer = { throw refusal(HTTP_BAD_REQUEST, "") }
+        writeToAStranger(MessageDraft("Lisez-le", MessageKind.NOVEL, share = book))
+
+        outbox.send()
+
+        assertEquals(MessageKind.NOVEL to true, state.pending.single().let { it.draft.kind to it.failed })
+        assertEquals("Lisez-le", state.draft.text)
+    }
+
+    @Test
+    fun declinedTermsGiveTheCardOfAFirstRequestBackToItsText() = runTest {
+        declineTerms()
+        writeToAStranger(MessageDraft("Lisez-le", MessageKind.NOVEL, share = book))
+
+        outbox.send()
+
+        assertEquals(MessageDraft("Lisez-le", MessageKind.NOVEL, share = book), state.draft)
+        assertTrue(state.pending.isEmpty())
     }
 
     @Test
@@ -311,6 +388,11 @@ class ConversationOutboxTest {
     }
 
     private fun write(draft: MessageDraft) = messages.change(chat.id) { it.copy(draft = draft) }
+
+    private fun writeToAStranger(draft: MessageDraft) {
+        state = state.copy(chat = chat.copy(status = ConversationStatus.DRAFT), reach = MessagingReach.REQUEST)
+        write(draft)
+    }
 
     private fun declineTerms() {
         server.answer = { throw refusal(HTTP_FORBIDDEN, "COMMUNITY_TERMS_REQUIRED") }

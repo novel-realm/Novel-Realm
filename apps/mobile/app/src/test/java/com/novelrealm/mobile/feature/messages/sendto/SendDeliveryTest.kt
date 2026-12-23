@@ -164,6 +164,49 @@ class SendDeliveryTest {
     }
 
     @Test
+    fun aRequestTakesTheItemAndTheNoteFollowsTheDraftOfItsConversation() {
+        server.open()
+        outbox.change(CHAT) { it.copy(draft = MessageDraft("Bonjour")) }
+
+        send("Lisez-le", margaux.copy(reach = MessagingReach.REQUEST))
+
+        assertTrue(state.done)
+        assertEquals(listOf(MessageKind.NOVEL), server.received.map { it.kind })
+        assertEquals(MessageDraft("Bonjour\nLisez-le"), outbox.unsent.value.of(CHAT).draft)
+    }
+
+    @Test
+    fun aRefusedRequestKeepsTheNoteInTheSheetAndTheRetryWritesItOnce() {
+        val stranger = margaux.copy(reach = MessagingReach.REQUEST)
+        outbox.change(CHAT) { it.copy(draft = MessageDraft("Bonjour")) }
+        server.answer = { throw refusal(HTTP_FORBIDDEN, "") }
+        send("Lisez-le", stranger)
+
+        assertEquals("Lisez-le" to Closed, state.note to state.failureLine())
+        assertEquals(MessageDraft("Bonjour"), outbox.unsent.value.of(CHAT).draft)
+
+        server.open()
+        model.onAction(SendToAction.Note("Lisez-le vite"))
+        model.onAction(SendToAction.Send)
+
+        assertTrue(state.done)
+        assertEquals("Bonjour\nLisez-le vite", outbox.unsent.value.of(CHAT).draft.text)
+    }
+
+    @Test
+    fun aRequestRefusedAfterTheSheetClosedLeavesItsNoteInTheConversation() {
+        val gate = CompletableDeferred<Unit>()
+        server.answer = { gate.await(); throw refusal(HTTP_FORBIDDEN, "") }
+        send("Lisez-le", margaux.copy(reach = MessagingReach.REQUEST))
+        model.onAction(SendToAction.Close)
+
+        gate.complete(Unit)
+
+        assertTrue(left.single().failed)
+        assertEquals("Lisez-le", outbox.unsent.value.of(CHAT).draft.text)
+    }
+
+    @Test
     fun aRotationKeepsThePickOfTheSheet() {
         model.onAction(SendToAction.Open(book))
         model.onAction(SendToAction.Toggle(margaux))
@@ -172,9 +215,9 @@ class SendDeliveryTest {
         assertEquals(listOf(margaux), state.picked)
     }
 
-    private fun send(note: String = "") {
+    private fun send(note: String = "", person: Recipient = margaux) {
         model.onAction(SendToAction.Open(book))
-        model.onAction(SendToAction.Toggle(margaux))
+        model.onAction(SendToAction.Toggle(person))
         model.onAction(SendToAction.Note(note))
         model.onAction(SendToAction.Send)
     }

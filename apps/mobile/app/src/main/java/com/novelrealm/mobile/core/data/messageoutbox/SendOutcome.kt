@@ -12,7 +12,10 @@ internal sealed interface SendOutcome {
     /** The server has the message; [message] is null when its answer could not be read. */
     data class Sent(override val conversationId: Long, val message: DirectMessageResponse?) : SendOutcome
 
-    data class Refused(override val conversationId: Long, val error: ApiResult.Error) : SendOutcome
+    data class Refused(override val conversationId: Long, val error: ApiResult.Error) : SendOutcome {
+        /** A request already holds its one message: nothing else leaves until the other member accepts it. */
+        val awaitsAcceptance: Boolean get() = error.reason == "REQUEST_NOT_ACCEPTED"
+    }
 
     /** The member declined the rules of the community: the messages [keys] wait for them to try again. */
     data class Declined(override val conversationId: Long, val keys: Set<String>, val error: ApiResult.Error) :

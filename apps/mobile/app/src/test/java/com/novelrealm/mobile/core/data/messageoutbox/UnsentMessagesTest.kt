@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
+import com.novelrealm.mobile.core.network.ApiResult
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -72,6 +74,18 @@ class UnsentMessagesTest {
 
         assertEquals(listOf("Parti"), server.texts)
         assertEquals(listOf("Retenu"), app.outbox().unsent.value.of(CHAT).pending.map { it.draft.text })
+    }
+
+    @Test
+    fun wordsHeldBehindARequestFollowTheDraftUnlessTheFieldHoldsAnEdit() {
+        val message = PendingMessage.from(MessageDraft("Encore un mot"))
+        val held = SendOutcome.Refused(CHAT, ApiResult.Error(HTTP_CONFLICT, "", reason = "REQUEST_NOT_ACCEPTED"))
+        val writing = UnsentMessages(MessageDraft("Bonjour"), pending = listOf(message))
+        val editing = writing.copy(draft = MessageDraft("Bonjour", editingId = 1))
+
+        assertEquals(UnsentMessages(MessageDraft("Bonjour\nEncore un mot")), writing.settled(message.key, held))
+        assertEquals(editing.draft to true,
+            editing.settled(message.key, held).let { it.draft to it.pending.single().failed })
     }
 
     @Test

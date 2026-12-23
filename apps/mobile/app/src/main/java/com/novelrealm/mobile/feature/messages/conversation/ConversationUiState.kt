@@ -88,6 +88,9 @@ internal data class ConversationUiState(
     val incoming get() = chat?.status == ConversationStatus.INCOMING_REQUEST
     val outgoing get() = chat?.status == ConversationStatus.OUTGOING_REQUEST
     val firstRequest get() = reach == MessagingReach.REQUEST && chat?.status == ConversationStatus.DRAFT
+
+    /** The one message of the first request waits for the network, leaves, or has left without the screen saying so. */
+    val requestTaken get() = firstRequest && (messages.isNotEmpty() || pending.any { !it.failed })
     val closedToYou get() = reach == MessagingReach.CLOSED
     val ready get() = chat != null && !loading
 
