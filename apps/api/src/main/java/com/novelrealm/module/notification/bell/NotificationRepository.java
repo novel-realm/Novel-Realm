@@ -3,6 +3,8 @@ package com.novelrealm.module.notification.bell;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -99,7 +101,8 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     @Query(value = """
             SELECT n.id FROM notification n LEFT JOIN users u ON u.id = n.actor_id
             WHERE n.user_id = :userId AND NOT n.is_read AND NOT n.reminder AND n.id IN (:ids)
-                AND NOT social_hidden(n.user_id, n.actor_id) AND u.deleted_at IS NULL
+                AND notification_listed(n.id, n.user_id, n.actor_id, n.type, n.comment_kind, n.comment_id)
+                AND (n.type = 'REACTION' OR u.deleted_at IS NULL)
             """, nativeQuery = true)
     List<Long> findUnreadIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
 
@@ -116,9 +119,9 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     int markAllRead(@Param("userId") Long userId);
 
     /**
-     * The open group of reactions on a message of the user: its unread REACTION line. The lock of the bell keeps two
-     * first reactions from opening two; were there two, the latest takes the next. A group whose latest reactor the user
-     * hides is out of the bell, so it is not grown: the next reaction opens one the bell shows.
+     * The open group of reactions on a message of the user: its unread REACTION line, which the members behind it share
+     * even when the user hides some of them. The lock of the bell keeps two first reactions from opening two; were
+     * there two, the latest takes the next.
      */
     @Query(value = """
             SELECT n.id FROM notification n
@@ -127,7 +130,6 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
               AND n.comment_kind = :commentKind
               AND n.comment_id = :commentId
               AND NOT n.is_read
-              AND NOT social_hidden(n.user_id, n.actor_id)
             ORDER BY n.seq DESC
             LIMIT 1
             """,
@@ -138,27 +140,71 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             @Param("commentId") Long commentId);
 
     /**
-     * Adds a reaction to an open group: one more event, the latest reactor as its actor, and a new seq, so that the
-     * line comes back to the top of the bell and to the clients that read {@code after}. The latest reactor acting
-     * again, a vote for and then an emoji, is not counted twice: the clients name the count as people. Nothing when
-     * the line was read meanwhile.
-     *
-     * @return 1 when the group grew, 0 when it was read
+     * Brings an open group back to the top of the bell, and to the clients that read {@code after}, under the name of
+     * its latest reactor. How many stand behind it is counted when it is read.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
-            UPDATE notification
-            SET event_count = event_count + CASE WHEN actor_id = :actorId THEN 0 ELSE 1 END,
-                actor_id = :actorId,
-                updated_at = now(),
-                seq = nextval('notification_seq')
-            WHERE id = :id AND NOT is_read
+            UPDATE notification SET actor_id = :actorId, updated_at = now(), seq = nextval('notification_seq')
+            WHERE id = :id
             """,
             nativeQuery = true)
-    int growReactionGroup(@Param("id") Long id, @Param("actorId") Long actorId);
+    void renewReactionGroup(@Param("id") Long id, @Param("actorId") Long actorId);
 
-    @Query(value = "SELECT social_hidden(:userId, :memberId)", nativeQuery = true)
-    boolean hides(@Param("userId") Long userId, @Param("memberId") Long memberId);
+    /** What the reactor put on the message since they were last announced belongs to the line. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            WITH reactions AS (
+                UPDATE comment_reaction SET notice_id = :line
+                WHERE source_kind = :kind AND source_id = :id AND user_id = :reactor AND notice_id IS NULL)
+            UPDATE comment_vote SET notice_id = :line
+            WHERE source_kind = :kind AND source_id = :id AND user_id = :reactor AND notice_id IS NULL AND value > 0
+            """,
+            nativeQuery = true)
+    void linkReactions(@Param("line") Long line, @Param("kind") String kind, @Param("id") Long id,
+            @Param("reactor") Long reactor);
+
+    /** A vote turned against leaves its line, so that a later vote for is announced again. */
+    @Modifying
+    @Query(value = """
+            UPDATE comment_vote SET notice_id = NULL
+            WHERE source_kind = :kind AND source_id = :id AND user_id = :reactor AND value < 0 AND notice_id IS NOT NULL
+            """,
+            nativeQuery = true)
+    void unlinkVoteAgainst(@Param("kind") String kind, @Param("id") Long id, @Param("reactor") Long reactor);
+
+    /** A reaction whose member the recipient hides, or who left, keeps its line: the bell decides whether it shows. */
+    @Modifying
+    @Query(value = """
+            DELETE FROM notification n WHERE n.type = 'REACTION' AND n.comment_kind = :kind AND n.comment_id = :id
+                AND NOT EXISTS (SELECT 1 FROM comment_reaction r WHERE r.notice_id = n.id)
+                AND NOT EXISTS (SELECT 1 FROM comment_vote v WHERE v.notice_id = n.id)
+            """,
+            nativeQuery = true)
+    void deleteEmptyReactionGroups(@Param("kind") String kind, @Param("id") Long id);
+
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM notification WHERE type = 'REACTION' AND comment_kind = :kind AND comment_id = :id)
+            """, nativeQuery = true)
+    boolean announcedReactions(@Param("kind") String kind, @Param("id") Long id);
+
+    /** The members whose bell names the user, as an author or among those who reacted. */
+    @Query(value = """
+            SELECT user_id FROM notification WHERE actor_id = :id
+            UNION SELECT n.user_id FROM comment_reaction r JOIN notification n ON n.id = r.notice_id WHERE r.user_id = :id
+            UNION SELECT n.user_id FROM comment_vote v JOIN notification n ON n.id = v.notice_id WHERE v.user_id = :id
+            """, nativeQuery = true)
+    List<Long> findMembersToldOf(@Param("id") Long id);
+
+    /** Who each line names, and how many people stand behind it. */
+    @Query(value = "SELECT n.id AS \"id\", " + NotificationService.SHOWN_ACTOR + " AS \"actorId\", "
+            + NotificationService.PEOPLE + " AS \"people\" FROM notification n WHERE n.id IN (:ids)", nativeQuery = true)
+    List<ShownActorProjection> findShownActors(@Param("ids") Collection<Long> ids);
+
+    /** Whether the bell of a user announces what a member did about a comment, as it filters the lines it lists. */
+    @Query(value = "SELECT notification_visible(:userId, :actorId, :kind, :commentId)", nativeQuery = true)
+    boolean announces(@Param("userId") Long userId, @Param("actorId") Long actorId, @Param("kind") String kind,
+            @Param("commentId") Long commentId);
 
     /** The notifications of a page whose excerpt shows to their recipient, as {@link NotificationService#OPEN_EXCERPT} says. */
     @Query(value = "SELECT n.id FROM notification n WHERE n.user_id = :viewer AND n.id IN (:ids) AND "
@@ -173,6 +219,14 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             """,
             nativeQuery = true)
     List<ChapterTitleProjection> findChapterTitles(@Param("chapterIds") Collection<Long> chapterIds);
+
+    interface ShownActorProjection {
+        Long getId();
+
+        @Nullable Long getActorId();
+
+        Integer getPeople();
+    }
 
     interface ChapterTitleProjection {
         Long getId();

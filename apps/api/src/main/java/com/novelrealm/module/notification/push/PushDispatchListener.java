@@ -1,9 +1,12 @@
 package com.novelrealm.module.notification.push;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
@@ -40,7 +43,11 @@ class PushDispatchListener {
 
     private static final int MAX_RETRIES = 3;
     private static final String READ_SYNC = "notification-read";
+    private static final Duration WINDOW = Duration.ofSeconds(2);
+    private final Set<Signal> pending = ConcurrentHashMap.newKeySet();
     private final Semaphore retrySlots = new Semaphore(PushConfig.QUEUED_PUSHES);
+
+    private record Signal(long recipient, String name) {}
 
     record Content(Map<String, String> data, BooleanSupplier current) {}
 
@@ -79,10 +86,33 @@ class PushDispatchListener {
         refresh(event.userId(), READ_SYNC);
     }
 
-    void refresh(long recipient, String signal) {
-        submit(recipient, () -> {
-            var data = Map.of("recipientId", Long.toString(recipient), "sync", signal);
-            deviceService.tokensOf(recipient).forEach(token -> send(new PushRequest(token, data, false, signal)));
+    /**
+     * Tells the devices of a member to read something again, without a sound. A burst, such as the requests a profile
+     * accepts by turning public, makes one signal, which a member who stays active never postpones.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    void refresh(long recipient, String name) {
+        Signal signal = new Signal(recipient, name);
+
+        if (!pending.add(signal)) {
+            return;
+        }
+
+        try {
+            scheduler.schedule(() -> dispatch(signal), scheduler.getClock().instant().plus(WINDOW));
+        } catch (RuntimeException ex) {
+            pending.remove(signal);
+
+            throw ex;
+        }
+    }
+
+    private void dispatch(Signal signal) {
+        pending.remove(signal);
+        submit(signal.recipient(), () -> {
+            var data = Map.of("recipientId", Long.toString(signal.recipient()), "sync", signal.name());
+            deviceService.tokensOf(signal.recipient())
+                    .forEach(token -> send(new PushRequest(token, data, false, signal.name())));
         });
     }
 

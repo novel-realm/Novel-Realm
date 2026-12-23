@@ -20,7 +20,7 @@ import com.novelrealm.module.messaging.delivery.DirectPushEvent;
 import com.novelrealm.module.messaging.delivery.MessagingPushService;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.device.PushDeviceService;
-import com.novelrealm.module.social.follow.MemberBlockedEvent;
+import com.novelrealm.module.social.follow.MemberRestrictionEvent;
 
 class DirectMessagePushListenerTest {
 
@@ -34,7 +34,7 @@ class DirectMessagePushListenerTest {
 
                 return PushStatus.SENT;
             }, Runnable::run, scheduler);
-    private final DirectMessagePushListener listener = new DirectMessagePushListener(messages, dispatcher, scheduler);
+    private final DirectMessagePushListener listener = new DirectMessagePushListener(messages, dispatcher);
     private final DirectPushEvent event = new DirectPushEvent(7, 11, 42);
 
     @Test
@@ -82,7 +82,8 @@ class DirectMessagePushListenerTest {
         when(devices.tokensOf(7L)).thenReturn(List.of("first", "second"));
         when(devices.tokensOf(8L)).thenReturn(List.of("other"));
 
-        listener.blocked(new MemberBlockedEvent(7, 8));
+        listener.restricted(new MemberRestrictionEvent(7, 8, true));
+        listener.restricted(new MemberRestrictionEvent(9, 8, false));
         listener.changed(new DirectAlertEvent(7));
         listener.changed(new DirectAlertEvent(7));
         pending.forEach(Runnable::run);

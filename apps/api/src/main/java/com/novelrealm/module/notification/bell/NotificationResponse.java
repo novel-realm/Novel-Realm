@@ -18,8 +18,8 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * @param commentKind whether the discussion is under the chapter or on a passage
  * @param blockIndex the passage as displayed when the event happened; null under a chapter
  * @param excerpt the beginning of the message, frozen when the notification was created
- * @param eventCount the events the line groups: the reactions and votes for on the message, a repeat by the latest
- *                   reactor not counted, else 1
+ * @param eventCount the people behind the line: those whose emoji or vote for it announces, the ones who left or whom
+ *                   the user hides aside, else 1
  */
 public record NotificationResponse(
         Long id,

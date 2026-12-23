@@ -15,7 +15,8 @@ public record SocialInboxResponse(List<SocialNoticeResponse> items, @Nullable St
     /**
      * Keep kind open-ended so older clients can skip unfamiliar notices. {@code novelRef} locates the edition of the
      * chapter, or the work's default one, at its source, and {@code chapterRef} the chapter, null for a chapter without
-     * an address there.
+     * an address there. {@code excerpt} is the beginning of the comment, or of the reply under a post, {@code replyId};
+     * {@code messageId} is the direct message a reaction was put on.
      */
     public record SocialNoticeResponse(String id, long seq, String kind, boolean read, Instant createdAt,
             @Nullable Long actorId, @Nullable String actorPseudo, @Nullable String actorAvatarUrl,
@@ -24,12 +25,13 @@ public record SocialInboxResponse(List<SocialNoticeResponse> items, @Nullable St
             @Nullable String excerpt, int eventCount, @Nullable NovelRefResponse novelRef,
             @Nullable ChapterRefResponse chapterRef,
             @Schema(defaultValue = "false") boolean actorDeleted, @Nullable Long postId,
-            @Nullable Long conversationId) {
+            @Nullable Long conversationId, @Nullable Long replyId, @Nullable Long messageId) {
 
         SocialNoticeResponse located(LocatorProjection locators) {
             return new SocialNoticeResponse(id, seq, kind, read, createdAt, actorId, actorPseudo, actorAvatarUrl, novelId,
                     novelTitle, chapterId, chapterNumber, commentKind, commentId, blockIndex, excerpt, eventCount,
-                    locators.novel(novelId, chapterId), locators.chapter(chapterId), actorDeleted, postId, conversationId);
+                    locators.novel(novelId, chapterId), locators.chapter(chapterId), actorDeleted, postId, conversationId,
+                    replyId, messageId);
         }
     }
 }

@@ -3,9 +3,12 @@ package com.novelrealm.module.notification.bell;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,7 +118,7 @@ class NotificationListenerTest {
     void removingACommentErasesItsExcerptsAndKeepsNotificationsOfRepliesAndOtherKinds() {
         events.publishEvent(new ReplyPostedEvent(recipient, message("Removed")));
         events.publishEvent(new MentionPostedEvent(otherReader, message("Removed")));
-        events.publishEvent(new ReactionPostedEvent(recipient, message("Removed")));
+        react(recipient, message("Removed"));
         events.publishEvent(new ReplyPostedEvent(recipient, messageOf(author)));
         events.publishEvent(new ReplyPostedEvent(author, new MessagePostedEvent(
                 SourceKind.PASSAGE_COMMENT, MESSAGE_ID + 1, recipient, chapter, BLOCK_INDEX, "Reply")));
@@ -138,15 +141,10 @@ class NotificationListenerTest {
         Long retained = notifications.findAll().getFirst().getId();
         assertThat(notifications.findUnreadIds(otherReader, List.of(retained))).containsExactly(retained);
 
-        entities.getEntityManager().createNativeQuery("""
-                UPDATE users SET pseudo = 'Deleted account', email = NULL, provider = NULL, language = NULL,
-                    deleted_at = now() WHERE id = :id
-                """).setParameter("id", recipient).executeUpdate();
-        events.publishEvent(new AccountDeletedEvent(recipient));
-        entities.clear();
+        close(recipient);
         events.publishEvent(new ReplyPostedEvent(recipient, message("Reply")));
         events.publishEvent(new MentionPostedEvent(recipient, message("Mention")));
-        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+        react(otherReader, messageOf(recipient));
 
         assertThat(notifications.countByUserIdAndReadFalse(otherReader)).isOne();
         assertThat(notifications.findUnreadIds(otherReader, List.of(retained))).isEmpty();
@@ -166,6 +164,21 @@ class NotificationListenerTest {
         entities.getEntityManager().createNativeQuery("DELETE FROM social_restriction WHERE owner_id = :viewer")
                 .setParameter("viewer", recipient).executeUpdate();
         assertThat(notifications.count()).isZero();
+    }
+
+    @Test
+    void nothingInTheThreadOfAHiddenMemberIsAnnouncedEvenToARecipientWhoWroteThere() {
+        long root = passageComment(otherReader, null);
+        long own = passageComment(recipient, root);
+        var reply = new MessagePostedEvent(
+                SourceKind.PASSAGE_COMMENT, passageComment(author, root), author, chapter, BLOCK_INDEX, "Look");
+        hide(otherReader);
+
+        events.publishEvent(new MentionPostedEvent(recipient, reply));
+        events.publishEvent(new ReplyPostedEvent(recipient, reply));
+        react(author, new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, own, recipient, chapter, BLOCK_INDEX, "Mine"));
+
+        assertThat(published.stream(NotificationCreatedEvent.class)).isEmpty();
     }
 
     @Test
@@ -208,13 +221,13 @@ class NotificationListenerTest {
 
     @Test
     void aReactionOpensAGroupOnTheMessageOfItsAuthor() {
-        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+        react(author, messageOf(recipient));
 
         NotificationEntity group = notifications.findAll().getFirst();
         assertThat(group.getType()).isEqualTo(NotificationType.REACTION);
         assertThat(group.getUserId()).isEqualTo(recipient);
         assertThat(group.getActorId()).isEqualTo(author);
-        assertThat(group.getEventCount()).isEqualTo(1);
+        assertThat(people(group)).isEqualTo(1);
         assertThat(group.getCommentId()).isEqualTo(MESSAGE_ID);
         assertThat(group.getExcerpt()).isEqualTo("Mon message");
         assertThat(published.stream(NotificationCreatedEvent.class))
@@ -223,14 +236,14 @@ class NotificationListenerTest {
 
     @Test
     void aReactionWhileTheGroupIsUnreadGrowsItAndRingsAgain() {
-        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+        react(author, messageOf(recipient));
         long firstSeq = notifications.findAll().getFirst().getSeq();
 
-        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+        react(otherReader, messageOf(recipient));
 
         NotificationEntity group = notifications.findAll().getFirst();
         assertThat(notifications.count()).isEqualTo(1);
-        assertThat(group.getEventCount()).isEqualTo(2);
+        assertThat(people(group)).isEqualTo(2);
         assertThat(group.getActorId()).isEqualTo(otherReader);
         assertThat(group.getSeq()).isGreaterThan(firstSeq);
         assertThat(published.stream(NotificationCreatedEvent.class)).hasSize(2)
@@ -239,49 +252,149 @@ class NotificationListenerTest {
 
     @Test
     void aReactionAfterTheGroupIsReadOpensANewOne() {
-        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+        react(author, messageOf(recipient));
         notifications.markAllRead(recipient);
 
-        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+        react(otherReader, messageOf(recipient));
 
-        assertThat(notifications.findAll()).hasSize(2)
-                .extracting(NotificationEntity::getEventCount).containsOnly(1);
+        assertThat(notifications.findAll()).hasSize(2).extracting(this::people).containsOnly(1);
         assertThat(notifications.countByUserIdAndReadFalse(recipient)).isEqualTo(1);
     }
 
     @Test
     void aReactionFromAHiddenMemberNeitherOpensNorTakesOverAGroup() {
-        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+        react(author, messageOf(recipient));
         hide(otherReader);
 
-        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+        react(otherReader, messageOf(recipient));
 
         NotificationEntity group = notifications.findAll().getFirst();
         assertThat(notifications.count()).isEqualTo(1);
         assertThat(group.getActorId()).isEqualTo(author);
-        assertThat(group.getEventCount()).isEqualTo(1);
+        assertThat(people(group)).isEqualTo(1);
         assertThat(published.stream(NotificationCreatedEvent.class)).hasSize(1);
     }
 
     @Test
-    void aGroupLedByAMemberHiddenSinceIsLeftAndTheNextReactionOpensAVisibleOne() {
-        events.publishEvent(new ReactionPostedEvent(otherReader, messageOf(recipient)));
+    void hidingOneReactorKeepsTheLineOfTheOthers() {
+        react(author, messageOf(recipient));
+        react(otherReader, messageOf(recipient));
         hide(otherReader);
-
-        events.publishEvent(new ReactionPostedEvent(author, messageOf(recipient)));
+        entities.clear();
 
         assertThat(notifications.findAll()).singleElement().satisfies(group -> {
-            assertThat(group.getActorId()).isEqualTo(author);
-            assertThat(group.getEventCount()).isEqualTo(1);
+            assertThat(people(group)).isEqualTo(1);
+            assertThat(shown(group).getActorId()).isEqualTo(author);
         });
     }
 
     @Test
+    void aGroupWhoseOnlyReactorIsHiddenShowsAgainWithTheNextOne() {
+        react(otherReader, messageOf(recipient));
+        hide(otherReader);
+        entities.clear();
+        assertThat(notifications.count()).isZero();
+
+        react(author, messageOf(recipient));
+
+        assertThat(notifications.findAll()).singleElement().satisfies(group -> {
+            assertThat(shown(group).getActorId()).isEqualTo(author);
+            assertThat(people(group)).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void aReactorComingBackAfterAnotherIsCountedOnce() {
+        react(author, messageOf(recipient));
+        react(otherReader, messageOf(recipient));
+        react(author, messageOf(recipient));
+
+        assertThat(notifications.findAll()).singleElement().satisfies(group -> {
+            assertThat(people(group)).isEqualTo(2);
+            assertThat(shown(group).getActorId()).isEqualTo(author);
+        });
+    }
+
+    @Test
+    void aReactionTakenBackLowersTheLineWhichGoesWithTheLastOne() {
+        react(author, messageOf(recipient));
+        react(otherReader, messageOf(recipient));
+
+        takeBack(otherReader);
+        assertThat(notifications.findAll()).singleElement().satisfies(group -> {
+            assertThat(people(group)).isEqualTo(1);
+            assertThat(shown(group).getActorId()).isEqualTo(author);
+        });
+
+        takeBack(author);
+        assertThat(notifications.count()).isZero();
+        assertThat(published.stream(NotificationReadEvent.class)).extracting(NotificationReadEvent::userId)
+                .containsExactly(recipient, recipient);
+        assertThat(published.stream(NotificationCreatedEvent.class)).hasSize(2);
+    }
+
+    @Test
+    void theAccountOfAReactorClosedLeavesTheOthersAndTellsTheRecipient() {
+        react(author, messageOf(recipient));
+        react(otherReader, messageOf(recipient));
+        close(otherReader);
+
+        assertThat(notifications.findAll()).singleElement().satisfies(group -> {
+            assertThat(people(group)).isEqualTo(1);
+            assertThat(shown(group).getActorId()).isEqualTo(author);
+        });
+
+        close(author);
+
+        assertThat(notifications.count()).isZero();
+        assertThat(published.stream(NotificationReadEvent.class)).extracting(NotificationReadEvent::userId)
+                .containsExactly(recipient, recipient);
+    }
+
+    @Test
     void nobodyIsNotifiedOfTheirOwnReaction() {
-        events.publishEvent(new ReactionPostedEvent(recipient, messageOf(recipient)));
+        react(recipient, messageOf(recipient));
 
         assertThat(notifications.count()).isZero();
         assertThat(published.stream(NotificationCreatedEvent.class)).isEmpty();
+    }
+
+    /** Stores the emoji as the discussion does before it announces it; a second one of the same member is another. */
+    private void react(long reactor, MessagePostedEvent message) {
+        entities.getEntityManager().createNativeQuery("""
+                INSERT INTO comment_reaction (source_kind, source_id, user_id, emoji, created_at)
+                SELECT :kind, :id, :user, CASE WHEN count(*) = 0 THEN 'first' ELSE 'second' END, now()
+                FROM comment_reaction WHERE source_kind = :kind AND source_id = :id AND user_id = :user
+                """).setParameter("kind", message.kind().name()).setParameter("id", message.messageId())
+                .setParameter("user", reactor).executeUpdate();
+
+        events.publishEvent(new ReactionPostedEvent(reactor, message));
+    }
+
+    private void takeBack(long reactor) {
+        entities.getEntityManager().createNativeQuery("DELETE FROM comment_reaction WHERE user_id = :user")
+                .setParameter("user", reactor).executeUpdate();
+
+        events.publishEvent(new ReactionPostedEvent.Withdrawn(reactor, messageOf(recipient)));
+        entities.clear();
+    }
+
+    private void close(long member) {
+        entities.getEntityManager().createNativeQuery("""
+                UPDATE users SET pseudo = 'Deleted account', email = NULL, provider = NULL, language = NULL,
+                    deleted_at = now() WHERE id = :id
+                """).setParameter("id", member).executeUpdate();
+
+        events.publishEvent(new AccountDeletedEvent(member));
+        entities.clear();
+    }
+
+    private NotificationRepository.ShownActorProjection shown(NotificationEntity line) {
+        return notifications.findShownActors(List.of(line.getId())).getFirst();
+    }
+
+    private int people(NotificationEntity line) {
+        return shown(line).getPeople();
     }
 
     private MessagePostedEvent messageOf(long messageAuthor) {
@@ -291,6 +404,17 @@ class NotificationListenerTest {
 
     private MessagePostedEvent message(String body) {
         return new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, MESSAGE_ID, author, chapter, BLOCK_INDEX, body);
+    }
+
+    private long passageComment(long writer, @Nullable Long root) {
+        var values = new HashMap<String, Object>(Map.of("chapter", chapter, "writer", writer));
+        values.put("root", Objects.requireNonNullElse(root, 0L));
+
+        return insert("""
+                INSERT INTO passage_annotation(chapter_id, user_id, parent_id, block_index, text_hash, start_offset, end_offset,
+                    kind, body, is_private, created_at)
+                VALUES (:chapter, :writer, nullif(:root, 0), 3, 'hash', 0, 4, 'COMMENT', 'Body', false, now()) RETURNING id
+                """, values);
     }
 
     private void hide(long member) {
