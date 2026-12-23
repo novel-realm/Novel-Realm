@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.syncrun.SITE
 import com.novelrealm.mobile.core.data.syncrun.SyncDevice
 import com.novelrealm.mobile.core.data.syncrun.SyncOutcome
 import com.novelrealm.mobile.core.data.syncrun.TOLERANCE_MILLIS
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -88,6 +89,37 @@ class SyncWorkerTest {
             phone.number("SELECT read_duration FROM history"),
             phone.number("SELECT read_duration_unsynced FROM history"),
         ))
+    }
+
+    @Test
+    fun aChapterFinishedOnTwoDaysBeforeASyncTellsTheServerBothOnce() = runTest {
+        val server = FakeSyncServer()
+        val phone = SyncDevice.open(server)
+
+        phone.addNovel()
+
+        val chapter = phone.chapterRows().first().id
+        val finish = { days: Int -> Instant.fromEpochMilliseconds(server.now()) - days.days }
+        val finishes = listOf(finish(2), finish(1), finish(0))
+
+        phone.finish(chapter, finishes[0])
+        phone.finish(chapter, finishes[1])
+        server.loseNextAnswer = true
+        server.beforeAnswer = {
+            server.beforeAnswer = {}
+            phone.finish(chapter, finishes[2])
+        }
+
+        assertEquals(listOf(SyncOutcome.Retry, SyncOutcome.Done), listOf(phone.sync(), phone.sync()))
+
+        val millis = finishes.map { it.toEpochMilliseconds() }
+        val sent = server.requests.map { batch ->
+            batch.novels.flatMap { it.chapters }.flatMap { it.finishes.orEmpty() }
+        }
+
+        assertEquals(millis, server.novels.values.single().chapters.values.flatMap { it.finishes })
+        assertEquals(listOf(millis.take(2), millis.take(2), millis.takeLast(1)), sent.filter { it.isNotEmpty() })
+        assertEquals(listOf(0L, 0L), listOf(phone.pending(), phone.number("SELECT count(*) FROM chapter_finish")))
     }
 
     @Test

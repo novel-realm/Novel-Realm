@@ -13,7 +13,8 @@
 // its share in place of the page; the finish through FinishChapter, the reader's only way to set its time; the writes
 // queued by ReaderProgressRepository, so that they land in order after the reader closes, in the profile it opened in;
 // the number of paragraphs of a chapter shown kept for its rows; the time read measured apart from the clock of the
-// phone, which may be set while the member reads.
+// phone, which may be set while the member reads, and, unlike Mihon by the choice of the owner, only while the page
+// moves and no panel covers it (ReadTimer).
 package com.novelrealm.mobile.feature.reader.session
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
@@ -21,10 +22,10 @@ import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chaptertext.ReaderProgressRepository
 import com.novelrealm.mobile.core.data.history.HistoryUpdate
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
+import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
+import com.novelrealm.mobile.feature.reader.readtime.ReadTimer
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,13 +44,12 @@ class ReaderProgressWriter(
     private val repository: ReaderProgressRepository,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
-    private val timer: TimeSource = TimeSource.Monotonic,
+    private val readTimer: ReadTimer = ReadTimer(),
 ) {
 
     private val generation = repository.generation()
     private var pendingSave: Job? = null
     private var pending: Pair<Long, ChapterPosition>? = null
-    private var chapterReadStart: TimeMark? = null
 
     /** Writes [position] for [chapterId] once the reader stayed on it [PROGRESS_SAVE_DELAY]. */
     fun savePosition(chapterId: Long, position: ChapterPosition) {
@@ -107,20 +107,21 @@ class ReaderProgressWriter(
         repository.launch(generation) { setBookmark(chapterId, bookmark) }
     }
 
-    fun restartReadTimer() {
-        chapterReadStart = timer.markNow()
+    fun restartReadTimer() = readTimer.start()
+
+    fun readTime(action: ReaderAction.ReadTime) = when (action) {
+        ReaderAction.Resumed -> restartReadTimer()
+        ReaderAction.Moved -> readTimer.onMoved()
+        is ReaderAction.Covered -> readTimer.onCovered(action.covered)
     }
 
     /** Adds the time read since the timer started to the history of [chapterId], and stops the timer. */
     fun flushReadTimer(chapterId: Long) {
-        val start = chapterReadStart ?: return
-
-        chapterReadStart = null
+        val sessionReadDuration = readTimer.stop()?.inWholeMilliseconds ?: return
 
         if (repository.incognito) return
 
         val endTime = clock.now()
-        val sessionReadDuration = start.elapsedNow().inWholeMilliseconds
 
         repository.launch(generation) { saveHistory(HistoryUpdate(chapterId, endTime, sessionReadDuration)) }
     }

@@ -10,7 +10,8 @@ import java.util.Locale
 
 /**
  * The server holds what a batch sent: each row it named loses its mark, unless the member changed it during the push,
- * which left it at a later version to send next time; the reading time sent leaves what this device still owes.
+ * which left it at a later version to send next time; the reading time and the finishes sent leave what this device
+ * still owes.
  */
 internal suspend fun WriteScope.acknowledgeNovels(novels: List<SentNovel>) {
     novels.filter { it.marked }.forEach { database.novelQueries.clearDirty(it.id, it.version) }
@@ -20,6 +21,7 @@ internal suspend fun WriteScope.acknowledgeChapters(chapters: List<SentChapter>)
     chapters.forEach { chapter ->
         if (chapter.marked) database.chapterQueries.clearDirty(chapter.id, chapter.version)
         chapter.positionVersion?.let { database.chapter_positionQueries.clearDirty(chapter.id, it) }
+        chapter.finishes.forEach { database.chapter_finishQueries.delete(chapter.id, it) }
 
         if (chapter.historyVersion != null) {
             database.sync_applyQueries.subtractSentDuration(chapter.duration, chapter.id)

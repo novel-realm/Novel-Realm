@@ -52,8 +52,11 @@ internal fun GetSyncNovels.toPush(
     )
 }
 
-/** A chapter entry: every group of the chapter the member set, and the reading time added since the last push. */
-internal fun GetDirtyChapterEntries.toPush(): SyncChapterPush = SyncChapterPush(
+/**
+ * A chapter entry: every group of the chapter the member set, its [finishes] the server does not hold yet, and the
+ * reading time added since the last push.
+ */
+internal fun GetDirtyChapterEntries.toPush(finishes: List<Long>): SyncChapterPush = SyncChapterPush(
     durationAdd = durationToSend,
     name = remote_name,
     number = remote_chapter_number,
@@ -69,9 +72,10 @@ internal fun GetDirtyChapterEntries.toPush(): SyncChapterPush = SyncChapterPush(
     history = stamped(read_at_modified_at ?: 0) {
         SyncReading(at = it, readAt = read_at?.toEpochMilliseconds())
     },
+    finishes = finishes.ifEmpty { null },
 )
 
-internal fun GetDirtyChapterEntries.toSent(key: String): SentChapter = SentChapter(
+internal fun GetDirtyChapterEntries.toSent(key: String, finishes: List<Long>): SentChapter = SentChapter(
     id = id,
     key = key,
     version = sync_version,
@@ -79,6 +83,7 @@ internal fun GetDirtyChapterEntries.toSent(key: String): SentChapter = SentChapt
     positionVersion = position_version.takeIf { position_dirty == true },
     historyVersion = history_version.takeIf { history_dirty == true },
     duration = durationToSend,
+    finishes = finishes,
 )
 
 /**

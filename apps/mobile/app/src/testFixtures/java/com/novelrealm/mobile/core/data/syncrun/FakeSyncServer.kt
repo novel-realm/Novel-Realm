@@ -62,6 +62,7 @@ class ServerChapter(val name: String, val number: Double, val id: Long) {
     var read: Stamped<Boolean>? = null
     var bookmark: Stamped<Boolean>? = null
     var finished: Stamped<Long?>? = null
+    val finishes = sortedSetOf<Long>()
     var position: Stamped<Pair<Int, Int>>? = null
     var reading: Stamped<Long?>? = null
     var duration = 0L
@@ -249,6 +250,7 @@ class FakeSyncServer(var now: () -> Long = System::currentTimeMillis, private va
         push.read?.let { chapter.read = ServerRules.merge(chapter.read, stamp(it.value, it.at, SyncGroup.READ)) }
         push.bookmark?.let { chapter.bookmark = ServerRules.merge(chapter.bookmark, stamp(it.value, it.at, BOOKMARK)) }
         push.finished?.let { chapter.finished = ServerRules.merge(chapter.finished, stamp(it.value, it.at, FINISHED)) }
+        chapter.finishes += push.finishes.orEmpty()
         push.position?.let {
             chapter.position = ServerRules.merge(chapter.position, stamp(it.block to it.offset, it.at, POSITION))
         }

@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import java.util.UUID
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 
@@ -57,6 +58,12 @@ class SyncDevice private constructor(val fixture: DatabaseFixture, val server: F
 
     suspend fun markRead(chapterId: Long) =
         ChapterRepository(fixture.handler).update(ChapterUpdate(chapterId) { read = true })
+
+    suspend fun finish(chapterId: Long, at: Instant) =
+        ChapterRepository(fixture.handler).update(ChapterUpdate(chapterId) {
+            read = true
+            finishedAt = at
+        })
 
     /** Runs [sql] on the profile, to set a stamp the clock would never give. */
     fun execute(sql: String) {

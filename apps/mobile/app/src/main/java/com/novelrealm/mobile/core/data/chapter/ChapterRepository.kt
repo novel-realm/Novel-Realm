@@ -12,7 +12,8 @@
 // Modified for Novel Realm: manga renamed novel; no scanlator filter; the queries run through the profile's
 // DatabaseHandler; update is the write funnel of the marks, which stamps each group set and marks the row for the sync;
 // setRead marks many chapters in one statement, and an unread chapter's position goes back to its start in the same
-// transaction.
+// transaction; every finish waits for the server beside the last one, which the row of the chapter keeps, and the first
+// one keeps the day the chapter was read before it.
 package com.novelrealm.mobile.core.data.chapter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
@@ -32,13 +33,13 @@ class ChapterRepository(private val handler: DatabaseHandler) {
         chapterQueries.getChapterById(id).awaitAsOneOrNull()?.toChapter(position ?: ChapterPosition.START)
     }
 
-    /** The chapters the site still lists, with how far each was read. */
-    suspend fun getChaptersByNovelId(novelId: Long): List<Chapter> = handler.await {
-        chapterQueries.getChaptersByNovelId(novelId).awaitAsList().map { it.toChapter() }
+    /** The chapters the site still lists, [withRemoved] those it stopped listing too, with how far each was read. */
+    suspend fun getChaptersByNovelId(novelId: Long, withRemoved: Boolean = false): List<Chapter> = handler.await {
+        chapterQueries.getChaptersByNovelId(novelId, withRemoved).awaitAsList().map { it.toChapter() }
     }
 
-    fun subscribeChaptersByNovelId(novelId: Long): Flow<List<Chapter>> =
-        handler.subscribeToList { chapterQueries.getChaptersByNovelId(novelId) }
+    fun subscribeChaptersByNovelId(novelId: Long, withRemoved: Boolean = false): Flow<List<Chapter>> =
+        handler.subscribeToList { chapterQueries.getChaptersByNovelId(novelId, withRemoved) }
             .map { rows -> rows.map { it.toChapter() } }
 
     /** A complete edition on this phone, independent of filters or the next sync of the reader's progress. */
@@ -67,6 +68,9 @@ class ChapterRepository(private val handler: DatabaseHandler) {
 
     suspend fun updateAll(updates: List<ChapterUpdate>) = handler.write {
         updates.forEach { update ->
+            // Before the update, which moves the read mark and the finish it goes by.
+            if (update.finishedAt != null) database.chapter_finishQueries.keepFirstReading(update.id)
+
             database.chapterQueries.update(
                 readSet = update.isSet(update::read),
                 userRead = update.read == true,
@@ -79,6 +83,10 @@ class ChapterRepository(private val handler: DatabaseHandler) {
                 memberSet = update.setsMemberState,
                 id = update.id,
             )
+
+            update.finishedAt?.let {
+                database.chapter_finishQueries.insert(finishedAt = it.toEpochMilliseconds(), chapterId = update.id)
+            }
         }
     }
 

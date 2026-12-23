@@ -24,6 +24,7 @@ import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.profile.ProfileKey
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import java.io.File
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -42,6 +43,7 @@ import org.junit.rules.TemporaryFolder
 
 private val ACCOUNT = ProfileKey.Account(7)
 private val OTHER_ACCOUNT = ProfileKey.Account(8)
+private const val DAY_MILLIS = 86_400_000L
 
 /** The steps of a switch, in the order they ran; [stopping] runs during the stop as the end of a job would. */
 private class RecordingSteps : ProfileSteps {
@@ -115,6 +117,16 @@ private class Phone(folder: File, scope: TestScope) {
         ChapterRepository(handler).update(ChapterUpdate(id) { this.read = read })
     }
 
+    suspend fun finish(title: String, chapter: Int, atMillis: Long) {
+        val id = chapters(title).getValue("/chapter/$chapter")
+
+        ChapterRepository(handler).update(ChapterUpdate(id) { finishedAt = Instant.fromEpochMilliseconds(atMillis) })
+    }
+
+    suspend fun finishes(): List<Long> = handler.await {
+        chapter_finishQueries.getAll().awaitAsList().map { it.finished_at }
+    }
+
     suspend fun favorites(): List<String> = handler.await {
         novelQueries.getFavorites().awaitAsList().map { it.remote_title }.sorted()
     }
@@ -122,7 +134,7 @@ private class Phone(folder: File, scope: TestScope) {
     suspend fun readChapters(title: String): List<String> = handler.await {
         val novel = novelQueries.getFavorites().awaitAsList().first { it.remote_title == title }
 
-        chapterQueries.getChaptersByNovelId(novel.id).awaitAsList()
+        chapterQueries.getChaptersByNovelId(novel.id, withRemoved = false).awaitAsList()
             .filter { it.user_read }
             .map { it.remote_url }
             .sorted()
@@ -136,7 +148,8 @@ private class Phone(folder: File, scope: TestScope) {
         val novel = novelQueries.getNovelByUrlAndSource(HttpSource.generateId("site"), "/novel/${title.lowercase()}")
             .awaitAsOne()
 
-        chapterQueries.getChaptersByNovelId(novel.id).awaitAsList().associate { it.remote_url to it.id }
+        chapterQueries.getChaptersByNovelId(novel.id, withRemoved = false).awaitAsList()
+            .associate { it.remote_url to it.id }
     }
 }
 
@@ -172,10 +185,13 @@ class ProfileSwitcherTest {
         phone.addNovel("Mountain")
         phone.switcher.switchTo(ProfileKey.Local)
         phone.addNovel("River", read = 2)
+        phone.finish("River", 1, DAY_MILLIS)
+        phone.finish("River", 1, 2 * DAY_MILLIS)
         phone.switcher.switchTo(ACCOUNT)
 
         assertEquals(listOf("Mountain", "River"), phone.favorites())
         assertEquals(listOf("/chapter/2"), phone.readChapters("River"))
+        assertEquals(listOf(DAY_MILLIS, 2 * DAY_MILLIS), phone.finishes())
         assertFalse(phone.files.exists(ProfileKey.Local))
         assertTrue(phone.pendingNovels() >= 1)
     }

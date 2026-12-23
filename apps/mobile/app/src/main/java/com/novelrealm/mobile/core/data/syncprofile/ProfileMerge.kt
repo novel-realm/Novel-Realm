@@ -35,6 +35,15 @@ internal suspend fun Database.keepOnlyAdditions() = transaction {
 /** Whether the profile holds changes no account has: a signed-out profile always marks what the member does. */
 internal suspend fun Database.hasPending(): Boolean = sync_statusQueries.countUnsent().awaitAsOne().pending > 0
 
+/** The finishes a batch of the signed-out profile names, which a page does not carry: the account sends them. */
+internal suspend fun WriteScope.copyFinishes(copied: SyncRequest) = copied.novels.forEach { novel ->
+    novel.chapters.forEach { chapter ->
+        chapter.finishes?.forEach {
+            database.chapter_finishQueries.insertByAddress(it, novel.source, novel.url, chapter.url)
+        }
+    }
+}
+
 /** The rows a batch of the signed-out profile names are in the account's file: they lose their mark there. */
 internal suspend fun Database.forgetCopied(sent: SentRows) = transaction {
     val scope = WriteScope(this@forgetCopied, Hlc(HlcSnapshot()))

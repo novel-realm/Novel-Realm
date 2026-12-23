@@ -4,6 +4,7 @@ import com.novelrealm.mobile.core.data.history.HistoryRepository
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.feature.reader.chapter.ReaderTestbed
+import com.novelrealm.mobile.feature.reader.readtime.ReadTimer
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -38,7 +39,7 @@ class ReaderProgressWriterTest {
             override fun now(): Instant = now
         }
 
-        val writer = ReaderProgressWriter(bed.progressRepository, this, clock, timer)
+        val writer = ReaderProgressWriter(bed.progressRepository, this, clock, ReadTimer(timer))
         val history = HistoryRepository(bed.database.handler)
 
         listOf((-20).minutes, 60.minutes).forEach { change ->

@@ -10,7 +10,7 @@ private val MAIN_FOLDER = File("src/main/java")
 
 /** The tables that hold nothing but the member's state: any write to them is one. */
 private val MEMBER_TABLES = setOf(
-    "chapter_position", "history", "history_clear", "category", "novel_category", "synced_preference",
+    "chapter_position", "chapter_finish", "history", "history_clear", "category", "novel_category", "synced_preference",
 )
 
 /** The funnels, which stamp and mark what they write, and the sync, which applies what it pulls without marking it. */

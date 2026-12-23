@@ -65,8 +65,8 @@ data class SentNovel(val id: Long, val key: String, val version: Long, val marke
 
 /**
  * A chapter and the parts of it the batch named: the chapter row at [version], its marks if [marked], its position at
- * [positionVersion], its reading at [historyVersion] with the [duration] read since the last push. A part not marked
- * is null.
+ * [positionVersion], its reading at [historyVersion] with the [duration] read since the last push, and its [finishes]
+ * the server did not hold. A part not marked is null.
  */
 @Serializable
 data class SentChapter(
@@ -77,6 +77,7 @@ data class SentChapter(
     val positionVersion: Long?,
     val historyVersion: Long?,
     val duration: Long,
+    val finishes: List<Long> = emptyList(),
 )
 
 @Serializable
