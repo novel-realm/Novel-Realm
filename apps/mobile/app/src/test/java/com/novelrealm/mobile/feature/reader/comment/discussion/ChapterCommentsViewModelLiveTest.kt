@@ -69,6 +69,7 @@ class ChapterCommentsViewModelLiveTest {
 
     private val server = MutableSharedFlow<LiveSignal>()
     private val restrictions = MutableSharedFlow<RestrictionChange>()
+    private val reported = MutableSharedFlow<Long>()
     private val liveApi = FakeChapterLiveApi().apply { onConnect = { openedConnection(server) } }
 
     @Test
@@ -153,6 +154,20 @@ class ChapterCommentsViewModelLiveTest {
             assertEquals(readable, viewModel.uiState.value.threads)
             assertEquals(readable.size.toLong(), viewModel.uiState.value.total)
         }
+    }
+
+    @Test
+    fun aReportedCommentTakesItsThreadAwayFromTheOpenDiscussion() = runTest {
+        pages = listOf(listOf(SecondRoot, FirstRoot))
+
+        val viewModel = viewModel()
+        show(viewModel)
+        pages = listOf(listOf(FirstRoot))
+        reported.emit(SecondRoot.id)
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        assertEquals(listOf(FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(1L, viewModel.uiState.value.total)
     }
 
     @Test
@@ -241,7 +256,7 @@ class ChapterCommentsViewModelLiveTest {
         )
 
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(liveApi, backgroundScope),
-            notificationRepository(), restrictions)
+            notificationRepository(), restrictions, reported)
 
         return ChapterCommentsViewModel(CHAPTER_ID, CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
             updates, composer)

@@ -30,6 +30,13 @@ sealed interface PostChange {
             thread ?: post.takeIf { keepKnownReplies && it.replyCount > 0 }?.withoutPublication()
     }
 
+    /** The member reported the review [id]: it leaves them with every post that shares it, veiled ones included. */
+    data class ReviewReported(val id: Long) : Removal {
+        override fun matches(post: SocialPostResponse) = (post.content?.reviewId ?: post.veil?.reviewId) == id
+
+        override fun remaining(post: SocialPostResponse): SocialPostResponse? = null
+    }
+
     data class Detached(val kind: SocialPostKind, val sourceId: Long) : Removal {
         override fun matches(post: SocialPostResponse): Boolean = when (kind) {
             SocialPostKind.QUOTE -> post.content?.quoteId == sourceId

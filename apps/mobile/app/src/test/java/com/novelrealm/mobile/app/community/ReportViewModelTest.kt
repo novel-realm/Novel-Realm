@@ -2,6 +2,7 @@ package com.novelrealm.mobile.app.community
 
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.refusal
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.ReportReceipt
 import com.novelrealm.mobile.core.data.publication.ReportReceipts
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
@@ -134,6 +135,45 @@ class ReportViewModelTest {
         assertFalse(report.busy)
         assertEquals(UiText.Resource(R.string.error_api_already_reported), report.error)
         assertFalse(sheet().uiState.value.sent)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aReportedCommentOrReviewIsAnnouncedToTheScreensThatShowIt() = runTest(main.dispatcher) {
+        val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
+        val comments = mutableListOf<Long>()
+        val changes = mutableListOf<PostChange>()
+        backgroundScope.launch { api.relationships.reportedComments.collect { comments += it } }
+        backgroundScope.launch { publications.changes.collect { changes += it } }
+        runCurrent()
+
+        val report = ReportViewModel(handle, api.relationships, publications)
+
+        for ((id, kind) in listOf(1L to ReportKind.CHAPTER_COMMENT, 2L to ReportKind.PASSAGE_COMMENT,
+            3L to ReportKind.REVIEW)) {
+            report.onAction(ReportAction.Open(ReportTarget(kind, id, MEMBER_ID, "Reader")))
+            report.onAction(ReportAction.Send(ReportReason.SPAM))
+            report.onAction(ReportAction.Done)
+        }
+
+        runCurrent()
+
+        assertEquals(listOf(1L, 2L), comments)
+        assertEquals(listOf<PostChange>(PostChange.ReviewReported(3L)), changes)
+    }
+
+    @Test
+    fun aRefusedReportOfACommentLeavesItWhereItIs() = runTest(main.dispatcher) {
+        val comments = mutableListOf<Long>()
+        backgroundScope.launch { api.relationships.reportedComments.collect { comments += it } }
+        api.reportFailure = IOException("offline")
+
+        val report = ReportViewModel(handle, api.relationships)
+        report.onAction(ReportAction.Open(ReportTarget(ReportKind.CHAPTER_COMMENT, 1L, MEMBER_ID, "Reader")))
+        report.onAction(ReportAction.Send(ReportReason.SPAM))
+
+        assertFalse(report.uiState.value.sent)
+        assertTrue(comments.isEmpty())
     }
 
     @Test

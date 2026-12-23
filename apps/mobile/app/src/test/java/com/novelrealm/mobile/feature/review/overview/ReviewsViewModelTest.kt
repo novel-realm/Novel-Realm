@@ -25,6 +25,7 @@ import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -100,6 +101,27 @@ class ReviewsViewModelTest {
 
             assertEquals(readable, model.uiState.value.reviews)
         }
+    }
+
+    @Test
+    fun aReportedReviewLeavesTheListAtOnceAndTheReviewsAreReadAgain() = runTest {
+        val changes = MutableSharedFlow<PostChange>()
+        val model = viewModel(repository = ReviewRepository(reviewApi, changes = changes))
+        val reported = FirstPage.first()
+        reviewApi.onList = { page ->
+            requestedPages += page
+
+            throw IOException("offline")
+        }
+
+        changes.emit(PostChange.ReviewReported(reported.id))
+        assertEquals(FirstPage - reported, model.uiState.value.reviews)
+
+        reviewApi.onList = { reviewPage(reviews = FirstPage - reported, number = 0, pages = 1) }
+        model.onAction(ReviewsAction.Returned)
+
+        assertEquals(FirstPage - reported, model.uiState.value.reviews)
+        assertEquals(listOf(0, 0), requestedPages)
     }
 
     @Test

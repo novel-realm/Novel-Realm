@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -48,4 +50,9 @@ internal fun CoroutineScope.followDiscussion(
         if (paused) onChanged(setOf(ANY_BLOCK))
         changes.filter { it.kind == kind }.map { it.blockIndex }.inBursts(LIVE_QUIET_PERIOD).collect { onChanged(it) }
     }
+}
+
+/** Runs [action] each time a panel whose state has [watchers] shows again after another screen covered it. */
+internal fun CoroutineScope.onReturn(watchers: StateFlow<Int>, action: () -> Unit): Job = launch {
+    watchers.map { it > 0 }.distinctUntilChanged().filter { it }.drop(1).collect { action() }
 }

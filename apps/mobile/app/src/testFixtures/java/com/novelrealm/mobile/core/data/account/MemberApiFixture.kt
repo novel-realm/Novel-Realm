@@ -21,6 +21,7 @@ import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.SpoilerMode
+import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.testing.unusedApi
 
 const val MEMBER_ID = 7L
@@ -162,6 +163,10 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
         override suspend fun reportMember(id: Long, socialReportRequest: SocialReportRequest) {
             reportFailure?.let { throw it }
             reported.add(id)
+        }
+
+        override suspend fun reportContribution(kind: ReportKind, id: Long, socialReportRequest: SocialReportRequest) {
+            reportFailure?.let { throw it }
         }
     }
 

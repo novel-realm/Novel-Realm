@@ -52,8 +52,8 @@ private const val EDITOR_ROUTE = "review-editor-route"
 
 /**
  * The reviews of a novel and the member's own. What they write stays on the phone until it is saved, whatever closes
- * the editor, and the published review stays shareable meanwhile. Its publication in the feed leaves through the
- * outbox of posts, whose phase shows here.
+ * the editor, and the published review stays shareable meanwhile. The composer of the Fil shares it, and its post
+ * leaves through the outbox, whose phase shows here.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReviewsViewModel(
@@ -103,12 +103,10 @@ class ReviewsViewModel(
         }
 
         viewModelScope.launch {
-            reviewRepository.restrictions.collect { change ->
-                // The read in flight may still hold the reviews of the member just restricted.
+            reviewRepository.visibility().collect { withoutHidden ->
+                // The read in flight may still hold the reviews the member has just muted, blocked or reported.
                 request?.cancel()
-
-                if (change.active) mutableUiState.update { it.withoutReviewsOf(change.memberId) }
-
+                mutableUiState.update(withoutHidden)
                 load()
             }
         }
@@ -126,7 +124,7 @@ class ReviewsViewModel(
             is ReviewsAction.Rate -> write(ReviewDraft(current.myReview?.id, action.rating, current.myBody))
             is ReviewsAction.ChangeBody -> write(ReviewDraft(current.myReview?.id, current.myRating, action.body))
             ReviewsAction.Save -> saveMyReview()
-            ReviewsAction.Publish -> publishMyReview(current)
+            ReviewsAction.RetryPublication -> retryPublication(current)
             ReviewsAction.Delete -> deleteMyReview(current)
             is ReviewsAction.FinishDeletion -> if (!current.isSaving) deletions.resolve(action.noticeId, action.undo)
             ReviewsAction.AcknowledgeSave -> mutableUiState.update { it.copy(saved = false) }
@@ -213,14 +211,14 @@ class ReviewsViewModel(
         }
     }
 
-    private fun publishMyReview(current: ReviewsUiState) {
+    private fun retryPublication(current: ReviewsUiState) {
         val review = current.shareable ?: return
 
         if (!current.hasLoaded || current.publishing || review.postId != null) return
 
         mutableUiState.update { it.copy(publication = OutboxPhase.Queued) }
         viewModelScope.launch {
-            sharing.publish(review.id)
+            sharing.retry(review.id)
 
             // It can already have left the outbox again, too fast for the phases followed above.
             showPublication(sharing.waiting(review.id).first()?.phase)

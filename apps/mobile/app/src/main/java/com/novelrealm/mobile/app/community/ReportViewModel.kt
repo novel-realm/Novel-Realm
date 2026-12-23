@@ -2,7 +2,9 @@ package com.novelrealm.mobile.app.community
 
 import kotlinx.coroutines.flow.combine
 import com.novelrealm.client.model.ReportReason
+import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.core.ui.report.ReportTarget
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -104,6 +106,8 @@ internal class ReportViewModel(private val handle: SavedStateHandle, private val
                     handle.remove<String>("reason")
                     handle["sent"] = true
                     state.value = ReportUiState(target, sent = true)
+
+                    if (target.kind == ReportKind.REVIEW) publications?.announce(PostChange.ReviewReported(target.id))
                 }
                 is ApiResult.Error -> state.update { it.copy(busy = false, error = result.toUiText()) }
             }

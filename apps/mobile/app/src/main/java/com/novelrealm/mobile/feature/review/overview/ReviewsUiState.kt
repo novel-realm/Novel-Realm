@@ -6,11 +6,17 @@ import com.novelrealm.client.model.ReviewSummaryResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.outbox.OutboxPhase
 import com.novelrealm.mobile.core.data.outbox.PostFailure
+import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.review.rating.RatingRange
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.Serializable
 
 data class ReviewsUiState(
@@ -80,9 +86,18 @@ internal fun ReviewsUiState.nextPageLoaded(page: PageResponseReviewResponse) =
 internal fun ReviewsUiState.firstPageReloaded(page: PageResponseReviewResponse) =
     copy(reviews = page.content, totalReviews = page.totalElements, endReached = page.isLastPage, pageError = null)
 
-/** The reviews read again leave those far down as they were, where a member just restricted may still stand. */
-internal fun ReviewsUiState.withoutReviewsOf(memberId: Long) =
-    copy(reviews = reviews.filterNot { it.userId == memberId })
+/**
+ * Each time the server changes which reviews it lists to the member, the state without those it takes away: the reviews
+ * read again leave those far down as they were.
+ */
+internal fun ReviewRepository.visibility(): Flow<(ReviewsUiState) -> ReviewsUiState> = merge(
+    restrictions.map { change -> { state -> state.without { change.active && it.userId == change.memberId } } },
+    changes.filterIsInstance<PostChange.ReviewReported>().map { change -> { state ->
+        state.without { it.id == change.id }
+    } },
+)
+
+private fun ReviewsUiState.without(hidden: (ReviewResponse) -> Boolean) = copy(reviews = reviews.filterNot(hidden))
 
 internal fun ReviewResponse.withoutPost(withdrawn: Long?) =
     if (postId != null && postId == withdrawn) copy(postId = null) else this

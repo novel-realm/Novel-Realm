@@ -13,13 +13,15 @@ import kotlinx.coroutines.flow.transform
 
 /**
  * What makes the discussion of a chapter be read again: what the others write there, which the server pushes, and the
- * [restrictions] the member sets or lifts, which change what the server lets them read.
+ * [restrictions] the member sets or lifts and the comments they [reported], which change what the server lets them
+ * read.
  */
 internal class DiscussionUpdatesRepository(private val live: ChapterLiveRepository,
     private val notifications: NotificationRepository,
-    private val restrictions: Flow<RestrictionChange> = emptyFlow()) {
+    private val restrictions: Flow<RestrictionChange> = emptyFlow(),
+    private val reported: Flow<Long> = emptyFlow()) {
     fun changes(chapterId: Long): Flow<DiscussionChange> = merge(live.changes(chapterId),
-        restrictions.transform { DISCUSSION_CHANGED.forEach { change -> emit(change) } })
+        merge(restrictions, reported).transform { DISCUSSION_CHANGED.forEach { change -> emit(change) } })
 
     suspend fun markSeen(kind: SourceKind, id: Long) = notifications.markCommentRead(kind, id)
 }

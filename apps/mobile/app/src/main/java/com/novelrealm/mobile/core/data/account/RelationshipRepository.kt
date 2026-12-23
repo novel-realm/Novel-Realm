@@ -38,6 +38,10 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
     private val suggestionApi: MemberSuggestionApi, private val forgetRecent: (Long) -> Unit = {}) {
     private val reports = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
     val reportedMembers = reports.asSharedFlow()
+    private val comments = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
+
+    /** The comments the member has just reported: the server no longer gives them, nor the threads they opened. */
+    val reportedComments = comments.asSharedFlow()
     private val restricted = MutableSharedFlow<RestrictionChange>(extraBufferCapacity = CHANGE_BUFFER)
     val restrictionChanges = restricted.asSharedFlow()
     private val changes = MutableSharedFlow<RelationChange>(extraBufferCapacity = CHANGE_BUFFER)
@@ -129,6 +133,8 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
             reports.emit(id)
         } else {
             safety.reportContribution(kind, id, request)
+
+            if (kind == ReportKind.CHAPTER_COMMENT || kind == ReportKind.PASSAGE_COMMENT) comments.emit(id)
         }
     }
 
