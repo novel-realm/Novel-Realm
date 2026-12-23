@@ -11,29 +11,17 @@ import androidx.savedstate.read
 import androidx.savedstate.savedState
 
 /**
- * The saved state of the entries of a back stack, by content key, and the ViewModels of those composed. A handle holds
- * only what a Bundle holds, and leaves with its entry.
+ * The saved state of the entries of a back stack, by content key. A handle holds only what a Bundle holds, and leaves
+ * with its entry.
  */
 @Stable
 class EntryHandles internal constructor(saved: Map<String, Map<String, Any?>> = emptyMap()) {
     private val handles = saved.mapValuesTo(mutableMapOf()) { (_, values) -> SavedStateHandle(values) }
-    private val owners = mutableMapOf<String, ViewModelStoreOwner>()
 
     fun handleOf(contentKey: String): SavedStateHandle = handles.getOrPut(contentKey) { SavedStateHandle() }
 
-    internal fun ownerOf(contentKey: String): ViewModelStoreOwner? = owners[contentKey]
-
-    internal fun attach(contentKey: String, owner: ViewModelStoreOwner) {
-        owners[contentKey] = owner
-    }
-
-    internal fun detach(contentKey: String, owner: ViewModelStoreOwner) {
-        if (owners[contentKey] === owner) owners.remove(contentKey)
-    }
-
     internal fun forget(contentKey: String) {
         handles.remove(contentKey)
-        owners.remove(contentKey)
     }
 
     internal fun save(): SavedState = savedState(handles.mapValues { (_, handle) ->

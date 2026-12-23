@@ -7,7 +7,8 @@ import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchRoute
-import com.novelrealm.mobile.feature.explore.migratesearch.MigrateSearchRoute
+import com.novelrealm.mobile.feature.explore.migratedialog.MigrateDialogRoute
+import com.novelrealm.mobile.feature.explore.migrationconfig.MigrationConfigRoute
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
 import com.novelrealm.mobile.feature.novel.notes.NovelNotesNavigation
 import com.novelrealm.mobile.feature.novel.notes.NovelNotesRoute
@@ -25,14 +26,15 @@ internal fun EntryProviderScope<NavKey>.novelDestinations(stack: RouteStack) {
     screen<NovelNotesRoute>(stack) { nav -> NovelNotesScreen(NovelNotesNavigation(nav.back)) }
 }
 
-private fun novelNavigation(stack: RouteStack, nav: EntryNavigator) = NovelNavigation(
+internal fun novelNavigation(stack: RouteStack, nav: EntryNavigator) = NovelNavigation(
     onBack = nav.back,
     onOpenChapter = { nav.navigate(ReaderRoute(it)) },
     onGenre = { sourceId, genre -> stack.searchGenre(sourceId, genre) },
     onSearch = { nav.navigate(GlobalSearchRoute(it)) },
     onWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) },
     onReviews = { nav.navigate(ReviewsRoute(it)) },
-    onMigrate = { nav.navigate(MigrateSearchRoute(it)) },
+    onMigrate = { nav.navigate(MigrationConfigRoute(listOf(it))) },
+    onMigrateDuplicate = { from, to -> nav.navigate(MigrateDialogRoute(from, to)) },
     onNotes = { nav.navigate(NovelNotesRoute(it)) },
     onEditCategories = { nav.navigate(CategoryRoute) },
     onOpenNovel = { nav.navigate(NovelRoute(it, fromSource = false)) },

@@ -21,7 +21,7 @@ internal fun memberNotices(notices: List<NrNotice>, handled: (String, Boolean) -
 /** The notices of [pending] removals, then [error] once; [resolve] hears how a removal's notice ended. */
 internal fun removalNotices(pending: List<PendingCommit<*>>, error: UiText?, errorShown: () -> Unit,
     resolve: (String, Boolean) -> Unit): NrNoticeQueue {
-    val removals = pending.map { it.notice }
+    val removals = pending.notices()
 
     return NrNoticeQueue(removals + listOfNotNull(error?.let { NrNotice("error/$it", it) })) { id, result ->
         if (removals.any { it.id == id }) resolve(id, result == NrNoticeResult.Performed) else errorShown()

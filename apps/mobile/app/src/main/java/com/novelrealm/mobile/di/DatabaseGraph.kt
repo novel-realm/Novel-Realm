@@ -34,6 +34,7 @@ import com.novelrealm.mobile.core.data.history.UpsertHistory
 import com.novelrealm.mobile.core.data.library.favorite.GetDuplicateLibraryNovel
 import com.novelrealm.mobile.core.data.library.favorite.GetFavorites
 import com.novelrealm.mobile.core.data.library.favorite.GetLibraryNovel
+import com.novelrealm.mobile.core.data.library.favorite.LibraryFollowUps
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
 import com.novelrealm.mobile.core.data.novelchange.SetNovelChapterFlags
@@ -48,9 +49,11 @@ import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
 import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
 import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithNonLibraryNovel
 import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
+import com.novelrealm.mobile.core.data.syncprofile.ProfileDatabases
+import com.novelrealm.mobile.core.data.syncprofile.ProfileFiles
 import com.novelrealm.mobile.core.data.updates.GetUpdates
+import com.novelrealm.mobile.core.database.driver.PROFILE_DATABASE_FOLDER
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
-import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
@@ -96,14 +99,23 @@ class DatabaseGraph(
 
     private val appContext: Context = context.applicationContext
 
+    val profileFiles = ProfileFiles(appContext.getDatabasePath(PROFILE_DATABASE_FOLDER))
+
+    val deviceIdentity = DeviceIdentity(File(appContext.noBackupFilesDir, "devices"))
+
+    private val opener = AndroidDatabaseOpener(appContext)
+
     val profiles = ProfileDatabase(
-        opener = AndroidDatabaseOpener(appContext),
-        identity = DeviceIdentity(File(appContext.noBackupFilesDir, "devices")),
+        opener = opener,
+        identity = deviceIdentity,
         io = Dispatchers.IO,
         log = { if (BuildConfig.DEBUG) Log.d(DATABASE_LOG_TAG, it) },
     )
 
     val handler = DatabaseHandler(profiles, Dispatchers.IO, signals.dirty)
+
+    /** The databases of every profile, for what is read across the accounts of the phone. */
+    val phoneDatabases = ProfileDatabases(profileFiles, opener, handler)
 
     val novelWriteLocks = NovelWriteLocks()
 
@@ -111,7 +123,7 @@ class DatabaseGraph(
     val coverCache = CoverCache { appContext.getExternalFilesDir(null) ?: appContext.filesDir }
 
     /** What the sync reaches of the database. */
-    val syncDatabase = SyncDatabase(profiles, handler, novelWriteLocks, coverCache)
+    val syncDatabase = SyncDatabase(profiles, profileFiles, handler, novelWriteLocks, coverCache)
 
     val novelRepository by lazy { NovelRepository(handler) }
     val libraryRepository by lazy { LibraryRepository(handler) }
@@ -135,17 +147,14 @@ class DatabaseGraph(
 }
 
 /** The preferences the interactors of the reading database read. */
-class InteractorPreferences(
-    val library: LibraryPreferences,
-    val download: DownloadPreferences,
-    val source: SourcePreferences,
-)
+class InteractorPreferences(val library: LibraryPreferences, val source: SourcePreferences)
 
 /** The interactors of the reading database, Mihon's use cases, each made when first used. */
 class ReadingInteractors(
     private val database: DatabaseGraph,
     private val preferences: InteractorPreferences,
     private val downloads: () -> Downloads,
+    private val requestLink: suspend (novelId: Long) -> Unit,
 ) {
 
     val getNovel by lazy { GetNovel(database.novelRepository) }
@@ -170,7 +179,7 @@ class ReadingInteractors(
 
     val toggleFavorite by lazy {
         ToggleFavorite(updateNovel, getDuplicateLibraryNovel, getCategories, setNovelCategories, preferences.library,
-            database.coverCache)
+            LibraryFollowUps(database.coverCache, requestLink))
     }
 
     val getChapter by lazy { GetChapter(database.chapterRepository) }
@@ -197,7 +206,10 @@ class ReadingInteractors(
 
     val getHistory by lazy { GetHistory(database.historyRepository) }
     val getTotalReadDuration by lazy { GetTotalReadDuration(database.historyRepository) }
-    val getNextChapters by lazy { GetNextChapters(getChaptersByNovelId, getNovel, database.historyRepository) }
+    val getNextChapters by lazy {
+        GetNextChapters(getChaptersByNovelId, getNovel, database.historyRepository, getChapter)
+    }
+
     val removeHistory by lazy { RemoveHistory(database.historyRepository) }
     val upsertHistory by lazy { UpsertHistory(database.historyRepository) }
 
@@ -206,10 +218,7 @@ class ReadingInteractors(
     val createCategoryWithName by lazy { CreateCategoryWithName(database.categoryRepository, preferences.library) }
     val renameCategory by lazy { RenameCategory(database.categoryRepository) }
     val reorderCategory by lazy { ReorderCategory(database.categoryRepository) }
-    val deleteCategory by lazy {
-        DeleteCategory(database.categoryRepository, preferences.library, preferences.download)
-    }
-
+    val deleteCategory by lazy { DeleteCategory(database.categoryRepository) }
     val setSortModeForCategory by lazy { SetSortModeForCategory(preferences.library, database.categoryRepository) }
     val setDisplayMode by lazy { SetDisplayMode(preferences.library) }
     val resetCategoryFlags by lazy { ResetCategoryFlags(preferences.library, database.categoryRepository) }

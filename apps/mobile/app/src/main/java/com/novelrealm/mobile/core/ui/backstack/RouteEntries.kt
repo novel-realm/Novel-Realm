@@ -3,7 +3,6 @@ package com.novelrealm.mobile.core.ui.backstack
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -56,8 +55,8 @@ private fun stackedEntry(stacked: StackPlace, entry: NavEntry<NavKey>): NavEntry
     }
 
 /**
- * Gives an entry's content ViewModels that start from the arguments of its route, and hold its handle; the entry's
- * ViewModels stay reachable by another entry while it is composed. Its handle leaves with the entry.
+ * Gives an entry's content ViewModels that start from the arguments of its route, and hold its handle, which leaves
+ * with the entry.
  */
 private class EntryScope(handles: EntryHandles) : NavEntryDecorator<NavKey>(
     onPop = { contentKey -> handles.forget(contentKey.toString()) },
@@ -73,11 +72,6 @@ private fun ScopedContent(entry: NavEntry<NavKey>, handles: EntryHandles) {
     val handle = handles.handleOf(contentKey)
     val owner = remember(entryOwner, arguments, handle) {
         RouteViewModelOwner(entryOwner, application, arguments, handle)
-    }
-
-    DisposableEffect(contentKey, owner) {
-        handles.attach(contentKey, owner)
-        onDispose { handles.detach(contentKey, owner) }
     }
 
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { entry.Content() }

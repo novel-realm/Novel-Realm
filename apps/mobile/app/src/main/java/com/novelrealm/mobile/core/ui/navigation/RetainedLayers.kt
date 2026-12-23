@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -124,7 +125,8 @@ private fun RetainedLayer(retained: RetainedScreens, entry: NavEntry<NavKey>, sh
  */
 @Composable
 private fun rememberLayerLifecycle(shown: Boolean, window: LifecycleOwner?): LifecycleOwner {
-    val outer by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val around = LocalLifecycleOwner.current.lifecycle
+    val outer by around.currentStateAsState()
     val drawn = window?.lifecycle?.currentStateAsState()?.value
     val owner = remember { LayerLifecycle() }
     val target = when {
@@ -135,6 +137,15 @@ private fun rememberLayerLifecycle(shown: Boolean, window: LifecycleOwner?): Lif
 
     SideEffect { owner.moveTo(minOf(target, outer).coerceAtLeast(Lifecycle.State.CREATED)) }
     DisposableEffect(owner) { onDispose { owner.destroy() } }
+
+    // A rotation destroys the activity, then disposes of its screens: one not destroyed by then would pass for a screen
+    // closed for good, and lose its ViewModels.
+    DisposableEffect(owner, around) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY) owner.destroy() }
+
+        around.addObserver(observer)
+        onDispose { around.removeObserver(observer) }
+    }
 
     return owner
 }

@@ -94,7 +94,7 @@ private fun CatalogShell(
 
     if (state.isSignedIn) {
         AppNavHost(RootNavigation(
-            onLogout = { root.onAction(AppRootAction.SignOut) },
+            onLogout = {},
             pendingTarget = state.pendingTarget,
             onOpenTarget = { root.onAction(AppRootAction.NotificationOpened(it)) },
         ), appearance, modifier)

@@ -45,6 +45,8 @@ import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateOwner
 import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.data.language.LocalizedContext
 import com.novelrealm.mobile.core.data.language.MemberLanguageSync
+import com.novelrealm.mobile.core.data.messageoutbox.deliverAll
+import com.novelrealm.mobile.core.data.messagework.MessageWorker
 import com.novelrealm.mobile.core.data.seed.SeedReading
 import com.novelrealm.mobile.core.data.seed.SeedReceiver
 import com.novelrealm.mobile.core.data.seed.SeedShelves
@@ -54,6 +56,7 @@ import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconFetcher
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconKeyer
 import com.novelrealm.mobile.core.data.startup.DeferredWorkerFactory
+import com.novelrealm.mobile.core.ui.date.DateFormatOwner
 import com.novelrealm.mobile.core.ui.image.BrokenImageLog
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
@@ -85,9 +88,11 @@ private val RETIRED_PREFERENCE_FILES = listOf("library-display", "catalogue-disp
     "migration-preferences", "site-network-settings")
 
 class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushComponentsOwner, DownloadsOwner,
-    LibraryUpdateOwner, Configuration.Provider, SingletonImageLoader.Factory {
+    LibraryUpdateOwner, DateFormatOwner, Configuration.Provider, SingletonImageLoader.Factory {
     override lateinit var appContainer: AppContainer
         private set
+
+    override val dateFormat get() = appContainer.dateFormat
 
     private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this)) { restartTask() } }
     private val localized by lazy { LocalizedContext(this) }
@@ -101,8 +106,10 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             PushComponents(
                 context = localized,
                 sources = PushSources(sessionStore, notificationRepository, pushStore, pushDeviceRepository,
-                    { conversationRepository }, relationshipRepository.blockedMembers,
-                    messagingLiveRepository.alertChanges, bellChanges) { sync.onPush(it) },
+                    { conversationRepository }, relationshipRepository.restrictionChanges,
+                    relationshipRepository.answeredRequests, messagingLiveRepository.alertChanges, bellChanges) {
+                    sync.onPush(it)
+                },
                 scope = appScope,
             )
         }
@@ -133,6 +140,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             appContainer.sessionStore, appContainer.conversationRepository,
         ))
 
+        addFactory(MessageWorker.Factory { account -> appContainer.messageOutbox.deliverAll(account) })
         addFactory(appContainer.novelPages.workerFactory)
         appContainer.libraryUpdates.workerFactory.forEach(::addFactory)
         addFactory(CleanupWorker.Factory { appContainer.cleanup })
@@ -149,9 +157,8 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         // The database of the session's profile opens now, its sync built off the main thread; a switch of account
         // starts the task again, so that no screen of the other profile's rows comes back.
         appContainer.appScope.launch {
-            appContainer.sync.start(restart = taskRestart::request, closing = { appContainer.libraryUpdates.closing() },
-                joined = ::announceJoined)
-            appContainer.sync.followIndex(appContainer.extensionIndexRepository.catalog)
+            appContainer.sync.start(restart = taskRestart::request, stopping = { appContainer.downloads.closing() },
+                closing = { appContainer.libraryUpdates.closing() }, joined = ::announceJoined)
             appContainer.sync.followForeground(appContainer.foreground.shown)
         }
 
@@ -175,8 +182,11 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             SeedReceiver.register(this, appContainer.appScope, ::syntheticLibrary)
         }
 
+        val startedAt = System.currentTimeMillis()
+
         deferredStart = DeferredStart(appContainer.appScope) {
             pushComponents.start()
+            appContainer.appScope.launch { appContainer.composer.sweepImages(startedAt) }
             appContainer.appScope.launch { appContainer.extensionIndexRepository.refreshWhenDue() }
             // The queue of the profile comes back, and the reader's text cache is cleared when the settings ask
             appContainer.appScope.launch { appContainer.downloads }
@@ -243,7 +253,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         val animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         // The sources are read when a cover is fetched, on Coil's fetcher threads, never while the loader is built.
         val covers = CoverFetching(lazy { appContainer.imageCalls }, appContainer.database.coverCache) { sourceId ->
-            (appContainer.sourceRegistry.get(sourceId) as? HttpSource)?.headers
+            (appContainer.sourceRegistry.sources.value[sourceId] as? HttpSource)?.headers
         }
 
         return ImageLoader.Builder(context)

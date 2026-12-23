@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.app.root
 
-import com.novelrealm.mobile.app.notify.display.PushTarget
+import com.novelrealm.mobile.core.data.shade.PushTarget
 import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.OwnBanner

@@ -3,6 +3,7 @@ package com.novelrealm.mobile.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.work.WorkManager
 import com.novelrealm.client.api.AnnotationAnchorApi
 import com.novelrealm.client.api.AuthApi
 import com.novelrealm.client.api.ChapterCommentApi
@@ -38,6 +39,12 @@ import com.novelrealm.client.api.ReviewApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialInboxApi
 import com.novelrealm.mobile.BuildConfig
+import com.novelrealm.mobile.core.data.accountdata.AccountStores
+import com.novelrealm.mobile.core.data.accountdata.ErasureNotes
+import com.novelrealm.mobile.core.data.accountdata.LocalAccountData
+import com.novelrealm.mobile.core.data.accountdata.SignOut
+import com.novelrealm.mobile.core.data.accountdata.accountJobTag
+import com.novelrealm.mobile.core.data.category.CategorySettings
 import com.novelrealm.mobile.core.data.cleanup.CleanupRepository
 import com.novelrealm.mobile.core.data.account.AuthRepository
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
@@ -57,6 +64,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateInput
 import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateInteractors
 import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateRemote
 import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdates
+import com.novelrealm.mobile.core.data.link.LinkReason
 import com.novelrealm.mobile.core.data.outbox.OutboxSteps
 import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
@@ -76,12 +84,15 @@ import com.novelrealm.mobile.core.data.live.FollowedChapterLiveApi
 import com.novelrealm.mobile.core.data.live.LiveStreamTap
 import com.novelrealm.mobile.core.data.live.OkHttpLiveStream
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
+import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
+import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxStore
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.data.messages.MessagingSettingsRepository
 import com.novelrealm.mobile.core.data.messages.messagingStream
+import com.novelrealm.mobile.core.data.messagework.WorkManagerMessageWork
 import com.novelrealm.mobile.core.data.notification.FirebasePushTokenSource
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
@@ -100,24 +111,26 @@ import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
 import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.data.review.ReviewRepository
-import com.novelrealm.mobile.core.data.review.publishReview
 import com.novelrealm.mobile.core.data.session.InstallationStore
-import com.novelrealm.mobile.core.data.session.AccountKey
-import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.data.session.profile
 import com.novelrealm.mobile.core.data.startup.AppFolders
 import com.novelrealm.mobile.core.data.startup.StartupReads
 import com.novelrealm.mobile.core.data.synccover.EditCustomCover
 import com.novelrealm.mobile.core.data.synccover.PickedCover
+import com.novelrealm.mobile.core.data.syncgraph.ProfileFollowers
 import com.novelrealm.mobile.core.data.syncgraph.SyncGraph
 import com.novelrealm.mobile.core.data.syncgraph.SyncNetwork
 import com.novelrealm.mobile.core.data.syncgraph.SyncSignals
 import com.novelrealm.mobile.core.data.syncgraph.SyncSources
-import com.novelrealm.mobile.core.data.syncpreference.ProfilePreferenceStore
+import com.novelrealm.mobile.core.data.syncpreference.AccountSettings
 import com.novelrealm.mobile.core.data.syncschedule.AppForeground
 import com.novelrealm.mobile.core.data.syncschedule.SpoilerFlush
+import com.novelrealm.mobile.core.data.updates.UpdatesFilters
+import com.novelrealm.mobile.core.database.profile.ProfileKey
 import com.novelrealm.mobile.core.network.safeApiCall
+import com.novelrealm.mobile.core.preference.account.SettingsFiles
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
@@ -125,9 +138,7 @@ import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.settings.UiPreferences
-import com.novelrealm.mobile.core.preference.store.AndroidPreferenceStore
 import com.novelrealm.mobile.core.preference.store.PreferenceStore
-import com.novelrealm.mobile.core.preference.synced.SplitPreferenceStore
 import com.novelrealm.mobile.core.preference.updates.UpdatesPreferences
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -154,66 +165,85 @@ class AppContainer(context: Context) {
 
     /** What the first screens read from the disk, read off the main thread as the app starts. */
     val startupReads by lazy {
-        StartupReads(appScope, Dispatchers.IO, listOf<() -> Unit>(folders::resolve, { preferenceStore.getAll() },
+        StartupReads(appScope, Dispatchers.IO, listOf<() -> Unit>(folders::resolve, { accountSettings.load() },
             { ownBannerStore }, { ownAvatarStore }, { releaseStore.dismissedVersion() }, { pushStore },
-            { publishing.outbox }))
+            { publishing.outbox }, { messageOutbox }))
     }
 
     val cardMediaRepository by lazy { CardMediaRepository(appContext, Dispatchers.IO, folders) }
 
     private val tokenStore: TokenStore by lazy { TokenStore(appContext) }
 
-    // Each holder of what belongs to the account registers as the container builds it: see SessionScoped.
-    val sessionStore: SessionStore by lazy { SessionStore(tokenStore).also { it.register(DeletedAccounts()) } }
+    // Each holder of what belongs to the account registers as the container builds it: see SessionScoped. The data of
+    // the accounts registers before the first request, which may answer that the account was deleted elsewhere.
+    val sessionStore: SessionStore by lazy { SessionStore(tokenStore).also { it.register(accountData) } }
 
-    /** Registered before the first request, including when a stored session has already been deleted remotely. */
-    private inner class DeletedAccounts : SessionScoped {
-        override fun onSessionEnded() = Unit
+    /** What the phone keeps of its accounts; a new store kept by account joins this list. */
+    val accountData: LocalAccountData by lazy {
+        val stores = AccountStores(own = listOf(
+            { id -> database.deviceIdentity.forget(ProfileKey.Account(id)) },
+            { id -> WorkManager.getInstance(appContext).cancelAllWorkByTag(accountJobTag(id)) },
+            { id -> ownAvatarStore.forget(id) },
+            { id -> ownBannerStore.forget(id) },
+            { id -> RecentReaderStore(appContext, id).clear() },
+            { id -> GifFavoritesStore(appContext, null).forget("id/$id") },
+            { id -> ReactionFrequencyStore(appContext).forget(id) },
+            { id -> accountSettings.forget(id) },
+            { id -> publishing.forget(id) },
+            { id -> QuoteCardStore.erase(cardMediaRepository.cards("id/$id")) },
+            { id -> messagingCache.forget(id) },
+            { sync.customCovers.forgetUnnamed(database.phoneDatabases) },
+        ), shared = listOf(
+            { downloads.storage.deleteAllDownloads() },
+            { downloads.storage.clearChapterCache() },
+            { database.coverCache.clear() },
+            { siteBrowsingStore.forgetSites() },
+        ))
 
-        override fun onAccountDeleted(account: AccountKey) {
-            appScope.launch {
-                val id = account.name.toLongOrNull() ?: return@launch
-                ownAvatarStore.forget(id)
-                ownBannerStore.forget(id)
-                RecentReaderStore(appContext, id).clear()
-                GifFavoritesStore(appContext, null).forget("id/$id")
-                ReactionFrequencyStore(appContext).onAccountDeleted(account)
-                sourcePreferences.onAccountDeleted(account)
-                publishing.forget(id)
-                QuoteCardStore.erase(cardMediaRepository.cards("id/$id"))
-                File(folders.files, "messaging/$id").deleteRecursively()
-            }
-        }
+        LocalAccountData(ErasureNotes(appContext), { database.profileFiles }, stores, { sessionStore.userId() },
+            { block -> appScope.launch { sync.switcher.betweenSwitches(block) } }, Dispatchers.IO)
     }
 
-    // Mihon's preferences: one store, and the classes that name its keys. The store keeps every key in the device's
-    // file, read from memory; the allow-listed ones also go, stamped, into the open profile, which the sync carries.
-    internal val preferenceStore: PreferenceStore by lazy {
-        val device = AndroidPreferenceStore(appContext)
-        val synced = ProfilePreferenceStore(device, database.handler, appScope)
-
-        synced.mirror.start(database.profiles)
-
-        SplitPreferenceStore(device = device, synced = synced)
+    private val accountSettings by lazy {
+        AccountSettings(SettingsFiles(appContext), database.phoneDatabases, sessionStore, appScope)
     }
+
+    // Mihon's preferences: one store, and the classes that name its keys. The store keeps each key in the file of the
+    // account signed in, or of the phone, read from memory; the allow-listed ones also go, stamped, into the profile
+    // of the account, which the sync carries.
+    internal val preferenceStore: PreferenceStore get() = accountSettings.store
 
     val uiPreferences by lazy { UiPreferences(preferenceStore) }
+    val dateFormat by lazy { uiPreferences.dateFormat.stateIn(appScope) }
     val readerPreferences by lazy { ReaderPreferences(preferenceStore) }
     val libraryPreferences by lazy { LibraryPreferences(preferenceStore) }
     val updatesPreferences by lazy { UpdatesPreferences(preferenceStore) }
-    val sourcePreferences by lazy { SourcePreferences(preferenceStore).also(sessionStore::register) }
+    val sourcePreferences by lazy { SourcePreferences(preferenceStore) }
     val downloadPreferences by lazy { DownloadPreferences(preferenceStore) }
+    val updatesFilters by lazy { UpdatesFilters(updatesPreferences, interactors.getCategories.subscribe()) }
     val basePreferences by lazy { BasePreferences(preferenceStore) }
     val networkPreferences by lazy { NetworkPreferences(preferenceStore, BuildConfig.DEBUG) }
 
+    private fun categorySettings(profile: ProfileKey) = accountSettings.of(profile).let {
+        CategorySettings(LibraryPreferences(it), DownloadPreferences(it), UpdatesPreferences(it))
+    }
+
+    private val messagingCache by lazy {
+        MessagingCacheStore(File(folders.files, "messaging"), sessionStore::userId, network.json, Dispatchers.IO)
+    }
+
     val conversationRepository by lazy {
-        val cache = MessagingCacheStore(File(folders.files, "messaging"), sessionStore::userId, network.json,
-            Dispatchers.IO)
-        ConversationRepository(retrofit.create(DirectConversationApi::class.java), cache)
+        ConversationRepository(retrofit.create(DirectConversationApi::class.java), messagingCache)
     }
 
     val messageRepository by lazy {
         MessageRepository(retrofit.create(DirectMessageApi::class.java), retrofit.create(MessageReportApi::class.java))
+    }
+
+    internal val messageOutbox by lazy {
+        MessageOutboxRepository(appScope, MessageOutboxStore(publishing.localDrafts, sessionStore::userId),
+            messageRepository, WorkManagerMessageWork(appContext), sessionStore.isAuthenticated)
+            .also(sessionStore::register)
     }
 
     val messageDirectoryRepository by lazy {
@@ -270,7 +300,8 @@ class AppContainer(context: Context) {
     val sync: SyncGraph by lazy {
         val api = SyncNetwork(network.retrofit, network.json)
 
-        SyncGraph(SyncSources(appContext, appScope, Dispatchers.IO, database.syncDatabase, api, sessionStore))
+        SyncGraph(SyncSources(appContext, appScope, Dispatchers.IO, database.syncDatabase, api, sessionStore),
+            ProfileFollowers(::categorySettings) { accountData })
     }
 
     // The custom cover of a library novel, chosen on the novel page and carried by the sync (decision D12 B).
@@ -279,10 +310,12 @@ class AppContainer(context: Context) {
             PickedCover(appContext, cardMediaRepository, Dispatchers.IO), sync::requestCoverUpload, Dispatchers.IO)
     }
 
-    val interactors by lazy {
-        val preferences = InteractorPreferences(libraryPreferences, downloadPreferences, sourcePreferences)
+    val interactors: ReadingInteractors by lazy {
+        val preferences = InteractorPreferences(libraryPreferences, sourcePreferences)
 
-        ReadingInteractors(database, preferences) { downloads }
+        ReadingInteractors(database, preferences, { downloads }) {
+            novelPages.requestLink(it, LinkReason.LIBRARY)
+        }
     }
 
     val downloads by lazy {
@@ -311,7 +344,8 @@ class AppContainer(context: Context) {
 
     val libraryUpdates by lazy {
         with(interactors) {
-            LibraryUpdates(appContext, LibraryUpdateInput(database.profiles, database.handler, libraryPreferences,
+            LibraryUpdates(appContext, LibraryUpdateInput({ sessionStore.account.value.profile }, database.profiles,
+                database.handler, libraryPreferences,
                 downloadPreferences, appScope), LibraryUpdateInteractors(getLibraryNovel, getNovel, getCategories,
                 getChaptersByNovelId, updateNovelFromRemote, insertServerChapters, setReadStatus),
                 LibraryUpdateRemote({ sourceRegistry }, sessionStore.isAuthenticated, retrofit,
@@ -358,6 +392,8 @@ class AppContainer(context: Context) {
         AuthRepository(authApi, sessionStore, unregisterDevice = pushDeviceRepository::unregister)
     }
 
+    val signOut by lazy { SignOut(authRepository, sessionStore, accountData, appScope) }
+
     /** The books the community names, opened on the phone's database, and the pickers of its own novels. */
     val communityBooks by lazy {
         CommunityBooks(CommunityBooksInput(database.handler, database.novelWriteLocks, { novelApi },
@@ -381,8 +417,10 @@ class AppContainer(context: Context) {
     val anchorRepository by lazy { AnchorRepository(retrofit.create(AnnotationAnchorApi::class.java)) }
 
     val reviewRepository by lazy {
-        ReviewRepository(retrofit.create(ReviewApi::class.java), socialPublicationRepository::publishReview,
-            socialPublicationRepository.changes, socialPublicationRepository::announce)
+        ReviewRepository(retrofit.create(ReviewApi::class.java), socialPublicationRepository.changes,
+            relationshipRepository.restrictionChanges, rated = { novel, summary ->
+                database.linkRepository.setRating(novel, summary.average.takeIf { summary.count > 0 }, summary.count)
+            }, announce = socialPublicationRepository::announce)
     }
 
     private val memberProfiles by lazy { retrofit.create(MemberProfileApi::class.java) }
@@ -401,7 +439,7 @@ class AppContainer(context: Context) {
     val memberRepository by lazy { MemberRepository(memberProfiles, socialFeed, sessionStore::userId) }
     val profileContentRepository by lazy { ProfileContentRepository(socialFeed,
         socialPublicationRepository, retrofit.create(MemberCommentsApi::class.java),
-        retrofit.create(MemberStatsApi::class.java), memberProfiles, publishing.outbox) }
+        retrofit.create(MemberStatsApi::class.java), memberProfiles) }
 
     val relationshipRepository by lazy {
         RelationshipRepository(retrofit.create(MemberFollowApi::class.java),
@@ -429,7 +467,8 @@ class AppContainer(context: Context) {
     val inboxRepository by lazy { InboxRepository(inboxUnread, notificationRepository) }
 
     internal val discussionUpdates by lazy {
-        DiscussionUpdatesRepository(chapterLiveRepository, notificationRepository)
+        DiscussionUpdatesRepository(chapterLiveRepository, notificationRepository,
+            relationshipRepository.restrictionChanges)
     }
 
     internal val readerDiscussions by lazy {

@@ -91,6 +91,19 @@ class ExtensionsGraphTest {
     }
 
     @Test
+    fun aCoverServedByAnotherHostTheSiteNamesIsAskedWithTheHeadersOfItsSource() = runTest {
+        val filters = FilterDataCache(File(folder.root, "chikari.json"), backgroundScope)
+        val source = ChikariSource(CHIKARI, OkHttpClient(), filters)
+        val site = CHIKARI.copy(coverHosts = listOf("https://www.chikaricdn.example"))
+        val catalog = MutableStateFlow(ExtensionCatalog.EMPTY.copy(sites = listOf(site)))
+
+        val clients = sourceClients(catalog) { key -> source.takeIf { key == "chikari" } }
+
+        assertEquals("https://chikari.moe/", clients("www.chikaricdn.example")?.headers?.get("Referer"))
+        assertEquals(listOf("chikari.moe"), source.hosts)
+    }
+
+    @Test
     fun theImagesOfASiteAreAskedWhereItsSourceReadsThem() = runTest {
         val filters = FilterDataCache(File(folder.root, "novelbin.json"), backgroundScope)
         val source = NovelBinSource(NOVELBIN, OkHttpClient(), filters)

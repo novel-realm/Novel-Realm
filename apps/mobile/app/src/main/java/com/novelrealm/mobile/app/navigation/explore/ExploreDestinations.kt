@@ -14,8 +14,8 @@ import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchScreen
 import com.novelrealm.mobile.feature.explore.languages.LanguageFilterNavigation
 import com.novelrealm.mobile.feature.explore.languages.LanguageFilterRoute
 import com.novelrealm.mobile.feature.explore.languages.LanguageFilterScreen
+import com.novelrealm.mobile.feature.explore.migratedialog.MigrateDialogRoute
 import com.novelrealm.mobile.feature.explore.migratenovels.MigrateNovelsRoute
-import com.novelrealm.mobile.feature.explore.migratesearch.MigrateSearchRoute
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceNavigation
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceRoute
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceScreen
@@ -25,15 +25,15 @@ import com.novelrealm.mobile.feature.webview.page.WebViewRoute
 
 /**
  * The screens Explorer opens over the tabs: a source, the global search, the languages, the details of an extension. A
- * novel of a site opens its page on the phone's database; the migration from a duplicate opens the manual search of the
- * novel of the library on the target sources.
+ * novel of a site opens its page on the phone's database; a duplicate opens the dialog that migrates the novel of the
+ * library to it.
  */
 internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
     screen<BrowseSourceRoute>(stack) { nav ->
         BrowseSourceScreen(BrowseSourceNavigation(nav.back,
             onOpenNovel = { novelId -> nav.navigate(NovelRoute(novelId, fromSource = true)) },
             onOpenWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) },
-            onMigrate = { fromNovelId, _ -> nav.navigate(MigrateSearchRoute(fromNovelId)) },
+            onMigrate = { fromNovelId, toNovelId -> nav.navigate(MigrateDialogRoute(fromNovelId, toNovelId)) },
             onEditCategories = { nav.navigate(CategoryRoute) }))
     }
 

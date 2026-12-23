@@ -53,7 +53,6 @@ class ShellViewModel(
 
     fun onAction(action: ShellAction) {
         when (action) {
-            ShellAction.RefreshBell -> viewModelScope.launch { refreshBell() }
             ShellAction.Watch -> if (watch?.isActive != true) watch = viewModelScope.launch {
                 messaging.events.filter { it.kind != EventKind.TYPING }.collect { messaging.unread() }
             }

@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.app.shell
 
-import app.cash.turbine.test
 import com.novelrealm.client.api.MessagingStreamApi
 import com.novelrealm.client.model.EventKind
 import com.novelrealm.client.model.MessagingStreamResponse
@@ -47,7 +46,7 @@ class ShellViewModelTest {
 
     private val viewModel by lazy {
         ShellViewModel(notifications, session, avatars, messaging,
-            LibraryUpdateRepository(libraryPreferences))
+            LibraryUpdateRepository(libraryPreferences), AppForeground())
     }
 
     private var messageUnread = 0L
@@ -61,33 +60,16 @@ class ShellViewModelTest {
     }
 
     @Test
-    fun refreshShowsTheUnreadCountOfTheServer() = runTest {
-        notificationApi.onUnreadCount = { UnreadCountResponse(4) }
-
-        viewModel.uiState.test {
-            assertEquals(0L, awaitItem().unreadCount)
-            viewModel.onAction(ShellAction.RefreshBell)
-            assertEquals(4L, awaitItem().unreadCount)
-        }
-    }
-
-    @Test
     fun theBellIsAskedOnTheWayIntoTheForegroundWithoutTheScreenAsking() = runTest {
         notificationApi.onUnreadCount = { UnreadCountResponse(5) }
 
-        val updates = LibraryUpdateRepository(libraryPreferences)
-
-        val shell = ShellViewModel(notifications, session, avatars, messaging, updates, AppForeground())
-
-        assertEquals(5L, shell.uiState.value.unreadCount)
+        assertEquals(5L, viewModel.uiState.value.unreadCount)
     }
 
     @Test
-    fun refreshAlsoCountsTheConversationsWithUnreadMessages() = runTest {
+    fun theForegroundAlsoCountsTheConversationsWithUnreadMessages() = runTest {
         notificationApi.onUnreadCount = { UnreadCountResponse(1) }
         messageUnread = 2
-
-        viewModel.onAction(ShellAction.RefreshBell)
 
         assertEquals(2L, viewModel.uiState.value.messageUnread)
         assertEquals(1L, viewModel.uiState.value.unreadCount)
@@ -97,7 +79,6 @@ class ShellViewModelTest {
     fun readingConversationsOutsideTheFeedUpdatesTheEnvelopeWithoutAnotherForegroundEntry() = runTest {
         notificationApi.onUnreadCount = { UnreadCountResponse(3) }
         messageUnread = 2
-        viewModel.onAction(ShellAction.RefreshBell)
         assertEquals(2L, viewModel.uiState.value.messageUnread)
 
         messageUnread = 1
@@ -112,8 +93,8 @@ class ShellViewModelTest {
 
     @Test
     fun aRemoteRefreshUpdatesTheSharedBadge() = runTest {
-        notificationApi.onUnreadCount = { UnreadCountResponse(2) }
         assertEquals(0L, viewModel.uiState.value.unreadCount)
+        notificationApi.onUnreadCount = { UnreadCountResponse(2) }
 
         notifications.refresh()
 
@@ -133,10 +114,10 @@ class ShellViewModelTest {
     @Test
     fun aFailedRefreshKeepsThePreviousCount() = runTest {
         notificationApi.onUnreadCount = { UnreadCountResponse(3) }
-        viewModel.onAction(ShellAction.RefreshBell)
+        assertEquals(3L, viewModel.uiState.value.unreadCount)
 
         notificationApi.onUnreadCount = { throw IOException("offline") }
-        viewModel.onAction(ShellAction.RefreshBell)
+        notifications.refresh()
 
         assertEquals(3L, viewModel.uiState.value.unreadCount)
     }

@@ -44,7 +44,6 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.feature.auth.session.SessionNavigation
 import com.novelrealm.mobile.feature.auth.stage.AuthScreen
-import com.novelrealm.mobile.feature.messages.entry.MessageSessionScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import java.net.URI
@@ -87,13 +86,9 @@ fun AppRootScreen(
                     NrScreen(NrFrame.Detail()) { padding -> AuthScreen(Modifier.padding(padding)) }
                 }
             }) { discardNavigation ->
-                MessageSessionScreen()
                 ReportPanel(uiState.accountId)
                 AppNavHost(RootNavigation(
-                    onLogout = {
-                        discardNavigation()
-                        viewModel.onAction(AppRootAction.SignOut)
-                    },
+                    onLogout = discardNavigation,
                     socialLink = socialLink.value,
                     consumeLink = { socialLink.value = null },
                     pendingTarget = uiState.pendingTarget,
