@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,7 @@ class QuoteCollectionServiceTest {
                 1L, new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", java.time.Instant.EPOCH),
                 2L, new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", "/c/1", java.time.Instant.EPOCH),
                 3L, new ChapterResponse(3L, OTHER_NOVEL_ID, OTHER_NOVEL_ID, 1, "Other", "/c/1", java.time.Instant.EPOCH)));
+        when(novelCatalog.currentWorkId(NOVEL_ID)).thenReturn(Optional.of(NOVEL_ID));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(
                 NOVEL_ID, novel(NOVEL_ID, "Blades"), OTHER_NOVEL_ID, novel(OTHER_NOVEL_ID, "Seas")));
     }
@@ -111,6 +113,20 @@ class QuoteCollectionServiceTest {
         assertThat(search.getValue().chapterIds()).containsExactly(1L, 2L);
         assertThat(search.getValue().pattern()).isEqualTo("%");
         assertThat(search.getValue().since()).isAfter(Instant.now().minusSeconds(8 * 24 * 3600));
+    }
+
+    @Test
+    void keepsTheQuotesOfTheWorkAMergeMovedTheNovelInto() {
+        long absorbedId = 9L;
+        when(novelCatalog.currentWorkId(absorbedId)).thenReturn(Optional.of(NOVEL_ID));
+        when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
+                new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", java.time.Instant.EPOCH)));
+        ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
+        when(quoteRepository.findQuotesInChapters(search.capture(), any())).thenReturn(Page.empty());
+
+        service.list(EMAIL, new QuoteListRequest(absorbedId, null, null, 0, 0, 20));
+
+        assertThat(search.getValue().chapterIds()).containsExactly(1L);
     }
 
     @Test

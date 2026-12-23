@@ -5,10 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import com.novelrealm.module.account.user.PasswordLengthValidator;
+import com.novelrealm.module.account.user.UserEntity;
 
 record RegisterRequest(
         @NotBlank(message = "{PSEUDO_REQUIRED}")
-        @Size(min = 3, max = 30, message = "{PSEUDO_LENGTH}")
+        @Size(min = UserEntity.PSEUDO_MIN_LENGTH, max = UserEntity.PSEUDO_MAX_LENGTH, message = "{PSEUDO_LENGTH}")
         String pseudo,
 
         @NotBlank(message = "{EMAIL_REQUIRED}")
@@ -20,4 +21,10 @@ record RegisterRequest(
         @Size(min = 8, message = "{PASSWORD_TOO_SHORT}")
         @PasswordLengthValidator.WithinBcryptLimit
         String password
-) {}
+) {
+    RegisterRequest {
+        if (pseudo != null) {
+            pseudo = UserEntity.normalizePseudo(pseudo);
+        }
+    }
+}

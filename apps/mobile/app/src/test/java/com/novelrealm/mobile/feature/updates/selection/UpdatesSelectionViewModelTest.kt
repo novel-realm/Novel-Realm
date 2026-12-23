@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.feature.updates.selection
 
+import androidx.lifecycle.ViewModelStore
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapter.PositionRepository
 import com.novelrealm.mobile.core.data.chapterlookup.GetChapter
 import com.novelrealm.mobile.core.data.chaptermark.SetReadStatus
 import com.novelrealm.mobile.core.data.chaptermark.UpdateChapter
@@ -11,6 +14,7 @@ import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -32,6 +36,31 @@ class UpdatesSelectionViewModelTest {
 
         return UpdatesSelectionViewModel(GetChapter(repository), SetReadStatus(repository), UpdateChapter(repository),
             ChapterDownloads(downloads.manager))
+    }
+
+    @Test
+    fun aChangeStartedGoesOnWhenTheScreenCloses() = runTest {
+        val fixture = DatabaseFixture.open()
+        val chapters = fixture.chapters(fixture.novel().id, 3)
+        val repository = ChapterRepository(fixture.handler)
+        val cleaned = mutableListOf<Long>()
+        val setReadStatus = SetReadStatus(repository) { marked ->
+            delay(1.minutes)
+            cleaned += marked.map { it.id }
+        }
+
+        val downloads = DownloadTestbed.over(fixture, backgroundScope, mainDispatcherRule.dispatcher)
+        val screen = ViewModelStore()
+        val viewModel = UpdatesSelectionViewModel(GetChapter(repository), setReadStatus, UpdateChapter(repository),
+            ChapterDownloads(downloads.manager))
+
+        screen.put("selection", viewModel)
+        viewModel.onAction(UpdatesSelectionAction.MarkRead(chapters.map { it.id }, read = true))
+        screen.clear()
+        viewModel.uiState.first { !it.writing }
+
+        assertEquals(chapters.map { it.id }, cleaned)
+        assertTrue(chapters.all { repository.getChapterById(it.id)?.read == true })
     }
 
     @Test
@@ -78,5 +107,19 @@ class UpdatesSelectionViewModelTest {
         viewModel.uiState.first { !it.writing }
 
         assertEquals(listOf(false, true), chapters.map { downloads.fileOf(novel, it).isFile })
+    }
+
+    @Test
+    fun aChapterStartedAndMarkedUnreadGoesBackToItsStart() = runTest {
+        val fixture = DatabaseFixture.open()
+        val chapter = fixture.chapters(fixture.novel().id, 1).single()
+        val positions = PositionRepository(fixture.handler)
+        val viewModel = viewModel(fixture)
+
+        positions.setPosition(chapter.id, ChapterPosition(4, 5_000))
+        viewModel.onAction(UpdatesSelectionAction.MarkRead(listOf(chapter.id), read = false))
+        viewModel.uiState.first { !it.writing }
+
+        assertEquals(ChapterPosition.START, positions.getPosition(chapter.id))
     }
 }

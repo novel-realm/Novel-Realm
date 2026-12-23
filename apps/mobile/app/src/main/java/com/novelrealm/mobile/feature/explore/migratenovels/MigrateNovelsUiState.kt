@@ -9,13 +9,14 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/manga/
 // MigrateMangaViewModel.kt (State).
-// Modified for Novel Realm: a novel of the library is the server's, with its cover address.
+// Modified for Novel Realm: a novel is only what its row shows of it.
 package com.novelrealm.mobile.feature.explore.migratenovels
 
+import com.novelrealm.mobile.core.data.novel.NovelCover
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
 /** A novel of the library the member may migrate. */
-data class MigratableNovel(val id: Long, val title: String, val coverUrl: String?)
+data class MigratableNovel(val id: Long, val title: String, val cover: NovelCover?)
 
 data class MigrateNovelsUiState(
     val isLoading: Boolean = true,

@@ -64,7 +64,9 @@ private fun headerActions(page: () -> NovelPageInput, act: (NovelAction) -> Unit
         NovelActionRowActions(onFavorite = { act(NovelAction.Favorite) },
             onEditCategories = { act(NovelAction.EditCategories) },
             onEditInterval = { act(NovelAction.ShowDialog(NovelDialog.FetchInterval)) },
-            onReviews = { state().figures?.let { navigation().onReviews(it.serverNovelId) } },
+            onReviews = {
+                state().figures?.let { navigation().onReviews(it.serverNovelId) } ?: act(NovelAction.AskReviews)
+            },
             onWebView = { state().site?.webUrl?.let { navigation().onWebView(it, state().novel?.title) } }),
         NovelDescriptionActions(onGenre = { genre -> state().novel?.let { navigation().onGenre(it.source, genre) } },
             onEditNotes = { state().novel?.let { navigation().onNotes(it.id) } }),

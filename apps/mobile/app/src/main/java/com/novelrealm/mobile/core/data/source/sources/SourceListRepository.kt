@@ -32,14 +32,12 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
     private val sources: Flow<List<Pair<CatalogueSource, ExtensionIcon?>>> =
         combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
 
-    val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatingChanges
+    val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatings.changes()
 
     val hideInLibraryItems: Flow<Boolean> = preferences.hideInLibraryItems.changes()
 
-    private val ratedSources = combine(sources, hiddenRatings) { entries, hidden ->
-        if (hidden.isEmpty()) entries
-        else entries.filterNot { (source, _) -> registry.siteOf(source.id)?.contentRating in hidden }
-    }
+    private val filter: Flow<SourceFilter> = combine(preferences.enabledLanguages.changes(),
+        preferences.disabledSources.changes(), hiddenRatings, ::SourceFilter)
 
     /**
      * Mihon's `GetEnabledSources`: the sources of the enabled languages that are not hidden, by name, and the one used
@@ -47,13 +45,12 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
      */
     val enabledSources: Flow<List<SourceEntry>> = combine(
         preferences.pinnedSources.changes(),
-        preferences.enabledLanguages.changes(),
-        preferences.disabledSources.changes(),
         preferences.lastUsedSource.changes(),
-        ratedSources,
-    ) { pinned, languages, hidden, lastUsed, sources ->
-        sources.map { (source, icon) -> source.entry(pinned, icon) }
-            .filter { it.lang in languages && it.id.toString() !in hidden }
+        filter,
+        sources,
+    ) { pinned, lastUsed, filter, sources ->
+        sources.filter { (source, _) -> filter.shows(source, registry) }
+            .map { (source, icon) -> source.entry(pinned, icon) }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
             .flatMap { listOfNotNull(it, it.copy(usedLast = true).takeIf { _ -> it.id == lastUsed }) }
     }.distinctUntilChanged()

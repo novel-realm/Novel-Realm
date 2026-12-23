@@ -8,12 +8,14 @@ import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.sync.MergedCategory
 import com.novelrealm.mobile.core.data.syncapply.SyncResponseApplier
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import java.util.UUID
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 
@@ -29,8 +31,11 @@ const val SITE = "site"
 /** A device of the account: its own profile database, syncing with [server]. */
 class SyncDevice private constructor(val fixture: DatabaseFixture, val server: FakeSyncServer, val sourceId: Long) {
 
+    val mergedCategories = mutableListOf<MergedCategory>()
+
     val loop = SyncLoop(fixture.handler, fixture.profiles, server,
-        SyncResponseApplier(fixture.handler, NovelWriteLocks()), SYNC_JSON) { server.now() }
+        SyncResponseApplier(fixture.handler, NovelWriteLocks(), onCategoryMerged = { mergedCategories += it }),
+        SYNC_JSON) { server.now() }
 
     val deviceId: String get() = checkNotNull(fixture.profiles.session.value).deviceId
 
@@ -53,6 +58,12 @@ class SyncDevice private constructor(val fixture: DatabaseFixture, val server: F
 
     suspend fun markRead(chapterId: Long) =
         ChapterRepository(fixture.handler).update(ChapterUpdate(chapterId) { read = true })
+
+    suspend fun finish(chapterId: Long, at: Instant) =
+        ChapterRepository(fixture.handler).update(ChapterUpdate(chapterId) {
+            read = true
+            finishedAt = at
+        })
 
     /** Runs [sql] on the profile, to set a stamp the clock would never give. */
     fun execute(sql: String) {

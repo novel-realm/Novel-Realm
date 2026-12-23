@@ -103,7 +103,7 @@ class LibrarySettingsViewModelTest {
 
         assertEquals(LibraryDisplayMode.List, state.display.displayMode)
         assertEquals(6, state.display.landscapeColumns)
-        assertEquals(0, testbed.libraryPreferences.portraitColumns.get())
+        assertEquals(2, testbed.libraryPreferences.portraitColumns.get())
         assertTrue(state.item.languageBadge)
         assertFalse(state.display.showCategoryTabs)
     }

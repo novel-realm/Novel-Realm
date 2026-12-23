@@ -7,27 +7,27 @@ import org.junit.Test
 class MentionDraftStateTest {
 
     @Test
-    fun activeMentionQueryReturnsTheTokenTypedAfterAnAtThatOpensAWord() {
-        assertEquals("", activeMentionQuery("@"))
-        assertEquals("Jea", activeMentionQuery("Merci @Jea"))
-        assertEquals("Jean Pierre", activeMentionQuery("@Jean Pierre"))
+    fun activeMentionTokenReturnsTheTokenTypedAfterAnAtThatOpensAWord() {
+        assertEquals("", activeMentionToken("@")?.query)
+        assertEquals("Jea", activeMentionToken("Merci @Jea")?.query)
+        assertEquals("Jean Pierre", activeMentionToken("@Jean Pierre")?.query)
     }
 
     @Test
-    fun activeMentionQueryIgnoresAnAtInsideAWord() {
-        assertNull(activeMentionQuery("écris à email@exemple.fr"))
+    fun activeMentionTokenIgnoresAnAtInsideAWord() {
+        assertNull(activeMentionToken("écris à email@exemple.fr")?.query)
     }
 
     @Test
-    fun activeMentionQueryIgnoresDraftsWithoutAtOrWithALineBreakAfterIt() {
-        assertNull(activeMentionQuery("bonjour"))
-        assertNull(activeMentionQuery("@Jean\nla suite"))
+    fun activeMentionTokenIgnoresDraftsWithoutAtOrWithALineBreakAfterIt() {
+        assertNull(activeMentionToken("bonjour")?.query)
+        assertNull(activeMentionToken("@Jean\nla suite")?.query)
     }
 
     @Test
-    fun activeMentionQueryStopsPastThirtyCharacters() {
-        assertEquals("a".repeat(30), activeMentionQuery("@" + "a".repeat(30)))
-        assertNull(activeMentionQuery("@" + "a".repeat(31)))
+    fun activeMentionTokenStopsPastThirtyCharacters() {
+        assertEquals("a".repeat(30), activeMentionToken("@" + "a".repeat(30))?.query)
+        assertNull(activeMentionToken("@" + "a".repeat(31))?.query)
     }
 
     @Test
@@ -35,17 +35,6 @@ class MentionDraftStateTest {
         assertEquals(MentionToken(start = 6, query = "Jea"), activeMentionToken("Merci @Jean !", caret = 10))
         assertEquals(MentionToken(start = 0, query = ""), activeMentionToken("@Jean", caret = 1))
         assertNull(activeMentionToken("Merci @Jean", caret = 3))
-    }
-
-    @Test
-    fun applyMentionReplacesTheLastTokenWithThePseudoAndASpace() {
-        assertEquals("Merci @Jean-Pierre ", applyMention("Merci @Jea", "Jean-Pierre"))
-        assertEquals("@Ana et @Bob ", applyMention("@Ana et @B", "Bob"))
-    }
-
-    @Test
-    fun applyMentionLeavesADraftWithoutAtUnchanged() {
-        assertEquals("bonjour", applyMention("bonjour", "Jean"))
     }
 
     @Test
@@ -57,5 +46,7 @@ class MentionDraftStateTest {
         assertEquals(MentionEdit("@Alice !", 7), replaceMention("@AliceX !", 3, "Alice"))
         assertEquals(MentionEdit("@Jean Pierre arrive", 13), replaceMention("@Jean Pierre arrive", 4, "Jean Pierre"))
         assertEquals(MentionEdit("@Alice, oui", 6), replaceMention("@Al, oui", 3, "Alice"))
+        assertEquals(MentionEdit("@Ana et @Bob ", 13), replaceMention("@Ana et @B", 10, "Bob"))
+        assertEquals(MentionEdit("bonjour", 7), replaceMention("bonjour", 7, "Jean"))
     }
 }

@@ -9,15 +9,18 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
-import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository.ChapterCommentCount;
+import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 
 /**
  * How many live messages the chapters carry, replies included, without loading any of them. The messages of the
- * members hidden from the reader are not counted, so that the count matches the threads.
+ * members hidden from the reader, and those the reader reported, are not counted, so that the count matches the
+ * threads.
  */
 @Service
 class ChapterCommentCountService {
@@ -26,16 +29,19 @@ class ChapterCommentCountService {
     private final ChapterLookupService chapterCatalog;
     private final NovelCatalogService novelCatalog;
     private final UserDirectoryService userDirectory;
+    private final CommunityReportService reports;
 
     ChapterCommentCountService(
             ChapterCommentRepository commentRepository,
             ChapterLookupService chapterCatalog,
             NovelCatalogService novelCatalog,
-            UserDirectoryService userDirectory) {
+            UserDirectoryService userDirectory,
+            CommunityReportService reports) {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.novelCatalog = novelCatalog;
         this.userDirectory = userDirectory;
+        this.reports = reports;
     }
 
     /** @param email the signed-in reader, or null for an anonymous one, who sees every message */
@@ -54,17 +60,21 @@ class ChapterCommentCountService {
     Map<Long, Long> countsByNovel(@Nullable String email, Long novelId) {
         Long workId = novelCatalog.requireCurrentNovel(novelId).id();
 
-        return byChapter(commentRepository.countByNovel(workId, hiddenFrom(email)));
+        Long readerId = readerOf(email);
+
+        return byChapter(commentRepository.countByNovel(workId, userDirectory.hiddenFrom(readerId).asParameter(),
+                reports.reportedBy(readerId, Target.CHAPTER_COMMENT)));
     }
 
     private Map<Long, Long> countsOf(@Nullable String email, Collection<Long> chapterIds) {
-        return byChapter(commentRepository.countByChapters(chapterIds, hiddenFrom(email)));
+        Long readerId = readerOf(email);
+
+        return byChapter(commentRepository.countByChapters(chapterIds, userDirectory.hiddenFrom(readerId).asParameter(),
+                reports.reportedBy(readerId, Target.CHAPTER_COMMENT)));
     }
 
-    private Collection<Long> hiddenFrom(@Nullable String email) {
-        Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
-
-        return userDirectory.hiddenFrom(readerId).asParameter();
+    private @Nullable Long readerOf(@Nullable String email) {
+        return email == null ? null : userDirectory.requireIdByEmail(email);
     }
 
     private static Map<Long, Long> byChapter(List<ChapterCommentCount> counts) {

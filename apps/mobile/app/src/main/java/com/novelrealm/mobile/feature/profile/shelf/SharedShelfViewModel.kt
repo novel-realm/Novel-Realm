@@ -6,13 +6,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SharedShelfNovelResponse
+import com.novelrealm.mobile.core.data.paging.ListSlice
 import com.novelrealm.mobile.core.data.account.MemberRepository
-import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
-import com.novelrealm.mobile.feature.profile.paging.ProfileSlice
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -29,10 +29,7 @@ class SharedShelfViewModel(memberId: Long, shelfId: Long, members: MemberReposit
     ViewModel() {
     private val layout = display.displayMode.get()
     private val pager = ProfilePager(viewModelScope, SharedShelfNovelResponse::entryId) { cursor ->
-        when (val result = members.shelf(memberId, shelfId, cursor)) {
-            is ApiResult.Error -> result
-            is ApiResult.Success -> ApiResult.Success(ProfileSlice(result.data.items, result.data.nextCursor))
-        }
+        members.shelf(memberId, shelfId, cursor).map { ListSlice(it.items, it.nextCursor) }
     }
 
     val uiState: StateFlow<SharedShelfUiState> = pager.page.map { SharedShelfUiState(it, layout) }

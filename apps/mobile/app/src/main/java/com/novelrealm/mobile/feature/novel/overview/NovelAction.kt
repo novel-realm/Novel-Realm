@@ -17,6 +17,11 @@ sealed interface NovelAction {
     data object EditCategories : LibraryEdit
     data class SetCategories(val categoryIds: List<Long>) : LibraryEdit
 
+    /** The reviews of a novel the server does not know yet, which it is asked for first. */
+    data object AskReviews : NovelAction
+
+    /** The page left the screen, on its way to the reviews or anywhere else. */
+    data object Left : NovelAction
     data object Refresh : NovelAction
     data object Retry : NovelAction
     data class SetFetchInterval(val days: Int) : NovelAction

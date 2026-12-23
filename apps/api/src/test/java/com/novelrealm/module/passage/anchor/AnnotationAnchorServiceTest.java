@@ -21,6 +21,8 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.LocatorServiceTest.FixedLocators;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
@@ -42,10 +44,11 @@ class AnnotationAnchorServiceTest {
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final CommentAccessService access = mock(CommentAccessService.class);
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final FixedLocators locators = new FixedLocators();
     private final AnnotationAnchorService service =
-            new AnnotationAnchorService(annotationRepository, userDirectory, chapterCatalog, locators.service());
+            new AnnotationAnchorService(annotationRepository, userDirectory, access, chapterCatalog, locators.service());
 
     @BeforeEach
     void signIn() {
@@ -55,6 +58,7 @@ class AnnotationAnchorServiceTest {
                 .thenReturn(new ChapterResponse(CHAPTER_ID, NOVEL_ID, NOVEL_ID, 2, "Chapter", "/c/1",
                         Instant.EPOCH));
         when(annotationRepository.isSpoilerOpen(anyLong(), anyLong())).thenReturn(true);
+        when(access.canRead(READER_ID, SourceKind.PASSAGE_COMMENT, 12L)).thenReturn(true);
     }
 
     @Test
@@ -84,10 +88,10 @@ class AnnotationAnchorServiceTest {
     }
 
     @Test
-    void hidesTheCommentOfAHiddenMemberAndTheRepliesUnderTheirThread() {
-        PassageAnnotationEntity hiddenRoot =
-                stored(PassageAnnotationEntity.comment(HIDDEN_ID, ANCHOR, null, "Root"), 12L);
-        stored(PassageAnnotationEntity.comment(AUTHOR_ID, ANCHOR, hiddenRoot, "Reply"), 13L);
+    void hidesTheCommentTheReaderMayNotReadAndTheReactionOfAHiddenMember() {
+        stored(PassageAnnotationEntity.comment(AUTHOR_ID, ANCHOR, null, "Reply"), 12L);
+        stored(PassageAnnotationEntity.reaction(HIDDEN_ID, ANCHOR, "🔥"), 13L);
+        when(access.canRead(READER_ID, SourceKind.PASSAGE_COMMENT, 12L)).thenReturn(false);
 
         for (long annotationId : new long[]{12L, 13L, 14L}) {
             assertThatThrownBy(() -> service.anchor(EMAIL, annotationId, false))
@@ -109,7 +113,7 @@ class AnnotationAnchorServiceTest {
 
     @Test
     void doesNotAskTheGateForAnAnnotationTheReaderMayNotSee() {
-        stored(PassageAnnotationEntity.comment(HIDDEN_ID, ANCHOR, null, "Root"), 12L);
+        stored(PassageAnnotationEntity.reaction(HIDDEN_ID, ANCHOR, "🔥"), 12L);
 
         assertThatThrownBy(() -> service.anchor(EMAIL, 12L, false)).isInstanceOf(ApiException.class);
         verify(annotationRepository, never()).isSpoilerOpen(anyLong(), anyLong());

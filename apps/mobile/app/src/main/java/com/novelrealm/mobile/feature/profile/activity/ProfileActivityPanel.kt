@@ -11,6 +11,8 @@ import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.content.TabSignals
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabRefresh
+import com.novelrealm.mobile.feature.profile.paging.reading
 
 /** The Activity tab of a profile. */
 @Composable
@@ -23,14 +25,17 @@ fun ProfileActivityPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
         when (action) {
             is ProfileActivityAction.Open -> args.navigation.open(
                 action.mediaIndex?.let { ProfileContentNavigation.Media(action.post, it) }
-                    ?: ProfileContentNavigation.Publication(action.post.id))
+                    ?: ProfileContentNavigation.Publication(action.post.id, action.revealed))
             is ProfileActivityAction.OpenNovel -> args.navigation.onNovel(action.novel)
             else -> viewModel.onAction(action)
         }
     }
 
-    TabSignals(args, { list.animateScrollToItem(0) }, { viewModel.onAction(ProfileActivityAction.Load(true)) },
-        state.page.refreshing)
+    TabSignals(args, { list.animateScrollToItem(0) }, { why ->
+        val pulled = why == ProfileTabRefresh.Pulled
+
+        viewModel.onAction(if (pulled) ProfileActivityAction.Load(true) else ProfileActivityAction.Returned)
+    }, state.page.reading)
 
     Box(modifier) {
         val timeline = state.copy(memberSince = args.member.memberSinceLabel)

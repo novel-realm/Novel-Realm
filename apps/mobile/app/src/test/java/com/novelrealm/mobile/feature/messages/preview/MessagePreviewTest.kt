@@ -7,9 +7,9 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -36,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -56,6 +54,7 @@ import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.designsystem.scroll.StayAtTopEffect
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
@@ -75,7 +74,7 @@ internal fun GlobalSearchContent(state: GlobalSearchUiState, navigation: GlobalS
     val query by rememberUpdatedState(state.searchQuery)
     val results = remember(navigation, state.picking, state.currentSourceId) {
         val openSource: ((Long) -> Unit)? = if (state.picking) null
-            else { sourceId -> navigation.onOpenSource(sourceId, query.trim()) }
+            else { sourceId -> navigation.onOpenSource(sourceId, query.orEmpty().trim()) }
 
         ResultLinks(openSource, navigation.onOpenNovel, navigation.onHoldNovel ?: navigation.onOpenNovel,
             state.currentSourceId)
@@ -85,12 +84,18 @@ internal fun GlobalSearchContent(state: GlobalSearchUiState, navigation: GlobalS
         GlobalSearchToolbar(state, navigation.onBack, onAction, scroll)
     })) { padding ->
         if (state.noSources) {
-            val message = if (state.picking) R.string.explore_global_search_no_targets_empty
-                else R.string.explore_global_search_no_sources_empty
+            val message = when {
+                state.picking -> R.string.explore_global_search_no_targets_empty
+                state.anyAdded -> R.string.explore_global_search_no_sources_empty
+                else -> R.string.explore_sources_empty
+            }
 
             EmptyScreen(stringResource(message), Modifier.padding(padding))
         } else {
-            LazyColumn(state = rememberResultListState(state.shownItems), contentPadding = padding) {
+            val list = rememberLazyListState()
+            StayAtTopEffect(list, state.shownItems.map { it.source.id })
+
+            LazyColumn(state = list, contentPadding = padding) {
                 items(state.shownItems, key = { it.source.id }) { search ->
                     GlobalSearchResultItem(search, results, Modifier.animateItem())
                 }
@@ -98,31 +103,6 @@ internal fun GlobalSearchContent(state: GlobalSearchUiState, navigation: GlobalS
         }
     }
 }
-
-/**
- * The rows reorder as the sources answer, those with results first. A list follows its first row by default: at the
- * top, a first row still searching that sinks below the others would carry the list along to the middle. There the top
- * stays shown; further down, the first row shown stays in place.
- */
-@Composable
-private fun rememberResultListState(rows: List<SourceSearch>): LazyListState {
-    val list = rememberLazyListState()
-    val order = rows.map { it.source.id }
-    val shown = remember { ShownOrder(order) }
-
-    SideEffect {
-        if (shown.ids != order) {
-            shown.ids = order
-
-            if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
-        }
-    }
-
-    return list
-}
-
-/** The order of the rows the list last laid out. */
-private class ShownOrder(var ids: List<Long>)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,6 +112,7 @@ private fun GlobalSearchToolbar(state: GlobalSearchUiState, onBack: () -> Unit, 
         Box {
             SearchToolbar(state.searchQuery, { onAction(GlobalSearchAction.ChangeQuery(it.orEmpty())) },
                 options = SearchToolbarOptions(navigateUp = onBack, onClickCloseSearch = onBack,
+                    searchEnabled = state.searchQuery != null,
                     placeholderText = stringResource(R.string.explore_global_search_hint),
                     onSearch = { onAction(GlobalSearchAction.Search) }, scrollBehavior = scroll))
 

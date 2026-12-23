@@ -7,7 +7,6 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapter.PositionRepository
-import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.chaptercache.CacheFolders
 import com.novelrealm.mobile.core.data.chaptercache.CachedChapter
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
@@ -20,16 +19,12 @@ import com.novelrealm.mobile.core.data.chaptertext.ProgressPreferences
 import com.novelrealm.mobile.core.data.chaptertext.ProgressWrites
 import com.novelrealm.mobile.core.data.chaptertext.ReaderDownloads
 import com.novelrealm.mobile.core.data.chaptertext.ReaderProgressRepository
-import com.novelrealm.mobile.core.data.syncprofile.ProfileWrites
 import com.novelrealm.mobile.core.data.chaptertext.ReaderRepository
 import com.novelrealm.mobile.core.data.chaptertext.ReaderSources
 import com.novelrealm.mobile.core.data.history.HistoryRepository
 import com.novelrealm.mobile.core.data.history.UpsertHistory
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
-import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
-import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
-import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.filter.FilterList
@@ -37,9 +32,10 @@ import com.novelrealm.mobile.core.data.source.novel.NovelsPage
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
+import com.novelrealm.mobile.core.data.syncprofile.ProfileWrites
 import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -83,20 +79,13 @@ class TextSource : CatalogueSource {
     }
 }
 
-/** The preparation of the texts, recorded: the chapters shaped from their paragraph, and the marks fetched. */
+/** The preparation of the texts, recorded: the chapters shaped from their paragraph. */
 class RecordedPreparation : ChapterPreparation {
     val shaped = mutableListOf<Pair<Long, Int>>()
-    val marks = mutableListOf<Long>()
 
     override fun shapeText(chapterId: Long, content: String, block: Int) {
         shaped += chapterId to block
     }
-
-    override suspend fun fetchMarks(serverChapterId: Long) {
-        marks += serverChapterId
-    }
-
-    override suspend fun hashText(serverChapterId: Long, content: String) = Unit
 }
 
 /**
@@ -152,9 +141,12 @@ class ReaderTestbed private constructor(
     var linkRequests = 0
         private set
 
+    /** What the site and the server list of a novel whose chapters the phone holds in part. */
+    var completeList: suspend (novel: Novel, reading: Long) -> Unit = { _, _ -> }
+
     val readerRepository = ReaderRepository(
         ReaderSources(database.handler, ChapterRepository(database.handler), NovelRepository(database.handler),
-            texts, preparation),
+            texts, preparation) { novel, reading -> completeList(novel, reading) },
         requestLinkWork = { linkRequests++ },
     )
 
@@ -169,8 +161,7 @@ class ReaderTestbed private constructor(
         )
     }
 
-    val activity = ChapterActivityRepository(PassageRepository(FakePassageActivityApi(), FakePassageCommentApi()),
-        AnchorRepository(anchors, dispatcher))
+    val anchorRepository = AnchorRepository(anchors, dispatcher)
 
     /** Writes [content] as the download of the chapter at [url] of the novel at [novelUrl]. */
     fun download(novelUrl: String, url: String, content: String) {
@@ -179,10 +170,12 @@ class ReaderTestbed private constructor(
     }
 
     /** The reader opened on the chapter [chapterId], signed in or out as [session] is. */
-    fun viewModel(chapterId: Long, session: SessionStore): ReaderViewModel = ReaderViewModel(
-        SavedStateHandle(mapOf("chapterId" to chapterId)),
-        readerRepository, progressRepository, ReaderPreferences(preferences), session, activity,
-    )
+    fun viewModel(chapterId: Long, session: SessionStore): ReaderViewModel =
+        viewModel(SavedStateHandle(mapOf("chapterId" to chapterId)), session)
+
+    /** The reader opened as [saved] says: the arguments of its route, and what it kept if its process was ended. */
+    fun viewModel(saved: SavedStateHandle, session: SessionStore): ReaderViewModel = ReaderViewModel(saved,
+        readerRepository, progressRepository, ReaderPreferences(preferences), session, anchorRepository)
 
     companion object {
         /** Opens the database and names the family of the site of the novels, source 1, [READER_FAMILY]. */

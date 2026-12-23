@@ -49,10 +49,13 @@ class CleanupRepository(
         val readings = history.deleteResetHistory(now - TOMBSTONE_AGE)
         val tombstones = categories.purgeTombstones(now - TOMBSTONE_AGE)
         val stale = handler.await { novelQueries.getStaleBrowsed(now - BROWSED_AGE).awaitAsList() }
-        val kept = stale.filter { id -> downloaded(id, chapters.getChaptersByNovelId(id)).isEmpty() }
+        val gone = stale.filter { id ->
+            downloaded(id, chapters.getChaptersByNovelId(id, withRemoved = true)).isEmpty()
+        }
+
         var novels = 0L
 
-        for (ids in kept.chunked(DELETE_CHUNK)) {
+        for (ids in gone.chunked(DELETE_CHUNK)) {
             novels += handler.write { database.novelQueries.deleteStaleBrowsed(ids) }
         }
 

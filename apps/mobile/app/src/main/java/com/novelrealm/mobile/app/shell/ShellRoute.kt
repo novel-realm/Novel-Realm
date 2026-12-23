@@ -37,17 +37,23 @@ data object LibraryRoute : NavKey
 
 /**
  * [onOpen] opens a route of the root navigation full screen over the shell, such as a novel or the inbox.
- * [feedRequest] turns true when a screen over the shell asks for the Fil, as a post published from La Forge does, and
- * [feedShown] answers it once the Fil is shown.
+ * [place] names the [ShellPlace] a notification or a screen over the shell asks for, and [placeShown] answers it once
+ * it is shown.
  */
 data class ShellNavigation(
     val onOpen: (route: Any) -> Unit,
-    val feedRequest: StateFlow<Boolean> = MutableStateFlow(false),
-    val feedShown: () -> Unit = {},
+    val place: StateFlow<String?> = MutableStateFlow(null),
+    val placeShown: () -> Unit = {},
 )
 
-/** The key of the shell's entry that asks it for the Fil. */
-internal const val SHOW_FEED = "show_feed"
+/** A list of a tab the shell is asked for: the Fil once a post is published from La Forge, or the new chapters. */
+internal enum class ShellPlace(val tab: TopLevelDestination) {
+    Feed(TopLevelDestination.Feed),
+    NewChapters(TopLevelDestination.Recents),
+}
+
+/** The key of the shell's entry that asks it for a [ShellPlace], by its name. */
+internal const val SHELL_PLACE = "shell_place"
 
 internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = FeedNavigation(
     readers = { open(ReaderSearchRoute()) },
@@ -59,6 +65,7 @@ internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = Fe
     compose = { open(ComposerRoute()) },
     editPost = { open(ComposerRoute(outboxKey = it)) },
     send = { open(SendItem.post(it)) },
+    message = { open(ConversationRoute(memberId = it)) },
 )
 
 internal fun profileNavigation(open: (Any) -> Unit, back: (() -> Unit)? = null) = ProfileNavigation(

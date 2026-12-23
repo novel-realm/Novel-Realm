@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
@@ -44,19 +43,23 @@ import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
+import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.review.list.ReviewList
+import com.novelrealm.mobile.feature.review.list.ReviewReading
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
-    viewModel: ReviewsViewModel = reviewsViewModel(navigation)) {
+    viewModel: ReviewsViewModel = viewModel(factory = ReviewsViewModel.Factory)) {
     val page by viewModel.uiState.collectAsStateWithLifecycle()
     ReloadEffect { viewModel.onAction(ReviewsAction.Returned) }
 
@@ -85,8 +88,8 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
             }
         }
 
-        page.shareable?.let { review ->
-            ReviewPublication(review.postId, page, navigation.openPost, viewModel::onAction)
+        page.shareable?.takeUnless { editing && page.dirty }?.let { review ->
+            ReviewPublication(review, page, navigation, viewModel::onAction)
         }
     }
 }
@@ -110,23 +113,16 @@ private fun ReviewsUiState.ReviewBody(editing: Boolean, navigation: ReviewsNavig
         !hasLoaded && error != null -> NrScreen(NrFrame.Detail(), feedback) {}
         deleting.isNotEmpty() -> {
             val visible = myReview?.let { withoutMyReview(it) } ?: this
-            ReviewList(visible, list, showReviewText || navigation.route?.caughtUp == true, onAction)
+            ReviewList(visible, list, navigation.reading(this), onAction)
         }
         editing -> MyReviewCard(this, onAction, Modifier.verticalScroll(rememberScrollState()))
-        else -> ReviewList(this, list, showReviewText || navigation.route?.caughtUp == true, onAction)
+        else -> ReviewList(this, list, navigation.reading(this), onAction)
     }
 }
 
-@Composable
-private fun reviewsViewModel(navigation: ReviewsNavigation): ReviewsViewModel {
-    val novelId = navigation.route?.novelId
-
-    return viewModel(
-        navigation.owner ?: checkNotNull(LocalViewModelStoreOwner.current),
-        key = novelId?.let { "reviews-$it" },
-        factory = ReviewsViewModel.factory(novelId),
-    )
-}
+/** How the list shows each review: its text for a member who read that far, and its author's profile on a tap. */
+private fun ReviewsNavigation.reading(page: ReviewsUiState) =
+    ReviewReading(page.showReviewText || route?.caughtUp == true, openMember)
 
 @Composable
 @ReadOnlyComposable
@@ -145,7 +141,8 @@ private fun reviewEditorBack(page: ReviewsUiState, editing: Boolean, close: () -
         when {
             removal != null -> onAction(ReviewsAction.FinishDeletion(removal.notice.id, false))
             !page.isSaving -> {
-                onAction(ReviewsAction.DiscardDraft)
+                if (page.rejected) onAction(ReviewsAction.Returned)
+
                 close()
             }
         }
@@ -182,17 +179,29 @@ private fun editorFeedback(page: ReviewsUiState, onAction: (ReviewsAction) -> Un
 }
 
 @Composable
-private fun ReviewPublication(postId: Long?, page: ReviewsUiState, open: (Long) -> Unit,
+private fun ReviewPublication(review: ReviewResponse, page: ReviewsUiState, navigation: ReviewsNavigation,
     send: (ReviewsAction) -> Unit) {
+    val postId = review.postId
+    val failure = page.publicationError
     val label = when {
         postId != null -> R.string.feed_published_view_label
-        page.publishFailed -> R.string.feed_publish_retry_label
+        failure != null -> R.string.feed_publish_retry_label
         else -> R.string.feed_publish_to_feed_label
     }
 
     val status = if (page.publishing) NrButtonStatus.Loading else NrButtonStatus.Ready
 
-    NrButton(NrButtonSpec(stringResource(label), NrButtonKind.Text, status), {
-        if (postId != null) open(postId) else send(ReviewsAction.Publish)
-    }, Modifier.fillMaxWidth().navigationBarsPadding())
+    Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        if (postId == null && failure != null) DiscussionError(
+            stringResource(R.string.ui_post_send_failure_message, failure.resolve()),
+            Modifier.padding(horizontal = NrSpace.lg))
+
+        NrButton(NrButtonSpec(stringResource(label), NrButtonKind.Text, status), {
+            when {
+                postId != null -> navigation.openPost(postId)
+                failure != null -> send(ReviewsAction.RetryPublication)
+                else -> navigation.share(review)
+            }
+        }, Modifier.fillMaxWidth())
+    }
 }

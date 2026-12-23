@@ -16,11 +16,18 @@ import com.novelrealm.mobile.core.preference.reader.ReaderFont
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.frame.NrMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.settingsitem.SliderSetting as PreferenceSliderSetting
 import com.novelrealm.mobile.core.designsystem.spacing.padding
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsUpdate
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
@@ -35,7 +42,20 @@ fun ReaderSettingsScreen(navigation: ReaderSettingsNavigation, modifier: Modifie
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.reader_settings_title), navigation.onBack),
         readerPreferences(state, viewModel::onAction),
-        modifier)
+        modifier, spoilerFeedback(state) { viewModel.onAction(ReaderSettingsAction.RetrySpoilers) })
+}
+
+/**
+ * Every other setting is the device's own, so a member who reads offline sees no failure before they choose: the row
+ * itself then says why it cannot tell the setting.
+ */
+@Composable
+private fun spoilerFeedback(state: ReaderSettingsUiState, retry: () -> Unit): NrScreenFeedback {
+    val quiet = state.spoilers == null && state.spoilerError?.isConnectionFailure == true && !networkAvailable()
+    val error = state.spoilerError?.takeUnless { quiet } ?: return NrScreenFeedback.Ready
+
+    return NrScreenFeedback(banner = NrMessage(error.toUiText().resolve(), "",
+        NrMessageActionSpec(stringResource(R.string.common_retry), retry)))
 }
 
 @Composable
@@ -90,10 +110,8 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
                 { value -> update { it.copy(inTextComments = value) } }),
             Preference.Switch(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,
                 { value -> update { it.copy(inTextReactions = value) } }),
-        ) + listOfNotNull(state.spoilers?.let { mode ->
-            Preference.Choice(stringResource(R.string.reader_settings_hide_spoilers_label), mode, spoilerModes(),
-                { onAction(ReaderSettingsAction.Spoilers(it)) })
-        })),
+            spoilerPreference(state, onAction),
+        )),
         Preference.Text(stringResource(if (reset == null) R.string.reader_settings_reset_label
             else R.string.reader_settings_reset_cancel_label),
             PreferenceOptions(enabled = reset != null || !state.isDefault), onClick = {
@@ -102,9 +120,20 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
     )
 }
 
+/** The row shows disabled until the account has told its setting. */
+@Composable
+private fun spoilerPreference(state: ReaderSettingsUiState, onAction: (ReaderSettingsAction) -> Unit): Preference.Item {
+    val unknown = state.spoilers == null
+
+    return Preference.Choice(stringResource(R.string.reader_settings_hide_spoilers_label), state.spoilers,
+        spoilerModes(), { mode -> mode?.let { onAction(ReaderSettingsAction.Spoilers(it)) } },
+        PreferenceOptions(enabled = !unknown,
+            subtitle = state.spoilerError?.takeIf { unknown }?.toUiText()?.resolve()))
+}
+
 @Composable
 @ReadOnlyComposable
-private fun spoilerModes() = mapOf(
+private fun spoilerModes(): Map<SpoilerMode?, String> = mapOf(
     SpoilerMode.READING to stringResource(R.string.reader_settings_progress_mode_reading_label),
     SpoilerMode.ALWAYS to stringResource(R.string.reader_settings_progress_mode_always_label),
     SpoilerMode.NEVER to stringResource(R.string.reader_settings_progress_mode_never_label),

@@ -73,7 +73,7 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 
 | Screen | Route | Opened from |
 |---|---|---|
-| Novel | `NovelRoute` | A cover in the library, Recents, a post or a profile, and, with `fromSource`, in the browse of a source or in the global search |
+| Novel | `NovelRoute` | A cover in the library, Recents, a post or a profile, the title of the reader, and, with `fromSource`, in the browse of a source or in the global search |
 | Reader | `ReaderRoute` | A novel, the continue action of the library, Recents, or a notification about a chapter or a comment |
 | Reviews | `ReviewsRoute` | A novel |
 | Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
@@ -89,7 +89,7 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Composer | `ComposerRoute` | The feed, or a quote card made in La Forge |
 | Forge | `ForgeRoute` | A passage selected in the reader, to make a quote card |
 | Messages | `MailboxRoute`, `ConversationRoute`, `NewMessageRoute` | The feed, a profile, a shared post or a message notification |
-| Inbox | `InboxRoute` | The bell of any tab, or a notification without a target |
+| Inbox | `InboxRoute` | The bell of any tab, or the stack of its notifications in the shade |
 | Settings | `SettingsRoute` and its sub-screens | The profile |
 | Web page | `WebViewRoute` | An extension of Explorer, the browse of a source, a failed page of a source, the novel of a site, or the novel of the server whose extension is added |
 
@@ -106,4 +106,4 @@ The app declares the `novelrealm` scheme in `apps/mobile/app/src/main/AndroidMan
 
 The identifier is a positive integer, and a link with any other host, a port or user information is ignored (`socialDestination` in `app/root/AppRootScreen.kt`). A link reaches the app when it starts and while it runs, since the activity is `singleTop` and listens for new intents.
 
-A tap on a push notification enters the back stack the same way, through `routeOf` in `app/navigation/inbox/NotificationDestinations.kt`: a direct message opens its conversation, a notification about a chapter opens the reader at that chapter, at the commented block or with its comments open, a notification about a novel opens the novel, and any other notification opens the inbox. [Notifications](../features/notifications.md) explains where these notifications come from.
+A tap on an Android notification enters the back stack the same way, through `destinationOf` in `app/navigation/inbox/NotificationDestinations.kt`: a direct message opens its conversation, a notification about a chapter opens the reader at that chapter, at the commented block or with its comments open, a notification about a novel opens the novel, and one about a post or a member opens the post, the profile or the list of follow requests. A notification that sums up others names a place instead (`AlertPlace`): the inbox, the mailbox, the download queue for the downloads, or **Nouveautés** for the new chapters, which closes the screens over the shell. Every notification describes where it leads with one type, `PushTarget` in `core/data/shade/`, and opens the app through one function, `openAppIntent`. [Notifications](../features/notifications.md) explains where these notifications come from.

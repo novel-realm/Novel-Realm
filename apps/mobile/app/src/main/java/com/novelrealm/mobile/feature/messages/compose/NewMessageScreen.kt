@@ -4,6 +4,7 @@ package com.novelrealm.mobile.feature.messages.compose
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrInlineField
 import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
 import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
+import com.novelrealm.mobile.core.designsystem.frame.NrContentState
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -67,6 +69,8 @@ import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.paging.NextPageFooter
+import com.novelrealm.mobile.feature.messages.chrome.aroundList
+import com.novelrealm.mobile.feature.messages.chrome.NewSearchEffect
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 
 private val RowHeight = NrSocialGeometry.identityTile
@@ -82,10 +86,10 @@ internal fun NewMessageScreen(navigation: NewMessageNavigation, modifier: Modifi
 
     ReportOpened(Opening.NewMessage, ready = true)
     NrScreen(NrFrame.Detail(NrTopBarSpec(stringResource(R.string.messages_compose_new_title), navigation.onBack)),
-        feedback, modifier) { padding ->
+        feedback.aroundList(), modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             RecipientField(state.query) { viewModel.onAction(NewMessageAction.Search(it)) }
-            PickerList(state, rows, navigation, viewModel::onAction)
+            NrContentState(feedback, PaddingValues()) { PickerList(state, rows, navigation, viewModel::onAction) }
         }
     }
 }
@@ -123,6 +127,8 @@ private fun PickerList(state: NewMessageUiState, rows: List<NewMessageRow>, nav:
     send: (NewMessageAction) -> Unit) {
     val list = rememberLazyListState()
 
+    NewSearchEffect(state.found) { list.requestScrollToItem(0) }
+
     if (state.nextPage.canStart()) LoadMoreEffect(list, state.nextPage.cursor) { send(NewMessageAction.More) }
 
     LazyColumn(Modifier.fillMaxSize(), list) {
@@ -144,9 +150,9 @@ private fun PickerRow(row: NewMessageRow, nav: NewMessageNavigation) {
     }
 }
 
-/** The spinner while people load, or what to do when none is found. */
+/** The spinner while the first people load, or what to do when none is found. */
 private fun LazyListScope.pickerStatus(state: NewMessageUiState, empty: Boolean) {
-    if (state.loading) item(key = "loading") { NrLoadingFooter() }
+    if (state.loading && state.candidates.isEmpty()) item(key = "loading") { NrLoadingFooter() }
 
     if (!state.loading && empty && state.error == null) item(key = "empty") {
         val message = stringResource(if (state.query.isBlank()) R.string.messages_compose_search_reader_message

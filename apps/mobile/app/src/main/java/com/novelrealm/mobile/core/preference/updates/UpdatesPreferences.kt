@@ -8,16 +8,16 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/tachiyomi/domain/updates/service/UpdatesPreferences.kt.
-// Modified for Novel Realm: no excluded-scanlator filter; TriState named TriStateFilter.
+// Modified for Novel Realm: no excluded-scanlator filter; TriState named TriStateFilter; the
+// categories are named by the key the other settings name them by, never by their id on this phone.
 package com.novelrealm.mobile.core.preference.updates
 
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 import com.novelrealm.mobile.core.preference.store.Preference
 import com.novelrealm.mobile.core.preference.store.PreferenceStore
 import com.novelrealm.mobile.core.preference.store.getEnum
-import com.novelrealm.mobile.core.preference.store.getLongArray
 
-/** The filters of the Updates tab, kept on the device. */
+/** The filters of the Updates tab, kept in the settings of the account. */
 class UpdatesPreferences(preferenceStore: PreferenceStore) {
 
     val filterDownloaded: Preference<TriStateFilter> =
@@ -32,9 +32,15 @@ class UpdatesPreferences(preferenceStore: PreferenceStore) {
     val filterBookmarked: Preference<TriStateFilter> =
         preferenceStore.getEnum("pref_filter_updates_bookmarked", TriStateFilter.DISABLED)
 
-    val filterIncludedCategories: Preference<List<Long>> =
-        preferenceStore.getLongArray("pref_filter_updates_included_categories", emptyList())
+    val filterIncludedCategories: Preference<Set<String>> =
+        preferenceStore.categoryKeys("pref_filter_updates_included_categories")
 
-    val filterExcludedCategories: Preference<List<Long>> =
-        preferenceStore.getLongArray("pref_filter_updates_excluded_categories", emptyList())
+    val filterExcludedCategories: Preference<Set<String>> =
+        preferenceStore.categoryKeys("pref_filter_updates_excluded_categories")
 }
+
+private const val KEY_SEPARATOR = ","
+
+private fun PreferenceStore.categoryKeys(key: String): Preference<Set<String>> = getObjectFromString(key, emptySet(),
+    serializer = { it.joinToString(KEY_SEPARATOR) },
+    deserializer = { it.split(KEY_SEPARATOR).filterTo(LinkedHashSet(), String::isNotEmpty) })

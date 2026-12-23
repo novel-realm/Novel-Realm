@@ -4,14 +4,15 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNavigation
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import com.novelrealm.mobile.feature.messages.draft.PendingMessage
+import com.novelrealm.mobile.feature.messages.thread.SendStatus
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -40,6 +41,8 @@ class BubbleCopyTest {
         R.string.messages_bubble_remove_for_everyone_label to "Unsend",
         R.string.messages_bubble_report_label to "Report",
         R.string.messages_bubble_react_label to "React",
+        R.string.common_retry to "Retry",
+        R.string.common_delete to "Delete",
     ))
 
     @Test
@@ -75,12 +78,62 @@ class BubbleCopyTest {
 
     @Test
     fun aConversationClosedByTheOtherMemberKeepsOnlyTheReportAndTheRemovalForOneself() {
-        val received = bubble.copy(canReply = false, canUnsend = false)
+        val received = bubble.copy(canReply = false, canUnsend = false, canReact = false)
 
         assertEquals(listOf("Remove", "Report"), bubbleActions(received, events, labels).map { it.label })
         assertEquals(listOf("Remove", "Report"), accessibilityActions(received, events, labels).map { it.label })
         assertEquals(listOf("Copy", "Remove"),
             bubbleActions(received.copy(mine = true), events, labels).map { it.label })
+    }
+
+    @Test
+    fun aMemberWhoTakesNoMoreMessagesStillTakesAReaction() {
+        val received = bubble.copy(canReply = false, canReact = true)
+
+        assertTrue(received.reactable)
+        assertEquals(listOf("Remove", "Report", "React"),
+            accessibilityActions(received, events, labels).map { it.label })
+        assertEquals(listOf("Remove", "Report"), bubbleActions(received, events, labels).map { it.label })
+        assertFalse(received.copy(message = message.copy(removed = true)).reactable)
+    }
+
+    @Test
+    fun aRefusedMessageOffersTheWaysOutOfTheRefusalAndNothingTheServerCouldNotDo() {
+        val key = checkNotNull(message.clientId)
+        val refused = bubble.copy(message = message.copy(id = 0), mine = true, send = SendStatus.Failed,
+            canRework = true)
+        val offered = accessibilityActions(refused, events, labels)
+
+        assertTrue(refused.hasMenu)
+        assertEquals(listOf("Retry", "Edit", "Copy", "Delete"), offered.map { it.label })
+        assertEquals(offered.map { it.label }, bubbleActions(refused, events, labels).map { it.label })
+        offered.filterNot { it.label == "Copy" }.forEach { it.action() }
+        assertEquals(listOf(ConversationAction.Retry(key), ConversationAction.Rework(key),
+            ConversationAction.Discard(key)), sent)
+
+        val closed = refused.copy(canRetry = false, canRework = false)
+        assertEquals(listOf("Copy", "Delete"), bubbleActions(closed, events, labels).map { it.label })
+    }
+
+    @Test
+    fun aWaitingMessageCanBeCorrectedCopiedOrDeletedUntilItLeaves() {
+        val waiting = bubble.copy(message = message.copy(id = 0), mine = true, send = SendStatus.Waiting,
+            canRework = true)
+        val leaving = waiting.copy(send = SendStatus.Sending)
+
+        assertTrue(waiting.hasMenu)
+        assertEquals(listOf("Edit", "Copy", "Delete"), bubbleActions(waiting, events, labels).map { it.label })
+        assertEquals(listOf("Edit", "Copy", "Delete"), accessibilityActions(waiting, events, labels).map { it.label })
+        assertFalse(leaving.hasMenu)
+        assertEquals(listOf("Copy"), accessibilityActions(leaving, events, labels).map { it.label })
+    }
+
+    @Test
+    fun aReceivedRequestIsAnsweredRatherThanErasedForOneself() {
+        val request = bubble.copy(canReply = false, canHide = false)
+
+        assertEquals(listOf("Report"), bubbleActions(request, events, labels).map { it.label })
+        assertTrue(bubbleActions(request.copy(message = message.copy(removed = true)), events, labels).isEmpty())
     }
 
     @Test

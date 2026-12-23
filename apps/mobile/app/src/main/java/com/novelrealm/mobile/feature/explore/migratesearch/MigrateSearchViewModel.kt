@@ -9,8 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/
 // MigrateSearchViewModel.kt.
-// Modified for Novel Realm: the search of SearchViewModel kept here, on the target sources of the migration; the novel
-// picked either goes back to the migration list under it, or opens the dialog of one migration, which moves it here.
+// Modified for Novel Realm: the search of SearchViewModel is SourceSearches, on the target sources of the migration;
+// the novel picked goes back to the migration list under it, when there is one.
 package com.novelrealm.mobile.feature.explore.migratesearch
 
 import androidx.lifecycle.SavedStateHandle
@@ -23,17 +23,12 @@ import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
 import com.novelrealm.mobile.core.data.migration.search.CandidateRepository
 import com.novelrealm.mobile.core.data.migration.search.MigrationPick
 import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
-import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novellookup.toSNovel
-import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
-import com.novelrealm.mobile.core.data.source.sources.SourceEntry
-import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchAction
-import com.novelrealm.mobile.feature.explore.globalsearch.SearchItemResult
-import com.novelrealm.mobile.feature.explore.globalsearch.SourceSearch
-import kotlinx.coroutines.Job
+import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchUiState
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearches
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,29 +39,30 @@ import kotlinx.coroutines.launch
 class MigrateSearchViewModel(
     private val candidateRepository: CandidateRepository,
     private val migrationNovels: MigrationNovels,
-    private val preferences: SourcePreferences,
     private val migrationPickStore: MigrationPickStore,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val route = saved.toRoute<MigrateSearchRoute>()
-    private val state = MutableStateFlow(MigrateSearchUiState())
+    private val state = MutableStateFlow(MigrateSearchUiState(fromList = route.fromList))
     val uiState: StateFlow<MigrateSearchUiState> = state.asStateFlow()
-    private var searchJob: Job? = null
+
+    // Its headers open no source, unlike those of the global search: searching again is the way to ask one that failed.
+    private val searches = SourceSearches(candidateRepository.globalSearch, viewModelScope,
+        keeps = { it is SearchItemResult.Success }) { query, items ->
+        updateSearch { it.copy(searchedQuery = query, items = items) }
+    }
 
     init {
         viewModelScope.launch {
-            candidateRepository.hasResultsOnly.collect { only ->
-                state.update { it.copy(search = it.search.copy(onlyShowHasResults = only)) }
+            candidateRepository.globalSearch.hasResultsOnly.collect { only ->
+                updateSearch { it.copy(onlyShowHasResults = only) }
             }
         }
 
         viewModelScope.launch {
             val novel = migrationNovels.novel(route.novelId)
 
-            state.update {
-                it.copy(search = it.search.copy(searchQuery = novel?.title.orEmpty(), currentSourceId = novel?.source))
-            }
-
+            updateSearch { it.copy(searchQuery = novel?.title.orEmpty(), currentSourceId = novel?.source) }
             search()
         }
     }
@@ -74,90 +70,31 @@ class MigrateSearchViewModel(
     fun onAction(action: MigrateSearchAction) {
         when (action) {
             is MigrateSearchAction.Search -> onSearch(action.action)
-            is MigrateSearchAction.Pick -> pick(action.novel)
-            is MigrateSearchAction.ToggleFlag -> state.update { current ->
-                val target = current.target ?: return@update current
-                val flags = if (action.flag in target.flags) target.flags - action.flag else target.flags + action.flag
-
-                preferences.migrationFlags.set(flags)
-                current.copy(target = target.copy(flags = flags))
+            is MigrateSearchAction.Pick -> {
+                migrationPickStore.leave(MigrationPick(route.novelId, action.novel))
+                state.update { it.copy(picked = true) }
             }
-            is MigrateSearchAction.Migrate -> migrate(action.copy)
-            MigrateSearchAction.DismissDialog -> state.update { it.copy(target = null) }
         }
     }
 
     private fun onSearch(action: GlobalSearchAction) {
         when (action) {
-            is GlobalSearchAction.ChangeQuery ->
-                state.update { it.copy(search = it.search.copy(searchQuery = action.query)) }
-            GlobalSearchAction.Search -> search()
+            is GlobalSearchAction.ChangeQuery -> updateSearch { it.copy(searchQuery = action.query) }
+            GlobalSearchAction.Search -> viewModelScope.launch { search() }
             is GlobalSearchAction.SetPinnedOnly -> Unit
-            GlobalSearchAction.ToggleHasResults -> candidateRepository.toggleHasResultsOnly()
-        }
-    }
-
-    private fun pick(novel: Novel) {
-        if (route.fromList) {
-            migrationPickStore.leave(MigrationPick(route.novelId, novel.source, novel.toSNovel()))
-            state.update { it.copy(outcome = MigrateSearchOutcome.Picked) }
-        } else {
-            state.update { it.copy(target = MigrateTarget(novel, preferences.migrationFlags.get())) }
-        }
-    }
-
-    private fun migrate(copy: Boolean) {
-        val target = state.value.target?.takeUnless { it.migrating } ?: return
-
-        state.update { it.copy(target = target.copy(migrating = true, error = null)) }
-        viewModelScope.launch {
-            val current = migrationNovels.novel(route.novelId) ?: return@launch
-            val error = migrationNovels.migrateNovel.move(current, target.novel, copy)
-
-            state.update {
-                if (error == null) it.copy(target = null, outcome = MigrateSearchOutcome.Migrated(target.novel.id))
-                else it.copy(target = target.copy(migrating = false, error = error))
-            }
+            GlobalSearchAction.ToggleHasResults -> candidateRepository.globalSearch.toggleHasResultsOnly()
         }
     }
 
     /** Mihon's search of the sources of the migration, in the order the member gave them. */
-    private fun search() {
-        val query = state.value.search.searchQuery.trim().takeIf { it.isNotEmpty() } ?: return
+    private suspend fun search() {
+        val query = state.value.search.searchQuery?.trim()?.takeIf { it.isNotEmpty() } ?: return
 
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            val sources = migrationSources()
-
-            state.update { current ->
-                current.copy(search = current.search.copy(searchedQuery = query,
-                    items = sources.map { SourceSearch(it, SearchItemResult.Loading) }))
-            }
-
-            sources.forEach { source -> launch { searchSource(source, query) } }
-        }
+        searches.search(query, candidateRepository.chosenSources())
     }
 
-    private suspend fun migrationSources(): List<SourceEntry> {
-        val chosen = preferences.migrationSources.get()
-        val targets = candidateRepository.targetSources()
-        val picked = targets.filter { it.entry.id in chosen }.sortedBy { chosen.indexOf(it.entry.id) }
-
-        return picked.ifEmpty { targets.filterNot { it.hidden } }.map { it.entry }
-    }
-
-    private suspend fun searchSource(source: SourceEntry, query: String) {
-        val result = sourceResult { candidateRepository.searchSource(source.id, query) }
-            .fold({ novels -> SearchItemResult.Success(novels.map { MutableStateFlow(it).asStateFlow() }) },
-                { SearchItemResult.Error(it) })
-
-        state.update { current ->
-            val items = current.search.items.map { if (it.source.id == source.id) it.copy(result = result) else it }
-                .sortedBy { !it.result.hasResults }
-
-            current.copy(search = current.search.copy(items = items))
-        }
-    }
+    private fun updateSearch(change: (GlobalSearchUiState) -> GlobalSearchUiState) =
+        state.update { it.copy(search = change(it.search)) }
 
     companion object {
         val Factory = viewModelFactory {
@@ -165,7 +102,7 @@ class MigrateSearchViewModel(
                 val container = appContainer()
 
                 MigrateSearchViewModel(container.candidateRepository, container.migrations,
-                    container.sourcePreferences, container.migrationPickStore, createSavedStateHandle())
+                    container.migrationPickStore, createSavedStateHandle())
             }
         }
     }

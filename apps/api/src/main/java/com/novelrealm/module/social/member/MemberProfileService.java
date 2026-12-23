@@ -46,13 +46,7 @@ class MemberProfileService {
     }
 
     MemberProfileResponse profile(String email, long member, boolean preview) {
-        long caller = access.viewer(email);
-
-        if (preview && caller != member) {
-            throw SocialAccessService.unavailable();
-        }
-
-        long viewer = preview ? 0 : caller;
+        long viewer = access.profileViewer(email, member, preview);
         Profile profile = jdbc.sql("""
                 SELECT u.id, u.pseudo, u.avatar_url,
                     CASE WHEN rights.allowed THEN u.bio END AS bio, CASE WHEN rights.allowed THEN u.banner_url END AS banner,

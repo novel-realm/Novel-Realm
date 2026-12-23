@@ -69,7 +69,7 @@ class ChapterCommentsUiStateTest {
     @Test
     fun openingTheComposerClearsThePreviousAttempt() {
         val previous = ChapterCommentsUiState(
-            sendError = UiText.Resource(R.string.error_request_failed_message),
+            sendError = UiText.Resource(R.string.error_api_service_unavailable),
             mentions = MentionSuggestionsUiState("A", listOf(mentionSuggestion(1, "Alice"))),
             attachedGif = gif,
         )
@@ -80,6 +80,17 @@ class ChapterCommentsUiStateTest {
             ChapterCommentsUiState(composerOpen = true, target = ComposerTarget.Reply(2, "Bob"), draft = "@Bob "),
             opened,
         )
+    }
+
+    @Test
+    fun aRefusalReadInItsNoticeIsNotShownAgainAndTheRestStays() {
+        val refused = ChapterCommentsUiState(actionError = UiText.Resource(R.string.error_api_service_unavailable),
+            highlightedCommentId = 3)
+
+        assertEquals(ChapterCommentsUiState(highlightedCommentId = 3),
+            refused.seen(ChapterCommentsAction.ActionErrorShown))
+        assertEquals(ChapterCommentsUiState(), refused.copy(actionError = null)
+            .seen(ChapterCommentsAction.HighlightShown))
     }
 
     @Test
@@ -96,7 +107,7 @@ class ChapterCommentsUiStateTest {
             draft = "Brouillon",
             attachedGif = gif,
             gifPickerOpen = true,
-            sendError = UiText.Resource(R.string.error_request_failed_message),
+            sendError = UiText.Resource(R.string.error_api_service_unavailable),
         )
 
         val closed = open.withComposerClosed()

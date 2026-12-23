@@ -51,6 +51,7 @@ internal suspend fun WriteScope.resolveNovel(family: String, url: String, snapsh
         remoteMemo = JsonObject(emptyMap()),
         userChapterFlags = 0,
         stateInitialized = false,
+        remoteVariantId = null,
         updateTitle = false,
         updateCover = false,
         updateDetails = false,

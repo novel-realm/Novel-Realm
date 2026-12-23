@@ -3,7 +3,7 @@ package com.novelrealm.mobile.feature.settings.downloads
 /** A shelf the settings may name: its [key] as the settings keep it, and its [name]; the default shelf has none. */
 data class ShelfOption(val key: String, val name: String?)
 
-/** The download queue as the settings show it: how many chapters wait, and whether the downloads are paused. */
+/** The download queue as the settings show it: how many chapters it holds, and whether the downloads are paused. */
 data class QueueSummary(val queued: Int = 0, val paused: Boolean = false)
 
 /** Mihon's download settings, with the downloaded-only mode and the queue its More screen shows beside them. */

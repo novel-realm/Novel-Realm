@@ -1,28 +1,34 @@
 package com.novelrealm.mobile.feature.review.overview
 
-import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.UpsertReviewRequest
+import com.novelrealm.mobile.core.data.account.Restriction
+import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.link.LinkRepository
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
+import com.novelrealm.mobile.core.data.review.ReviewSharing
+import com.novelrealm.mobile.core.data.review.reviewOutbox
 import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
 import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -33,6 +39,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import retrofit2.HttpException
 import retrofit2.Response
 
@@ -47,9 +54,19 @@ class ReviewsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private var mine: ReviewResponse? = null
     private var upserted: UpsertReviewRequest? = null
-    private val unexpectedShare: suspend (String, Long) -> ApiResult<Long> = { _, _ -> error("Unexpected post") }
+    private val drafts by lazy {
+        LocalDraftStore(CoroutineScope(mainDispatcherRule.dispatcher), { folder.root }) { USER_ID }.open()
+    }
+
+    private val sharing by lazy {
+        ReviewSharing(reviewOutbox(folder.root, mainDispatcherRule.dispatcher) { _, _ -> error("Unexpected post") })
+    }
+
     private val requestedPages = mutableListOf<Int>()
 
     /** Two pages of reviews, and the user's own review once there is one. */
@@ -69,9 +86,43 @@ class ReviewsViewModelTest {
         onDeleteMine = { mine = null }
     }
 
-    private suspend fun viewModel(handle: SavedStateHandle = SavedStateHandle(),
-        repository: ReviewRepository = ReviewRepository(reviewApi, unexpectedShare)) =
-        ReviewsViewModel(NOVEL_ID, repository, handle, ChapterRepository(DatabaseFixture.open().handler))
+    private suspend fun viewModel(repository: ReviewRepository = ReviewRepository(reviewApi)) =
+        ReviewsViewModel(NOVEL_ID, repository, sharing, drafts, ChapterRepository(DatabaseFixture.open().handler))
+
+    @Test
+    fun aMuteSetOrLiftedOverTheListReadsTheReviewsAgain() = runTest {
+        val restrictions = MutableSharedFlow<RestrictionChange>()
+        val model = viewModel(repository = ReviewRepository(reviewApi, restrictions = restrictions))
+        val silenced = FirstPage.first()
+
+        for ((muted, readable) in listOf(true to FirstPage - silenced, false to FirstPage)) {
+            reviewApi.onList = { reviewPage(reviews = readable, number = 0, pages = 1) }
+            restrictions.emit(RestrictionChange(silenced.userId, Restriction.Mute, active = muted))
+
+            assertEquals(readable, model.uiState.value.reviews)
+        }
+    }
+
+    @Test
+    fun aReportedReviewLeavesTheListAtOnceAndTheReviewsAreReadAgain() = runTest {
+        val changes = MutableSharedFlow<PostChange>()
+        val model = viewModel(repository = ReviewRepository(reviewApi, changes = changes))
+        val reported = FirstPage.first()
+        reviewApi.onList = { page ->
+            requestedPages += page
+
+            throw IOException("offline")
+        }
+
+        changes.emit(PostChange.ReviewReported(reported.id))
+        assertEquals(FirstPage - reported, model.uiState.value.reviews)
+
+        reviewApi.onList = { reviewPage(reviews = FirstPage - reported, number = 0, pages = 1) }
+        model.onAction(ReviewsAction.Returned)
+
+        assertEquals(FirstPage - reported, model.uiState.value.reviews)
+        assertEquals(listOf(0, 0), requestedPages)
+    }
 
     @Test
     fun anOlderReviewsSummaryKeepsTheTextVeiled() = runTest {
@@ -92,7 +143,7 @@ class ReviewsViewModelTest {
         LinkRepository(fixture.handler).setNovelIds(novel.id, NOVEL_ID, 70)
         NovelRepository(fixture.handler).update(NovelUpdate(novel.id) { chapterListCompleteAt = SEED_TIME })
 
-        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi, unexpectedShare), SavedStateHandle(), marks)
+        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), sharing, drafts, marks)
 
         assertFalse(model.uiState.value.showReviewText)
         marks.setRead(chapters, true)
@@ -186,7 +237,7 @@ class ReviewsViewModelTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Superbe")
 
         val detached = mutableListOf<PostChange>()
-        val repository = ReviewRepository(reviewApi, unexpectedShare) { detached += it }
+        val repository = ReviewRepository(reviewApi) { detached += it }
         val viewModel = viewModel(repository = repository)
 
         viewModel.onAction(ReviewsAction.Delete)
@@ -269,32 +320,91 @@ class ReviewsViewModelTest {
     }
 
     @Test
-    fun leavingTheEditorWithoutSavingGoesBackToThePublishedReview() = runTest {
-        val handle = SavedStateHandle()
+    fun whatWasWrittenSurvivesTheEditorAndTheAppUntilItIsSaved() = runTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
 
-        val model = viewModel(handle)
-        model.onAction(ReviewsAction.Rate(1))
-        model.onAction(ReviewsAction.DiscardDraft)
+        viewModel().onAction(ReviewsAction.ChangeBody("Brouillon"))
 
-        assertFalse(model.uiState.value.dirty)
-        assertEquals(RATING to "Original", model.uiState.value.let { it.myRating to it.myBody })
-        assertFalse(handle.contains("draft-body"))
+        val reopened = viewModel()
+        assertEquals("Brouillon", reopened.uiState.value.myBody)
+        assertEquals("Original", reopened.uiState.value.myReview?.body)
+        assertEquals(mine, reopened.uiState.value.shareable)
+
+        reopened.onAction(ReviewsAction.Save)
+
+        assertEquals("Brouillon", mine?.body)
+        assertFalse(viewModel().uiState.value.dirty)
     }
 
     @Test
-    fun aDraftSurvivesRecreationAndReloadOfAnExistingReview() = runTest {
-        val handle = SavedStateHandle()
+    fun aDraftBackToThePublishedReviewLeavesNothingToKeep() = runTest {
         mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
 
-        val first = viewModel(handle)
-        first.onAction(ReviewsAction.ChangeBody("Brouillon"))
+        val model = viewModel()
+        model.onAction(ReviewsAction.ChangeBody("Original, repris"))
+        model.onAction(ReviewsAction.ChangeBody("Original"))
 
-        val recreated = viewModel(handle)
-        recreated.onAction(ReviewsAction.Retry)
-
-        assertEquals("Brouillon", recreated.uiState.value.myBody)
-        assertEquals("Original", recreated.uiState.value.myReview?.body)
+        assertFalse(model.uiState.value.dirty)
+        assertFalse(viewModel().uiState.value.dirty)
     }
 
+    @Test
+    fun theAverageReadHereReachesThePageOfTheNovel() = runTest {
+        val rated = mutableListOf<Pair<Long, Long>>()
+        val repository = ReviewRepository(reviewApi, rated = { novel, summary ->
+            rated += novel to summary.count
+        })
+
+        viewModel(repository = repository)
+
+        assertEquals(listOf(NOVEL_ID to 3L), rated)
+    }
+
+    @Test
+    fun aReturnFarDownReadsASettledNumberOfReviewsAgainAndKeepsTheOnesUnder() = runTest {
+        reviewApi.onList = { page ->
+            requestedPages += page
+            reviewPage(reviews = (1L..10L).map { reviewResponse(id = page * 10 + it, userId = page * 10 + it) },
+                number = page, pages = 9)
+        }
+
+        val model = viewModel()
+        repeat(7) { model.onAction(ReviewsAction.LoadMore) }
+
+        val shown = model.uiState.value.reviews
+        requestedPages.clear()
+        model.onAction(ReviewsAction.Returned)
+
+        assertEquals(80, shown.size)
+        assertEquals((0..5).toList(), requestedPages)
+        assertEquals(shown, model.uiState.value.reviews)
+
+        model.onAction(ReviewsAction.LoadMore)
+
+        assertEquals(8, requestedPages.last())
+        assertEquals(90, model.uiState.value.reviews.size)
+        assertTrue(model.uiState.value.endReached)
+    }
+
+    @Test
+    fun aDraftTheServerAlreadyHasAfterALostAnswerIsForgotten() = runTest {
+        val model = viewModel()
+        val save = reviewApi.onUpsert
+        reviewApi.onUpsert = { body ->
+            save(body)
+
+            throw java.io.IOException("lost answer")
+        }
+
+        model.onAction(ReviewsAction.Rate(RATING))
+        model.onAction(ReviewsAction.ChangeBody("Enregistré "))
+        model.onAction(ReviewsAction.Save)
+        assertEquals("Enregistré ", model.uiState.value.myBody)
+
+        model.onAction(ReviewsAction.Returned)
+
+        assertFalse(model.uiState.value.dirty)
+        assertFalse(model.uiState.value.draftConflict)
+        assertFalse(viewModel().uiState.value.dirty)
+    }
 }

@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,7 @@ import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.bell.NotificationRepository.ChapterTitleProjection;
+import com.novelrealm.module.notification.bell.NotificationRepository.ShownActorProjection;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.read.NotificationReadResponse;
 import com.novelrealm.platform.web.ApiException;
@@ -106,6 +108,30 @@ class NotificationServiceTest {
     }
 
     @Test
+    void aGroupNamesAndCountsThePeopleWhoStillStandBehindIt() {
+        bellOf(notification("Mon message"));
+        when(notificationRepository.findShownActors(Set.of(NOTIFICATION_ID)))
+                .thenReturn(List.of(new ShownActor(NOTIFICATION_ID, 9L, 3)));
+        when(userDirectory.cardsByIds(Set.of(9L))).thenReturn(Map.of(9L, new UserCardProjection(9L, "Alice", null)));
+
+        NotificationResponse line = service.list(EMAIL, false, 0L, 0, 20).getContent().getFirst();
+
+        assertThat(line.actorPseudo()).isEqualTo("Alice");
+        assertThat(line.eventCount()).isEqualTo(3);
+    }
+
+    @Test
+    void aLineWithdrawnWhileItsPageIsReadNamesNobody() {
+        bellOf(notification("Bien vu"));
+        when(notificationRepository.findShownActors(anyCollection())).thenReturn(List.of());
+
+        NotificationResponse line = service.list(EMAIL, false, 0L, 0, 20).getContent().getFirst();
+
+        assertThat(line.actorPseudo()).isNull();
+        assertThat(line.eventCount()).isZero();
+    }
+
+    @Test
     void listKeepsANotificationWhoseActorNovelAndChapterAreGone() {
         bellOf(notification("Bien vu"));
         when(userDirectory.cardsByIds(anyCollection())).thenReturn(Map.of());
@@ -171,6 +197,8 @@ class NotificationServiceTest {
                 .thenReturn(Map.of(ACTOR_ID, new UserCardProjection(ACTOR_ID, "Bob", null)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of());
         when(notificationRepository.findChapterTitles(anyCollection())).thenReturn(List.of());
+        when(notificationRepository.findShownActors(anyCollection()))
+                .thenReturn(List.of(new ShownActor(NOTIFICATION_ID, ACTOR_ID, 1)));
 
         assertThat(service.get(EMAIL, 9L).actorPseudo()).isEqualTo("Bob");
     }
@@ -269,6 +297,8 @@ class NotificationServiceTest {
         Page<NotificationEntity> page = new PageImpl<>(List.of(notifications));
         lenient().when(notificationRepository.findOpenExcerpts(eq(USER_ID), anyCollection()))
                 .thenReturn(List.of(NOTIFICATION_ID));
+        lenient().when(notificationRepository.findShownActors(anyCollection()))
+                .thenReturn(List.of(new ShownActor(NOTIFICATION_ID, ACTOR_ID, 1)));
         when(notificationRepository.findForUser(eq(USER_ID), any(Boolean.class), any(Pageable.class)))
                 .thenReturn(page);
     }
@@ -281,6 +311,24 @@ class NotificationServiceTest {
         ReflectionTestUtils.setField(notification, "seq", NOTIFICATION_SEQ);
 
         return notification;
+    }
+
+    private record ShownActor(Long id, Long actorId, Integer people) implements ShownActorProjection {
+
+        @Override
+        public Long getId() {
+            return id;
+        }
+
+        @Override
+        public Long getActorId() {
+            return actorId;
+        }
+
+        @Override
+        public Integer getPeople() {
+            return people;
+        }
     }
 
     private record ChapterTitle(Long id, Integer chapterNumber, String title) implements ChapterTitleProjection {

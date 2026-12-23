@@ -21,7 +21,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
-private const val PAGE_SIZE = 20
+/** The quotes of a page: the list of the server is numbered, page after page. */
+internal const val QUOTES_PER_PAGE = 20
+
 private const val JPEG = "image/jpeg"
 private const val CHANGES_BUFFER = 16
 
@@ -62,7 +64,7 @@ class QuoteRepository(
             sort = filter.sort,
             days = filter.days,
             page = page,
-            size = PAGE_SIZE,
+            size = QUOTES_PER_PAGE,
         )
     }
 

@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import androidx.compose.runtime.key
+import com.novelrealm.mobile.core.ui.activity.postVeil
 import com.novelrealm.mobile.core.ui.report.toApiReason
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -54,7 +56,7 @@ import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeader
 import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeaderHeight
 import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeaderSpec
 import com.novelrealm.mobile.feature.socialfeed.chrome.PublishButton
-import com.novelrealm.mobile.feature.socialfeed.menu.BlockDialog
+import com.novelrealm.mobile.core.ui.block.BlockMemberDialog
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuEvents
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuSheet
 import com.novelrealm.mobile.core.designsystem.report.NrReportSheet
@@ -173,7 +175,12 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
     val rise by animateDpAsState(with(density) { if (notice > 0) notice.toDp() + NrSpace.sm else NrSpace.none },
         tween(Duration.normal), label = "publish rise")
     val shown = { with(density) { FeedHeaderHeight + header.offset.toDp() } }
-    val pill = Modifier.offset { IntOffset(0, (shown() + NrSpace.md).roundToPx()) }
+    val list = tabs.lists[page]
+    val pill = Modifier.offset {
+        // Under the posts that wait on top of the list, whose failure and « Réessayer » it would cover.
+        IntOffset(0, maxOf(shown().roundToPx(), list.outboxBottom()) + NrSpace.md.roundToPx())
+    }
+
     val compose = remember(header, navigation.compose) {
         {
             header.show()
@@ -197,9 +204,12 @@ private fun FeedFrame(tabs: FeedTabs, navigation: FeedNavigation, merge: (Int) -
         PublishButton(compose,
             Modifier.align(Alignment.BottomEnd).padding(NrSpace.lg).offset { IntOffset(0, -rise.roundToPx()) })
         Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { notice = it.height }) {
-            NrSnackbarHost(NrNoticeQueue(state.shownNotices) { id, result ->
-                model.onAction(FeedAction.Noticed(id, result))
-            })
+            // Each tab has its own snackbar, so that turning the page ends the notices of the tab left.
+            key(page) {
+                NrSnackbarHost(NrNoticeQueue(state.shownNotices) { id, result ->
+                    model.onAction(FeedAction.Noticed(id, result))
+                })
+            }
         }
     }
 }
@@ -212,7 +222,7 @@ private fun FeedPages(tabs: FeedTabs, navigation: FeedNavigation) {
     val pager = tabs.pager
     // The pager, not the tabs built anew on every state, so that the hooks of the posts stay equal and they skip.
     val elsewhere = FeedElsewhere({ scope.launch { pager.animateScrollToPage(FeedScope.Community.ordinal) } },
-        navigation.readers, navigation.member)
+        navigation.readers, navigation.member, navigation.message)
     val sharing = rememberPostSharing(navigation) { tabs.models[tabs.pager.currentPage].onAction(FeedAction.Say(it)) }
     val sheet = menu != null || tabs.states.any { it.reporting != null || it.blocking != null }
 
@@ -234,7 +244,7 @@ private fun FeedPages(tabs: FeedTabs, navigation: FeedNavigation) {
 
         SideEffect(post == null) { if (post == null) menu = null }
 
-        if (post != null) PostMenuSheet(post, PostMenuEvents(
+        if (post != null) PostMenuSheet(post, post.postVeil(id in tabs.states[index].revealed), PostMenuEvents(
             delete = { model.onAction(FeedAction.Delete(post)) }, hide = { model.onAction(FeedAction.Hide(post)) },
             mute = { model.onAction(FeedAction.Mute(post)) }, report = { model.onAction(FeedAction.AskReport(post)) },
             block = { model.onAction(FeedAction.AskBlock(post)) }, pin = { model.onAction(FeedAction.Pin(post)) },
@@ -267,7 +277,7 @@ private fun FeedSheets(state: FeedUiState, send: (FeedAction) -> Unit) {
         send(FeedAction.Report(it.toApiReason()))
     }
 
-    state.blocking?.let { post ->
-        BlockDialog(post, busy = false, { send(FeedAction.Block) }, { send(FeedAction.AskBlock(null)) })
+    state.blocking?.let { prompt ->
+        BlockMemberDialog(prompt, { send(FeedAction.Block) }, { send(FeedAction.AskBlock(null)) })
     }
 }

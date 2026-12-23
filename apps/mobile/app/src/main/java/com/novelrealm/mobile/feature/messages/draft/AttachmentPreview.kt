@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageKind
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon

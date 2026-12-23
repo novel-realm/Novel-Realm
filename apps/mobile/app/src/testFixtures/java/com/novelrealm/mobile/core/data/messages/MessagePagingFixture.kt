@@ -5,10 +5,12 @@ import com.novelrealm.client.api.DirectConversationApi.FilterConversations
 import com.novelrealm.client.api.MessagingCandidateApi
 import com.novelrealm.client.model.CursorPageResponseDirectConversationResponse
 import com.novelrealm.client.model.CursorPageResponseMessagingCandidateResponse
+import com.novelrealm.client.model.DirectConversationRequest
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.client.model.PreferencesRequest
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
@@ -22,7 +24,9 @@ import java.io.IOException
 class MessagePagingFixture {
     val cursors = mutableListOf<String?>()
     var chats = emptyList<DirectConversationResponse>()
+    var beforeFirst: suspend () -> Unit = {}
     var beforeAppend: suspend () -> Unit = { throw IOException("offline") }
+    var beforeUpdate: suspend () -> Unit = {}
 
     private val recipients = listOf(candidate(2, "Margaux"), candidate(3, "Kenji"))
     private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
@@ -36,16 +40,31 @@ class MessagePagingFixture {
 
             return CursorPageResponseMessagingCandidateResponse(items, next)
         }
+
+        override suspend fun candidate(memberId: Long) = throw IOException("offline")
     }
 
     private val inbox = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
         override suspend fun conversations(filter: FilterConversations?, q: String?, cursor: String?, limit: Int?):
             CursorPageResponseDirectConversationResponse {
-            if (chats.isEmpty()) return CursorPageResponseDirectConversationResponse(emptyList(), null)
+            if (chats.isEmpty()) {
+                beforeFirst()
+
+                return CursorPageResponseDirectConversationResponse(emptyList(), null)
+            }
 
             val (items, next) = page(chats, cursor)
 
             return CursorPageResponseDirectConversationResponse(items, next)
+        }
+
+        override suspend fun callOpen(directConversationRequest: DirectConversationRequest) =
+            throw IOException("offline")
+
+        override suspend fun update(id: Long, preferencesRequest: PreferencesRequest): DirectConversationResponse {
+            beforeUpdate()
+
+            return chats.first { it.id == id }
         }
     }
 
@@ -57,7 +76,7 @@ class MessagePagingFixture {
     private suspend fun <T> page(rows: List<T>, cursor: String?): Pair<List<T>, String?> {
         cursors += cursor
 
-        if (cursor != null) beforeAppend()
+        if (cursor == null) beforeFirst() else beforeAppend()
 
         return if (cursor == null && rows.size > 1) rows.take(1) to "second" else rows to null
     }

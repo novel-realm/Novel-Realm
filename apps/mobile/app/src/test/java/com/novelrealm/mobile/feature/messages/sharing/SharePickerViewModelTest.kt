@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.sharing
 
+import java.io.IOException
 import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.R
@@ -73,6 +74,8 @@ class SharePickerViewModelTest {
         return SharePickerViewModel(QuoteRepository(quotes, cards), picks, link)
     }
 
+    private var quotesFailure: IOException? = null
+
     @Test
     fun theSearchOfAChosenBookLooksForAChapter() {
         assertEquals(R.string.messages_share_search_novel, searchLabel(MessageKind.CHAPTER, null))
@@ -129,7 +132,16 @@ class SharePickerViewModelTest {
 
         assertNull(model.uiState.value.picked)
         assertFalse(model.uiState.value.linking)
-        assertEquals(UiText.Resource(R.string.ui_community_link_pending), model.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.ui_community_link_pending), model.uiState.value.unlinked?.message)
+
+        model.onAction(SharePickerAction.Retry)
+        main.dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("flush", "link", "flush", "link"), steps)
+
+        model.onAction(SharePickerAction.Search("ardent"))
+
+        assertNull(model.uiState.value.unlinked)
     }
 
     @Test
@@ -141,5 +153,34 @@ class SharePickerViewModelTest {
 
         assertEquals(listOf(UiText.Raw("La mer se tut.")), model.uiState.value.rows.map { it.label })
         assertEquals(5L, model.uiState.value.rows.single().card?.quoteId)
+    }
+
+    @Test
+    fun aRetryTakesUpThePageOfQuotesThatFailed() = runTest {
+        val model = viewModel()
+        val pages = mutableListOf<Int>()
+
+        quotes.onList = { _, page ->
+            pages += page
+            quotesFailure?.let { throw it }
+            quotePage(listOf(quote(5L + page, NOVEL_ID, 101, "La mer se tut.")), totalElements = 2,
+                totalPages = 2)
+        }
+
+        model.onAction(SharePickerAction.Kind(MessageKind.QUOTE))
+        main.dispatcher.scheduler.advanceUntilIdle()
+        quotesFailure = IOException("offline")
+        model.onAction(SharePickerAction.More)
+        main.dispatcher.scheduler.advanceUntilIdle()
+
+        val failed = model.uiState.value
+        quotesFailure = null
+        model.onAction(SharePickerAction.Retry)
+        main.dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1, failed.rows.size)
+        assertEquals(listOf(0, 1, 1), pages)
+        assertEquals(2, model.uiState.value.rows.size)
+        assertNull(model.uiState.value.error)
     }
 }

@@ -1,10 +1,10 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.client.model.BlockActivityResponse
+import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PassageActivityResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.client.model.UserSearchResponse
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.ApiResult
@@ -19,7 +19,7 @@ import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 
-private const val MENTION_TRIGGER = "@"
+internal const val MENTION_TRIGGER = "@"
 
 /**
  * Passages gone from the text of the chapter, by their [anchors] as stored, whose comments show apart with what they
@@ -75,7 +75,17 @@ data class PassageSocialUiState(
     val myPseudo: String? = null,
     val draftBlock: Int? = null,
     val highlightedCommentId: Long? = null,
+    /** The comment the thread was opened for, once the thread came back without it. */
+    val missingCommentId: Long? = null,
 ) {
+    /** Whether to say that the comment is missing: the thread read again may hold it since, once a mute is lifted. */
+    internal val commentMissing: Boolean
+        get() = missingCommentId != null && !thread.holds(missingCommentId)
+
+    /** Whether the comment answered is gone: a reply back from the disk only knows it once the thread is read. */
+    internal val answeredGone: Boolean
+        get() = replyTo?.deleted == true && !threadLoading && !threadLoadFailed
+
     /** A passage gone from the text takes no comment: the server anchors a comment on a paragraph of the text. */
     val canSend: Boolean
         get() = !isSending && hasContent && moved == null && canReply
@@ -106,24 +116,21 @@ internal fun PassageSocialUiState.afterDraft(action: PassageSocialAction.Draft):
     PassageSocialAction.InsertMentionTrigger -> insertMentionTrigger(draft, caret).let {
         copy(draft = it.text, caret = it.caret)
     }
-    is PassageSocialAction.SetEditing -> copy(editing = action.active)
+    is PassageSocialAction.SetEditing -> withEditing(action.active)
     PassageSocialAction.ToggleSpoiler -> copy(spoiler = !spoiler)
     is PassageSocialAction.PickMention ->
         replaceMention(draft, caret, action.user.pseudo).let {
             copy(draft = it.text, caret = it.caret, mentions = MentionSuggestionsUiState.Closed)
         }
     PassageSocialAction.DismissMentions -> copy(mentions = MentionSuggestionsUiState.Closed)
-    is PassageSocialAction.StartReply -> {
-        val text = replyMention(action.comment)?.let { "$MENTION_TRIGGER${it.pseudo} " } ?: draft
-        copy(editing = true, replyTo = action.comment, draft = text, caret = text.length, error = null)
+    is PassageSocialAction.StartReply -> if (action.comment.id == replyTo?.id) copy(editing = true, error = null) else {
+        val mention = mentionOf(action.comment)
+        withDraftCleared().copy(editing = true, replyTo = action.comment, draft = mention, caret = mention.length,
+            error = null)
     }
-    PassageSocialAction.CancelReply -> copy(replyTo = null)
+    PassageSocialAction.CancelReply -> withDraftCleared()
     is PassageSocialAction.Attachment -> afterAttachment(action)
 }
-
-/** The author a reply to [comment] mentions: only on an empty draft, which the mention then opens. */
-internal fun PassageSocialUiState.replyMention(comment: PassageCommentResponse): UserSearchResponse? =
-    comment.asMentionCandidate()?.takeIf { draft.isEmpty() }
 
 internal fun PassageSocialUiState.withThreadOpened(blockIndex: Int, moved: MovedPassage?): PassageSocialUiState =
     (if (draftBlock == blockIndex) this else withDraftCleared()).copy(
@@ -136,6 +143,7 @@ internal fun PassageSocialUiState.withThreadOpened(blockIndex: Int, moved: Moved
         threadLoadFailed = false,
         arrivals = emptySet(),
         error = null,
+        missingCommentId = null,
     )
 
 internal fun PassageSocialUiState.withThreadClosed(): PassageSocialUiState = copy(
@@ -150,15 +158,18 @@ internal fun PassageSocialUiState.withThreadClosed(): PassageSocialUiState = cop
     mentions = MentionSuggestionsUiState.Closed,
     gifPickerOpen = false,
     highlightedCommentId = null,
+    missingCommentId = null,
 )
 
 internal fun PassageSocialUiState.withCommentSent(blockIndex: Int, createdId: Long): PassageSocialUiState {
     val sent = withDraftCleared().copy(isSending = false, highlightedCommentId = createdId)
 
-    if (thread.any { root -> root.id == createdId || root.replies.any { it.id == createdId } }) return sent
+    if (thread.holds(createdId)) return sent
 
     return sent.copy(activity = activity.withCommentCountChange(blockIndex, change = 1))
 }
+
+internal fun PassageSocialUiState.voted(votes: CommentVotesResponse) = copy(thread = thread.withVotes(votes))
 
 internal fun PassageSocialUiState.withPendingRemovals(): PassageSocialUiState {
     val block = threadBlock ?: return this
@@ -180,7 +191,7 @@ internal fun PassageSocialUiState.withDeleted(block: Int, id: Long): PassageSoci
     else updated.copy(activity = activity.withCommentCountChange(block, change = -1))
 }
 
-private fun PassageSocialUiState.withDraftCleared(): PassageSocialUiState = copy(
+internal fun PassageSocialUiState.withDraftCleared(): PassageSocialUiState = copy(
     draft = "",
     caret = 0,
     spoiler = false,
@@ -205,16 +216,21 @@ internal fun PassageSocialUiState.afterNotice(action: PassageSocialAction.Notice
     PassageSocialAction.HighlightShown -> copy(highlightedCommentId = null)
 }
 
-/** The state once the thread of the open block came back, or failed: a first load shows its failure. */
-internal fun PassageSocialUiState.afterLoad(result: ApiResult<List<PassageCommentResponse>>, initial: Boolean) =
+/**
+ * The state once the thread of the open block came back, or failed. The first answer since it opened shows its failure,
+ * whichever request brings it: a change of the passages may have asked again in the meantime.
+ */
+internal fun PassageSocialUiState.afterLoad(result: ApiResult<List<PassageCommentResponse>>): PassageSocialUiState =
     when (result) {
         is ApiResult.Success -> {
             val fresh = result.data
-            val held = if (initial || threadLoading) emptySet() else heldArrivals(
+            val held = if (threadLoading) emptySet() else heldArrivals(
                 thread.map { it.toThreadComment() }, fresh.map { it.toThreadComment() }, arrivals)
             copy(thread = fresh, threadLoading = false, threadLoadFailed = false, arrivals = held,
+                missingCommentId = if (threadLoading) highlightedCommentId?.takeUnless { fresh.holds(it) }
+                else missingCommentId,
                 replyTo = replyTo?.let { target -> fresh.currentReplyTarget(target) })
         }
-        is ApiResult.Error -> if (initial) copy(threadLoading = false, threadLoadFailed = true,
+        is ApiResult.Error -> if (threadLoading) copy(threadLoading = false, threadLoadFailed = true,
             error = result.toUiText()) else this
     }

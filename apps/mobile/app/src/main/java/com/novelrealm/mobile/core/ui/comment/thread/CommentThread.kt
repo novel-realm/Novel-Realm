@@ -22,7 +22,6 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
-import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.comment.message.CommentActions
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
 import com.novelrealm.mobile.core.ui.comment.message.CommentBody
@@ -99,8 +98,9 @@ fun NrAppearance.CommentThread(
 
     val foreground = style.foreground.takeOrElse { MaterialTheme.colorScheme.onSurface }
     val geometry = ThreadGeometry(style.contentInset, foreground.copy(alpha = RAIL_ALPHA), style.editor)
-    var revealReplies by rememberSaveable(root.id, root.spoiler, root.deleted) { mutableStateOf(!root.spoiler) }
-    val hasReplies = root.replies.isNotEmpty() && revealReplies
+    var revealed by rememberSaveable(root.id, root.spoiler, root.deleted) { mutableStateOf(false) }
+    val veil = root.veil(revealed)
+    val hasReplies = root.replies.isNotEmpty() && veil == null
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = if (hasReplies) Modifier.railBelowRootAvatar(geometry) else Modifier) {
@@ -108,14 +108,14 @@ fun NrAppearance.CommentThread(
                 comment = root,
                 replyTo = null,
                 appearance = CommentAppearance(foreground, RootAvatarSize, style.contentInset, style.editor),
-                actions = actions.boundTo(root, root).copy(onRevealed = { revealReplies = true }),
+                actions = actions.boundTo(root, root).copy(onRevealed = { revealed = true }),
             )
         }
 
         if (hasReplies) {
             appearance.ThreadReplies(root, actions, foreground, geometry)
-        } else if (root.deleted && root.replies.isNotEmpty()) {
-            NrSpoilerLine(NrVeilReason.Marked, { revealReplies = true },
+        } else if (veil != null && root.deleted && root.replies.isNotEmpty()) {
+            NrSpoilerLine(veil, { revealed = true },
                 Modifier.padding(start = geometry.textColumn, end = geometry.contentInset, bottom = NrSpace.sm))
         }
     }

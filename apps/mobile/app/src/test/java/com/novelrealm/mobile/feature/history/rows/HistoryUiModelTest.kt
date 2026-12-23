@@ -36,10 +36,4 @@ class HistoryUiModelTest {
 
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }
-
-    @Test
-    fun aChapterNumberDropsItsTrailingZeros() {
-        assertEquals("12", formatChapterNumber(12.0))
-        assertEquals("12.5", formatChapterNumber(12.5))
-    }
 }

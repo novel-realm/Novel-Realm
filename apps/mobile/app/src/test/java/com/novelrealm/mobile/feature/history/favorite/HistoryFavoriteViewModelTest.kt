@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.library.favorite.GetDuplicateLibraryNovel
+import com.novelrealm.mobile.core.data.library.favorite.LibraryFollowUps
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
@@ -36,13 +37,16 @@ class HistoryFavoriteViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val asked = mutableListOf<Long>()
+
     private fun DatabaseFixture.viewModel(novelId: Long): HistoryFavoriteViewModel {
         val novels = NovelRepository(handler)
         val updateNovel = UpdateNovel(novels, FetchInterval(GetChaptersByNovelId(ChapterRepository(handler))))
         val categories = NovelCategoryRepository(handler)
         val toggle = ToggleFavorite(updateNovel, GetDuplicateLibraryNovel(LibraryRepository(handler)),
             GetCategories(CategoryRepository(handler), categories), SetNovelCategories(categories),
-            LibraryPreferences(InMemoryPreferenceStore()), CoverCache { createTempDirectory().toFile() })
+            LibraryPreferences(InMemoryPreferenceStore()),
+            LibraryFollowUps(CoverCache { createTempDirectory().toFile() }) { asked += it })
 
         return HistoryFavoriteViewModel(novelId, GetNovel(novels), toggle, SourceRepository(handler))
     }
@@ -53,7 +57,7 @@ class HistoryFavoriteViewModelTest {
         NovelRepository(handler).getNovelById(novelId).favorite
 
     @Test
-    fun aNovelOutsideTheLibraryJoinsItAtOnceWithoutCategories() = runTest {
+    fun aNovelOutsideTheLibraryJoinsItAtOnceAndAsksForItsServerIds() = runTest {
         val fixture = DatabaseFixture.open()
         val novel = fixture.novel(favorite = false)
         val viewModel = fixture.viewModel(novel.id)
@@ -62,6 +66,7 @@ class HistoryFavoriteViewModelTest {
 
         assertEquals(HistoryFavoriteUiState.Done, viewModel.settled())
         assertTrue(fixture.isFavorite(novel.id))
+        assertEquals(listOf(novel.id), asked)
     }
 
     @Test
@@ -74,6 +79,7 @@ class HistoryFavoriteViewModelTest {
 
         assertEquals(HistoryFavoriteUiState.Done, viewModel.settled())
         assertTrue(fixture.isFavorite(novel.id))
+        assertTrue(asked.isEmpty())
     }
 
     @Test

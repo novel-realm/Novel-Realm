@@ -4,6 +4,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 
@@ -13,10 +15,12 @@ class PostModerationService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
+    private final CommunityReportService reports;
 
-    PostModerationService(JdbcClient jdbc, SocialAccessService access) {
+    PostModerationService(JdbcClient jdbc, SocialAccessService access, CommunityReportService reports) {
         this.jdbc = jdbc;
         this.access = access;
+        this.reports = reports;
     }
 
     /** A member hides any post they can read, their own aside; the post leaves their Fil and nothing else. */
@@ -52,7 +56,7 @@ class PostModerationService {
         }
 
         if (down) {
-            settleReports(post);
+            reports.settle(Target.POST, post);
         }
     }
 
@@ -67,11 +71,6 @@ class PostModerationService {
             throw SocialAccessService.invalid(SocialErrorKind.CHAPTER_NOT_IN_POST_NOVEL);
         }
 
-        settleReports(post);
-    }
-
-    private void settleReports(long post) {
-        jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE post_id = ? AND kind = 'POST'")
-                .param(post).update();
+        reports.settle(Target.POST, post);
     }
 }

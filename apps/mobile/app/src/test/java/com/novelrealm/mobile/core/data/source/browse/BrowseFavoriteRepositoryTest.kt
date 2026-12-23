@@ -52,6 +52,17 @@ class BrowseFavoriteRepositoryTest {
     }
 
     @Test
+    fun aNovelAsksForItsServerIdsWhenItJoinsTheLibraryAndNotWhenItLeaves() = runTest {
+        val repository = repository()
+        val novel = listed()
+
+        repository.toggle(novel)
+        repository.toggle(row(novel))
+
+        assertEquals(listOf(novel.id), rows.linkRequests)
+    }
+
+    @Test
     fun aNovelLeavesTheLibraryWithItsCoverFile() = runTest {
         val repository = repository()
 
@@ -77,9 +88,9 @@ class BrowseFavoriteRepositoryTest {
 
         val novel = listed(url = "/other")
         val asked = repository.toggle(novel) as FavoriteOutcome.Duplicates
-        val entry = asked.duplicates.single()
+        val source = repository.sourceOf(asked.duplicates.single().novel)
 
-        assertEquals("Beta" to true, entry.sourceName to entry.installed)
+        assertEquals("Beta" to true, source?.name to source?.installed)
         assertFalse(row(novel).favorite)
         assertEquals(FavoriteOutcome.Added, repository.addDuplicate(novel))
         assertTrue(row(novel).favorite)

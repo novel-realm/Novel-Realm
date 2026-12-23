@@ -21,8 +21,12 @@ internal fun rowDescription(row: MailboxRowSpec, time: String): String {
             chat.unreadCount)
     }
 
-    val message = if (row.typing) stringResource(R.string.messages_conversation_typing_state)
-        else chat.previewLine().resolveText().messageExcerpt().ifEmpty { null }
+    val message = when {
+        row.refused -> stringResource(R.string.messages_status_unsent)
+        row.typing -> stringResource(R.string.messages_conversation_typing_state)
+        else -> chat.previewLine().resolveText().messageExcerpt().ifEmpty { null }
+    }
+
     val pinned = stringResource(R.string.messages_mailbox_pinned_state).takeIf { chat.pinned }
     val muted = stringResource(R.string.messages_mailbox_muted_state).takeIf { chat.muted }
     val parts = listOfNotNull(chat.member.avatar().displayName(), unread, time.ifEmpty { null }, message, pinned, muted)

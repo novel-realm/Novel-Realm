@@ -9,10 +9,9 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/
 // SearchViewModel.kt and GlobalSearchViewModel.kt.
-// Modified for Novel Realm: one onAction entry; the sources of the added extensions are searched, five at a time, by
-// the repository, each through the limiter of its host; the filter of the sources with results is kept in the
-// preferences of the sources, as Mihon's globalSearchFilterState; a result follows its row as a StateFlow, where
-// Mihon's screen produces its state.
+// Modified for Novel Realm: one onAction entry; the search itself is SourceSearches, which the manual search of a
+// migration shares; the filter of the sources with results is kept in the preferences of the sources, as Mihon's
+// globalSearchFilterState.
 package com.novelrealm.mobile.feature.explore.globalsearch
 
 import androidx.lifecycle.SavedStateHandle
@@ -21,23 +20,17 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
-import com.novelrealm.mobile.core.data.source.sources.SourceEntry
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearches
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** How long a result's row stays observed once off the screen. */
-private const val RESULT_STOP_TIMEOUT_MILLIS = 5_000L
 
 /** The search of the sources at once: each row fills in as its source answers. */
 class GlobalSearchViewModel(private val globalSearchRepository: GlobalSearchRepository, saved: SavedStateHandle) :
@@ -47,6 +40,10 @@ class GlobalSearchViewModel(private val globalSearchRepository: GlobalSearchRepo
     private var lastQuery: String? = null
     private var lastPinnedOnly: Boolean? = null
     private var searchJob: Job? = null
+    private val searches = SourceSearches(globalSearchRepository, viewModelScope,
+        keeps = { it !is SearchItemResult.Loading }) { query, items ->
+        state.update { it.copy(searchedQuery = query, items = items) }
+    }
 
     init {
         viewModelScope.launch {
@@ -72,42 +69,22 @@ class GlobalSearchViewModel(private val globalSearchRepository: GlobalSearchRepo
 
     /** Mihon's search: a source keeps what it found for the same query, and only those still loading are asked. */
     private fun search() {
-        val query = state.value.searchQuery.trim().takeIf { it.isNotEmpty() } ?: return
+        val query = state.value.searchQuery?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val pinnedOnly = state.value.pinnedOnly
-        val sameQuery = lastQuery == query
 
-        if (sameQuery && lastPinnedOnly == pinnedOnly) return
+        if (lastQuery == query && lastPinnedOnly == pinnedOnly) return
 
         lastQuery = query
         lastPinnedOnly = pinnedOnly
         searchJob?.cancel()
 
-        val kept = if (sameQuery) state.value.items.found() else emptyMap()
-        val sources = globalSearchRepository.sources(pinnedOnly)
-
-        state.update { current ->
-            current.copy(searchedQuery = query, items = sources.map { source ->
-                SourceSearch(source, kept[source.id] ?: SearchItemResult.Loading)
-            }.sortedForDisplay())
-        }
-
         searchJob = viewModelScope.launch {
-            sources.filter { it.id !in kept }.forEach { source -> launch { searchSource(source, query) } }
+            val anyAdded = globalSearchRepository.hasSources()
+
+            state.update { it.copy(anyAdded = anyAdded) }
+            searches.search(query, globalSearchRepository.sources(pinnedOnly))
         }
     }
-
-    private suspend fun searchSource(source: SourceEntry, query: String) {
-        val result = sourceResult { globalSearchRepository.search(source.id, query) }
-            .fold({ novels -> SearchItemResult.Success(novels.map { row(it) }) }, { SearchItemResult.Error(it) })
-
-        state.update { current ->
-            current.copy(items = current.items.map { if (it.source.id == source.id) it.copy(result = result) else it }
-                .sortedForDisplay())
-        }
-    }
-
-    private fun row(novel: Novel): StateFlow<Novel> = globalSearchRepository.subscribe(novel)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(RESULT_STOP_TIMEOUT_MILLIS), novel)
 
     companion object {
         val Factory = viewModelFactory {
@@ -115,7 +92,3 @@ class GlobalSearchViewModel(private val globalSearchRepository: GlobalSearchRepo
         }
     }
 }
-
-/** What the sources already answered, kept when the same query searches more sources. */
-private fun List<SourceSearch>.found() =
-    filter { it.result !is SearchItemResult.Loading }.associate { it.source.id to it.result }

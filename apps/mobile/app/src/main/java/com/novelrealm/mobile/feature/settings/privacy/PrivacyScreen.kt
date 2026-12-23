@@ -13,11 +13,13 @@ import com.novelrealm.mobile.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPreferencesRequest
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
+import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 import com.novelrealm.mobile.feature.settings.group.settingsFeedback
 
 /**
@@ -27,7 +29,7 @@ import com.novelrealm.mobile.feature.settings.group.settingsFeedback
 @Composable
 internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = Modifier,
     viewModel: PrivacyViewModel = viewModel(factory = PrivacyViewModel.Factory),
-    messages: @Composable (Boolean?) -> List<Preference> = { emptyList() }) {
+    messages: @Composable (Boolean?) -> PreferenceSection = { PreferenceSection() }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reload = { viewModel.onAction(PrivacyAction.Load()) }
     ReloadEffect(onStart = reload)
@@ -36,11 +38,12 @@ internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = M
         viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = it)))
     }, navigation.onPreview, navigation.onCustomize, navigation.onBlocked, navigation.onMuted)
 
-    val items = privacyPreferences(state, links, privacySettingsLabels()) + messages(state.preferences?.privateProfile)
+    val lent = messages(state.preferences?.privateProfile)
+    val items = privacyPreferences(state, links, privacySettingsLabels()) + lent.rows
+    val feedback = settingsFeedback(state.isShown, state.error, reload)
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_privacy_title), navigation.onBack),
-        items, modifier,
-        settingsFeedback(state.preferences != null, state.error, reload))
+        items, modifier, if (feedback == NrScreenFeedback.Ready) lent.feedback else feedback)
 }
 
 @Composable

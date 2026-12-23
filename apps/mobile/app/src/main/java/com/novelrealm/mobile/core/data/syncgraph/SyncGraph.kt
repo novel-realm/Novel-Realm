@@ -2,11 +2,13 @@ package com.novelrealm.mobile.core.data.syncgraph
 
 import android.content.Context
 import com.novelrealm.client.api.SyncCoverApi
+import com.novelrealm.mobile.core.data.accountdata.LocalAccountData
+import com.novelrealm.mobile.core.data.category.CategoryRepository
+import com.novelrealm.mobile.core.data.category.CategorySettings
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.migration.migrate.MovedNovelCarry
-import com.novelrealm.mobile.core.data.session.AccountKey
-import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.session.profile
 import com.novelrealm.mobile.core.data.syncapply.SyncResponseApplier
 import com.novelrealm.mobile.core.data.synccover.CoverTransfer
 import com.novelrealm.mobile.core.data.synccover.CustomCovers
@@ -25,7 +27,6 @@ import com.novelrealm.mobile.core.data.syncschedule.SyncWorkerFactory
 import com.novelrealm.mobile.core.data.syncschedule.WorkManagerSyncWork
 import com.novelrealm.mobile.core.data.syncstatus.SyncStatusRepository
 import com.novelrealm.mobile.core.database.driver.AndroidDatabaseOpener
-import com.novelrealm.mobile.core.database.driver.PROFILE_DATABASE_FOLDER
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import com.novelrealm.mobile.core.database.profile.ProfileDatabase
 import com.novelrealm.mobile.core.database.profile.ProfileKey
@@ -34,7 +35,6 @@ import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -56,6 +56,7 @@ class SyncSources(
 
 class SyncDatabase(
     val profiles: ProfileDatabase,
+    val files: ProfileFiles,
     val handler: DatabaseHandler,
     val locks: NovelWriteLocks,
     val coverCache: CoverCache,
@@ -66,16 +67,18 @@ class SyncSignals(val dirty: DirtySignal, val chapterFinished: () -> Unit)
 
 class SyncNetwork(val retrofit: Retrofit, val json: Json)
 
+/** What the phone keeps outside the databases and that depends on the open one, each built when first used. */
+class ProfileFollowers(val categorySettings: (ProfileKey) -> CategorySettings, val accountData: () -> LocalAccountData)
+
 /**
  * The sync of the reading database and the switch of profile, wired once for the container: its jobs, its triggers,
- * the push of the server, the images of the custom covers and the line the Settings show.
+ * the push of the server, the images of the custom covers and the line the Settings show. [followers],
+ * outside the databases, follow the profile that opens.
  */
-class SyncGraph(private val sources: SyncSources) {
+class SyncGraph(private val sources: SyncSources, private val followers: ProfileFollowers) {
 
     private val profiles = sources.database.profiles
     private val handler = sources.database.handler
-    private val folder = sources.context.getDatabasePath(PROFILE_DATABASE_FOLDER)
-    private val files = ProfileFiles(folder)
     private val covers = CustomCovers(sources.database.coverCache)
 
     private val work = WorkManagerSyncWork(sources.context, SyncWorker::class.java, CoverUploadWorker::class.java)
@@ -85,8 +88,11 @@ class SyncGraph(private val sources: SyncSources) {
     }
 
     val loop by lazy {
-        SyncLoop(handler, profiles, SyncTransport.over(sources.network.retrofit), applierOf(handler),
-            sources.network.json)
+        val applier = SyncResponseApplier(handler, sources.database.locks, onCategoryMerged = {
+            profiles.session.value?.let { open -> followers.categorySettings(open.key).merged(it.absorbed, it.kept) }
+        }, onServerReset = { coverTransfer.sendAgain() })
+
+        SyncLoop(handler, profiles, SyncTransport.over(sources.network.retrofit), applier, sources.network.json)
     }
 
     val scheduler by lazy { SyncScheduler(work, loop, handler, sources.scope, hooks) }
@@ -95,12 +101,13 @@ class SyncGraph(private val sources: SyncSources) {
     val writes = ProfileWrites(profiles, sources.scope)
 
     val switcher by lazy {
-        val firstSignIn = FirstSignIn(profiles, files, AndroidDatabaseOpener(sources.context), ::applierOf)
+        val firstSignIn = FirstSignIn(profiles, sources.database.files, AndroidDatabaseOpener(sources.context),
+            ::applierOf)
 
-        ProfileSwitcher(profiles, handler, writes, firstSignIn, files, steps)
+        ProfileSwitcher(profiles, handler, writes, firstSignIn, steps)
     }
 
-    val status by lazy { SyncStatusRepository(handler, loop, scheduler, switcher) }
+    val status by lazy { SyncStatusRepository(handler, loop, scheduler, coverTransfer) }
 
     val workerFactory = SyncWorkerFactory({ scheduler }, ::uploadCovers)
 
@@ -117,26 +124,23 @@ class SyncGraph(private val sources: SyncSources) {
     }
 
     private var restartTask: () -> Unit = {}
+    private var stopWork: suspend () -> Unit = {}
     private var cancelNotifications: (ProfileKey) -> Unit = {}
     private var announceJoined: () -> Unit = {}
 
     /**
      * Opens the profile of the session and follows it. [restart] starts the activity again in a new task after a
-     * switch, [closing] cancels the notifications of a profile that closes, and [joined] tells the member the reading
-     * of this phone joined the account; the writes the screens left, as the reader's, are on [writes], which the
-     * switch drains before the database closes.
+     * switch, [stopping] ends the work of a profile that closes, the sync aside, [closing] cancels its notifications,
+     * and [joined] tells the member the reading of this phone joined the account; the writes the screens left, as the
+     * reader's, are on [writes], which the switch drains before the database closes.
      */
-    fun start(restart: () -> Unit, closing: (ProfileKey) -> Unit, joined: () -> Unit = {}) {
+    fun start(restart: () -> Unit, stopping: suspend () -> Unit, closing: (ProfileKey) -> Unit,
+        joined: () -> Unit = {}) {
         restartTask = restart
+        stopWork = stopping
         cancelNotifications = closing
         announceJoined = joined
-        sources.session.register(DeletedAccounts())
-        switcher.follow(sources.scope, sources.session.account.map { ProfileKey.of(it?.name?.toLongOrNull()) })
-    }
-
-    /** Follows the index of the extensions, whose change sends again a row refused for an unknown source. */
-    fun followIndex(changes: Flow<*>) {
-        sources.scope.launch { changes.drop(1).collect { scheduler.onIndexChanged() } }
+        switcher.follow(sources.scope, sources.session.account.map { it.profile })
     }
 
     /** The app on the screen pulls when the last pull is old, and leaving it pushes what waits for the debounce. */
@@ -167,32 +171,32 @@ class SyncGraph(private val sources: SyncSources) {
             movedNovels.carry()
             coverTransfer.downloadMissing()
 
-            if (covers.pending().isNotEmpty()) work.uploadCovers(profile)
+            if (coverTransfer.hasPending()) work.uploadCovers(profile)
         }
     }
 
     private val steps = object : ProfileSteps {
-        override suspend fun stop(profile: ProfileKey) = scheduler.stop(profile)
+        override suspend fun stop(profile: ProfileKey) {
+            stopWork()
+            scheduler.stop(profile)
+        }
 
         override fun closing(profile: ProfileKey) = cancelNotifications(profile)
 
         override suspend fun withoutSync(block: suspend () -> Unit) = loop.exclusive(block)
+
+        override suspend fun opened(profile: ProfileKey) {
+            if (profile is ProfileKey.Account) {
+                followers.categorySettings(profile).nameByUuid(CategoryRepository(handler).getAll())
+            }
+
+            followers.accountData().onProfileOpened(profile)
+        }
 
         override fun start(profile: ProfileKey) = scheduler.start(profile)
 
         override fun joined() = announceJoined()
 
         override fun restart() = restartTask()
-    }
-
-    /** The deletion of an account, here or on another device: its file goes once closed. */
-    private inner class DeletedAccounts : SessionScoped {
-        override fun onSessionEnded() = Unit
-
-        override fun onAccountDeleted(account: AccountKey) {
-            val id = account.name.toLongOrNull() ?: return
-
-            sources.scope.launch { switcher.accountDeleted(ProfileKey.Account(id)) }
-        }
     }
 }

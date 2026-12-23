@@ -1,9 +1,13 @@
 package com.novelrealm.mobile.feature.download.queue
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadWarning
 import com.novelrealm.mobile.core.data.download.work.DownloadQueueRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -55,6 +59,17 @@ class DownloadQueueViewModelTest {
         runCurrent()
 
         assertEquals(Download.State.DOWNLOADING, screen.rows.first().state)
+    }
+
+    @Test
+    fun aChapterWithoutATitleIsNamedByItsNumberInTheQueue() = runTest {
+        val screen = screen()
+        val (novel, chapters) = screen.bed.novelWithChapters(1)
+
+        screen.bed.manager.downloadChapters(novel, chapters.map { it.copy(name = "") }, autoStart = false)
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("1")), screen.rows.single().chapterTitle)
     }
 
     @Test
@@ -123,5 +138,19 @@ class DownloadQueueViewModelTest {
 
         assertTrue(screen.viewModel.uiState.value.isEmpty)
         assertTrue(screen.bed.store.restore().isEmpty())
+    }
+
+    @Test
+    fun aQueuedChapterTheSiteNoLongerListsDoesNotStopTheQueueFromSorting() = runTest {
+        val screen = screen()
+        val (novel, chapters) = screen.bed.novelWithChapters(3)
+
+        screen.bed.manager.downloadChapters(novel, chapters, autoStart = false)
+        ChapterListRepository(screen.bed.db.handler)
+            .updateFromRemote(ChapterListChange(droppedIds = listOf(chapters[1].id)))
+        screen.viewModel.onAction(DownloadQueueAction.Sort(QueueSort.NUMBER_DESCENDING))
+        runCurrent()
+
+        assertEquals(listOf(chapters[2].id, chapters[0].id), screen.bed.store.restore().map { it.chapterId })
     }
 }

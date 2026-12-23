@@ -8,17 +8,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
+import com.novelrealm.mobile.core.data.paging.ListSlice
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.core.ui.discussion.COMMENT_REMOVED
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
-import com.novelrealm.mobile.feature.profile.paging.ProfileSlice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,10 +40,7 @@ class ProfileCommentsViewModel(
 ) : ViewModel() {
     private val member = ProfileTabKey.from(handle)
     private val pager = ProfilePager(viewModelScope, { comment: MemberCommentResponse -> comment.rowId }) { cursor ->
-        when (val result = content.comments(member.memberId, member.preview, cursor)) {
-            is ApiResult.Error -> result
-            is ApiResult.Success -> ApiResult.Success(ProfileSlice(result.data.items, result.data.nextCursor))
-        }
+        content.comments(member.memberId, member.preview, cursor).map { ListSlice(it.items, it.nextCursor) }
     }
 
     private val local = MutableStateFlow(ProfileCommentsUiState(owner = member.owner))
@@ -61,12 +59,13 @@ class ProfileCommentsViewModel(
     fun onAction(action: ProfileCommentsAction) {
         when (action) {
             is ProfileCommentsAction.Load -> pager.load(action.first)
+            ProfileCommentsAction.Returned -> pager.refresh()
             is ProfileCommentsAction.Reveal -> reveal(action.comment)
             is ProfileCommentsAction.Delete -> stageRemoval(action.comment)
             is ProfileCommentsAction.Resolve -> removals.resolve(action.noticeId, action.undo)
             ProfileCommentsAction.MessageShown -> local.update { it.copy(message = null) }
-            is ProfileCommentsAction.Open, is ProfileCommentsAction.OpenNovel, is ProfileCommentsAction.OpenMember,
-            ProfileCommentsAction.Customize -> Unit
+            is ProfileCommentsAction.Open, is ProfileCommentsAction.OpenNovel,
+            is ProfileCommentsAction.OpenMember -> Unit
         }
     }
 

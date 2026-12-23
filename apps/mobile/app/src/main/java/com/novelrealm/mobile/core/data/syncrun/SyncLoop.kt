@@ -91,7 +91,13 @@ class SyncLoop(
         val state = SyncMeta.read(handler)
         val batch = state.inflight?.let(::decode) ?: collect(session, key, state, pull)
 
-        return if (batch == null) Round(SyncOutcome.Done, pull = false) else send(batch, state)
+        return if (batch == null) end() else send(batch, state)
+    }
+
+    private suspend fun end(): Round {
+        handler.write { database.sync_rejectionQueries.removeRetried() }
+
+        return Round(SyncOutcome.Done, pull = false)
     }
 
     private suspend fun send(batch: Pair<SyncRequest, InflightBatch>, state: SyncMeta): Round {
@@ -143,12 +149,19 @@ class SyncLoop(
         }
 
         val refused = SyncAnswers.storeRejections(handler, response, batch.sent, clock())
+        val accepted = batch.sent.without(refused)
         val pullEnded = state.pullFirst?.takeUnless { response.more }
 
         SyncAnswers.clampClock(handler, response)
-        applier.apply(response, batch.sent.without(refused))
+        applier.apply(response, accepted)
+        SyncAnswers.forgetRejections(handler, response, accepted, refused)
         SyncAnswers.finish(handler, response, sentAt, clock())
-        pullEnded?.let { SyncAnswers.endPullFirst(handler, repository, it) }
+
+        if (pullEnded == PULL_AFTER_RESET) applier.followReset()
+
+        val joined = pullEnded?.let { SyncAnswers.endPullFirst(handler, repository, it) }
+
+        applier.followMerges(SyncAnswers.categoryMergesOf(response) + joined.orEmpty())
 
         return response.more || pullEnded != null
     }

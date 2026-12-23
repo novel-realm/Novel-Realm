@@ -9,15 +9,13 @@ import com.novelrealm.mobile.core.data.novellookup.GetNovel
 import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.filter.FilterList
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.sourcedb.StoredSource
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
+import com.novelrealm.mobile.core.preference.store.getAndSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,13 +25,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** As Mihon's browse: a page holds 25 novels, and Paging asks for the next one before the end shows. */
 private const val PAGE_SIZE = 25
-
-/** The registry builds the sources of a catalog just read on its own scope: a reopened screen waits for it. */
-private val SOURCE_WAIT: Duration = 2.seconds
 
 /** What a browse reads of the sites: the sources of the added extensions, the index, the preferences of Explorer. */
 class BrowsedSites(
@@ -61,23 +55,19 @@ class SourceBrowseRepository(
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val registry = sites.registry
-    private val index = sites.index
     private val preferences = sites.preferences
 
-    /**
-     * The source of [sourceId], once the catalog at hand is read, as after the process was restored on this screen;
-     * null when no extension the member added gives it.
-     */
-    suspend fun source(sourceId: Long): CatalogueSource? {
-        registry.get(sourceId)?.let { return it }
+    /** The source of [sourceId]; null when no extension the member added gives it. */
+    suspend fun source(sourceId: Long): CatalogueSource? = registry.get(sourceId)
 
-        if (index.catalog.value == ExtensionCatalog.EMPTY) index.load()
-
-        return withTimeoutOrNull(SOURCE_WAIT) { registry.sources.mapNotNull { it[sourceId] }.first() }
-    }
+    /** The source of [sourceId], waited for until the member adds its extension. */
+    suspend fun awaitSource(sourceId: Long): CatalogueSource = registry.sources.mapNotNull { it[sourceId] }.first()
 
     /** The site stored for [sourceId], a stub once no extension gives it; null when the phone never stored it. */
     suspend fun storedSource(sourceId: Long): StoredSource? = rows.sourceRepository.getSource(sourceId)
+
+    /** Adds the extension of the site [key], as its button in the list of the extensions does. */
+    fun addExtension(key: String) = preferences.addedExtensions.getAndSet { it + key }
 
     fun novels(source: CatalogueSource, listing: SourceListing): Flow<PagingData<Novel>> = Pager(
         PagingConfig(pageSize = PAGE_SIZE),

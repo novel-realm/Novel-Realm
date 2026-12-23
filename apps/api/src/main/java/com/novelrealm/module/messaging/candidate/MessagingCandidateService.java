@@ -10,17 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
-import com.novelrealm.module.messaging.candidate.MessagingCandidateResponse.MessagingReach;
 import com.novelrealm.module.messaging.conversation.ConversationService;
+import com.novelrealm.module.messaging.conversation.ConversationService.ConversationProgress;
 import com.novelrealm.module.messaging.conversation.ConversationService.FollowProjection;
 import com.novelrealm.module.messaging.projection.DirectMemberResponse;
 import com.novelrealm.module.messaging.settings.MessagingSettingsResponse.EffectiveAudience;
+import com.novelrealm.module.messaging.settings.MessagingSettingsService;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 /**
  * The members a viewer may pick to write to, each with what a first message would meet: the reach follows the rule of
- * {@link ConversationService#canWrite}, every rule of a page answered by the one query that reads the page. A request
- * the viewer declined carries no conversation id: the client opens it again, which brings the request back.
+ * {@link ConversationService#reach}, all it asks answered by the one query that reads the page. A request the viewer declined
+ * carries no conversation id: the client opens it again, which brings the request back.
  */
 @Service
 public class MessagingCandidateService {
@@ -31,8 +32,11 @@ public class MessagingCandidateService {
                     AND fy.status = 'FOLLOWING') AS follows_you,
                 EXISTS (SELECT 1 FROM social_follow fg WHERE fg.follower_id = :viewer AND fg.followed_id = u.id
                     AND fg.status = 'FOLLOWING') AS viewer_follows,
-                coalesce(s.audience, CASE WHEN social_in_audience(0, u.id) THEN 'EVERYONE' ELSE 'FOLLOWERS' END) AS audience,
-                rights.readable, c.first_sender IS NOT NULL AS started,
+            """ + MessagingSettingsService.effectiveAudience("s.audience", "u.id") + """
+                 AS audience, rights.readable,
+                CASE WHEN c.first_sender IS NULL THEN 'NEW'
+                    WHEN EXISTS (SELECT 1 FROM dm_member w WHERE w.conversation_id = c.id AND w.state <> 'ACTIVE') THEN 'REQUESTED'
+                    ELSE 'ACCEPTED' END AS progress,
                 CASE WHEN NOT EXISTS (SELECT 1 FROM dm_member d WHERE d.conversation_id = c.id AND d.user_id = :viewer
                     AND d.state = 'DECLINED') THEN c.id END AS conversation_id
             """;
@@ -49,29 +53,14 @@ public class MessagingCandidateService {
                 SELECT e.novel_id, max(CASE WHEN r.latest > now() - interval '30 days' THEN 3
                     WHEN r.latest IS NOT NULL THEN 2 ELSE 1 END) AS weight
                 FROM member_novel mn JOIN novel_editions e ON e.id = mn.edition_id
-                LEFT JOIN LATERAL (SELECT max(coalesce(mc.finished_at, mc.last_read_at,
-                        to_timestamp(mc.read_changed_at / 1000.0))) AS latest
+                LEFT JOIN LATERAL (SELECT max(member_read_at(mc)) AS latest
                     FROM member_chapter mc WHERE mc.member_novel_id = mn.id AND mc.read) r ON true
                 WHERE mn.user_id = :viewer AND mn.favorite_at IS NOT NULL
                 GROUP BY e.novel_id
-            ),
-            theirs AS (
-                SELECT e.novel_id FROM social_shared_shelf s
-                    JOIN social_preference p ON p.user_id = s.user_id AND p.share_library
-                    JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
-                    JOIN member_novel_category x ON x.category_id = c.id AND x.member
-                    JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
-                    JOIN novel_editions e ON e.id = mn.edition_id
-                WHERE s.user_id = :member
-                UNION SELECT novel_id FROM social_showcase WHERE user_id = :member
-                UNION SELECT novel_id FROM review WHERE user_id = :member
-                UNION SELECT ch.novel_id FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
-                    WHERE c.user_id = :member AND c.deleted_at IS NULL
-                UNION SELECT novel_id FROM social_post WHERE author_id = :member AND hidden_at IS NULL AND deleted_at IS NULL
             )
             SELECT n.id, n.title, n.cover_image_url AS cover_url, count(*) OVER () AS total
-            FROM mine m JOIN theirs t ON t.novel_id = m.novel_id JOIN novels n ON n.id = m.novel_id
-            WHERE social_can_visit(:viewer, :member)
+            FROM mine m JOIN social_shown_novels shown ON shown.novel_id = m.novel_id JOIN novels n ON n.id = m.novel_id
+            WHERE shown.user_id = :member AND social_can_visit(:viewer, :member)
             ORDER BY m.weight DESC, n.id DESC LIMIT :shown
             """;
     /** The covers a conversation's start card shows. */
@@ -100,15 +89,16 @@ public class MessagingCandidateService {
             return CursorPageResponse.from(rows, limit, Edge::candidate, edge -> Long.toString(edge.id()));
         }
 
+        int offset = CursorPageResponse.offset(cursor);
         var rows = jdbc.sql(COLUMNS + " FROM users u " + JOINS + " WHERE" + ELIGIBLE + """
                  AND strpos(search_fold(u.pseudo), search_fold(:query)) > 0
                 ORDER BY viewer_follows DESC, starts_with(search_fold(u.pseudo), search_fold(:query)) DESC,
-                         lower(u.pseudo), u.id LIMIT :limit
+                         lower(u.pseudo), u.id OFFSET :offset LIMIT :limit
                 """)
-                .param("viewer", viewer).param("query", needle).param("limit", limit)
+                .param("viewer", viewer).param("query", needle).param("offset", offset).param("limit", limit + 1)
                 .query((r, i) -> candidate(r)).list();
 
-        return new CursorPageResponse<>(rows, null);
+        return CursorPageResponse.fromOffset(rows, limit, offset);
     }
 
     @Transactional(readOnly = true)
@@ -142,9 +132,8 @@ public class MessagingCandidateService {
         boolean following = r.getBoolean("viewer_follows");
         boolean readable = r.getBoolean("readable");
         var audience = EffectiveAudience.valueOf(r.getString("audience"));
-        boolean allowed = ConversationService.canWrite(audience, new FollowProjection(following, followsYou), () -> readable);
-        MessagingReach reach = !allowed ? MessagingReach.CLOSED
-                : !followsYou && !r.getBoolean("started") ? MessagingReach.REQUEST : MessagingReach.OPEN;
+        var reach = ConversationService.reach(audience, new FollowProjection(following, followsYou), () -> readable,
+                ConversationProgress.valueOf(r.getString("progress")));
         var member = new DirectMemberResponse(r.getLong("id"), r.getString("pseudo"), r.getString("avatar_url"), false);
 
         return new MessagingCandidateResponse(member, r.getString("bio"), followsYou, following, reach,

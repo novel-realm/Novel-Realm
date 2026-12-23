@@ -22,6 +22,7 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
+import com.novelrealm.mobile.core.designsystem.scroll.StayAtTopEffect
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
@@ -54,26 +55,30 @@ internal data class FeedRowHooks(val navigation: FeedNavigation, val sharing: Po
 
 /**
  * The posts of a tab, newest first, with no divider: the member's posts on their way or failed on top, in the order
- * they leave, then the posts, the runs of hidden posts folded into one line, and « Vous êtes à jour » at the end of
- * « Abonnements ». The list starts under the header and ends above « Publier », so that neither ever covers a post's
- * actions.
+ * they leave, even while the tab itself does not load; then the posts, the runs of hidden posts folded into one line,
+ * and « Vous êtes à jour » at the end of « Abonnements ». The list starts under the header and ends above « Publier »,
+ * so that neither ever covers a post's actions.
  */
 @Composable
 internal fun FeedList(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
     val state = page.state
 
     OutboxTopEffect(state, page.list)
+    StayAtTopEffect(page.list, state.pulling)
 
     if (state.loaded && state.canLoadMore) LoadMoreEffect(page.list) { send(FeedAction.More) }
 
     LazyColumn(Modifier.fillMaxSize(), page.list, PaddingValues(top = page.top, bottom = LIST_END)) {
+        outbox(state, hooks, send)
+
         when {
             !state.loaded && state.error == null -> item(key = "loading") { PostSkeleton() }
             !state.loaded -> filling("error") {
-                FeedError(state.error?.resolve().orEmpty(), { send(FeedAction.Retry) }, it)
+                FeedError(state.error?.resolve().orEmpty(), { send(FeedAction.Refresh) }, it)
             }
             state.visible.isEmpty() && !state.sending -> filling("empty") {
-                if (page.scope == FeedScope.Community) CommunityEmpty(it) else FollowingEmpty(hooks.elsewhere, it)
+                if (page.scope == FeedScope.Community) CommunityEmpty(it)
+                else FollowingEmpty(hooks.elsewhere, { message -> send(FeedAction.Say(message)) }, it)
             }
             else -> posts(page, hooks, send)
         }
@@ -84,13 +89,15 @@ private fun LazyListScope.filling(key: String, content: @Composable (Modifier) -
     item(key = key) { content(Modifier.fillParentMaxSize()) }
 }
 
-private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
-    val state = page.state
+private fun LazyListScope.outbox(state: FeedUiState, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
     val commands = OutboxCommands({ send(FeedAction.RetryOutbox(it)) }, { send(FeedAction.AbandonOutbox(it)) },
         hooks.navigation.editPost)
 
-    items(state.outbox, key = { "$OUTBOX_KEY-${it.key}" }) { OutboxRow(it, commands) }
+    items(state.shownOutbox, key = { "$OUTBOX_KEY-${it.key}" }) { OutboxRow(it, commands) }
+}
 
+private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
+    val state = page.state
     val rows = state.rows
     val carousel = page.scope == FeedScope.Community && rows.size > CAROUSEL_AFTER
 
@@ -98,16 +105,20 @@ private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (Feed
 
     if (carousel) {
         item(key = "suggestions") {
-            SuggestedReadersPanel(SuggestionLinks(hooks.navigation.member, hooks.navigation.readers))
+            val navigation = hooks.navigation
+
+            SuggestedReadersPanel(SuggestionLinks(navigation.member, navigation.message, navigation.readers) {
+                send(FeedAction.Say(it))
+            })
         }
 
         feedRows(rows.drop(CAROUSEL_AFTER), state, hooks, send)
     }
 
-    when (state.older) {
+    when (val older = state.older) {
         OlderPage.Loading -> item(key = OLDER_KEY) { NrLoadingFooter() }
-        OlderPage.Failed -> item(key = OLDER_KEY) {
-            NrPageError(state.error?.resolve().orEmpty(), { send(FeedAction.Retry) })
+        is OlderPage.Failed -> item(key = OLDER_KEY) {
+            NrPageError(older.error.resolve(), { send(FeedAction.More) })
         }
         OlderPage.Idle -> Unit
     }
@@ -175,7 +186,7 @@ private fun feedEvents(post: SocialPostResponse, revealed: Boolean, hooks: FeedR
  */
 @Composable
 private fun OutboxTopEffect(state: FeedUiState, list: LazyListState) {
-    val newest = state.outbox.lastOrNull()?.key
+    val newest = state.shownOutbox.lastOrNull()?.key
     val sent = state.sentId
     var seenPost by rememberSaveable { mutableStateOf(newest) }
     var seenSent by rememberSaveable { mutableStateOf(sent) }
@@ -188,6 +199,14 @@ private fun OutboxTopEffect(state: FeedUiState, list: LazyListState) {
 
         if (moved) list.scrollToItem(0)
     }
+}
+
+/** Where the posts on their way or failed end in the list, in pixels from its top, zero once none shows. */
+internal fun LazyListState.outboxBottom(): Int {
+    val last = layoutInfo.visibleItemsInfo.lastOrNull { (it.key as? String)?.startsWith(OUTBOX_KEY) == true }
+        ?: return 0
+
+    return last.offset + last.size - layoutInfo.viewportStartOffset
 }
 
 private const val OUTBOX_KEY = "outbox"

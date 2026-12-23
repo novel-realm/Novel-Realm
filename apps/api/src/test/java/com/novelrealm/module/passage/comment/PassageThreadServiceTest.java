@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -38,7 +39,7 @@ class PassageThreadServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final PassageCommentResponseService responses = mock(PassageCommentResponseService.class);
     private final PassageThreadService service = new PassageThreadService(annotationRepository,
-            userDirectory, responses);
+            userDirectory, mock(CommunityReportService.class), responses);
 
     @BeforeEach
     void signIn() {
@@ -50,7 +51,7 @@ class PassageThreadServiceTest {
     void leavesOutTheThreadOfAnIdenticalBlockElsewhereInTheChapter() {
         PassageAnnotationEntity root = comment(10L, 0);
         PassageAnnotationEntity otherSeparator = comment(12L, 2);
-        when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR, HIDDEN.asParameter()))
+        when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR, HIDDEN.asParameter(), List.of()))
                 .thenReturn(List.of(root, otherSeparator));
         List<PassageCommentResponse> thread = List.of(new PassageCommentResponse(
                 10L, 8L, "writer", null, "Text", false, false, Instant.EPOCH, List.of(), null, null,
@@ -74,13 +75,13 @@ class PassageThreadServiceTest {
         PassageAnnotationEntity first = comment(new Anchor(CHAPTER_ID, 0, SEPARATOR, null, TEXT), 10L);
         PassageAnnotationEntity last = comment(new Anchor(CHAPTER_ID, 2, SEPARATOR, TEXT, null), 12L);
         PassageAnnotationEntity writtenBefore = comment(new Anchor(CHAPTER_ID, 2, SEPARATOR, null, null), 14L);
-        when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR, HIDDEN.asParameter()))
+        when(annotationRepository.findThread(CHAPTER_ID, SEPARATOR, HIDDEN.asParameter(), List.of()))
                 .thenReturn(List.of(first, last, writtenBefore));
 
         List<PassageAnnotationEntity> atTheStart =
-                service.commentsOf(CHAPTER_ID, new AnchorRequest(0, SEPARATOR, null, TEXT), HIDDEN);
+                service.commentsOf(CHAPTER_ID, new AnchorRequest(0, SEPARATOR, null, TEXT), READER_ID);
         List<PassageAnnotationEntity> atTheEnd =
-                service.commentsOf(CHAPTER_ID, new AnchorRequest(2, SEPARATOR, TEXT, null), HIDDEN);
+                service.commentsOf(CHAPTER_ID, new AnchorRequest(2, SEPARATOR, TEXT, null), READER_ID);
 
         assertThat(atTheStart).containsExactly(first);
         assertThat(atTheEnd).containsExactly(last, writtenBefore);
@@ -91,13 +92,13 @@ class PassageThreadServiceTest {
         String ding = BlockHashes.of("[Ding!]");
         PassageAnnotationEntity second = comment(new Anchor(CHAPTER_ID, 1, ding, ding, ding), 10L);
         PassageAnnotationEntity third = comment(new Anchor(CHAPTER_ID, 2, ding, ding, ding), 12L);
-        when(annotationRepository.findThread(CHAPTER_ID, ding, HIDDEN.asParameter()))
+        when(annotationRepository.findThread(CHAPTER_ID, ding, HIDDEN.asParameter(), List.of()))
                 .thenReturn(List.of(second, third));
 
         List<PassageAnnotationEntity> ofTheSecond =
-                service.commentsOf(CHAPTER_ID, new AnchorRequest(1, ding, ding, ding), HIDDEN);
+                service.commentsOf(CHAPTER_ID, new AnchorRequest(1, ding, ding, ding), READER_ID);
         List<PassageAnnotationEntity> ofTheThird =
-                service.commentsOf(CHAPTER_ID, new AnchorRequest(2, ding, ding, ding), HIDDEN);
+                service.commentsOf(CHAPTER_ID, new AnchorRequest(2, ding, ding, ding), READER_ID);
 
         assertThat(ofTheSecond).containsExactly(second);
         assertThat(ofTheThird).containsExactly(third);

@@ -71,7 +71,7 @@ private fun ChapterCommentEditor(uiState: ChapterCommentsUiState, onAction: (Cha
             uiState.sendError?.let { DiscussionError(it.resolve()) }
             composerContext(uiState.target, uiState.replySnippet())?.let {
                 ComposerContextBar(ComposerContextContent(it.icon, uiState.displayTitle.resolve(), it.snippet),
-                    onCancel = { onAction(ChapterCommentsAction.CloseComposer) })
+                    onCancel = { onAction(ChapterCommentsAction.CancelComposer) })
             }
 
             uiState.attachedGif?.let {
@@ -92,7 +92,7 @@ private fun ChapterCommentsUiState.backAction(): ChapterCommentsAction = when {
     else -> ChapterCommentsAction.CloseComposer
 }
 
-private val ChapterCommentsUiState.displayTitle: UiText
+internal val ChapterCommentsUiState.displayTitle: UiText
     get() = if (targetDeleted) UiText.Resource(R.string.ui_comment_deleted_message) else composerTitle(target)
 
 internal fun composerTitle(target: ComposerTarget): UiText = when (target) {

@@ -57,8 +57,7 @@ internal fun AccentSwatches(selected: String?, bannerUrl: String?, enabled: Bool
         Swatch(SwatchChoice(stringResource(R.string.profile_accent_none_label), muted,
             Icons.Outlined.FormatColorReset), selected == PROFILE_COLOURS_NONE,
             enabled) { onSelect(PROFILE_COLOURS_NONE) }
-        AccentPalette.names.forEach { name ->
-            val palette = AccentPalette.named(name)
+        AccentPalette.named.forEach { (name, palette) ->
             val fill = Brush.linearGradient(listOf(palette.base, palette.light))
             val label = accentNames[name]?.let { stringResource(it) } ?: name
             Swatch(SwatchChoice(label, fill), selected == name, enabled) { onSelect(name) }

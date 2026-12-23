@@ -127,7 +127,7 @@ class EmailCaseGateTest {
     private Long insertLegacyAccount(String email) {
         return jdbc.sql("""
                 INSERT INTO users (pseudo, email, password, provider, created_at, updated_at)
-                VALUES ('Legacy', :email, 'hash', 'LOCAL', now(), now()) RETURNING id
+                VALUES (gen_random_uuid(), :email, 'hash', 'LOCAL', now(), now()) RETURNING id
                 """).param("email", email).query(Long.class).single();
     }
 

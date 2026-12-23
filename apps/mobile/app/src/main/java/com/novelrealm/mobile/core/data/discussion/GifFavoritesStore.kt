@@ -74,7 +74,7 @@ class GifFavoritesStore internal constructor(storage: SharedPreferences, account
         if (gif.id.isBlank()) return null
 
         val current = saved.read(account)
-        val index = current.favorites.indexOfFirst { it.id == gif.id || gif.url.isNotBlank() && it.url == gif.url }
+        val index = current.favorites.indexOfFirst { gif.isOf(it.id, it.url) }
         val held = current.favorites.getOrNull(index)
         val change = GifFavoriteChange(held ?: gif.toStored(), favorite = held == null, index = index.coerceAtLeast(0))
 
@@ -198,6 +198,9 @@ data class StoredGif(
 
 internal fun StoredGif.toGif(): GifResponse =
     GifResponse(height = height, id = id, previewUrl = previewUrl, url = url, width = width)
+
+/** A GIF saved from a message may have another id than the one of the picker, for the same URL. */
+internal fun GifResponse.isOf(id: String, url: String): Boolean = id == this.id || url.isNotBlank() && url == this.url
 
 internal fun GifResponse.toStored(): StoredGif =
     StoredGif(id = id, url = url, previewUrl = previewUrl, width = width, height = height)

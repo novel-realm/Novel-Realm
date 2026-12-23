@@ -30,6 +30,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressPublisher
 import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressSnapshot
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateFailure
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateReport
+import com.novelrealm.mobile.core.data.shade.post
 import kotlinx.coroutines.CoroutineScope
 
 private const val ERROR_CHANNEL = "library_update_errors"

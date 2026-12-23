@@ -1,19 +1,11 @@
 package com.novelrealm.mobile.feature.inbox.alerts
 
 import com.novelrealm.client.model.SocialNoticeResponse
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
+import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.date.calendarDay
 import java.time.ZoneId
-
-internal const val KIND_REPLY = "COMMENT_REPLY"
-internal const val KIND_MENTION = "MENTION"
-internal const val KIND_REACTION = "REACTION"
-internal const val KIND_FOLLOWER = "NEW_FOLLOWER"
-internal const val KIND_REQUEST = "FOLLOW_REQUEST"
-internal const val KIND_ACCEPTED = "FOLLOW_REQUEST_ACCEPTED"
-
-/** The kinds whose place is a comment, opened in the reader. */
-internal val COMMENT_KINDS = setOf(KIND_REPLY, KIND_MENTION, KIND_REACTION)
 
 /**
  * One row of the inbox: a notification, or the notifications of one day that say the same thing, newest first, as
@@ -47,8 +39,9 @@ private fun groupKey(row: SocialNoticeResponse, zone: ZoneId): String? {
     val day = calendarDay(row.createdAt, zone) ?: return null
 
     return when {
-        row.kind == KIND_REACTION && row.commentId != null -> "reaction:${row.commentKind}:${row.commentId}:$day"
-        row.kind == KIND_FOLLOWER -> "followers:$day"
+        row.noticeKind == NoticeKind.REACTION && row.commentId != null ->
+            "reaction:${row.commentKind}:${row.commentId}:$day"
+        row.noticeKind == NoticeKind.NEW_FOLLOWER -> "followers:$day"
         else -> null
     }
 }

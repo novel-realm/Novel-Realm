@@ -58,7 +58,7 @@ class SyncReplayService {
         refusedCategories.forEach(uuid -> findings.refuseOverQuota(Named.category(uuid)));
         SyncApplyService.refuseMembershipsOfRefused(batch.novels(), refusedCategories, findings);
         Set<SyncNovelId> refusedClears = unheldClears(userId, batch.historyClears());
-        refusedClears.forEach(novel -> findings.refuseOverQuota(Named.novel(novel)));
+        SyncApplyService.refuseClears(batch.novels(), refusedClears, findings);
         Set<SyncNovelId> refusedWhole = new HashSet<>(refusedClears);
         refusedWhole.addAll(SyncApplyService.namingAny(batch.novels(), refusedCategories));
         List<SyncNovelPush> pushes = batch.novels().stream()

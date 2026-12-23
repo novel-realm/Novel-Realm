@@ -4,8 +4,9 @@ import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.api.MessageReportApi
 import com.novelrealm.client.model.DirectMessageRequest
 import com.novelrealm.client.model.DirectReactionRequest
-import com.novelrealm.client.model.DirectReportRequest
 import com.novelrealm.client.model.EditRequest
+import com.novelrealm.client.model.ReportReason
+import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.mobile.core.network.safeApiCall
 
 class MessageRepository(private val api: DirectMessageApi, private val reports: MessageReportApi) {
@@ -29,8 +30,8 @@ class MessageRepository(private val api: DirectMessageApi, private val reports: 
         if (emoji == null) api.unreact(id, messageId) else api.react(id, messageId, DirectReactionRequest(emoji))
     }
 
-    suspend fun report(id: Long, messageId: Long?, reason: String) = safeApiCall {
-        val body = DirectReportRequest(reason)
+    suspend fun report(id: Long, messageId: Long?, reason: ReportReason) = safeApiCall {
+        val body = SocialReportRequest(reasonCode = reason)
 
         if (messageId == null) reports.reportConversation(id, body) else reports.reportMessage(id, messageId, body)
     }

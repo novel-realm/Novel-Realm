@@ -5,12 +5,16 @@ import com.novelrealm.client.model.ChangePasswordRequest
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.accountdata.AccountStores
+import com.novelrealm.mobile.core.data.accountdata.ErasureNotes
+import com.novelrealm.mobile.core.data.accountdata.LocalAccountData
 import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.data.syncprofile.ProfileFiles
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -24,8 +28,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -42,10 +48,14 @@ class AccountViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private var account = ACCOUNT
     private var passwordFailure: Exception? = null
     private var deletionFailure: Exception? = null
     private var whileDeleting: () -> Unit = {}
+    private val phone by lazy { ProfileFiles(folder.root) }
     private var lastPasswordChange: ChangePasswordRequest? = null
 
     private val profileApi = FakeProfileApi().apply {
@@ -65,7 +75,12 @@ class AccountViewModelTest {
         onAuthenticated(token = "jeton", pseudo = ACCOUNT.pseudo)
     }
 
-    private fun createViewModel() = AccountViewModel(userRepository(profileApi = profileApi), sessionStore)
+    private fun createViewModel(): AccountViewModel {
+        val data = LocalAccountData(ErasureNotes(InMemorySharedPreferences()), { phone },
+            AccountStores(emptyList(), emptyList()), { ACCOUNT.id }, {}, mainDispatcherRule.dispatcher)
+
+        return AccountViewModel(userRepository(profileApi = profileApi), sessionStore, data)
+    }
 
     @Test
     fun theScreenKnowsThePseudoToTypeAndWhetherTheAccountHasAPassword() = runTest {
@@ -180,6 +195,15 @@ class AccountViewModelTest {
         createViewModel().onAction(AccountAction.DeleteAccount)
 
         assertEquals(listOf("pseudo-Lia"), forgotten)
+    }
+
+    @Test
+    fun theDeletionKnowsWhetherAnotherAccountHasDataOnThePhone() = runTest {
+        assertTrue(createViewModel().uiState.value.aloneOnPhone)
+
+        File(folder.root, "reading-2.db").createNewFile()
+
+        assertFalse(createViewModel().uiState.value.aloneOnPhone)
     }
 
     @Test

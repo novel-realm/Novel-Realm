@@ -131,7 +131,8 @@ class QuoteCollectionService {
             return quoteRepository.findQuotes(new QuoteSearch(userId, List.of(), pattern, since), pageable);
         }
 
-        List<Long> chapterIds = chapterCatalog.chaptersOfNovel(request.novelId()).stream()
+        List<Long> chapterIds = novelCatalog.currentWorkId(request.novelId()).stream()
+                .flatMap(novelId -> chapterCatalog.chaptersOfNovel(novelId).stream())
                 .map(ChapterResponse::id)
                 .toList();
         if (chapterIds.isEmpty()) {

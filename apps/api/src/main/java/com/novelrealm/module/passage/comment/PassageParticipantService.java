@@ -39,7 +39,7 @@ class PassageParticipantService {
             String email, Long chapterId, AnchorRequest passage, @Nullable String query, @Nullable Long replyToId) {
         Long requesterId = userDirectory.requireIdByEmail(email);
         List<PassageAnnotationEntity> latestFirst =
-                threadService.commentsOf(chapterId, passage, userDirectory.hiddenFrom(requesterId)).reversed().stream()
+                threadService.commentsOf(chapterId, passage, requesterId).reversed().stream()
                         .filter(comment -> !comment.isDeleted())
                         .toList();
 

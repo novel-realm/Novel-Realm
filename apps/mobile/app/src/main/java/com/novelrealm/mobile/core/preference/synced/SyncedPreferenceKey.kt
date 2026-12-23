@@ -6,12 +6,11 @@ package com.novelrealm.mobile.core.preference.synced
  * settings a new novel starts with. [key] is both the preference's key and the name the server keeps it under in
  * `member_preference`; [kind] is the type its value has, so that the sync writes it as a JSON value of that type.
  *
- * Every other preference stays on the device. The preference classes take these keys from here, so that the list and
- * the preferences it names cannot drift apart.
+ * Every other preference stays on the device, most in the settings of the account. The preference classes take these
+ * keys from here, so that the list and the preferences it names cannot drift apart.
  */
 enum class SyncedPreferenceKey(val key: String, val kind: Kind) {
     THEME_MODE("themeMode", Kind.STRING),
-    ACCENT("accent", Kind.STRING),
     APP_THEME("appTheme", Kind.STRING),
     PURE_BLACK("pureBlack", Kind.BOOLEAN),
     READER_THEME("reader.themeId", Kind.STRING),

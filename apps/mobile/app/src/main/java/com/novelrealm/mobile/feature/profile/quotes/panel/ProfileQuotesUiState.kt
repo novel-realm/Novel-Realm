@@ -126,11 +126,18 @@ internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiSta
     return copy(pinned = null, cards = cards + (cardKey(home, pinned = false) to print))
 }
 
+/** The pinned card, which no page of the grid holds, takes the words of [tile] once its veil is lifted. */
+internal fun ProfileQuotesUiState.revealed(tile: QuoteTile): ProfileQuotesUiState =
+    if (pinned?.key == tile.key) copy(pinned = tile) else this
+
 /** A saved quote and its published tile leave the grid together during the undo window. */
 private val QuoteTile.removalId: Long get() = quoteId ?: postId ?: id
 
 sealed interface ProfileQuotesAction {
     data class Load(val first: Boolean) : ProfileQuotesAction
+
+    /** The member came back to the tab, which reads again the cards it shows. */
+    data object Returned : ProfileQuotesAction
     data class SelectSegment(val segment: QuoteSegment) : ProfileQuotesAction
     data class Print(val tile: QuoteTile, val width: Int, val pinned: Boolean = false) : ProfileQuotesAction
     data class Forget(val tile: QuoteTile, val pinned: Boolean = false) : ProfileQuotesAction

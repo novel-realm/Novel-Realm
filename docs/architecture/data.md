@@ -15,7 +15,7 @@ A structural change therefore appears twice, as a new migration and in `db/init/
 
 ## Tables by module
 
-Each table is written by one module of the API, as the reviewer rule `backend-modules-and-libraries` asks. Another module may read a table in a query, as `social` reads `member_chapter` for the statistics of a member, and refers to its rows by id, but it never writes them. The ownership below was read from the entities of each module (`@Table`) and from its native `INSERT`, `UPDATE` and `DELETE` statements.
+Each table is written by one module of the API, as the reviewer rule `backend-modules-and-libraries` asks. Another module may read a table in a query, as `social` reads `member_chapter` and `member_chapter_finish` for the statistics of a member, and refers to its rows by id, but it never writes them. The ownership below was read from the entities of each module (`@Table`) and from its native `INSERT`, `UPDATE` and `DELETE` statements.
 
 The following table gives the tables each module writes and the section of this page that draws them:
 
@@ -30,7 +30,7 @@ The following table gives the tables each module writes and the section of this 
 | `passage` | `passage_annotation`, `quote_card` | [Discussion and passages](#discussion-and-passages) |
 | `release` | none: it answers from its configuration with the release the server runs | |
 | `review` | `review` | [Catalogue](#catalogue) |
-| `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
+| `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_chapter_finish`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
 | `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `report_attachment`, `report_image`, `community_usage`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_retained_reader`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
 
 The diagrams below show keys and the columns that give a table its shape, not every column. A table of another domain appears as an empty box, and almost every table also names a member in `users`, so a diagram leaves out the links to `users` that would add nothing to its shape. A solid line is a foreign key; a dotted line is a reference the schema does not enforce, which the text beside the diagram explains.
@@ -41,9 +41,9 @@ The catalogue holds the novels members report from the sources the app reads, an
 
 A row of `novel_editions` is an edition: the work as one source publishes it, at an `address` of that source and in one `language`. The pair of `source` and `address` is unique, so a source page is one edition. The `address` is the one the extension of the source in the app gives the page, such as `/novels/<slug>` on chikari, so that every member's report of a page finds one edition. A novel stored before the editions has an edition of the reserved source `legacy`, which no client may send. A chapter belongs to one edition through `edition_id` and is numbered by `chapter_number`, unique within its edition only: two editions of a work may hold the same number, so the numbers of a work are always read in one edition. `novel_id` repeats the work of the edition so that the queries by novel need no join, and the chapter keeps the number the source gives it in `source_number`, its `address` at the source, which every chapter has, and the time the source published it.
 
-An administrator may merge two works that are the same book, as [Merge two works](../runbooks/merge-two-works.md) shows. The editions of the absorbed work move to the kept work with their chapters, and each module moves what it holds of the absorbed work in the same transaction, from the reviews to the notifications; then the row of the absorbed work goes. An edition a merge brought in records when in `merged_at`, which stays null for the editions the work had of its own, and the editions of a work are listed with its own first, so that its default edition does not change. `work_merge` keeps one row per merge, unique by `absorbed_novel_id`, with the title of the absorbed work and the administrator who merged it. Its `kept_novel_id` has no foreign key, which the dotted line shows: the kept work may itself be absorbed later, and the reads of a novel by id follow the chain of merges from an absorbed id to the work that holds its editions now. The reads of a novel's reviews and of the counts of its comments do too, so that a link the app kept from before the merge still loads. A count of the chapters of a work for a member takes one edition, the one the member reads it in, since the chapters of two editions are the same story twice: the finished novels of the stats of a profile and the finished novel the composer of the Fil suggests.
+An administrator may merge two works that are the same book, as [Merge two works](../runbooks/merge-two-works.md) shows. The editions of the absorbed work move to the kept work with their chapters, and each module moves what it holds of the absorbed work in the same transaction, from the reviews to the notifications; then the row of the absorbed work goes. An edition a merge brought in records when in `merged_at`, which stays null for the editions the work had of its own, and the editions of a work are listed with its own first, so that its default edition does not change. `work_merge` keeps one row per merge, unique by `absorbed_novel_id`, with the title of the absorbed work and the administrator who merged it. Its `kept_novel_id` has no foreign key, which the dotted line shows: the kept work may itself be absorbed later, and the reads of a novel by id follow the chain of merges from an absorbed id to the work that holds its editions now. The reads of a novel's reviews, of the counts of its comments and of the quotes a member keeps of it do too, so that a link the app kept from before the merge still loads. A count of the chapters of a work for a member takes one edition, the one the member reads it in, since the chapters of two editions are the same story twice: the finished novels of the stats of a profile.
 
-Members fill the catalogue, by reporting the sheet of a novel the app read on a source, as [Sheet reports](../features/sheets.md) explains. The first report of a page creates its work and its edition, whose `reported_by` names the member and whose `last_reported_at` says when a report last wrote the fields of the sheet. Only that member's reports write the fields again, at most once every 6 hours. A chapter is stored without its text, which the app reads from the source, and the reactions, comments and quotes of its passages keep the anchor the app sends, as [Reading](../features/reading.md#passage-anchors) explains. Its `address` is its key within the edition, which the unique index `chapters_edition_address_uq` holds, and the server gives it the next `chapter_number` after the last one of the edition, in the order the report lists the chapters, which is the order of the site, so that `chapter_number` is an ordinal while `source_number` keeps the decimals, such as 1.5. `listed_late` marks a chapter a report added before chapters the edition held, and `reported_by` names the member who reported a chapter first, null once that member's account is deleted; the partial index `idx_chapters_reported_by` serves that deletion. The index `idx_chapters_edition_id`, on the edition and the id of the chapters, serves the chapter lists of the app. The chapters of a novel are read in the order of `source_number`, else `chapter_number`, then `chapter_number` and `id`.
+Members fill the catalogue, by reporting the sheet of a novel the app read on a source, as [Sheet reports](../features/sheets.md) explains. The first report of a page creates its work and its edition, whose `reported_by` names the member and whose `last_reported_at` says when a report last wrote the fields of the sheet. Only that member's reports write the fields again, at most once every 6 hours. Once their account is deleted, `reported_by` is null, and the next member to report the edition takes it over, then writes the fields in turn. The `language` is that of the variant of the source that lists the novel, which a report under the key of a variant corrects. A chapter is stored without its text, which the app reads from the source, and the reactions, comments and quotes of its passages keep the anchor the app sends, as [Reading](../features/reading.md#passage-anchors) explains. Its `address` is its key within the edition, which the unique index `chapters_edition_address_uq` holds, and the server gives it the next `chapter_number` after the last one of the edition, in the order the report lists the chapters, which is the order of the site, so that `chapter_number` is an ordinal while `source_number` keeps the decimals, such as 1.5. `listed_late` marks a chapter a report added before chapters the edition held, and `reported_by` names the member who reported a chapter first, null once that member's account is deleted; the partial index `idx_chapters_reported_by` serves that deletion. The index `idx_chapters_edition_id`, on the edition and the id of the chapters, serves the chapter lists of the app. The chapters of a novel are read in the order of `source_number`, else `chapter_number`, then `chapter_number` and `id`.
 
 ```mermaid
 erDiagram
@@ -68,7 +68,7 @@ erDiagram
     varchar source "chikari, or legacy for a novel without source"
     varchar address "unique with source"
     varchar language
-    bigint reported_by FK "the member who reported it first, null for the ingestion"
+    bigint reported_by FK "the member who writes its fields, null until the next report takes it over"
     timestamptz last_reported_at "when a report last wrote the fields of its sheet"
     timestamptz merged_at "null for the work's own editions"
   }
@@ -105,7 +105,7 @@ Members write about a chapter in two places. `chapter_comment` holds the threads
 
 Mentions, reactions and votes serve both kinds of comment. Their rows name the comment by `source_kind` (`CHAPTER_COMMENT` or `PASSAGE_COMMENT`) and `source_id`, without a foreign key, which the dotted lines show; a unique constraint keeps one reaction per emoji, one vote and one mention per member and comment. `gif_favorite` holds the GIFs a member keeps, by the identifier of the GIF provider.
 
-The SQL function `spoiler_open(viewer, author, chapter, marked)` reads the chapters the viewer's devices synced as read, `member_chapter` by the catalogue's `chapter_id` it caches, and the viewer's `spoiler_mode` to decide whether a viewer may see what a member wrote about a chapter; [The spoiler gate](../features/reading.md#the-spoiler-gate) explains where it applies and how.
+The SQL function `spoiler_open(viewer, author, chapter, marked)` reads the chapters the viewer's devices synced as read, `member_chapter` by the catalogue's `chapter_id` it caches, and the viewer's `spoiler_mode` to decide whether a viewer may see what a member wrote about a chapter; [The spoiler gate](../features/reading.md#the-spoiler-gate) explains where it applies and how. `member_read_at(reading)` gives the time a member read a chapter, from a row of `member_chapter`, to the stats of a profile, the suggestions of readers and the novels in common of a conversation.
 
 ```mermaid
 erDiagram
@@ -252,6 +252,10 @@ What a member shows of themselves lives in `social_preference`: a private profil
 
 `social_in_audience` checks profile privacy, including access to [retained publications](security.md#privacy-and-blocking). `social_can_visit` adds the block check for deliberate visits. `social_can_read` also excludes muted authors from feeds and keeps the previous API's filter for posts and replies during a rollback.
 
+Five functions hold the rules of the chapter and passage comments, for a `source` and an id. `comment_reported` tells whether the viewer reported the comment or the one that opened its thread, which `comment_can_read` and `notification_visible` leave out. `comment_can_read` and `comment_can_visit` ask the two questions above of the comment's author and of the one who opened its thread, as [Privacy and blocking](security.md#privacy-and-blocking) explains. `comment_marked` tells whether the comment or the one that opened its thread carries a spoiler mark. `notification_visible` decides whether a member still hears of a comment, and `notification_listed` which lines of [the bell](../features/notifications.md#the-bell) show.
+
+The view `social_shown_novels` lists the novels a member shows anyone who may read their profile, through a shared shelf, a favourite, a review, a chapter comment or a post. [Public profiles](../features/social.md#public-profiles) tells what reads it.
+
 Before removing follows, requests and their notices, the server copies a private author's approved followers into `social_retained_reader`. It keeps `private_profile` even when the approved audience is empty. Each grant belongs to the original viewer id and disappears when that viewer closes their account. Pending requests confer no access. The grants allow readers to see existing posts and replies without adding anyone to their follow lists.
 
 ```mermaid
@@ -366,17 +370,18 @@ erDiagram
 
 ## Sync
 
-The sync keeps the copy of each member's library, reading, categories and settings that their devices share, as [Sync](../features/sync.md) explains. Its rows are named by natural keys, never by the catalogue's ids: a novel by the family key of its source and its address there, a chapter by its address within the novel, a category by its `uuid`, a setting by its key. `edition_id` and `chapter_id` only cache the catalogue's row at that address once the catalogue holds it, and a deletion in the catalogue sets them to null without touching the member's row. A report that creates an edition or adds chapters to one fills them in the rows that waited for it, which the partial index `member_novel_unlinked` finds by their address. Each value group carries the stamp of its last change in a `*_changed_at` column and the device whose change of it won last in a `*_changed_by` column, or in `changed_by` for a row of one group, a membership or a setting, and each row the `seq` the member's syncs gave it when it last changed: `member_sync_state` holds the last one, and its row lock serialises the syncs of one member. `sync_batch` remembers the batches of the last two weeks, so that a batch sent again applies once, and `sync_device` the last batch each device saw acknowledged. A removal is a row too, a membership with `member` false or a category with `deleted_at`, so that it reaches every device; the member rows are never purged. `member_cover` holds the images of the custom covers by the SHA-256 that `member_novel.custom_cover` names.
+The sync keeps the copy of each member's library, reading, categories and settings that their devices share, as [Sync](../features/sync.md) explains. Its rows are named by natural keys, never by the catalogue's ids: a novel by the family key of its source and its address there, a chapter by its address within the novel, a category by its `uuid`, a setting by its key. `edition_id` and `chapter_id` only cache the catalogue's row at that address once the catalogue holds it, and a deletion in the catalogue sets them to null without touching the member's row. A report that creates an edition or adds chapters to one fills them in the rows that waited for it, which the partial index `member_novel_unlinked` finds by their address. Each value group carries the stamp of its last change in a `*_changed_at` column and the device whose change of it won last in a `*_changed_by` column, or in `changed_by` for a row of one group, a membership or a setting, and each row the `seq` the member's syncs gave it when it last changed: `member_sync_state` holds the last one, and its row lock serialises the syncs of one member. `sync_batch` remembers the batches of the last two weeks, so that a batch sent again applies once, and `sync_device` the last batch each device saw acknowledged. A removal is a row too, a membership with `member` false or a category with `deleted_at`, so that it reaches every device; the member rows are never purged. `member_chapter_finish` holds every time a chapter was read to its end, of which `member_chapter.finished_at` keeps the last. `member_cover` holds the images of the custom covers by the SHA-256 that `member_novel.custom_cover` names.
 
 ```mermaid
 erDiagram
   accTitle: Tables of the sync
-  accDescr: A member has a sync state, batches and devices. Their novels hold chapters and memberships in categories; the clears of their history, their settings and the images of their covers stand beside them. A novel and a chapter may cache the edition and the chapter of the catalogue at their address.
+  accDescr: A member has a sync state, batches and devices. Their novels hold chapters, with each time they were finished, and memberships in categories; the clears of their history, their settings and the images of their covers stand beside them. A novel and a chapter may cache the edition and the chapter of the catalogue at their address.
   users ||--o| member_sync_state : "syncs under"
   users ||--o{ sync_batch : "sent"
   users ||--o{ sync_device : "syncs from"
   users ||--o{ member_novel : "keeps"
   member_novel ||--o{ member_chapter : "holds"
+  member_chapter ||--o{ member_chapter_finish : "was finished at"
   member_novel ||--o{ member_novel_category : "is filed by"
   member_category ||--o{ member_novel_category : "files"
   users ||--o{ member_history_clear : "cleared"
@@ -415,6 +420,10 @@ erDiagram
     bigint chapter_id FK
     bigint seq
   }
+  member_chapter_finish {
+    bigint member_chapter_id PK, FK
+    timestamptz finished_at PK
+  }
   member_category {
     bigint id PK
     bigint user_id FK, UK
@@ -449,11 +458,11 @@ erDiagram
 
 ## Accounts and notifications
 
-`users.deleted_at` is null for an active account. The unique index on `lower(email)` makes addresses unique regardless of case. `provider` identifies password or Google sign-in. `sessions_valid_from` changes when a member resets their password. Administrator access comes from `app.admin-emails`. [Security and privacy](security.md) describes the checks.
+`users.deleted_at` is null for an active account. The unique index on `lower(email)` makes addresses unique regardless of case, and `users_pseudo_lower_key` does the same for the pseudos of active accounts. A pseudo is measured, compared and stored without the spaces around it, with one plain space for any run of spaces inside it, and without the characters that show nothing, so that two names never differ only by what nobody sees. The joiners and variation selectors stay where they draw something: in an emoji and in the scripts that use them. Letters of two alphabets that look alike, such as the Latin and the Cyrillic `a`, stay two different names. A pseudo stored before that rule stays as it is. `provider` identifies password or Google sign-in. `sessions_valid_from` changes when a member resets their password. Administrator access comes from `app.admin-emails`. [Security and privacy](security.md) describes the checks.
 
 Closing an account keeps its distinct `users.id` as the author of shared content. This preserves the foreign keys of discussions, reviews and conversations. For a former author, `users_account_check` requires the label `Deleted account` and null values for the email, password, provider, bio, avatar, banner and language. A new registration with the same address gets its own id.
 
-The bell reads two tables. `notification` holds replies, mentions and reactions, and groups several reactions on one unread row through `event_count`. `social_notice` holds new followers, follow requests and accepted requests, once per follow and kind. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts, and the id the sync knows the phone by, so that a change the phone pushed does not ring it back. [Notifications](../features/notifications.md) explains the bell and the push.
+The bell reads two tables. `notification` holds replies, mentions and reactions, and groups the reactions to one message on one unread row, which `comment_reaction` and `comment_vote` name in their `notice_id`. `social_notice` holds new followers, follow requests and accepted requests, once per follow and kind. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts, and the id the sync knows the phone by, so that a change the phone pushed does not ring it back. [Notifications](../features/notifications.md) explains the bell and the push.
 
 ```mermaid
 erDiagram
@@ -468,7 +477,7 @@ erDiagram
   users {
     bigint id PK
     varchar email UK "unique without regard to case"
-    varchar pseudo
+    varchar pseudo UK "unique without regard to case, among active accounts"
     varchar provider "LOCAL or GOOGLE"
     timestamptz sessions_valid_from
     timestamptz deleted_at
@@ -481,7 +490,6 @@ erDiagram
     bigint actor_id FK
     bigint novel_id FK
     bigint chapter_id FK
-    int event_count
     boolean is_read
   }
   social_notice {

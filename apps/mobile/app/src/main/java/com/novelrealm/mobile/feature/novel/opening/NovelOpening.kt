@@ -16,6 +16,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -49,7 +52,8 @@ internal fun NovelPageRepository.openedNovel(novelId: Long, marks: ChapterMarkRe
 }
 
 /**
- * The list of [novel]'s chapters as drawn, read once its rows, its settings, its swipes or its [downloads] changed.
+ * The list of [novel]'s chapters as drawn, read once its rows, its settings, its swipes or its [downloads] changed. A
+ * chapter the site removed is in it while it is downloaded.
  * While the site lists them, [hold] tells which rows are drawn: see [ListingHold].
  */
 internal fun NovelPageRepository.rows(novel: Flow<Novel>, novelId: Long, downloads: ChapterDownloads,
@@ -60,7 +64,11 @@ internal fun NovelPageRepository.rows(novel: Flow<Novel>, novelId: Long, downloa
     emitAll(combine(novel, listed, look(), downloads.downloadedOnly, downloads.changes) {
             row, (chapterRows, mode), look, downloadedOnly, _ ->
         val states = ChapterDownloadView(downloadedOnly, downloads.statesOf(row, chapterRows))
-        val shown = growth.shown(mode, chapterRows) { all ->
+        val kept = chapterRows.filter {
+            it.removedAt == null || states.states[it.id] == Download.State.DOWNLOADED
+        }
+
+        val shown = growth.shown(mode, kept) { all ->
             all.applyFilters(row, downloadedOnly) { states.states[it.id] == Download.State.DOWNLOADED }
         }
 
@@ -95,11 +103,19 @@ internal fun <T> Flow<T>.settledWhileOpening(window: Duration, empty: (T) -> Boo
     coroutineScope {
         val values = this@settledWhileOpening.conflate().produceIn(this)
         val opening = Opening<T>(empty)
+        val opened = launch { delay(window) }
 
-        withTimeoutOrNull(window) {
-            for (value in values) opening.take(value)?.let { emit(it.value) }
+        // Only the wait for a list ends with the window: a list being drawn as it ends is drawn to its end.
+        while (true) {
+            val next = select<Held<T>?> {
+                opened.onJoin { null }
+                values.onReceiveCatching { list -> list.takeIf { it.isSuccess }?.let { Held(it.getOrThrow()) } }
+            } ?: break
+
+            opening.take(next.value)?.let { emit(it.value) }
         }
 
+        opened.cancel()
         opening.held?.let { emit(it.value) }
 
         for (value in values) emit(value)

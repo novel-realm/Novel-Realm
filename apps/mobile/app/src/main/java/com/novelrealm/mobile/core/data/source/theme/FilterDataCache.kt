@@ -55,23 +55,26 @@ class FilterDataCache(
     fun read(): Kept? =
         stored.get()?.let { Kept(it.data, fresh = clock() - it.savedAt <= FRESH_FOR.inWholeMilliseconds) }
 
-    /** Fetches the data in the background with [fetch], unless a fetch runs, too many failed or the file is fresh. */
-    fun refresh(fetch: suspend () -> JsonElement): Job? {
+    /**
+     * Fetches the data in the background with [fetch], unless a fetch runs, too many failed or the file is fresh; data
+     * the source cannot read is fetched again by [force], however fresh.
+     */
+    fun refresh(force: Boolean = false, fetch: suspend () -> JsonElement): Job? {
         if (failures.get() >= MAX_FAILED_FETCHES || !fetching.compareAndSet(false, true)) return null
 
         return scope.launch {
             try {
-                refreshAfterLoading(fetch)
+                refreshAfterLoading(force, fetch)
             } finally {
                 fetching.set(false)
             }
         }
     }
 
-    private suspend fun refreshAfterLoading(fetch: suspend () -> JsonElement) {
+    private suspend fun refreshAfterLoading(force: Boolean, fetch: suspend () -> JsonElement) {
         loading.join()
 
-        if (read()?.fresh == true) return
+        if (!force && read()?.fresh == true) return
 
         if (fetched(fetch)) failures.set(0) else failures.incrementAndGet()
     }

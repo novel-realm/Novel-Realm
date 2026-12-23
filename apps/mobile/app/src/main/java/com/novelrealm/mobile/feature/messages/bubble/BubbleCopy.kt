@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.OutlinedFlag
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.thread.SendStatus
 import java.time.Instant
 import kotlin.math.abs
 
@@ -49,37 +51,71 @@ internal fun bubbleCopy() = BubbleCopy(mapOf(
     R.string.messages_bubble_report_label to stringResource(R.string.messages_bubble_report_label),
     R.string.messages_bubble_actions_description to stringResource(R.string.messages_bubble_actions_description),
     R.string.messages_bubble_react_label to stringResource(R.string.messages_bubble_react_label),
+    R.string.common_retry to stringResource(R.string.common_retry),
+    R.string.common_delete to stringResource(R.string.common_delete),
 ))
 
 internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, now: Instant = Instant.now()):
+    List<NrMenuItemSpec> = when {
+    item.send != SendStatus.Sent -> unsentActions(item, events, copy)
+    item.message.removed -> listOfNotNull(removeForMe(item, events, copy))
+    else -> sentActions(item, events, copy, now)
+}
+
+private fun removeForMe(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy) =
+    NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_me_label],
+        { events.send(ConversationAction.Remove(item.message.id, false)) },
+        Icons.Outlined.DeleteOutline, destructive = true).takeIf { item.canHide }
+
+private fun sentActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, now: Instant):
     List<NrMenuItemSpec> {
     val msg = item.message
     val send = events.send
-    val forMe = NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_me_label],
-        { send(ConversationAction.Remove(msg.id, false)) },
-        Icons.Outlined.DeleteOutline, destructive = true)
-
-    if (msg.removed) return listOf(forMe)
-
-    val text = if (item.veil != null) null else
-        msg.text?.takeIf { it.isNotBlank() } ?: msg.share?.quoteText?.takeIf { it.isNotBlank() }
 
     return listOfNotNull(
         NrMenuItemSpec(copy[R.string.messages_bubble_reply_label], { send(ConversationAction.Reply(msg)) },
             Icons.AutoMirrored.Outlined.Reply)
-            .takeIf { item.canInteract },
-        text?.let { NrMenuItemSpec(copy[R.string.messages_bubble_copy_label], { events.copy(it) },
-            Icons.Outlined.ContentCopy) },
+            .takeIf { item.replyable },
+        copyAction(item, events, copy),
         NrMenuItemSpec(copy[R.string.messages_bubble_edit_label], { send(ConversationAction.Edit(msg)) },
             Icons.Outlined.Edit)
-            .takeIf { item.mine && item.canInteract && msg.editable(now) },
+            .takeIf { item.mine && item.replyable && msg.editable(now) },
         NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_everyone_label],
             { send(ConversationAction.Remove(msg.id, true)) },
             Icons.AutoMirrored.Outlined.Undo, destructive = true).takeIf { item.mine && item.canUnsend },
-        forMe,
+        removeForMe(item, events, copy),
         NrMenuItemSpec(copy[R.string.messages_bubble_report_label],
             { send(ConversationAction.OpenReport(msg.id)) }, Icons.Outlined.OutlinedFlag)
             .takeIf { !item.mine },
+    )
+}
+
+private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy): NrMenuItemSpec? {
+    val text = item.message.text?.takeIf { it.isNotBlank() }
+        ?: item.message.share?.quoteText?.takeIf { it.isNotBlank() }
+
+    return text?.takeIf { item.veil == null }?.let {
+        NrMenuItemSpec(copy[R.string.messages_bubble_copy_label], { events.copy(it) }, Icons.Outlined.ContentCopy)
+    }
+}
+
+/**
+ * What a message the server does not have offers: a copy, and unless it is leaving, a correction or its deletion. Only
+ * a refused one is sent again by hand: one that waits does so on its own.
+ */
+private fun unsentActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy): List<NrMenuItemSpec> {
+    val send = events.send
+    val copying = copyAction(item, events, copy)
+    val key = item.message.clientId?.takeIf { item.send != SendStatus.Sending } ?: return listOfNotNull(copying)
+
+    return listOfNotNull(
+        NrMenuItemSpec(copy[R.string.common_retry], { send(ConversationAction.Retry(key)) }, Icons.Outlined.Refresh)
+            .takeIf { item.canRetry && item.send == SendStatus.Failed },
+        NrMenuItemSpec(copy[R.string.messages_bubble_edit_label], { send(ConversationAction.Rework(key)) },
+            Icons.Outlined.Edit).takeIf { item.canRework },
+        copying,
+        NrMenuItemSpec(copy[R.string.common_delete], { send(ConversationAction.Discard(key)) },
+            Icons.Outlined.DeleteOutline, destructive = true),
     )
 }
 
@@ -93,7 +129,7 @@ internal fun SwipeToReply(item: BubbleItem, events: BubbleEvents, modifier: Modi
     }
 
     NrSwipeRow(NrSwipeSpec(item.message.clientId?.toString() ?: item.message.id,
-        start = reply.takeUnless { item.mine }, end = reply.takeIf { item.mine }, enabled = item.canInteract,
+        start = reply.takeUnless { item.mine }, end = reply.takeIf { item.mine }, enabled = item.replyable,
         hasActionMenu = true, activationDistance = NrSpace.hero + NrSpace.sm, background = { _, offset, threshold ->
             ReplyHint(offset, threshold)
         }), modifier, content)

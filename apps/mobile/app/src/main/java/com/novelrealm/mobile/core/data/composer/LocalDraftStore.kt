@@ -2,12 +2,19 @@ package com.novelrealm.mobile.core.data.composer
 
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+
+/** What [screen] last did with the draft in [file]: it wrote it or, once [cleared], sent or erased it. */
+internal class DraftTouch(val file: File, val screen: Any, val cleared: Boolean)
 
 internal class LocalDraftStore(
     private val scope: CoroutineScope,
@@ -16,12 +23,20 @@ internal class LocalDraftStore(
 ) {
     private var last: Job? = null
 
+    /** The last touch of each draft: another screen may still show it, or wait for the server to take it. */
+    internal val touches = ConcurrentHashMap<File, DraftTouch>()
+    internal val clears = MutableSharedFlow<DraftTouch>(extraBufferCapacity = CLEAR_BUFFER)
+
     /** A screen stays bound to its original owner through a late response or sign-out. */
     fun open(): DraftFolder? = account()?.let { owner -> DraftFolder(owner, { account() == owner }, this) }
 
-    fun erase(owner: Long) {
-        enqueue(owner) { it.deleteRecursively() }
+    /** Deletes the drafts of [owner] after the writes already asked for, and returns once they are gone. */
+    suspend fun erase(owner: Long) {
+        enqueue(owner) { it.deleteRecursively() }.await()
     }
+
+    /** What the disk holds under [name] for [owner] now, whatever still waits to be written. */
+    internal fun stored(owner: Long, name: String): String? = read(File(File(root(), owner.toString()), name))
 
     /** A screen can close while its last keystroke or discard is still waiting to reach disk. */
     @Synchronized
@@ -44,6 +59,10 @@ internal class LocalDraftStore(
 
         return task
     }
+
+    private companion object {
+        const val CLEAR_BUFFER = 16
+    }
 }
 
 class DraftFolder internal constructor(
@@ -53,14 +72,27 @@ class DraftFolder internal constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    internal fun clear(name: String) {
+    /** The drafts of [owner] as a screen sends or erases them. */
+    internal val clears: Flow<DraftTouch> = store.clears.filter { it.file.parent == owner.toString() }
+
+    internal fun clear(name: String, screen: Any = this) {
+        val touch = DraftTouch(key(name), screen, cleared = true)
+        store.touches[touch.file] = touch
+        store.clears.tryEmit(touch)
         store.enqueue(owner) { folder -> File(folder, name).delete() }
     }
 
     internal fun isActive() = active()
 
-    internal fun <T> save(name: String, serializer: KSerializer<T>, value: T?) =
-        store.enqueue(owner) { folder -> persist(File(folder, name), serializer, value) }
+    internal fun lastTouch(name: String): DraftTouch? = store.touches[key(name)]
+
+    internal fun <T> save(name: String, serializer: KSerializer<T>, value: T?, screen: Any = this): Deferred<Boolean?> {
+        store.touches[key(name)] = DraftTouch(key(name), screen, cleared = false)
+
+        return store.enqueue(owner) { folder -> persist(File(folder, name), serializer, value) }
+    }
+
+    private fun key(name: String) = File(owner.toString(), name)
 
     private fun <T> persist(file: File, serializer: KSerializer<T>, value: T?): Boolean {
         if (!active()) return false

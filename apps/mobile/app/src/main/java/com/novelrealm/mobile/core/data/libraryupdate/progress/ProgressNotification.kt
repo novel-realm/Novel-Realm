@@ -5,7 +5,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateReceiver
-import com.novelrealm.mobile.core.data.libraryupdate.notify.chop
+import com.novelrealm.mobile.core.data.shade.chop
 import java.math.RoundingMode
 import java.text.NumberFormat
 

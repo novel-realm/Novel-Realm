@@ -38,6 +38,22 @@ public class CommentReactionService {
     }
 
     /**
+     * Whether the user has the emoji on the message.
+     *
+     * @throws ApiException when the string is not an emoji
+     */
+    @Transactional(readOnly = true)
+    public boolean holds(SourceKind kind, Long messageId, Long userId, String rawEmoji) {
+        return !reactionsOf(kind, messageId, userId, requireEmoji(rawEmoji)).isEmpty();
+    }
+
+    @Transactional(readOnly = true)
+    public CommentReactionsResponse current(SourceKind kind, Long messageId, Long userId) {
+        return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
+                .getOrDefault(messageId, CommentReactionsResponse.none(messageId));
+    }
+
+    /**
      * Puts the emoji on the message, or removes it when the user had put it, and returns the reactions after it. The
      * toggles of one reader run one after the other: two taps at once would both find nothing to remove, and the
      * second insert would break the unique key. A reaction stored before the emojis were qualified, {@code ❤} for
@@ -47,16 +63,12 @@ public class CommentReactionService {
      */
     @Transactional
     public CommentReactionsResponse toggle(SourceKind kind, Long messageId, Long userId, String rawEmoji) {
-        String emoji = EmojiValidator.sanitize(rawEmoji)
-                .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
+        String emoji = requireEmoji(rawEmoji);
 
         userDirectory.lockWriter(userId);
         policy.record(userId, CommunityPolicyService.Action.REACTION);
 
-        List<CommentReactionEntity> same = reactionRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
-                .stream()
-                .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
-                .toList();
+        List<CommentReactionEntity> same = reactionsOf(kind, messageId, userId, emoji);
 
         if (same.isEmpty()) {
             reactionRepository.save(new CommentReactionEntity(kind, messageId, userId, emoji));
@@ -66,8 +78,7 @@ public class CommentReactionService {
 
         reactionRepository.flush();
 
-        return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
-                .getOrDefault(messageId, CommentReactionsResponse.none(messageId));
+        return current(kind, messageId, userId);
     }
 
     /**
@@ -102,6 +113,16 @@ public class CommentReactionService {
         if (!messageIds.isEmpty()) {
             reactionRepository.deleteBySourceKindAndSourceIdIn(kind, messageIds);
         }
+    }
+
+    private static String requireEmoji(String rawEmoji) {
+        return EmojiValidator.sanitize(rawEmoji).orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
+    }
+
+    private List<CommentReactionEntity> reactionsOf(SourceKind kind, Long messageId, Long userId, String emoji) {
+        return reactionRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId).stream()
+                .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
+                .toList();
     }
 
     /**

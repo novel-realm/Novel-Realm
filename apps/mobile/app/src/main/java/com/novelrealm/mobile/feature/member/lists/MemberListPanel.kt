@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.member.lists
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -31,7 +32,7 @@ import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.client.model.MemberSummaryResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberListTab
-import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
+import com.novelrealm.mobile.core.designsystem.frame.FrameBanner
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageState
 import com.novelrealm.mobile.core.designsystem.highlight.rememberArrivalFlash
@@ -57,7 +58,6 @@ import com.novelrealm.mobile.core.ui.person.PersonSkeletonList
 import com.novelrealm.mobile.core.ui.person.PersonTrailing
 import com.novelrealm.mobile.core.ui.person.SuggestionEvents
 import com.novelrealm.mobile.core.ui.person.SuggestionsSection
-import com.novelrealm.mobile.core.ui.person.SuggestionsView
 import com.novelrealm.mobile.core.ui.person.identity
 import com.novelrealm.mobile.core.ui.person.toPersonRow
 import com.novelrealm.mobile.feature.member.rows.MemberTabLook
@@ -65,12 +65,12 @@ import com.novelrealm.mobile.feature.member.rows.PeopleFailure
 import com.novelrealm.mobile.feature.member.rows.RequestsRow
 import com.novelrealm.mobile.feature.member.rows.memberTabLook
 import com.novelrealm.mobile.feature.member.rows.nextPageItem
+import com.novelrealm.mobile.feature.member.rows.refreshFeedback
 import com.novelrealm.mobile.feature.member.rows.rowMotion
 
 private const val FLASH_ALPHA = 0.14f
 private const val SHORT_LIST = 10
 private const val EMPTY_SUGGESTIONS = 5
-private const val CAROUSEL_MIN = 4
 private val EmptyHeight = NrSocialGeometry.emptyPanelHeight
 
 /** What a page receives from its screen: the filter of the bar, the new followers to flash and the member's pseudo. */
@@ -86,8 +86,7 @@ private data class MemberListEvents(val page: MemberListPage, val send: (MemberL
             MemberMenuItem.RemoveFollower -> send(MemberListAction.RemoveFollower(person.id))
             MemberMenuItem.Mute -> send(MemberListAction.Mute(person.id))
             MemberMenuItem.Unmute -> send(MemberListAction.Mute(person.id, muted = false))
-            MemberMenuItem.StopSuggesting -> send(MemberListAction.DismissSuggestion(person.id))
-            MemberMenuItem.ForgetRecent -> Unit
+            MemberMenuItem.StopSuggesting, MemberMenuItem.ForgetRecent -> Unit
         }
     }
 
@@ -107,7 +106,6 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
     val send = viewModel::onAction
     val events = MemberListEvents(page, send, args.navigation)
     val notices = state.removals.notices() + state.notices.map { memberNotice(it) }
-    val suggested = state.suggestions?.notices.orEmpty().map { memberNotice(it) }
 
     SideEffect(args.query) { send(MemberListAction.Filter(args.query)) }
 
@@ -117,10 +115,8 @@ internal fun MemberListPanel(page: MemberListPage, args: MemberListArgs, modifie
 
     Box(modifier.fillMaxSize()) {
         MemberListContent(state, args, events)
-        NrSnackbarHost(memberNotices(notices + suggested) { id, undo ->
-            if (notices.any { it.id == id }) send(MemberListAction.NoticeHandled(id, undo))
-            else send(MemberListAction.SuggestionNoticeHandled(id))
-        }, Modifier.align(Alignment.BottomCenter))
+        NrSnackbarHost(memberNotices(notices) { id, undo -> send(MemberListAction.NoticeHandled(id, undo)) },
+            Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -147,9 +143,12 @@ private fun MemberListContent(state: MemberListUiState, args: MemberListArgs, ev
         pageState.firstLoad -> PersonSkeletonList()
         state.rows.isEmpty() && error != null -> PeopleFailure(error, stringResource(R.string.member_list_load_error),
             { events.send(MemberListAction.Retry) }, Modifier.fillMaxSize())
-        else -> PullRefresh(PullRefreshSpec(state.refreshing, true, { events.send(MemberListAction.Refresh) })) {
-            LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = NrSpace.lg)) {
-                listItems(state, args, look, events)
+        else -> Column {
+            FrameBanner(pageState.refreshFeedback { events.send(MemberListAction.Refresh) })
+            PullRefresh(PullRefreshSpec(state.refreshing, true, { events.send(MemberListAction.Refresh) })) {
+                LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = NrSpace.lg)) {
+                    listItems(state, args, look, events)
+                }
             }
         }
     }
@@ -217,19 +216,16 @@ private fun LazyListScope.suggestionItems(state: MemberListUiState, events: Memb
 
     if (suggested.failed || state.query.isNotBlank() || state.page.cursor != null) return
 
-    val menu = listOf(MemberMenuItem.Message, MemberMenuItem.StopSuggesting, MemberMenuItem.Report)
     val actions = SuggestionEvents({ events.navigation.onProfile(it.id) },
         { events.send(MemberListAction.FollowSuggestion(it)) }, { events.send(MemberListAction.DismissSuggestion(it)) },
-        events.navigation.onSearch, menu, events::pick)
+        events.navigation.onMessage, events.navigation.onSearch, { events.send(MemberListAction.SuggestionFailed(it)) })
 
     when {
         rows.isEmpty() && !(suggested.loaded && suggested.rows.isEmpty()) -> item(key = "suggestions") {
-            val first = suggested.rows.take(EMPTY_SUGGESTIONS)
-            SuggestionsSection(SuggestionsView(first, suggested.busy, !suggested.loaded, EMPTY_SUGGESTIONS), actions)
+            SuggestionsSection(suggested, EMPTY_SUGGESTIONS, actions)
         }
-        rows.isNotEmpty() && rows.size < SHORT_LIST && suggested.carouselShown() -> item(key = "carousel") {
-            PersonCarousel(SuggestionsView(suggested.rows, suggested.busy), actions,
-                Modifier.padding(top = NrLayout.sectionGap))
+        rows.isNotEmpty() && rows.size < SHORT_LIST -> item(key = "carousel") {
+            PersonCarousel(suggested, actions, Modifier.padding(top = NrLayout.sectionGap))
         }
     }
 }
@@ -237,6 +233,3 @@ private fun LazyListScope.suggestionItems(state: MemberListUiState, events: Memb
 /** The owner's Followers tab opens on the Follow requests row while requests wait, received or sent. */
 private fun MemberListUiState.requestsShown(page: MemberListPage): Boolean =
     page.owner && page.tab == MemberListTab.Followers && summary != null && summary.received + summary.sent > 0
-
-private fun SuggestedReaders.carouselShown(): Boolean =
-    loaded && (rows.size >= CAROUSEL_MIN || touched.isNotEmpty()) && rows.any { it.member.id !in touched }

@@ -10,9 +10,9 @@
 // Ported from mihonapp/mihon at 6770b88, MangaActionRow of app/src/main/java/eu/kanade/presentation/manga/components/
 // MangaInfoHeader.kt.
 // Modified for Novel Realm: the kit's HeaderAction, as the novel page of main drew it; the reviews of the community in
-// place of the trackers, reachable once the server knows the novel; the heart's haptic and the long press of the
-// WebView that copies the page's address, as MangaScreen.kt of app/src/main/java/eu/kanade/tachiyomi/ui/manga/ wires
-// them.
+// place of the trackers, for which a novel the server does not know is linked first; the heart's haptic and the long
+// press of the WebView that copies the page's address, as MangaScreen.kt of app/src/main/java/eu/kanade/tachiyomi/ui/
+// manga/ wires them.
 package com.novelrealm.mobile.feature.novel.header
 
 import android.content.ClipData
@@ -44,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.button.HeaderActionSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.ContentAlpha
+import com.novelrealm.mobile.feature.novel.reviews.ReviewsLink
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
@@ -54,7 +55,8 @@ data class NovelFiguresLine(val serverNovelId: Long, val rating: Double?, val ra
 
 /**
  * What the row shows of a novel: in the library or not, its next update and whether it was set by hand, the
- * community's figures, and the address of its page on the site, which the WebView button opens.
+ * community's figures, the address of its page on the site, which the WebView button opens, and its reviews while the
+ * server does not know the novel.
  */
 @Immutable
 data class NovelActionFacts(
@@ -63,6 +65,7 @@ data class NovelActionFacts(
     val customInterval: Boolean,
     val figures: NovelFiguresLine?,
     val webUrl: String?,
+    val reviews: ReviewsLink = ReviewsLink(),
 )
 
 /** What the row does; [onEditCategories] is the long press of the heart, as Mihon. */
@@ -96,8 +99,9 @@ internal fun NovelActionRow(facts: NovelActionFacts, actions: NovelActionRowActi
         HeaderAction(HeaderActionSpec(nextUpdateLabel(facts.nextUpdate), Icons.Outlined.HourglassEmpty,
             if (facts.customInterval) colors.primary else inactive, enabled = facts.favorite), actions.onEditInterval,
             Modifier.weight(1f))
-        HeaderAction(HeaderActionSpec(reviewsLabel(facts.figures), Icons.Outlined.StarOutline, inactive,
-            enabled = facts.figures != null), actions.onReviews, Modifier.weight(1f))
+        HeaderAction(HeaderActionSpec(reviewsLabel(facts), Icons.Outlined.StarOutline, inactive,
+            enabled = facts.figures != null || (facts.reviews.askable && !facts.reviews.asking)), actions.onReviews,
+            Modifier.weight(1f))
 
         facts.webUrl?.let { url -> WebViewAction(url, inactive, actions.onWebView) }
     }
@@ -131,9 +135,13 @@ private fun nextUpdateLabel(nextUpdate: Instant?): String {
 
 @Composable
 @ReadOnlyComposable
-private fun reviewsLabel(figures: NovelFiguresLine?): String {
+private fun reviewsLabel(facts: NovelActionFacts): String {
+    val figures = facts.figures
     val rating = figures?.rating?.takeIf { (figures.ratingCount ?: 0) > 0 }
 
-    return if (rating != null) stringResource(R.string.novel_reviews_rating_label, rating)
-        else stringResource(R.string.common_reviews_title)
+    return when {
+        rating != null -> stringResource(R.string.novel_reviews_rating_label, rating)
+        facts.reviews.asking -> stringResource(R.string.novel_reviews_asking_label)
+        else -> stringResource(R.string.common_reviews_title)
+    }
 }

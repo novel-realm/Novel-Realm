@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapterlookup.applyFilters
 import com.novelrealm.mobile.core.data.chapterlookup.chaptersFiltered
+import com.novelrealm.mobile.core.data.chapterlookup.nextUnread
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.Novel
 import kotlin.math.floor
@@ -37,7 +38,7 @@ sealed interface ChapterListItem {
 /**
  * A novel's chapter list as its screen shows it: the [chapters] its filters keep in its order, the [items] drawn with
  * the gaps between them, the [total] of its chapters, how many its numbers miss, whether a filter hides some, and
- * Mihon's [next] chapter to read, [started] once one was read.
+ * Mihon's [next] chapter to read, never one the site removed, [started] once one was read.
  */
 @Immutable
 data class NovelChapterList(
@@ -78,11 +79,10 @@ internal fun chapterListOf(novel: Novel, rows: List<Chapter>, hideMissing: Boole
 
     val missing = if (hideMissing) 0 else rows.map { it.chapterNumber }.missingChaptersCount()
 
-    val descending = novel.sortDescending()
-    val next = if (descending) chapters.lastOrNull { !it.read } else chapters.firstOrNull { !it.read }
+    val next = chapters.filter { it.removedAt == null }.nextUnread(novel)
 
-    return NovelChapterList(chapters, items, rows.size, missing, novel.chaptersFiltered(downloads.downloadedOnly), next,
-        rows.any { it.read || it.position != ChapterPosition.START }, states, downloads.downloadedOnly)
+    return NovelChapterList(chapters, items, rows.size, missing, novel.chaptersFiltered(downloads.downloadedOnly),
+        next, rows.any { it.read || it.position != ChapterPosition.START }, states, downloads.downloadedOnly)
 }
 
 /** Mihon's separators: between two chapters whose numbers skip some, the count of those skipped. */

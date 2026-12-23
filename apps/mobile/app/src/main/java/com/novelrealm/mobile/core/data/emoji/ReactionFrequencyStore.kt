@@ -69,8 +69,8 @@ class ReactionFrequencyStore internal constructor(private val storage: SharedPre
         }
     }
 
-    override fun onAccountDeleted(account: AccountKey) {
-        synchronized(lock) { storage.edit { remove(keyOf(account.name)) } }
+    fun forget(accountId: Long) {
+        synchronized(lock) { storage.edit { remove(keyOf(accountId.toString())) } }
     }
 
     // A value unreadable after a change of format starts a new history rather than break the reactions.

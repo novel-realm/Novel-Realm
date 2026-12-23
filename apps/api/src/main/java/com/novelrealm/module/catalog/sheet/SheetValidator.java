@@ -4,11 +4,14 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
+import com.novelrealm.module.catalog.edition.EditionService.SourcePage;
 import com.novelrealm.module.catalog.extension.ExtensionIndexService;
 import com.novelrealm.module.catalog.extension.ExtensionSiteResponse;
 import com.novelrealm.module.catalog.extension.SiteAddressValidator;
@@ -19,11 +22,13 @@ import com.novelrealm.platform.web.ApiException;
 
 /**
  * The checks of a report against the site of its source, beyond the shape its record checks: the source is one of the
- * extensions, publishes in the language reported, and every address is on its site. The source is kept under its
- * family key, so that the language variants of one site, which share its host and its novels, name one edition. An
- * address on one of its hosts is kept relative to it, as the app stores it, so that both forms name the same page, and
- * must then be a path of its site as {@link SiteAddressValidator} says, the rule the sync applies too. A cover is kept
- * only on a host the source serves its covers from, by the rule of the sync too: every member sees it.
+ * extensions, publishes in the language reported, and the address of the novel is on its site. A chapter whose address
+ * is not one of the site is left out alone, so that one entry a source lists wrong never keeps its novel from the
+ * catalogue. The source is kept under its family key, so that the language variants of one site, which share its host
+ * and its novels, name one edition. An address on one of its hosts is kept relative to it, as the app stores it, so
+ * that both forms name the same page, and must then be a path of its site as {@link SiteAddressValidator} says, the
+ * rule the sync applies too. A cover is kept only on a host the source serves its covers from, by the rule of the sync
+ * too: every member sees it.
  */
 @Component
 class SheetValidator {
@@ -41,12 +46,12 @@ class SheetValidator {
     }
 
     /**
-     * The report under the family key of its source, with every address relative to the site of its source and its
-     * cover dropped when it is on another host.
+     * The report under the family key of its source, with every address relative to the site of its source, the
+     * chapters without one left out, and its cover dropped when it is on another host.
      *
      * @throws UnknownSourceException when the index lists no such source
      * @throws ApiException {@code SOURCE_LANGUAGE_MISMATCH} when the source does not publish in the language reported,
-     *     {@code ADDRESS_NOT_ON_SOURCE} when an address is on another site
+     *     {@code ADDRESS_NOT_ON_SOURCE} when the address of the novel is not one of the site
      */
     SheetReportRequest validated(SheetReportRequest report) {
         ExtensionSiteResponse site = extensionIndex.requireSite(report.source());
@@ -55,31 +60,44 @@ class SheetValidator {
             throw new ApiException(CatalogErrorKind.SOURCE_LANGUAGE_MISMATCH);
         }
 
+        String address = addressOnSite(site, report.address());
+
+        if (address == null) {
+            throw new ApiException(CatalogErrorKind.ADDRESS_NOT_ON_SOURCE);
+        }
+
         List<SheetChapterRequest> chapters = report.chapters().stream()
-                .map(chapter -> new SheetChapterRequest(relativeAddress(site, chapter.address()), chapter.name(),
-                        chapter.number(), chapter.publishedAt()))
+                .flatMap(chapter -> Optional.ofNullable(addressOnSite(site, chapter.address())).stream()
+                        .map(kept -> new SheetChapterRequest(kept, chapter.name(), chapter.number(),
+                                chapter.publishedAt())))
                 .toList();
 
         String cover = SiteAddressValidator.coverOnSite(site, report.coverUrl());
 
-        return new SheetReportRequest(site.family(), relativeAddress(site, report.address()), report.language(),
-                report.title(), report.author(), cover, report.joinWorkId(), chapters);
+        return new SheetReportRequest(site.family(), address, report.language(), report.title(), report.author(),
+                cover, report.joinWorkId(), chapters);
     }
 
-    /** The family key of a source, or the key itself when the index does not list it, as a lookup of it finds none. */
-    String familyOf(String source) {
+    /**
+     * The page a lookup asks about, named as a report of it is kept. One no report could name, of a source the index
+     * does not list or off its site, stays as asked, and the catalogue holds none such.
+     */
+    SourcePage pageOf(String source, String address) {
         try {
-            return extensionIndex.requireSite(source).family();
+            ExtensionSiteResponse site = extensionIndex.requireSite(source);
+            String kept = addressOnSite(site, address);
+
+            return new SourcePage(site.family(), kept == null ? address.strip() : kept);
         } catch (UnknownSourceException unknown) {
-            return source;
+            return new SourcePage(source, address.strip());
         }
     }
 
     /**
-     * The address relative to the site: as it is when it names no host, else its path, query and fragment; either way a
-     * path from the root of the site.
+     * The address relative to the site: as it is when it names no host, else its path, query and fragment; null unless
+     * it is on a host of the site and gives a path from its root.
      */
-    static String relativeAddress(ExtensionSiteResponse site, String address) {
+    static @Nullable String addressOnSite(ExtensionSiteResponse site, String address) {
         String trimmed = address.strip();
         String absolute = trimmed.startsWith(NETWORK_PATH) ? SECURE_SCHEME + trimmed : trimmed;
 
@@ -88,22 +106,19 @@ class SheetValidator {
         }
 
         URI page = parsed(absolute);
-        String host = page.getHost();
 
-        if (page.getScheme() == null || !WEB_SCHEMES.contains(page.getScheme().toLowerCase(Locale.ROOT))
-                || host == null || !site.isServedBy(host)) {
-            throw new ApiException(CatalogErrorKind.ADDRESS_NOT_ON_SOURCE);
-        }
-
-        return sitePath(pathOf(page));
+        return page != null && isOn(site, page) ? sitePath(pathOf(page)) : null;
     }
 
-    private static String sitePath(String path) {
-        if (!SiteAddressValidator.isSitePath(path)) {
-            throw new ApiException(CatalogErrorKind.ADDRESS_NOT_ON_SOURCE);
-        }
+    private static boolean isOn(ExtensionSiteResponse site, URI page) {
+        String host = page.getHost();
 
-        return path;
+        return page.getScheme() != null && WEB_SCHEMES.contains(page.getScheme().toLowerCase(Locale.ROOT))
+                && host != null && site.isServedBy(host);
+    }
+
+    private static @Nullable String sitePath(String path) {
+        return SiteAddressValidator.isSitePath(path) ? path : null;
     }
 
     private static String pathOf(URI page) {
@@ -114,11 +129,11 @@ class SheetValidator {
         return path + query + fragment;
     }
 
-    private static URI parsed(String address) {
+    private static @Nullable URI parsed(String address) {
         try {
             return new URI(address);
         } catch (URISyntaxException malformed) {
-            throw new ApiException(CatalogErrorKind.ADDRESS_NOT_ON_SOURCE);
+            return null;
         }
     }
 }

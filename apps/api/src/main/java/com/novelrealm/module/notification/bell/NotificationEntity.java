@@ -26,7 +26,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  */
 @Entity
 @Table(name = "notification")
-@SQLRestriction("not social_hidden(user_id, actor_id)")
+@SQLRestriction("notification_listed(id, user_id, actor_id, type, comment_kind, comment_id)")
 class NotificationEntity {
 
     static final int MAX_EXCERPT_LENGTH = 200;
@@ -77,10 +77,6 @@ class NotificationEntity {
 
     @Column(name = "is_read", nullable = false)
     private boolean read;
-
-    // The reactions grouped on a message; 1 for a reply or a mention.
-    @Column(name = "event_count", nullable = false)
-    private int eventCount = 1;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -184,10 +180,6 @@ class NotificationEntity {
 
     boolean isRead() {
         return read;
-    }
-
-    int getEventCount() {
-        return eventCount;
     }
 
     Instant getCreatedAt() {

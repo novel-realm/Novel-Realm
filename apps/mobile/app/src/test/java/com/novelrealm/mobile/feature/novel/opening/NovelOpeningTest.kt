@@ -41,4 +41,21 @@ class NovelOpeningTest {
 
         assertEquals(listOf(0, 10) to listOf(OPENING_MILLIS to 12, 500L to 13), duringTheOpening to shown.drop(2))
     }
+
+    @Test
+    fun aListStillBeingDrawnWhenThePageOpenedIsDrawnToItsEnd() = runTest {
+        val shown = mutableListOf<Int>()
+        val lists = flow {
+            emit(10)
+            delay(OPENING_MILLIS * 2)
+            emit(11)
+        }
+
+        lists.settledWhileOpening(OPENING_MILLIS.milliseconds) { it == 0 }.collect {
+            delay(OPENING_MILLIS + 1)
+            shown += it
+        }
+
+        assertEquals(listOf(10, 11), shown)
+    }
 }

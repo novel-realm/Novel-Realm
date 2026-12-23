@@ -127,6 +127,18 @@ class ThreadCommentTest {
     }
 
     @Test
+    fun onlyAReplyToAnotherReaderWhoIsStillThereMentionsThem() {
+        val reply = reply(mention = null)
+
+        assertEquals(reply.author, reply.mentionedOnReply(root = false))
+        assertNull(root().mentionedOnReply(root = true))
+        assertNull(reply.copy(mine = true).mentionedOnReply(root = false))
+        assertNull(reply.copy(deleted = true).mentionedOnReply(root = false))
+        assertNull(reply.copy(authorDeleted = true).mentionedOnReply(root = false))
+        assertNull(reply.copy(pseudo = " ").mentionedOnReply(root = false))
+    }
+
+    @Test
     fun highlightingMarksTheRootOrTheOneReplyNamed() {
         val thread = root().copy(replies = listOf(reply(mention = null)))
 

@@ -27,20 +27,22 @@ class NoticeRowAccessibilityTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val notice = SocialNoticeResponse(postId = null, conversationId = null, id = "social-12", seq = 12L, kind = KIND_REQUEST,
+    private val notice = SocialNoticeResponse(postId = null, conversationId = null, id = "social-12", seq = 12L, kind = "FOLLOW_REQUEST",
         read = false, createdAt = "2026-12-05T08:00:00Z", actorId = 9L, actorPseudo = "Camille", eventCount = 1,
         actorAvatarUrl = null, novelId = null, novelTitle = null, chapterId = null, chapterNumber = null,
         commentKind = null, commentId = null, blockIndex = null, excerpt = null, chapterRef = null,
-        novelRef = null)
+        novelRef = null, replyId = null, messageId = null)
     private fun unread() = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
         text(R.string.inbox_notice_unread_state))
 
     @Test
     fun theUnreadStateAndTheOpenActionBelongToOneFullSizeTarget() {
+        // A request has its two answers in the row, whose touch targets reach the middle of it
+        val follower = notice.copy(kind = "NEW_FOLLOWER")
         var opens = 0
         compose.setContent {
             NovelRealmTheme(motion = NrMotion.Instant) {
-                NoticeRow(NoticeRowSpec(NoticeGroup(listOf(notice))), NoticeEvents({ opens++ }, {}))
+                NoticeRow(NoticeRowSpec(NoticeGroup(listOf(follower))), NoticeEvents({ opens++ }, {}))
             }
         }
 
@@ -76,8 +78,8 @@ class NoticeRowAccessibilityTest {
             }
         }
 
-        compose.onNodeWithText(text(R.string.inbox_notice_accept_label)).performClick()
-        compose.onNodeWithText(text(R.string.inbox_notice_decline_label)).performClick()
+        compose.onNodeWithText(text(R.string.common_accept)).performClick()
+        compose.onNodeWithText(text(R.string.common_decline)).performClick()
         compose.runOnIdle {
             assertEquals(listOf(true, false), answers)
             assertEquals(0, opens)

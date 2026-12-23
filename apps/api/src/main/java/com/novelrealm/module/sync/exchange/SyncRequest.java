@@ -1,10 +1,11 @@
 package com.novelrealm.module.sync.exchange;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -48,6 +49,9 @@ public record SyncRequest(
     static final int MAX_CATEGORIES = 1_000;
     static final int MAX_HISTORY_CLEARS = 1_000;
     static final int MAX_PREFERENCES = 200;
+
+    /** The finishes one batch sends of one chapter at most, far above what a member reads of it between two syncs. */
+    static final int MAX_FINISHES = 1_000;
     static final int CURSOR_LENGTH = 200;
 
     /** The chapters of the batch, all its novels together. */
@@ -83,7 +87,12 @@ public record SyncRequest(
      * @param url         its address at the source, relative to its site: its key within the novel
      * @param name        its title at the source, empty when it has none
      * @param number      the number the device recognized, -1 when it found none
-     * @param durationAdd the reading time, in milliseconds, the device added since its last batch; added once per batch
+     * @param durationAdd the reading time, in milliseconds, the device added since its last batch; added once per
+     *                    batch. A negative one, which a clock set back while reading gives, adds nothing
+     * @param finishes    every time the reader finished the chapter that the device does not know the server holds, in
+     *                    epoch milliseconds, null when there is none: {@code finished} tells the last one alone, and
+     *                    each is a reading of its own for the calendar. The first finish of a chapter read before it
+     *                    comes with the time of that earlier reading. One sent twice counts once
      */
     public record SyncChapterPush(
             @NotBlank String url,
@@ -94,7 +103,20 @@ public record SyncRequest(
             @Nullable @Valid SyncFinished finished,
             @Nullable @Valid SyncPosition position,
             @Nullable @Valid SyncReading history,
-            @Min(0) long durationAdd) {}
+            long durationAdd,
+            @Nullable @Size(max = MAX_FINISHES) List<@NotNull Long> finishes) {
+
+        /** The times the reader finished the chapter that this push tells, the last one included. */
+        public Set<Long> allFinishes() {
+            Set<Long> all = new LinkedHashSet<>(finishes == null ? List.of() : finishes);
+
+            if (finished != null && finished.value() != null) {
+                all.add(finished.value());
+            }
+
+            return all;
+        }
+    }
 
     /**
      * A category the device changed. Its uuid is its identity on every device; a deletion is final.
@@ -159,7 +181,7 @@ public record SyncRequest(
     public record SyncMembership(@NotNull UUID uuid, boolean member, long at) {}
 
     /**
-     * When the reader finished the chapter, which feeds the reading calendar.
+     * When the reader last finished the chapter.
      *
      * @param value in epoch milliseconds, null while it is not finished
      */

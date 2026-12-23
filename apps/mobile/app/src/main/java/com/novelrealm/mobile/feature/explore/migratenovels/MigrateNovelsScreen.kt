@@ -136,7 +136,7 @@ private fun MigratableNovelRow(novel: MigratableNovel, selected: Boolean, onClic
         .heightIn(min = NrSize.row)
         .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
         verticalAlignment = Alignment.CenterVertically) {
-        NovelCover(novel.coverUrl, novel.title,
+        NovelCover(novel.cover, novel.title,
             Modifier.width(NrNovelGeometry.compactCover).clickable(onClick = onClickCover))
 
         NrText(NrTextRole.Secondary, novel.title, Modifier.weight(1f).padding(start = MaterialTheme.padding.medium),

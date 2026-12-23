@@ -1,11 +1,7 @@
 package com.novelrealm.mobile.feature.reader.comment.composer
 
 import com.novelrealm.client.model.CreateChapterCommentRequest
-import com.novelrealm.client.model.CreatePassageCommentRequest
-import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
@@ -17,31 +13,29 @@ import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
-import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
-import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
-import com.novelrealm.mobile.core.data.passage.PassageRepository
-import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
-import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
-import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
+import com.novelrealm.mobile.feature.reader.comment.discussion.ComposerTarget
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private const val CHAPTER_ID = 7L
-private const val BLOCK = 3
 private val MyRoot = chapterComment(id = 1, body = "Original").copy(userId = 10, mine = true)
 private val Reply = chapterComment(id = 21, body = "Reply").copy(userId = 30, pseudo = "Carole")
 private val AnsweredRoot = chapterComment(id = 2, body = "Root").copy(replies = listOf(Reply))
@@ -56,8 +50,6 @@ class CommentDraftRecoveryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private var thread = emptyList<PassageCommentResponse>()
-    private val posted = mutableListOf<CreatePassageCommentRequest>()
     private val createRequests = mutableListOf<CreateChapterCommentRequest>()
     private var failure: IOException? = null
 
@@ -70,14 +62,6 @@ class CommentDraftRecoveryTest {
         }
     }
 
-    private val passageApi = FakePassageCommentApi().apply {
-        onThread = { thread }
-        onComment = { request ->
-            posted += request
-            passageComment(id = 100, body = request.body.orEmpty())
-        }
-    }
-
     private fun composer() = DiscussionComposerStore(userRepository(), GifRepository(FakeGifApi()),
         CoroutineScope(mainDispatcherRule.dispatcher), signedInGifFavorites())
 
@@ -85,10 +69,6 @@ class CommentDraftRecoveryTest {
 
     private fun chapter(drafts: DraftFolder? = null) = ChapterCommentsViewModel(CHAPTER_ID,
         CommentRepository(commentApi, FakeChapterCommentFeedbackApi()), updates(), composer(), drafts)
-
-    private fun passage(drafts: DraftFolder?) = PassageSocialViewModel(CHAPTER_ID,
-        PassageRepository(FakePassageActivityApi(), passageApi), updates(), composer(),
-        AnchorRepository(FakeAnnotationAnchorApi()), drafts)
 
     @Test
     fun aLostAcknowledgementKeepsTheSameSubmissionAfterRestart() = runTest {
@@ -133,6 +113,40 @@ class CommentDraftRecoveryTest {
     }
 
     @Test
+    fun anEditClosedByMistakeComesBackUnlessItChangedNothing() = runTest {
+        val model = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
+
+        for ((written, kept) in listOf("Original, longer" to "Original, longer", "Original" to "Original")) {
+            model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
+            model.onAction(ChapterCommentsAction.ChangeDraft(written))
+            model.onAction(ChapterCommentsAction.CloseComposer)
+            model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
+            runCurrent()
+
+            assertEquals(kept, model.uiState.value.draft)
+        }
+
+        assertEquals(emptyList<String>(), folder.root.resolve("10").list()?.toList())
+    }
+
+    @Test
+    fun anEditGivenUpWithAnnulerDoesNotComeBackAndAReplyDoes() = runTest {
+        val model = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
+
+        for ((open, kept) in listOf(ChapterCommentsAction.StartEdit(MyRoot, null) to "Original",
+            ReplyToCarole to "Written")) {
+            model.onAction(open)
+            model.onAction(ChapterCommentsAction.ChangeDraft("Written"))
+            model.onAction(ChapterCommentsAction.CancelComposer)
+            assertFalse(model.uiState.value.composerOpen)
+
+            model.onAction(open)
+            runCurrent()
+            assertEquals(kept, model.uiState.value.draft)
+        }
+    }
+
+    @Test
     fun aReopenedReplyRestoresOnlyItsOwnTextAndMentionsUntilSent() = runTest {
 
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
@@ -159,61 +173,183 @@ class CommentDraftRecoveryTest {
     }
 
     @Test
-    fun reopeningAfterTheParentWasRemovedNeverPostsAnAccidentalNewThread() = runTest {
-        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
-        val parent = passageComment(id = 33L, body = "Original")
-        thread = listOf(parent)
-
-        val before = passage(drafts.open())
-        before.onAction(PassageSocialAction.OpenThread(BLOCK))
-        before.onAction(PassageSocialAction.StartReply(parent))
-        before.onAction(PassageSocialAction.ChangeDraft("My reply"))
+    fun aCommentLeftUnsentIsInTheFieldAsTheChapterOpensForItsAccountOnly() = runTest {
+        var account = 10L
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { account }
+        val before = chapter(drafts.open())
+        before.onAction(ChapterCommentsAction.StartNewThread)
+        before.onAction(ChapterCommentsAction.ChangeDraft("My comment"))
         runCurrent()
 
-        thread = emptyList()
-
-        val after = passage(drafts.open())
-        after.onAction(PassageSocialAction.OpenThread(BLOCK))
+        val after = chapter(drafts.open())
         runCurrent()
-        after.onAction(PassageSocialAction.Send)
-        runCurrent()
+        assertEquals("My comment", after.uiState.value.draft)
+        assertEquals(ComposerTarget.NewThread, after.uiState.value.target)
+        assertFalse(after.uiState.value.composerOpen)
 
-        assertEquals("My reply", after.uiState.value.draft)
-        assertEquals(true, after.uiState.value.replyTo?.deleted)
-        assertEquals(0, posted.size)
+        account = 11L
+
+        val other = chapter(drafts.open())
+        runCurrent()
+        assertEquals("", other.uiState.value.draft)
     }
 
     @Test
-    fun reopeningThePassageRestoresTheSpoilerAndResolvesTheReplyAgainstTheFreshThread() = runTest {
+    fun aReplyLeftUnsentIsInTheFieldWithThePersonItAnswersUntilTheCross() = runTest {
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
-        val root = passageComment(id = 33L, body = "Original")
-        thread = listOf(root)
-
-        val before = passage(drafts.open())
-        before.onAction(PassageSocialAction.OpenThread(BLOCK))
-        before.onAction(PassageSocialAction.StartReply(root))
-        before.onAction(PassageSocialAction.ChangeDraft("The ending"))
-        before.onAction(PassageSocialAction.ToggleSpoiler)
+        val before = chapter(drafts.open())
+        before.onAction(ChapterCommentsAction.StartNewThread)
+        before.onAction(ChapterCommentsAction.ChangeDraft("For everyone"))
+        before.onAction(ReplyToCarole)
+        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
         runCurrent()
 
-        thread = listOf(root.copy(body = "Updated"))
+        val after = chapter(drafts.open())
+        runCurrent()
+        assertEquals("@Carole thanks", after.uiState.value.draft)
+        assertEquals(ComposerTarget.Reply(2, "Carole", Reply.id), after.uiState.value.target)
 
-        val after = passage(drafts.open())
-        after.onAction(PassageSocialAction.OpenThread(BLOCK + 1))
+        after.onAction(ReplyToCarole)
+        after.onAction(ChapterCommentsAction.CancelComposer)
         runCurrent()
-        assertEquals("", after.uiState.value.draft)
-        after.onAction(PassageSocialAction.OpenThread(BLOCK))
+        assertEquals("For everyone", after.uiState.value.draft)
+        assertEquals(ComposerTarget.NewThread, after.uiState.value.target)
+        after.onAction(ReplyToCarole)
         runCurrent()
-        assertEquals("The ending", after.uiState.value.draft)
-        assertEquals(true, after.uiState.value.spoiler)
-        assertEquals("Updated", after.uiState.value.replyTo?.body)
-        after.onAction(PassageSocialAction.Send)
-        runCurrent()
-        assertEquals(root.id, posted.single().parentId)
+        assertEquals("@Carole thanks", after.uiState.value.draft)
+    }
 
-        val sent = passage(drafts.open())
-        sent.onAction(PassageSocialAction.OpenThread(BLOCK))
+    @Test
+    fun aCommentSentOrErasedStaysAwayFromTheField() = runTest {
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+
+        for (end in listOf(ChapterCommentsAction.Send, ChapterCommentsAction.ChangeDraft(""))) {
+            val before = chapter(drafts.open())
+            before.onAction(ReplyToCarole)
+            before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+            before.onAction(end)
+            runCurrent()
+
+            val after = chapter(drafts.open())
+            runCurrent()
+            assertEquals("", after.uiState.value.draft)
+            assertEquals(ComposerTarget.NewThread, after.uiState.value.target)
+        }
+    }
+
+    @Test
+    fun aReplyWhoseCommentIsOnAPageNotReadYetIsNotSaidDeleted() = runTest {
+        var pages = 2
+        commentApi.onList = { _, page -> chapterCommentPage(listOf(MyRoot), page = page, totalPages = pages) }
+
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+        val before = chapter(drafts.open())
+        before.onAction(ReplyToCarole)
+        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
         runCurrent()
-        assertEquals("", sent.uiState.value.draft)
+
+        for ((read, deleted) in listOf(2 to false, 1 to true)) {
+            pages = read
+
+            val after = chapter(drafts.open())
+            runCurrent()
+            assertEquals(deleted, after.uiState.value.targetDeleted)
+            assertEquals(!deleted, after.uiState.value.canSend)
+        }
+    }
+
+    @Test
+    fun aScreenShownAgainDropsTheCommentAnotherOneSentAndFollowsTheOneItWentOnWith() = runTest {
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+        val (covered, front) = chapter(drafts.open()) to chapter(drafts.open())
+        val shown = launch { covered.uiState.collect {} }
+        runCurrent()
+        covered.onAction(ReplyToCarole)
+        covered.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+        shown.cancel()
+        runCurrent()
+        front.onAction(ReplyToCarole)
+        runCurrent()
+
+        for (longer in listOf("Longer", null)) {
+            front.onAction(longer?.let { ChapterCommentsAction.ChangeDraft(it) } ?: ChapterCommentsAction.Send)
+            runCurrent()
+
+            val again = launch { covered.uiState.collect {} }
+            runCurrent()
+            assertEquals(longer.orEmpty(), covered.uiState.value.draft)
+            assertEquals(longer != null, covered.uiState.value.composerOpen)
+            again.cancel()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun aScreenShownAgainTakesTheGifAnotherOneChangedAndKeepsTheCaret() = runTest {
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+        val (covered, front) = chapter(drafts.open()) to chapter(drafts.open())
+        val shown = launch { covered.uiState.collect {} }
+        runCurrent()
+        covered.onAction(ReplyToCarole)
+        covered.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks", caret = 3))
+        runCurrent()
+        shown.cancel()
+        runCurrent()
+        front.onAction(ReplyToCarole)
+        runCurrent()
+
+        for (change in listOf(ChapterCommentsAction.AttachGif(gif("cat")), ChapterCommentsAction.AttachGif(gif("dog")),
+            ChapterCommentsAction.RemoveGif)) {
+            front.onAction(change)
+            runCurrent()
+
+            val again = launch { covered.uiState.collect {} }
+            runCurrent()
+            assertEquals(front.uiState.value.attachedGif, covered.uiState.value.attachedGif)
+            assertEquals("@Carole thanks" to 3, covered.uiState.value.run { draft to caret })
+            again.cancel()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun aReplySavedWithoutItsPersonNeverComesBackAsANewComment() = runTest {
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+        val saved = commentDrafts(drafts.open(), CHAPTER_ID, backgroundScope, CreateChapterCommentRequest.serializer())
+        val slot = ComposerTarget.Reply(2, "Carole", Reply.id).slot
+        saved.keep(slot, CommentDraft("@Carole thanks", emptyMap(), null))
+        saved.lastWritten.set(CHAPTER_FIELD, slot)
+
+        val untouched = chapter(drafts.open())
+        runCurrent()
+        assertEquals("" to ComposerTarget.NewThread, untouched.uiState.value.run { draft to target })
+        untouched.onAction(ReplyToCarole)
+        runCurrent()
+
+        val after = chapter(drafts.open())
+        runCurrent()
+        assertEquals("@Carole thanks" to ComposerTarget.Reply(2, "Carole", Reply.id),
+            after.uiState.value.run { draft to target })
+    }
+
+    @Test
+    fun aCommentTheServerTakesAfterTheChapterOpenedAgainLeavesTheField() = runTest {
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+        val taken = CompletableDeferred<Unit>()
+        commentApi.onCreate = { request -> taken.await().let { chapterComment(id = 100, body = request.body) } }
+
+        val before = chapter(drafts.open())
+        before.onAction(ReplyToCarole)
+        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+        before.onAction(ChapterCommentsAction.Send)
+        runCurrent()
+
+        val back = chapter(drafts.open())
+        runCurrent()
+        assertEquals("@Carole thanks", back.uiState.value.draft)
+
+        taken.complete(Unit)
+        runCurrent()
+        assertEquals("" to ComposerTarget.NewThread, back.uiState.value.run { draft to target })
     }
 }

@@ -13,10 +13,6 @@ import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.ProfileTabKind
 import com.novelrealm.client.model.SocialPostKind
-import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.outbox.OutboxServers
-import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
@@ -28,11 +24,8 @@ import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
 import com.novelrealm.mobile.testing.unusedApi
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -46,8 +39,6 @@ private const val MEMBER = 7L
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
 class ProfileScreenScreenshotTest {
     @get:Rule val screenshots = ScreenshotRule()
-    @get:Rule val folder = TemporaryFolder()
-
     private val member = MemberSummaryResponse(avatarUrl = null, bio = "Lectrice de fantasy, de romans au long cours.",
         followsYou = false, id = MEMBER, privateProfile = false, pseudo = "Mira", relation = MemberRelationStatus.SELF)
     private val profile = MemberProfileResponse(accent = null, actions = listOf(MemberAction.EDIT,
@@ -81,14 +72,12 @@ class ProfileScreenScreenshotTest {
 
     private fun activity(): ProfileActivityViewModel {
         val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
-            override suspend fun memberPosts(id: Long, cursor: String?, limit: Int?, kind: List<SocialPostKind>?) =
-                CursorPageResponseSocialPostResponse(posts, null)
+            override suspend fun memberPosts(id: Long, cursor: String?, limit: Int?, kind: List<SocialPostKind>?,
+                preview: Boolean?) = CursorPageResponseSocialPostResponse(posts, null)
         }
 
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
-        val outbox = PostOutboxRepository(CoroutineScope(Dispatchers.Main), PostDraftStore(folder.root, { null },
-            "outbox"), OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi(), outbox)
+        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi())
 
         return ProfileActivityViewModel(ProfileTabKey(MEMBER, true, false, "Mira").savedIn(SavedStateHandle()), content)
     }

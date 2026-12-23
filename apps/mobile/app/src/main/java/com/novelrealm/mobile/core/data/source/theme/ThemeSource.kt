@@ -16,7 +16,6 @@ import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimit
 import kotlinx.serialization.KSerializer
 import okhttp3.Headers
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 
@@ -58,9 +57,7 @@ abstract class ThemeSource<S : ThemeRules>(
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = applyNetworkRules(settings.network)
 
-    // An address of another site opens nothing, without a request.
-    override suspend fun getNovelByUrl(url: HttpUrl): SNovel? =
-        url.takeIf { it.host == baseUrl.toHttpUrl().host }?.let { novelPageAt(it) }?.let(::novelDetailsParse)
+    override suspend fun getNovelByUrl(url: HttpUrl): SNovel? = novelPageAt(url)?.let(::novelDetailsParse)
 
     override suspend fun getChapterText(chapter: SChapter): String {
         val url = getChapterUrl(chapter)

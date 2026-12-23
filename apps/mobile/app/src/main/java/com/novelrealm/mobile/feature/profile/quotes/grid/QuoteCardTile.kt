@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -56,6 +57,8 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerBlock
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
 
 /** The shape of every tile, the pinned one included: the 4:5 of a card. */
@@ -65,13 +68,15 @@ private const val SELECTED_ALPHA = 0.55f
 private const val FALLBACK_LINES = 6
 
 /**
- * How a tile is shown: its [card], picked in a selection, pinned, first of the grid with its pin, or behind a [veil].
+ * How a tile is shown: its [card], picked in a selection, pinned, first of the grid with its pin, or behind a [veil],
+ * with why its last reveal failed.
  */
 internal data class TileLook(
     val card: QuoteCard,
     val selected: Boolean = false,
     val pinned: Boolean = false,
     val veil: NrVeilReason? = null,
+    val revealError: ApiResult.Error? = null,
 )
 
 /** The lift of a tile of the owner: the screen's lifted state and what the tile answers. */
@@ -97,13 +102,20 @@ internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, 
         .then(events.lift?.let { Modifier.nrLift(it.state, it.target) }
             ?: Modifier.nrPress(NrPressActions(openLabel, events.onClick, "", null)))) {
         val width = constraints.maxWidth.coerceAtMost(TILE_MAX_WIDTH)
+        val half = maxHeight / 2
 
-        SideEffect(tile.key, width) { events.onPrint(width) }
+        // Keyed on the whole tile: a quote prints once its reveal brings the words it came without.
+        SideEffect(tile, width) { events.onPrint(width) }
         DisposableEffect(tile.key) { onDispose { forget() } }
 
         when (val veil = look.veil) {
             null -> PrintedQuote(tile, look.card, label)
-            else -> NrSpoilerBlock(veil, events.onClick, Modifier.fillMaxSize())
+            // The reason takes room of its own under the veil, half the tile at most in a large font.
+            else -> Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                NrSpoilerBlock(veil, events.onClick, Modifier.fillMaxWidth().weight(1f))
+                ProfileRevealError(look.revealError, Modifier.heightIn(max = half).padding(NrSpace.sm),
+                    NrTextRole.Meta)
+            }
         }
 
         TileMarks(tile, look)

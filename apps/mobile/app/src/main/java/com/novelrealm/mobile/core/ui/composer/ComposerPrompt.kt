@@ -29,8 +29,10 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
+/** The field at rest: the comment left unsent, headed by [answered], whom it answers, or the invitation to write. */
 @Composable
-fun ComposerPrompt(keptDraft: String?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun ComposerPrompt(keptDraft: String?, onOpen: () -> Unit, modifier: Modifier = Modifier,
+    answered: String? = null) {
     val colors = MaterialTheme.colorScheme
     val prompt = NrSurfaceSpec(NrSurfaceRole.Transparent, shape = NrShape.pill,
         border = BorderStroke(NrLayout.hairline, colors.outline),
@@ -41,7 +43,8 @@ fun ComposerPrompt(keptDraft: String?, onOpen: () -> Unit, modifier: Modifier = 
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
             NrIcon(NrIconSpec(Icons.Outlined.ChatBubbleOutline, size = NrSize.iconMeta))
             NrText(NrTextRole.Secondary,
-                keptDraft?.takeIf(String::isNotBlank) ?: stringResource(R.string.ui_composer_add_hint),
+                keptDraft?.takeIf(String::isNotBlank)?.let { listOfNotNull(answered, it).joinToString(" · ") }
+                    ?: stringResource(R.string.ui_composer_add_hint),
                 options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 2,
                     overflow = TextOverflow.Ellipsis))
         }

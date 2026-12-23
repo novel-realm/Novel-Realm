@@ -45,6 +45,7 @@ class NotificationListener {
     void onAccountDeleted(AccountDeletedEvent event) {
         notificationRepository.lockBellOf(event.userId());
         notificationRepository.deleteBellOf(event.userId());
+        signal(notificationRepository.findMembersToldOf(event.userId()));
     }
 
     @EventListener
@@ -59,7 +60,11 @@ class NotificationListener {
 
         recipients.forEach(notificationRepository::lockBellOf);
         notificationRepository.deleteForComment(kind, event.messageId());
-        recipients.forEach(recipient -> events.publishEvent(new NotificationReadEvent(recipient)));
+        signal(recipients);
+    }
+
+    private void signal(List<Long> members) {
+        members.forEach(member -> events.publishEvent(new NotificationReadEvent(member)));
     }
 
     @EventListener
@@ -75,9 +80,9 @@ class NotificationListener {
     }
 
     /**
-     * Groups the reactions on a message in one line while it is unread: a reaction grows it and brings it back to the
+     * Groups the reactions on a message in one line while it is unread: a reaction joins it and brings it back to the
      * top; once it is read, the next reaction opens a new one. Either way the devices ring again. A reaction from a
-     * member the author hides neither opens, grows nor takes over a group, which the bell would hide by that member.
+     * member the author hides neither opens nor joins a group.
      */
     @EventListener
     @Transactional
@@ -85,21 +90,38 @@ class NotificationListener {
         MessagePostedEvent reactedTo = event.message();
         Long recipientId = reactedTo.authorId();
 
-        if (!lockActiveBell(recipientId, event.reactorId())) {
+        if (!lockActiveBell(recipientId, event.reactorId(), reactedTo)) {
             return;
         }
 
-        Optional<Long> openGroup = notificationRepository
-                .findOpenReactionGroup(recipientId, reactedTo.kind().name(), reactedTo.messageId());
-        boolean grown = openGroup.isPresent()
-                && notificationRepository.growReactionGroup(openGroup.get(), event.reactorId()) == 1;
-        Long groupId = grown ? openGroup.get() : openReactionGroup(event.reactorId(), reactedTo);
+        String kind = reactedTo.kind().name();
+        Optional<Long> openGroup = notificationRepository.findOpenReactionGroup(recipientId, kind, reactedTo.messageId());
+        openGroup.ifPresent(group -> notificationRepository.renewReactionGroup(group, event.reactorId()));
+        Long groupId = openGroup.orElseGet(() -> openReactionGroup(event.reactorId(), reactedTo));
 
+        notificationRepository.linkReactions(groupId, kind, reactedTo.messageId(), event.reactorId());
         events.publishEvent(new NotificationCreatedEvent(groupId, recipientId, NotificationType.REACTION));
     }
 
+    /** The line counts one person less, and goes with the last of them. */
+    @EventListener
+    @Transactional
+    void onReactionWithdrawn(ReactionPostedEvent.Withdrawn event) {
+        MessagePostedEvent message = event.message();
+        String kind = message.kind().name();
+        notificationRepository.lockBellOf(message.authorId());
+
+        if (!notificationRepository.announcedReactions(kind, message.messageId())) {
+            return;
+        }
+
+        notificationRepository.unlinkVoteAgainst(kind, message.messageId(), event.reactorId());
+        notificationRepository.deleteEmptyReactionGroups(kind, message.messageId());
+        signal(List.of(message.authorId()));
+    }
+
     private void notifyOf(NotificationType type, Long recipientId, MessagePostedEvent message) {
-        if (!lockActiveBell(recipientId, message.authorId())) {
+        if (!lockActiveBell(recipientId, message.authorId(), message)) {
             return;
         }
 
@@ -116,14 +138,14 @@ class NotificationListener {
     }
 
     /** Take the user's key before the bell, in deletion order. A late reply cannot recreate an erased inbox. */
-    private boolean lockActiveBell(Long recipientId, Long actorId) {
+    private boolean lockActiveBell(Long recipientId, Long actorId, MessagePostedEvent about) {
         if (recipientId.equals(actorId) || !notificationRepository.lockActiveRecipient(recipientId)) {
             return false;
         }
 
         notificationRepository.lockBellOf(recipientId);
 
-        return !notificationRepository.hides(recipientId, actorId);
+        return notificationRepository.announces(recipientId, actorId, about.kind().name(), about.messageId());
     }
 
     private Long openReactionGroup(Long reactorId, MessagePostedEvent reactedTo) {

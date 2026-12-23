@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.communitypick.PickChapter
 import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.data.composer.DraftImage
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -14,6 +15,7 @@ import com.novelrealm.mobile.feature.socialfeed.composertools.AudienceLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.foundLine
 import com.novelrealm.mobile.feature.socialfeed.composertools.openingIndex
 import com.novelrealm.mobile.feature.socialfeed.composertools.readLabel
+import com.novelrealm.mobile.feature.socialfeed.composertools.recentLine
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -39,11 +41,22 @@ class ComposerUiStateTest {
         val draft = PostDraft(text = "Quelle scène").withImages(listOf(image)).withCard(9, passage)
 
         assertEquals(emptyList<DraftImage>(), draft.images)
-        assertEquals(12, draft.book?.veilingChapter)
+        assertEquals(12.0, draft.book?.chapterNumber)
         assertEquals(draft, draft.withBook(novel))
         assertEquals(draft, draft.withChapter(null))
         assertNull(ComposerUiState(draft).bookCard)
-        assertEquals(14, draft.withoutCard().withBook(novel).withChapter(chapter).book?.veilingChapter)
+        assertEquals(14.0, draft.withoutCard().withBook(novel).withChapter(chapter).book?.chapterNumber)
+    }
+
+    @Test
+    fun aCardTakesThePlaceOfAReviewAndABookHiddenBehindAReviewVeilsNobody() {
+        val review = DraftReview(serverNovelId = 30, rating = 4)
+        val draft = PostDraft(text = "Quelle fin").withBook(read).withReview(9, review)
+
+        assertNull(ComposerUiState(draft).bookCard)
+        assertNull(ComposerUiState(draft).audience)
+        assertEquals(read.title, ComposerUiState(draft.withoutReview()).bookCard?.title)
+        assertNull(draft.withCard(9, passage).request().reviewId)
     }
 
     @Test
@@ -66,14 +79,14 @@ class ComposerUiStateTest {
         assertEquals("Les Marées d'Ardent", card?.title)
         assertEquals(
             UiText.Resource(R.string.ui_chapter_title_label,
-                listOf(UiText.Resource(R.string.common_chapter_number_short, listOf(9)), "Le phare")), card?.line)
+                listOf(UiText.Resource(R.string.common_chapter_number_short, listOf("9")), "Le phare")), card?.line)
         assertEquals(
             UiText.Resource(R.string.ui_chapter_title_label,
-                listOf(UiText.Resource(R.string.common_chapter_number_short, listOf(14)), "La tempête")),
+                listOf(UiText.Resource(R.string.common_chapter_number_short, listOf("14")), "La tempête")),
                     ComposerUiState(recent.withChapter(chapter)).bookCard?.line)
         assertEquals(UiText.Resource(R.string.ui_chapter_whole_novel_label),
             ComposerUiState(recent.withChapter(null)).bookCard?.line)
-        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(12)),
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf("12")),
             ComposerUiState(PostDraft().withBook(novel)).bookCard?.line)
         assertTrue(PostDraft().withBook(novel.copy(lastRead = null)).book!!.wholeNovel)
     }
@@ -129,14 +142,41 @@ class ComposerUiStateTest {
     fun oneLineSaysWhoWillSeeThePost() {
         val chapterLinked = PostDraft().withBook(read)
 
-        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(9))),
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf("9"))),
             ComposerUiState(chapterLinked).audience)
-        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(12))),
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf("12"))),
             ComposerUiState(PostDraft().withCard(9, passage)).audience)
         assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_audience), declared = true),
             ComposerUiState(chapterLinked.copy(spoiler = true)).audience)
         assertNull(ComposerUiState(chapterLinked.withChapter(null)).audience)
         assertNull(ComposerUiState(PostDraft(text = "Hm")).audience)
+    }
+
+    @Test
+    fun aChapterWithoutANumberIsNamedByItsTitleAndStillVeilsThePost() {
+        val prologue = PickChapter(80, "Prologue", number = null)
+        val linked = ComposerUiState(PostDraft().withBook(novel.copy(lastRead = prologue)))
+        val picked = ComposerUiState(PostDraft().withBook(read).withChapter(prologue))
+        val yesterday = UiText.Resource(R.string.ui_read_yesterday_label)
+
+        assertEquals(UiText.Raw("Prologue"), linked.bookCard?.line)
+        assertEquals(linked.bookCard?.line, picked.bookCard?.line)
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_unnumbered_chapter_audience)), linked.audience)
+        assertEquals(linked.audience, picked.audience)
+        assertEquals(400L, linked.draft.copy(text = "Hm").request(link).chapterId)
+        assertEquals(UiText.Resource(R.string.feed_book_chapter_title, listOf(UiText.Raw("Prologue"), yesterday)),
+            recentLine(novel.copy(lastRead = prologue), yesterday))
+        assertEquals(UiText.Raw("Prologue"), foundLine(novel.copy(author = null, lastRead = prologue)))
+    }
+
+    @Test
+    fun aChapterBetweenTwoNumbersKeepsItsDecimals() {
+        val interlude = PickChapter(80, "Chapitre 12.1 - La digue", number = 12.100000381469727)
+        val state = ComposerUiState(PostDraft().withBook(novel.copy(lastRead = interlude)))
+
+        assertEquals(UiText.Raw("Chapitre 12.1 - La digue"), state.bookCard?.line)
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf("12.1"))),
+            state.audience)
     }
 
     @Test
@@ -147,7 +187,8 @@ class ComposerUiStateTest {
         assertNull(listed.linkable)
         assertEquals(listOf(novel), listed.copy(query = "mar").linkable)
         assertEquals(listOf(novel), listed.copy(recent = emptyList()).linkable)
-        assertEquals(UiText.Resource(R.string.feed_novel_chapter_author_line, listOf(12, "Auteur")), foundLine(novel))
+        assertEquals(UiText.Resource(R.string.feed_book_chapter_title,
+            listOf(UiText.Resource(R.string.common_chapter_number_short, listOf("12")), "Auteur")), foundLine(novel))
         assertNull(foundLine(novel.copy(author = null, lastRead = null)))
     }
 
@@ -179,5 +220,14 @@ class ComposerUiStateTest {
             anchored?.serverNovelId))
         assertEquals(listOf(0L, null, 3L), listOf(quoted?.localNovelId, quoted?.localChapterId, quoted?.serverNovelId))
         assertNull(PostDraft(text = "Sans lien").withBook(novel).request().novelId)
+    }
+
+    @Test
+    fun theComposerSaysHowManyPicturesItLeftOutUnlessOneCouldNotBeRead() {
+        val leftOut = UiText.Plural(R.plurals.feed_images_left_out_message, 3, listOf(4, 3))
+
+        assertNull(imagesNotice(unread = 0, left = 0))
+        assertEquals(leftOut, imagesNotice(unread = 0, left = 3))
+        assertEquals(UiText.Resource(R.string.feed_image_read_failed_message), imagesNotice(unread = 1, left = 3))
     }
 }

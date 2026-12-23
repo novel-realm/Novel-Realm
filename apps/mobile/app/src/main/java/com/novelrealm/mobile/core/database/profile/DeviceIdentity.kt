@@ -15,7 +15,7 @@ class DeviceIdentity(private val mirrorFolder: File) {
     suspend fun ensure(database: Database, profile: ProfileKey): String {
         val meta = database.metaQueries
         val stored = meta.getValue(MetaKeys.DEVICE_ID).awaitAsOneOrNull()
-        val mirror = File(mirrorFolder, "${profile.name}.device")
+        val mirror = mirrorOf(profile)
         val mirrored = mirror.takeIf(File::exists)?.readText()?.trim()
 
         if (stored != null && stored == mirrored) return stored
@@ -32,4 +32,11 @@ class DeviceIdentity(private val mirrorFolder: File) {
 
         return fresh
     }
+
+    /** Forgets the id of [profile], whose database is gone. */
+    fun forget(profile: ProfileKey) {
+        mirrorOf(profile).delete()
+    }
+
+    private fun mirrorOf(profile: ProfileKey) = File(mirrorFolder, "${profile.name}.device")
 }

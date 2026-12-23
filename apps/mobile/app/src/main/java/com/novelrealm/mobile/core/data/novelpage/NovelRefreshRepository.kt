@@ -14,6 +14,7 @@ import com.novelrealm.mobile.core.data.serverlist.LookupEntry
 import com.novelrealm.mobile.core.data.serverlist.ServerChapterList
 import com.novelrealm.mobile.core.data.serverlist.ServerLookup
 import com.novelrealm.mobile.core.data.source.catalogue.Source
+import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -46,20 +47,35 @@ class NovelRefreshRepository internal constructor(
     private val io: CoroutineContext = Dispatchers.IO,
 ) {
 
+    /** One first list of a novel at a time: the reader opened on its page while it lists waits for that one. */
+    private val listings = NovelWriteLocks()
+
     val signedIn: Boolean get() = server.signedIn.value
 
     /** Starts a sync of the member's state, as a pull to refresh asks beside the site's list. */
     fun requestSync() = server.requestSync()
 
-    /** The site's details of [novel], stored, as Mihon's fetch of a manga's details. */
-    suspend fun fetchDetails(novel: Novel, source: Source) {
-        withContext(io) { interactors.updateNovelFromRemote(RemoteFetch(novel, source, fetchDetails = true)) }
+    /**
+     * The site's details of [novel], stored, as Mihon's fetch of a manga's details: one the member asked for, [manual],
+     * downloads the cover again even at the same address.
+     */
+    suspend fun fetchDetails(novel: Novel, source: Source, manual: Boolean) {
+        withContext(io) {
+            interactors.updateNovelFromRemote(RemoteFetch(novel, source, fetchDetails = true, manualFetch = manual))
+        }
     }
 
-    /** The site's chapter list of [novel], each page written as it comes; returns the chapters to announce. */
-    suspend fun fetchChapters(novel: Novel, source: Source, manual: Boolean): List<Chapter> = withContext(io) {
-        interactors.syncChaptersWithSource.await(ChapterSyncInput(novel, source, manualFetch = manual))
-    }
+    /**
+     * The site's chapter list of [novel], each page written as it comes; returns the chapters to announce. For the
+     * reader of the chapter [reading], a list its page completed meanwhile is not asked again.
+     */
+    suspend fun fetchChapters(novel: Novel, source: Source, manual: Boolean, reading: Long? = null): List<Chapter> =
+        withContext(io) {
+            val input = ChapterSyncInput(novel, source, manualFetch = manual, reading = reading)
+            val sync = interactors.syncChaptersWithSource
+
+            if (manual) sync.await(input) else listings.withLock(novel.id) { sync.await(input) }
+        }
 
     /**
      * The server's whole list of [novel]'s edition, as provisional rows the site's list confirms; the edition is
@@ -70,6 +86,16 @@ class NovelRefreshRepository internal constructor(
         val editionId = link?.serverEditionId ?: lookUpWhenStale(novel, site, link)?.serverEditionId ?: return null
 
         return server.chapters.fetch(EditionCursor(novel.id, editionId))
+    }
+
+    /**
+     * The chapters the phone lacks of [novel], for the reader of its chapter [reading]: from the server for a member
+     * signed in, then from its [site].
+     */
+    suspend fun completeList(novel: Novel, site: NovelSite, reading: Long) {
+        if (signedIn) fetchServerList(novel, site)
+
+        site.source?.let { fetchChapters(novel, it, manual = false, reading) }
     }
 
     /** The server's chapters of a linked novel after the newest it told of, within two seconds. */
@@ -97,7 +123,8 @@ class NovelRefreshRepository internal constructor(
         return if (at == null || clock.now() - at >= FIGURES_AGE) lookUp(novel, site) else null
     }
 
-    private suspend fun lookUp(novel: Novel, site: NovelSite): NovelLink? {
+    /** The figures and ids of [novel] as the server has them now, whatever the age of those at hand. */
+    suspend fun lookUp(novel: Novel, site: NovelSite): NovelLink? {
         val family = site.stored?.key ?: return null
 
         server.lookup.lookUp(LookupEntry(novel.id, novel.url, family))

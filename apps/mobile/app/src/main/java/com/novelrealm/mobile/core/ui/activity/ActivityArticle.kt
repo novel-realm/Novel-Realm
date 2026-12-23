@@ -35,6 +35,7 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.post
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.avatar.identity
@@ -45,6 +46,7 @@ import com.novelrealm.mobile.core.ui.bookcard.BookCardSize
 import com.novelrealm.mobile.core.ui.date.compactTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import com.novelrealm.mobile.core.ui.novel.chapterLine
+import com.novelrealm.mobile.core.ui.novel.veiledChapterLine
 
 /**
  * A post of a timeline in X's skeleton: the avatar in its gutter, then one column of the name and the age, the words,
@@ -58,6 +60,7 @@ fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, revealed: B
     val press = remember { MutableInteractionSource() }
     val gestures = if (post.deleted) events.copy(menu = null) else events
     val words = Modifier.articleGestures(gestures, press, null)
+    val veil = post.postVeil(revealed)
 
     Column(modifier.fillMaxWidth().articleGestures(gestures, press, LocalIndication.current)
         .padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.md, bottom = NrSpace.xs)) {
@@ -66,22 +69,19 @@ fun ActivityArticle(post: SocialPostResponse, events: ArticleEvents, revealed: B
             Column(Modifier.weight(1f)) {
                 NameLine(post, events.author, words)
                 PostModerationLabel(post)
-                TimelineBody(post, events, revealed, words)
+                TimelineBody(post, events, veil, words)
 
-                post.bookCard()?.let { book ->
-                    PostBookCard(book, post.content?.rating, events.book, Modifier.padding(top = NrSpace.sm))
-                }
+                PostBookCard(post, events.book, Modifier.padding(top = NrSpace.sm))
 
-                Box(Modifier.padding(top = NrSpace.xs)) { PostActionRow(post, events) }
+                Box(Modifier.padding(top = NrSpace.xs)) { PostActionRow(post, veil, events) }
             }
         }
     }
 }
 
 @Composable
-private fun TimelineBody(post: SocialPostResponse, events: ArticleEvents, revealed: Boolean,
+private fun TimelineBody(post: SocialPostResponse, events: ArticleEvents, veil: NrVeilReason?,
     modifier: Modifier = Modifier) {
-    val veil = post.postVeil(revealed)
     val inset = Modifier.padding(top = NrSpace.hair)
 
     if (veil != null) {
@@ -167,19 +167,33 @@ fun SocialPostResponse.bookCard(): PostBookResponse? =
 /**
  * The book of a post as a card under its words and media, as a message shares a novel: the cover, the title, then
  * « Chapitre 12 · L'éveil » for a chapter or the author for the whole novel, with the stars of a review. A veiled post
- * keeps it: the title and the chapter's number spoil nothing. A tap opens the novel, never the chapter.
+ * keeps it: the title and the chapter's number spoil nothing. A tap opens the novel, never the chapter. A post without
+ * a book to show has no card.
  */
 @Composable
-fun PostBookCard(book: PostBookResponse, rating: Int?, open: () -> Unit, modifier: Modifier = Modifier) {
-    BookCard(BookCardContent(book.coverImageUrl, book.title, bookCardLine(book).resolve(), rating),
-        modifier.fillMaxWidth(),
+fun PostBookCard(post: SocialPostResponse, open: () -> Unit, modifier: Modifier = Modifier) {
+    val book = post.bookCard() ?: return
+    val line = bookCardLine(book, post.spoilerHidden).resolve()
+
+    BookCard(BookCardContent(book.coverImageUrl, book.title, line, post.content?.rating), modifier.fillMaxWidth(),
         BookCardSize.Inline, open)
 }
 
-/** « Chapitre 12 · L'éveil » for a chapter, « Chapitre 12 » while veiled, else the novel's author, else « Roman ». */
-internal fun bookCardLine(book: PostBookResponse): UiText =
-    book.chapterNumber?.let { chapterLine(book.chapterTitle.orEmpty(), it) } ?: book.author?.let { UiText.Raw(it) }
-        ?: UiText.Resource(R.string.common_novel_label)
+/**
+ * « Chapitre 12 · L'éveil » for a chapter, « Chapitre 12 » while [veiled], else the novel's author, else « Roman ». The
+ * number the server gives a chapter its site does not number is never shown.
+ */
+internal fun bookCardLine(book: PostBookResponse, veiled: Boolean = false): UiText {
+    val number = book.chapterNumber?.takeUnless { book.chapterUnnumbered }
+    val author = book.author
+
+    return when {
+        book.chapterNumber == null && author != null -> UiText.Raw(author)
+        book.chapterNumber == null -> UiText.Resource(R.string.common_novel_label)
+        veiled -> veiledChapterLine(number)
+        else -> chapterLine(book.chapterTitle.orEmpty(), number)
+    }
+}
 
 /** The avatar of a post in a timeline, on its page and in the composer. */
 internal val AVATAR = NrSocialGeometry.avatar

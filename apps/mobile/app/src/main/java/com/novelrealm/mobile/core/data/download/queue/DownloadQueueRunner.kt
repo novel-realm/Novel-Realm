@@ -54,7 +54,7 @@ class DownloadQueueRunner(
     private val notifier: DownloadNotifierBridge,
     private val io: CoroutineContext,
 ) {
-    // Kept when cancelled, so the next run can wait for it to finish
+    // Kept when cancelled, so the next run of the same profile can wait for it to finish
     @Volatile
     private var job: Job? = null
 
@@ -90,6 +90,12 @@ class DownloadQueueRunner(
 
     fun cancel() {
         job?.cancel()
+    }
+
+    /** Cancels the run of a profile that closes; the next one, of another profile, does not wait for its site. */
+    fun abandon() {
+        cancel()
+        job = null
     }
 
     /** The sources whose turn it is, at most the limit, recomputed when a chapter of one fails. */

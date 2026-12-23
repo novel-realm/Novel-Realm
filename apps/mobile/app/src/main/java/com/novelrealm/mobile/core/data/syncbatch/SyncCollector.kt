@@ -28,6 +28,7 @@ object RejectedEntity {
     const val CHAPTER = "chapter"
     const val CATEGORY = "category"
     const val PREFERENCE = "preference"
+    const val HISTORY_CLEAR = "history_clear"
 }
 
 /** Who sends the batch, and from where in the account's changes it pulls. */
@@ -79,7 +80,9 @@ class SyncCollector(private val clock: () -> Long = System::currentTimeMillis) {
                     .filterNot { refused.has(RejectedEntity.CATEGORY, it.uuid, it.sync_version) }
                     .mapNotNull { row -> row.toPush()?.let { row to it } }
                     .take(SyncLimits.CATEGORIES)
-                val clears = database.history_clearQueries.getDirtyClears().awaitAsList().take(SyncLimits.CLEARS)
+                val clears = database.history_clearQueries.getDirtyClears().awaitAsList()
+                    .filterNot { refused.has(RejectedEntity.HISTORY_CLEAR, it.scope, it.cleared_at) }
+                    .take(SyncLimits.CLEARS)
                 val preferences = database.synced_preferenceQueries.getDirtyPreferences().awaitAsList()
                     .filter { it.key in SyncedPreferenceKey.keys }
                     .filterNot { refused.has(RejectedEntity.PREFERENCE, it.key, it.sync_version) }
@@ -135,8 +138,13 @@ private class NovelDocuments(val documents: List<SyncNovelPush>, val sent: SentR
             val novels = collect.getSyncNovels(ids).awaitAsList()
             val memberships = collect.getDirtyMembershipsOfNovels(ids).awaitAsList().groupBy { it.novel_id }
             val chapters = entries.groupBy { it.novel_id }
+            // Read after the chapters: one finished meanwhile sends its finish early, and its mark stays for the rest.
+            val finishes = database.chapter_finishQueries.getAll().awaitAsList()
+                .groupBy({ it.chapter_id }, { it.finished_at })
             val documents = novels.mapNotNull { novel ->
-                Document.of(novel, chapters[novel.id].orEmpty(), memberships[novel.id].orEmpty())
+                val read = chapters[novel.id].orEmpty().map { DirtyChapter(it, finishes[it.id].orEmpty()) }
+
+                Document.of(novel, read, memberships[novel.id].orEmpty())
             }
 
             return NovelDocuments(
@@ -151,6 +159,9 @@ private class NovelDocuments(val documents: List<SyncNovelPush>, val sent: SentR
     }
 }
 
+/** A chapter to send, with its finishes the server does not hold yet. */
+private data class DirtyChapter(val entry: GetDirtyChapterEntries, val finishes: List<Long>)
+
 private class Document(
     val push: SyncNovelPush,
     val novel: SentNovel,
@@ -160,19 +171,21 @@ private class Document(
     companion object {
         fun of(
             novel: GetSyncNovels,
-            entries: List<GetDirtyChapterEntries>,
+            chapters: List<DirtyChapter>,
             memberships: List<GetDirtyMembershipsOfNovels>,
         ): Document? {
             val key = novelKey(novel.family, novel.remote_url)
             val marked = novel.sync_dirty
             val joined = memberships.mapNotNull { row -> row.toPush()?.let { row to it } }
 
-            val empty = !marked && entries.isEmpty() && joined.isEmpty()
+            val empty = !marked && chapters.isEmpty() && joined.isEmpty()
 
             return if (empty) null else Document(
-                push = novel.toPush(marked, joined.map { it.second }, entries.map { it.toPush() }),
+                push = novel.toPush(marked, joined.map { it.second }, chapters.map { it.entry.toPush(it.finishes) }),
                 novel = SentNovel(novel.id, key, novel.sync_version, marked),
-                chapters = entries.map { it.toSent(chapterKey(novel.family, novel.remote_url, it.remote_url)) },
+                chapters = chapters.map { (entry, finishes) ->
+                    entry.toSent(chapterKey(novel.family, novel.remote_url, entry.remote_url), finishes)
+                },
                 memberships = joined.map { (row, _) ->
                     SentMembership(row.novel_id, row.category_id, row.uuid, row.sync_version)
                 },

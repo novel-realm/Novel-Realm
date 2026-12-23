@@ -10,8 +10,11 @@ import org.jspecify.annotations.Nullable;
 import com.novelrealm.module.passage.annotation.AnchorRequest;
 
 /**
- * Toggles an emoji on a block: touching an emoji the reader already put removes it, another one adds it. The hashes of
- * the block and of its neighbours are optional: without them the server computes them from the text.
+ * Puts or removes an emoji on a block. The hashes of the block and of its neighbours are optional: without them the
+ * server computes them from the text.
+ *
+ * @param active whether the reader wants the emoji on the block, so that the same call twice changes nothing; without
+ *     it, as an older app sends, an emoji the reader already put is removed and another one is added
  */
 record ReactToPassageRequest(
         @NotNull(message = "{BLOCK_REQUIRED}")
@@ -28,7 +31,9 @@ record ReactToPassageRequest(
         @Nullable String prevHash,
 
         @Pattern(regexp = AnchorRequest.HASH_PATTERN, message = "{ANCHOR_INVALID}")
-        @Nullable String nextHash
+        @Nullable String nextHash,
+
+        @Nullable Boolean active
 ) {
     AnchorRequest anchor() {
         return new AnchorRequest(blockIndex, textHash, prevHash, nextHash);

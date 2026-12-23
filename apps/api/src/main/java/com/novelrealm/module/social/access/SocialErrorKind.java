@@ -7,9 +7,7 @@ import org.springframework.http.HttpStatus;
 import com.novelrealm.platform.web.ErrorKind;
 
 public enum SocialErrorKind implements ErrorKind {
-    POST_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),
     IMAGES_NOT_YET_ALLOWED(HttpStatus.FORBIDDEN),
-    IMAGE_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),
     SELF_TARGET(HttpStatus.BAD_REQUEST),
     RESOURCE_UNAVAILABLE(HttpStatus.NOT_FOUND),
     POST_DISCUSSION_HIDDEN(HttpStatus.FORBIDDEN),
@@ -60,7 +58,6 @@ public enum SocialErrorKind implements ErrorKind {
     @Override
     public List<String> args() {
         return switch (this) {
-            case POST_DAILY_LIMIT, IMAGE_DAILY_LIMIT -> List.of("limit");
             case TOO_MANY_SHOWCASE_NOVELS, POST_TOO_LONG, TOO_MANY_IMAGES, ALT_TOO_LONG -> List.of("max");
             default -> List.of();
         };

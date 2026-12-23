@@ -18,15 +18,22 @@ import com.novelrealm.mobile.core.preference.store.PreferenceStore
 /** The DNS over HTTPS provider, the user agent and the verbose logging of the client of the sites. */
 class NetworkPreferences(preferenceStore: PreferenceStore, isDebugBuild: Boolean) {
 
-    val verboseLogging: Preference<Boolean> = preferenceStore.getBoolean("verbose_logging", isDebugBuild)
+    val verboseLogging: Preference<Boolean> = preferenceStore.getBoolean(VERBOSE_KEY, isDebugBuild)
 
     /** The id of a `DohProvider`, -1 for the resolver of the system. */
-    val dohProvider: Preference<Int> = preferenceStore.getInt("doh_provider", DOH_DISABLED)
+    val dohProvider: Preference<Int> = preferenceStore.getInt(DOH_KEY, DOH_DISABLED)
 
     /** The member's own user agent; empty for the default. */
-    val defaultUserAgent: Preference<String> = preferenceStore.getString("default_user_agent", "")
+    val defaultUserAgent: Preference<String> = preferenceStore.getString(USER_AGENT_KEY, "")
 
     companion object {
         const val DOH_DISABLED = -1
+
+        private const val VERBOSE_KEY = "verbose_logging"
+        private const val DOH_KEY = "doh_provider"
+        private const val USER_AGENT_KEY = "default_user_agent"
+
+        /** Every key of this class. */
+        internal val keys = setOf(VERBOSE_KEY, DOH_KEY, USER_AGENT_KEY)
     }
 }

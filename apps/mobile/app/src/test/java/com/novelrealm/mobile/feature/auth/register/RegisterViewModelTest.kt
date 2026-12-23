@@ -29,6 +29,7 @@ import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 private const val EMAIL = "lectrice@example.com"
 private const val PASSWORD = "motdepasse"
@@ -79,6 +80,7 @@ class RegisterViewModelTest {
 
         val conflict = httpError(HTTP_CONFLICT, """{"code":"EMAIL_TAKEN","message":"Unavailable"}""")
         register.complete(Result.failure(conflict))
+        login.complete(Result.failure(httpError(HTTP_UNAUTHORIZED, """{"code":"INVALID_CREDENTIALS"}""")))
         viewModel.onAction(RegisterAction.Edit(AuthField.Password))
 
         assertEquals(AuthField.Email, viewModel.uiState.value.errorField)

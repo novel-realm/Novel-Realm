@@ -2,19 +2,19 @@ package com.novelrealm.mobile.feature.reader.live
 
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.live.DiscussionChange
+import com.novelrealm.mobile.core.data.liveburst.inBursts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /** A burst of changes, a quarrel of votes say, is waited out this long, then refetched once. */
@@ -52,14 +52,7 @@ internal fun CoroutineScope.followDiscussion(
     }
 }
 
-/** Gathers the values that arrive less than [quiet] apart, and emits them together once they pause. */
-private fun <T> Flow<T>.inBursts(quiet: Duration): Flow<Set<T>> = channelFlow {
-    var burst = emptySet<T>()
-
-    collectLatest { value ->
-        burst = burst + value
-        delay(quiet)
-        send(burst)
-        burst = emptySet()
-    }
+/** Runs [action] each time a panel whose state has [watchers] shows again after another screen covered it. */
+internal fun CoroutineScope.onReturn(watchers: StateFlow<Int>, action: () -> Unit): Job = launch {
+    watchers.map { it > 0 }.distinctUntilChanged().filter { it }.drop(1).collect { action() }
 }

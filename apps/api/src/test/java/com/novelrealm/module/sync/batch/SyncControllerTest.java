@@ -128,8 +128,8 @@ class SyncControllerTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            url         | ""  | novels[0].chapters[0].url         | FIELD_REQUIRED
-            durationAdd | -1  | novels[0].chapters[0].durationAdd | VALUE_TOO_SMALL
+            url  | ""   | novels[0].chapters[0].url  | FIELD_REQUIRED
+            name | null | novels[0].chapters[0].name | FIELD_REQUIRED
             """)
     void refusesAChapterOutOfShape(String field, String value, String path, String code) {
         Map<String, String> chapter = new TreeMap<>(Map.of("url", "\"/roman/saga/1\"", "name", "\"\"", "number", "1",

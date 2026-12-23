@@ -13,14 +13,22 @@ import com.novelrealm.mobile.core.data.chaptersync.FLOW_START
 import com.novelrealm.mobile.core.data.linkreport.LaneSite
 import com.novelrealm.mobile.core.data.linkreport.LinkLane
 import com.novelrealm.mobile.core.data.linkreport.LinkLaneParts
+import com.novelrealm.mobile.core.data.novel.NovelMove
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.sheetreport.chaptersToReport
 import com.novelrealm.mobile.core.data.source.PagedSource
+import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
+import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.novel.SChapter
+import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.syncschedule.profileJobTag
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -29,10 +37,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
@@ -45,12 +56,16 @@ private const val TOO_MANY_REQUESTS = 429
 private val JSON = "application/json".toMediaType()
 
 /** The server's answers to the reports, each chapter's id derived from its address, or the [failure] it answers. */
-private class FakeSheets(private val failure: Int? = null) : SheetApi {
+private class FakeSheets(private val failure: Int? = null, private val retryAfter: Duration? = null) : SheetApi {
     val reports = mutableListOf<SheetReportRequest>()
+
+    /** What happens while the server answers a report. */
+    var whileReporting: suspend () -> Unit = {}
 
     override suspend fun report(sheetReportRequest: SheetReportRequest): SheetReportResponse {
         reports += sheetReportRequest
-        failure?.let { throw HttpException(Response.error<Any>(it, "{}".toResponseBody(JSON))) }
+        whileReporting()
+        failure?.let { throw HttpException(Response.error<Any>("{}".toResponseBody(JSON), rawAnswer(it))) }
 
         val chapters = sheetReportRequest.chapters.mapIndexed { index, chapter ->
             ReportedChapterResponse(chapter.address, index + 1, idOf(chapter.address), null)
@@ -62,21 +77,27 @@ private class FakeSheets(private val failure: Int? = null) : SheetApi {
     override suspend fun lookup(sheetLookupRequest: SheetLookupRequest): List<SheetLookupResponse> =
         error("The lane never looks a novel up")
 
+    private fun rawAnswer(code: Int) = okhttp3.Response.Builder().code(code).message("Refused")
+        .protocol(Protocol.HTTP_1_1).request(Request.Builder().url("https://api.example.org").build())
+        .apply { retryAfter?.let { header("Retry-After", it.inWholeSeconds.toString()) } }.build()
+
     companion object {
         fun idOf(address: String) = SERVER_CHAPTER_BASE + address.substringAfterLast('/').toLong()
     }
 }
 
-private class LaneFixture(val harness: ChapterSyncHarness, val api: FakeSheets, source: PagedSource) {
+private class LaneFixture(val harness: ChapterSyncHarness, val api: FakeSheets, source: PagedSource,
+    site: LaneSite = LaneSite("paged", "en", source)) {
+
     val jobs = LinkJobRepository(harness.fixture.handler)
     val links = LinkRepository(harness.fixture.handler)
-    val parts = LinkLaneParts(jobs, harness.novels, harness.chapters, links, { LaneSite("paged", "en", source) },
+    val parts = LinkLaneParts(jobs, harness.novels, harness.chapters, links, { site },
         harness.sync, LinkLookups(harness.fixture.handler)::getMovedFromWork)
     val lane = LinkLane(parts, api, NovelWriteLocks(), harness.clock)
 
     suspend fun report(novelId: Long) {
         jobs.enqueue(novelId, LinkReason.LIBRARY, FLOW_START)
-        lane.drain { true }
+        lane.drain()
     }
 
     suspend fun job(novelId: Long): LinkJob? =
@@ -116,6 +137,24 @@ class LinkWorkerTest {
     }
 
     @Test
+    fun aNovelOfALanguageVariantIsReportedInItsLanguageAndJoinsTheWorkItWasMovedFrom() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val target = harness.listedBefore(harness.fixture.novel())
+        val moved = harness.fixture.novel("Moved")
+        val source = PagedSource(emptyList())
+        val lane = LaneFixture(harness, FakeSheets(), source, LaneSite("paged-fr", "fr", source, family = "paged"))
+
+        harness.novels.update(NovelUpdate(moved.id) { movedTo = NovelMove("paged", target.url) })
+        lane.links.setNovelIds(moved.id, SERVER_NOVEL, SERVER_EDITION)
+        lane.report(target.id)
+
+        val report = lane.api.reports.single()
+
+        assertEquals("paged-fr" to "fr", report.source to report.language)
+        assertEquals(SERVER_NOVEL, report.joinWorkId)
+    }
+
+    @Test
     fun aDeltaCarriesOnlyTheChaptersNewerThanTheLastLinkedOne() {
         val rows = listOf(row(4, 0), row(3, 1), row(2, 2), row(1, 3))
 
@@ -127,6 +166,15 @@ class LinkWorkerTest {
         val rows = listOf(row(3, 0), row(5, 1), row(2, 2), row(1, 3), row(9, 4, provisional = true))
 
         assertEquals(listOf(3L, 5L, 2L, 1L), chaptersToReport(rows, linked = setOf(3, 2, 1)).map { it.id })
+    }
+
+    @Test
+    fun aChapterWhoseAddressIsLongerThanTheServerKeepsIsLeftOutForGood() {
+        val tooLong = row(2, 2).copy(url = "/" + "c".repeat(512))
+        val rows = listOf(row(4, 0), row(3, 1), tooLong, row(1, 3))
+
+        assertEquals(listOf(4L, 3L, 1L), chaptersToReport(rows, linked = emptySet()).map { it.id })
+        assertEquals(listOf(4L), chaptersToReport(rows, linked = setOf(3, 1)).map { it.id })
     }
 
     @Test
@@ -149,6 +197,39 @@ class LinkWorkerTest {
         assertEquals(FLOW_START + 1.days to FLOW_START, refusal.nextAt to refusal.refusedAt)
         assertEquals(FLOW_START + 1.minutes to null, throttle.nextAt to throttle.refusedAt)
         assertNull(lane.links.getNovelLink(throttled.id)?.serverEditionId)
+    }
+
+    @Test
+    fun aThrottleThatSaysHowLongWaitsThatLongAndCountsNoFailure() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.listedBefore(harness.fixture.novel())
+        val sheets = FakeSheets(TOO_MANY_REQUESTS, retryAfter = 50.minutes)
+        val lane = LaneFixture(harness, sheets, PagedSource(emptyList()))
+
+        harness.fixture.chapters(novel.id, 1)
+        lane.report(novel.id)
+
+        val job = checkNotNull(lane.job(novel.id))
+
+        assertEquals(FLOW_START + 50.minutes to 0L, job.nextAt to job.attempts)
+    }
+
+    @Test
+    fun aNovelAMemberWaitsOnGoesRightAfterTheOneUnderWay() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val added = List(3) { harness.listedBefore(harness.fixture.novel("Added $it")) }
+        val opened = harness.listedBefore(harness.fixture.novel("Opened"))
+        val lane = LaneFixture(harness, FakeSheets(), PagedSource(emptyList()))
+
+        (added + opened).forEach { harness.fixture.chapters(it.id, 1) }
+        added.forEach { lane.jobs.enqueue(it.id, LinkReason.LIBRARY, FLOW_START) }
+        lane.api.whileReporting = {
+            if (lane.api.reports.size == 1) lane.jobs.enqueue(opened.id, LinkReason.READER, FLOW_START)
+        }
+
+        lane.lane.drain()
+
+        assertEquals(added.size + 1 to "Opened", lane.api.reports.size to lane.api.reports[1].title)
     }
 
     @Test
@@ -207,6 +288,38 @@ class LinkWorkerTest {
     }
 
     @Test
+    fun anAccountThatOpensAsksForTheLibraryNovelsTheServerHasNotNamed() = runTest {
+        val fixture = DatabaseFixture.open()
+        val site = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = "paged", name = "Paged",
+            language = "en", baseUrl = "https://paged.example.org", kotlin = "Paged")
+        val installed = HttpSource.generateId("paged")
+
+        SourceRepository(fixture.handler).storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)))
+
+        val forgotten = fixture.novel("Forgotten", sourceId = installed)
+        val waiting = fixture.novel("Waiting", sourceId = installed)
+        val linked = fixture.novel("Linked", sourceId = installed)
+        val jobs = LinkJobRepository(fixture.handler)
+        val soon = Clock.System.now() + 1.days
+
+        fixture.novel("Outside", favorite = false, sourceId = installed)
+        fixture.novel("Site gone", sourceId = installed + 1)
+        LinkRepository(fixture.handler).setNovelIds(linked.id, SERVER_NOVEL, SERVER_EDITION)
+        jobs.enqueue(waiting.id, LinkReason.LIBRARY, soon)
+
+        val lane = Lane(fixture, signedIn = true)
+
+        lane.requests.followSignIn(backgroundScope)
+        runCurrent()
+
+        val due = jobs.dueJobs(soon - 1.minutes, limit = 10)
+
+        assertEquals(listOf(forgotten.id to LinkReason.LIBRARY), due.map { it.novelId to it.reason })
+        assertEquals(setOf(forgotten.id, waiting.id), jobs.dueJobs(soon, limit = 10).map { it.novelId }.toSet())
+        assertEquals(listOf(lane.profile to false), lane.runs)
+    }
+
+    @Test
     fun aSignInWithNoNovelWaitingLeavesTheLaneAsleep() = runTest {
         val fixture = DatabaseFixture.open()
         val lane = Lane(fixture, signedIn = false)
@@ -225,5 +338,28 @@ class LinkWorkerTest {
         val plain = LinkWorker.request(LaneRun("1", Duration.ZERO, ExistingWorkPolicy.KEEP))
 
         assertEquals(listOf(true, false, false), listOf(now, later, plain).map { it.workSpec.expedited })
+    }
+
+    @Test
+    fun theWorkOfTheLaneGoesWithTheOtherJobsOfItsProfile() {
+        val run = LinkWorker.request(LaneRun("4", 1.minutes, ExistingWorkPolicy.REPLACE))
+
+        assertTrue(profileJobTag("4") in run.tags)
+    }
+
+    @Test
+    fun aSiteWhoseListCannotBeReadWaitsAndLetsTheNovelsBehindItGo() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val unreadable = harness.fixture.novel("Unreadable")
+        val listed = harness.listedBefore(harness.fixture.novel("Listed"))
+        val source = PagedSource(listOf(page(1))).apply { beforePage = { throw IllegalArgumentException("No JSON") } }
+        val lane = LaneFixture(harness, FakeSheets(), source)
+
+        harness.fixture.chapters(listed.id, 1)
+        lane.jobs.enqueue(unreadable.id, LinkReason.LIBRARY, FLOW_START - 1.minutes)
+        lane.report(listed.id)
+
+        assertEquals(SERVER_EDITION, lane.links.getNovelLink(listed.id)?.serverEditionId)
+        assertEquals(FLOW_START + 1.minutes, lane.job(unreadable.id)?.nextAt)
     }
 }

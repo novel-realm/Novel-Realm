@@ -24,7 +24,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
+import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 import com.novelrealm.module.passage.annotation.AnchorRequest;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.security.JwtService;
@@ -136,7 +138,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void reactsToAPassageComment() {
-        when(feedbackService.react(EMAIL, 10L, "🔥")).thenReturn(
+        when(feedbackService.react(EMAIL, 10L, new ReactToCommentRequest("🔥", null))).thenReturn(
                 new CommentReactionsResponse(10L, List.of(new EmojiTallyResponse("🔥", 1)), List.of("🔥")));
 
         assertThat(mvc.put().uri("/api/passages/comments/10/reactions")
@@ -151,7 +153,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void votesOnAPassageComment() {
-        when(feedbackService.vote(EMAIL, 10L, 1)).thenReturn(new CommentVotesResponse(10L, 1, 0, 1));
+        when(feedbackService.vote(EMAIL, 10L, new VoteOnCommentRequest(1, null))).thenReturn(new CommentVotesResponse(10L, 1, 0, 1));
 
         assertThat(mvc.put().uri("/api/passages/comments/10/vote")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -163,7 +165,7 @@ class PassageCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForAReactionOnAMissingComment() {
-        when(feedbackService.react(EMAIL, 10L, "🔥")).thenThrow(new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
+        when(feedbackService.react(EMAIL, 10L, new ReactToCommentRequest("🔥", null))).thenThrow(new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
         assertThat(mvc.put().uri("/api/passages/comments/10/reactions")
                         .contentType(MediaType.APPLICATION_JSON)

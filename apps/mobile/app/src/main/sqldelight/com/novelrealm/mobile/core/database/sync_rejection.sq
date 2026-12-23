@@ -1,5 +1,7 @@
--- The entries the server refused, which the Settings sync line shows. A row resends once it changes again, a retryable
--- one also when the index of the extensions changes.
+-- The entries the server refused, which the Settings name with their reason: the code of the server, or its own words
+-- for a code the version that stored it did not know. A row resends once it changes again, here or on another device,
+-- or once the member asks for a sync, which sends them all again: the rows kept their marks. One the server takes is
+-- refused no more.
 import kotlin.Boolean;
 
 CREATE TABLE sync_rejection(
@@ -17,9 +19,31 @@ SELECT *
 FROM sync_rejection
 ORDER BY at DESC;
 
-countRejections:
-SELECT count(*)
-FROM sync_rejection;
+-- The novels something was refused of, the refusal of the novel itself first: a chapter and a clear of the history name
+-- the novel they belong to. The refusals drive the join, so that it costs nothing while there are none.
+getRefusedNovels:
+SELECT novel.id, novel.remote_title, sync_rejection.reason
+FROM sync_rejection
+CROSS JOIN novel
+JOIN source ON source.id = novel.source_id
+WHERE (
+    sync_rejection.entity IN ('novel', 'history_clear')
+    AND sync_rejection.entity_key = source.family || '|' || novel.remote_url
+)
+OR (
+    sync_rejection.entity = 'chapter'
+    AND substr(sync_rejection.entity_key, 1, length(source.family || '|' || novel.remote_url || '|'))
+        = source.family || '|' || novel.remote_url || '|'
+)
+ORDER BY sync_rejection.entity = 'novel' DESC, sync_rejection.at DESC, novel.id;
+
+-- What was refused of no novel: a category by its name, and a synced preference, which has none.
+getRefusedOthers:
+SELECT category.name, sync_rejection.reason
+FROM sync_rejection
+LEFT JOIN category ON sync_rejection.entity = 'category' AND category.uuid = sync_rejection.entity_key
+WHERE sync_rejection.entity IN ('category', 'preference')
+ORDER BY sync_rejection.at DESC;
 
 upsert:
 INSERT INTO sync_rejection(entity, entity_key, reason, retryable, sync_version, at)
@@ -34,3 +58,13 @@ remove:
 DELETE FROM sync_rejection
 WHERE entity = :entity
 AND entity_key = :entityKey;
+
+-- The member asked for a sync: no row is at this version, so that each goes again, and stays refused until the answer.
+retryAll:
+UPDATE sync_rejection
+SET sync_version = -1;
+
+-- Nothing is left to send: a refusal that was to go again and that no answer named is of a row that is gone.
+removeRetried:
+DELETE FROM sync_rejection
+WHERE sync_version = -1;

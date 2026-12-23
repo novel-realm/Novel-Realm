@@ -1,5 +1,7 @@
 package com.novelrealm.module.account.directory;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -9,24 +11,30 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.failure.AccountErrorKind;
+import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind.Platform;
 
-/** The target id survives withdrawal. Only the two live references drive personal feed visibility. */
+/** The target id survives withdrawal. The two live references drive the visibility of the feed, the id that of the rest. */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 public class CommunityReportService {
 
     public enum Target { MEMBER, POST, REPLY, CHAPTER_COMMENT, PASSAGE_COMMENT, REVIEW, MESSAGE, CONVERSATION }
 
+    /** Nothing has this id: it stands in an empty list, which a {@code not in} of JPQL cannot take. */
+    private static final long NOTHING = 0L;
+
     private final JdbcClient jdbc;
     private final CommunityPolicyService policy;
     private final ReportMediaService media;
+    private final UserRepository users;
 
-    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media) {
+    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media, UserRepository users) {
         this.jdbc = jdbc;
         this.policy = policy;
         this.media = media;
+        this.users = users;
     }
 
     /**
@@ -68,10 +76,29 @@ public class CommunityReportService {
         policy.record(viewer, CommunityPolicyService.Action.REPORT);
         long report = submission.id();
         String snapshot = jdbc.sql("SELECT to_jsonb(e)::text FROM (" + evidence(kind) + ") e")
-                .param("target", target).param("viewer", viewer).query(String.class).optional()
+                .param("target", target).query(String.class).optional()
                 .orElseThrow(() -> new ApiException(Platform.RESOURCE_NOT_FOUND));
         jdbc.sql("UPDATE social_report SET evidence = CAST(? AS jsonb) WHERE id = ?").params(snapshot, report).update();
         media.preserve(report, kind, target);
+    }
+
+    /**
+     * Takes the open reports of a target out of the queue: a moderator answered them by acting on it. A member who
+     * removes their own words settles nothing, as the evidence stays to be read.
+     */
+    public void settle(Target kind, long target) {
+        jdbc.sql("UPDATE social_report SET reviewed_at = now() WHERE kind = ? AND target_id = ? AND reviewed_at IS NULL")
+                .params(kind.name(), target).update();
+    }
+
+    /**
+     * What {@code reader} reported of a kind: it leaves everything they read, reviewed or not, as a reported post does.
+     * Never empty, to bind to a {@code not in}; an anonymous reader reported nothing.
+     */
+    public Collection<Long> reportedBy(@Nullable Long reader, Target kind) {
+        List<Long> reported = reader == null ? List.of() : users.reportedBy(reader, kind.name());
+
+        return reported.isEmpty() ? List.of(NOTHING) : reported;
     }
 
     /** Project only reportable fields. A conversation report has no access to the transcript. */
@@ -105,7 +132,7 @@ public class CommunityReportService {
     private static String comment(String table, String extra) {
         return """
                 SELECT c.body, c.gif_url, c.is_spoiler, c.chapter_id, c.created_at, c.parent_id, p.body AS parent_body %s
-                FROM %s c LEFT JOIN %s p ON p.id = c.parent_id AND p.deleted_at IS NULL AND NOT social_hidden(:viewer, p.user_id)
+                FROM %s c LEFT JOIN %s p ON p.id = c.parent_id AND p.deleted_at IS NULL
                 WHERE c.id = :target AND c.deleted_at IS NULL
                 """.formatted(extra, table, table);
     }

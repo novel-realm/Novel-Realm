@@ -33,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.pager.NrCollapsingState
 import com.novelrealm.mobile.core.designsystem.pager.rememberNrCollapsingState
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.lifecycle.ReadAgainEffect
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
 import com.novelrealm.mobile.core.ui.opening.Opening
@@ -74,15 +75,18 @@ internal fun ProfileContent(
     val statusBar = WindowInsets.statusBars.exclude(consumed).asPaddingValues().calculateTopPadding()
     val chrome = ProfileChrome(rememberNrCollapsingState(state.profile?.member?.id), statusBar)
     val bar = NrTopBarSpec(state.profile?.member?.pseudo ?: stringResource(R.string.profile_title), navigation.onBack,
-        heroMode(state, chrome)) { ProfileTopActions(state, navigation) { onAction(ProfileAction.Change(it)) } }
+        heroMode(state, chrome)) { ProfileTopActions(state, navigation, onAction) }
 
     val frame = if (navigation.onBack == null) NrFrame.Tab(bar) else NrFrame.Detail(bar)
     val queue = memberErrors(state.notices) { onAction(ProfileAction.NoticeHandled(it)) }
     val refreshes = remember { ProfileRefreshes() }
-    val feedback = profileFeedback(state, refreshes.tabRefreshing) {
+    val pull = {
         onAction(ProfileAction.Pull)
         refreshes.request()
     }
+
+    val feedback = profileFeedback(state, refreshes, pull)
+    ReadAgainEffect(navigation.readAgain, state.busy, pull)
 
     val watched = modifier.onConsumedWindowInsetsChanged { consumed = it }
 
@@ -111,19 +115,22 @@ private fun heroMode(state: ProfileUiState, chrome: ProfileChrome): NrBarMode? {
     return NrBarMode.Hero(if (overCover) banner else NrSize.bar)
 }
 
-/** The pull indicator turns until the profile and the first page of its current tab have both arrived. */
+/**
+ * The pull indicator turns until the profile and the first page of its current tab have both arrived, and the banner
+ * says why either could not.
+ */
 @Composable
-private fun profileFeedback(state: ProfileUiState, tabRefreshing: Boolean, refresh: () -> Unit): NrScreenFeedback {
+private fun profileFeedback(state: ProfileUiState, tab: ProfileRefreshes, refresh: () -> Unit): NrScreenFeedback {
     if (state.unavailable) {
         return NrScreenFeedback(NrPhase.Empty(NrMessage(stringResource(R.string.profile_unavailable), "")))
     }
 
-    val base = accountFeedback(state.error, state.profile != null, refresh)
+    val base = accountFeedback(state.error ?: tab.tabError, state.profile != null, refresh)
     val preview = NrMessage(stringResource(R.string.profile_preview_notice), "")
         .takeIf { state.preview && state.profile != null }
 
     return base.copy(banner = base.banner ?: preview,
-        refresh = NrRefresh(state.refreshing || tabRefreshing, refresh).takeIf { state.profile != null })
+        refresh = NrRefresh(state.refreshing || tab.tabRefreshing, refresh).takeIf { state.profile != null })
 }
 
 /** A hero page draws under its bar: the header then stops under the status bar and the bar, not at the top. */

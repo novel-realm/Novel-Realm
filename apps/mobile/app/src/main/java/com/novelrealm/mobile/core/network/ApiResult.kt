@@ -9,12 +9,23 @@ import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
+import java.net.HttpURLConnection.HTTP_GONE
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private const val UNREACHABLE_NETWORK = "Network unreachable"
 private const val UNKNOWN_ERROR = "Unknown error"
-private const val HTTP_TOO_MANY_REQUESTS = 429
+
+/** The status of a limit, which `HttpURLConnection` does not name. */
+internal const val HTTP_TOO_MANY_REQUESTS = 429
+
+private const val COMMUNITY_TERMS_REQUIRED = "COMMUNITY_TERMS_REQUIRED"
+
+/** The argument of an error that says how many seconds to wait before the next try. */
+internal const val RETRY_AFTER_ARG = "retryAfterSeconds"
 
 /** How a call failed: the server answered with an error status, no answer arrived, or the answer did not decode. */
 enum class ApiErrorKind { Http, Connection, Decode }
@@ -34,11 +45,20 @@ sealed interface ApiResult<out T> {
     ) : ApiResult<Nothing>
 }
 
+/** How long the server, or the site of a novel, asked to wait before the next try, or null when it did not say. */
+val ApiResult.Error.retryAfter: Duration? get() = args[RETRY_AFTER_ARG]?.toLongOrNull()?.seconds
+
 /** The server was not reached, so data kept on the device may stand in for its answer. */
 val ApiResult.Error.isConnectionFailure: Boolean get() = kind == ApiErrorKind.Connection
 
 internal fun ApiResult.Error.hasReason(expected: String, legacyStatus: Int): Boolean =
     reason?.let { it == expected } ?: (code == legacyStatus)
+
+/** What was asked for no longer exists, or no longer for this member: asking again cannot bring it back. */
+internal val ApiResult.Error.isGone: Boolean get() = code == HTTP_NOT_FOUND || code == HTTP_GONE
+
+/** The member declined the rules of the community, which the write needs. */
+internal val ApiResult.Error.declinedTerms: Boolean get() = reason == COMMUNITY_TERMS_REQUIRED
 
 /** What became of a write the app keeps on the device until the server has it. */
 enum class WriteFate { Delivered, Later, Refused }
@@ -62,6 +82,11 @@ val ApiResult<*>.writeFate: WriteFate get() = when (this) {
 val ApiResult.Error.isTransient: Boolean get() = writeFate == WriteFate.Later
 
 fun <T> ApiResult<T>.dataOrNull(): T? = (this as? ApiResult.Success)?.data
+
+inline fun <T, R> ApiResult<T>.map(transform: (T) -> R): ApiResult<R> = when (this) {
+    is ApiResult.Error -> this
+    is ApiResult.Success -> ApiResult.Success(transform(data))
+}
 
 @Serializable
 private data class ApiErrorBody(
@@ -91,8 +116,8 @@ suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> {
     val result = apiAttempt(block)
 
     // Only the explicit precondition failure can resume the same write, exactly once.
-    return if (result is ApiResult.Error && result.reason == "COMMUNITY_TERMS_REQUIRED" &&
-        session?.ask() == true) apiAttempt(block) else result
+    return if (result is ApiResult.Error && result.declinedTerms && session?.ask() == true) apiAttempt(block)
+        else result
 }
 
 private suspend fun <T> apiAttempt(block: suspend () -> T): ApiResult<T> =
@@ -108,9 +133,6 @@ private suspend fun <T> apiAttempt(block: suspend () -> T): ApiResult<T> =
         ApiResult.Error(null, error.message ?: UNKNOWN_ERROR, ApiErrorKind.Decode)
     }
 
-/** How an HTTP error is worded: the server's own message, a generic one, or a generic one for a 5xx only. */
-internal enum class HttpMessagePolicy { ServerMessage, Sanitized, ServerUnavailable }
-
 private fun HttpException.asApiError(): ApiResult.Error {
     val body = runCatching {
         response()?.errorBody()?.string()?.let { errorJson.decodeFromString<ApiErrorBody>(it) }
@@ -118,27 +140,47 @@ private fun HttpException.asApiError(): ApiResult.Error {
 
     val wait = response()?.headers()?.get("Retry-After")?.toLongOrNull()?.takeIf { it > 0 }
     val arguments = if (wait != null && code() == HTTP_TOO_MANY_REQUESTS) {
-        body?.args.orEmpty() + ("retryAfterSeconds" to wait.toString())
+        body?.args.orEmpty() + (RETRY_AFTER_ARG to wait.toString())
     } else body?.args.orEmpty()
 
-    return ApiResult.Error(code(), body?.message?.takeIf(String::isNotBlank) ?: message(),
-        reason = body?.code, args = arguments, violations = body?.violations.orEmpty())
+    // The words of HTTP, such as « Forbidden », are not the server's: a failure without its message keeps none.
+    return ApiResult.Error(code(), body?.message.orEmpty(), reason = body?.code, args = arguments,
+        violations = body?.violations.orEmpty())
 }
 
 /** Concurrent contributions wait on one sheet. A session change invalidates every pending retry. */
 internal class CommunityTerms(private val current: () -> Boolean) {
     @Volatile private var closed = false
     private val request = MutableStateFlow<CompletableDeferred<Boolean>?>(null)
+    private var waiting = 0
     val pending = request.asStateFlow()
 
     suspend fun ask(): Boolean {
         val answer = synchronized(this) {
             if (closed || !current()) return false
 
-            request.value ?: CompletableDeferred<Boolean>().also { request.value = it }
+            val asked = request.value ?: CompletableDeferred<Boolean>().also { waiting = 0 }
+
+            waiting++
+            request.value = asked
+            asked
         }
 
-        return answer.await() && !closed && current()
+        return try {
+            answer.await() && !closed && current()
+        } finally {
+            leave(answer)
+        }
+    }
+
+    /** The screen that waited is gone: the sheet closes once no contribution waits for its answer. */
+    @Synchronized
+    private fun leave(answer: CompletableDeferred<Boolean>) {
+        if (request.value !== answer) return
+
+        waiting--
+
+        if (waiting == 0) request.value = null
     }
 
     @Synchronized

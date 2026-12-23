@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.ui.emoji.palette.EmojiChoice
 import com.novelrealm.mobile.core.ui.emoji.palette.EmojiSearchResults
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPaletteEvents
+import java.util.Locale
 
 /** The catalog and the reader's emoji, and the results of the query typed in the picker. */
 data class ReactionPaletteUiState(
@@ -15,10 +16,10 @@ data class ReactionPaletteUiState(
     val search: EmojiSearchResult = EmojiSearchResult(),
 )
 
-/** The palette the pickers draw, each emoji with the skin tone the reader chose for it. */
-internal fun ReactionPaletteUiState.toPalette(events: ReactionPaletteEvents): ReactionPalette {
+/** The palette the pickers draw, each emoji with the skin tone the reader chose, named in the language of the app. */
+internal fun ReactionPaletteUiState.toPalette(events: ReactionPaletteEvents, locale: Locale): ReactionPalette {
     val tones = snapshot.tones
-    val choice = { entry: EmojiEntry -> entry.toChoice(tones) }
+    val choice = { entry: EmojiEntry -> entry.toChoice(tones, locale) }
     val defaults = ReactionPalette()
 
     return ReactionPalette(
@@ -26,11 +27,11 @@ internal fun ReactionPaletteUiState.toPalette(events: ReactionPaletteEvents): Re
         categories = EmojiGroup.entries.map { group -> snapshot.groups[group].orEmpty().map(choice) },
         results = EmojiSearchResults(search.query, search.entries.map(choice)),
         names = snapshot.groups.values.flatten().flatMap { entry ->
-            (listOf(entry.emoji) + entry.variants).map { it to entry.name }
+            (listOf(entry.emoji) + entry.variants).map { it to entry.nameIn(locale) }
         }.toMap(),
         events = events,
     )
 }
 
-private fun EmojiEntry.toChoice(tones: Map<String, String>) =
-    EmojiChoice(emoji = tones[emoji] ?: emoji, base = emoji, variants = variants, name = name)
+private fun EmojiEntry.toChoice(tones: Map<String, String>, locale: Locale) =
+    EmojiChoice(emoji = tones[emoji] ?: emoji, base = emoji, variants = variants, name = nameIn(locale))

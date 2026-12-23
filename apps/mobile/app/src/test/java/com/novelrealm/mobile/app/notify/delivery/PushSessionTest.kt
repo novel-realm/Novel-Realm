@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.notify.delivery
 
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.notification.ALL_CHANNELS_ON
 import com.novelrealm.mobile.core.data.notification.FakePushDeviceApi
 import com.novelrealm.mobile.core.data.notification.FakePushTokenSource
@@ -40,7 +41,7 @@ class PushSessionTest {
         start(this, registration)
         tokens.token = "next"
         registration.onNewToken()
-        channels = channels.copy(direct = false)
+        channels = channels.copy(disabled = setOf(NoticeKind.DIRECT_MESSAGE))
         registration.onAppVisible()
 
         assertEquals(listOf(0, 1, 2), registeredBeforePreparation)
@@ -85,7 +86,7 @@ class PushSessionTest {
         start(this)
 
         pushSession.onAppVisible()
-        channels = ALL_CHANNELS_ON.copy(reactions = false)
+        channels = ALL_CHANNELS_ON.copy(disabled = setOf(NoticeKind.REACTION))
         pushSession.onAppVisible()
 
         assertEquals(listOf(true, false), api.registered.map { it.reactionsEnabled })

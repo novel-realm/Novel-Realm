@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.notification
 
 import com.novelrealm.client.model.PushDeviceRequest
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -17,7 +18,7 @@ class PushDeviceRepositoryTest {
 
     @Test
     fun registeringSendsTheTokenTheChannelsAndTheVersion() = runTest {
-        val channels = ALL_CHANNELS_ON.copy(social = false)
+        val channels = ALL_CHANNELS_ON.copy(disabled = setOf(NoticeKind.COMMENT_REPLY))
 
         repository.register(channels)
 
@@ -28,7 +29,7 @@ class PushDeviceRepositoryTest {
             token = "token-1",
             appVersion = "1.4.0",
             directEnabled = true,
-            disabledKinds = "",
+            disabledKinds = "COMMENT_REPLY",
         )
 
         assertEquals(listOf(expected), api.registered)
@@ -50,7 +51,7 @@ class PushDeviceRepositoryTest {
         repository.register(ALL_CHANNELS_ON)
 
         repository.register(ALL_CHANNELS_ON, onlyIfChanged = true)
-        repository.register(ALL_CHANNELS_ON.copy(social = false), onlyIfChanged = true)
+        repository.register(ALL_CHANNELS_ON.copy(disabled = setOf(NoticeKind.COMMENT_REPLY)), onlyIfChanged = true)
 
         assertEquals(listOf(true, false), api.registered.map { it.socialEnabled })
     }

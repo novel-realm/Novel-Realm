@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPOutputStream;
 
 import org.jspecify.annotations.Nullable;
@@ -132,6 +133,22 @@ class SyncControllerTwoDevicesTest {
         phone.send(reading, batch);
 
         assertThat(only(tablet.send(List.of())).at("/chapters/0/durationTotal").asLong()).isEqualTo(60_000);
+    }
+
+    @Test
+    void aNegativeReadingTimeAddsNothingAndTheRestOfTheBatchApplies() throws Exception {
+        Device phone = new Device(PHONE);
+        Device tablet = new Device(TABLET);
+
+        phone.send(List.of(novel(Map.of(), chapter(1, Map.of(), 60_000), chapter(2, Map.of(), -593_463))));
+        phone.send(List.of(novel(Map.of(), chapter(1, Map.of(), -593_463), chapter(3, Map.of(), 5_000))));
+
+        JsonNode chapters = only(tablet.send(List.of())).get("chapters");
+
+        assertThat(chapters.valueStream().collect(Collectors.toMap(chapter -> chapter.get("url").asString(),
+                chapter -> chapter.get("durationTotal").asLong())))
+                .containsEntry(url + "/1", 60_000L).containsEntry(url + "/3", 5_000L)
+                .doesNotContainValue(-593_463L);
     }
 
     @SafeVarargs

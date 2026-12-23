@@ -3,8 +3,9 @@ package com.novelrealm.mobile.feature.messages.mailbox
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
-import com.novelrealm.client.model.UnreadResponse
+import com.novelrealm.mobile.core.data.messagecache.CachedInbox
 import com.novelrealm.mobile.core.data.messages.Mailbox
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Instant
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import org.junit.Assert.assertEquals
@@ -27,44 +28,46 @@ class MailboxUiStateTest {
     }
 
     @Test
-    fun theSummaryKeepsTheCountsThePillsShow() {
-        val unread = UnreadResponse(archivedCount = 4, requestCount = 3, requestUnreadCount = 1,
-            unreadConversationCount = 2, unreadCount = 5)
-        val summary = MailboxUiState(Mailbox.Inbox).withSummary(unread).summary
-
-        assertEquals(MailboxSummary(3, true, 2), summary)
-    }
-
-    @Test
-    fun unreadOnlyShowsTheUnreadRowsAndSeeksTheMissingOnes() {
-        val read = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
+    fun aConversationReadFromTheListLeavesTheUnreadFilterAtOnce() {
+        val unread = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
             member = kenji, muted = false, pinned = false,
-            status = ConversationStatus.ACTIVE, unreadCount = 0)
-        val unread = read.copy(id = 2, unreadCount = 3)
-        val state = MailboxUiState(Mailbox.Inbox, rows = listOf(read, unread), nextPage = NextPage("page-2"),
-            unreadOnly = true, summary = MailboxSummary(unreadConversations = 2))
+            status = ConversationStatus.ACTIVE, unreadCount = 3)
+        val other = unread.copy(id = 2)
+        val state = MailboxUiState(Mailbox.Unread, rows = listOf(unread, other), nextPage = NextPage("older"),
+            loading = false)
 
-        assertEquals(listOf(unread), state.shownRows)
-        assertTrue(state.missesUnread)
-        assertFalse(state.copy(nextPage = NextPage()).missesUnread)
-        assertFalse(state.copy(unreadOnly = false).missesUnread)
-        assertEquals(listOf(read, unread), state.copy(unreadOnly = false).shownRows)
-    }
-
-    @Test
-    fun anEmptyUnreadFilterCanLookPastTheAutomaticSearchUnlessNoUnreadRemain() {
-        val read = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
-            member = kenji, muted = false, pinned = false,
-            status = ConversationStatus.ACTIVE, unreadCount = 0)
-        val state = MailboxUiState(Mailbox.Inbox, rows = listOf(read), nextPage = NextPage("older"),
-            loading = false, unreadOnly = true, summary = MailboxSummary(unreadConversations = 1))
-
-        assertTrue(state.shownRows.isEmpty())
-        assertTrue(state.canCheckOlder)
-        assertTrue(state.copy(summary = null).canCheckOlder)
-        assertFalse(state.copy(summary = MailboxSummary()).canCheckOlder)
+        assertEquals(listOf(other), state.markedRead(1).shownRows)
+        assertEquals(2, state.copy(folder = Mailbox.Inbox).markedRead(1).shownRows.size)
+        assertTrue(state.markedRead(1).markedRead(2).canCheckOlder)
         assertFalse(state.started(more = true).canCheckOlder)
         assertFalse(state.copy(nextPage = NextPage()).canCheckOlder)
+    }
+
+    @Test
+    fun aSearchThatFailsShowsNoRowOfAnotherSearch() {
+        val offline = UiText.Raw("Offline")
+        val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = null, member = kenji,
+            muted = false, pinned = false, status = ConversationStatus.ACTIVE, unreadCount = 0)
+        val listed = MailboxUiState(Mailbox.Inbox).loaded(false, listOf(chat), null)
+
+        assertEquals(listOf(chat), listed.started(more = false).failed(more = false, offline).rows)
+
+        val searched = listed.copy(query = "zzz").started(more = false).failed(more = false, offline)
+        assertEquals(emptyList<DirectConversationResponse>(), searched.rows)
+        assertEquals(offline, searched.error)
+    }
+
+    @Test
+    fun theInboxKeptOnTheDeviceStandsInOnlyWhereTheServerDidNotAnswer() {
+        val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = null, member = kenji,
+            muted = false, pinned = false, status = ConversationStatus.ACTIVE, unreadCount = 0)
+        val inbox = CachedInbox(listOf(chat), "older")
+        val offline = MailboxUiState(Mailbox.Inbox).failed(more = false, UiText.Raw("Offline"))
+
+        assertEquals(listOf(chat), offline.standingIn(inbox).rows)
+        assertEquals("older", offline.standingIn(inbox).nextPage.cursor)
+        assertTrue(offline.copy(query = "zzz").standingIn(inbox).rows.isEmpty())
+        assertTrue(MailboxUiState(Mailbox.Inbox).loaded(false, emptyList(), null).standingIn(inbox).rows.isEmpty())
     }
 
     @Test
@@ -72,6 +75,6 @@ class MailboxUiStateTest {
         assertEquals(MailboxFilter.All, MailboxFilter.of("Inbox"))
         assertEquals(MailboxFilter.Requests, MailboxFilter.of("Requests"))
         assertEquals(MailboxFilter.Archived, MailboxFilter.of("Archived"))
-        assertEquals(Mailbox.Inbox, MailboxFilter.Unread.folder)
+        assertEquals(MailboxFilter.Unread, MailboxFilter.of("Unread"))
     }
 }

@@ -9,11 +9,10 @@ sealed interface InboxAction {
     data object LoadMore : InboxAction
     data class ShowUnreadOnly(val unreadOnly: Boolean) : InboxAction
 
-    /** A tap on a row: the screen opens [notice], the latest of [ids], and the ViewModel marks them all read. */
+    /** A tap on a row, which leads to [notice], the latest of [ids]: opening it marks them all read. */
     data class Open(val notice: SocialNoticeResponse, val ids: Set<String>) : InboxAction
     data object MarkAllRead : InboxAction
     data class ChangeRead(val ids: Set<String>, val read: Boolean) : InboxAction
     data class AnswerRequest(val notice: SocialNoticeResponse, val accept: Boolean) : InboxAction
-    data object Unavailable : InboxAction
-    data class MessageShown(val id: String) : InboxAction
+    data class NoticeHandled(val id: String, val undo: Boolean) : InboxAction
 }

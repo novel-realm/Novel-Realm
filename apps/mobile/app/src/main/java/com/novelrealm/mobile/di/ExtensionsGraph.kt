@@ -5,22 +5,24 @@ import android.util.Log
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.chaptercache.CacheFolders
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
-import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
-import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
+import com.novelrealm.mobile.core.data.download.manager.Downloads
+import com.novelrealm.mobile.core.data.link.LinkReason
+import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
+import com.novelrealm.mobile.core.data.migration.migrate.MigrationParts
 import com.novelrealm.mobile.core.data.migration.search.CandidateRows
+import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
+import com.novelrealm.mobile.core.data.novelchange.RemoteFetch
+import com.novelrealm.mobile.core.data.novelchange.RemoteNovelUpdate
+import com.novelrealm.mobile.core.data.novelsource.NovelSources
+import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.browse.BrowsedRows
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.browse.Explorer
 import com.novelrealm.mobile.core.data.source.browse.FavoriteRows
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
-import com.novelrealm.mobile.core.data.link.LinkReason
-import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
-import com.novelrealm.mobile.core.data.migration.migrate.MigrationParts
-import com.novelrealm.mobile.core.data.novelchange.RemoteFetch
-import com.novelrealm.mobile.core.data.novelchange.RemoteNovelUpdate
-import com.novelrealm.mobile.core.data.novelsource.NovelSources
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
+import com.novelrealm.mobile.core.data.source.index.AppBuild
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
@@ -28,6 +30,7 @@ import com.novelrealm.mobile.core.data.source.index.bundledExtensions
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.registry.readsSite
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.data.source.theme.KeiSource
 import com.novelrealm.mobile.core.data.startup.AppFolders
@@ -93,7 +96,7 @@ internal class ExtensionsGraph(
             indexUrl = BuildConfig.EXTENSIONS_INDEX_URL.toHttpUrl(),
             client = network.client,
             store = ExtensionFileStore(File(folders.noBackup, "extensions")),
-            bundled = bundledExtensions(appContext.assets),
+            build = AppBuild(bundledExtensions(appContext.assets), ::readsSite),
             ioDispatcher = Dispatchers.IO,
         ).also { scope.followChromeFloor(it.catalog, network.userAgent) }
     }
@@ -112,13 +115,14 @@ internal class ExtensionsGraph(
         val stubs: (SiteDefinition) -> Unit = { sourcePreferences.rememberExtension(it.key, it.name, it.language) }
 
         SourceRegistry(indexRepository.catalog, sourcePreferences.addedExtensions.stateIn(scope), factory, scope,
-            stubs)
+            indexRepository::current, stubs)
             .also { scope.registerSourceHeaders(it.sources, network.headers) }
     }
 
     // As Mihon's: the entries in the cache folder, which the system may clear, their indexes out of it.
     val chapterCache: ChapterCache by lazy {
-        val cacheFolders = CacheFolders(File(folders.cache, "chapter_cache"), File(folders.noBackup, "chapter_cache"))
+        val cacheFolders = CacheFolders(File(folders.cache, Downloads.CHAPTER_CACHE_FOLDER),
+            File(folders.noBackup, Downloads.CHAPTER_CACHE_FOLDER))
 
         ChapterCache(cacheFolders, scope, Dispatchers.IO)
     }
@@ -154,7 +158,7 @@ internal fun sourceClients(
     return { host ->
         val current = catalog.value
         val known = hosts.get()?.takeIf { it.first === current }?.second
-            ?: SiteHosts(current.sites.associate { it.key to listOf(it.baseUrl) + it.mirrors })
+            ?: SiteHosts(current.sites.associate { it.key to listOf(it.baseUrl) + it.mirrors + it.coverHosts })
                 .also { hosts.set(current to it) }
 
         (known.siteAt(host)?.let(sourceOfSite) as? HttpSource)?.let { source ->
@@ -182,7 +186,8 @@ internal fun explorer(extensions: ExtensionsGraph, database: DatabaseGraph, inte
     }
 
     val candidates = CandidateRows(interactors.networkToLocalNovel, interactors.updateNovelFromRemote,
-        interactors.getChapterSummaryByNovelId)
+        interactors.getChapterSummaryByNovelId,
+        NovelSources(database.sourceRepository, extensions.sourceRegistry)::of)
 
     return Explorer(sites, rows, favorites, candidates, Dispatchers.IO)
 }

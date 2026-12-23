@@ -9,12 +9,14 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -75,6 +77,30 @@ class NewMessageViewModelTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun thePeopleFoundStayWhileTheMemberTypesAndLeaveWhenTheNextSearchFails() = runTest {
+        val pages = MessagePagingFixture()
+        val model = NewMessageViewModel(pages.directory, pages.conversations)
+
+        model.onAction(NewMessageAction.Search("K"))
+        assertEquals(emptyList<MessagingCandidateResponse>(), model.uiState.value.candidates)
+        advanceUntilIdle()
+
+        model.onAction(NewMessageAction.Search("Ke"))
+        assertEquals("K", model.uiState.value.found)
+        assertEquals(listOf(kenji), model.uiState.value.candidates.map { it.member })
+        advanceUntilIdle()
+        assertEquals("Ke", model.uiState.value.found)
+
+        pages.beforeFirst = { throw IOException("offline") }
+        model.onAction(NewMessageAction.Search("Kez"))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<MessagingCandidateResponse>(), model.uiState.value.candidates)
+        assertNotNull(model.uiState.value.error)
+    }
+
+    @Test
     fun recentsComeFirstAndNobodyShowsTwice() {
         val state = NewMessageUiState(recents = listOf(recent), candidates = listOf(
             candidate(margaux, MessagingReach.OPEN), candidate(kenji, MessagingReach.REQUEST)))
@@ -125,6 +151,10 @@ class NewMessageViewModelTest {
         assertTrue(request.toRequests)
         assertEquals(UiText.Resource(R.string.messages_compose_cannot_receive_state), closed.line)
         assertFalse(closed.enabled)
+
+        val pending = open.copy(reach = MessagingReach.PENDING, following = true)
+        assertEquals(UiText.Resource(R.string.messages_compose_request_pending_state), pending.line)
+        assertTrue(pending.enabled)
     }
 
     @Test

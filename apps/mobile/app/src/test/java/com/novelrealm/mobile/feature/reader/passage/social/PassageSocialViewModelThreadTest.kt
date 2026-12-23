@@ -27,6 +27,7 @@ import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageComment
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
@@ -127,6 +128,22 @@ class PassageSocialViewModelThreadTest {
     }
 
     @Test
+    fun aThreadOpenedForACommentTheMemberCannotReadSaysItUntilTheCommentIsBack() = runTest {
+        thread = listOf(comment(1))
+
+        val viewModel = viewModel()
+
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK, highlight = 1))
+        assertEquals(false, viewModel.uiState.value.commentMissing)
+
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK, highlight = 2))
+        assertEquals(true, viewModel.uiState.value.commentMissing)
+
+        val readable = viewModel.uiState.value.afterLoad(ApiResult.Success(listOf(comment(1), comment(2))))
+        assertEquals(false, readable.commentMissing)
+    }
+
+    @Test
     fun aThreadThatFailsToLoadShowsTheError() = runTest {
         failure = IOException()
 
@@ -180,18 +197,18 @@ class PassageSocialViewModelThreadTest {
 
     @Test
     fun aReplyCarriesItsParentAndTheMentionOfItsAuthor() = runTest {
-        val root = commentBy(1, userId = 10, pseudo = "Alice")
-        thread = listOf(root)
+        val reply = commentBy(2, userId = 10, pseudo = "Alice")
+        thread = listOf(comment(1, replies = listOf(reply)))
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        viewModel.onAction(PassageSocialAction.StartReply(root))
+        viewModel.onAction(PassageSocialAction.StartReply(reply))
         viewModel.onAction(PassageSocialAction.ChangeDraft("@Alice tout à fait"))
         viewModel.onAction(PassageSocialAction.Send)
 
         val request = posted.single()
-        assertEquals(1L, request.parentId)
+        assertEquals(2L, request.parentId)
         assertEquals(listOf(10L), request.mentionedUserIds)
     }
 

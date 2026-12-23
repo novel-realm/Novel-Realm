@@ -107,8 +107,8 @@ public record SyncResponse(
      * An entry the server refused, named as in {@link SyncClamped}.
      *
      * @param message   the reason, in the language of the request
-     * @param retryable whether it may apply later, as a quota freed: the device sends it again when the row changes,
-     *                  or when the extensions change
+     * @param retryable whether it may apply later, as a quota freed: the device sends it again, as any refused entry,
+     *                  when the row changes or when the member asks for a sync
      */
     public record SyncRejection(
             SyncEntity entity, @Nullable String source, @Nullable String url, @Nullable String chapterUrl,
@@ -121,6 +121,6 @@ public record SyncResponse(
         CATEGORY_NAME, CATEGORY_ORDER, CATEGORY_FLAGS, CATEGORY_DELETED, HISTORY_CLEAR, PREFERENCE
     }
 
-    /** The kinds of rows a batch sends. */
-    public enum SyncEntity { NOVEL, CHAPTER, CATEGORY, PREFERENCE }
+    /** The kinds of rows a batch sends; a clear of the history is named by the novel it covers. */
+    public enum SyncEntity { NOVEL, CHAPTER, CATEGORY, PREFERENCE, HISTORY_CLEAR }
 }

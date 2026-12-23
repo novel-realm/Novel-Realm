@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import com.novelrealm.client.model.MemberCommentResponse
-import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
@@ -51,17 +50,23 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.gif.CommentGif
 import com.novelrealm.mobile.core.ui.gif.attachedGif
+import com.novelrealm.mobile.core.ui.mention.MentionGestures
+import com.novelrealm.mobile.core.ui.mention.MentionStyle
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
-import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
+import com.novelrealm.mobile.core.ui.novel.chapterLine
+import com.novelrealm.mobile.core.ui.novel.veiledChapterLine
+import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
 
 private val ContextCoverWidth = NrSocialGeometry.inlineCover
 private val PassageBarWidth = NrSocialGeometry.quoteRule
@@ -113,6 +118,7 @@ private fun CommentText(row: CommentRow, veil: NrVeilReason?, events: CommentEve
 
         if (veil != null) {
             NrSpoilerLine(veil, onUnveil)
+            ProfileRevealError(row.revealError)
         } else {
             CommentQuote(comment)
             MemberCommentBody(comment, events.onMember)
@@ -147,12 +153,20 @@ private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) 
         Column(Modifier.weight(1f)) {
             NrText(NrTextRole.Item, comment.novelTitle,
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
-            Muted { NrText(NrTextRole.Meta, chapterLabel(comment),
+            Muted { NrText(NrTextRole.Meta, comment.chapterLine().resolve(),
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis)) }
         }
 
         Muted { NrText(NrTextRole.Meta, relativeTimeLabel(comment.createdAt).resolve()) }
     }
+}
+
+/** The chapter of a comment, whose title stays behind the veil with its words. */
+internal fun MemberCommentResponse.chapterLine(): UiText {
+    val number = chapterNumber.takeUnless { chapterRef != null && chapterRef.number == null }
+
+    return if (spoilerHidden) veiledChapterLine(number, short = true)
+        else chapterLine(chapterTitle, number, short = true)
 }
 
 /** The passage a passage comment answers, or the comment it replies to. */
@@ -195,12 +209,10 @@ private fun Modifier.passageBar(color: Color): Modifier = drawBehind {
  */
 @Composable
 internal fun MemberCommentBody(comment: MemberCommentResponse, onMember: (Long) -> Unit) {
-    val mentions = comment.mentions.map { MentionResponse(it.handle, it.pseudo, it.userId) }
-
     Column(verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         comment.body?.takeIf { it.isNotBlank() }?.let { body ->
-            MentionText(MentionedText(body, mentions), MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onBackground), onMentionClick = onMember)
+            MentionText(MentionedText(body, comment.mentions), MentionStyle(MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onBackground)), gestures = MentionGestures(onMember))
         }
 
         comment.attachedGif()?.let { CommentGif(it) }
@@ -230,22 +242,10 @@ private fun Counter(icon: androidx.compose.ui.graphics.vector.ImageVector, count
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
         NrIcon(NrIconSpec(icon, description), Modifier.size(NrSize.iconMeta))
-        NrText(NrTextRole.Meta, count.toString())
+        NrText(NrTextRole.Meta, compactCount(count))
     }
 }
 
 @Composable
 private fun Muted(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = content)
-
-@Composable
-private fun chapterLabel(comment: MemberCommentResponse): String {
-    val title = comment.chapterTitle.trim()
-    val number = stringResource(R.string.common_chapter_number_short, comment.chapterNumber)
-
-    return when {
-        title.isEmpty() -> number
-        titleNamesNumber(title, comment.chapterNumber) -> title
-        else -> "$number · $title"
-    }
-}

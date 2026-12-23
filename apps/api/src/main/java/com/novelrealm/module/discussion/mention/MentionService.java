@@ -1,14 +1,11 @@
 package com.novelrealm.module.discussion.mention;
 
-import java.util.BitSet;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -21,6 +18,7 @@ import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
+import com.novelrealm.module.discussion.message.MentionValidator;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
@@ -172,31 +170,8 @@ public class MentionService {
         }
     }
 
-    /** A longer pseudo can include a space or a dot. Only a separate occurrence can mention the shorter one too. */
     private static Set<String> writtenHandles(@Nullable String body, List<CommentMentionEntity> previous, List<UserCardProjection> selected) {
-        if (body == null || !body.contains("@")) {
-            return Set.of();
-        }
-
-        var handles = Stream.concat(previous.stream().map(CommentMentionEntity::getHandle), selected.stream().map(UserCardProjection::pseudo))
-                .distinct().sorted(Comparator.comparingInt(String::length).reversed()).toList();
-        var occupied = new BitSet(body.length());
-        Set<String> written = new HashSet<>();
-
-        for (String handle : handles) {
-            var matches = Pattern.compile("(?<![\\p{L}\\p{N}_])@" + Pattern.quote(handle)
-                    + "(?![\\p{L}\\p{N}_'’-])").matcher(body);
-
-            while (matches.find()) {
-                int next = occupied.nextSetBit(matches.start());
-
-                if (next < 0 || next >= matches.end()) {
-                    occupied.set(matches.start(), matches.end());
-                    written.add(handle);
-                }
-            }
-        }
-
-        return written;
+        return MentionValidator.written(body, Stream.concat(previous.stream().map(CommentMentionEntity::getHandle),
+                selected.stream().map(UserCardProjection::pseudo)).toList());
     }
 }

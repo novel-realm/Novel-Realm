@@ -10,8 +10,8 @@
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/tachiyomi/domain/manga/model/Manga.kt and the mapping of
 // data/src/main/java/tachiyomi/data/manga/MangaMapper.kt.
 // Modified for Novel Realm: manga renamed novel; no reader flags; the alternative titles, the migration record, the
-// hash of a custom cover, and the times the site list last completed and the novel screen last closed; no Java
-// serialization, since no screen passes a novel in a bundle.
+// hash of a custom cover, the times the site list last completed and the novel screen last closed, and the language
+// variant that listed the novel; no Java serialization, since no screen passes a novel in a bundle.
 package com.novelrealm.mobile.core.data.novel
 
 import com.novelrealm.mobile.core.data.source.novel.UpdateStrategy
@@ -23,7 +23,10 @@ import com.novelrealm.mobile.core.database.Novel as NovelRow
 /** Where a migration moved a novel: the family key of the target's site and its address there. */
 data class NovelMove(val source: String, val url: String)
 
-/** A novel the member has seen, from any entry point; in the library when [favoriteAt] is set. */
+/**
+ * A novel the member has seen, from any entry point; in the library when [favoriteAt] is set. Its [source] is that of
+ * its site's family, and [variant] the language variant of it that listed the novel, null when the source itself did.
+ */
 data class Novel(
     val id: Long,
     val source: Long,
@@ -50,8 +53,12 @@ data class Novel(
     val coverLastModified: Instant?,
     val initialized: Boolean,
     val lastOpenedAt: Instant?,
+    val variant: Long?,
 ) {
     val favorite: Boolean get() = favoriteAt != null
+
+    /** The source whose language the novel is in. */
+    val listedBy: Long get() = variant ?: source
 
     val sorting: Long get() = chapterFlags and CHAPTER_SORTING_MASK
 
@@ -119,6 +126,7 @@ internal fun NovelRow.toNovel(): Novel = Novel(
     coverLastModified = state_cover_last_modified,
     initialized = state_initialized,
     lastOpenedAt = state_last_opened_at,
+    variant = remote_variant_id,
 )
 
 internal fun LibraryView.toNovel(): Novel = Novel(
@@ -147,6 +155,7 @@ internal fun LibraryView.toNovel(): Novel = Novel(
     coverLastModified = state_cover_last_modified,
     initialized = state_initialized,
     lastOpenedAt = state_last_opened_at,
+    variant = remote_variant_id,
 )
 
 private fun movedTo(source: String?, url: String?): NovelMove? =

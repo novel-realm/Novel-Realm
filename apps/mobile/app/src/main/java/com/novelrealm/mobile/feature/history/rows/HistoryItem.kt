@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,7 +46,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
-import java.math.BigDecimal
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 
 /**
  * A reading as Mihon's HistoryItem: the cover, which opens the novel, the title and the chapter with the time it was
@@ -80,7 +80,7 @@ internal fun HistoryItem(history: HistoryWithRelations, readAt: String, onTap: (
 
         if (!history.coverData.isNovelFavorite) {
             NrIconButton(NrIconButtonSpec(stringResource(R.string.history_add_to_library_description),
-                Icons.Rounded.Favorite), { onTap(HistoryRowTap.Favorite(history.novelId)) })
+                Icons.Rounded.FavoriteBorder), { onTap(HistoryRowTap.Favorite(history.novelId)) })
         }
 
         NrIconButton(NrIconButtonSpec(stringResource(R.string.common_delete), Icons.Rounded.DeleteOutline),
@@ -97,7 +97,3 @@ private fun historySubtitle(chapterNumber: Double, readAt: String): String {
 
     return stringResource(R.string.history_chapter_time_subtitle, chapter, readAt)
 }
-
-/** A chapter number as Mihon writes it: no decimals for a whole number, the decimals it has otherwise. */
-internal fun formatChapterNumber(number: Double): String =
-    BigDecimal.valueOf(number).stripTrailingZeros().toPlainString()

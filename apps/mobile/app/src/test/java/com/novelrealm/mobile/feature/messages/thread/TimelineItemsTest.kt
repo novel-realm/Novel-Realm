@@ -2,9 +2,9 @@ package com.novelrealm.mobile.feature.messages.thread
 
 import com.novelrealm.client.model.DeliveryStatus
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals

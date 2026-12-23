@@ -1,7 +1,15 @@
 package com.novelrealm.mobile.core.data.synccover
 
 import com.novelrealm.mobile.core.data.cover.CoverCache
+import com.novelrealm.mobile.core.data.novel.NovelRepository
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.syncprofile.ProfileDatabases
+import com.novelrealm.mobile.core.database.ProfilesFixture
+import com.novelrealm.mobile.core.database.networkNovel
+import com.novelrealm.mobile.core.database.profile.ProfileKey
 import java.io.File
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,6 +73,27 @@ class CustomCoversTest {
         assertNull(covers.file(sha256))
         assertEquals(emptyList<String>(), covers.pending())
         assertEquals(emptyList<String>(), File(folder.root, "covers/custom").list()?.toList())
+    }
+
+    @Test
+    fun theImagesOfAnErasedAccountGoAndThoseAnotherProfileNamesStay() = runTest {
+        val phone = ProfilesFixture(folder.newFolder("phone"))
+        val named = covers.store(JPEG)
+        val erased = covers.store(byteArrayOf(5, 6))
+
+        phone.profiles.open(ProfileKey.Account(4))
+
+        val source = SourceRepository(phone.handler).ensureSource("site")
+        val novels = NovelRepository(phone.handler)
+        val novel = novels.insertNetworkNovel(listOf(networkNovel(sourceId = source))).single()
+
+        novels.update(NovelUpdate(novel.id) { customCover = named })
+        phone.profiles.open(ProfileKey.Local)
+        covers.forgetUnnamed(ProfileDatabases(phone.files, phone.opener, phone.handler))
+
+        assertTrue(checkNotNull(covers.file(named)).isFile)
+        assertNull(covers.file(erased))
+        assertEquals(listOf(named), covers.pending())
     }
 
     @Test

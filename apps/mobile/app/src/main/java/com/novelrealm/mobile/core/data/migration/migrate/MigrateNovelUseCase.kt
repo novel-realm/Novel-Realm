@@ -8,9 +8,10 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/mihon/domain/migration/usecases/MigrateMangaUseCase.kt.
-// Modified for Novel Realm: manga renamed novel; no trackers, viewer flags, custom cover or download flags; the marks
-// through ChapterNumberMatch; the target's site list must be complete; a replace writes the migration record on the
-// old novel; the target asks the link lane for its server ids, its report joining the old novel's work.
+// Modified for Novel Realm: manga renamed novel; no trackers, viewer flags or download flags; the marks through
+// ChapterNumberMatch; the custom cover carried by the hash both novels then name; the target's site list must be
+// complete; a replace writes the migration record on the old novel; the target asks the link lane for its server ids,
+// its report joining the old novel's work.
 package com.novelrealm.mobile.core.data.migration.migrate
 
 import com.novelrealm.mobile.core.data.category.GetCategories
@@ -54,9 +55,9 @@ enum class MigrationResult {
 
 /**
  * Mihon's migration of a novel to the same novel on another site, on the phone's rows alone: the target's chapters
- * are fetched first and must form the site's complete list, then the marks follow by chapter number and the
- * categories as [flags] say, the target joins the library, and a replace takes the old novel out of it with the
- * record of where it went, which the sync carries to the other devices.
+ * are fetched first and must form the site's complete list, then the marks follow by chapter number, and the
+ * categories, the custom cover and the notes as [flags] say, the target joins the library, and a replace takes the old
+ * novel out of it with the record of where it went, which the sync carries to the other devices.
  */
 class MigrateNovelUseCase(
     private val parts: MigrationParts,
@@ -82,7 +83,7 @@ class MigrateNovelUseCase(
     }
 
     private suspend fun move(current: Novel, fetched: Novel, record: NovelMove, replace: Boolean) {
-        val chosen = flags()
+        val chosen = flags().filter { it.appliesTo(current) }
 
         if (MigrationFlag.Chapters in chosen) carryMarks(current, fetched)
 
@@ -98,6 +99,10 @@ class MigrateNovelUseCase(
         val joined = NovelUpdate(fetched.id) {
             favoriteAt = current.favoriteAt?.takeIf { replace } ?: clock.now()
             chapterFlags = current.chapterFlags
+
+            if (MigrationFlag.Notes in chosen) notes = current.notes
+
+            if (MigrationFlag.CustomCover in chosen) customCover = current.customCover
         }
 
         parts.updateNovel.awaitAll(listOfNotNull(moved, joined))

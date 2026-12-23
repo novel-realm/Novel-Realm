@@ -50,7 +50,7 @@ open class MadaraNoAjax(themeSettings: ThemeSettings, network: OkHttpClient, fil
         return when {
             genre != null -> archivePage(page, ArchiveQuery(order, genre.path, query))
             query.isBlank() -> archivePage(page, ArchiveQuery(order, archivePath()))
-            else -> htmlSearch(page, query)
+            else -> htmlSearch(page, query, order)
         }
     }
 
@@ -72,11 +72,13 @@ open class MadaraNoAjax(themeSettings: ThemeSettings, network: OkHttpClient, fil
     }
 
     // The search page of the theme shows the cards of the archive on some sites and its own on the others.
-    private suspend fun htmlSearch(page: Int, query: String): NovelsPage {
+    private suspend fun htmlSearch(page: Int, query: String, order: String): NovelsPage {
+        val catalogue = settings.catalogue
         val url = baseUrl.toHttpUrl().newBuilder()
             .apply { if (page > 1) addPathSegments("page/$page/") }
-            .addQueryParameter(settings.catalogue.searchParam, query)
+            .addQueryParameter(catalogue.searchParam, query)
             .addQueryParameter("post_type", "wp-manga")
+            .apply { if (order.isNotBlank()) addQueryParameter(catalogue.orderParam, order) }
             .build()
         val document = client.get(url, headers).asJsoup()
         val novels = pages.archive(document, ::novelFromElement)

@@ -2,12 +2,11 @@ package com.novelrealm.mobile.feature.profile.edit
 
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.ImageKind
+import com.novelrealm.mobile.core.data.account.PSEUDO_LENGTH
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
 import kotlinx.serialization.Serializable
 
-internal const val PSEUDO_MIN_LENGTH = 3
-internal const val PSEUDO_MAX_LENGTH = 30
 internal const val PSEUDO_INPUT_LIMIT = 40
 internal const val BIO_MAX_LENGTH = 280
 
@@ -18,10 +17,10 @@ data class ProfileDraft(val pseudo: String = "", val bio: String = "") {
 
     val pseudoError: UiText?
         get() = when {
-            pseudoLength < PSEUDO_MIN_LENGTH -> UiText.Resource(R.string.profile_pseudo_min_length_error,
-                listOf(PSEUDO_MIN_LENGTH))
-            pseudoLength > PSEUDO_MAX_LENGTH -> UiText.Resource(R.string.profile_pseudo_max_length_error,
-                listOf(PSEUDO_MAX_LENGTH))
+            pseudoLength < PSEUDO_LENGTH.first -> UiText.Resource(R.string.profile_pseudo_min_length_error,
+                listOf(PSEUDO_LENGTH.first))
+            pseudoLength > PSEUDO_LENGTH.last -> UiText.Resource(R.string.profile_pseudo_max_length_error,
+                listOf(PSEUDO_LENGTH.last))
             else -> null
         }
 }

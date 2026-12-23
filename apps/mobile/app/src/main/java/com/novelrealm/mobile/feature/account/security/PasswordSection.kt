@@ -8,10 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -28,10 +24,9 @@ import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
-import com.novelrealm.mobile.core.designsystem.row.NrListRow
-import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.password.ForgottenPasswordRow
 
 @Composable
 internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm) -> Unit, onSubmit: () -> Unit,
@@ -65,11 +60,7 @@ internal fun PasswordSection(state: AccountUiState, onFormChange: (PasswordForm)
         NrButton(NrButtonSpec(stringResource(R.string.account_password_save_label), state = status), onSubmit,
             Modifier.align(Alignment.End))
 
-        var help by rememberSaveable { mutableStateOf(false) }
-        val recovery = stringResource(R.string.account_password_reset_unavailable_message)
-        NrListRow(NrRowSpec(stringResource(R.string.account_password_forgot_label),
-            supporting = recovery.takeIf { help },
-            onClick = { help = !help }))
+        ForgottenPasswordRow()
     }
 }
 

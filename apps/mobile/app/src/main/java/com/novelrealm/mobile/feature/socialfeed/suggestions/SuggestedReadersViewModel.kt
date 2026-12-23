@@ -7,9 +7,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.readersearch.SuggestedReaders
 import com.novelrealm.mobile.core.data.readersearch.SuggestionDeck
 import com.novelrealm.mobile.core.data.readersearch.SuggestionSource
+import com.novelrealm.mobile.core.ui.person.SuggestedReaders
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.StateFlow
 

@@ -19,7 +19,7 @@ class ReportQueueService {
     private final JdbcClient jdbc;
     private final int pendingDays;
 
-    ReportQueueService(JdbcClient jdbc, @Value("${app.community.pending-evidence-days:180}") int pendingDays) {
+    ReportQueueService(JdbcClient jdbc, @Value("${app.community.pending-evidence-days}") int pendingDays) {
         if (pendingDays <= 0) throw new IllegalArgumentException("Invalid evidence lifetime");
 
         this.jdbc = jdbc;
@@ -92,7 +92,7 @@ class ReportQueueService {
                     ORDER BY coalesce(reviewed_at, created_at) LIMIT 500 FOR UPDATE SKIP LOCKED
                 ), expired AS (
                     UPDATE social_report SET evidence = NULL, expired_at = now(),
-                        reason_code = coalesce(reason_code, 'OTHER'), reason = CASE WHEN conversation_id IS NOT NULL THEN 'OTHER' END
+                        reason_code = coalesce(reason_code, 'OTHER'), reason = NULL
                     WHERE id IN (SELECT id FROM due) RETURNING id
                 )
                 DELETE FROM report_attachment WHERE report_id IN (SELECT id FROM expired)

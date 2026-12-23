@@ -10,13 +10,14 @@ import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.account.failure.AccountErrorKind;
+import com.novelrealm.module.account.user.UserEntity;
 
 /**
  * The body of {@code PATCH /api/users/me}, a partial update: an absent field is left as it is, an empty bio clears the
  * bio.
  */
 record UpdateProfileRequest(
-        @Size(min = 3, max = 30, message = "{PSEUDO_LENGTH}")
+        @Size(min = UserEntity.PSEUDO_MIN_LENGTH, max = UserEntity.PSEUDO_MAX_LENGTH, message = "{PSEUDO_LENGTH}")
         @Nullable String pseudo,
 
         @Size(max = 280, message = "{BIO_TOO_LONG}")
@@ -29,6 +30,12 @@ record UpdateProfileRequest(
     static final int MAX_LANGUAGE_LENGTH = 16;
     static final String TAG_PATTERN = "^[a-zA-Z]{2,3}(-[A-Za-z0-9]{2,8})*$";
     private static final Pattern LANGUAGE_FORMAT = Pattern.compile(TAG_PATTERN);
+
+    UpdateProfileRequest {
+        if (pseudo != null) {
+            pseudo = UserEntity.normalizePseudo(pseudo);
+        }
+    }
 
     @Nullable String validatedLanguage() {
         if (language == null) {

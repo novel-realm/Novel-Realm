@@ -3,6 +3,8 @@ package com.novelrealm.mobile.feature.explore.migratenovels
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.library.favorite.GetFavorites
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
+import com.novelrealm.mobile.core.data.novel.NovelRepository
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.novel
@@ -24,9 +26,12 @@ class MigrateNovelsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private lateinit var fixture: DatabaseFixture
+
     /** The novels of « alpha » to migrate, over a library with novels on two sources and one browsed only. */
     private suspend fun viewModel(siteKey: String = "alpha"): Pair<MigrateNovelsViewModel, List<Long>> {
-        val fixture = DatabaseFixture.open()
+        fixture = DatabaseFixture.open()
+
         val sources = SourceRepository(fixture.handler)
         val alpha = sources.ensureSource("alpha")
         val ids = listOf(fixture.novel("river", alpha), fixture.novel("Bridge", alpha)).map { it.id }
@@ -47,6 +52,17 @@ class MigrateNovelsViewModelTest {
 
         assertEquals("alpha", state.sourceName)
         assertEquals(listOf("Bridge", "river"), state.novels.map { it.title })
+    }
+
+    @Test
+    fun aNovelShowsTheCoverTheMemberGaveIt() = runTest {
+        val (model, ids) = viewModel()
+
+        NovelRepository(fixture.handler).update(NovelUpdate(ids.first()) { customCover = "sha" })
+
+        val covers = model.uiState.first { state -> state.novels.any { it.cover?.customCover != null } }.novels
+
+        assertEquals(mapOf("Bridge" to null, "river" to "sha"), covers.associate { it.title to it.cover?.customCover })
     }
 
     @Test

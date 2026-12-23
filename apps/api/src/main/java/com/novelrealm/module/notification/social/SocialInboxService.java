@@ -18,6 +18,7 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.notification.bell.NotificationErrorKind;
 import com.novelrealm.module.notification.bell.NotificationService;
+import com.novelrealm.module.notification.bell.UnreadCountResponse;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.social.SocialInboxResponse.SocialNoticeResponse;
 import com.novelrealm.platform.web.ApiException;
@@ -36,22 +37,33 @@ public class SocialInboxService {
                 ELSE false END)
             """;
 
+    /** The beginning of a reply under a post, cut as the bell cuts a comment. Its reader is the author of the post. */
+    private static final String REPLY_EXCERPT = """
+            (SELECT CASE WHEN length(r.body) > 200 THEN left(r.body, 199) || '…' ELSE r.body END
+                FROM social_reply r WHERE r.id = s.reply_id)
+            """;
+
     private static final String SOURCES = """
             WITH entries AS (
-                (SELECT 'bell-' || n.id AS id, n.seq, n.type AS kind, n.is_read, n.updated_at AS created_at, n.actor_id,
+                (SELECT 'bell-' || n.id AS id, n.seq, n.type AS kind, n.is_read, n.updated_at AS created_at,
+                       """ + NotificationService.SHOWN_ACTOR + """
+                        AS actor_id,
                        n.novel_id, n.chapter_id, n.comment_kind, n.comment_id, n.block_index,
                        CASE WHEN """ + NotificationService.OPEN_EXCERPT + """
-                        THEN n.excerpt END AS excerpt, n.event_count, NULL::bigint AS post_id, NULL::bigint AS conversation_id,
-                       n.reminder, n.id AS row_id, false AS social
-                FROM notification n WHERE n.user_id = :viewer AND NOT social_hidden(:viewer, n.actor_id) %1$s)
+                        THEN n.excerpt END AS excerpt, """ + NotificationService.PEOPLE + """
+                        AS event_count, NULL::bigint AS post_id, NULL::bigint AS conversation_id,
+                       NULL::bigint AS reply_id, NULL::bigint AS message_id, n.reminder, n.id AS row_id, false AS social
+                FROM notification n WHERE n.user_id = :viewer
+                    AND notification_listed(n.id, n.user_id, n.actor_id, n.type, n.comment_kind, n.comment_id) %1$s)
                 UNION ALL
                 (SELECT 'social-' || id, seq, kind, is_read, created_at,
                        CASE WHEN kind = 'POST_LIKE' THEN
                            (SELECT actor FROM social_like_actors(s) actor ORDER BY actor = s.actor_id DESC, actor LIMIT 1)
                            ELSE actor_id END,
-                       NULL, NULL, NULL, NULL, NULL, NULL,
-                       CASE WHEN kind = 'POST_LIKE' THEN (SELECT count(*)::int FROM social_like_actors(s)) ELSE 1 END,
-                       post_id, conversation_id, reminder, id, true
+                       NULL, NULL, NULL, NULL, NULL,
+                       """ + REPLY_EXCERPT + """
+                       , CASE WHEN kind = 'POST_LIKE' THEN (SELECT count(*)::int FROM social_like_actors(s)) ELSE 1 END,
+                       post_id, conversation_id, reply_id, message_id, reminder, id, true
                 FROM social_notice s WHERE user_id = :viewer AND social_notice_visible(s) %1$s)
             )
             """;
@@ -62,6 +74,8 @@ public class SocialInboxService {
     private static final String LATEST = SOURCES.formatted("ORDER BY seq DESC LIMIT 1");
     private static final RowMapper<SocialNoticeResponse> NOTICES =
             new SimplePropertyRowMapper<>(SocialNoticeResponse.class);
+    private static final RowMapper<NoticeRow> ROWS = (row, index) -> new NoticeRow(
+            Objects.requireNonNull(NOTICES.mapRow(row, index)), row.getBoolean("chapter_open"));
 
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
@@ -83,7 +97,9 @@ public class SocialInboxService {
                     CASE WHEN u.deleted_at IS NULL THEN e.actor_id END AS actor_id, u.deleted_at IS NOT NULL AS actor_deleted,
                     u.pseudo AS actor_pseudo, u.avatar_url AS actor_avatar_url,
                     e.novel_id, n.title AS novel_title, e.chapter_id, c.chapter_number, e.comment_kind, e.comment_id, e.block_index,
-                    e.excerpt, e.event_count, NULL AS novel_ref, NULL AS chapter_ref, e.post_id, e.conversation_id
+                    e.excerpt, e.event_count, NULL AS novel_ref, NULL AS chapter_ref, e.post_id, e.conversation_id,
+                    e.reply_id, e.message_id, e.excerpt IS NOT NULL
+                        OR spoiler_open(:viewer, e.actor_id, e.chapter_id, true) AS chapter_open
                 FROM entries e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN novels n ON n.id = e.novel_id
                 LEFT JOIN chapters c ON c.id = e.chapter_id
             """;
@@ -93,8 +109,8 @@ public class SocialInboxService {
         long viewer = directory.requireIdByEmail(email);
         var rows = jdbc.sql(PAGE + DETAILS + " ORDER BY e.seq DESC LIMIT :limit")
                 .param("viewer", viewer).param("before", CursorPageResponse.before(cursor)).param("unread", unreadOnly)
-                .param("limit", CursorPageResponse.limit(limit) + 1).query(NOTICES).list();
-        var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.seq()));
+                .param("limit", CursorPageResponse.limit(limit) + 1).query(ROWS).list();
+        var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.notice().seq()));
 
         return new SocialInboxResponse(locate(page.items()), page.nextCursor(), unreadCount(viewer));
     }
@@ -106,7 +122,7 @@ public class SocialInboxService {
         var rows = jdbc.sql(ENTRIES + DETAILS + """
                 WHERE e.seq > :after AND NOT e.is_read AND NOT e.reminder AND u.deleted_at IS NULL AND
                 """ + REACHABLE + " ORDER BY e.seq LIMIT :limit").param("viewer", viewer).param("after", after).param("limit", CursorPageResponse.limit(limit))
-                .query(NOTICES).list();
+                .query(ROWS).list();
 
         return locate(rows);
     }
@@ -116,15 +132,20 @@ public class SocialInboxService {
         long viewer = directory.requireIdByEmail(email);
         var row = jdbc.sql(ENTRIES + DETAILS + " WHERE e.social = :social AND e.row_id = :id AND " + REACHABLE)
                 .param("viewer", viewer).param("social", social(key)).param("id", number(key))
-                .query(NOTICES).optional().orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE));
+                .query(ROWS).optional().orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE));
 
         return locate(List.of(row)).getFirst();
     }
 
-    private List<SocialNoticeResponse> locate(List<SocialNoticeResponse> rows) {
-        var located = locators.locate(rows, SocialNoticeResponse::novelId, SocialNoticeResponse::chapterId);
+    private List<SocialNoticeResponse> locate(List<NoticeRow> rows) {
+        var located = locators.locate(rows, row -> row.notice().novelId(), row -> row.notice().chapterId());
 
-        return rows.stream().map(item -> item.located(located)).toList();
+        return rows.stream().map(row -> row.notice().located(located, row.chapterOpen())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    UnreadCountResponse unread(String email) {
+        return new UnreadCountResponse(unreadCount(directory.requireIdByEmail(email)));
     }
 
     public long unreadCount(long viewer) {
@@ -168,23 +189,35 @@ public class SocialInboxService {
     @Transactional
     void read(String email, String key, boolean read) {
         long viewer = lock(email);
-        int matched = jdbc.sql(social(key) ? """
+        boolean changed = jdbc.sql((social(key) ? """
                 UPDATE social_notice s SET is_read = ?, reminder = ? WHERE id = ? AND user_id = ? AND (? OR social_notice_visible(s))
                 """ : """
-                UPDATE notification SET is_read = ?, reminder = ? WHERE id = ? AND user_id = ? AND (? OR NOT social_hidden(user_id, actor_id))
-                """).params(read, !read, number(key), viewer, read).update();
+                UPDATE notification SET is_read = ?, reminder = ? WHERE id = ? AND user_id = ?
+                    AND (? OR notification_listed(id, user_id, actor_id, type, comment_kind, comment_id))
+                """) + " RETURNING (old.is_read, old.reminder) <> (new.is_read, new.reminder)")
+                .params(read, !read, number(key), viewer, read).query(Boolean.class).optional()
+                .orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE));
 
-        if (matched == 0) {
-            throw new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE);
+        if (changed) {
+            events.publishEvent(new NotificationReadEvent(viewer));
         }
-
-        events.publishEvent(new NotificationReadEvent(viewer));
     }
 
     @Transactional
     void readGroup(String email, List<String> keys) {
+        markGroup(email, keys, "is_read = true, reminder = false", "NOT is_read");
+    }
+
+    /** Only the lines the bell still lists: another would count in the badge without a line to read. */
+    @Transactional
+    void unreadGroup(String email, List<String> keys) {
+        markGroup(email, keys, "is_read = false, reminder = true", "is_read");
+    }
+
+    private void markGroup(String email, List<String> keys, String state, String differs) {
         long viewer = lock(email);
-        var groups = keys.stream().collect(Collectors.partitioningBy(SocialInboxService::social));
+        var groups = keys.stream().collect(Collectors.partitioningBy(SocialInboxService::social,
+                Collectors.mapping(SocialInboxService::number, Collectors.toList())));
         int changed = 0;
 
         for (var entry : groups.entrySet()) {
@@ -192,11 +225,11 @@ public class SocialInboxService {
                 continue;
             }
 
-            var ids = entry.getValue().stream().map(SocialInboxService::number).toList();
-            String sql = entry.getKey()
-                    ? "UPDATE social_notice SET is_read = true, reminder = false WHERE user_id = :viewer AND NOT is_read AND id IN (:ids)"
-                    : "UPDATE notification SET is_read = true, reminder = false WHERE user_id = :viewer AND NOT is_read AND id IN (:ids)";
-            changed += jdbc.sql(sql).param("viewer", viewer).param("ids", ids).update();
+            String lines = entry.getKey()
+                    ? "UPDATE social_notice n SET %s WHERE user_id = :viewer AND %s AND id IN (:ids) AND social_notice_visible(n)"
+                    : "UPDATE notification SET %s WHERE user_id = :viewer AND %s AND id IN (:ids)"
+                            + " AND notification_listed(id, user_id, actor_id, type, comment_kind, comment_id)";
+            changed += jdbc.sql(lines.formatted(state, differs)).param("viewer", viewer).param("ids", entry.getValue()).update();
         }
 
         if (changed > 0) {
@@ -229,8 +262,7 @@ public class SocialInboxService {
     @Transactional
     void readAll(String email) {
         long viewer = lock(email);
-        bell.markAllRead(email);
-        int marked = jdbc.sql("""
+        int marked = bell.markAllReadOf(viewer) + jdbc.sql("""
                 UPDATE social_notice s SET is_read = true, reminder = false
                 WHERE user_id = ? AND NOT is_read AND social_notice_visible(s)
                 """).param(viewer).update();
@@ -239,4 +271,7 @@ public class SocialInboxService {
             events.publishEvent(new NotificationReadEvent(viewer));
         }
     }
+
+    /** A notice, and whether its chapter may show its title: once the words show, or once it is read behind a mark. */
+    private record NoticeRow(SocialNoticeResponse notice, boolean chapterOpen) {}
 }

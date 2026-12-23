@@ -8,9 +8,13 @@ import com.novelrealm.mobile.core.data.readersearch.RecentReader
 import com.novelrealm.mobile.feature.member.rows.PeoplePage
 import java.util.UUID
 
-/** The page before typing shows [recents] and [suggestions], and [results] once a query is typed. */
+/**
+ * The page before typing shows [recents] and [suggestions], and [results] once a query is typed: those of the query
+ * [found], which stay while the member types the next one.
+ */
 data class ReaderSearchUiState(
     val query: String = "",
+    val found: String = "",
     val recents: List<RecentReader> = emptyList(),
     val suggestions: PeoplePage<MemberSuggestionResponse> = PeoplePage(),
     val results: PeoplePage<MemberSummaryResponse> = PeoplePage(),
@@ -20,6 +24,13 @@ data class ReaderSearchUiState(
 ) {
     val idle: Boolean get() = query.isBlank()
 }
+
+/**
+ * Where the suggestions go on. The server counts its pages in rows, and a member followed or dismissed leaves its
+ * list: the page after starts under the rows still suggested, or it would skip as many readers.
+ */
+internal fun PeoplePage<MemberSuggestionResponse>.following(): String? =
+    cursor?.let { rows.count { row -> row.member.relation == MemberRelationStatus.NONE }.toString() }
 
 data class ReaderNotice(val message: UiText, val cleared: List<RecentReader> = emptyList(),
     val id: String = UUID.randomUUID().toString())

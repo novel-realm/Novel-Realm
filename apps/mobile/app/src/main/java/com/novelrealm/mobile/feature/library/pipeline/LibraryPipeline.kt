@@ -95,7 +95,7 @@ class LibraryPipeline(
     ) { novels, itemPreferences, sources, _ ->
         val downloadCounts = repository.downloads.counts(novels.map { it.novel })
 
-        novels.map { itemOf(it, sources[it.novel.source], downloadCounts[it.id] ?: 0, itemPreferences) }
+        novels.map { itemOf(it, sources[it.novel.listedBy], downloadCounts[it.id] ?: 0, itemPreferences) }
     }
 
     private fun itemOf(novel: LibraryNovel, source: ShelfSource?, downloadCount: Int,

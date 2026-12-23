@@ -9,28 +9,19 @@ import com.novelrealm.client.api.MemberCommentsApi
 import com.novelrealm.client.model.CursorPageResponseMemberCommentResponse
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.MemberCommentResponse
-import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
-import com.novelrealm.mobile.core.data.outbox.OutboxServers
-import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class ProfileCommentsViewModelTest {
     @get:Rule val main = MainDispatcherRule()
-    @get:Rule val folder = TemporaryFolder()
-
     private val deleted = mutableListOf<Long>()
     private val comment = MemberCommentResponse(
         blockIndex = null, body = "Texte", chapterId = 10, chapterNumber = 10, chapterTitle = "",
@@ -43,7 +34,6 @@ class ProfileCommentsViewModelTest {
     private val store = ViewModelStore()
 
     private fun viewModel(): ProfileCommentsViewModel {
-        val scope = CoroutineScope(UnconfinedTestDispatcher())
         val members = object : MemberCommentsApi by unusedApi<MemberCommentsApi>() {
             override suspend fun comments(id: Long, cursor: String?, limit: Int?, preview: Boolean?) =
                 CursorPageResponseMemberCommentResponse(listOf(comment), null)
@@ -56,9 +46,7 @@ class ProfileCommentsViewModelTest {
         }
 
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
-        val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
-            OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(unusedApi(), publications, members, unusedApi(), unusedApi(), outbox)
+        val content = ProfileContentRepository(unusedApi(), publications, members, unusedApi(), unusedApi())
         val member = ProfileTabKey(1, owner = true, preview = false, pseudo = "qa")
         val created = ProfileCommentsViewModel(member.savedIn(SavedStateHandle()),
             content, CommentRepository(chapters, unusedApi()), PassageRepository(unusedApi(), unusedApi()))

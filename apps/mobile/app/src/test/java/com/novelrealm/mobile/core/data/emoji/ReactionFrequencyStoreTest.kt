@@ -63,7 +63,7 @@ class ReactionFrequencyStoreTest {
         store.update { habits() }
 
         store.onSessionEnded()
-        store.onAccountDeleted(READER)
+        store.forget(7)
 
         assertEquals(ReactionFrequency(), store(READER).frequency.value)
     }

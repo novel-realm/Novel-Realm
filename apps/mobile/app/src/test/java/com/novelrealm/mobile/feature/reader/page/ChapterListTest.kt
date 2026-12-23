@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +43,7 @@ private const val INSET = 16
 private const val GAP = 24
 private const val BLOCK = 2
 private const val OFFSET_SCALE = 10_000L
+private const val INTO_DISCUSSION = 700
 
 /** A position is a paragraph and a share of its height: it opens the same place on a screen of another width. */
 @RunWith(RobolectricTestRunner::class)
@@ -102,6 +104,32 @@ class ChapterListTest {
 
         assertEquals(ChapterPosition(blocks.lastIndex.toLong(), OFFSET_SCALE - 1), end)
     }
+
+    /** The first item on screen and how far down it the screen starts, once the page left at [index] shows again. */
+    private fun shownAgain(index: Int, offset: Int): Pair<Int, Int> {
+        val saver = ChapterList.saver(blocks)
+
+        page.visit.initialized = true
+        compose.setContent { ChapterColumn(page, width) }
+        compose.runOnIdle { page.state.requestScrollToItem(index, offset) }
+
+        val saved = compose.runOnIdle { with(saver) { SaverScope { true }.save(page) }!! }
+
+        compose.runOnIdle { page = saver.restore(saved)!! }
+        compose.runOnIdle { page.requestScrollTo(page.visit.kept) }
+
+        return compose.runOnIdle { page.state.firstVisibleItemIndex to page.state.firstVisibleItemScrollOffset }
+    }
+
+    @Test
+    fun aPageLeftInItsDiscussionShowsTheSameCommentAgain() {
+        assertEquals(page.endItem to INTO_DISCUSSION, shownAgain(page.endItem, INTO_DISCUSSION))
+    }
+
+    @Test
+    fun aPageLeftInItsTextShowsTheSameLineAgain() {
+        assertEquals(page.item(BLOCK) to GAP, shownAgain(page.item(BLOCK), GAP + 1))
+    }
 }
 
 /** The chapter's list as the reader's page lays it out: the heading, the paragraphs under their gaps, the end. */
@@ -124,6 +152,6 @@ private fun ChapterColumn(page: ChapterList, width: Dp) {
             }
         }
 
-        item { Box(Modifier.fillMaxWidth().height(400.dp)) }
+        item { Box(Modifier.fillMaxWidth().height(2000.dp)) }
     }
 }

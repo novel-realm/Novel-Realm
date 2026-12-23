@@ -70,11 +70,11 @@ class SyncConvergenceGateTest extends SyncServiceFixtureTest {
 
         return switch (random.nextInt(8)) {
             case 0 -> new Batch().novel(withChapters(novel(novel), new SyncChapterPush(chapter, "Chapter", 1,
-                    new SyncFlag(random.nextBoolean(), at), null, null, null, null, 0)));
+                    new SyncFlag(random.nextBoolean(), at), null, null, null, null, 0, null)));
             case 1 -> new Batch().novel(withChapters(novel(novel), new SyncChapterPush(chapter, "Chapter", 1, null,
-                    new SyncFlag(random.nextBoolean(), at), null, null, null, 0)));
+                    new SyncFlag(random.nextBoolean(), at), null, null, null, 0, null)));
             case 2 -> new Batch().novel(withChapters(novel(novel), new SyncChapterPush(chapter, "Chapter", 1, null,
-                    null, null, null, new SyncReading(at, at), 0)));
+                    null, null, null, new SyncReading(at, at), 0, null)));
             case 3 -> new Batch().clear(new SyncHistoryClear(random.nextBoolean() ? "*" : SOURCE + "|" + novel, at));
             case 4 -> new Batch().category(new SyncCategoryPush(replica.someCategory(random),
                     new SyncText(NAMES.get(random.nextInt(NAMES.size())), at), null, null, null));

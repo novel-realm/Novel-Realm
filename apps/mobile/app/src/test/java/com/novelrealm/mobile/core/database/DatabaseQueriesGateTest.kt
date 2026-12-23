@@ -84,12 +84,11 @@ class DatabaseQueriesGateTest {
         rejections.upsert("chapter", chapter, "unknown_source", retryable = true, syncVersion = 4, at = 20)
         rejections.upsert("novel", "royalroad|/f/1", "too_long", retryable = false, syncVersion = 1, at = 15)
 
-        assertEquals(2L, rejections.countRejections().awaitAsOne())
         assertEquals(listOf("unknown_source", "too_long"), rejections.getRejections().awaitAsList().map { it.reason })
 
         rejections.remove("novel", "royalroad|/f/1")
 
-        assertEquals(1L, rejections.countRejections().awaitAsOne())
+        assertEquals(listOf(chapter), rejections.getRejections().awaitAsList().map { it.entity_key })
     }
 
     @Test

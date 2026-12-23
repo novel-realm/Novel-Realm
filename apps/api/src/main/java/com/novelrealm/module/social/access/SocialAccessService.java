@@ -11,6 +11,20 @@ import com.novelrealm.platform.web.ApiException;
 @Service
 public class SocialAccessService {
 
+    /** The tabs of a profile only its owner sees until they open them, by the setting that opens each. */
+    public enum OptInTab {
+        COMMENTS("show_comments"), STATS("show_stats");
+
+        private final String setting;
+
+        OptInTab(String setting) {
+            this.setting = setting;
+        }
+    }
+
+    /** Who reads the preview of a profile: nobody in particular, who read nothing and follows or blocks nobody. */
+    private static final long NOBODY = 0;
+
     private final JdbcClient jdbc;
     private final UserDirectoryService directory;
 
@@ -21,6 +35,32 @@ public class SocialAccessService {
 
     public long viewer(String email) {
         return directory.requireIdByEmail(email);
+    }
+
+    /** Who reads a profile: the caller, or nobody in particular for the owner's preview of it as members see it. */
+    public long profileViewer(String email, long member, boolean preview) {
+        long caller = viewer(email);
+
+        if (preview && caller != member) {
+            throw unavailable();
+        }
+
+        return preview ? NOBODY : caller;
+    }
+
+    /** The same reader on a tab the member opens to others or keeps for themselves. */
+    public long profileViewer(String email, long member, boolean preview, OptInTab tab) {
+        long viewer = profileViewer(email, member, preview);
+        boolean shown = viewer == member || jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM users u JOIN social_preference p ON p.user_id = u.id
+                    WHERE u.id = :member AND u.deleted_at IS NULL AND p.%s AND social_can_visit(:viewer, u.id))
+                """.formatted(tab.setting)).param("member", member).param("viewer", viewer).query(Boolean.class).single();
+
+        if (!shown) {
+            throw unavailable();
+        }
+
+        return viewer;
     }
 
     public void lockMembers(long viewer, long member) {

@@ -13,13 +13,16 @@ import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.sheetreport.SourceSheet
 import com.novelrealm.mobile.core.data.sheetreport.chaptersToReport
 import com.novelrealm.mobile.core.data.source.catalogue.Source
+import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
-import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** The site a novel is reported under: its family's [key] and language, and its source when installed. */
-class LaneSite(val key: String, val language: String, val source: Source?)
+/**
+ * The site a novel is reported under: the [key] and language of the variant that listed it, else of its [family], the
+ * key the novel is stored under, and its source when installed.
+ */
+class LaneSite(val key: String, val language: String, val source: Source?, val family: String = key)
 
 /**
  * What the link lane reads and writes, all on the open profile's database, the [sites] of its novels, and the work a
@@ -36,43 +39,45 @@ data class LinkLaneParts(
 )
 
 /**
- * Drains `link_job`, the most urgent novel first: each is reported to the server with its chapters, so that the
- * community surfaces can reach it. A novel whose site list is not complete has it completed first, so that a first
- * report never carries a partial paged list, which would mark the chapters reported later as listed late.
+ * Drains `link_job`, the most urgent novel first, read again after each so that one a member waits on goes next: each
+ * is reported to the server with its chapters, so that the community surfaces can reach it. A novel whose site list is
+ * not complete has it completed first, so that a first report never carries a partial paged list, which would mark the
+ * chapters reported later as listed late.
  */
 class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWriteLocks,
     private val clock: Clock = Clock.System) {
 
     private val reporter = SheetReporter(api, parts.links, locks)
 
-    /** Reports every due novel while [open] holds, the profile the work started under still being the one open. */
-    suspend fun drain(open: suspend () -> Boolean) {
-        var due = parts.jobs.dueJobs(clock.now(), BATCH)
+    /** Reports every due novel, one after the other. */
+    suspend fun drain() {
+        var due = nextDue()
 
-        while (due.isNotEmpty() && open()) {
-            due.takeWhile { open() }.forEach { run(it) }
-            due = parts.jobs.dueJobs(clock.now(), BATCH)
+        while (due != null) {
+            run(due)
+            due = nextDue()
         }
     }
 
     /** When the next job is due, for the lane to sleep until then. */
     suspend fun nextAt(): Instant? = parts.jobs.nextAt()
 
-    private suspend fun run(job: LinkJob) {
-        val outcome = try {
-            report(job.novelId)
-        } catch (failure: IOException) {
-            LinkOutcome.Later(failure.message.orEmpty())
-        } catch (failure: IllegalStateException) {
-            LinkOutcome.Later(failure.message.orEmpty())
-        }
+    private suspend fun nextDue(): LinkJob? = parts.jobs.dueJobs(clock.now(), limit = 1).firstOrNull()
 
+    private suspend fun run(job: LinkJob) {
+        // Whatever fails waits its turn again, or this job would hold back those behind it at each run
+        val outcome = sourceResult { report(job.novelId) }.getOrElse { LinkOutcome.Later(it.message.orEmpty()) }
         val now = clock.now()
 
         when (outcome) {
             LinkOutcome.Linked -> parts.jobs.remove(job.novelId)
-            is LinkOutcome.Later ->
-                parts.jobs.recordFailure(job.novelId, LinkFailure(LinkBackoff.later(now, job.attempts), outcome.error))
+            is LinkOutcome.Later -> {
+                // Only this novel waits: the hourly limit counts the works new to the server, and the others still go
+                val asked = outcome.wait?.let { LinkFailure(now + it, outcome.error, counted = false) }
+                val failure = asked ?: LinkFailure(LinkBackoff.later(now, job.attempts), outcome.error)
+
+                parts.jobs.recordFailure(job.novelId, failure)
+            }
             is LinkOutcome.Refused ->
                 parts.jobs.recordFailure(job.novelId, LinkFailure(LinkBackoff.refused(now), outcome.error, now))
         }
@@ -99,7 +104,7 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
 
         // A first report of a migration's target joins the work of the novel it was moved from
         val known = parts.links.getNovelLink(novel.id)?.serverNovelId != null
-        val joinWorkId = if (known) null else parts.movedFrom(site.key, novel.url)
+        val joinWorkId = if (known) null else parts.movedFrom(site.family, novel.url)
 
         return SourceSheet(site.key, site.language, listed, chapters, joinWorkId)
     }
@@ -113,7 +118,6 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
     }
 
     private companion object {
-        const val BATCH = 20L
         const val NO_LIST = "The site list of the novel is not complete"
     }
 }

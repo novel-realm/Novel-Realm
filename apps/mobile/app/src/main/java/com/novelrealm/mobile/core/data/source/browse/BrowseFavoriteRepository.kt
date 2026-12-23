@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
 // BrowseSourceViewModel.kt (changeMangaFavorite, addFavorite, getDuplicateLibraryManga, moveMangaToCategories) and the
 // long press of BrowseSourceScreen.kt.
-// Modified for Novel Realm to name duplicate sources from the local catalog, including missing sources.
+// Modified for Novel Realm: the source of a duplicate is named from the local catalog, a missing source included.
 package com.novelrealm.mobile.core.data.source.browse
 
 import com.novelrealm.mobile.core.data.category.Category
@@ -22,6 +22,7 @@ import com.novelrealm.mobile.core.data.novel.DuplicateNovel
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelchange.SetNovelDefaultChapterFlags
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.sourcedb.StoredSource
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -35,9 +36,6 @@ class FavoriteRows(
     val coverCache: CoverCache,
 )
 
-/** A novel of the library of the same title, and the source it is read from. */
-data class DuplicateEntry(val duplicate: DuplicateNovel, val sourceName: String, val installed: Boolean)
-
 /** What a long press led to: each change is one local write, a question is left to the screen. */
 sealed interface FavoriteOutcome {
 
@@ -45,7 +43,7 @@ sealed interface FavoriteOutcome {
 
     data object Removed : FavoriteOutcome
 
-    data class Duplicates(val novel: Novel, val duplicates: List<DuplicateEntry>) : FavoriteOutcome
+    data class Duplicates(val novel: Novel, val duplicates: List<DuplicateNovel>) : FavoriteOutcome
 
     data class AskCategories(val novel: Novel, val selection: List<CheckboxChoice<Category>>) : FavoriteOutcome
 }
@@ -68,6 +66,9 @@ class BrowseFavoriteRepository(private val rows: FavoriteRows, private val ioDis
         rows.setNovelDefaultChapterFlags.await(novel)
     }
 
+    /** The source [novel] is read from, null when the phone never stored it. */
+    suspend fun sourceOf(novel: Novel): StoredSource? = rows.sourceRepository.getSource(novel.source)
+
     private suspend fun outcome(novel: Novel, result: ToggleFavorite.Result): FavoriteOutcome = when (result) {
         ToggleFavorite.Result.Added -> {
             rows.setNovelDefaultChapterFlags.await(novel)
@@ -77,13 +78,7 @@ class BrowseFavoriteRepository(private val rows: FavoriteRows, private val ioDis
             withContext(ioDispatcher) { novel.removeCovers(rows.coverCache) }
             FavoriteOutcome.Removed
         }
-        is ToggleFavorite.Result.Duplicates -> FavoriteOutcome.Duplicates(novel, result.duplicates.map { entry(it) })
+        is ToggleFavorite.Result.Duplicates -> FavoriteOutcome.Duplicates(novel, result.duplicates)
         is ToggleFavorite.Result.AskCategories -> FavoriteOutcome.AskCategories(novel, result.selection)
-    }
-
-    private suspend fun entry(duplicate: DuplicateNovel): DuplicateEntry {
-        val source = rows.sourceRepository.getSource(duplicate.novel.source)
-
-        return DuplicateEntry(duplicate, source?.name ?: duplicate.novel.source.toString(), source?.installed == true)
     }
 }

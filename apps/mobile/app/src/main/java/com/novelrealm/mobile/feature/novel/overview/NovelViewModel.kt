@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelEditRepository
@@ -35,8 +36,10 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.backstack.toRoute
+import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
 import com.novelrealm.mobile.core.ui.selection.SelectionSet
+import com.novelrealm.mobile.core.ui.siteerror.siteErrorText
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.novel.chapteractions.NovelChapterActions
 import com.novelrealm.mobile.feature.novel.chapterfilter.NovelChapterFilters
@@ -53,6 +56,8 @@ import com.novelrealm.mobile.feature.novel.opening.shownChapterIds
 import com.novelrealm.mobile.feature.novel.refresh.NovelRefresh
 import com.novelrealm.mobile.feature.novel.refresh.RefreshFailure
 import com.novelrealm.mobile.feature.novel.refresh.RefreshTarget
+import com.novelrealm.mobile.feature.novel.reviews.NovelReviews
+import com.novelrealm.mobile.feature.novel.reviews.ReviewsLink
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,19 +84,25 @@ class NovelViewModel(
     private val edits: NovelEditRepository,
     marks: ChapterMarkRepository,
     refreshes: NovelRefreshRepository,
+    links: AwaitNovelLink,
 ) : ViewModel() {
 
     private val route = saved.toRoute<NovelRoute>()
     private val opening = RoutePreparation.take(route) as? NovelOpening
     private val gate = SubscriberGate()
     private val scope = viewModelScope + gate
-    private val local = MutableStateFlow(NovelLocal(site = opening?.head?.site))
+    private val local = MutableStateFlow(NovelLocal(site = opening?.head?.site,
+        reviews = ReviewsLink(askable = refreshes.signedIn)))
     private val selection = MutableStateFlow(SelectionSet<Long>())
     private val chapters = NovelChapterActions(marks, viewModelScope)
     private var promptedToAdd = false
     private val downloads = NovelDownloadActions({ marks.downloads }, viewModelScope, ::offerLibrary)
     private val filters = NovelChapterFilters(marks, viewModelScope)
     private val refresh = NovelRefresh(refreshes, viewModelScope, { page.shownChapterIds(it) }) { notify(it.notice()) }
+    private val reviews = NovelReviews(links, viewModelScope, { change ->
+        local.update { it.copy(reviews = change(it.reviews)) }
+    }) { standing -> notify(NrNotice("reviews-failure", unlinkedNovelText(standing.refused))) }
+
     private val favorites = NovelFavoriteActions(edits, page, viewModelScope, FavoriteEvents(
         onAskCategories = { show(NovelDialog.Categories(it)) },
         onDuplicates = { show(NovelDialog.Duplicates(it)) },
@@ -118,7 +129,7 @@ class NovelViewModel(
         stateOf(header, list, PageExtras(selected.ids, fetches, state, route.fromSource))
     }.tracedUntilFirst(TraceSection.NovelFirst) { it.listLoaded }
         .stateIn(scope, gate.whileSubscribed(STOP_TIMEOUT), opening?.let {
-            stateOf(it.head, it.rows, PageExtras(fromSource = route.fromSource))
+            stateOf(it.head, it.rows, PageExtras(local = local.value, fromSource = route.fromSource))
         } ?: NovelUiState(fromSource = route.fromSource))
 
     init {
@@ -131,6 +142,8 @@ class NovelViewModel(
 
         when (action) {
             is NovelAction.LibraryEdit -> onLibraryEdit(action, row)
+            NovelAction.AskReviews -> reviews.ask(row.id)
+            NovelAction.Left -> reviews.leave()
             NovelAction.Refresh -> viewModelScope.launch { target(row)?.let(refresh::refresh) }
             NovelAction.Retry -> viewModelScope.launch { target(row)?.let(refresh::retry) }
             is NovelAction.SetFetchInterval -> viewModelScope.launch { edits.setFetchInterval(row, action.days) }
@@ -252,17 +265,15 @@ class NovelViewModel(
             initializer {
                 val pages = appContainer().novelPages
 
-                NovelViewModel(createSavedStateHandle(), pages.page, pages.edits, pages.marks, pages.refresh)
+                NovelViewModel(createSavedStateHandle(), pages.page, pages.edits, pages.marks, pages.refresh,
+                    appContainer().communityBooks.links)
             }
         }
     }
 }
 
-private fun RefreshFailure.notice(): NrNotice {
-    val message = when (this) {
-        RefreshFailure.SITE -> R.string.novel_refresh_failed_message
-        RefreshFailure.NO_CHAPTERS -> R.string.novel_no_chapters_message
-    }
-
-    return NrNotice("refresh-$name", UiText.Resource(message))
-}
+private fun RefreshFailure.notice() = NrNotice("refresh-failure", when (this) {
+    is RefreshFailure.Site -> siteErrorText(cause)
+    RefreshFailure.NoChapters -> UiText.Resource(R.string.novel_no_chapters_message)
+    RefreshFailure.NoSource -> UiText.Resource(R.string.novel_source_not_installed_description)
+})

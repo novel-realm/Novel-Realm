@@ -51,7 +51,8 @@ class RegistrationService {
     /**
      * @throws EmailAlreadyUsedException when an account already signs in with this email, whatever its case, including
      *     one created by a concurrent registration that the unique index of the email refused
-     * @throws ApiException {@code PSEUDO_TAKEN} when a member already goes by this pseudo, whatever its case
+     * @throws ApiException {@code PSEUDO_TAKEN} when a member already goes by this pseudo, whatever its case, including
+     *     one who took it in a concurrent registration
      * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when this client registered too often
      */
     UserResponse register(RegisterRequest request, HttpServletRequest httpRequest) {
@@ -62,7 +63,7 @@ class RegistrationService {
             throw new EmailAlreadyUsedException(email);
         }
 
-        if (userRepository.existsByPseudoIgnoreCase(request.pseudo().strip())) {
+        if (userRepository.existsByPseudoIgnoreCase(request.pseudo())) {
             throw new ApiException(AccountErrorKind.PSEUDO_TAKEN);
         }
 
@@ -76,7 +77,7 @@ class RegistrationService {
 
             return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
         } catch (DataIntegrityViolationException exception) {
-            throw takenAddressOr(email, exception);
+            throw takenOr(email, exception);
         }
     }
 
@@ -105,15 +106,28 @@ class RegistrationService {
         return userRepository.findByEmail(email).orElseGet(() -> createGoogleAccount(email, pseudo, pictureUrl));
     }
 
-    /** Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. */
+    /**
+     * Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. A name
+     * another member took meanwhile leads to the next free variant of it.
+     */
     private UserEntity createGoogleAccount(String email, String pseudo, @Nullable String pictureUrl) {
-        UserEntity user = new UserEntity(freePseudo(pseudo), email, null, AuthProviderType.GOOGLE);
-        user.setAvatarUrl(pictureUrl);
+        while (true) {
+            UserEntity user = new UserEntity(freePseudo(UserEntity.normalizePseudo(pseudo)), email, null, AuthProviderType.GOOGLE);
+            user.setAvatarUrl(pictureUrl);
 
-        try {
-            return createAccount(user);
-        } catch (DataIntegrityViolationException exception) {
-            return userRepository.findByEmail(email).orElseThrow(() -> exception);
+            try {
+                return createAccount(user);
+            } catch (DataIntegrityViolationException exception) {
+                var existing = userRepository.findByEmail(email);
+
+                if (existing.isPresent()) {
+                    return existing.get();
+                }
+
+                if (!UserRepository.pseudoTaken(exception)) {
+                    throw exception;
+                }
+            }
         }
     }
 
@@ -128,13 +142,13 @@ class RegistrationService {
         return candidate;
     }
 
-    /** A violation that leaves the address free, such as an address longer than its column, is not a taken one. */
-    private RuntimeException takenAddressOr(String email, DataIntegrityViolationException violation) {
+    /** A violation that leaves the address and the pseudo free, such as an address longer than its column, stays as it is. */
+    private RuntimeException takenOr(String email, DataIntegrityViolationException violation) {
         if (userRepository.existsByEmail(email)) {
             return new EmailAlreadyUsedException(email);
         }
 
-        return violation;
+        return UserRepository.pseudoTaken(violation) ? new ApiException(AccountErrorKind.PSEUDO_TAKEN) : violation;
     }
 
     /** A welcome mail that fails, or that the cap of the welcome mails holds back, does not fail the account. */

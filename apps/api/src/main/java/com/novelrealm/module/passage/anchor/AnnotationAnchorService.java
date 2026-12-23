@@ -5,11 +5,12 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.LocatorService;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
@@ -26,16 +27,19 @@ class AnnotationAnchorService {
 
     private final PassageAnnotationRepository annotationRepository;
     private final UserDirectoryService userDirectory;
+    private final CommentAccessService access;
     private final ChapterLookupService chapterCatalog;
     private final LocatorService locators;
 
     AnnotationAnchorService(
             PassageAnnotationRepository annotationRepository,
             UserDirectoryService userDirectory,
+            CommentAccessService access,
             ChapterLookupService chapterCatalog,
             LocatorService locators) {
         this.annotationRepository = annotationRepository;
         this.userDirectory = userDirectory;
+        this.access = access;
         this.chapterCatalog = chapterCatalog;
         this.locators = locators;
     }
@@ -65,11 +69,8 @@ class AnnotationAnchorService {
 
     private boolean visible(PassageAnnotationEntity annotation, Long viewerId) {
         return switch (annotation.getKind()) {
-            case COMMENT, REACTION -> {
-                HiddenMembersProjection hidden = userDirectory.hiddenFrom(viewerId);
-
-                yield !hidden.hides(annotation.getUserId()) && !hidden.hides(annotation.getThreadRoot().getUserId());
-            }
+            case COMMENT -> access.canRead(viewerId, SourceKind.PASSAGE_COMMENT, annotation.getId());
+            case REACTION -> !userDirectory.hiddenFrom(viewerId).hides(annotation.getUserId());
             case QUOTE, HIGHLIGHT -> annotation.getUserId().equals(viewerId);
         };
     }

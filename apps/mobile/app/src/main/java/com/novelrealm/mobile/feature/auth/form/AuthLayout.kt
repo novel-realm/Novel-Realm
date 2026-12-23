@@ -29,10 +29,11 @@ import kotlin.math.roundToInt
 
 private const val FIELDS_LINE = 0.46f
 
-/** [extra] holds the fields only the sign-up asks: without it, the sign-in keeps their place empty. */
+/** [extra] holds the fields only the sign-up asks: without it, the sign-in keeps their place, for its [help]. */
 internal class AuthSlots(
     val fields: @Composable () -> Unit,
     val extra: (@Composable () -> Unit)?,
+    val help: @Composable () -> Unit,
     val action: @Composable () -> Unit,
     val switch: @Composable () -> Unit,
 )
@@ -94,20 +95,24 @@ private fun FormColumn(page: Dp, unfolded: () -> Float, slots: AuthSlots) {
     }
 
     val keepsExtra = slots.extra == null
+    val help: @Composable () -> Unit = { Box(Modifier.fillMaxWidth()) { slots.help() } }
 
-    Layout(listOf(brand, form)) { (brandPart, formPart), constraints ->
+    Layout(listOf(brand, form, help)) { (brandPart, formPart, helpPart), constraints ->
         val loose = constraints.copy(minHeight = 0)
         val top = brandPart.single().measure(loose)
         val fields = formPart.single().measure(loose)
+        val answer = helpPart.single().measure(loose)
         val gap = NrSpace.lg.roundToPx()
         val margin = NrSpace.xxl.roundToPx()
         val line = maxOf(margin + top.height, (page.toPx() * FIELDS_LINE * unfolded()).roundToInt())
         // The sign-in keeps the place of the sign-up's third field: half of its own two, with one gap more.
-        val reserved = if (keepsExtra) fields.height + (fields.height + gap) / 2 else fields.height
+        val third = maxOf((fields.height + gap) / 2, gap + answer.height)
+        val reserved = if (keepsExtra) fields.height + third else fields.height
 
         layout(constraints.maxWidth, line + reserved + margin) {
             top.place(0, line - top.height)
             fields.place(0, line)
+            answer.place(0, line + fields.height + gap)
         }
     }
 }

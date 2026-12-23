@@ -9,9 +9,10 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateWorker.kt.
 // Modified for Novel Realm: the queue of addMangaToQueue as a pure function; a novel whose site list never completed
-// is always updated, whatever the restrictions.
+// is always updated, whatever the restrictions; the rule of the shelves is CategoryFilter's.
 package com.novelrealm.mobile.core.data.libraryupdate.run
 
+import com.novelrealm.mobile.core.data.category.CategoryFilter
 import com.novelrealm.mobile.core.data.novel.LibraryNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.UpdateStrategy
@@ -19,13 +20,12 @@ import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import kotlin.time.Instant
 
 /**
- * What an update checks: the shelf the member asked for, else the shelves the settings include and do not exclude,
- * and the restrictions of the settings with the end of today's release window.
+ * What an update checks: the shelf the member asked for, else the shelves the settings keep, and the restrictions of
+ * the settings with the end of today's release window.
  */
 data class UpdateScope(
     val categoryId: Long? = null,
-    val include: Set<Long> = emptySet(),
-    val exclude: Set<Long> = emptySet(),
+    val shelves: CategoryFilter = CategoryFilter(),
     val restrictions: Set<String> = emptySet(),
     val windowEnd: Instant? = null,
 )
@@ -75,10 +75,8 @@ object LibraryUpdateRestrictions {
     }
 
     private fun LibraryNovel.inScope(scope: UpdateScope): Boolean {
-        scope.categoryId?.let { return it in categories }
+        val asked = scope.categoryId
 
-        val included = scope.include.isEmpty() || categories.any { it in scope.include }
-
-        return included && categories.none { it in scope.exclude }
+        return if (asked != null) asked in categories else scope.shelves.accepts(categories)
     }
 }

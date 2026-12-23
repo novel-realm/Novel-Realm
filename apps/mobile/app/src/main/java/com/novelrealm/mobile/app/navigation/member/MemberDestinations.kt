@@ -5,6 +5,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.cardprinter.printingCards
 import com.novelrealm.mobile.app.navigation.book.openBook
+import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
+import com.novelrealm.mobile.app.navigation.inbox.rememberReadAgain
 import com.novelrealm.mobile.app.sendto.openOrSend
 import com.novelrealm.mobile.app.shell.feedNavigation
 import com.novelrealm.mobile.app.shell.profileNavigation
@@ -37,11 +39,14 @@ internal fun EntryProviderScope<NavKey>.memberDestinations(stack: RouteStack, se
     screen<PostRoute>(stack) { nav ->
         val open: (Any) -> Unit = { nav.openOrSend(it, send, books) }
         val feed = feedNavigation(open) { open(it) }.printingCards()
-        PostScreen(nav.route(), PostNavigation(feed, nav.back))
+        val route = nav.route<PostRoute>()
+
+        PostScreen(route, PostNavigation(feed, nav.back, nav.rememberReadAgain(), nav.rememberArrival(route.replyId)))
     }
 
     screen<PublicProfileRoute>(stack) { nav ->
         val navigation = profileNavigation({ nav.openOrSend(it, send, books) }, nav.back)
+            .copy(readAgain = nav.rememberReadAgain())
 
         PublicProfileScreen(PublicProfileNavigation(navigation))
     }

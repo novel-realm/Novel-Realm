@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.syncbatch
 
+import com.novelrealm.mobile.core.data.history.HistoryRepository
+import com.novelrealm.mobile.core.data.history.HistoryUpdate
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.syncrun.SITE
@@ -7,6 +9,7 @@ import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.novel
+import kotlin.time.Clock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -68,6 +71,20 @@ class SyncCollectorTest {
         val batch = fixture.collect()
 
         assertEquals(listOf(next.url to 1), batch.request.novels.map { it.url to it.chapters.size })
+    }
+
+    @Test
+    fun aReadingTimeAClockSetBackLeftBelowZeroIsSentAsNone() = runTest {
+        val fixture = DatabaseFixture.open()
+        val sourceId = SourceRepository(fixture.handler).ensureSource(SITE)
+        val chapter = fixture.chapters(fixture.novel("River", sourceId).id, 1).single()
+
+        HistoryRepository(fixture.handler).upsertHistory(HistoryUpdate(chapter.id, Clock.System.now(), -1_191_553))
+
+        val batch = fixture.collect()
+
+        assertEquals(listOf(0L), batch.request.novels.flatMap { it.chapters }.map { it.durationAdd })
+        assertEquals(listOf(0L), batch.sent.chapters.map { it.duration })
     }
 
     private fun DatabaseFixture.markAllDirty(table: String) {

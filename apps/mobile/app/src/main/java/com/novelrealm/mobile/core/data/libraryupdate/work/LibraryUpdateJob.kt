@@ -12,6 +12,8 @@
 // step of a periodic run beside the per-source loop; the link jobs of the linked novels with new site chapters.
 package com.novelrealm.mobile.core.data.libraryupdate.work
 
+import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.data.category.filterOf
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.library.schedule.FetchDay
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRestrictions
@@ -76,12 +78,15 @@ class LibraryUpdateJob(
     private val runner: LibraryUpdateRunner,
     private val preferences: LibraryPreferences,
     private val outputs: JobOutputs,
+    private val categories: suspend () -> List<Category>,
 ) {
 
     suspend fun run(request: UpdateRequest, clock: Clock = Clock.System) {
         val profile = inputs.profile()
 
         if (request.profile != null && request.profile != profile.name) return
+
+        preferences.lastUpdatedTimestamp.set(clock.now().toEpochMilliseconds())
 
         val (queue, skipped) = LibraryUpdateRestrictions.queue(inputs.library(), scopeOf(request))
 
@@ -99,7 +104,7 @@ class LibraryUpdateJob(
 
         // Another profile opened meanwhile: these ids are not its own
         if (inputs.isCurrent(profile.generation)) {
-            publish(profile, report, step, clock)
+            publish(profile, report, step)
 
             if (manual != null && queue.isNotEmpty() && inputs.isCurrent(profile.generation)) {
                 outputs.feedback.manual(manual.finished(report))
@@ -107,21 +112,19 @@ class LibraryUpdateJob(
         }
     }
 
-    private suspend fun publish(profile: RunProfile, report: UpdateReport, step: ServerStepResult?, clock: Clock) {
-        if (report.checked > 0 || step?.checkedEditions() == true) {
-            preferences.lastUpdatedTimestamp.set(clock.now().toEpochMilliseconds())
-        }
-
+    private suspend fun publish(profile: RunProfile, report: UpdateReport, step: ServerStepResult?) {
         val announced = report.copy(updated = merged(report.updated, step))
 
         outputs.announce(announced, profile.name)
         outputs.download(announced.updated)
+
+        // The settings follow the session: the count of this account never reaches those of the next
+        if (!inputs.isCurrent(profile.generation)) return
+
         preferences.newUpdatesCount.getAndSet { it + announced.updated.sumOf { novel -> novel.chapters.size } }
 
         if (inputs.signedIn()) outputs.requestLinks(report.updated.map { it.novel.id })
     }
-
-    private fun ServerStepResult.checkedEditions() = editions > 0 && (answered || announced.isNotEmpty())
 
     private suspend fun fetch(queue: List<LibraryNovel>, profile: RunProfile, withServer: Boolean) = coroutineScope {
         val server = if (withServer) async { inputs.serverStep.run() } else null
@@ -131,10 +134,9 @@ class LibraryUpdateJob(
         report to server?.await()
     }
 
-    private fun scopeOf(request: UpdateRequest): UpdateScope = UpdateScope(
+    private suspend fun scopeOf(request: UpdateRequest): UpdateScope = UpdateScope(
         categoryId = request.categoryId,
-        include = preferences.updateCategories.get().map { it.toLong() }.toSet(),
-        exclude = preferences.updateCategoriesExclude.get().map { it.toLong() }.toSet(),
+        shelves = categories().filterOf(preferences.updateCategories.get(), preferences.updateCategoriesExclude.get()),
         restrictions = preferences.autoUpdateNovelRestrictions.get(),
         windowEnd = Instant.fromEpochMilliseconds(FetchDay.now().window.endInclusive.toEpochMilli()),
     )

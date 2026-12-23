@@ -30,6 +30,7 @@ import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.core.ui.settings.PreferencePage
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
+import com.novelrealm.mobile.feature.account.deletion.AccountDeletion
 import com.novelrealm.mobile.feature.account.deletion.DeleteAccountDialog
 import com.novelrealm.mobile.feature.account.deletion.dangerZonePreferences
 import com.novelrealm.mobile.feature.account.signout.SignOutAction
@@ -111,11 +112,14 @@ internal fun AccountContent(uiState: AccountUiState, onAction: (AccountAction) -
     }
 
     if (delete && uiState.pseudo.isNotBlank()) {
-        DeleteAccountDialog(uiState.pseudo, uiState.isDeleting, NrConfirmEvents(
-            onConfirm = { onAction(AccountAction.DeleteAccount) }, onCancel = {
+        val deletion = AccountDeletion(uiState.pseudo, uiState.aloneOnPhone, uiState.isDeleting,
+            uiState.deleteError?.resolve())
+
+        DeleteAccountDialog(deletion, NrConfirmEvents(onConfirm = { onAction(AccountAction.DeleteAccount) },
+            onCancel = {
                 delete = false
                 onAction(AccountAction.DismissDeleteError)
-            }), uiState.deleteError?.resolve())
+            }))
     }
 }
 

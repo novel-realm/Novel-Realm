@@ -20,8 +20,8 @@ import com.novelrealm.module.discussion.vote.CommentVotesResponse;
 import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 
 /**
- * The emojis and thumbs of the readers on a message under a chapter. Both are PUT: the final state depends on what is
- * sent and on the current state, never on the number of calls, so a double tap does not count twice.
+ * The emojis and thumbs of the readers on a message under a chapter. Both are PUT: a request says the state it wants, so
+ * that sent twice it counts once. One without it, from an older app, turns the present state over.
  */
 @RestController
 @RequestMapping("/api/comments/{commentId}")
@@ -38,7 +38,7 @@ class ChapterCommentFeedbackController {
             @PathVariable Long commentId,
             @Valid @RequestBody ReactToCommentRequest request,
             Authentication authentication) {
-        return ResponseEntity.ok(feedbackService.react(authentication.getName(), commentId, request.emoji()));
+        return ResponseEntity.ok(feedbackService.react(authentication.getName(), commentId, request));
     }
 
     /** Who put which emoji on the message, newest first. */
@@ -52,6 +52,6 @@ class ChapterCommentFeedbackController {
             @PathVariable Long commentId,
             @Valid @RequestBody VoteOnCommentRequest request,
             Authentication authentication) {
-        return ResponseEntity.ok(feedbackService.vote(authentication.getName(), commentId, request.value()));
+        return ResponseEntity.ok(feedbackService.vote(authentication.getName(), commentId, request));
     }
 }

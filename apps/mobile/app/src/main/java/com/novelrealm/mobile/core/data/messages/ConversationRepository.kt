@@ -14,9 +14,11 @@ import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-enum class Mailbox { Inbox, Requests, Archived }
+/** A list of conversations of the server: [Unread] holds those of the [Inbox] with a message to read. */
+enum class Mailbox { Inbox, Unread, Requests, Archived }
 
 /** The inbox and the conversations the device kept, drawn before the server answers again. */
 interface ConversationCache {
@@ -27,6 +29,11 @@ interface ConversationCache {
     suspend fun cachedConversation(id: Long): CachedConversation?
 
     suspend fun cacheConversation(page: CachedConversation)
+
+    /** The conversations the member deleted or refused, once the server did so: they leave every list at once. */
+    val leftConversations: SharedFlow<Long>
+
+    suspend fun leave(id: Long)
 }
 
 class ConversationRepository(private val api: DirectConversationApi, private val cache: MessagingCacheStore? = null) :
@@ -39,6 +46,7 @@ class ConversationRepository(private val api: DirectConversationApi, private val
     suspend fun list(folder: Mailbox, query: String = "", cursor: String? = null, limit: Int? = null) = safeApiCall {
         val filter = when (folder) {
             Mailbox.Inbox -> FilterConversations.INBOX
+            Mailbox.Unread -> FilterConversations.UNREAD
             Mailbox.Requests -> FilterConversations.REQUESTS
             Mailbox.Archived -> FilterConversations.ARCHIVED
         }
@@ -79,7 +87,9 @@ class ConversationRepository(private val api: DirectConversationApi, private val
 
     suspend fun update(id: Long, change: PreferencesRequest) = safeApiCall { api.update(id, change) }
 
-    suspend fun decide(id: Long, accept: Boolean) = safeApiCall { if (accept) api.accept(id) else api.decline(id) }
+    suspend fun decide(id: Long, accept: Boolean) = safeApiCall {
+        if (accept) api.accept(id) else api.decline(id).also { leave(id) }
+    }
 
     suspend fun typing(id: Long, active: Boolean) = safeApiCall { api.typing(id, TypingRequest(active)) }
 
@@ -90,11 +100,18 @@ class ConversationRepository(private val api: DirectConversationApi, private val
     suspend fun delivered(id: Long, messageId: Long) = safeApiCall { api.delivered(id, ReceiptRequest(messageId)) }
 
     /** Hides the conversation from the viewer's lists until a new message arrives; the other member keeps it. */
-    suspend fun delete(id: Long) = safeApiCall { api.delete(id) }
+    suspend fun delete(id: Long) = safeApiCall { api.delete(id).also { leave(id) } }
 }
 
-/** The cache of [store], none when the device keeps no messages. */
 private class KeptConversations(private val store: MessagingCacheStore?) : ConversationCache {
+    private val departures = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    override val leftConversations = departures.asSharedFlow()
+
+    override suspend fun leave(id: Long) {
+        store?.dropConversation(id)
+        departures.emit(id)
+    }
+
     override suspend fun cachedInbox(): CachedInbox? = store?.inbox()
 
     override suspend fun cacheInbox(inbox: CachedInbox) {

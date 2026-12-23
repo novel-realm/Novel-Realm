@@ -47,10 +47,10 @@ class LanguageFilterScreenScreenshotTest {
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
-        runBlocking { extensions.index.load() }
+        runBlocking { extensions.index.current() }
         SITES.forEach { preferences.addedExtensions += it.key }
 
-        val lumiere = registry.getCatalogueSources().first { it.name == "Lumière Nocturne" }
+        val lumiere = runBlocking { registry.getCatalogueSources() }.first { it.name == "Lumière Nocturne" }
 
         preferences.disabledSources += lumiere.id.toString()
 

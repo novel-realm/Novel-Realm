@@ -8,15 +8,14 @@ import com.novelrealm.mobile.core.network.safeApiCall
 
 class InboxRepository(private val unread: InboxUnreadRepository, private val notifications: NotificationRepository) {
     val changes = notifications.changes
+    val opening = notifications.tapped.keys
 
     suspend fun page(unreadOnly: Boolean, cursor: String?) = safeApiCall { unread.page(unreadOnly, cursor) }
 
-    suspend fun acknowledge(id: String?): ApiResult<Unit> = notifications.acknowledge(id?.let { listOf(it) })
+    /** Null acknowledges the whole inbox; a group is one write, whatever the lines it gathers. */
+    suspend fun acknowledge(keys: List<String>?): ApiResult<Unit> = notifications.mark(keys, read = true)
 
-    suspend fun markUnread(id: String) = notifications.markUnread(id)
-
-    /** Reloads the badge and, through [changes], every open list, after a notice changed on the server. */
-    suspend fun refresh() = notifications.refresh(localRead = true)
+    suspend fun markUnread(keys: List<String>): ApiResult<Unit> = notifications.mark(keys, read = false)
 
     data class Range(val page: SocialInboxResponse, val depth: Int)
 

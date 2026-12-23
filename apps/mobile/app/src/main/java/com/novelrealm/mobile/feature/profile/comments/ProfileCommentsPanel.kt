@@ -29,6 +29,8 @@ import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.content.TabSignals
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabRefresh
+import com.novelrealm.mobile.feature.profile.paging.reading
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import kotlin.math.roundToInt
 
@@ -49,19 +51,21 @@ fun ProfileCommentsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
             is ProfileCommentsAction.Open -> navigation.open(destination(action.comment))
             is ProfileCommentsAction.OpenNovel -> navigation.onNovel(action.novel)
             is ProfileCommentsAction.OpenMember -> navigation.open(PublicProfileRoute(action.memberId))
-            ProfileCommentsAction.Customize -> navigation.onCustomize()
             else -> viewModel.onAction(action)
         }
     }
 
-    TabSignals(args, { list.animateScrollToItem(0) }, { viewModel.onAction(ProfileCommentsAction.Load(true)) },
-        state.page.refreshing)
+    TabSignals(args, { list.animateScrollToItem(0) }, { why ->
+        val pulled = why == ProfileTabRefresh.Pulled
+
+        viewModel.onAction(if (pulled) ProfileCommentsAction.Load(true) else ProfileCommentsAction.Returned)
+    }, state.page.reading)
 
     Box(modifier.fillMaxSize().onGloballyPositioned {
         below = (it.localToWindow(Offset(0f, it.size.height.toFloat())).y - it.boundsInWindow().bottom)
             .coerceAtLeast(0f)
     }) {
-        ProfileCommentsTab(state.copy(onlyYou = args.onlyYou), onAction, args.contentPadding, list)
+        ProfileCommentsTab(state, onAction, args.edges, list)
         NrSnackbarHost(removalNotices(state.removals,
             state.message, { viewModel.onAction(ProfileCommentsAction.MessageShown) }) { id, undo ->
             viewModel.onAction(ProfileCommentsAction.Resolve(id, undo))

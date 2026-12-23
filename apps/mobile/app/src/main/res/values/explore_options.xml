@@ -6,6 +6,6 @@
     <string name="explore_safe_label">General audiences</string>
     <string name="explore_mixed_label">May include adult content</string>
     <string name="explore_adult_label">Adults only</string>
-    <string name="explore_content_summary">Applies to sources, global search and available extensions. You can still manage extensions you added.</string>
+    <string name="explore_content_summary">Applies to sources, global search, migration and available extensions. You can still manage extensions you added.</string>
     <string name="explore_library_hidden_empty">Novels in your library are hidden. Change this in the Sources filters.</string>
 </resources>

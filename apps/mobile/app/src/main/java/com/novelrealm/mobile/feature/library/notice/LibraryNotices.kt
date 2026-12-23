@@ -13,6 +13,7 @@
 package com.novelrealm.mobile.feature.library.notice
 
 import com.novelrealm.mobile.core.data.library.shelf.LibraryShelfRepository
+import com.novelrealm.mobile.core.data.novel.Novel
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,9 +48,9 @@ class LibraryNotices(
         current.update { outcome -> outcome.copy(notices = outcome.notices.filterNot { it.id == id }) }
     }
 
-    fun continueReading(novelId: Long) {
+    fun continueReading(novel: Novel) {
         scope.launch {
-            val chapterId = repository.nextUnreadChapter(novelId)
+            val chapterId = repository.nextUnreadChapter(novel)
 
             if (chapterId == null) notify(LibraryNotice.NoNextChapter(newId()))
             else current.update { it.copy(chapterToOpen = chapterId) }

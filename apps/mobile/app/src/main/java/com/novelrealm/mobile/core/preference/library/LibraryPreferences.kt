@@ -43,7 +43,8 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
 
     val randomSortSeed: Preference<Int> = preferenceStore.getInt("library_random_sort_seed", 0)
 
-    val portraitColumns: Preference<Int> = preferenceStore.getInt("pref_library_columns_portrait_key", 0)
+    val portraitColumns: Preference<Int> =
+        preferenceStore.getInt("pref_library_columns_portrait_key", DEFAULT_PORTRAIT_COLUMNS)
 
     val landscapeColumns: Preference<Int> = preferenceStore.getInt("pref_library_columns_landscape_key", 0)
 
@@ -160,6 +161,8 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
     }
 
     companion object {
+        const val DEFAULT_PORTRAIT_COLUMNS = 2
+
         const val DEVICE_ONLY_ON_WIFI = "wifi"
         const val DEVICE_NETWORK_NOT_METERED = "network_not_metered"
         const val DEVICE_CHARGING = "ac"
@@ -174,11 +177,5 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
 
         private const val LIBRARY_UPDATE_CATEGORIES_PREF_KEY = "library_update_categories"
         private const val LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY = "library_update_categories_exclude"
-
-        /** The keys whose values name categories by their id on this device, which a backup translates. */
-        val categoryPreferenceKeys = setOf(
-            LIBRARY_UPDATE_CATEGORIES_PREF_KEY,
-            LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY,
-        )
     }
 }

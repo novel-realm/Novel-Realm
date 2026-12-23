@@ -178,4 +178,15 @@ class ArchitectureGateTest {
 
         assertEquals(emptyList<String>(), refused)
     }
+
+    /**
+     * A screen that borrows the ViewModels of the one under it loses them at a rotation, which composes it first: what
+     * the member wrote is gone, and a removal still waiting for its « Annuler » leaves later, unseen.
+     */
+    @Test
+    fun noScreenBorrowsTheViewModelsOfAnother() {
+        val owner = "androidx.lifecycle.ViewModelStoreOwner"
+
+        assertEquals(emptyList<String>(), importsRefused(listOf("app", "feature")) { it == owner })
+    }
 }

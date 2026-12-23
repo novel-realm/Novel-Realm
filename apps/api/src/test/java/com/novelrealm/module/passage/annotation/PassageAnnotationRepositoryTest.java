@@ -80,7 +80,7 @@ class PassageAnnotationRepositoryTest {
         entities.persist(PassageAnnotationEntity.reaction(other, anchor, HEART));
         entities.flush();
 
-        List<CommentTallyProjection> tallies = annotations.tallyComments(anchor.chapterId(), NOBODY);
+        List<CommentTallyProjection> tallies = annotations.tallyComments(anchor.chapterId(), NOBODY, NOBODY);
 
         assertThat(tallies)
                 .extracting(CommentTallyProjection::getBlockIndex, CommentTallyProjection::getTextHash,
@@ -99,7 +99,7 @@ class PassageAnnotationRepositoryTest {
         entities.flush();
 
         List<ReactionTallyProjection> reactions = annotations.tallyReactions(anchor.chapterId(), reader, NOBODY);
-        List<CommentTallyProjection> comments = annotations.tallyComments(anchor.chapterId(), NOBODY);
+        List<CommentTallyProjection> comments = annotations.tallyComments(anchor.chapterId(), NOBODY, NOBODY);
 
         assertThat(reactions).extracting(ReactionTallyProjection::getPrevHash, ReactionTallyProjection::getNextHash,
                         ReactionTallyProjection::getTotal, ReactionTallyProjection::getMine)
@@ -147,7 +147,7 @@ class PassageAnnotationRepositoryTest {
         persisted(PassageAnnotationEntity.comment(other, moved, null, "Elsewhere"));
         persisted(PassageAnnotationEntity.reaction(other, anchor, HEART));
 
-        List<PassageAnnotationEntity> thread = annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY);
+        List<PassageAnnotationEntity> thread = annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY, NOBODY);
 
         assertThat(thread).extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
     }
@@ -163,7 +163,7 @@ class PassageAnnotationRepositoryTest {
         List<Long> hidden = List.of(other);
 
         List<ReactionTallyProjection> reactions = annotations.tallyReactions(anchor.chapterId(), reader, hidden);
-        List<CommentTallyProjection> comments = annotations.tallyComments(anchor.chapterId(), hidden);
+        List<CommentTallyProjection> comments = annotations.tallyComments(anchor.chapterId(), hidden, NOBODY);
 
         assertThat(reactions).extracting(ReactionTallyProjection::getEmoji, ReactionTallyProjection::getTotal)
                 .containsExactly(tuple(HEART, 1L));
@@ -180,7 +180,7 @@ class PassageAnnotationRepositoryTest {
         PassageAnnotationEntity reply = persisted(PassageAnnotationEntity.comment(reader, anchor, root, "Reply"));
 
         List<PassageAnnotationEntity> thread =
-                annotations.findThread(anchor.chapterId(), anchor.textHash(), List.of(other));
+                annotations.findThread(anchor.chapterId(), anchor.textHash(), List.of(other), NOBODY);
 
         assertThat(thread).extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
     }
@@ -225,10 +225,10 @@ class PassageAnnotationRepositoryTest {
         entities.flush();
         entities.clear();
 
-        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY))
+        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY, NOBODY))
                 .extracting(PassageAnnotationEntity::getId).containsExactly(root.getId(), reply.getId());
-        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), List.of(other))).isEmpty();
-        assertThat(annotations.tallyComments(anchor.chapterId(), NOBODY))
+        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), List.of(other), NOBODY)).isEmpty();
+        assertThat(annotations.tallyComments(anchor.chapterId(), NOBODY, NOBODY))
                 .extracting(CommentTallyProjection::getTotal).containsExactly(1L);
         assertThat(annotations.countByUserIdAndKindAndDeletedAtIsNull(reader, PassageAnnotationKind.COMMENT)).isZero();
 
@@ -237,8 +237,8 @@ class PassageAnnotationRepositoryTest {
         entities.flush();
         entities.clear();
 
-        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY)).isEmpty();
-        assertThat(annotations.tallyComments(anchor.chapterId(), NOBODY)).isEmpty();
+        assertThat(annotations.findThread(anchor.chapterId(), anchor.textHash(), NOBODY, NOBODY)).isEmpty();
+        assertThat(annotations.tallyComments(anchor.chapterId(), NOBODY, NOBODY)).isEmpty();
     }
 
     /** The same text further down the chapter, as a repeated scene separator. */

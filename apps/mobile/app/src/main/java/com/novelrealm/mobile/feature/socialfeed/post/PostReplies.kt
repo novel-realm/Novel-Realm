@@ -16,17 +16,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialReplyResponse
+import com.novelrealm.mobile.core.designsystem.highlight.rememberArrivalFlash
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
@@ -49,23 +52,35 @@ import com.novelrealm.mobile.core.ui.date.compactTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import kotlinx.coroutines.launch
 
+private const val ARRIVAL_ALPHA = 0.18f
+
+/**
+ * What a reply answers: [member] opens its author, [menu] its sheet, and [seen] ends the flash of the reply a
+ * notification leads to, null for any other.
+ */
+internal data class ReplyEvents(val member: (Long) -> Unit, val menu: () -> Unit, val seen: (() -> Unit)? = null)
+
 /**
  * A reply under the post: the face, « LinaMoreau · 3 h », the words. The face and the pseudo open the profile; a long
  * press opens its sheet. Replies carry no heart.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ReplyRow(reply: SocialReplyResponse, member: (Long) -> Unit, menu: () -> Unit) {
+internal fun ReplyRow(reply: SocialReplyResponse, events: ReplyEvents) {
     val author = reply.author.identity
     val colors = materialAppearance().colors
-    val profile = Modifier.profileLink(author) { member(reply.author.id) }
+    val profile = Modifier.profileLink(author) { events.member(reply.author.id) }
+    val arrival = rememberArrivalFlash(events.seen)
+    val accent = MaterialTheme.colorScheme.primary
 
     val press = Modifier.combinedClickable(
         onLongClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_reply_actions_description),
-        onLongClick = menu,
+        onLongClick = events.menu,
     ) {}
 
-    Row(Modifier.fillMaxWidth().then(press).padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
+    Row(Modifier.fillMaxWidth().then(arrival.modifier).drawBehind {
+        drawRect(accent.copy(alpha = ARRIVAL_ALPHA * arrival.level))
+    }.then(press).padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         UserAvatar(author, NrSize.iconState, Modifier.clip(NrShape.circle).then(profile))
         Column(Modifier.weight(1f)) {

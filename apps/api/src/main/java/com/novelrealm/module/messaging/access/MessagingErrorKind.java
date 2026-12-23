@@ -27,7 +27,6 @@ public enum MessagingErrorKind implements ErrorKind {
     MESSAGE_LENGTH(HttpStatus.BAD_REQUEST),
     UNKNOWN_INBOX(HttpStatus.BAD_REQUEST),
     INVALID_CONVERSATION_CURSOR(HttpStatus.BAD_REQUEST),
-    MESSAGE_REQUEST_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),
     RECIPIENT_REFUSES_MESSAGES(HttpStatus.FORBIDDEN),
     REQUEST_DECLINE_REQUIRED(HttpStatus.CONFLICT),
     NO_PENDING_REQUEST(HttpStatus.CONFLICT),
@@ -39,8 +38,6 @@ public enum MessagingErrorKind implements ErrorKind {
     EDIT_WINDOW_OVER(HttpStatus.CONFLICT),
     MESSAGE_REMOVED(HttpStatus.CONFLICT),
     MESSAGE_EMOJI_REQUIRED(HttpStatus.BAD_REQUEST),
-    MESSAGE_REPORT_REASON_REQUIRED(HttpStatus.BAD_REQUEST),
-    MESSAGE_REPORT_REASON_TOO_LONG(HttpStatus.BAD_REQUEST),
     REPORT_TARGET_REQUIRED(HttpStatus.BAD_REQUEST),
     PROFILE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
     MESSAGE_PROJECTION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),
@@ -64,7 +61,7 @@ public enum MessagingErrorKind implements ErrorKind {
     @Override
     public List<String> args() {
         return switch (this) {
-            case MESSAGE_GIF_URL_TOO_LONG, MESSAGE_GIF_PREVIEW_URL_TOO_LONG, MESSAGE_GIF_ID_TOO_LONG, TOO_MANY_MESSAGE_MENTIONS, PIN_LIMIT, MESSAGE_REPORT_REASON_TOO_LONG -> List.of("max");
+            case MESSAGE_GIF_URL_TOO_LONG, MESSAGE_GIF_PREVIEW_URL_TOO_LONG, MESSAGE_GIF_ID_TOO_LONG, TOO_MANY_MESSAGE_MENTIONS, PIN_LIMIT -> List.of("max");
             case MESSAGE_LENGTH -> List.of("min", "max");
             case EDIT_WINDOW_OVER -> List.of("minutes");
             default -> List.of();

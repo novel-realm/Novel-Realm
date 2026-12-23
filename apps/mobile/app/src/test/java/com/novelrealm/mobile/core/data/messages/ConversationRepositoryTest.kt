@@ -121,6 +121,22 @@ class ConversationRepositoryTest {
         assertEquals(listOf(false, true), rows.map { it.readOnly })
     }
 
+    @Test
+    fun aDeletedConversationNoLongerDrawsAtTheNextColdStart() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 10L }, Json, StandardTestDispatcher(testScheduler))
+        val remote = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
+            override suspend fun delete(id: Long) = Unit
+        }
+
+        cache.saveInbox(CachedInbox(listOf(chat(1), chat(2)), next = "second"))
+        cache.saveConversation(CachedConversation(chat(1), emptyList()))
+
+        ConversationRepository(remote, cache).delete(1)
+
+        assertEquals(CachedInbox(listOf(chat(2)), next = "second"), cache.inbox())
+        assertEquals(null, cache.conversation(1))
+    }
+
     private fun row(id: Long, deleted: Boolean) = """{"archived":false,"id":$id,"lastMessage":null,"member":{
         "avatarUrl":null,"deleted":$deleted,"id":2,"pseudo":"Reader"},"muted":false,"pinned":false,
         "status":"ACTIVE","unreadCount":0}"""

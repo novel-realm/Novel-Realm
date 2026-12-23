@@ -20,8 +20,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.category.CategoryRepository
-import com.novelrealm.mobile.core.data.download.manager.downloadSettingKey
-import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.work.DownloadQueueRepository
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
@@ -98,12 +96,10 @@ class DownloadSettingsViewModel(
     }
 }
 
-/** How many chapters wait in the queue, and whether they wait because the downloads are paused. */
+/** The queue as Mihon's More screen sums it up: every chapter it holds, those in error too, and whether it runs. */
 private fun summaryOf(queueRepository: DownloadQueueRepository): Flow<QueueSummary> =
     combine(queueRepository.queue, queueRepository.running) { queue, running ->
-        val waiting = queue.count { it.status <= Download.State.DOWNLOADING }
-
-        QueueSummary(waiting, paused = waiting > 0 && !running)
+        QueueSummary(queue.size, paused = queue.isNotEmpty() && !running)
     }
 
-private fun Category.toShelfOption() = ShelfOption(downloadSettingKey, if (isSystemCategory) null else name)
+private fun Category.toShelfOption() = ShelfOption(settingKey, if (isSystemCategory) null else name)

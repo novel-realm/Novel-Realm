@@ -106,7 +106,7 @@ class AuthInterceptorTest {
 
         call(NOVELS_URL, ServerStub(refreshedToken = REISSUED_TOKEN))
 
-        assertEquals(listOf(REISSUED_TOKEN), session.adoptedTokens)
+        assertEquals(listOf(TOKEN to REISSUED_TOKEN), session.adoptedTokens)
     }
 
     @Test
@@ -117,14 +117,14 @@ class AuthInterceptorTest {
         session.token = null
         call(NOVELS_URL, ServerStub(refreshedToken = REISSUED_TOKEN))
 
-        assertEquals(emptyList<String>(), session.adoptedTokens)
+        assertEquals(emptyList<Pair<String, String>>(), session.adoptedTokens)
     }
 
     /** The body the caller reads once the interceptors are done. */
     private fun call(url: String, server: ServerStub): String {
         val interceptor = AuthInterceptor(
             readToken = { session.token },
-            adoptToken = { session.adoptedTokens = session.adoptedTokens + it },
+            adoptToken = { used, refreshed -> session.adoptedTokens += used to refreshed },
             onUnauthorized = { reason ->
                 session.unauthorizedCount += 1
                 session.reasons += reason
@@ -139,7 +139,7 @@ class AuthInterceptorTest {
 
 private class SessionStub {
     var token: String? = null
-    var adoptedTokens: List<String> = emptyList()
+    var adoptedTokens: List<Pair<String, String>> = emptyList()
     var unauthorizedCount = 0
     val reasons = mutableListOf<String?>()
 }

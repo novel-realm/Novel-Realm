@@ -22,7 +22,7 @@ Chosen option: "Spring application events in memory, with outboxes in the app", 
 
 A listener that has to commit with the fact is an `@EventListener` and runs in its transaction, as `NotificationListener` does, so that a message never exists without its notifications. A listener that has to wait is a `@TransactionalEventListener` that runs after the commit, as the push, the bell stream, the chapter stream and the messaging stream do. The API declares no `@ApplicationModuleListener` and keeps no publication registry: only `spring-modulith-api` ships, and `spring-modulith-core` and `spring-modulith-docs` serve the tests.
 
-The app keeps what a member sends until the server holds it. `PostOutboxRepository` keeps the draft of a post and its images until the server stores the post under its `Idempotency-Key`. `ConversationOutbox` keeps messages across the death of the process and sends them again, each with its client ID, once the network is back.
+The app keeps what a member sends until the server holds it. `PostOutboxRepository` keeps the draft of a post and its images until the server stores the post under its `Idempotency-Key`. `MessageOutboxRepository` keeps messages across the death of the process and sends them again, each with its client ID, once the network is back.
 
 ### Consequences
 
@@ -34,7 +34,7 @@ The app keeps what a member sends until the server holds it. `PostOutboxReposito
 
 ### Confirmation
 
-The receipts of the server hold the idempotence: `social_post_receipt` for posts and the unique `(sender_id, client_id)` of `dm_message` for messages. `PostOutboxRepositoryTest` and `ConversationOutboxTest` cover the outboxes of the app, and `EventStreamGateTest` covers a stream on the real server.
+The receipts of the server hold the idempotence: `social_post_receipt` for posts and the unique `(sender_id, client_id)` of `dm_message` for messages. `PostOutboxRepositoryTest` and `MessageOutboxRepositoryTest` cover the outboxes of the app, and `EventStreamGateTest` covers a stream on the real server.
 
 ## More information
 

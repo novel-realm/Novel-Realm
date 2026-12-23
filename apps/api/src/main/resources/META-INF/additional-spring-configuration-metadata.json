@@ -43,6 +43,24 @@
       "name": "app.admin-emails",
       "type": "java.lang.String",
       "description": "The emails allowed to call the admin endpoints, comma-separated. Empty means nobody."
+    },
+    {
+      "name": "app.community.pending-evidence-days",
+      "type": "java.lang.Integer",
+      "description": "How many days the evidence of a report is kept while nobody reviews it.",
+      "defaultValue": 180
+    },
+    {
+      "name": "app.live.max-devices",
+      "type": "java.lang.Integer",
+      "description": "The event streams a member may hold at once, one per open device.",
+      "defaultValue": 10
+    },
+    {
+      "name": "app.images.migrate",
+      "type": "java.lang.Boolean",
+      "description": "Whether this instance converts the profile pictures stored before they were re-encoded when it starts.",
+      "defaultValue": false
     }
   ]
 }

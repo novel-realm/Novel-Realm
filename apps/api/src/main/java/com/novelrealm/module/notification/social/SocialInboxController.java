@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.novelrealm.module.notification.bell.UnreadCountResponse;
+
 @RestController
 @RequestMapping("/api/social/notifications")
 class SocialInboxController {
@@ -47,6 +49,11 @@ class SocialInboxController {
         return inbox.target(auth.getName(), id);
     }
 
+    @GetMapping("/unread-count")
+    UnreadCountResponse inboxUnreadCount(Authentication auth) {
+        return inbox.unread(auth.getName());
+    }
+
     @PutMapping("/{id}/unread")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markUnread(@PathVariable String id, Authentication auth) {
@@ -63,6 +70,12 @@ class SocialInboxController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void readGroup(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
         inbox.readGroup(auth.getName(), keys);
+    }
+
+    @PutMapping("/unread")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void unreadGroup(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
+        inbox.unreadGroup(auth.getName(), keys);
     }
 
     @PutMapping("/{id}/read")

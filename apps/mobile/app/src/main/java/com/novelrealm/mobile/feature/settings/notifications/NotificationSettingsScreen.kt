@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,19 +22,22 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
-import com.novelrealm.mobile.feature.settings.group.settingsFeedback
+import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 
-/** [onBack] is null beside the list of the settings on a tablet, which has no way back. */
+/**
+ * What the system and the app notify, then what [messages] lends of the messages. [onBack] is null beside the list of
+ * the settings on a tablet, which has no way back.
+ */
 @Composable
 internal fun NotificationSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier,
-    viewModel: NotificationSettingsViewModel = viewModel(factory = NotificationSettingsViewModel.Factory)) {
+    viewModel: NotificationSettingsViewModel = viewModel(factory = NotificationSettingsViewModel.Factory),
+    messages: @Composable () -> PreferenceSection = { PreferenceSection() }) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val reload = { viewModel.onAction(NotificationSettingsAction.Refresh) }
-    val device = deviceNotifications(reload)
+    val rows = notificationPreferences(deviceNotifications(), state, notificationSettingsLabels(), viewModel::onAction)
+    val lent = messages()
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_notifications_title), onBack),
-        notificationPreferences(device, state, notificationSettingsLabels(), viewModel::onAction),
-        modifier, settingsFeedback(true, state.error, reload))
+        rows + lent.rows, modifier, lent.feedback)
 }
 
 /** The notifications the system lets the app post, by category, opened in the settings of the system. */
@@ -48,13 +50,12 @@ internal fun notificationSearchScreen(
 ): List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    return notificationPreferences(deviceNotifications { viewModel.onAction(NotificationSettingsAction.Refresh) },
-        state, notificationSettingsLabels()) {}
+    return notificationPreferences(deviceNotifications(), state, notificationSettingsLabels()) {}
 }
 
 internal data class NotificationSettingsLabels(val device: String, val allow: String, val enabled: String,
-    val disabled: String, val enabledState: String, val disabledState: String, val directMessages: String,
-    val preview: String, val library: String, val hideTitles: String, val hideTitlesSummary: String)
+    val disabled: String, val enabledState: String, val disabledState: String, val library: String,
+    val hideTitles: String, val hideTitlesSummary: String)
 
 @Composable
 private fun notificationSettingsLabels() = NotificationSettingsLabels(
@@ -64,7 +65,6 @@ private fun notificationSettingsLabels() = NotificationSettingsLabels(
     stringResource(R.string.settings_notifications_disabled_label),
     stringResource(R.string.settings_notifications_enabled_state),
     stringResource(R.string.settings_notifications_disabled_state),
-    stringResource(R.string.settings_direct_messages_title), stringResource(R.string.settings_message_preview_label),
     stringResource(R.string.settings_library_title),
     stringResource(R.string.settings_hide_library_titles_label),
     stringResource(R.string.settings_hide_library_titles_summary),
@@ -86,25 +86,18 @@ internal fun notificationPreferences(device: DeviceNotifications, state: Notific
             { onAction(NotificationSettingsAction.HideLibraryTitles(it)) },
             PreferenceOptions(subtitle = labels.hideTitlesSummary)),
     )),
-    Preference.Group(labels.directMessages, listOf(
-        Preference.Switch(labels.preview, state.previews ?: PUSH_PREVIEWS_BY_DEFAULT,
-            { onAction(NotificationSettingsAction.Preview(it)) },
-            PreferenceOptions(enabled = !state.busy && state.previews != null)),
-    )),
 )
 
 /** What the system allows, read again whenever the screen comes back, as the user may have changed it there. */
 @Composable
-private fun deviceNotifications(onResume: () -> Unit): DeviceNotifications {
+private fun deviceNotifications(): DeviceNotifications {
     val context = LocalContext.current
     val manager = remember(context) { NotificationManagerCompat.from(context) }
     var enabled by remember { mutableStateOf(manager.areNotificationsEnabled()) }
     var channels by remember { mutableStateOf(manager.notificationChannelsCompat.toList()) }
-    val resumed by rememberUpdatedState(onResume)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         enabled = manager.areNotificationsEnabled()
         channels = manager.notificationChannelsCompat.toList()
-        resumed()
     }
 
     val byName = channels.sortedBy { it.name.toString() }

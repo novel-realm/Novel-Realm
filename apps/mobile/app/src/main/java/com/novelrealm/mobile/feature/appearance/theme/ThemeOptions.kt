@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppTheme
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
@@ -15,7 +14,6 @@ import com.novelrealm.mobile.core.designsystem.choice.NrSegments
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.themepicker.AppThemePicker
 
@@ -34,9 +32,6 @@ internal fun themePreferences(state: AppearanceUiState, change: (AppearanceActio
             Preference.Switch(stringResource(R.string.appearance_pure_black_label), state.choice.pureBlack,
                 { change(AppearanceAction.SetPureBlack(it)) },
                 visible = state.themeMode != ThemeMode.LIGHT),
-            Preference.Choice(stringResource(R.string.appearance_accent_color_label), state.accent,
-                AccentId.entries.associateWith { stringResource(it.label) },
-                { change(AppearanceAction.SelectAccent(it)) }, visible = state.choice.theme == AppTheme.DEFAULT),
         ),
     )
 
@@ -55,5 +50,5 @@ private fun ThemePalettePicker(state: AppearanceUiState, change: (AppearanceActi
 
     AppThemePicker(choice.copy(seed = appearance.choice.seed), { palette ->
         AppTheme.named(palette.id)?.let { change(AppearanceAction.SelectAppTheme(it)) }
-    }, appearance = NrAppearance(appearance.dark, AccentPalette.named(state.accent.id), appearance.motion))
+    }, appearance = appearance)
 }

@@ -24,6 +24,7 @@ class NotificationCatchUp(
     private val notifications: NotificationRepository,
     private val store: PushStore,
     private val session: SessionStore,
+    private val conversationOnScreen: () -> Long? = { null },
     private val show: (PushMessage) -> Unit,
 ) {
 
@@ -53,7 +54,7 @@ class NotificationCatchUp(
     }
 
     private suspend fun startFromNow(account: Long?): Boolean {
-        val latest = notifications.latestSeq().dataOrNull()
+        val latest = notifications.newest(count = 1).dataOrNull()?.let { it.firstOrNull()?.seq ?: 0L }
 
         if (session.isAuthenticated.value && account == session.userId()) latest?.let(store::startInbox)
 
@@ -70,7 +71,7 @@ class NotificationCatchUp(
             page?.forEach { notification ->
                 if (session.userId() != account || !session.isAuthenticated.value) return true
 
-                if (!notification.actorDeleted) show(pushMessageOf(notification, account))
+                if (!notification.actorDeleted) deliver(notification, account)
                 store.recordSeq(notification.seq)
                 cursor = maxOf(cursor, notification.seq)
             }
@@ -79,5 +80,15 @@ class NotificationCatchUp(
         } while (page != null && page.size >= CATCH_UP_PAGE_SIZE && pages < MAX_PAGES)
 
         return page != null && page.size < CATCH_UP_PAGE_SIZE
+    }
+
+    /** What reaches the conversation on screen is read there, a reaction as a message: it rings nowhere. */
+    private suspend fun deliver(notification: SocialNoticeResponse, account: Long?) {
+        val message = pushMessageOf(notification, account)
+        val conversation = message.notice.conversationId
+
+        if (conversation != null && conversation == conversationOnScreen())
+            notifications.readTarget("CONVERSATION", conversation)
+        else show(message)
     }
 }

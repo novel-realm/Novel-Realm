@@ -41,32 +41,16 @@ class MemberSuggestionService {
                 SELECT e.novel_id, max(CASE WHEN r.latest > now() - interval '30 days' THEN 3
                     WHEN r.latest IS NOT NULL THEN 2 ELSE 1 END) AS weight
                 FROM member_novel mn JOIN novel_editions e ON e.id = mn.edition_id
-                LEFT JOIN LATERAL (SELECT max(coalesce(mc.finished_at, mc.last_read_at,
-                        to_timestamp(mc.read_changed_at / 1000.0))) AS latest
+                LEFT JOIN LATERAL (SELECT max(member_read_at(mc)) AS latest
                     FROM member_chapter mc WHERE mc.member_novel_id = mn.id AND mc.read) r ON true
                 WHERE mn.user_id = :viewer AND mn.favorite_at IS NOT NULL
                 GROUP BY e.novel_id
             ),
-            public_novels AS (
-                SELECT x.user_id, e.novel_id FROM social_shared_shelf s
-                    JOIN social_preference p ON p.user_id = s.user_id AND p.share_library
-                    JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
-                    JOIN member_novel_category x ON x.category_id = c.id AND x.member
-                    JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
-                    JOIN novel_editions e ON e.id = mn.edition_id
-                WHERE e.novel_id IN (SELECT novel_id FROM mine)
-                UNION SELECT user_id, novel_id FROM social_showcase WHERE novel_id IN (SELECT novel_id FROM mine)
-                UNION SELECT user_id, novel_id FROM review WHERE novel_id IN (SELECT novel_id FROM mine)
-                UNION SELECT c.user_id, ch.novel_id FROM chapter_comment c JOIN chapters ch ON ch.id = c.chapter_id
-                    WHERE c.deleted_at IS NULL AND ch.novel_id IN (SELECT novel_id FROM mine)
-                UNION SELECT author_id, novel_id FROM social_post
-                    WHERE hidden_at IS NULL AND deleted_at IS NULL AND novel_id IN (SELECT novel_id FROM mine)
-            ),
             shared AS (
-                SELECT pn.user_id, sum(m.weight) AS score, count(*) AS novel_count,
-                    array_agg(pn.novel_id ORDER BY m.weight DESC, pn.novel_id DESC) AS novels
-                FROM public_novels pn JOIN mine m ON m.novel_id = pn.novel_id
-                WHERE pn.user_id <> :viewer GROUP BY pn.user_id
+                SELECT shown.user_id, sum(m.weight) AS score, count(*) AS novel_count,
+                    array_agg(shown.novel_id ORDER BY m.weight DESC, shown.novel_id DESC) AS novels
+                FROM social_shown_novels shown JOIN mine m ON m.novel_id = shown.novel_id
+                WHERE shown.novel_id = ANY (ARRAY(SELECT novel_id FROM mine)) AND shown.user_id <> :viewer GROUP BY shown.user_id
             ),
             via AS (
                 SELECT f.followed_id AS user_id, count(*) AS face_count,

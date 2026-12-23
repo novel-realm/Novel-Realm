@@ -25,14 +25,17 @@ import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.download.listing.delete
 import com.novelrealm.mobile.core.data.download.listing.download
 import com.novelrealm.mobile.di.appContainer
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Marks the chapters selected in Updates read or unread, and bookmarks them, in one local write each; downloads them
- * or deletes their downloads.
+ * or deletes their downloads. A change started goes on if the screen closes meanwhile, as Mihon writes these on the
+ * scope of the app.
  */
 class UpdatesSelectionViewModel(
     private val getChapter: GetChapter,
@@ -63,7 +66,7 @@ class UpdatesSelectionViewModel(
 
         viewModelScope.launch {
             try {
-                block()
+                withContext(NonCancellable) { block() }
             } finally {
                 state.value = UpdatesSelectionUiState()
             }

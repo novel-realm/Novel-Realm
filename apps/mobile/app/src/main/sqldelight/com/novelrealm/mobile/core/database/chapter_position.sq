@@ -18,10 +18,13 @@ SELECT *
 FROM chapter_position
 WHERE chapter_id = :chapterId;
 
--- The write funnel of a position: the stamp, and the mark for the sync.
+-- The write funnel of a position: the stamp, and the mark for the sync. A chapter its site dropped while the member read
+-- it takes none.
 set:
 INSERT INTO chapter_position(chapter_id, block, block_offset, modified_at, sync_dirty, sync_version)
-VALUES (:chapterId, :block, :blockOffset, :stamp, 1, 1)
+SELECT :chapterId, :block, :blockOffset, :stamp, 1, 1
+FROM chapter
+WHERE id = :chapterId
 ON CONFLICT(chapter_id) DO UPDATE SET
     block = excluded.block,
     block_offset = excluded.block_offset,

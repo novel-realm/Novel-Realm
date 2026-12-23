@@ -38,14 +38,18 @@ public record SocialPostResponse(long id, SocialPostKind kind, SocialActorRespon
      * title, which may give away what happens there, only once the post is open. {@code novelRef} locates the edition
      * of the chapter, or the work's default one, at its source; {@code chapterRef} the chapter, which names it with its
      * title, only once the post is open too, and null for a chapter without an address there.
+     *
+     * @param chapterUnnumbered whether the source gives the chapter no number: {@code chapterNumber} is then only its
+     *                          place in the edition, which no reader knows it by
      */
     public record PostBookResponse(long novelId, String title, @Nullable String coverImageUrl, @Nullable Long chapterId,
             @Nullable Integer chapterNumber, @Nullable String chapterTitle, @Nullable String author,
-            @Nullable NovelRefResponse novelRef, @Nullable ChapterRefResponse chapterRef) {
+            @Nullable NovelRefResponse novelRef, @Nullable ChapterRefResponse chapterRef,
+            @Schema(defaultValue = "false") boolean chapterUnnumbered) {
 
         PostBookResponse located(LocatorProjection locators, boolean open) {
             return new PostBookResponse(novelId, title, coverImageUrl, chapterId, chapterNumber, chapterTitle, author,
-                    locators.novel(novelId, chapterId), open ? locators.chapter(chapterId) : null);
+                    locators.novel(novelId, chapterId), open ? locators.chapter(chapterId) : null, chapterUnnumbered);
         }
     }
 
@@ -59,8 +63,13 @@ public record SocialPostResponse(long id, SocialPostKind kind, SocialActorRespon
 
     public record PostMediaResponse(String url, int width, int height, int colour, @Nullable String alt) {}
 
-    /** The room a veiled post keeps: its attachment's kind, ratio and dominant colour. */
-    public record PostVeilResponse(PostShape shape, @Nullable Float ratio, @Nullable Integer colour) {}
+    /**
+     * The room a veiled post keeps: its attachment's kind, ratio and dominant colour.
+     *
+     * @param reviewId the review the post shares, which a client that reported it knows the post by
+     */
+    public record PostVeilResponse(PostShape shape, @Nullable Float ratio, @Nullable Integer colour,
+            @Nullable Long reviewId) {}
 
     public enum PostShape { TEXT, QUOTE, IMAGES }
 }

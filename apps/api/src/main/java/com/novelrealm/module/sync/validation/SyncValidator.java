@@ -1,5 +1,6 @@
 package com.novelrealm.module.sync.validation;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -41,8 +42,8 @@ public class SyncValidator {
     static final Pattern SOURCE_KEY = Pattern.compile("[a-z0-9-]{1,32}");
     static final int TITLE_LENGTH = 255;
     static final int AUTHOR_LENGTH = 255;
-    static final int COVER_LENGTH = 500;
     static final int CHAPTER_NAME_LENGTH = 255;
+    static final int CHAPTER_ADDRESS_BYTES = 2_000;
     static final int NOTES_LENGTH = 10_000;
     static final int LAST_OFFSET = 9_999;
 
@@ -89,6 +90,16 @@ public class SyncValidator {
     static boolean isSiteAddress(@Nullable String address) {
         return address != null && SiteAddressValidator.isSitePath(address)
                 && address.indexOf(REPLACEMENT_CHARACTER) < 0;
+    }
+
+    /**
+     * The same rule for a chapter, whose address may be longer: a site that writes a title in another script than the
+     * Latin one gives nine characters to each of its letters. Only the member's rows hold it, bounded in bytes by the
+     * index that finds a chapter by its address; the sheets leave out a chapter past the length of the catalogue.
+     */
+    static boolean isChapterAddress(@Nullable String address) {
+        return address != null && address.getBytes(StandardCharsets.UTF_8).length <= CHAPTER_ADDRESS_BYTES
+                && SiteAddressValidator.isSitePathOfAnyLength(address) && address.indexOf(REPLACEMENT_CHARACTER) < 0;
     }
 
     static boolean isSourceKey(@Nullable String key) {
@@ -215,7 +226,7 @@ public class SyncValidator {
         for (SyncChapterPush chapter : chapters) {
             Named named = Named.chapter(novel, chapter.url());
 
-            if (isSiteAddress(chapter.url())) {
+            if (isChapterAddress(chapter.url())) {
                 valid.add(validChapter(chapter, named, findings));
             } else {
                 findings.refuse(named, SyncRejectionKind.SYNC_ADDRESS_INVALID);
@@ -244,7 +255,7 @@ public class SyncValidator {
                         findings.stamp(position.at(), named, SyncGroup.POSITION)),
                 history == null ? null : new SyncReading(history.readAt(),
                         findings.stamp(history.at(), named, SyncGroup.HISTORY)),
-                chapter.durationAdd());
+                Math.max(0, chapter.durationAdd()), chapter.finishes());
     }
 
     private static Named named(SyncNovelPush novel) {

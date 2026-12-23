@@ -2,7 +2,9 @@ package com.novelrealm.mobile.app.community
 
 import kotlinx.coroutines.flow.combine
 import com.novelrealm.client.model.ReportReason
+import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.core.ui.report.ReportTarget
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -14,6 +16,7 @@ import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.block.BlockPrompt
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,13 +26,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal data class ReportUiState(val target: ReportTarget? = null, val reason: String = "", val busy: Boolean = false,
-    val sent: Boolean = false, val finished: Boolean = false, val error: UiText? = null)
+    val sent: Boolean = false, val finished: Boolean = false, val error: UiText? = null,
+    val blocking: BlockPrompt? = null)
+
+/** The confirmation of a block says its own progress and refusal; without it, the sheet does. */
+private fun ReportUiState.restricting(busy: Boolean, refusal: UiText?) = copy(busy = busy,
+    error = refusal.takeIf { blocking == null }, blocking = blocking?.copy(busy = busy, error = refusal))
 
 internal sealed interface ReportAction {
     data class Open(val target: ReportTarget) : ReportAction
     data class Send(val reason: ReportReason) : ReportAction
     data object Mute : ReportAction
     data object Block : ReportAction
+    data class AskBlock(val open: Boolean) : ReportAction
     data object Done : ReportAction
 }
 
@@ -46,7 +55,10 @@ internal class ReportViewModel(private val handle: SavedStateHandle, private val
             queue.firstOrNull()?.takeIf { current.target == null }
         }.collect { receipt ->
             if (receipt != null && state.value.target == null && receipts.take(receipt)) {
-                open(ReportTarget(receipt.kind, receipt.id, receipt.author, receipt.name), sent = true)
+                val author = receipt.author
+                val target = ReportTarget(receipt.kind, receipt.id, author.id, author.pseudo, deleted = author.deleted)
+
+                open(target, sent = true)
             }
         }
     }
@@ -68,6 +80,10 @@ internal class ReportViewModel(private val handle: SavedStateHandle, private val
             is ReportAction.Send -> send(action.reason)
             ReportAction.Mute -> restrict(MemberCommand.Mute)
             ReportAction.Block -> restrict(MemberCommand.Block)
+            is ReportAction.AskBlock -> state.update { current ->
+                val target = current.target?.takeIf { action.open }
+                current.copy(error = null, blocking = target?.author?.let { BlockPrompt(it, target.name) })
+            }
             ReportAction.Done -> {
                 handle.remove<Boolean>("sent")
                 handle.remove<String>("target")
@@ -90,6 +106,8 @@ internal class ReportViewModel(private val handle: SavedStateHandle, private val
                     handle.remove<String>("reason")
                     handle["sent"] = true
                     state.value = ReportUiState(target, sent = true)
+
+                    if (target.kind == ReportKind.REVIEW) publications?.announce(PostChange.ReviewReported(target.id))
                 }
                 is ApiResult.Error -> state.update { it.copy(busy = false, error = result.toUiText()) }
             }
@@ -101,11 +119,11 @@ internal class ReportViewModel(private val handle: SavedStateHandle, private val
 
         if (!state.value.sent || state.value.finished) return
 
-        state.update { it.copy(busy = true, error = null) }
+        state.update { it.restricting(busy = true, refusal = null) }
         viewModelScope.launch {
             when (val result = relationships.change(memberId, command)) {
-                is ApiResult.Success -> state.update { it.copy(busy = false, finished = true) }
-                is ApiResult.Error -> state.update { it.copy(busy = false, error = result.toUiText()) }
+                is ApiResult.Success -> state.update { it.copy(busy = false, finished = true, blocking = null) }
+                is ApiResult.Error -> state.update { it.restricting(busy = false, refusal = result.toUiText()) }
             }
         }
     }

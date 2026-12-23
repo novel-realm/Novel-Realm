@@ -12,7 +12,10 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 internal data class ReportTarget(val kind: ReportKind, val id: Long, val author: Long, val name: String,
-    val blocked: Boolean = false) {
+    val blocked: Boolean = false, val deleted: Boolean = false) {
+    /** A block already stands, or nobody is left behind the account: the server refuses a mute and a block. */
+    val restrictable: Boolean get() = !blocked && !deleted
+
     fun encode() = Json.encodeToString(serializer(), this)
 
     companion object {

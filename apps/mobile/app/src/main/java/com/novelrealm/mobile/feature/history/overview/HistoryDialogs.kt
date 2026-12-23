@@ -41,7 +41,7 @@ internal fun HistoryDialogs(dialog: HistoryDialog?, onAction: (HistoryAction) ->
         HistoryDialog.DeleteAll -> HistoryDeleteAllDialog(dismiss) { onAction(HistoryAction.RemoveAll) }
         is HistoryDialog.Favorite -> HistoryFavoritePanel(dialog.novelId, HistoryFavoriteLinks(onDone = dismiss,
             onOpenNovel = { onAction(HistoryAction.OpenNovel(it)) }, onOpenCategories = links.onOpenCategories,
-            onMigrate = links.onMigrate))
+            onMigrate = { links.onMigrate(it, dialog.novelId) }))
         null -> Unit
     }
 }

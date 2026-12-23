@@ -22,8 +22,12 @@ data class ProfileActivityUiState(
 
 sealed interface ProfileActivityAction {
     data class Load(val first: Boolean) : ProfileActivityAction
+
+    /** The member came back to the tab, which reads again the rows it shows. */
+    data object Returned : ProfileActivityAction
     data class Reveal(val id: Long) : ProfileActivityAction
-    data class Open(val post: SocialPostResponse, val mediaIndex: Int? = null) : ProfileActivityAction
+    data class Open(val post: SocialPostResponse, val mediaIndex: Int? = null, val revealed: Boolean = false) :
+        ProfileActivityAction
     data class OpenNovel(val novel: CommunityNovel) : ProfileActivityAction
 }
 

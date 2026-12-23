@@ -15,6 +15,8 @@ import jakarta.validation.constraints.Size;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.catalog.extension.SiteAddressValidator;
+
 /**
  * The sheet of a novel as the app read it on a source, with the chapters it listed. A report may carry the whole list
  * or a slice of it: each call adds the chapters the edition does not hold yet.
@@ -33,7 +35,7 @@ public record SheetReportRequest(
         @NotBlank @Size(max = 16) @Pattern(regexp = LANGUAGE_TAG) String language,
         @NotBlank @Size(max = 255) String title,
         @Nullable @Size(max = 255) String author,
-        @Nullable @Size(max = 255) @Pattern(regexp = SECURE_ADDRESS) String coverUrl,
+        @Nullable @Size(max = SiteAddressValidator.MAX_COVER_LENGTH) @Pattern(regexp = SECURE_ADDRESS) String coverUrl,
         @Nullable @Positive Long joinWorkId,
         @NotNull @Size(max = 2_000) List<@NotNull @Valid SheetChapterRequest> chapters) {
 
@@ -45,13 +47,14 @@ public record SheetReportRequest(
      * A chapter as the source lists it.
      *
      * @param address     its address at the source, relative to its site or on one of its hosts; the key of the
-     *                    chapter within its edition
+     *                    chapter within its edition. A chapter whose address is on another site, is no path from the
+     *                    root of the site or is longer than 512 characters is left out, and the rest of the sheet kept
      * @param name        its title at the source, null or blank when it has none
      * @param number      the number the source gives it, decimals included, null when it gives none
      * @param publishedAt when the source published it, null when it does not say
      */
     public record SheetChapterRequest(
-            @NotBlank @Size(max = 512) String address,
+            @NotNull String address,
             @Nullable @Size(max = 1_000) String name,
             @Nullable @DecimalMin("0") @DecimalMax("99999999.99") BigDecimal number,
             @Nullable Instant publishedAt) {}

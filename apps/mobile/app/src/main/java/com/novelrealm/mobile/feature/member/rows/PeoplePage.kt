@@ -14,6 +14,8 @@ import com.novelrealm.mobile.core.designsystem.frame.NrCompactMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageState
+import com.novelrealm.mobile.core.designsystem.frame.NrPhase
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
@@ -41,6 +43,9 @@ data class PeoplePage<T>(
     /** The first page is on its way and nothing is shown yet: skeletons stand in for the rows. */
     val firstLoad: Boolean get() = rows.isEmpty() && error == null && (loading || !loaded)
 
+    /** Why the rows shown could not be read again: they stay, and may be out of date. */
+    val refreshError: ApiResult.Error? get() = error?.takeIf { rows.isNotEmpty() && !pageError }
+
     fun started(first: Boolean): PeoplePage<T> =
         copy(loading = true, appending = !first && rows.isNotEmpty(), error = null, pageError = false,
             droppedDuringLoad = emptySet())
@@ -61,6 +66,9 @@ data class PeoplePage<T>(
 
     fun failed(failure: ApiResult.Error, first: Boolean): PeoplePage<T> =
         copy(loading = false, appending = false, error = failure, pageError = !first && rows.isNotEmpty())
+
+    /** Without its rows when they are not [ofThisSearch], once that search failed: they would pass for its results. */
+    fun kept(ofThisSearch: Boolean): PeoplePage<T> = if (ofThisSearch) this else copy(rows = emptyList(), cursor = null)
 }
 
 /** The centred state of a list that failed to load, in the style of its empty state. */
@@ -71,6 +79,15 @@ internal fun PeopleFailure(error: ApiResult.Error, title: String, retry: () -> U
 
     if (offline) NrCompactMessage(NrMessage(stringResource(R.string.common_offline_title), "", action), modifier)
     else NrMessageState(NrMessage(title, error.toUiText().resolve(), action), Icons.Outlined.Refresh, modifier)
+}
+
+/** The banner over the rows a list keeps when it could not read them again, and nothing otherwise. */
+@Composable
+internal fun PeoplePage<*>.refreshFeedback(retry: () -> Unit): NrScreenFeedback {
+    val reason = refreshError?.toUiText()?.resolve() ?: return NrScreenFeedback.Ready
+    val message = NrMessage(reason, "", NrMessageActionSpec(stringResource(R.string.common_retry), retry))
+
+    return NrScreenFeedback(NrPhase.Error(message, hasContent = true))
 }
 
 /** The end of [page] in a list: a spinner while its next page loads, the reason and “Retry” when it failed. */

@@ -63,17 +63,19 @@ internal fun workOf(document: Document, url: String): SNovel {
     )
 }
 
-/** An index without a row, the case of some one-shots, gives the work itself as its one chapter. */
+/**
+ * An index there without a row, the case of some one-shots, gives the work itself as its one chapter. A row that does
+ * not read fails the list, rather than leaving a chapter out of it.
+ */
 internal fun chaptersOf(document: Document, work: String): List<SChapter> {
-    val chapters = document.select("ol.chapter.index > li").mapIndexedNotNull { position, row ->
-        chapterOf(row, number = position + 1)
-    }
-
+    val index = document.selectFirst("ol.chapter.index")
+    val rows = index?.select("> li").orEmpty()
+    val chapters = rows.mapIndexedNotNull { position, row -> chapterOf(row, number = position + 1) }
     val title = document.selectFirst("h2.heading a[href]")?.text()?.trim()?.takeIf(String::isNotEmpty)
 
     return when {
-        chapters.isNotEmpty() -> chapters.reversed()
-        title != null -> listOf(SChapter(url = work, name = title, chapterNumber = 1f))
+        rows.isNotEmpty() && chapters.size == rows.size -> chapters.reversed()
+        index?.childrenSize() == 0 && title != null -> listOf(SChapter(url = work, name = title, chapterNumber = 1f))
         else -> throw PageChangedException(document.location(), "chapter index")
     }
 }

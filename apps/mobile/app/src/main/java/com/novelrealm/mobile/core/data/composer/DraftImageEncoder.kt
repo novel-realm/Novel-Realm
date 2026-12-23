@@ -48,6 +48,22 @@ class DraftImageEncoder(private val context: Context, private val folder: File,
         }
     }
 
+    /**
+     * Deletes the pictures that no file of [posts], read in this order, names: a composer closed while it was still
+     * preparing them left them here. One written since [before] can belong to a composer open now, which has not kept
+     * it in its draft yet.
+     */
+    suspend fun sweep(before: Long, posts: List<File>) = withContext(worker) {
+        val stray = folder.listFiles().orEmpty().filter { it.lastModified() < before }
+
+        if (stray.isEmpty()) return@withContext
+
+        val texts = posts.asSequence().flatMap { root -> root.walk().onEnter { it != folder } }
+            .filter { it.isFile }.mapNotNull(::read).toList()
+
+        stray.filter { picture -> texts.none { picture.name in it } }.forEach(File::delete)
+    }
+
     private fun fitted(bitmap: Bitmap): Bitmap {
         val scale = MAX_EDGE.toFloat() / max(bitmap.width, bitmap.height)
 

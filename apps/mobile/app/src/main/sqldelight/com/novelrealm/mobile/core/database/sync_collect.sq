@@ -2,8 +2,9 @@
 -- flags, and the novels they belong to with the family key the server names them by. The made-up library of the
 -- debug seed, whose novels belong to the stub source `seed` and whose shelves' uuids begin with 00000000-5eed-, never
 -- leaves the phone. A row the server refused at its version stays out until it changes again: it is left out here,
--- before the limit of a batch, so that refused rows never fill a batch and hold back the rows after them. The entities
--- and keys are those of `sync_rejection`: 'novel' with family|url, 'chapter' with family|url|chapter url.
+-- before the limit of a batch, so that refused rows never fill a batch and hold back the rows after them; the count of
+-- `sync_status` tells the rows that go from those refused by the same rule. The entities and
+-- keys are those of `sync_rejection`: 'novel' with family|url, 'chapter' with family|url|chapter url.
 
 getDirtyNovelIds:
 SELECT novel.id
@@ -131,3 +132,9 @@ getCustomCovers:
 SELECT DISTINCT user_cover
 FROM novel
 WHERE user_cover IS NOT NULL;
+
+-- The custom covers of the novels the server has as they are here, whose images may still wait for their upload.
+getSentCustomCovers:
+SELECT DISTINCT user_cover
+FROM novel
+WHERE user_cover IS NOT NULL AND sync_dirty = 0;

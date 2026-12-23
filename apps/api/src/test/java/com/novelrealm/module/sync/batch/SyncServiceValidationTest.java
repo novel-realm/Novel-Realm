@@ -20,6 +20,7 @@ import com.novelrealm.module.sync.exchange.SyncRequest.SyncSnapshot;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncText;
 import com.novelrealm.module.sync.exchange.SyncResponse;
 import com.novelrealm.module.sync.exchange.SyncResponse.SyncEntity;
+import com.novelrealm.module.sync.exchange.SyncResponse.SyncChapterPull;
 import com.novelrealm.module.sync.exchange.SyncResponse.SyncNovelPull;
 import com.novelrealm.module.sync.exchange.SyncResponse.SyncRejection;
 
@@ -89,7 +90,7 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
     @Test
     void notesTooLongRefuseTheWholeNovelSoThatItsReadingTimeAppliesOnceTheNotesAreCut() {
         Device phone = new Device(PHONE);
-        SyncChapterPush read = new SyncChapterPush("/saga/1", "One", 1, null, null, null, null, null, 100);
+        SyncChapterPush read = new SyncChapterPush("/saga/1", "One", 1, null, null, null, null, null, 100, null);
 
         SyncResponse refused = phone.send(new Batch()
                 .novel(withChapters(withFavorite(withNotes(novel("/saga"), "n".repeat(10_001), 100), 1, 100), read)));
@@ -104,6 +105,27 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
 
         assertThat(only(cut.novels(), "/saga").chapters()).singleElement()
                 .satisfies(chapter -> assertThat(chapter.durationTotal()).isEqualTo(100));
+    }
+
+    @Test
+    void aChapterWhoseTitleMakesItsAddressLongIsKeptUpToWhatItsIndexHolds() {
+        String longest = "/saga/" + "%E7%AB%A0".repeat(221) + "12345";
+        String tooLong = "/saga/" + "\u7AE0".repeat(700);
+
+        SyncResponse answer = new Device(PHONE).send(new Batch()
+                .novel(withChapters(novel("/saga"), chapter(longest), chapter(tooLong))));
+
+        assertThat(only(answer.novels(), "/saga").chapters()).extracting(SyncChapterPull::url).containsExactly(longest);
+        assertThat(answer.rejected()).extracting(SyncRejection::entity, SyncRejection::chapterUrl)
+                .containsExactly(tuple(SyncEntity.CHAPTER, tooLong));
+    }
+
+    @Test
+    void aClearOfAMalformedAddressIsRefusedAsAClear() {
+        SyncResponse answer = new Device(PHONE).send(new Batch().clear(new SyncHistoryClear(SOURCE + "|saga", 10)));
+
+        assertThat(answer.rejected()).extracting(SyncRejection::entity, SyncRejection::reason)
+                .containsExactly(tuple(SyncEntity.HISTORY_CLEAR, SyncRejectionKind.SYNC_ADDRESS_INVALID));
     }
 
     @Test
@@ -133,6 +155,15 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
                 .containsExactlyInAnyOrder("reader.fontId", "reader.themeId", "anything.at.all");
         assertThat(answer.rejected()).allSatisfy(rejection -> assertThat(rejection.reason())
                 .isEqualTo(SyncRejectionKind.SYNC_PREFERENCE_INVALID));
+    }
+
+    @Test
+    void theAccentAnOlderAppStillSendsIsTaken() {
+        SyncResponse answer = new Device(PHONE).send(new Batch()
+                .preference(new SyncPreference("accent", "\"violet\"", 10)));
+
+        assertThat(answer.preferences()).extracting(SyncPreference::key).containsExactly("accent");
+        assertThat(answer.rejected()).isEmpty();
     }
 
     @Test
@@ -195,13 +226,15 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
         Device phone = new Device(PHONE);
         phone.cursor = "i.10000.10000.0";
 
-        SyncResponse refused = phone.send(new Batch().clear(new SyncHistoryClear(SOURCE + "|/new", 10)));
+        SyncResponse refused = phone.send(new Batch().clear(new SyncHistoryClear(SOURCE + "|/new", 10))
+                .clear(new SyncHistoryClear(SOURCE + "|/sent", 10)).novel(novel("/sent")));
         phone.send(new Batch().clear(new SyncHistoryClear("*", 20)));
 
-        assertThat(refused.rejected()).singleElement().satisfies(rejection -> {
-            assertThat(rejection.url()).isEqualTo("/new");
-            assertThat(rejection.reason()).isEqualTo(SyncRejectionKind.SYNC_QUOTA_REACHED);
-        });
+        assertThat(refused.rejected()).extracting(SyncRejection::entity, SyncRejection::url, SyncRejection::reason)
+                .containsExactlyInAnyOrder(
+                        tuple(SyncEntity.HISTORY_CLEAR, "/new", SyncRejectionKind.SYNC_QUOTA_REACHED),
+                        tuple(SyncEntity.HISTORY_CLEAR, "/sent", SyncRejectionKind.SYNC_QUOTA_REACHED),
+                        tuple(SyncEntity.NOVEL, "/sent", SyncRejectionKind.SYNC_QUOTA_REACHED));
 
         assertThat(jdbc.sql("SELECT count(*) FROM member_history_clear WHERE user_id = :user")
                 .param("user", account).query(Long.class).single()).isEqualTo(1);
@@ -211,7 +244,7 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
     void valuesPastTheirColumnsAndEntriesSentTwiceApplyRatherThanFailingTheBatch() {
         UUID shelf = UUID.randomUUID();
         SyncNovelPush saga = withChapters(withSnapshot(novel("/saga"), new SyncSnapshot("Saga", null, null, 40_000)),
-                new SyncChapterPush("/saga/1", "Chapter", 1e39, null, null, null, null, null, 0));
+                new SyncChapterPush("/saga/1", "Chapter", 1e39, null, null, null, null, null, 0, null));
 
         SyncResponse answer = new Device(PHONE).send(new Batch()
                 .category(new SyncCategoryPush(shelf, new SyncText("Old", 10), null, null, null))

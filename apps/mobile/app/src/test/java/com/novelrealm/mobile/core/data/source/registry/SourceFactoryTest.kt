@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,6 +92,17 @@ class SourceFactoryTest {
 
         assertNull(factory.create(themedSite("madara", "https://madara.test"), emptyList()))
         assertNull(factory.create(themedSite("future", "https://future.test"), listOf(unknown)))
+        assertFalse(readsSite(themedSite("madara", "https://madara.test"), theme = null))
+        assertFalse(readsSite(themedSite("future", "https://future.test"), unknown))
+    }
+
+    @Test
+    fun aBuildReadsTheSitesOfItsClassesAndOfItsEnginesOnly() {
+        val classed = themedSite("madara", "https://chikari.test").copy(kotlin = "Chikari", theme = null)
+
+        assertTrue(readsSite(classed, theme = null))
+        assertTrue(readsSite(themedSite("madara", "https://madara.test"), themeFile("madara")))
+        assertFalse(readsSite(classed.copy(kotlin = "Future"), theme = null))
     }
 
     @Test

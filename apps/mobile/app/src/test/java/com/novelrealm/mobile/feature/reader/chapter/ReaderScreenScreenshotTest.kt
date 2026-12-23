@@ -1,15 +1,38 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.ViewModelProvider
 import com.novelrealm.client.api.ReactionFrequencyApi
 import com.novelrealm.client.model.FrequentReactionResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition
+import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.chaptertext.CommunityLink
+import com.novelrealm.mobile.core.data.chaptertext.siteError
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -30,11 +53,15 @@ import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
+import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
 import com.novelrealm.mobile.feature.reader.comment.discussion.commentsKey
 import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 import com.novelrealm.mobile.feature.reader.passage.text.passagesKey
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
@@ -51,6 +78,9 @@ import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,10 +91,14 @@ import org.robolectric.annotation.GraphicsMode
 private const val NOVEL = 1L
 private const val CHAPTER = 12L
 private const val SERVER_CHAPTER = 512L
+private const val PASSAGE_COMMENT = "La lanterne du nord, encore."
+private const val LONG_CHAPTER = 400
+private const val FAR_BLOCK = 350
+private const val PAGE = "https://chikari.moe/novels/la-vigie/2"
 
 // The keys ReactionPalettePanel and ReactorsPanel ask their view models with.
 private const val PALETTE = "reader-reaction-palette"
-private const val REACTORS = "chapter-reactors"
+private val REACTORS = listOf("chapter-reactors", "passage-reactors")
 
 /** A chapter in the reader, on the default paper and type: opening, read, and read near its discussion once linked. */
 @RunWith(RobolectricTestRunner::class)
@@ -94,9 +128,12 @@ class ReaderScreenScreenshotTest {
         route = ReaderRoute(CHAPTER),
         isLoading = false,
         chapter = ChapterText(CHAPTER, NOVEL, CHAPTER.toDouble(), chapters[1].name, paragraphs.joinToString("\n")),
-        novel = ReaderNovel("Les Marées d’Ardent", "Inès Morvan", null),
+        novel = ReaderNovel(1, "Les Marées d’Ardent", "Inès Morvan", null),
         viewer = ViewerChapters(chapters[1], chapters[0], chapters[2], rank = 12, count = 40),
     )
+
+    private val linked = read.copy(community = ChapterCommunity(Community.READY,
+        CommunityLink(serverChapterId = SERVER_CHAPTER, serverChapterNumber = CHAPTER, serverNovelId = NOVEL)))
 
     @Test
     fun aChapterOpensOnItsSkeletonUntilItsTextIsRead() {
@@ -121,14 +158,187 @@ class ReaderScreenScreenshotTest {
     fun aLinkedChapterShowsItsDiscussionUnderItsEnd() {
         provideThePanels(SERVER_CHAPTER)
 
-        val linked = read.copy(community = ChapterCommunity(Community.READY,
-            CommunityLink(serverChapterId = SERVER_CHAPTER, serverChapterNumber = CHAPTER, serverNovelId = NOVEL)))
-
         screenshots.capture("reader-comments", { screenshots.compose.onAllNodes(hasText("Yanis"))
             .fetchSemanticsNodes().isNotEmpty() }) {
             ReaderContent(linked, {})
         }
     }
+
+    @Test
+    fun aChapterThatShowsWholeIsReadAsItOpens() {
+        assertEquals(listOf<ReaderAction>(ReaderAction.Read(CHAPTER, ChapterPosition.START, 100)), readsOf(read))
+    }
+
+    @Test
+    fun aChapterWhoseEndIsBelowTheScreenIsNotReadAsItOpens() {
+        val long = checkNotNull(read.chapter).copy(content = List(12) { paragraphs[1] }.joinToString("\n"))
+
+        assertEquals(emptyList<ReaderAction>(), readsOf(read.copy(chapter = long)))
+    }
+
+    @Test
+    fun aChapterOpenedForACommentIsNotReadHoweverShort() {
+        assertEquals(emptyList<ReaderAction>(), readsOf(read.copy(route = ReaderRoute(CHAPTER, commentId = 1))))
+    }
+
+    /** What the page of [state] tells it read, once it opened and before the member moved it. */
+    private fun readsOf(state: ReaderUiState): List<ReaderAction> {
+        val actions = mutableListOf<ReaderAction>()
+
+        provideThePanels(NO_CHAPTER_ID)
+        screenshots.show { ReaderContent(state, actions::add) }
+        screenshots.compose.waitForIdle()
+
+        return actions.filterIsInstance<ReaderAction.Read>()
+    }
+
+    @Test
+    fun aNeighbourThatFailedIsToldOverTheChapterReadWhichKeepsItsBars() {
+        provideThePanels(NO_CHAPTER_ID)
+
+        val actions = mutableListOf<ReaderAction>()
+        val failure = siteError(SiteFailure.NOT_FOUND, PAGE).toReaderFailure()
+
+        screenshots.show { ReaderContent(read.copy(failure = failure), { actions += it }) }
+
+        val compose = screenshots.compose
+
+        compose.onNodeWithText(text(R.string.reader_site_not_found_title)).assertIsDisplayed()
+        compose.onNodeWithText(paragraphs.last()).performClick()
+        compose.onNodeWithContentDescription(text(R.string.reader_bar_settings_description)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.reader_site_open_webview_label)).performClick()
+        compose.onNodeWithText(text(R.string.common_retry)).performClick()
+
+        assertTrue(actions.containsAll(listOf(ReaderAction.OpenWebView(PAGE), ReaderAction.Retry)))
+    }
+
+    @Test
+    fun aDragOnAPageThatFitsTheScreenTakesTheFailureOfItsNeighbourAway() {
+        provideThePanels(NO_CHAPTER_ID)
+
+        val actions = mutableListOf<ReaderAction>()
+        val failure = siteError(SiteFailure.NOT_FOUND, PAGE).toReaderFailure()
+
+        screenshots.show { ReaderContent(read.copy(failure = failure), { actions += it }) }
+        screenshots.compose.onNodeWithText(paragraphs.last()).performClick()
+
+        assertFalse(ReaderAction.DismissFailure in actions)
+
+        screenshots.compose.onNodeWithText(paragraphs[1]).performTouchInput { swipeUp() }
+
+        assertTrue(ReaderAction.DismissFailure in actions)
+    }
+
+    @Test
+    fun theTimeReadStopsUnderThePanelsOfThePageAndUnderAWindowOverTheReader() {
+        val focus = mutableStateOf(true)
+        val window = object : WindowInfo {
+            override val isWindowFocused: Boolean by focus
+        }
+
+        val actions = mutableListOf<ReaderAction>()
+        val compose = screenshots.compose
+
+        provideThePanels(NO_CHAPTER_ID)
+        screenshots.show {
+            CompositionLocalProvider(LocalWindowInfo provides window) { ReaderContent(read, actions::add) }
+        }
+
+        compose.onNodeWithText(paragraphs.last()).performClick()
+
+        listOf(false, true).forEach {
+            focus.value = it
+            compose.waitForIdle()
+        }
+
+        compose.onNodeWithContentDescription(text(R.string.reader_bar_settings_description)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(false, true, false, true),
+            actions.filterIsInstance<ReaderAction.Covered>().map { it.covered })
+    }
+
+    @Test
+    fun aTouchAndAPageMovedWithoutOneKeepTheTimeReadGoing() {
+        val content = List(LONG_CHAPTER) { "Ligne $it." }.joinToString("\n")
+        val actions = mutableListOf<ReaderAction>()
+        val compose = screenshots.compose
+
+        provideThePanels(NO_CHAPTER_ID)
+        screenshots.show {
+            ReaderContent(read.copy(chapter = read.chapter?.copy(content = content)), actions::add)
+        }
+
+        val moved = listOf(
+            { compose.onNodeWithText("Ligne 1.").performClick() },
+            { compose.onNode(hasScrollToIndexAction()).performScrollToIndex(FAR_BLOCK) },
+        ).map { move ->
+            compose.waitForIdle()
+            actions.clear()
+            move()
+            compose.waitForIdle()
+            ReaderAction.Moved in actions
+        }
+
+        assertEquals(listOf(true, true), moved)
+    }
+
+    @Test
+    fun theThreadOfAPassageShowsItsCommentsWithThoseOfTheTextTurnedOff() {
+        provideThePanels(SERVER_CHAPTER)
+
+        ViewModelProvider(screenshots.compose.activity)[passagesKey(SERVER_CHAPTER), PassageSocialViewModel::class]
+            .onAction(PassageSocialAction.OpenThread(1))
+
+        screenshots.show {
+            ReaderContent(linked.copy(preferences = ReaderSettings.DEFAULT.copy(inTextComments = false)), {})
+        }
+
+        screenshots.compose.onNodeWithText(PASSAGE_COMMENT).assertIsDisplayed()
+    }
+
+    @Test
+    fun aPassageLocatedAwayFromItsIndexBringsThePageToIt() {
+        val state = showOpenedOnAPassage()
+
+        state.value = state.value.copy(passage = farAway)
+
+        screenshots.compose.onNodeWithText("Ligne $FAR_BLOCK.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPassageLocatedOnceTheMemberReadOnLeavesThePageWhereTheyAre() {
+        val state = showOpenedOnAPassage()
+
+        screenshots.compose.onRoot().performTouchInput { swipeUp() }
+
+        val reading = screenshots.compose.onAllNodes(hasText("Ligne ", substring = true)).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text] to it.boundsInRoot }
+
+        state.value = state.value.copy(passage = farAway)
+
+        screenshots.compose.onAllNodes(hasText("Ligne $FAR_BLOCK.")).assertCountEquals(0)
+        assertEquals(reading, screenshots.compose.onAllNodes(hasText("Ligne ", substring = true))
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text] to it.boundsInRoot })
+    }
+
+    private val farAway = PassageLanding.Found(FAR_BLOCK, StoredAnchor(1, "a1b2"))
+
+    /** A long chapter opened on its paragraph 1, whose passage the server has not located yet. */
+    private fun showOpenedOnAPassage(): MutableState<ReaderUiState> {
+        provideThePanels(SERVER_CHAPTER)
+
+        val content = List(LONG_CHAPTER) { "Ligne $it." }.joinToString("\n")
+        val state = mutableStateOf(linked.copy(route = ReaderRoute(CHAPTER, block = 1),
+            chapter = linked.chapter?.copy(content = content)))
+
+        screenshots.show { ReaderContent(state.value, {}) }
+        screenshots.compose.onNodeWithText("Ligne 1.").assertIsDisplayed()
+
+        return state
+    }
+
+    private fun text(id: Int) = screenshots.compose.activity.getString(id)
 
     /** The view models of the panels over the text of the chapter [chapterId], each over fakes. */
     private fun provideThePanels(chapterId: Long) {
@@ -142,7 +352,10 @@ class ReaderScreenScreenshotTest {
 
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(scope = scope), notificationRepository())
         val anchors = AnchorRepository(FakeAnnotationAnchorApi())
-        val passages = PassageRepository(FakePassageActivityApi(), FakePassageCommentApi())
+        val passages = PassageRepository(FakePassageActivityApi(), FakePassageCommentApi().apply {
+            onThread = { listOf(passageComment(id = 1, body = PASSAGE_COMMENT)) }
+        })
+
         val comments = CommentRepository(
             FakeChapterCommentApi().apply { onList = { _, _ -> chapterCommentPage(listOf(comment)) } },
             FakeChapterCommentFeedbackApi())
@@ -154,7 +367,9 @@ class ReaderScreenScreenshotTest {
             composer, anchors), passagesKey(chapterId))
         screenshots.provide(ChapterCommentsViewModel::class.java, ChapterCommentsViewModel(chapterId, comments,
             updates, composer), commentsKey(chapterId))
-        screenshots.provide(ReactorsViewModel::class.java, ReactorsViewModel(comments, passages), REACTORS)
+        REACTORS.forEach {
+            screenshots.provide(ReactorsViewModel::class.java, ReactorsViewModel(comments, passages), it)
+        }
 
         val context = screenshots.compose.activity
         val frequencies = object : ReactionFrequencyApi {

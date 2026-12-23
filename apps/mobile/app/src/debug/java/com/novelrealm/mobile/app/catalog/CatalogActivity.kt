@@ -32,7 +32,6 @@ import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.systemMotion
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 
@@ -44,14 +43,13 @@ class CatalogActivity : ComponentActivity() {
         setContent {
             val systemDark = isSystemInDarkTheme()
             var dark by rememberSaveable { mutableStateOf(intent.getBooleanExtra("dark", systemDark)) }
-            var accent by rememberSaveable { mutableStateOf(intent.getStringExtra("accent") ?: "crimson") }
             var motion by rememberSaveable { mutableStateOf<NrMotion?>(null) }
             var compact by rememberSaveable { mutableStateOf(false) }
             var settings by rememberSaveable { mutableStateOf(false) }
 
             val choice = AppThemeChoice(AppTheme.named(intent.getStringExtra("theme")) ?: AppTheme.DEFAULT,
                 intent.getBooleanExtra("pureBlack", false))
-            val appearance = NrAppearance(dark, AccentPalette.named(accent), motion ?: systemMotion(),
+            val appearance = NrAppearance(dark, motion ?: systemMotion(),
                 PaletteOptions.fromId(choice.theme.id, choice.pureBlack))
             NovelRealmTheme(appearance) {
                 AppSystemBars(dark)
@@ -59,8 +57,8 @@ class CatalogActivity : ComponentActivity() {
 
                 if (settings) {
                     this@NovelRealmTheme.CatalogSettings(
-                        CatalogOptions(dark, accent, motion, compact),
-                        CatalogChanges({ dark = it }, { accent = it }, { motion = it }, { compact = it }),
+                        CatalogOptions(dark, motion, compact),
+                        CatalogChanges({ dark = it }, { motion = it }, { compact = it }),
                         onClose = { settings = false },
                     )
                 }
@@ -94,7 +92,7 @@ private fun CatalogShell(
 
     if (state.isSignedIn) {
         AppNavHost(RootNavigation(
-            onLogout = { root.onAction(AppRootAction.SignOut) },
+            onLogout = {},
             pendingTarget = state.pendingTarget,
             onOpenTarget = { root.onAction(AppRootAction.NotificationOpened(it)) },
         ), appearance, modifier)

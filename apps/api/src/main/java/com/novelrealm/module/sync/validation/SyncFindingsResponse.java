@@ -79,6 +79,10 @@ public final class SyncFindingsResponse {
             return new Named(SyncEntity.NOVEL, novel.source(), novel.url(), null, category, null);
         }
 
+        public static Named historyClear(SyncNovelId novel) {
+            return new Named(SyncEntity.HISTORY_CLEAR, novel.source(), novel.url(), null, null, null);
+        }
+
         static Named wholeHistory() {
             return new Named(SyncEntity.NOVEL, null, null, null, null, null);
         }

@@ -29,8 +29,8 @@ data class NovelRoute(val novelId: Long, val fromSource: Boolean) : NavKey, Trac
 
 /**
  * Where the page of a novel leads: back, a chapter, a genre searched in the novel's source, a title or an author
- * searched in every source, the novel's site, the community's reviews of [onReviews]'s server novel, the migration,
- * the notes, the categories, and another novel of the library.
+ * searched in every source, the novel's site, the community's reviews of [onReviews]'s server novel, the migration, the
+ * migration of a duplicate to this novel, the notes, the categories, and another novel of the library.
  */
 data class NovelNavigation(
     val onBack: () -> Unit,
@@ -40,6 +40,7 @@ data class NovelNavigation(
     val onWebView: (url: String, title: String?) -> Unit = { _, _ -> },
     val onReviews: (serverNovelId: Long) -> Unit = {},
     val onMigrate: (novelId: Long) -> Unit = {},
+    val onMigrateDuplicate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },
     val onNotes: (novelId: Long) -> Unit = {},
     val onEditCategories: () -> Unit = {},
     val onOpenNovel: (novelId: Long) -> Unit = {},

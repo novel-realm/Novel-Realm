@@ -1,8 +1,7 @@
 package com.novelrealm.module.account.profile;
 
-import java.util.Map;
-
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +23,6 @@ import com.novelrealm.platform.web.ApiException;
 /** The signed-in user's own account: the profile, the password, the pictures, and the deletion of the account. */
 @Service
 class ProfileService {
-
-    static final int PSEUDO_MIN_LENGTH = 3;
-    static final int PSEUDO_MAX_LENGTH = 30;
-
 
     private final CommunityPolicyService policy;
     private final UserRepository userRepository;
@@ -71,7 +66,7 @@ class ProfileService {
         }
 
         if (request.pseudo() != null) {
-            user.setPseudo(freePseudoOf(user, validPseudo(request.pseudo())));
+            rename(user, request.pseudo());
         }
 
         if (request.bio() != null) {
@@ -173,28 +168,18 @@ class ProfileService {
         return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
     }
 
-    /**
-     * The pseudo {@code pseudo}, unless another member goes by it, whatever its case. The member's own pseudo, or a
-     * change of its case, stays free: accounts created before the check may share one, and each profile edit sends it.
-     */
-    private String freePseudoOf(UserEntity user, String pseudo) {
-        boolean ownPseudo = pseudo.equalsIgnoreCase(user.getPseudo());
-
-        if (!ownPseudo && userRepository.existsByPseudoIgnoreCaseAndIdNot(pseudo, user.getId())) {
+    /** Flushes the new pseudo, so that a member who took it since the check is answered like one who had it before. */
+    private void rename(UserEntity user, String pseudo) {
+        if (userRepository.existsByPseudoIgnoreCaseAndIdNot(pseudo, user.getId())) {
             throw new ApiException(AccountErrorKind.PSEUDO_TAKEN);
         }
 
-        return pseudo;
-    }
+        user.setPseudo(pseudo);
 
-    private static String validPseudo(String pseudo) {
-        String cleaned = pseudo.strip();
-
-        if (cleaned.length() < PSEUDO_MIN_LENGTH || cleaned.length() > PSEUDO_MAX_LENGTH) {
-            throw new InvalidProfileFieldException(AccountErrorKind.PSEUDO_LENGTH,
-                    Map.of("min", PSEUDO_MIN_LENGTH, "max", PSEUDO_MAX_LENGTH));
+        try {
+            userRepository.flush();
+        } catch (DataIntegrityViolationException refused) {
+            throw UserRepository.pseudoTaken(refused) ? new ApiException(AccountErrorKind.PSEUDO_TAKEN) : refused;
         }
-
-        return cleaned;
     }
 }

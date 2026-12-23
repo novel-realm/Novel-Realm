@@ -13,7 +13,6 @@
 package com.novelrealm.mobile.core.data.updates
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.novelrealm.mobile.core.database.UpdatesView
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +21,8 @@ import kotlinx.coroutines.flow.map
 class UpdatesRepository(private val handler: DatabaseHandler) {
 
     suspend fun awaitWithRead(read: Boolean, after: Instant, limit: Long): List<UpdatesWithRelations> = handler.await {
-        updatesViewQueries.getUpdatesByReadStatus(read, after, limit).awaitAsList().map { it.toUpdatesWithRelations() }
+        updatesViewQueries.getUpdatesByReadStatus(read, after, limit, ::UpdatesRow).awaitAsList()
+            .map { it.toUpdatesWithRelations() }
     }
 
     fun subscribeAll(after: Instant, limit: Long, filter: UpdatesFilter): Flow<List<UpdatesWithRelations>> =
@@ -37,11 +37,11 @@ class UpdatesRepository(private val handler: DatabaseHandler) {
                 excludedEmpty = filter.categories.excluded.isEmpty(),
                 excludedCategories = filter.categories.excluded,
                 limit = limit,
-                mapper = ::UpdatesView,
+                mapper = ::UpdatesRow,
             )
         }.map { rows -> rows.map { it.toUpdatesWithRelations() } }
 
     fun subscribeWithRead(read: Boolean, after: Instant, limit: Long): Flow<List<UpdatesWithRelations>> =
-        handler.subscribeToList { updatesViewQueries.getUpdatesByReadStatus(read, after, limit) }
+        handler.subscribeToList { updatesViewQueries.getUpdatesByReadStatus(read, after, limit, ::UpdatesRow) }
             .map { rows -> rows.map { it.toUpdatesWithRelations() } }
 }

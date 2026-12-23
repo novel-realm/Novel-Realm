@@ -2,9 +2,11 @@ package com.novelrealm.mobile.core.data.source.wpmanga
 
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
+import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import kotlinx.coroutines.test.runTest
 import okhttp3.Headers.Companion.headersOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val CHAPTER_URL = "https://madara.test/manga/the-lantern-keeper/chapter-1/"
@@ -28,6 +30,17 @@ class WpMangaPageRulesTest {
             listOf("/manga/the-lantern-keeper/chapter-1/", "/manga/the-lantern-keeper/chapter-1/?style=list"),
             stub.paths,
         )
+    }
+
+    @Test
+    fun aChapterTheSiteStillSplitsIsRefusedRatherThanCutShort() = runTest {
+        val stub = SiteStub { SiteAnswer("""<div id="single-pager"></div><p>Page 1</p>""") }
+
+        val error = runCatching { stub.client.chapterPage(CHAPTER_URL, headersOf(), WpMangaPageRules()) }
+            .exceptionOrNull()
+
+        assertTrue(error is PageChangedException)
+        assertEquals(2, stub.requests.size)
     }
 
     @Test

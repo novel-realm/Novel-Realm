@@ -13,15 +13,14 @@
 package com.novelrealm.mobile.feature.explore.favorite
 
 import androidx.compose.runtime.Immutable
-import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.data.library.favorite.toCard
+import com.novelrealm.mobile.core.data.library.favorite.toOption
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.browse.BrowseFavoriteRepository
-import com.novelrealm.mobile.core.data.source.browse.DuplicateEntry
 import com.novelrealm.mobile.core.data.source.browse.FavoriteOutcome
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import com.novelrealm.mobile.core.ui.category.CategoryOption
 import com.novelrealm.mobile.core.ui.category.DuplicateNovelCard
-import com.novelrealm.mobile.core.ui.category.DuplicateSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -83,30 +82,17 @@ class FavoriteToggles(
         scope.launch {
             when (val outcome = toggle()) {
                 FavoriteOutcome.Added, FavoriteOutcome.Removed -> Unit
-                is FavoriteOutcome.Duplicates -> update { prompt ->
-                    prompt.copy(question = FavoriteQuestion.Duplicates(outcome.novel, outcome.duplicates.map(::card)))
+                is FavoriteOutcome.Duplicates -> {
+                    val cards = outcome.duplicates.map { it.toCard(repository.sourceOf(it.novel)) }
+
+                    update { it.copy(question = FavoriteQuestion.Duplicates(outcome.novel, cards)) }
                 }
-                is FavoriteOutcome.AskCategories -> update { prompt ->
-                    prompt.copy(question = FavoriteQuestion.Categories(outcome.novel, outcome.selection.options()))
+                is FavoriteOutcome.AskCategories -> {
+                    val options = outcome.selection.map { it.toOption() }
+
+                    update { it.copy(question = FavoriteQuestion.Categories(outcome.novel, options)) }
                 }
             }
         }
-    }
-}
-
-private fun card(entry: DuplicateEntry): DuplicateNovelCard = with(entry.duplicate.novel) {
-    DuplicateNovelCard(id, title, thumbnailUrl, author, artist, status, entry.duplicate.chapterCount,
-        DuplicateSource(entry.sourceName, entry.installed))
-}
-
-private fun List<CheckboxChoice<Category>>.options(): List<CheckboxChoice<CategoryOption>> = map { choice ->
-    val option = CategoryOption(choice.value.id, choice.value.name)
-
-    when (choice) {
-        is CheckboxChoice.State.Checked -> CheckboxChoice.State.Checked(option)
-        is CheckboxChoice.State.None -> CheckboxChoice.State.None(option)
-        is CheckboxChoice.TriState.Include -> CheckboxChoice.TriState.Include(option)
-        is CheckboxChoice.TriState.Exclude -> CheckboxChoice.TriState.Exclude(option)
-        is CheckboxChoice.TriState.None -> CheckboxChoice.TriState.None(option)
     }
 }

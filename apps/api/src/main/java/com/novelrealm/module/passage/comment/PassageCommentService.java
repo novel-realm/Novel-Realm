@@ -16,6 +16,7 @@ import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
 import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -43,6 +44,7 @@ class PassageCommentService {
     private final PassageAnnotationRepository annotationRepository;
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
+    private final CommentAccessService access;
     private final CommentDiscussionService discussion;
     private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
@@ -52,6 +54,7 @@ class PassageCommentService {
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
+            CommentAccessService access,
             CommentDiscussionService discussion,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
@@ -59,6 +62,7 @@ class PassageCommentService {
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
+        this.access = access;
         this.discussion = discussion;
         this.receipts = receipts;
         this.events = events;
@@ -105,7 +109,7 @@ class PassageCommentService {
                 MessagePostedEvent.passage(saved, displayed.blockIndex()), repliedTo.orElse(null),
                 request.mentionedUserIds());
 
-        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.PASSAGE_COMMENT, displayed.blockIndex()));
+        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.PASSAGE_COMMENT));
 
         return PassageCommentResponseService.posted(saved, author, mentions);
     }
@@ -121,6 +125,7 @@ class PassageCommentService {
 
         if (annotation.getKind() == PassageAnnotationKind.REACTION) {
             annotationRepository.delete(annotation);
+            events.publishEvent(new DiscussionChangedEvent(annotation.getChapterId(), SourceKind.PASSAGE_COMMENT));
 
             return;
         }
@@ -131,13 +136,11 @@ class PassageCommentService {
         discussion.forget(SourceKind.PASSAGE_COMMENT, List.of(annotationId));
 
         events.publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, annotationId));
-        events.publishEvent(new DiscussionChangedEvent(
-                annotation.getChapterId(), SourceKind.PASSAGE_COMMENT, annotation.getBlockIndex()));
+        events.publishEvent(new DiscussionChangedEvent(annotation.getChapterId(), SourceKind.PASSAGE_COMMENT));
     }
 
     /**
-     * The comment a reply answers, as the client names it: a comment of the same chapter, in a thread whose root and
-     * answered comment were not written by a member with a block between them and the author.
+     * The comment a reply answers, as the client names it: a comment of the same chapter, which its author may visit.
      */
     private Optional<PassageAnnotationEntity> findReplyTarget(Long chapterId, @Nullable Long parentId, Long authorId) {
         if (parentId == null) {
@@ -146,11 +149,8 @@ class PassageCommentService {
 
         PassageAnnotationEntity parent = annotationRepository
                 .findForInteractionByIdAndKind(parentId, PassageAnnotationKind.COMMENT)
-                .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
-                .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
-                .filter(candidate -> candidate.isRoot()
-                        || !userDirectory.blocked(authorId, candidate.getThreadRoot().getUserId()))
+                .filter(candidate -> access.canVisit(authorId, SourceKind.PASSAGE_COMMENT, candidate.getId()))
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
         return Optional.of(parent);
     }

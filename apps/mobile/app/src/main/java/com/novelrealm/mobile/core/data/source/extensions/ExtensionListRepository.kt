@@ -42,7 +42,7 @@ class ExtensionListRepository(
     val addedExtensions: Flow<Set<String>> = preferences.addedExtensions.changes()
 
     val extensions: Flow<Extensions> =
-        combine(enabledLanguages, addedExtensions, index.catalog, preferences.hiddenRatingChanges) {
+        combine(enabledLanguages, addedExtensions, index.catalog, preferences.hiddenRatings.changes()) {
                 languages, added, catalog, hidden ->
             val items = catalog.items(added, hidden)
             val (mine, others) = items.partition { it.key in added }

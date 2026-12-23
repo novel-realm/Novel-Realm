@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.core.ui.noticequeue
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -54,6 +56,25 @@ class DeferredCommitsTest {
     }
 
     @Test
+    fun aRemovalOnItsWayStaysHiddenButNoLongerOffersAnnuler() = runTest {
+        val (_, removals) = commits()
+        val answer = CompletableDeferred<Unit>()
+        removals.stage(5, "Commentaire supprimé") { answer.await() }
+
+        val notice = pending.single().notice.id
+        removals.resolve(notice, undo = false)
+
+        assertEquals(listOf(5L), pending.map { it.key })
+        assertEquals(emptyList<NrNotice>(), pending.notices())
+        assertFalse(removals.resolve(notice, undo = true))
+        assertEquals(listOf(5L), pending.map { it.key })
+
+        answer.complete(Unit)
+
+        assertEquals(emptyList<PendingCommit<Long>>(), pending)
+    }
+
+    @Test
     fun leavingTheScreenSendsEveryRemovalStillWaiting() = runTest {
         val (scope, removals) = commits()
 
@@ -65,15 +86,17 @@ class DeferredCommitsTest {
     }
 
     @Test
-    fun commitAllSendsWhatWaitsWithoutEndingTheScope() = runTest {
+    fun annulerGivesBackWhatTheRemovalHadTakenAwayAndTheEndOfTheNoticeDoesNot() = runTest {
         val (_, removals) = commits()
+        val restored = mutableListOf<Long>()
 
-        removals.remove(5)
-        removals.commitAll()
-        removals.remove(6)
+        for ((id, undo) in listOf(5L to true, 6L to false)) {
+            removals.stage(id, UiText.Raw("Message supprimé"), restore = { restored += id }) { committed += id }
+            removals.resolve(pending.single().notice.id, undo)
+        }
 
-        assertEquals(listOf(5L), committed)
-        assertEquals(listOf(6L), pending.map { it.key })
+        assertEquals(listOf(5L), restored)
+        assertEquals(listOf(6L), committed)
     }
 
     @Test

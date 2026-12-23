@@ -11,13 +11,15 @@ private const val FILE_NAME = "novelrealm_push"
 private const val KEY_SEQ = "highest_seq"
 private const val KEY_TOKEN = "registered_token"
 private const val KEY_CHANNELS = "registered_channels"
-private const val KEY_PERMISSION_ASKED = "permission_asked"
+
+// Not the former "permission_asked", which was set before the member saw the request.
+private const val KEY_PERMISSION_ANSWERED = "permission_answered"
 private const val NO_SEQ = -1L
 
 /**
  * What the push notifications keep on the phone for the session: the highest seq of the notifications the app has
  * seen, from which the catch-up asks what it missed; the token the server knows this phone by, with the channels it
- * was last told; and whether the permission to notify was asked. Everything goes when the session ends, so that the
+ * was last told; and whether the permission to notify was answered. Everything goes when the session ends, so that the
  * next account starts afresh.
  */
 class PushStore internal constructor(private val storage: SharedPreferences) {
@@ -29,8 +31,8 @@ class PushStore internal constructor(private val storage: SharedPreferences) {
     /** Null until this session establishes its starting point. Only ordered delivery advances it. */
     val highestSeq: StateFlow<Long?> = mutableHighestSeq.asStateFlow()
 
-    private val mutablePermissionAsked = MutableStateFlow(storage.getBoolean(KEY_PERMISSION_ASKED, false))
-    val permissionAsked: StateFlow<Boolean> = mutablePermissionAsked.asStateFlow()
+    private val mutablePermissionAnswered = MutableStateFlow(storage.getBoolean(KEY_PERMISSION_ANSWERED, false))
+    val permissionAnswered: StateFlow<Boolean> = mutablePermissionAnswered.asStateFlow()
 
     /** A hint that arrived during the initial request takes precedence over that request's snapshot. */
     @Synchronized
@@ -82,15 +84,15 @@ class PushStore internal constructor(private val storage: SharedPreferences) {
         }
     }
 
-    fun markPermissionAsked() {
-        storage.edit { putBoolean(KEY_PERMISSION_ASKED, true) }
-        mutablePermissionAsked.value = true
+    fun markPermissionAnswered() {
+        storage.edit { putBoolean(KEY_PERMISSION_ANSWERED, true) }
+        mutablePermissionAnswered.value = true
     }
 
     @Synchronized
     fun clear() {
         storage.edit { clear() }
         mutableHighestSeq.value = null
-        mutablePermissionAsked.value = false
+        mutablePermissionAnswered.value = false
     }
 }

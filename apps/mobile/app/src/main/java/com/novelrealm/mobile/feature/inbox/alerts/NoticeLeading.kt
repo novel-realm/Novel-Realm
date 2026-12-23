@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.runtime.Composable
@@ -22,6 +23,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
+import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
@@ -53,7 +56,7 @@ internal fun NoticeLeading(group: NoticeGroup, events: NoticeEvents, ring: Color
             else -> ActorAvatar(group.actors.firstOrNull(), events.openMember)
         }
 
-        KindBadge(group.lead.kind, ring)
+        KindBadge(group.lead.noticeKind, ring)
     }
 }
 
@@ -75,7 +78,7 @@ private fun BoxScope.AvatarStack(actors: List<AvatarIdentity>, ring: Color) {
 }
 
 @Composable
-private fun BoxScope.KindBadge(kind: String, ring: Color) {
+private fun BoxScope.KindBadge(kind: NoticeKind, ring: Color) {
     val (icon, fill) = badgeOf(kind)
 
     Box(Modifier.align(Alignment.BottomEnd).offset(NrSpace.xs, NrSpace.xs).size(BadgeSize)
@@ -85,11 +88,13 @@ private fun BoxScope.KindBadge(kind: String, ring: Color) {
     }
 }
 
-private fun badgeOf(kind: String): Pair<ImageVector, Color> = when (kind) {
-    KIND_REPLY -> Icons.Filled.ChatBubble to Accents.violet.base
-    KIND_MENTION -> Icons.Filled.AlternateEmail to Accents.violet.base
-    KIND_REACTION -> Icons.Filled.Favorite to Accents.crimson.base
-    KIND_FOLLOWER, KIND_REQUEST -> Icons.Filled.PersonAdd to Accents.azure.base
-    KIND_ACCEPTED -> Icons.Filled.HowToReg to Accents.azure.base
-    else -> Icons.Filled.Notifications to Accents.amber.base
+private fun badgeOf(kind: NoticeKind): Pair<ImageVector, Color> = when (kind) {
+    NoticeKind.COMMENT_REPLY, NoticeKind.POST_REPLY -> Icons.Filled.ChatBubble to Accents.violet.base
+    NoticeKind.MENTION -> Icons.Filled.AlternateEmail to Accents.violet.base
+    NoticeKind.REACTION, NoticeKind.POST_LIKE, NoticeKind.DM_REACTION -> Icons.Filled.Favorite to Accents.crimson.base
+    NoticeKind.NEW_FOLLOWER, NoticeKind.FOLLOW_REQUEST -> Icons.Filled.PersonAdd to Accents.azure.base
+    NoticeKind.FOLLOW_REQUEST_ACCEPTED -> Icons.Filled.HowToReg to Accents.azure.base
+    NoticeKind.DM_ACCEPTED, NoticeKind.DM_REQUEST, NoticeKind.DIRECT_MESSAGE ->
+        Icons.Filled.Mail to Accents.azure.base
+    NoticeKind.UNKNOWN -> Icons.Filled.Notifications to Accents.amber.base
 }

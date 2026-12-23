@@ -77,6 +77,17 @@ class MadaraNoAjaxTest {
     }
 
     @Test
+    fun aSearchByWordsKeepsTheOrderChosen() = runTest {
+        val source = source()
+        val filters = source.getFilterList()
+
+        filters.filterIsInstance<SortFilter>().single().state = 2
+        source.getSearchNovel(1, "lantern", filters)
+
+        assertEquals("/?s=lantern&post_type=wp-manga&m_orderby=alphabet", stub.paths.last())
+    }
+
+    @Test
     fun aGenreChosenBrowsesTheArchiveOfTheGenre() = runTest {
         filterFileIn(folder.root).writeText(GENRES.toJson().toString())
 

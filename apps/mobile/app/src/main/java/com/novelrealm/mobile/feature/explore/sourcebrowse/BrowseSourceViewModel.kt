@@ -11,7 +11,7 @@
 // BrowseSourceViewModel.kt.
 // Modified for Novel Realm: one onAction entry; closing the search goes back to the popular novels rather than leaving
 // the screen; the default filters, which a source may read from a file, are built off the main thread; a source whose
-// extension is gone shows the name the phone stored for it;
+// extension is gone shows the name the phone stored for it, and opens once the member adds the extension;
 // the long press of a cover goes through FavoriteToggles; the cards kept while the browse is hidden, behind a gate.
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
@@ -95,6 +95,7 @@ class BrowseSourceViewModel(
             }
             is BrowseSourceAction.ChangeQuery -> changeQuery(action.query)
             is BrowseSourceAction.Search -> search(query = action.query)
+            is BrowseSourceAction.AddExtension -> sourceBrowseRepository.addExtension(action.key)
             is BrowseSourceAction.ShowFilters -> state.update { it.copy(filtersShown = action.shown) }
             is BrowseSourceAction.UpdateFilters -> state.update { it.copy(filters = FilterList(action.filters.list)) }
             BrowseSourceAction.ResetFilters -> resetFilters()
@@ -121,21 +122,14 @@ class BrowseSourceViewModel(
     }
 
     private suspend fun open() {
-        val found = sourceBrowseRepository.source(route.sourceId)
-
-        if (found == null) {
-            state.update { it.copy(missing = missingSource()) }
-
-            return
-        }
-
+        val found = sourceBrowseRepository.source(route.sourceId) ?: awaitAdded()
         val filters = sourceBrowseRepository.filters(found)
 
         source = found
         sourceBrowseRepository.markUsed(found.id)
         state.update {
             it.copy(source = BrowsedSource(found.name, found.supportsLatest, sourceBrowseRepository.homeUrl(found)),
-                filters = filters)
+                missing = null, filters = filters)
         }
 
         val query = route.query
@@ -147,13 +141,22 @@ class BrowseSourceViewModel(
         }
     }
 
+    /** Says the source is missing until its extension is added, from here or from the list of the extensions. */
+    private suspend fun awaitAdded(): CatalogueSource {
+        val missing = missingSource()
+
+        state.update { it.copy(missing = missing) }
+
+        return sourceBrowseRepository.awaitSource(route.sourceId)
+    }
+
     /** Mihon's StubSource of a source no extension gives: its name and language as stored, its id while unknown. */
     private suspend fun missingSource(): MissingSource {
         val stored = sourceBrowseRepository.storedSource(route.sourceId)
             ?.takeIf { it.name.isNotBlank() && it.language.isNotBlank() }
         val label = stored?.let { "${it.name} (${it.language.uppercase(Locale.ROOT)})" } ?: route.sourceId.toString()
 
-        return MissingSource(stored?.name, label)
+        return MissingSource(stored?.name, label, stored?.takeIf { it.installed }?.key)
     }
 
     private fun show(listing: SourceListing, toolbarQuery: String?) {

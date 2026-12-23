@@ -10,10 +10,12 @@ import com.novelrealm.mobile.app.notify.catchup.NotificationCatchUp
 import com.novelrealm.mobile.app.notify.catchup.NotificationShade
 import com.novelrealm.mobile.app.notify.catchup.PushScheduler
 import com.novelrealm.mobile.app.notify.catchup.PushWorkerFactory
-import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.app.notify.display.PushNotifier
 import com.novelrealm.mobile.app.notify.display.createPushChannels
 import com.novelrealm.mobile.app.notify.display.deviceChannels
+import com.novelrealm.mobile.app.notify.display.pushMessageOf
+import com.novelrealm.mobile.core.data.account.RestrictionChange
+import com.novelrealm.mobile.core.data.live.BellChange
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.notification.OpenedPushRepository
@@ -24,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -40,9 +43,10 @@ data class PushSources(
     val store: PushStore,
     val devices: PushDeviceRepository,
     val conversations: () -> ConversationRepository,
-    val blockedMembers: Flow<Long>,
+    val restrictions: Flow<RestrictionChange>,
+    val answeredRequests: Flow<Long>,
     val alertChanges: Flow<Unit>,
-    val bellChanges: Flow<Unit>,
+    val bellChanges: Flow<BellChange?>,
     val sync: (Map<String, String>) -> Boolean = { false },
 )
 
@@ -67,18 +71,26 @@ class PushComponents(
     private val scheduler = PushScheduler(appContext)
     private val direct = DirectMessageNotifier(appContext) { MessageDeliveryWorker.enqueue(appContext, it) }
     private val directSync = DirectAlertSync(session, conversations, store, direct)
-    private val blockedMembers = sources.blockedMembers
+    private val restrictions = sources.restrictions
+    private val answeredRequests = sources.answeredRequests
     private val alertChanges = sources.alertChanges
     private val bellChanges = sources.bellChanges
 
     val handler = PushHandler(session, store, onChange = ::onPushChange) { scheduler.catchUp(null, urgent = true) }
-    val openedPushRepository = OpenedPushRepository(notifications, session) { conversations().get(it) }
+    val openedPushRepository = OpenedPushRepository(notifications, session, scope) { conversations().get(it) }
 
-    private val catchUp = NotificationCatchUp(notifications, store, session, ::deliver)
+    private val catchUp = NotificationCatchUp(notifications, store, session, direct::visible, notifier::show)
+    private val bell = BellWatch(notifications, store, { scheduler.catchUp(null) }, scheduler::reconcileShade)
 
     val workerFactory: WorkerFactory = PushWorkerFactory(
         catchUp,
-        NotificationShade(notifications, notifier::postedIds, notifier::dismissRead, directSync::reconcile),
+        NotificationShade(
+            notifications,
+            notifier::posted,
+            notifier::dismissRead,
+            renew = { notifier.renew(pushMessageOf(it, session.userId())) },
+            directSync::reconcile,
+        ),
     )
 
     private val pushSession = PushSession(
@@ -101,8 +113,8 @@ class PushComponents(
     fun start() {
         pushSession.start(scope)
         scope.launch {
-            bellChanges.conflate().collect {
-                if (session.isAuthenticated.value) scheduler.catchUp(null)
+            bellChanges.conflate().collect { change ->
+                if (session.isAuthenticated.value) bell.changed(change)
 
                 delay(CHANGE_WINDOW_MS)
             }
@@ -118,11 +130,14 @@ class PushComponents(
         }
 
         scope.launch {
-            blockedMembers.collect {
-                direct.blocked(it)
+            restrictions.filter { it.blocks }.collect {
+                direct.blocked(it.memberId)
                 scheduler.direct()
             }
         }
+
+        // The server drops the notice of an answered request: the bell, the inbox and the shade read it again.
+        scope.launch { answeredRequests.collect { notifications.refresh(localRead = true) } }
 
         scope.launch {
             // Remote workers reconcile their own snapshot. Only local receipts need another job.
@@ -131,8 +146,6 @@ class PushComponents(
             }
         }
     }
-
-    private fun deliver(message: PushMessage) = notifier.show(message)
 
     fun enterConversation(id: Long) {
         direct.enter(id)
@@ -151,7 +164,7 @@ class PushComponents(
 
     private fun onPushChange() {
         scheduler.reconcileShade()
-        scope.launch { notifications.refresh() }
+        scope.launch { notifications.heard() }
     }
 
     fun onMessage(data: Map<String, String>) {

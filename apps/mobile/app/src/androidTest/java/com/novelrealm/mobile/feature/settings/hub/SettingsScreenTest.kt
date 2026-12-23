@@ -43,7 +43,7 @@ class SettingsScreenTest {
         val opened = mutableListOf<Any>()
         compose.setContent {
             NovelRealmTheme {
-                SettingsScreen(SettingsNavigation({}, { opened += it }, { opened += "search" })) {}
+                SettingsScreen(SettingsNavigation({}, { opened += it }, { opened += "search" }, {})) {}
             }
         }
 

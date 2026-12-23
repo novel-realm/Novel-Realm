@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.member.search
 
+import com.novelrealm.client.model.CursorPageResponseMemberSuggestionResponse
 import com.novelrealm.client.model.ReportReason
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.CursorPageResponseMemberSummaryResponse
@@ -12,12 +13,15 @@ import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +91,48 @@ class ReaderSearchViewModelTest {
         assertTrue(model.uiState.value.notices.isEmpty())
         assertTrue(model.uiState.value.busy.isEmpty())
         assertEquals(listOf(3L to true), api.dismissals)
+    }
+
+    @Test
+    fun theSuggestionsGoOnUnderThoseStillSuggestedAfterAFollowAndADismissal() = runTest {
+        val cursors = mutableListOf<String?>()
+        api.suggestionPage = { cursor ->
+            cursors += cursor
+
+            if (cursor == null) CursorPageResponseMemberSuggestionResponse((1L..4L).map(::suggestion), "4")
+                else CursorPageResponseMemberSuggestionResponse(listOf(suggestion(5)), null)
+        }
+
+        val model = viewModel()
+        advanceUntilIdle()
+        model.onAction(ReaderSearchAction.Follow(1))
+        model.onAction(ReaderSearchAction.Dismiss(2))
+        advanceUntilIdle()
+
+        model.onAction(ReaderSearchAction.More)
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "2"), cursors)
+        assertEquals(listOf(1L, 3L, 4L, 5L), model.uiState.value.suggestions.rows.map { it.member.id })
+    }
+
+    @Test
+    fun theResultsOfAnotherSearchLeaveWhenTheNewOneFails() = runTest {
+        val model = viewModel()
+        model.onAction(ReaderSearchAction.Query("N"))
+        advanceUntilIdle()
+
+        api.searchPage = { _, _ -> throw IOException("offline") }
+        model.onAction(ReaderSearchAction.Refresh)
+        advanceUntilIdle()
+        assertEquals(listOf(MEMBER_ID), model.uiState.value.results.rows.map { it.id })
+        assertNotNull(model.uiState.value.results.refreshError)
+
+        model.onAction(ReaderSearchAction.Query("Nz"))
+        advanceUntilIdle()
+
+        assertTrue(model.uiState.value.results.rows.isEmpty())
+        assertNull(model.uiState.value.results.refreshError)
     }
 
     @Test

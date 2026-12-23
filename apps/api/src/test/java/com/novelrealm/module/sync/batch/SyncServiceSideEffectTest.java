@@ -37,7 +37,7 @@ class SyncServiceSideEffectTest extends SyncServiceFixtureTest {
         phone.send(new Batch().novel(withChapters(novel("/saga"), chapter("/saga/1"))));
         tablet.pullAll();
         tablet.send(new Batch().novel(withChapters(novel("/saga"), new SyncChapterPush("/saga/1", "Chapter 1", 1,
-                new SyncFlag(true, 100), null, null, null, new SyncReading(100L, 100), 0))));
+                new SyncFlag(true, 100), null, null, null, new SyncReading(100L, 100), 0, null))));
 
         List<SyncResponse> answers = new ArrayList<>();
         answers.add(phone.send(new Batch().clear(new SyncHistoryClear("*", 200))));

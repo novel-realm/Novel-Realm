@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.onNodeWithText
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -56,5 +59,16 @@ class GlobalSearchScreenTest {
 
         screen.compose.onNodeWithText("Source 1").assertIsDisplayed()
         screen.compose.onNodeWithText("▶ Source 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSearchThatWaitsForItsTitleLeavesTheKeyboardClosed() {
+        var state by mutableStateOf(GlobalSearchUiState(searchQuery = null, picking = true))
+        screen.show { GlobalSearchContent(state, GlobalSearchNavigation({}, {}, { _, _ -> }), {}) }
+
+        state = state.copy(searchQuery = "La Mer des brumes")
+        screen.compose.waitForIdle()
+
+        screen.compose.onNodeWithText("La Mer des brumes").assertIsNotFocused()
     }
 }

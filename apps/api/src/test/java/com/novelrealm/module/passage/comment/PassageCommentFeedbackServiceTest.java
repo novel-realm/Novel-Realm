@@ -15,12 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
 import com.novelrealm.module.discussion.feedback.CommentFeedbackService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
@@ -30,8 +32,10 @@ import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.CommentReactorService;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
+import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
@@ -50,12 +54,18 @@ class PassageCommentFeedbackServiceTest {
 
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final CommentAccessService access = mock(CommentAccessService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final CommentReactorService reactors = mock(CommentReactorService.class);
     private final CommentVoteService votes = mock(CommentVoteService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PassageCommentFeedbackService service = new PassageCommentFeedbackService(
-            annotationRepository, userDirectory, new CommentFeedbackService(reactions, votes, events), reactors);
+            annotationRepository, userDirectory, access, new CommentFeedbackService(reactions, votes, events), reactors);
+
+    @BeforeEach
+    void openTheComment() {
+        when(access.canVisit(READER_ID, SourceKind.PASSAGE_COMMENT, COMMENT_ID)).thenReturn(true);
+    }
 
     @Test
     void togglesTheEmojiOfTheReaderOnAPassageComment() {
@@ -67,14 +77,11 @@ class PassageCommentFeedbackServiceTest {
         CommentReactionsResponse toggled = new CommentReactionsResponse(COMMENT_ID, List.of(), List.of());
         when(reactions.toggle(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, "🔥")).thenReturn(toggled);
 
-        assertThat(service.react(EMAIL, COMMENT_ID, "🔥")).isSameAs(toggled);
+        assertThat(service.react(EMAIL, COMMENT_ID, gesture("🔥"))).isSameAs(toggled);
     }
 
     @Test
     void listsWhoReactedToAPassageComment() {
-        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(8L, new Anchor(4L, 0, "hash", null, null), null, "Text");
-        when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
-                .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
         List<ReactorResponse> listed = List.of(new ReactorResponse("🔥", AUTHOR_ID, "Bob", null, false, false));
         when(reactors.reactors(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID)).thenReturn(listed);
@@ -83,20 +90,14 @@ class PassageCommentFeedbackServiceTest {
     }
 
     @Test
-    void aDeletedCommentCannotReceiveFeedbackOrListItsReactors() {
-        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(
-                AUTHOR_ID, new Anchor(CHAPTER_ID, 0, "hash", null, null), null, "Removed");
-        comment.softDelete();
-        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
-        when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
-                .thenReturn(Optional.of(comment));
-        when(annotationRepository.findByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
-                .thenReturn(Optional.of(comment));
+    void aCommentTheReaderMayNotVisitTakesNoFeedbackAndListsNoReactor() {
+        signInOnACommentStoredAtBlock(0);
+        when(access.canVisit(READER_ID, SourceKind.PASSAGE_COMMENT, COMMENT_ID)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.react(EMAIL, COMMENT_ID, "🔥"))
+        assertThatThrownBy(() -> service.react(EMAIL, COMMENT_ID, gesture("🔥")))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
-        assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, 1))
+        assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, ballot(1)))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND));
         assertThatThrownBy(() -> service.reactors(EMAIL, COMMENT_ID))
@@ -109,7 +110,7 @@ class PassageCommentFeedbackServiceTest {
         when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, 1))
+        assertThatThrownBy(() -> service.vote(EMAIL, COMMENT_ID, ballot(1)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(PassageErrorKind.ANNOTATION_NOT_FOUND);
                     assertThat(error.args()).isEqualTo(Map.of());
@@ -123,11 +124,11 @@ class PassageCommentFeedbackServiceTest {
         when(reactions.toggle(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, "🔥"))
                 .thenReturn(new CommentReactionsResponse(COMMENT_ID, List.of(), List.of("🔥")));
 
-        service.react(EMAIL, COMMENT_ID, "🔥");
+        service.react(EMAIL, COMMENT_ID, gesture("🔥"));
 
         verify(events).publishEvent(new ReactionPostedEvent(READER_ID,
                 new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, COMMENT_ID, AUTHOR_ID, CHAPTER_ID, 2, "Text")));
-        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 2));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
     }
 
     @Test
@@ -136,11 +137,11 @@ class PassageCommentFeedbackServiceTest {
         when(votes.vote(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, 1))
                 .thenReturn(new CommentVotesResponse(COMMENT_ID, 1, 0, 1));
 
-        service.vote(EMAIL, COMMENT_ID, 1);
+        service.vote(EMAIL, COMMENT_ID, ballot(1));
 
         verify(events).publishEvent(new ReactionPostedEvent(READER_ID,
                 new MessagePostedEvent(SourceKind.PASSAGE_COMMENT, COMMENT_ID, AUTHOR_ID, CHAPTER_ID, 1, "Text")));
-        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 1));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
     }
 
     @Test
@@ -151,11 +152,11 @@ class PassageCommentFeedbackServiceTest {
         when(votes.vote(SourceKind.PASSAGE_COMMENT, COMMENT_ID, READER_ID, -1))
                 .thenReturn(new CommentVotesResponse(COMMENT_ID, 0, 1, -1));
 
-        service.vote(EMAIL, COMMENT_ID, 1);
-        service.vote(EMAIL, COMMENT_ID, -1);
+        service.vote(EMAIL, COMMENT_ID, ballot(1));
+        service.vote(EMAIL, COMMENT_ID, ballot(-1));
 
         verify(events, never()).publishEvent(any(ReactionPostedEvent.class));
-        verify(events, times(2)).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));
+        verify(events, times(2)).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
     }
 
     private void signInOnACommentStoredAtBlock(int blockIndex) {
@@ -165,5 +166,13 @@ class PassageCommentFeedbackServiceTest {
         when(annotationRepository.findForInteractionByIdAndKind(COMMENT_ID, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(comment));
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
+    }
+
+    private static ReactToCommentRequest gesture(String emoji) {
+        return new ReactToCommentRequest(emoji, null);
+    }
+
+    private static VoteOnCommentRequest ballot(int value) {
+        return new VoteOnCommentRequest(value, null);
     }
 }

@@ -42,20 +42,23 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.ui.count.compactCount
 
 /**
  * X's row under the words: reply, heart and « Envoyer en message » in three equal slots, each glyph at the start of its
  * slot with its count beside it, then the system share pinned at the end. No glyph moves whatever the counts. The heart
- * and its count are crimson once liked, in every theme. While the post is veiled the server takes no heart, so the
- * heart is dimmed and still, and sending and sharing are absent; their slots stay, so nothing moves on reveal.
+ * and its count are crimson once liked, in every theme. Under a [veil], the server's or its author's mark, no one
+ * likes, sends or shares what they have not read: the heart is dimmed and still, and sending and sharing are absent;
+ * their slots stay, so nothing moves on reveal.
  */
 @Composable
-fun PostActionRow(post: SocialPostResponse, events: ArticleEvents, modifier: Modifier = Modifier,
+internal fun PostActionRow(post: SocialPostResponse, veil: NrVeilReason?, events: ArticleEvents,
     scale: PostActionScale = PostActionScale.Timeline) {
     val muted = materialAppearance().colors.inkMuted
-    val open = !post.spoilerHidden
+    val open = veil == null
 
-    Row(modifier.fillMaxWidth().bleed(scale.bleed).height(scale.row), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().bleed(scale.bleed).height(scale.row), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             PostAction(
                 ActionLook(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.ui_comment_reply_label), muted),
@@ -126,7 +129,8 @@ private fun PostAction(look: ActionLook, count: Long, scale: PostActionScale, on
         ActionGlyph(look, scale, onClick)
 
         if (count > 0) {
-            NrText(NrTextRole.Meta, count.toString(), options = NrTextOptions(color = look.tint))
+            NrText(NrTextRole.Meta, compactCount(count), Modifier.semantics { contentDescription = count.toString() },
+                NrTextOptions(color = look.tint))
         }
     }
 }

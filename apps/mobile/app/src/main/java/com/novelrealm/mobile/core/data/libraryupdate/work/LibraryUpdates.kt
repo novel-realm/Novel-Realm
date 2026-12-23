@@ -33,6 +33,7 @@ import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import com.novelrealm.mobile.core.database.profile.ProfileDatabase
+import com.novelrealm.mobile.core.database.profile.ProfileKey
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
@@ -45,10 +46,14 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import retrofit2.Retrofit
 
-private const val LOG_TAG = "LibraryUpdate"
+internal const val LIBRARY_UPDATE_LOG_TAG = "LibraryUpdate"
 
-/** The database and settings the library update reads, and the scope its buttons act in. */
+/**
+ * The database and settings the library update reads, the profile the session names, which those settings are of, and
+ * the scope its buttons act in.
+ */
 data class LibraryUpdateInput(
+    val signedIn: () -> ProfileKey,
     val profiles: ProfileDatabase,
     val handler: DatabaseHandler,
     val library: LibraryPreferences,
@@ -104,7 +109,7 @@ class LibraryUpdates(
     private val actions = LibraryUpdateActions(
         ActionParts({ input.handler.session().key.name }, chapters::getChaptersByNovelId, interactors.setReadStatus,
             remote.downloads),
-        NewChapterDownloads(input.download, { id -> interactors.getCategories.await(id).map { it.id } },
+        NewChapterDownloads(input.download, interactors.getCategories::await, interactors.getCategories::await,
             interactors.getChaptersByNovelId::await),
         notifier,
     )
@@ -114,10 +119,11 @@ class LibraryUpdates(
     val manual = ManualUpdateStore()
 
     private val job by lazy {
-        LibraryUpdateJob(JobInputs(::runProfile, input.profiles::isCurrent, interactors.getLibraryNovel::await,
+        LibraryUpdateJob(JobInputs(::runProfile, ::isCurrent, interactors.getLibraryNovel::await,
             interactors.getNovel::await, { remote.signedIn.value }, serverStep()), runner, input.library,
             JobOutputs(notifier::showProgress, notifier::announce, actions::downloadNew, ::requestLinks,
-                QueueFeedback(manual::record, notifier::showSizeWarning)) { Log.i(LOG_TAG, it) })
+                QueueFeedback(manual::record, notifier::showSizeWarning)) { Log.i(LIBRARY_UPDATE_LOG_TAG, it) },
+            interactors.getCategories::await)
     }
 
     /** The workers of the library update, for the WorkManager configuration of the app. */
@@ -142,9 +148,9 @@ class LibraryUpdates(
 
         input.scope.launch {
             input.library.autoUpdateInterval.changes()
-                .combine(input.library.autoUpdateDeviceRestrictions.changes()) { interval, _ -> interval }
+                .combine(input.library.autoUpdateDeviceRestrictions.changes(), ::Pair)
                 .distinctUntilChanged()
-                .collect { scheduler.setupTask(it) }
+                .collect { scheduler.setupTask() }
         }
     }
 
@@ -183,6 +189,10 @@ class LibraryUpdates(
             }
         }
     }
+
+    // Once the session changed, what the run counts would go to the settings of the next account
+    private fun isCurrent(generation: Long): Boolean =
+        input.profiles.isCurrent(generation) && input.profiles.session.value?.key == input.signedIn()
 
     private suspend fun runProfile(): RunProfile =
         input.handler.session().let { RunProfile(it.key.name, it.generation) }

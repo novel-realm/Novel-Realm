@@ -6,6 +6,6 @@
     <string name="explore_safe_label">Tout public</string>
     <string name="explore_mixed_label">Contenu adulte possible</string>
     <string name="explore_adult_label">Adultes uniquement</string>
-    <string name="explore_content_summary">Ce choix s’applique aux sources, à la recherche globale et aux extensions disponibles. Les extensions ajoutées restent accessibles.</string>
+    <string name="explore_content_summary">Ce choix s’applique aux sources, à la recherche globale, à la migration et aux extensions disponibles. Les extensions ajoutées restent accessibles.</string>
     <string name="explore_library_hidden_empty">Les romans de votre bibliothèque sont masqués. Modifiez ce choix dans les filtres de l’onglet Sources.</string>
 </resources>

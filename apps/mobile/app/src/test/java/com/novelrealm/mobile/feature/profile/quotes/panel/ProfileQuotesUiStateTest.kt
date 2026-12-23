@@ -43,6 +43,20 @@ class ProfileQuotesUiStateTest {
     }
 
     @Test
+    fun revealingThePinnedCardShowsItsWordsAndLeavesAnotherPinAlone() {
+        val veiled = published(PINNED_POST).copy(spoilerHidden = true)
+        val state = ProfileQuotesUiState(pinned = veiled, unveiled = setOf(veiled.key))
+        val shown = published(PINNED_POST)
+
+        assertEquals(NrVeilReason.Beyond, state.veil(checkNotNull(state.pinned)))
+
+        val opened = state.revealed(shown)
+        assertEquals(shown, opened.pinned)
+        assertNull(opened.veil(shown))
+        assertEquals(state, state.revealed(published(41)))
+    }
+
+    @Test
     fun withoutAPinnedCardTheGridKeepsItsOwnOrder() {
         val state = ProfileQuotesUiState(page = page(published(41), published(42)))
 

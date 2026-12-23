@@ -203,7 +203,7 @@ class UserRepositoryTest {
     private Long legacyAccount(String email) {
         Object id = entities.getEntityManager().createNativeQuery("""
                 INSERT INTO users (pseudo, email, password, provider, created_at, updated_at)
-                VALUES ('Legacy', :email, 'hash', 'LOCAL', now(), now()) RETURNING id
+                VALUES (gen_random_uuid(), :email, 'hash', 'LOCAL', now(), now()) RETURNING id
                 """).setParameter("email", email).getSingleResult();
 
         return ((Number) id).longValue();

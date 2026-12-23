@@ -88,7 +88,7 @@ internal data class HistoryChrome(
     val onBar: (NrPageBar) -> Unit = {},
     val bell: () -> NotificationBellSpec? = { null },
     val onOpenCategories: () -> Unit = {},
-    val onMigrate: (novelId: Long) -> Unit = {},
+    val onMigrate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },
 )
 
 @Composable

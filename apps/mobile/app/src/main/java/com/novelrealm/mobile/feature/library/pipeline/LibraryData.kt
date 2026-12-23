@@ -16,6 +16,7 @@ package com.novelrealm.mobile.feature.library.pipeline
 import androidx.compose.runtime.Immutable
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 
 /** The novels the filters and the search keep, before they are grouped by category. */
 @Immutable
@@ -37,7 +38,7 @@ data class Library(val data: LibraryData, val groupedFavorites: Map<Category, Li
 @Immutable
 data class LibraryDisplay(
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.default,
-    val portraitColumns: Int = 0,
+    val portraitColumns: Int = LibraryPreferences.DEFAULT_PORTRAIT_COLUMNS,
     val landscapeColumns: Int = 0,
     val showCategoryTabs: Boolean = true,
     val showNovelCount: Boolean = false,

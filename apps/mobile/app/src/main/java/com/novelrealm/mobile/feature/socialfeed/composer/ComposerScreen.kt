@@ -1,9 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.composer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,8 +22,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.data.composer.PostDraft
@@ -57,31 +52,31 @@ import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerAudience
 import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerBookCard
 import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerToolbar
 import com.novelrealm.mobile.feature.socialfeed.composertools.ComposerTools
+import com.novelrealm.mobile.feature.socialfeed.composertools.GalleryPictures
 
 /**
  * The composer of the Fil, full screen: the cross, « Nouvelle publication » and « Publier », the member's face beside
  * their name and the field, as Threads lays them, what the post carries, its novel and who will see it, then the tools
- * above the keyboard. Leaving keeps the draft without a word; « Publier » closes at once and the post goes on in the
- * background.
+ * above the keyboard. The draft is kept as it is written, silently; « Publier » closes at once and the post goes on in
+ * the background.
  */
 @Composable
 internal fun ComposerScreen(navigation: ComposerNavigation, modifier: Modifier = Modifier,
     viewModel: ComposerViewModel = viewModel(factory = ComposerViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val send = viewModel::onAction
-    val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(PostDraft.MAX_IMAGES)) {
+    val picker = rememberLauncherForActivityResult(GalleryPictures) {
         send(ComposerAction.AddImages(it))
     }
 
     val tools = ComposerTools(state.canAddImages || !state.imagesAllowed, state.canAddCard, state.canAnchor,
         state.draft.spoiler, {
-            if (state.imagesAllowed) picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            if (state.imagesAllowed) picker.launch(PostDraft.MAX_IMAGES - state.draft.images.size)
             else send(ComposerAction.AddImages(emptyList()))
         }, { send(ComposerAction.Open(ComposerSheet.Cards)) }, { send(ComposerAction.Open(ComposerSheet.Book)) },
         { send(ComposerAction.ToggleSpoiler) })
 
     MoveWhenResumed(state.closed) { navigation.published() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { send(ComposerAction.Save) }
 
     // The tools are the frame's bottom bar, so that a notice rises above them instead of covering them.
     val toolbar = @Composable { ComposerToolbar(tools, state.draft.text.length, PostDraft.MAX_TEXT) }
@@ -114,7 +109,7 @@ private fun ComposerBody(state: ComposerUiState, navigation: ComposerNavigation,
     val me = state.me
     val colors = materialAppearance().colors
     val gap = Modifier.padding(top = NrSpace.md)
-    val alone = state.draft.card == null && state.draft.images.isEmpty() && state.bookCard == null
+    val alone = state.draft.run { card == null && images.isEmpty() && reviewId == null } && state.bookCard == null
 
     Row(modifier.fillMaxWidth().verticalScroll(rememberScrollState())
         .padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.sm, bottom = NrSpace.lg),
@@ -122,8 +117,11 @@ private fun ComposerBody(state: ComposerUiState, navigation: ComposerNavigation,
         UserAvatar(AvatarIdentity(me?.id, me?.pseudo, me?.avatarUrl), AVATAR)
         Column(Modifier.weight(1f)) {
             me?.let { NrText(NrTextRole.PostName, it.pseudo, options = NrTextOptions(color = colors.ink)) }
-            ComposerField(state.draft.text, state.loaded && state.sheet == null, { send(ComposerAction.Write(it)) },
+
+            if (state.opened) ComposerField(state.draft.text, state.loaded && state.sheet == null,
+                { send(ComposerAction.Write(it)) },
                 Modifier.heightIn(min = if (alone) FIELD_HEIGHT else NrSpace.none))
+
             ComposerAttachment(state, navigation, send, gap)
             state.bookCard?.let { card ->
                 ComposerBookCard(card, BookCardEvents({ send(ComposerAction.Open(ComposerSheet.Chapter)) },

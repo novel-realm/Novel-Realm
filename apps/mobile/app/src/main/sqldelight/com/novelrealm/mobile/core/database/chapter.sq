@@ -52,7 +52,7 @@ SELECT *
 FROM chapter
 WHERE id = :id;
 
--- The chapters the member sees: those the site still lists, with how far each was read.
+-- The chapters the site still lists, and those it stopped listing when asked, with how far each was read.
 getChaptersByNovelId:
 SELECT
     chapter.*,
@@ -61,7 +61,7 @@ SELECT
 FROM chapter
 LEFT JOIN chapter_position ON chapter_position.chapter_id = chapter.id
 WHERE chapter.novel_id = :novelId
-AND chapter.state_removed_at IS NULL;
+AND (:withRemoved OR chapter.state_removed_at IS NULL);
 
 -- Every chapter row of a novel, those the site stopped listing included, as the site list sync compares them.
 getAllChaptersByNovelId:

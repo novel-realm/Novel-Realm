@@ -30,7 +30,6 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.preference.reader.ReaderFont
@@ -52,7 +51,7 @@ data class ReaderStyle(
     val textStyle: TextStyle,
     val paragraphSpacing: Dp,
     val horizontalPadding: Dp,
-    val appearance: NrAppearance = NrAppearance(false, AccentPalette.Default, NrMotion.Full),
+    val appearance: NrAppearance = NrAppearance(false, NrMotion.Full),
 )
 
 /** The page and text colours of a reading theme, whatever the theme of the app. */

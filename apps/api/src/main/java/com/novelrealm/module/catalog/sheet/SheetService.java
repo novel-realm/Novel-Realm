@@ -64,6 +64,12 @@ class SheetService {
         SheetReportRequest report = validator.validated(request);
         ReportedEdition reported = sheetEditions.editionOf(report, reporterId);
         EditionResponse edition = reported.edition();
+
+        // Older apps report a novel of a variant under the key and the language of its family, which would undo this
+        if (!request.source().equals(report.source())) {
+            editions.correctLanguage(edition.id(), report.language());
+        }
+
         AddedChapters chapters = sheetChapters.add(edition, report.chapters(), reporterId);
 
         if (reported.created() || !chapters.added().isEmpty()) {
@@ -85,7 +91,7 @@ class SheetService {
         Map<SourcePage, List<SheetAddressRequest>> asked = new LinkedHashMap<>();
 
         for (SheetAddressRequest entry : request.entries()) {
-            SourcePage page = new SourcePage(validator.familyOf(entry.source()), entry.address().strip());
+            SourcePage page = validator.pageOf(entry.source(), entry.address());
             asked.computeIfAbsent(page, key -> new ArrayList<>()).add(entry);
         }
 

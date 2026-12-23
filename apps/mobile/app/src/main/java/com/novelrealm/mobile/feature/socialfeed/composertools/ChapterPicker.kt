@@ -46,10 +46,9 @@ fun ChapterPicker(choices: ChapterChoices, pick: (PickChapter?) -> Unit, modifie
         }
 
         items(chapters, key = { it.chapterId }) { chapter ->
-            val number = chapter.shownNumber
-            val line = number?.let { chapterLine(chapter.name, it, short = true).resolve() } ?: chapter.name
+            val line = chapterLine(chapter.name, chapter.number, short = true)
 
-            NrListRow(NrRowSpec(line, onClick = { pick(chapter) }),
+            NrListRow(NrRowSpec(line.resolve(), onClick = { pick(chapter) }),
                 trailing = { Picked(chapter.chapterId == choices.current) })
         }
     }

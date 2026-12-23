@@ -19,14 +19,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
-import com.novelrealm.mobile.core.data.novel.DuplicateNovel
+import com.novelrealm.mobile.core.data.library.favorite.toCard
+import com.novelrealm.mobile.core.data.library.favorite.toOption
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novellookup.GetNovel
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
-import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
-import com.novelrealm.mobile.core.ui.category.CategoryOption
-import com.novelrealm.mobile.core.ui.category.DuplicateNovelCard
-import com.novelrealm.mobile.core.ui.category.DuplicateSource
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,24 +69,14 @@ class HistoryFavoriteViewModel(
 
     private suspend fun show(result: ToggleFavorite.Result): HistoryFavoriteUiState = when (result) {
         ToggleFavorite.Result.Added, ToggleFavorite.Result.Removed -> HistoryFavoriteUiState.Done
-        is ToggleFavorite.Result.Duplicates -> HistoryFavoriteUiState.Duplicates(result.duplicates.map { it.toCard() })
+        is ToggleFavorite.Result.Duplicates -> HistoryFavoriteUiState.Duplicates(result.duplicates.map { duplicate ->
+            duplicate.toCard(sourceRepository.getSource(duplicate.novel.source))
+        })
         is ToggleFavorite.Result.AskCategories -> {
             categories = result.selection.map { it.value }
 
-            HistoryFavoriteUiState.AskCategories(result.selection.map { choice ->
-                val option = CategoryOption(choice.value.id, choice.value.name)
-
-                if (choice is CheckboxChoice.State.Checked) CheckboxChoice.State.Checked(option)
-                else CheckboxChoice.State.None(option)
-            })
+            HistoryFavoriteUiState.AskCategories(result.selection.map { it.toOption() })
         }
-    }
-
-    private suspend fun DuplicateNovel.toCard(): DuplicateNovelCard {
-        val source = sourceRepository.getSource(novel.source)
-
-        return DuplicateNovelCard(novel.id, novel.title, novel.thumbnailUrl, novel.author, novel.artist, novel.status,
-            chapterCount, DuplicateSource(source?.name ?: novel.source.toString(), source?.installed == true))
     }
 
     companion object {

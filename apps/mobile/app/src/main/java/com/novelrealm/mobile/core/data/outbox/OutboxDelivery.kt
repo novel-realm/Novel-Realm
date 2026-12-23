@@ -4,6 +4,8 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.WriteFate
+import com.novelrealm.mobile.core.network.writeFate
 import java.io.File
 
 /**
@@ -19,7 +21,11 @@ internal interface OutboxTrack {
     /** The post now knows the server's id of one more image, which a retry or a restart does not upload again. */
     fun uploaded(draft: PostDraft)
 
-    fun published(post: SocialPostResponse)
+    /** The server has the post; [post] is null when its answer could not be read. */
+    fun published(post: SocialPostResponse?)
+
+    /** The review of the post was already in the feed, shared from another device, and the post says nothing more. */
+    fun alreadyShared()
 }
 
 /**
@@ -34,35 +40,58 @@ internal class OutboxDelivery(
     private var shown: Float? = null
 
     suspend fun run() {
-        val uploaded = upload()?.takeIf { track.holds() } ?: return
+        val uploaded = upload(draft)?.takeIf { track.holds() } ?: return
 
         uploaded.card?.let { servers.steps.cards(it.quoteId) }
 
         val book = uploaded.book?.takeIf { uploaded.card == null && it.localNovelId > 0 }
         val link = book?.let { servers.steps.links(it.localNovelId, it.veilingChapterId) }
 
-        if (book != null && link == null) return track.phase(OutboxPhase.Failed(PostFailure.Unlinked))
+        if (link != null && link.book == null) {
+            return track.phase(OutboxPhase.Failed(PostFailure.Unlinked(link.standing)))
+        }
 
-        if (track.holds()) publish(uploaded, link)
+        if (track.holds()) publish(uploaded, link?.book)
     }
 
+    /** The server drops an image that no post took within a day: the files kept here then go once more. */
     private suspend fun publish(post: PostDraft, link: LinkedBook?) {
-        when (val result = servers.publications.publishPost(post.key, post.request(link))) {
-            is ApiResult.Error -> track.phase(OutboxPhase.Failed(PostFailure.Request(result)))
+        val first = servers.publications.publishPost(post.key, post.request(link))
+
+        if (first !is ApiResult.Error || first.reason != "IMAGE_EXPIRED") return settle(first)
+
+        val renewed = post.withoutUploads()
+
+        track.uploaded(renewed)
+
+        val uploaded = upload(renewed)?.takeIf { track.holds() } ?: return
+
+        settle(servers.publications.publishPost(uploaded.key, uploaded.request(link)))
+    }
+
+    private fun settle(result: ApiResult<SocialPostResponse>) {
+        val fate = result.writeFate
+
+        when (result) {
             is ApiResult.Success -> track.published(result.data)
+            is ApiResult.Error -> when {
+                fate == WriteFate.Delivered -> track.published(null)
+                result.reason == "REVIEW_ALREADY_POSTED" && draft.text.isBlank() -> track.alreadyShared()
+                else -> track.phase(OutboxPhase.Failed(PostFailure.Request(result)))
+            }
         }
     }
 
     /** The post with every image on the server, or null once an upload failed or the session ended. */
-    private suspend fun upload(): PostDraft? {
-        var current = draft
-        val waiting = draft.images.filter { it.mediaId == null }
+    private suspend fun upload(post: PostDraft): PostDraft? {
+        var current = post
+        val waiting = post.images.filter { it.mediaId == null }
         val total = waiting.sumOf { File(it.path).length() }.coerceAtLeast(1)
         var done = 0L
 
         if (waiting.isNotEmpty()) progress(0f)
 
-        for ((index, image) in draft.images.withIndex()) {
+        for ((index, image) in post.images.withIndex()) {
             if (image.mediaId != null) continue
 
             val upload = if (track.holds()) {

@@ -10,6 +10,7 @@ import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -79,7 +80,59 @@ class BlockedMembersViewModelTest {
         list.onAction(BlockedMembersAction.Restore(list.uiState.value.members.single()))
 
         assertEquals(listOf(next.id), list.ids())
-        assertNull(list.uiState.value.cursor)
+        assertNull(list.uiState.value.nextPage.cursor)
+    }
+
+    /** Forty-five muted members, on numbered pages of twenty. */
+    private fun mutedByPages(): MutableList<Long> {
+        val server = (1L..45L).toMutableList()
+        api.mutedPage = { cursor ->
+            val from = cursor?.toInt() ?: 0
+            val page = server.drop(from).take(20).map { api.reader.copy(id = it) }
+            CursorPageResponseMemberSummaryResponse(page, (from + 20).toString().takeIf { server.size > from + 20 })
+        }
+
+        return server
+    }
+
+    private fun farDownTheMuted() = BlockedMembersViewModel(api.relationships, SavedStateHandle(mapOf("muted" to true)))
+        .apply { listOf(BlockedMembersAction.Load, BlockedMembersAction.More).forEach(::onAction) }
+
+    @Test
+    fun aMemberRestoredFarDownKeepsTheRowsAboveAndSkipsNobody() = runTest {
+        val server = mutedByPages()
+        val list = farDownTheMuted()
+        assertEquals((1L..40L).toList(), list.ids())
+
+        server.remove(33L)
+        list.onAction(BlockedMembersAction.Restore(list.uiState.value.members.first { it.id == 33L }))
+        assertEquals((1L..41L) - 33L, list.ids())
+
+        list.onAction(BlockedMembersAction.More)
+        assertEquals((1L..45L) - 33L, list.ids())
+    }
+
+    @Test
+    fun aFailedNextPageWaitsForItsRetryAndAFailedRefreshKeepsTheRows() = runTest {
+        mutedByPages()
+
+        val list = farDownTheMuted()
+        val pages = api.mutedPage
+        api.mutedPage = { throw IOException("offline") }
+
+        list.onAction(BlockedMembersAction.More)
+        assertTrue(list.uiState.value.nextPage.canStart(retry = true))
+        assertNull(list.uiState.value.error)
+
+        list.onAction(BlockedMembersAction.Load)
+        assertEquals((1L..40L).toList(), list.ids())
+        assertNotNull(list.uiState.value.error)
+
+        api.mutedPage = pages
+        list.onAction(BlockedMembersAction.Load)
+        list.onAction(BlockedMembersAction.More)
+        assertEquals((1L..45L).toList(), list.ids())
+        assertNull(list.uiState.value.error)
     }
 
     @Test

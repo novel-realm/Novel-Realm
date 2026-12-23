@@ -95,9 +95,10 @@ public class UserDirectoryService {
                 .toList();
     }
 
+    /** The members a message of {@code viewer} may name. A member who muted them stays named, and their bell silent. */
     @Transactional
     public Map<Long, UserCardProjection> mentionCards(Collection<Long> ids, @Nullable Long viewer, boolean writing) {
-        return resolveMentions(ids, writing, () -> userRepository.visibleMentions(ids, viewer, writing));
+        return resolveMentions(ids, writing, () -> userRepository.visibleMentions(ids, viewer));
     }
 
     /** In a direct message a mention links to a member's profile even if their social posts are muted. */
@@ -132,12 +133,6 @@ public class UserDirectoryService {
         }
 
         return new HiddenMembersProjection(Set.copyOf(userRepository.hiddenFrom(viewerId)));
-    }
-
-    /** Whether one of the two members blocked the other. */
-    @Transactional(readOnly = true)
-    public boolean blocked(Long memberId, Long otherId) {
-        return userRepository.blocked(memberId, otherId);
     }
 
     private static UserCardProjection toCard(UserEntity user) {

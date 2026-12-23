@@ -6,7 +6,6 @@ import com.novelrealm.mobile.core.data.libraryupdate.entry
 import com.novelrealm.mobile.core.data.libraryupdate.libraryNovel
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateSummary
-import com.novelrealm.mobile.core.data.serverlist.EditionCursor
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -20,7 +19,7 @@ class LibraryUpdateJobTest {
     }
 
     @Test
-    fun aFilteredShelfKeepsTheLastCheckAndCountsOnlyItsOwnNovels() = runTest {
+    fun aShelfWithNothingToCheckStillTellsWhenItWasUpdated() = runTest {
         val skipped = entry(libraryNovel(1), read = 4).copy(categories = listOf(2L))
         val bed = LibraryUpdateTestbed(listOf(skipped, entry(libraryNovel(2), read = 4)))
 
@@ -30,7 +29,7 @@ class LibraryUpdateJobTest {
 
         assertEquals(listOf(ManualUpdate(2L, 0, 1)), bed.manualUpdates)
         assertEquals(0, bed.asked.size)
-        assertEquals(50L, bed.preferences.lastUpdatedTimestamp.get())
+        assertEquals(100L, bed.preferences.lastUpdatedTimestamp.get())
     }
 
     @Test
@@ -46,7 +45,7 @@ class LibraryUpdateJobTest {
     }
 
     @Test
-    fun aFailedSiteDoesNotCountAsChecked() = runTest {
+    fun aFailedSiteIsAFailureOfAnUpdateThatRan() = runTest {
         val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1))))
 
         bed.preferences.lastUpdatedTimestamp.set(50L)
@@ -55,7 +54,7 @@ class LibraryUpdateJobTest {
 
         assertEquals(ManualUpdateSummary(0, 1, 0), bed.manualUpdates.last().summary)
         assertEquals(1, bed.reports.single().failures.size)
-        assertEquals(50L, bed.preferences.lastUpdatedTimestamp.get())
+        assertEquals(100L, bed.preferences.lastUpdatedTimestamp.get())
     }
 
     @Test
@@ -98,18 +97,24 @@ class LibraryUpdateJobTest {
     }
 
     @Test
-    fun scheduledChecksStaySilentAndOnlyRealServerQueriesAdvanceTheTime() = runTest {
+    fun aProfileChangeDuringTheDownloadsLeavesTheCountOfTheNextAccountAlone() = runTest {
+        val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1))))
+
+        bed.siteChapters = { listOf(chapterOf(it.id, 1)) }
+        bed.onDownload = { bed.current = false }
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = false), clock)
+
+        assertEquals(1, bed.reports.size)
+        assertEquals(0, bed.preferences.newUpdatesCount.get())
+    }
+
+    @Test
+    fun scheduledUpdatesStaySilentAndTellWhenTheyRan() = runTest {
         val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1), read = 4)))
-        val job = bed.job(testScheduler.timeSource)
 
         bed.preferences.lastUpdatedTimestamp.set(50L)
         bed.preferences.autoUpdateNovelRestrictions.set(setOf(LibraryPreferences.NOVEL_HAS_UNREAD))
-        job.run(UpdateRequest(periodic = true), clock)
-
-        assertEquals(50L, bed.preferences.lastUpdatedTimestamp.get())
-
-        bed.cursors = listOf(EditionCursor(1, 10, 5))
-        job.run(UpdateRequest(periodic = true), clock)
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = true), clock)
 
         assertEquals(100L, bed.preferences.lastUpdatedTimestamp.get())
         assertEquals(emptyList<ManualUpdate>(), bed.manualUpdates)

@@ -15,18 +15,14 @@
 package com.novelrealm.mobile.feature.explore.migratesearch
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchContent
 import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchNavigation
-import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateNovelDialog
-import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateNovelEvents
-import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrateNovelPrompt
 
 @Composable
 fun MigrateSearchScreen(navigation: MigrateSearchNavigation, modifier: Modifier = Modifier,
@@ -39,28 +35,14 @@ fun MigrateSearchScreen(navigation: MigrateSearchNavigation, modifier: Modifier 
 @Composable
 internal fun MigrateSearchContent(state: MigrateSearchUiState, onAction: (MigrateSearchAction) -> Unit,
     navigation: MigrateSearchNavigation, modifier: Modifier = Modifier) {
-    val search = remember(navigation, onAction) {
-        GlobalSearchNavigation(navigation.onBack, onOpenNovel = { novel -> onAction(MigrateSearchAction.Pick(novel)) },
-            onOpenSource = { _, _ -> }, onHoldNovel = { novel -> navigation.onOpenSourceNovel(novel.id) })
+    val pick = { novel: Novel ->
+        if (state.fromList) onAction(MigrateSearchAction.Pick(novel)) else navigation.onMigrate(novel.id)
     }
 
-    SideEffect(state.outcome) {
-        when (val outcome = state.outcome) {
-            MigrateSearchOutcome.Picked -> navigation.onBack()
-            is MigrateSearchOutcome.Migrated -> navigation.onMigrated(outcome.novelId)
-            null -> Unit
-        }
-    }
+    val search = GlobalSearchNavigation(navigation.onBack, onOpenNovel = pick, onOpenSource = { _, _ -> },
+        onHoldNovel = { novel -> navigation.onOpenSourceNovel(novel.id) })
+
+    MoveWhenResumed(state.picked) { navigation.onBack() }
 
     GlobalSearchContent(state.search, search, { onAction(MigrateSearchAction.Search(it)) }, modifier)
-
-    state.target?.let { target ->
-        MigrateNovelDialog(MigrateNovelPrompt(target.flags, target.migrating, target.error?.resolve()),
-            MigrateNovelEvents(
-                onToggle = { onAction(MigrateSearchAction.ToggleFlag(it)) },
-                onShow = { navigation.onOpenSourceNovel(target.novel.id) },
-                onMigrate = { onAction(MigrateSearchAction.Migrate(it)) },
-                onDismiss = { onAction(MigrateSearchAction.DismissDialog) },
-            ))
-    }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.navigation.book.openBook
+import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
@@ -53,8 +54,10 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
             { id -> alerts?.enterConversation(id) },
             { visible, pick, close -> MessageGifPickerScreen(visible, pick, close) },
             { card, modifier -> SharedQuoteScreen(card, ForgeNavigation::preview, modifier) },
-            { nav.navigate(MessageSettingsRoute) }, onPost = { post -> nav.navigate(PostRoute(post)) },
+            { nav.navigate(MessageSettingsRoute) },
+            onPost = { post, revealed -> nav.navigate(PostRoute(post, revealed)) },
             onLeave = { id -> alerts?.leaveConversation(id) },
-            onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) }))
+            onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) },
+            message = nav.rememberArrival(nav.route<ConversationRoute>().messageId)))
     }
 }

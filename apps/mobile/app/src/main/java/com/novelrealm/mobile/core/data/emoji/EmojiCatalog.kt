@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.emoji
 
+import java.util.Locale
+
 private const val FIELD_SEPARATOR = '\t'
 private const val LABEL_SEPARATOR = '|'
 private const val FIELD_COUNT = 5
@@ -30,7 +32,10 @@ data class EmojiEntry(
     val name: String,
     val keywords: List<String>,
     val englishName: String,
-)
+) {
+    /** The French name in French, the English one in any other language, as the texts of the app fall back. */
+    fun nameIn(locale: Locale): String = if (locale.language == Locale.FRENCH.language) name else englishName
+}
 
 /** Every emoji the device can draw, in CLDR order, the order of Unicode's own palettes. */
 class EmojiCatalog(val entries: List<EmojiEntry>) {

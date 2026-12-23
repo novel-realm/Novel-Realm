@@ -41,7 +41,10 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
     List<ReactionTallyProjection> tallyReactions(@Param("chapterId") Long chapterId, @Param("userId") Long userId,
             @Param("hidden") Collection<Long> hidden);
 
-    /** The comments the reader sees, as the threads show them: a reply under a root of a hidden author goes with it. */
+    /**
+     * The comments the reader sees, as the threads show them: a reply under a root of a hidden author, or that the
+     * reader reported, goes with it.
+     */
     @Query("""
             select a.blockIndex as blockIndex,
                    a.textHash   as textHash,
@@ -52,16 +55,17 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             where a.chapterId = :chapterId
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
               and a.deletedAt is null
-              and a.userId not in :hidden
-              and (root is null or root.userId not in :hidden)
+              and a.userId not in :hidden and a.id not in :reported
+              and (root is null or (root.userId not in :hidden and root.id not in :reported))
             group by a.blockIndex, a.textHash, a.prevHash, a.nextHash
             """)
     List<CommentTallyProjection> tallyComments(
-            @Param("chapterId") Long chapterId, @Param("hidden") Collection<Long> hidden);
+            @Param("chapterId") Long chapterId, @Param("hidden") Collection<Long> hidden,
+            @Param("reported") Collection<Long> reported);
 
     /**
-     * The thread of a passage the reader sees, oldest first: a root of a hidden author goes with its replies. It is
-     * looked up by text hash, since the index shifts when the chapter is ingested again; the service then sets aside the
+     * The thread of a passage the reader sees, oldest first: a root of a hidden author, or that the reader reported,
+     * goes with its replies. It is looked up by text hash, since the index shifts when the chapter is ingested again; the service then sets aside the
      * threads of identical blocks elsewhere in the chapter.
      */
     @Query("""
@@ -69,15 +73,16 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
             where a.chapterId = :chapterId
               and a.textHash = :textHash
               and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.COMMENT
-              and a.userId not in :hidden
-              and (root is null or root.userId not in :hidden)
+              and a.userId not in :hidden and a.id not in :reported
+              and (root is null or (root.userId not in :hidden and root.id not in :reported))
               and (a.deletedAt is null or (root is null and exists (
                   select r from PassageAnnotationEntity r
-                  where r.parent = a and r.deletedAt is null and r.userId not in :hidden)))
+                  where r.parent = a and r.deletedAt is null and r.userId not in :hidden
+                    and r.id not in :reported)))
             order by a.createdAt asc
             """)
     List<PassageAnnotationEntity> findThread(@Param("chapterId") Long chapterId, @Param("textHash") String textHash,
-            @Param("hidden") Collection<Long> hidden);
+            @Param("hidden") Collection<Long> hidden, @Param("reported") Collection<Long> reported);
 
     /**
      * The reactions of the reader, every emoji, on every block of the chapter holding this text. Identical blocks
@@ -105,8 +110,6 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
     long countByUserIdAndKindAndDeletedAtIsNull(Long userId, PassageAnnotationKind kind);
 
     Optional<PassageAnnotationEntity> findByIdAndUserId(Long id, Long userId);
-
-    Optional<PassageAnnotationEntity> findByIdAndKind(Long id, PassageAnnotationKind kind);
 
     /**
      * Whether the spoiler gate of the database, {@code spoiler_open}, shows this annotation to the viewer: its author,

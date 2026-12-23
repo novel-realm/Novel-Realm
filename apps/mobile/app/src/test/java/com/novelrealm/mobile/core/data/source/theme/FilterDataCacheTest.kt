@@ -63,7 +63,7 @@ class FilterDataCacheTest {
         val cache = cache()
         val failing: suspend () -> JsonElement = { throw IOException("offline") }
 
-        repeat(3) { cache.refresh(failing)?.join() }
+        repeat(3) { cache.refresh(fetch = failing)?.join() }
 
         assertNull(cache.refresh { GENRES })
         assertNull(cache.read())
@@ -112,7 +112,7 @@ class FilterDataCacheTest {
     }
 
     @Test
-    fun aRefreshAsksTheSiteNothingWhileTheFileHoldsFreshData() = runTest {
+    fun aRefreshAsksTheSiteNothingWhileTheFileHoldsFreshDataUnlessForced() = runTest {
         cache().refresh { GENRES }?.join()
 
         var fetches = 0
@@ -121,6 +121,12 @@ class FilterDataCacheTest {
         reopened.refresh { GENRES.also { fetches++ } }
         runCurrent()
 
-        assertEquals(0, fetches)
+        val asked = fetches
+
+        reopened.refresh(force = true) { GENRES.also { fetches++ } }
+        runCurrent()
+
+        assertEquals(0, asked)
+        assertEquals(1, fetches)
     }
 }

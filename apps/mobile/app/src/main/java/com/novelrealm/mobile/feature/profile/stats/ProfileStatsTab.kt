@@ -28,6 +28,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.profile.content.TabPlaceholder
+import com.novelrealm.mobile.feature.profile.content.onlyYouNotice
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabEdges
 
 /**
  * The reading stats of a profile: the figures of the period, then its charts. [list] is hoisted so that the panel can
@@ -35,13 +37,14 @@ import com.novelrealm.mobile.feature.profile.content.TabPlaceholder
  */
 @Composable
 internal fun ProfileStatsTab(state: ProfileStatsUiState, onAction: (ProfileStatsAction) -> Unit,
-    contentPadding: PaddingValues, list: LazyListState = rememberLazyListState()) {
+    edges: ProfileTabEdges, list: LazyListState = rememberLazyListState()) {
     val stats = state.stats
     val periods = listOf(NrChoice(StatsPeriod.YEAR, stringResource(R.string.profile_stats_this_year)),
         NrChoice(StatsPeriod.ALL, stringResource(R.string.profile_stats_since_start)))
 
     LazyColumn(Modifier.fillMaxSize(), list,
-        PaddingValues(top = NrSpace.sm, bottom = NrSpace.hero + contentPadding.calculateBottomPadding())) {
+        PaddingValues(top = NrSpace.sm, bottom = NrSpace.hero + edges.padding.calculateBottomPadding())) {
+        onlyYouNotice(edges)
         item(key = "period") {
             NrFilterPills(NrChoiceGroup(periods, state.period), { onAction(ProfileStatsAction.SelectPeriod(it)) },
                 Modifier.padding(horizontal = NrSpace.lg))

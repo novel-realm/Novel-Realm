@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 
@@ -25,10 +26,14 @@ data class NrFieldModel(
         NrFieldKind.Password -> ContentType.Password
         else -> null
     },
+    /** One line of plain writing, which starts with a capital as the longer texts do. */
+    val sentences: Boolean = false,
 ) {
     internal val canClear get() = clearable && value.text.isNotEmpty()
 
     internal val keyboardOptions get() = KeyboardOptions(
+        capitalization = if (kind == NrFieldKind.Multiline || sentences) KeyboardCapitalization.Sentences
+            else KeyboardCapitalization.Unspecified,
         keyboardType = when (kind) {
             NrFieldKind.Number -> KeyboardType.Number
             NrFieldKind.Email -> KeyboardType.Email

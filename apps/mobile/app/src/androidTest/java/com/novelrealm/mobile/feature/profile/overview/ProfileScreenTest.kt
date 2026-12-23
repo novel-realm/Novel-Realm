@@ -70,7 +70,7 @@ class ProfileScreenTest {
         compose.onNodeWithText(appString(R.string.member_private_profile_title)).assertExists()
         compose.onNodeWithText(appString(R.string.profile_activity_tab_label)).assertDoesNotExist()
         compose.onNodeWithContentDescription(appString(R.string.profile_settings_label)).assertDoesNotExist()
-        compose.onNodeWithText("Demande envoyée").performClick()
+        compose.onNodeWithText(appString(R.string.ui_follow_pending_label)).performClick()
         assertEquals(ProfileAction.Change(MemberCommand.CancelRequest), command)
     }
 

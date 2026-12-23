@@ -41,12 +41,15 @@ class SyncSettingValidator {
     static final int PREFERENCE_VALUE_LENGTH = 256;
 
     /** The settings that sync, decision D10: the theme, the reader, and the defaults of a new novel in the library. */
-    static final Set<String> SYNCED_PREFERENCES = Set.of("themeMode", "accent", "appTheme", "pureBlack",
+    static final Set<String> SYNCED_PREFERENCES = Set.of("themeMode", "appTheme", "pureBlack",
             "reader.themeId", "reader.fontId", "reader.fontSize", "reader.lineHeight", "reader.paragraphGap",
             "reader.justify", "reader.keepScreenOn", "reader.fullscreen", "reader.margin", "inTextComments",
             "inTextReactions", "defaultCategory", "askCategory", "defaultChapterFilterRead",
             "defaultChapterFilterDownloaded", "defaultChapterFilterBookmarked", "defaultChapterSort",
             "defaultChapterDisplay", "defaultChapterSortDirection");
+
+    /** The settings an app up to 1.11.0 still syncs: refused, they would show there as changes the server did not take. */
+    static final Set<String> RETIRED_PREFERENCES = Set.of("accent");
 
     /** The categories of the batch, a category sent twice taking each field from its latest change. */
     List<SyncCategoryPush> categories(List<SyncCategoryPush> categories, SyncFindingsResponse findings) {
@@ -77,7 +80,7 @@ class SyncSettingValidator {
 
         for (SyncHistoryClear clear : clears) {
             SyncNovelId novel = HistoryClearApplyService.keyOf(clear.scope());
-            Named named = Named.novel(novel);
+            Named named = Named.historyClear(novel);
 
             if (HistoryClearProjection.EVERYTHING.equals(clear.scope())) {
                 valid.add(new SyncHistoryClear(clear.scope(), findings.stamp(clear.at(), Named.wholeHistory(),
@@ -102,8 +105,7 @@ class SyncSettingValidator {
             Named named = Named.preference(preference.key());
             Optional<String> value = compactJson(preference.value());
 
-            if (!SYNCED_PREFERENCES.contains(preference.key()) || value.isEmpty()
-                    || value.get().length() > PREFERENCE_VALUE_LENGTH) {
+            if (!known(preference.key()) || value.isEmpty() || value.get().length() > PREFERENCE_VALUE_LENGTH) {
                 findings.refuse(named, SyncRejectionKind.SYNC_PREFERENCE_INVALID);
             } else {
                 valid.add(new SyncPreference(preference.key(), value.get(),
@@ -112,6 +114,10 @@ class SyncSettingValidator {
         }
 
         return valid;
+    }
+
+    private static boolean known(String key) {
+        return SYNCED_PREFERENCES.contains(key) || RETIRED_PREFERENCES.contains(key);
     }
 
     private static SyncCategoryPush category(SyncCategoryPush category, SyncFindingsResponse findings) {

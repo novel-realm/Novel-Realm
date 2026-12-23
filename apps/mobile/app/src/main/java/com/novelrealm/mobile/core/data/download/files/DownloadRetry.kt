@@ -2,10 +2,10 @@
 // waits 2, 4 then 8 seconds between the attempts at a page and has no rule for a site that asks the app to wait.
 package com.novelrealm.mobile.core.data.download.files
 
-import com.novelrealm.mobile.core.data.chaptertext.SiteFailure
-import com.novelrealm.mobile.core.data.chaptertext.retryAfter
 import com.novelrealm.mobile.core.data.chaptertext.siteFailure
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.retryAfter
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 

@@ -44,6 +44,7 @@ data class SentRows(
             },
             memberships = memberships.filterNot { it.novelId in novelIds },
             categories = categories.filterNot { (RejectedEntity.CATEGORY to it.uuid) in refused },
+            clears = clears.filterNot { (RejectedEntity.HISTORY_CLEAR to it.scope) in refused },
             preferences = preferences.filterNot { (RejectedEntity.PREFERENCE to it.key) in refused },
         )
     }
@@ -53,6 +54,7 @@ data class SentRows(
         RejectedEntity.NOVEL -> novels.firstOrNull { it.key == key }?.version
         RejectedEntity.CHAPTER -> chapters.firstOrNull { it.key == key }?.version
         RejectedEntity.CATEGORY -> categories.firstOrNull { it.uuid == key }?.version
+        RejectedEntity.HISTORY_CLEAR -> clears.firstOrNull { it.scope == key }?.clearedAt
         else -> preferences.firstOrNull { it.key == key }?.version
     }
 }
@@ -63,8 +65,8 @@ data class SentNovel(val id: Long, val key: String, val version: Long, val marke
 
 /**
  * A chapter and the parts of it the batch named: the chapter row at [version], its marks if [marked], its position at
- * [positionVersion], its reading at [historyVersion] with the [duration] read since the last push. A part not marked
- * is null.
+ * [positionVersion], its reading at [historyVersion] with the [duration] read since the last push, and its [finishes]
+ * the server did not hold. A part not marked is null.
  */
 @Serializable
 data class SentChapter(
@@ -75,6 +77,7 @@ data class SentChapter(
     val positionVersion: Long?,
     val historyVersion: Long?,
     val duration: Long,
+    val finishes: List<Long> = emptyList(),
 )
 
 @Serializable

@@ -213,6 +213,22 @@ class MessageShareServiceIntegrationTest {
         assertThat(message(bob, id, "?reveal=true").at("/share/quoteText").asString()).isEqualTo("Secret");
     }
 
+    @Test
+    void aSharedQuoteSaysThatItsExcerptIsAQuoteAndKeepsTheGuillemetsOfTheAppsAlreadyInstalled() throws Exception {
+        long quote = quote();
+        long quoted = jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, novel_id, chapter_id, quote_id)
+                SELECT user_id, 'QUOTE', ?, chapter_id, id FROM passage_annotation WHERE id = ? RETURNING id
+                """).params(novel, quote).query(Long.class).single();
+
+        var seen = message(alice, share(alice, quoted, 201).get("id").asLong(), "");
+        var plain = message(alice, share(alice, post(carol, "Relu", null), 201).get("id").asLong(), "");
+
+        assertThat(seen.at("/post/excerpt").asString()).isEqualTo("« Secret »");
+        assertThat(seen.at("/post/quoted").asBoolean()).isTrue();
+        assertThat(plain.at("/post/quoted").asBoolean()).isFalse();
+    }
+
     private long quote() throws Exception {
         long chapter = jdbc.sql("""
                 INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)

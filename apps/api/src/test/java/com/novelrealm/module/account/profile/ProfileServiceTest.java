@@ -22,6 +22,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -110,34 +111,12 @@ class ProfileServiceTest {
     }
 
     @Test
-    void updateSavesAnEditThatKeepsTheOwnPseudoEvenWhenAnotherMemberSharesIt() {
-        when(userRepository.existsByPseudoIgnoreCaseAndIdNot(eq("Alice"), any())).thenReturn(true);
+    void anUnexpectedRefusalOfTheDatabaseIsNotReportedAsATakenPseudo() {
+        DataIntegrityViolationException refused = new DataIntegrityViolationException("another constraint");
+        doThrow(refused).when(userRepository).flush();
 
-        UserResponse response = service.updateProfile(EMAIL,
-                new UpdateProfileRequest("Alice", "New bio", null));
-
-        assertThat(response.pseudo()).isEqualTo("Alice");
-        assertThat(response.bio()).isEqualTo("New bio");
-    }
-
-    @Test
-    void updateSavesAChangeOfCaseOfTheOwnPseudoEvenWhenAnotherMemberSharesIt() {
-        when(userRepository.existsByPseudoIgnoreCaseAndIdNot(eq("ALICE"), any())).thenReturn(true);
-
-        UserResponse response = service.updateProfile(EMAIL,
-                new UpdateProfileRequest("ALICE", null, null));
-
-        assertThat(response.pseudo()).isEqualTo("ALICE");
-        assertThat(user.getPseudo()).isEqualTo("ALICE");
-    }
-
-    @Test
-    void updateRefusesAPseudoTooShortOnceStripped() {
-        assertThatThrownBy(() -> service.updateProfile(EMAIL,
-                new UpdateProfileRequest("  ab  ", null, null)))
-                .isInstanceOf(InvalidProfileFieldException.class)
-                .extracting(exception -> ((InvalidProfileFieldException) exception).code().name())
-                .isEqualTo("PSEUDO_LENGTH");
+        assertThatThrownBy(() -> service.updateProfile(EMAIL, new UpdateProfileRequest("Alicia", null, null)))
+                .isSameAs(refused);
     }
 
     @Test

@@ -8,10 +8,12 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/tachiyomi/domain/history/interactor/GetNextChapters.kt.
-// Modified for Novel Realm: manga renamed novel; no scanlator filter.
+// Modified for Novel Realm: manga renamed novel; no scanlator filter; a chapter the site stopped listing, which Mihon
+// deletes with its history, resumes at itself or at the chapter that took its place.
 package com.novelrealm.mobile.core.data.history
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapterlookup.GetChapter
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
 import com.novelrealm.mobile.core.data.novellookup.GetNovel
@@ -20,6 +22,7 @@ class GetNextChapters(
     private val getChaptersByNovelId: GetChaptersByNovelId,
     private val getNovel: GetNovel,
     private val historyRepository: HistoryRepository,
+    private val getChapter: GetChapter,
 ) {
 
     suspend fun await(onlyUnread: Boolean = true): List<Chapter> {
@@ -40,11 +43,40 @@ class GetNextChapters(
         val currentIndex = chapters.indexOfFirst { it.id == fromChapterId }
         val nextChapters = chapters.subList(maxOf(0, currentIndex), chapters.size)
 
-        if (onlyUnread) return nextChapters
-
         // The next chapter is the current one while it is not read through, and the one after it once it is
-        val fromChapter = chapters.getOrNull(currentIndex)
+        return when {
+            onlyUnread -> nextChapters
+            currentIndex < 0 -> getChapter.await(fromChapterId)?.let { fromUnlisted(it, chapters) }.orEmpty()
+            nextChapters.first().read -> nextChapters.drop(1)
+            else -> nextChapters
+        }
+    }
 
-        return if (fromChapter != null && !fromChapter.read) nextChapters else nextChapters.drop(1)
+    // The chapter the site moved to another address took the number and the fetch date of the old one. The number alone
+    // may be that of another volume, where the numbers start again.
+    private fun fromUnlisted(unlisted: Chapter, chapters: List<Chapter>): List<Chapter> {
+        val moved = chapters.dropWhile {
+            it.chapterNumber != unlisted.chapterNumber || it.dateFetch != unlisted.dateFetch
+        }
+
+        val following = chapters.dropWhile { !it.isPublishedAfter(unlisted) }
+
+        return when {
+            moved.isNotEmpty() -> if (unlisted.read || moved.first().read) moved.drop(1) else moved
+            unlisted.read -> following
+            else -> listOf(unlisted) + following
+        }
+    }
+}
+
+/** Whether this chapter comes after [other]: by their upload dates, then by their numbers without them. */
+private fun Chapter.isPublishedAfter(other: Chapter): Boolean {
+    val date = dateUpload
+    val otherDate = other.dateUpload
+
+    return if (date == null || otherDate == null || date == otherDate) {
+        chapterNumber > other.chapterNumber
+    } else {
+        date > otherDate
     }
 }

@@ -6,13 +6,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.passage.QuoteFilter
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import kotlinx.coroutines.Job
@@ -26,12 +26,20 @@ private const val SEARCH_DELAY = 220L
 
 /**
  * The picker of one kind of share: the [rows] of the [query], under the [recent] novels read; [book] is the novel
- * whose chapters list. [linking] while the server learns the book picked, then [picked] holds the card to send.
+ * whose chapters list. [linking] while the server learns the book picked, then [picked] holds the card to send, or
+ * [unlinked] the pick the server did not name.
  */
 internal data class SharePickerUiState(val kind: MessageKind = MessageKind.NOVEL, val query: String = "",
     val book: ShareBook? = null, val recent: List<ShareChoice> = emptyList(),
     val rows: List<ShareChoice> = emptyList(), val more: Boolean = false, val loading: Boolean = true,
-    val error: UiText? = null, val linking: Boolean = false, val picked: MessageShareResponse? = null)
+    val error: UiText? = null, val linking: Boolean = false, val picked: MessageShareResponse? = null,
+    val unlinked: UnlinkedPick? = null)
+
+/** A [row] picked that the server did not name, for [message]: « Réessayer » picks it again. */
+internal data class UnlinkedPick(val row: ShareChoice, val message: UiText)
+
+/** The rows of another search, which a pick the server did not name leaves the picker with. */
+private fun SharePickerUiState.searching(query: String) = copy(query = query, rows = emptyList(), unlinked = null)
 
 internal sealed interface SharePickerAction {
     data class Kind(val kind: MessageKind) : SharePickerAction
@@ -61,18 +69,22 @@ internal class SharePickerViewModel(
     fun onAction(action: SharePickerAction) {
         when (action) {
             is SharePickerAction.Kind -> state.value = SharePickerUiState(kind = action.kind)
-            is SharePickerAction.Search -> state.update { it.copy(query = action.query, rows = emptyList()) }
-            is SharePickerAction.Book -> state.update { it.copy(book = action.book, query = "", rows = emptyList()) }
+            is SharePickerAction.Search -> state.update { it.searching(action.query) }
+            is SharePickerAction.Book -> state.update { it.searching("").copy(book = action.book) }
             is SharePickerAction.Pick -> pick(action.row)
             SharePickerAction.Picked -> state.update { it.copy(picked = null) }
             SharePickerAction.More -> if (state.value.loading || !state.value.more) return
-            SharePickerAction.Retry -> Unit
+            SharePickerAction.Retry -> state.value.unlinked?.let { return pick(it.row) }
         }
 
         if (action !is SharePickerAction.Pick && action != SharePickerAction.Picked) {
-            load(more = action == SharePickerAction.More)
+            load(more = action.asksNextPage())
         }
     }
+
+    /** What failed once rows show is the page after them, which a retry takes up. */
+    private fun SharePickerAction.asksNextPage() =
+        this == SharePickerAction.More || this == SharePickerAction.Retry && page > 0
 
     private fun pick(row: ShareChoice) {
         val card = row.card
@@ -82,14 +94,12 @@ internal class SharePickerViewModel(
 
         if (book == null || state.value.linking) return
 
-        state.update { it.copy(linking = true, error = null) }
+        state.update { it.copy(linking = true, unlinked = null) }
         viewModelScope.launch {
-            val link = links.await(book.novelId, book.chapterId)
+            val answer = links.await(book.novelId, book.chapterId)
+            val unlinked = UnlinkedPick(row, unlinkedNovelText(answer.standing.refused)).takeIf { answer.book == null }
 
-            state.update {
-                if (link == null) it.copy(linking = false, error = UiText.Resource(R.string.ui_community_link_pending))
-                else it.copy(linking = false, picked = book.card(link))
-            }
+            state.update { it.copy(linking = false, picked = answer.book?.let(book::card), unlinked = unlinked) }
         }
     }
 

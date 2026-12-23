@@ -47,6 +47,7 @@ import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.badge.NrBadge
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
+import com.novelrealm.mobile.core.designsystem.badge.display
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenu
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenuSpec
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
@@ -77,11 +78,10 @@ import com.novelrealm.mobile.feature.messages.preview.resolveText
 import com.novelrealm.mobile.feature.messages.preview.rowDescription
 import com.novelrealm.mobile.feature.messages.preview.sharedTitle
 
-private const val MAX_COUNT = 99
 private val RowHeight = NrSocialGeometry.conversationHeight
 
 internal data class MailboxRowSpec(val chat: DirectConversationResponse, val folder: Mailbox, val day: LocalDay,
-    val typing: Boolean = false, val answering: Boolean = false)
+    val typing: Boolean = false, val answering: Boolean = false, val refused: Boolean = false)
 
 internal data class MailboxRowEvents(
     val open: () -> Unit,
@@ -171,7 +171,10 @@ private fun RowTime(time: String, loud: Boolean) {
             fontWeight = if (loud) FontWeight.Medium else FontWeight.Normal))
 }
 
-/** The last message, or what a shared novel is called after a book; the unread count or the muted bell at the end. */
+/**
+ * « Non envoyé » while a message to this member was refused, else the last message, or what a shared novel is called
+ * after a book; the unread count or the muted bell at the end.
+ */
 @Composable
 private fun PreviewLine(row: MailboxRowSpec) {
     val chat = row.chat
@@ -184,6 +187,7 @@ private fun PreviewLine(row: MailboxRowSpec) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NrSpace.xs + NrSpace.hair),
             verticalAlignment = Alignment.CenterVertically) {
             when {
+                row.refused -> PreviewText(stringResource(R.string.messages_status_unsent), colors.error)
                 row.typing -> PreviewText(stringResource(R.string.messages_conversation_typing_state), colors.primary)
                 shared != null -> {
                     chat.ownPrefix()?.resolve()?.let { PreviewText(it, ink, weighted = false) }
@@ -218,19 +222,18 @@ private fun UnreadMark(row: MailboxRowSpec) {
     when {
         chat.unreadCount <= 0 -> Unit
         row.folder == Mailbox.Requests -> NrBadge(NrBadgeSpec.Dot())
-        else -> CountPill(chat.unreadCount, chat.muted)
+        else -> NrBadgeSpec.Count(chat.unreadCount).display()?.let { CountPill(it, chat.muted) }
     }
 }
 
 @Composable
-private fun CountPill(count: Long, muted: Boolean) {
+private fun CountPill(count: String, muted: Boolean) {
     val colors = MaterialTheme.colorScheme
 
     Box(Modifier.sizeIn(minWidth = NrSize.iconInline, minHeight = NrSize.iconInline).clip(NrShape.pill)
         .background(if (muted) colors.outlineVariant else colors.primary)
         .padding(horizontal = NrSpace.sm - NrSpace.hair), contentAlignment = Alignment.Center) {
-        NrText(NrTextRole.Meta, if (count > MAX_COUNT) "$MAX_COUNT+" else count.toString(),
-            options = NrTextOptions(color = if (muted) colors.onSurface
+        NrText(NrTextRole.Meta, count, options = NrTextOptions(color = if (muted) colors.onSurface
             else colors.onPrimary, fontWeight = FontWeight.Bold, maxLines = 1))
     }
 }

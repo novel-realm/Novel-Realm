@@ -4,6 +4,7 @@ import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SpoilerMode
+import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.preference.reader.ReaderFont
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
@@ -27,10 +28,12 @@ class ReaderSettingsViewModelTest {
 
     private val base = BasePreferences(InMemoryPreferenceStore())
     private val sent = mutableListOf<SocialPreferencesRequest>()
+    private var reading = true
 
     private fun members(saved: SpoilerMode = SpoilerMode.READING, offline: Boolean = false): MemberRepository {
         val profiles = object : MemberProfileApi by unusedApi<MemberProfileApi>() {
-            override suspend fun preferences() = preferences(saved)
+            override suspend fun preferences() =
+                if (reading) preferences(saved) else throw IOException("offline")
 
             override suspend fun updatePreferences(socialPreferencesRequest: SocialPreferencesRequest):
                 SocialPreferencesResponse {
@@ -87,6 +90,28 @@ class ReaderSettingsViewModelTest {
 
         assertEquals(SpoilerMode.READING, model.uiState.value.spoilers)
         assertEquals(1, sent.size)
+        assertEquals(true, model.uiState.value.spoilerError?.isConnectionFailure)
+
+        model.onAction(ReaderSettingsAction.RetrySpoilers)
+
+        assertEquals(listOf(SpoilerMode.NEVER, SpoilerMode.NEVER), sent.map { it.spoilers })
+    }
+
+    @Test
+    fun aSpoilerSettingThatCouldNotBeReadSaysWhyUntilARetryReadsIt() = runTest {
+        reading = false
+
+        val model = ReaderSettingsViewModel(ReaderPreferences(InMemoryPreferenceStore()), members(), base)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+
+        assertNull(model.uiState.value.spoilers)
+        assertEquals(true, model.uiState.value.spoilerError?.isConnectionFailure)
+
+        reading = true
+        model.onAction(ReaderSettingsAction.RetrySpoilers)
+
+        assertEquals(SpoilerMode.READING, model.uiState.value.spoilers)
+        assertNull(model.uiState.value.spoilerError)
     }
 
     @Test

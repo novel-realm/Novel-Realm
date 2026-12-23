@@ -112,7 +112,7 @@ fun ShellScreen(
 
     val bottomBar: @Composable () -> Unit = { ShellBottomBar({ stacks.shown.top }, hiding, bar) }
     val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bottomBar else null)
-    FeedRequestEffect(navigation, stacks)
+    PlaceEffect(navigation, stacks)
 
     NrScreen(frame, modifier) { innerPadding ->
         Row(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -183,8 +183,13 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
 
         val links = RecentsLinks(open, tabs.selection(TopLevelDestination.Recents), tabs.bell)
 
-        RecentsScreen(RecentsNavigation(reselect = tabs.topRequest(TopLevelDestination.Recents),
-            bell = tabs.bell)) { tab, page -> RecentsPageContent(tab, page, links) }
+        val shell = inputs.value.navigation
+        val asked by shell.place.collectAsStateWithLifecycle()
+
+        RecentsScreen(RecentsNavigation(reselect = tabs.topRequest(TopLevelDestination.Recents), bell = tabs.bell,
+            newChapters = asked == ShellPlace.NewChapters.name, onNewChapters = shell.placeShown)) { tab, page ->
+            RecentsPageContent(tab, page, links)
+        }
     }
 
     screen<ExploreRoute>(stack) { _ ->
@@ -220,16 +225,17 @@ private data class ShellTabs(val unread: () -> Long, val topRequest: (TopLevelDe
     val selection: (TopLevelDestination) -> TabSelection, val bell: () -> NotificationBellSpec?,
     val messages: () -> Long, val bottomBar: NrHidingBarState)
 
-/** Shows the Fil when a screen over the shell asks for it, as a post published from La Forge does. */
+/** Shows the tab of the [ShellPlace] asked for. « Récents » turns to its page of new chapters, then answers itself. */
 @Composable
-private fun FeedRequestEffect(navigation: ShellNavigation, stacks: TabStacks) {
-    val requested by navigation.feedRequest.collectAsStateWithLifecycle()
+private fun PlaceEffect(navigation: ShellNavigation, stacks: TabStacks) {
+    val asked by navigation.place.collectAsStateWithLifecycle()
 
-    SideEffect(requested) {
-        if (requested) {
-            stacks.navigateToTab(TopLevelDestination.Feed)
-            navigation.feedShown()
-        }
+    SideEffect(asked) {
+        val place = ShellPlace.entries.firstOrNull { it.name == asked } ?: return@SideEffect
+
+        stacks.navigateToTab(place.tab)
+
+        if (place != ShellPlace.NewChapters) navigation.placeShown()
     }
 }
 

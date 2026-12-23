@@ -2,6 +2,7 @@ package com.novelrealm.mobile.app.notify.display
 
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,6 +19,18 @@ class PushTextTest {
             UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
                 UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw("3")))))),
             text(REPLY))
+    }
+
+    @Test
+    fun aChapterItsSiteDoesNotNumberIsNeverGivenANumberOfItsOwn() {
+        val interlude = chapterRefResponse(70, ordinal = 3, title = "").copy(number = null)
+        val veiled = text(REPLY.copy(excerpt = null, chapterRef = interlude)).body
+        val open = text(REPLY.copy(chapterRef = interlude.copy(title = "The gulls"))).body
+
+        assertEquals(UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
+            UiText.Resource(R.string.ui_chapter_unread_label))), veiled)
+        assertEquals(UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
+            UiText.Raw("The gulls"))), open)
     }
 
     @Test
@@ -44,6 +57,16 @@ class PushTextTest {
         assertEquals(UiText.Plural(R.plurals.inbox_notice_reaction_many_headline, 4,
             listOf(UiText.Raw("Bob"), 4)),
             text(reaction.copy(eventCount = 5)).title)
+    }
+
+    @Test
+    fun theLikesOfAPostNameTheLatestAndCountTheOthers() {
+        val like = REPLY.copy(kind = "POST_LIKE")
+
+        assertEquals(UiText.Resource(R.string.notification_post_like_title, listOf(UiText.Raw("Bob"))),
+            text(like).title)
+        assertEquals(UiText.Plural(R.plurals.inbox_notice_like_many_headline, 1,
+            listOf(UiText.Raw("Bob"), 1)), text(like.copy(eventCount = 2)).title)
     }
 
     @Test

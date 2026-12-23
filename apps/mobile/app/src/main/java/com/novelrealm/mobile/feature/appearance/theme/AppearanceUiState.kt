@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.appearance.theme
 
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.preference.settings.AppAppearance
@@ -9,7 +8,6 @@ import java.time.LocalDate
 
 data class AppearanceUiState(
     val themeMode: ThemeMode,
-    val accent: AccentId,
     val choice: AppThemeChoice = AppThemeChoice(),
     val calendarFormat: CalendarDateFormat = CalendarDateFormat.SYSTEM,
     /** The day the date formats are shown on: today when null, a fixed day in the catalog of the debug build. */
@@ -17,4 +15,4 @@ data class AppearanceUiState(
 )
 
 internal fun AppAppearance.toAppearanceUiState(calendarFormat: CalendarDateFormat): AppearanceUiState =
-    AppearanceUiState(themeMode = themeMode, accent = accent, choice = themeChoice, calendarFormat = calendarFormat)
+    AppearanceUiState(themeMode = themeMode, choice = themeChoice, calendarFormat = calendarFormat)

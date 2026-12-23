@@ -24,9 +24,6 @@ import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
-import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
-import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
@@ -37,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import kotlinx.coroutines.launch
 
 private data class MenuRow(val label: UiText, val icon: ImageVector, val action: () -> Unit,
@@ -45,20 +43,22 @@ private data class MenuRow(val label: UiText, val icon: ImageVector, val action:
 /**
  * The sheet a long press opens on a post, in place of a « … » on every row; a swipe down or a tap outside closes it.
  * One's own post: « Épingler au profil » for a card, « Télécharger », « Copier le texte », « Supprimer »; someone
- * else's: « Télécharger », « Copier le texte », « Masquer », « Mettre en sourdine », « Signaler », « Bloquer ».
+ * else's: « Télécharger », « Copier le texte », « Masquer », « Mettre en sourdine », « Signaler », « Bloquer ». Under a
+ * [veil] nothing leaves the post: neither « Télécharger » nor « Copier le texte ».
  */
 @Composable
-internal fun PostMenuSheet(post: SocialPostResponse, events: PostMenuEvents, onDismiss: () -> Unit) {
+internal fun PostMenuSheet(post: SocialPostResponse, veil: NrVeilReason?, events: PostMenuEvents,
+    onDismiss: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val clipLabel = stringResource(R.string.common_post_label)
-    val copy = post.copyableText()?.let { text ->
+    val copy = post.copyableText()?.takeIf { veil == null }?.let { text ->
         MenuRow(UiText.Resource(R.string.feed_copy_text_label), Icons.Outlined.ContentCopy, {
             scope.launch { clipboard.setClipEntry(ClipData.newPlainText(clipLabel, text).toClipEntry()) }
         })
     }
 
-    val download = events.download?.takeIf { post.downloadable }
+    val download = events.download?.takeIf { veil == null && post.downloadable }
         ?.let { MenuRow(UiText.Resource(R.string.common_download), Icons.Outlined.Download, it) }
 
     NrSheet(NrSheetSpec(stringResource(R.string.feed_post_actions_description), titled = false), onDismiss) {
@@ -109,19 +109,11 @@ private fun menuRows(post: SocialPostResponse, events: PostMenuEvents, download:
     )
 }
 
-/** « Bloquer », the only dialog of the Fil: it ends the follows both ways. */
-@Composable
-internal fun BlockDialog(post: SocialPostResponse, busy: Boolean, confirm: () -> Unit, cancel: () -> Unit) {
-    NrConfirmDialog(NrConfirmation(stringResource(R.string.feed_block_confirm, post.author.pseudo),
-        stringResource(R.string.feed_block_consequence), stringResource(R.string.common_block), destructive = true,
-        busy = busy), NrConfirmEvents(confirm, cancel))
-}
-
-/** A post whose card or images can be saved: one not veiled that carries them. */
+/** A post that carries a card or images to save. */
 internal val SocialPostResponse.downloadable: Boolean
-    get() = !deleted && !attachmentDeleted && !spoilerHidden &&
+    get() = !deleted && !attachmentDeleted &&
         (kind == SocialPostKind.QUOTE || content?.media.orEmpty().isNotEmpty())
 
-/** The words a copy takes: the author's, else the quoted passage; nothing while the post is veiled. */
+/** The words a copy takes: the author's, else the quoted passage. */
 private fun SocialPostResponse.copyableText(): String? =
     content?.let { it.text ?: it.quotedText ?: it.reviewText }?.takeIf { it.isNotBlank() }

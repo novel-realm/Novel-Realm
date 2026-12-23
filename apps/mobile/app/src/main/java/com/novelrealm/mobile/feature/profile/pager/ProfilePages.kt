@@ -10,20 +10,19 @@ import com.novelrealm.mobile.feature.profile.quotes.panel.ProfileQuotesPanel
 import com.novelrealm.mobile.feature.profile.shelf.ProfileLibraryPanel
 import com.novelrealm.mobile.feature.profile.stats.ProfileStatsPanel
 
+/** A page of the pager: the panel of its [tab]. */
 @Composable
-fun ProfilePageContent(page: ProfileTabPage, args: ProfileTabArgs, shelves: List<SharedShelfResponse>,
+fun ProfilePageContent(tab: ProfileTab, args: ProfileTabArgs, shelves: List<SharedShelfResponse>,
     modifier: Modifier = Modifier) {
-    val tab = args.copy(onlyYou = page.onlyYou)
-
-    when (page.tab) {
-        ProfileTab.Quotes -> ProfileQuotesPanel(tab, modifier)
-        ProfileTab.Comments -> ProfileCommentsPanel(tab, modifier)
-        ProfileTab.Activity -> ProfileActivityPanel(tab, modifier)
+    when (tab) {
+        ProfileTab.Quotes -> ProfileQuotesPanel(args, modifier)
+        ProfileTab.Comments -> ProfileCommentsPanel(args, modifier)
+        ProfileTab.Activity -> ProfileActivityPanel(args, modifier)
         ProfileTab.Library -> if (args.member.owner && !args.member.preview) {
-            OwnShelvesPanel(tab, modifier)
+            OwnShelvesPanel(args, modifier)
         } else {
-            ProfileLibraryPanel(tab, shelves, modifier)
+            ProfileLibraryPanel(args, shelves, modifier)
         }
-        ProfileTab.Stats -> ProfileStatsPanel(tab, modifier)
+        ProfileTab.Stats -> ProfileStatsPanel(args, modifier)
     }
 }

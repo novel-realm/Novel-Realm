@@ -10,10 +10,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object RecentsRoute : NavKey
 
-/** The shell's request of a new tap on « Récents », which reaches the page shown, and the bell of its bar. */
+/**
+ * The shell's request of a new tap on « Récents », which reaches the page shown, and the bell of its bar.
+ * [newChapters] is true while a notification asks for « Nouveautés », and [onNewChapters] answers it once shown.
+ */
 data class RecentsNavigation(
     val reselect: Flow<Unit> = emptyFlow(),
     val bell: () -> NotificationBellSpec? = { null },
+    val newChapters: Boolean = false,
+    val onNewChapters: () -> Unit = {},
 )
 
 /**

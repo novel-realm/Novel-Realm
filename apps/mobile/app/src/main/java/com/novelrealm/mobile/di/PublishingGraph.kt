@@ -9,6 +9,7 @@ import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialMediaApi
 import com.novelrealm.client.api.SocialPublicationApi
+import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.DraftImageEncoder
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
@@ -44,7 +45,10 @@ class PublishingGraph internal constructor(
     val publications by lazy {
         SocialPublicationRepository(socialFeed, retrofit.create(PostConversationApi::class.java),
             retrofit.create(SocialPublicationApi::class.java), retrofit.create(MemberSafetyApi::class.java),
-            retrofit.create(PostModerationApi::class.java)).also { sessions.register(it.reportReceipts) }
+            retrofit.create(PostModerationApi::class.java)).also {
+                sessions.register(it.reportReceipts)
+                sessions.register(it.hiddenFromPage)
+            }
     }
 
     val repository by lazy {
@@ -52,16 +56,27 @@ class PublishingGraph internal constructor(
             retrofit.create(ProfileApi::class.java), images)
     }
 
-    val drafts by lazy { PostDraftStore(folder, account, "draft") }
+    private val earlierDrafts by lazy { PostDraftStore(folder, account, "draft") }
+    private val draftFolders by lazy { File(context.noBackupFilesDir, "drafts") }
     internal val localDrafts by lazy {
-        LocalDraftStore(scope, { File(context.noBackupFilesDir, "drafts") }, sessions::userId)
+        LocalDraftStore(scope, { draftFolders }, sessions::userId)
     }
 
     private val queued by lazy { PostDraftStore(folder, account, "outbox") }
 
-    internal fun forget(id: Long) {
+    /** The post the account signed in now is writing: the draft stays its own if the session ends meanwhile. */
+    fun openDraft() = ComposerDraftStore(localDrafts.open(), earlierDrafts)
+
+    /**
+     * Deletes the pictures a run of the app before [startedAt] left without a post. A post can move between the two
+     * folders meanwhile, and always reaches the second before it leaves the first: reading the queue again finds it.
+     */
+    suspend fun sweepImages(startedAt: Long) = images.sweep(startedAt, listOf(folder, draftFolders, folder))
+
+    internal suspend fun forget(id: Long) {
+        ComposerDraftStore.pictures(localDrafts, id).forEach { it.delete() }
         localDrafts.erase(id)
-        drafts.erase(id.toString())
+        earlierDrafts.erase(id.toString())
         queued.erase(id.toString())
     }
 

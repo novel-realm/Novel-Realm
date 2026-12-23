@@ -173,18 +173,11 @@ class WorkMergeGateTest {
         merge(ADMIN, kept, absorbed, 200);
 
         JsonNode absorbedPage = lookup("merge-" + absorbed);
-        JsonNode composer = read(get("/api/social/composer"));
 
         assertThat(absorbedPage.get("novelId").asLong()).isEqualTo(kept);
         assertThat(absorbedPage.get("editionId").asLong()).isEqualTo(absorbedEdition);
         assertThat(absorbedPage.get("readerCount").asLong()).isOne();
         assertThat(lookup("merge-" + kept).get("readerCount").asLong()).isOne();
-        assertThat(composer.at("/finished/novelId").asLong()).isEqualTo(kept);
-        assertThat(composer.at("/finished/novelRef/editionId").asLong())
-                .isEqualTo(count("SELECT id FROM novel_editions WHERE novel_id = ? AND merged_at IS NULL", kept));
-        assertThat(composer.at("/chapter/novelId").asLong()).isEqualTo(kept);
-        assertThat(composer.at("/chapter/chapterRef/chapterId").asLong()).isEqualTo(last);
-        assertThat(composer.at("/chapter/novelRef/editionId").asLong()).isEqualTo(absorbedEdition);
     }
 
     @Test

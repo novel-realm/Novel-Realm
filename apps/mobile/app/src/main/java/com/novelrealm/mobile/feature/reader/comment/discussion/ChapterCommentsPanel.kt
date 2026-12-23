@@ -50,6 +50,7 @@ import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.core.ui.discussion.DiscussionPaperTheme
+import com.novelrealm.mobile.core.ui.discussion.MissingCommentNotice
 import com.novelrealm.mobile.core.ui.discussion.PendingComment
 import com.novelrealm.mobile.core.ui.discussion.pendingComment
 import com.novelrealm.mobile.core.ui.discussion.rememberHighlighted
@@ -58,6 +59,7 @@ import com.novelrealm.mobile.core.ui.discussion.visibleDiscussion
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
+import com.novelrealm.mobile.feature.reader.comment.composer.displayTitle
 import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.feature.reader.reactors.ReactorsPanel
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
@@ -120,13 +122,15 @@ internal fun NrAppearance.ChapterCommentsContent(uiState: ChapterCommentsUiState
                 uiState.attachedGif?.let { gifDescription }.orEmpty()
             }
 
-            ComposerPrompt(kept.takeIf { uiState.target == ComposerTarget.NewThread },
-                onOpen = { onAction(ChapterCommentsAction.StartNewThread) })
+            val answered = if (uiState.target is ComposerTarget.Reply) uiState.displayTitle.resolve() else null
+
+            ComposerPrompt(kept.takeUnless { uiState.nothingTyped || uiState.target is ComposerTarget.Edit },
+                onOpen = { onAction(uiState.reopening()) }, answered = answered)
         }
 
-        appearance.ChapterRows(uiState, shown, CommentThreadStyle(foreground, NrSpace.none), onAction)
+        if (uiState.commentMissing) MissingCommentNotice()
 
-        uiState.actionError?.let { appearance.DiscussionError(it.resolve()) }
+        appearance.ChapterRows(uiState, shown, CommentThreadStyle(foreground, NrSpace.none), onAction)
 
         appearance.ChapterPagination(uiState, onAction, Modifier.align(Alignment.CenterHorizontally))
     }
@@ -234,7 +238,7 @@ private fun threadActions(
     return CommentThreadActions(
         onReply = { target, root ->
             val author = target.author
-            val mention = target.id != root.id && author.userId != null
+            val mention = target.mentionedOnReply(root = target.id == root.id) != null
             onAction(ChapterCommentsAction.StartReply(root.id, author.userId, author.pseudo, mention, target.id))
         },
         onDelete = { comment, root ->
@@ -250,4 +254,11 @@ private fun threadActions(
         onHighlightShown = { onAction(ChapterCommentsAction.HighlightShown) },
         gifFavorites = GifFavoriteHearts(gifFavorites) { onAction(ChapterCommentsAction.ToggleGifFavorite(it)) },
     )
+}
+
+/** What a tap on the field at rest opens: the comment it shows, whoever it answers. */
+private fun ChapterCommentsUiState.reopening(): ChapterCommentsAction = when (val shown = target) {
+    is ComposerTarget.Reply ->
+        ChapterCommentsAction.StartReply(shown.rootId, null, shown.toPseudo, mention = false, shown.toCommentId)
+    else -> ChapterCommentsAction.StartNewThread
 }

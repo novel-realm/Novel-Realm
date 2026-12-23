@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.source.chikari
 
 import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
+import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.filter.FilterList
 import com.novelrealm.mobile.core.data.source.http.get
@@ -75,6 +76,13 @@ class ChikariSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
     override suspend fun getSearchNovelList(page: Int, query: String, filters: FilterList): NovelsPage =
         series(page) { addSearch(query, filters) }
 
+    // The address of a chapter holds that of its novel.
+    override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
+        val slug = url.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+
+        return if (url.encodedPath.startsWith(NOVEL_PATH)) details(slug, NOVEL_PATH + slug) else null
+    }
+
     override suspend fun getNovelUpdate(
         novel: SNovel,
         chapters: List<SChapter>,
@@ -85,11 +93,7 @@ class ChikariSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
 
         return SNovelUpdate(
             novel = {
-                if (fetchDetails) {
-                    client.get(api("novels", slug), headers).parseAs<NovelDetail>(chikariJson).toSNovel(novel.url)
-                } else {
-                    novel
-                }
+                if (fetchDetails) details(slug, novel.url) else novel
             },
             chapters = {
                 if (fetchChapters) chapterPages(slug).toList().flatten().distinctBy(SChapter::url) else chapters
@@ -140,6 +144,9 @@ class ChikariSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
     }
 }
 
+private suspend fun ChikariSource.details(slug: String, url: String): SNovel =
+    client.get(api("novels", slug), headers).parseAs<NovelDetail>(chikariJson).toSNovel(url)
+
 // The site lists the newest chapter first. The total of the first page tells the pages left, asked at once in
 // order; each is given as soon as those before it are, and the first that fails ends the list with its error.
 // Started undispatched, each page joins the queue of the gate in its order, whatever the dispatcher. A chapter
@@ -150,7 +157,7 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
 
     emit(list.page(last.items))
 
-    val pageCount = if (last.items.isEmpty()) 1 else (last.total + CHAPTER_PAGE_SIZE - 1) / CHAPTER_PAGE_SIZE
+    val pageCount = (last.total + CHAPTER_PAGE_SIZE - 1) / CHAPTER_PAGE_SIZE
 
     supervisorScope {
         val gate = Semaphore(PAGES_IN_FLIGHT)
@@ -168,7 +175,7 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
 
     var offset = pageCount * CHAPTER_PAGE_SIZE
 
-    while (last.items.isNotEmpty() && offset < last.total) {
+    while (offset < last.total) {
         last = chapterPage(slug, offset)
         emit(list.page(last.items))
         offset += CHAPTER_PAGE_SIZE
@@ -177,13 +184,18 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
     emit(list.end())
 }
 
+/** A page of the list. An empty one before the total would drop the chapters it stands for, so it fails the list. */
 private suspend fun ChikariSource.chapterPage(slug: String, offset: Int): ChapterPage {
     val url = api("novels", slug, "chapters").newBuilder()
         .addQueryParameter("offset", offset.toString())
         .addQueryParameter("limit", CHAPTER_PAGE_SIZE.toString())
         .build()
 
-    return client.get(url, headers).parseAs<ChapterPage>(chikariJson)
+    val page = client.get(url, headers).parseAs<ChapterPage>(chikariJson)
+
+    if (page.items.isEmpty() && offset < page.total) throw PageChangedException(url.toString(), "chapter pagination")
+
+    return page
 }
 
 private fun slugOf(url: String): String = url.removePrefix(NOVEL_PATH).substringBefore('/')

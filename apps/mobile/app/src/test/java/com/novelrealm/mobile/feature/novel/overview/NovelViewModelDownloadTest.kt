@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.novel.overview
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chaptersync.FLOW_START
 import com.novelrealm.mobile.core.data.download.TEST_SOURCE_ID
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
@@ -11,6 +13,7 @@ import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
+import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 import com.novelrealm.mobile.core.ui.download.DownloadAmount
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListItem
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -131,6 +134,38 @@ internal class NovelViewModelDownloadTest : NovelViewModelTestBase() {
 
         assertEquals(listOf(chapters[1].id), model.uiState.value.list.chapters.map { it.id })
         assertTrue(model.uiState.value.list.filtered)
+    }
+
+    @Test
+    fun aDownloadedChapterTheSiteRemovedKeepsItsPlaceUntilItsDownloadGoes() = runTest {
+        val page = fixture()
+        val novel = page.harness.listedBefore(page.harness.fixture.novel(sourceId = TEST_SOURCE_ID))
+        // In the page's order: the newest first
+        val chapters = page.harness.fixture.chapters(novel.id, 4).sortedBy { it.sourceOrder }
+
+        page.downloads.writeOnDisk(novel, chapters[3])
+        page.downloads.cache.invalidateCache()
+        // The last two left the list of the site, and only the older one is downloaded
+        page.harness.chapterList.updateFromRemote(
+            ChapterListChange(removedIds = listOf(chapters[2].id, chapters[3].id), removedAt = FLOW_START))
+
+        val model = page.viewModel(novel.id)
+
+        watch(model)
+        advanceUntilIdle()
+
+        val list = model.uiState.value.list
+
+        assertEquals(listOf(chapters[0].id, chapters[1].id, chapters[3].id), list.chapters.map { it.id })
+        assertEquals(chapters[1].id, list.next?.id)
+
+        model.onAction(NovelAction.DownloadChapter(list.chapters.last(), ChapterDownloadTap.DELETE))
+        advanceUntilIdle()
+        // The downloads tell their changes in the background scope, which advanceUntilIdle leaves alone
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(listOf(chapters[0].id, chapters[1].id), model.uiState.value.list.chapters.map { it.id })
     }
 
     @Test

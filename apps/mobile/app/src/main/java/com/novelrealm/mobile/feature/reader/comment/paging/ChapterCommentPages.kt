@@ -122,14 +122,12 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
         val request = ++revision
 
         scope.launch {
-            val pages = (0 until shownPages).map { page ->
-                commentRepository.getComments(chapterId, page, COMMENT_PAGE_SIZE).dataOrNull() ?: return@launch
-            }
+            val pages = readShown(shownPages, current.threads) ?: return@launch
 
             // A "see more" that ended meanwhile added a page these do not hold: the next change refetches it too.
             if (nextPage != shownPages || revision != request) return@launch
 
-            mergePages(pages, current)
+            mergePages(pages, shownPages, current)
 
             val total = pages.first().total
 
@@ -137,9 +135,28 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
         }
     }
 
-    private fun mergePages(pages: List<PageResponseChapterCommentResponse>, previous: ChapterCommentsUiState) {
-        val end = pages.last().isLastPage
-        val fresh = pages.flatMap { it.content }.distinctBy { it.id }.keepingVisibleTail(previous.threads, end)
+    /**
+     * The first [shownPages] pages, then the ones where new roots pushed the end of [threads]. The server judges these
+     * again rather than the screen keeping them: a member blocked since may have written there. Null when a page fails.
+     */
+    private suspend fun readShown(shownPages: Int,
+        threads: List<ChapterCommentResponse>): List<PageResponseChapterCommentResponse>? {
+        val pages = mutableListOf<PageResponseChapterCommentResponse>()
+
+        do {
+            pages += commentRepository.getComments(chapterId, pages.size, COMMENT_PAGE_SIZE).dataOrNull() ?: return null
+        } while (pages.size < shownPages || pages.last().stopsBefore(threads.lastOrNull()))
+
+        return pages
+    }
+
+    /** Of the pages past the [shownPages] first, only the roots already on screen stay: the others wait for a tap. */
+    private fun mergePages(pages: List<PageResponseChapterCommentResponse>, shownPages: Int,
+        previous: ChapterCommentsUiState) {
+        val end = pages[shownPages - 1].isLastPage
+        val known = previous.threads.mapTo(mutableSetOf()) { it.id }
+        val pushed = pages.drop(shownPages).flatMap { it.content }.filter { it.id in known }
+        val fresh = (pages.take(shownPages).flatMap { it.content } + pushed).distinctBy { it.id }
 
         update {
             it.copy(
@@ -165,18 +182,11 @@ internal class ChapterCommentPages(private val chapterId: Long, private val comm
 
 private val PageResponseChapterCommentResponse.isLastPage: Boolean get() = page >= totalPages - 1
 
-/** A new root can push a visible root beyond the refreshed page. Keep it until that page is fetched again. */
-private fun List<ChapterCommentResponse>.keepingVisibleTail(previous: List<ChapterCommentResponse>,
-    endReached: Boolean): List<ChapterCommentResponse> {
-    val boundary = lastOrNull()
+/** Whether [oldest], the last root on screen, lies on a later page: the roots come from the newest to the oldest. */
+private fun PageResponseChapterCommentResponse.stopsBefore(oldest: ChapterCommentResponse?): Boolean {
+    val boundary = content.lastOrNull()
 
-    if (endReached || boundary == null) return this
+    if (isLastPage || boundary == null || oldest == null) return false
 
-    val known = mapTo(mutableSetOf()) { it.id }
-    val earlier = previous.filter {
-        val byDate = it.createdAt.compareTo(boundary.createdAt)
-        it.id !in known && (byDate < 0 || (byDate == 0 && it.id < boundary.id))
-    }
-
-    return this + earlier
+    return compareValuesBy(oldest, boundary, { it.createdAt }, { it.id }) < 0
 }

@@ -11,6 +11,7 @@
 // domain/src/main/java/tachiyomi/domain/chapter/service/ChapterSort.kt, the filters of
 // domain/src/main/java/tachiyomi/domain/manga/model/Manga.kt and
 // app/src/main/java/eu/kanade/domain/manga/model/Manga.kt,
+// app/src/main/java/eu/kanade/tachiyomi/util/chapter/ChapterGetNextUnread.kt (nextUnread),
 // and core/common/src/main/kotlin/tachiyomi/core/common/util/lang/SortUtil.kt.
 // Modified for Novel Realm: manga renamed novel; no local source; whether a chapter is downloaded is asked of the
 // caller, which holds the download cache; the filter states are TriStateFilter.
@@ -67,14 +68,23 @@ fun List<Chapter>.applyFilters(novel: Novel, downloadedOnly: Boolean,
         .sortedWith(getChapterSort(novel))
 }
 
+/**
+ * The chapter to resume [novel] with, among those its page lists, filtered and in its order: the first unread one in
+ * reading order. The page and the cover of the library both open it.
+ */
+fun List<Chapter>.nextUnread(novel: Novel): Chapter? =
+    if (novel.sortDescending()) lastOrNull { !it.read } else firstOrNull { !it.read }
+
 /** The order of the novel's chapter list: by the site's order, number, upload date or name. */
 fun getChapterSort(novel: Novel, sortDescending: Boolean = novel.sortDescending()): Comparator<Chapter> {
     val ascending: Comparator<Chapter> = when (novel.sorting) {
         Novel.CHAPTER_SORTING_NUMBER -> compareBy { it.chapterNumber }
         Novel.CHAPTER_SORTING_UPLOAD_DATE -> compareBy { it.dateUpload }
         Novel.CHAPTER_SORTING_ALPHABET -> Comparator { first, second -> collator.compare(first.name, second.name) }
-        // The site lists the newest first: its order read backwards is the oldest first.
-        else -> compareByDescending { it.sourceOrder }
+        // The site lists the newest first: its order read backwards is the oldest first. A chapter the site removed
+        // holds the place of the one it came after
+        else -> compareByDescending<Chapter> { it.sourceOrder }.thenBy { it.removedAt != null }
+            .thenBy { it.chapterNumber }
     }
 
     return if (sortDescending) ascending.reversed() else ascending

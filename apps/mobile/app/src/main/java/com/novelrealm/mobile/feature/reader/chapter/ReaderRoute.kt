@@ -3,13 +3,24 @@ package com.novelrealm.mobile.feature.reader.chapter
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
-import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
+import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
 import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
+import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
+import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
+import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
+
+private const val ANCHOR_ATTEMPTS = 3
+private const val ANCHOR_RETRY_MILLIS = 1_000L
 
 /** No comment to reach: the reader opens as it would from the novel. */
 const val NO_COMMENT = -1L
@@ -35,14 +46,41 @@ data class ReaderRoute(
     }
 }
 
-/** Where the passage the route opens [chapterId] on was written, when the route names one. */
-internal suspend fun ReaderRoute.passageTarget(chapterId: Long, activity: ChapterActivityRepository): StoredAnchor? =
-    when {
-        chapterId != this.chapterId -> null
-        anchor != null -> StoredAnchor.decode(anchor)
-        block != null && commentId != null -> activity.anchorOf(commentId)
-        else -> null
+/**
+ * Where the passage of the route was written. A tap on its comment asks to see it, a spoiler included. Null when the
+ * server does not say, or still does not answer after a few attempts: the index of the route serves then.
+ */
+internal suspend fun ReaderRoute.passageTarget(anchors: AnchorRepository): StoredAnchor? = when {
+    anchor != null -> StoredAnchor.decode(anchor)
+    commentId != null -> anchors.writtenAnchor(commentId)
+    else -> null
+}
+
+/** The anchor of a comment is asked again when it fails for now: its thread opens once, so not on a lost answer. */
+private suspend fun AnchorRepository.writtenAnchor(commentId: Long): StoredAnchor? {
+    var answer = annotation(commentId, reveal = true)
+    var attempts = 1
+
+    while (answer is ApiResult.Error && answer.isTransient && attempts < ANCHOR_ATTEMPTS) {
+        delay(ANCHOR_RETRY_MILLIS)
+        answer = annotation(commentId, reveal = true)
+        attempts++
     }
+
+    return answer.dataOrNull()?.let(StoredAnchor::of)
+}
+
+/** The thread of the comment the route names on its passage, which landed at [landing], or stands at its index. */
+internal fun ReaderRoute.threadAt(landing: PassageLanding?): PassageSocialAction.OpenThread? {
+    val index = block
+
+    return if (index == null || commentId == null) null else when (landing) {
+        is PassageLanding.Found -> PassageSocialAction.OpenThread(landing.block, commentId, landed = landing.anchor)
+        is PassageLanding.Moved -> PassageSocialAction.OpenThread(NO_BLOCK, commentId,
+            MovedPassage(listOf(landing.anchor), landing.anchor.excerpt))
+        null -> PassageSocialAction.OpenThread(index, commentId)
+    }
+}
 
 data class ReaderNavigation(
     val onBack: () -> Unit,
@@ -50,6 +88,8 @@ data class ReaderNavigation(
     val onCreateCard: (CardSource) -> Unit = {},
     /** “Send in a message” for the chapter read: the root opens its sheet over the reader. */
     val onSendTo: (MessageShareResponse) -> Unit = {},
+    /** The page of the novel being read, by its id on the phone. */
+    val onOpenNovel: (Long) -> Unit = {},
     /** The page of the chapter on its site, in the WebView. */
     val onOpenWebView: (String) -> Unit = {},
 )
@@ -57,6 +97,13 @@ data class ReaderNavigation(
 // The reader moves between chapters without changing its route, and the navigation restores only the route after the
 // death of the process: the reader keeps the chapter it shows under a key of its own, apart from the route's names.
 private const val READING_CHAPTER_KEY = "readingChapterId"
+
+private const val THREAD_OPENED_KEY = "threadOpened"
+
+/** Whether the thread the route asks for opened already: it opens once, even after the death of the process. */
+internal var SavedStateHandle.threadOpened: Boolean
+    get() = get<Boolean>(THREAD_OPENED_KEY) == true
+    set(opened) = set(THREAD_OPENED_KEY, opened)
 
 /** The chapter the reader showed last, or the route's before it showed any. */
 internal fun SavedStateHandle.readingChapter(): Long =

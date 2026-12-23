@@ -95,15 +95,12 @@ class ProfileControllerTest {
     }
 
     @Test
-    void aProfileFieldRefusedOnceCleanedIsABadRequest() {
-        when(profileService.updateProfile(eq(EMAIL), any()))
-                .thenThrow(new InvalidProfileFieldException(com.novelrealm.module.account.failure.AccountErrorKind.PSEUDO_LENGTH,
-                        java.util.Map.of("min", 3, "max", 30)));
-
+    void aPseudoTooShortOnceCleanedIsABadRequest() {
         assertThat(mvc.patch().uri("/api/users/me").with(user(EMAIL))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"pseudo\":\"  ab   \"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().isLenientlyEqualTo("{\"code\":\"PSEUDO_LENGTH\",\"args\":{\"min\":\"3\",\"max\":\"30\"}}");
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("PSEUDO_LENGTH");
+        verifyNoInteractions(profileService);
     }
 
     @Test

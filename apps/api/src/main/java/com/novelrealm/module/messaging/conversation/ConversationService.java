@@ -56,13 +56,13 @@ public class ConversationService {
             var context = access.require(viewer, existing.get());
 
             if (context.firstSender() == null) {
-                allow(viewer, peer, false);
+                requireReachable(viewer, peer, ConversationProgress.NEW);
             }
 
             return existing.get();
         }
 
-        allow(viewer, peer, false);
+        requireReachable(viewer, peer, ConversationProgress.NEW);
         long id = jdbc.sql("INSERT INTO dm_conversation(direct_low, direct_high) VALUES (?, ?) RETURNING id")
                 .params(low, high).query(Long.class).single();
         jdbc.sql("INSERT INTO dm_member(conversation_id, user_id, role) VALUES (?, ?, 'OWNER'), (?, ?, 'MEMBER')")
@@ -73,15 +73,19 @@ public class ConversationService {
 
     public void startOrContinue(ConversationAccessProjection context) {
         access.requireContact(context);
-        var relation = allow(context.viewer(), context.peer(), context.firstSender() != null);
+        var progress = context.firstSender() == null ? ConversationProgress.NEW
+                : context.accepted() ? ConversationProgress.ACCEPTED : ConversationProgress.REQUESTED;
+        MessagingReach reach = requireReachable(context.viewer(), context.peer(), progress);
+
+        if (reach == MessagingReach.PENDING) {
+            throw MessagingAccessService.conflict(MessagingErrorKind.REQUEST_NOT_ACCEPTED);
+        }
 
         if (context.firstSender() != null) {
-            access.requireAccepted(context);
-
             return;
         }
 
-        boolean stranger = !relation.recipientFollows();
+        boolean stranger = reach == MessagingReach.REQUEST;
 
         if (stranger) {
             policy.record(context.viewer(), CommunityPolicyService.Action.REQUEST);
@@ -94,21 +98,20 @@ public class ConversationService {
                 .params(context.viewer(), stranger, context.id()).update();
     }
 
-    /** Read accepted follows in both directions after locking the participants. A first message also needs the reverse follow to decide whether it is a request. */
-    private FollowProjection allow(long sender, long recipient, boolean started) {
+    /** What the sender's next message meets, read once the participants are locked. */
+    private MessagingReach requireReachable(long sender, long recipient, ConversationProgress progress) {
         EffectiveAudience audience = settings.get(recipient).effectiveAudience();
-        boolean needsFollows = !started || audience == EffectiveAudience.FOLLOWING || audience == EffectiveAudience.FOLLOWERS;
-        var relation = needsFollows ? followDirections(sender, recipient) : new FollowProjection(false, false);
-        boolean allowed = canWrite(audience, relation, () -> jdbc.sql("SELECT social_can_visit(?, ?)")
-                .params(sender, recipient).query(Boolean.class).single());
+        MessagingReach reach = reach(audience, followDirections(sender, recipient),
+                () -> jdbc.sql("SELECT social_can_visit(?, ?)").params(sender, recipient).query(Boolean.class).single(), progress);
 
-        if (!allowed) {
+        if (reach == MessagingReach.CLOSED) {
             throw new ApiException(MessagingErrorKind.RECIPIENT_REFUSES_MESSAGES);
         }
 
-        return relation;
+        return reach;
     }
 
+    /** The accepted follows, in both directions. */
     private FollowProjection followDirections(long sender, long recipient) {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM social_follow WHERE follower_id = :sender
@@ -118,28 +121,42 @@ public class ConversationService {
                 """).param("sender", sender).param("recipient", recipient).query(FollowProjection.class).single();
     }
 
+    /** What the next message from one member to another would meet: PENDING never tells which side has yet to accept, nor that one declined. */
+    public enum MessagingReach { OPEN, REQUEST, PENDING, CLOSED }
+
+    /** Whether the pair ever exchanged a message, then whether both sides accepted it. */
+    public enum ConversationProgress { NEW, REQUESTED, ACCEPTED }
+
     public record FollowProjection(boolean senderFollows, boolean recipientFollows) {}
 
     /**
-     * Whether a sender may write to a recipient who chose {@code audience}; {@code senderReadsRecipient} is asked only for a
-     * followers-only audience, so a page of candidates can answer it from one query.
+     * The one rule of who may write, for a message about to be sent and for a page of candidates. {@code senderReadsRecipient}
+     * is asked only for a followers-only audience, so that a page can answer it from the query that reads it.
      */
-    public static boolean canWrite(EffectiveAudience audience, FollowProjection relation, BooleanSupplier senderReadsRecipient) {
-        return switch (audience) {
+    public static MessagingReach reach(EffectiveAudience audience, FollowProjection follows, BooleanSupplier senderReadsRecipient,
+            ConversationProgress progress) {
+        boolean allowed = switch (audience) {
             case EVERYONE -> true;
-            case FOLLOWING -> relation.recipientFollows();
-            case FOLLOWERS -> relation.senderFollows() && senderReadsRecipient.getAsBoolean();
+            case FOLLOWING -> follows.recipientFollows();
+            case FOLLOWERS -> follows.senderFollows() && senderReadsRecipient.getAsBoolean();
             case NOBODY -> false;
+        };
+
+        if (!allowed) {
+            return MessagingReach.CLOSED;
+        }
+
+        return switch (progress) {
+            case NEW -> follows.recipientFollows() ? MessagingReach.OPEN : MessagingReach.REQUEST;
+            case REQUESTED -> MessagingReach.PENDING;
+            case ACCEPTED -> MessagingReach.OPEN;
         };
     }
 
     @Transactional
     public void delete(long viewer, long conversation) {
         var context = access.lock(viewer, conversation);
-
-        if (context.state().equals("REQUEST")) {
-            throw MessagingAccessService.conflict(MessagingErrorKind.REQUEST_DECLINE_REQUIRED);
-        }
+        access.requireAnswered(context);
 
         jdbc.sql("""
                 INSERT INTO dm_hidden(message_id, user_id) SELECT id, ? FROM dm_message WHERE conversation_id = ?
@@ -147,6 +164,7 @@ public class ConversationService {
                 """).params(viewer, conversation).update();
         jdbc.sql("UPDATE dm_member SET pinned = false, archived = false WHERE conversation_id = ? AND user_id = ?")
                 .params(conversation, viewer).update();
+        events.publishEvent(new DirectActivityEvent.NoticesChanged(viewer, conversation));
         stream.changed(context, null, EventKind.CONVERSATION, false);
         stream.refreshAlerts(viewer);
     }
@@ -206,6 +224,10 @@ public class ConversationService {
         stream.changed(context, null, EventKind.CONVERSATION, false);
 
         if (request.muted() != null) {
+            events.publishEvent(new DirectActivityEvent.NoticesChanged(viewer, conversation));
+        }
+
+        if (request.muted() != null || request.archived() != null) {
             stream.refreshAlerts(viewer);
         }
     }

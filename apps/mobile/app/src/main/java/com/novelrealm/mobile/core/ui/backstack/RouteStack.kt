@@ -6,7 +6,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -132,10 +131,6 @@ class RouteStack internal constructor(
 
     /** The saved state of the entry at [depth], which a screen fills before that entry shows, or after. */
     fun handleOf(depth: Int): SavedStateHandle = entries.handleOf(StackPlace(depth, keys[depth]).contentKey)
-
-    /** The ViewModels of the entry at [depth] while it is composed, for a screen that shares them, such as reviews. */
-    fun ownerOf(depth: Int): ViewModelStoreOwner? =
-        keys.getOrNull(depth)?.let { entries.ownerOf(StackPlace(depth, it).contentKey) }
 }
 
 /** The back stack of a screen, which starts at [start] and is saved with it, its entries' handles included. */

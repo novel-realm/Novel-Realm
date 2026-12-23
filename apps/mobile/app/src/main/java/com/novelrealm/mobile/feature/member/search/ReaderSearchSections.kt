@@ -62,6 +62,7 @@ import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.core.ui.person.PersonRowEvents
 import com.novelrealm.mobile.core.ui.person.PersonSkeletonList
 import com.novelrealm.mobile.core.ui.person.identity
+import com.novelrealm.mobile.core.ui.person.suggestionMenu
 import com.novelrealm.mobile.core.ui.person.toPersonReason
 import com.novelrealm.mobile.core.ui.person.toPersonRow
 import com.novelrealm.mobile.feature.member.rows.PeopleFailure
@@ -83,7 +84,6 @@ internal data class ReaderSearchEvents(val send: (ReaderSearchAction) -> Unit, v
         when (item) {
             MemberMenuItem.Message -> navigation.onMessage(person.id)
             MemberMenuItem.Report -> navigation.onReport(person.id, person.pseudo)
-            MemberMenuItem.StopSuggesting -> send(ReaderSearchAction.Dismiss(person.id))
             MemberMenuItem.ForgetRecent -> send(ReaderSearchAction.ForgetRecent(person.id))
             else -> Unit
         }
@@ -222,10 +222,11 @@ private fun SuggestionRow(suggestion: MemberSuggestionResponse, state: ReaderSea
     events: ReaderSearchEvents, modifier: Modifier = Modifier) {
     val member = suggestion.member
     val look = MemberRowLook(member.id in state.busy, suggestion.reason?.toPersonReason())
-    val items = listOf(MemberMenuItem.Message, MemberMenuItem.StopSuggesting, MemberMenuItem.Report)
+    val menu = suggestionMenu(member.identity(), events.navigation.onMessage) {
+        events.send(ReaderSearchAction.Dismiss(it))
+    }
 
-    MemberRow(member.toPersonRow(look), personEvents(member, events),
-        MemberMenuSpec(items) { events.pick(member.identity(), it) }, modifier)
+    MemberRow(member.toPersonRow(look), personEvents(member, events), menu, modifier)
 }
 
 @Composable

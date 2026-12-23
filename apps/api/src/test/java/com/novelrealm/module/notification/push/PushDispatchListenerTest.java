@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -252,10 +253,23 @@ class PushDispatchListenerTest {
     }
 
     @Test
-    void aReadUsesASilentCollapsibleSignalForAllTheRecipientsDevices() {
+    void aBurstOfReadsMakesOneSilentCollapsibleSignalForAllTheRecipientsDevices() {
+        var pending = new ArrayList<Runnable>();
+        when(scheduler.getClock()).thenReturn(Clock.systemUTC());
+        when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
+            pending.add(call.getArgument(0, Runnable.class));
+
+            return null;
+        });
+
         when(deviceService.tokensOf(RECIPIENT)).thenReturn(List.of("a", "b"));
 
-        listener.onRead(new NotificationReadEvent(RECIPIENT));
+        for (int request = 0; request < 50; request++) {
+            listener.onRead(new NotificationReadEvent(RECIPIENT));
+        }
+
+        assertThat(sent).isEmpty();
+        List.copyOf(pending).forEach(Runnable::run);
 
         assertThat(sent).extracting(PushRequest::token).containsExactly("a", "b");
         assertThat(sent).allSatisfy(request -> {
@@ -264,6 +278,9 @@ class PushDispatchListenerTest {
                     Map.of("sync", "notification-read", "recipientId", "1"));
             assertThat(request.collapseKey()).isEqualTo("notification-read");
         });
+
+        listener.onRead(new NotificationReadEvent(RECIPIENT));
+        assertThat(pending).hasSize(2);
     }
 
     private static NotificationResponse notification(NotificationType type) {

@@ -21,6 +21,9 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
+/** What the server accepts for a pseudo, measured without the spaces around it. */
+internal val PSEUDO_LENGTH = 3..30
+
 private const val BYTES_PER_MEGABYTE = 1024L * 1024L
 private const val AVATAR_MAX_MEGABYTES = 2
 private const val BANNER_MAX_MEGABYTES = 4

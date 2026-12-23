@@ -13,9 +13,12 @@
 // the stored queue of the profile follows the edits in their order.
 package com.novelrealm.mobile.core.data.download.queue
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -49,28 +52,46 @@ class DownloadQueue(private val store: DownloadStore) {
         store.removeAll(removed)
     }
 
-    suspend fun clear() = mutex.withLock {
-        state.value.forEach(::forget)
-        state.value = emptyList()
-        store.clear()
-    }
-
-    /** Replaces the queue with what [transform] makes of it, in one edit, so no edit made meanwhile is lost. */
+    /**
+     * Replaces the queue with what [transform] makes of it, in one edit, so no edit made meanwhile is lost. Emptied, it
+     * is cleared whole, the stored chapters whose source is missing included.
+     */
     suspend fun update(transform: (List<Download>) -> List<Download>) = mutex.withLock {
         val downloads = transform(state.value).distinctBy { it.chapter.id }
         val kept = downloads.mapTo(HashSet()) { it.chapter.id }
+        val removed = state.value.filter { it.chapter.id !in kept }
 
-        state.value.filter { it.chapter.id !in kept }.forEach(::forget)
+        removed.forEach(::forget)
         downloads.forEach { it.status = Download.State.QUEUE }
         state.value = downloads
-        store.replaceAll(downloads)
+
+        if (downloads.isEmpty()) store.clear() else store.reorder(downloads, removed)
     }
 
-    /** Shows the queue of another profile, restored from its store, which already holds it. */
-    suspend fun load(downloads: List<Download>) = mutex.withLock {
+    /** The queued chapters the store holds no more, each time some are: they were deleted from the profile. */
+    fun lost(): Flow<Set<Long>> = store.chapterIds().map {
+        mutex.withLock {
+            // Read again: an edit made since the store told its change may have added chapters
+            val stored = store.restore().mapTo(HashSet()) { it.chapterId }
+
+            state.value.map { it.chapter.id }.filterTo(HashSet()) { it !in stored }
+        }
+    }.filter { it.isNotEmpty() }
+
+    /** Puts back the [stored] downloads, which the store already holds, before those queued in the meantime. */
+    suspend fun restore(stored: List<Download>) = mutex.withLock {
+        val queuedChapterIds = state.value.mapTo(HashSet()) { it.chapter.id }
+
+        val toRestore = stored.filter { it.chapter.id !in queuedChapterIds }
+
+        toRestore.forEach { it.status = Download.State.QUEUE }
+        state.value = toRestore + state.value
+    }
+
+    /** Forgets the queue of a profile that closes, which its store keeps. */
+    suspend fun release() = mutex.withLock {
         state.value.forEach(::forget)
-        downloads.forEach { it.status = Download.State.QUEUE }
-        state.value = downloads
+        state.value = emptyList()
     }
 
     /** Sets the downloads running to [to]: back in line on a pause, in error when the downloader stops. */

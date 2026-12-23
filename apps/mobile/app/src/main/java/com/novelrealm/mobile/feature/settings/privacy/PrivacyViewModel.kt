@@ -27,7 +27,12 @@ internal data class PrivacyUiState(
     val busy: Boolean = false,
     val savedShelves: Boolean = false,
     val error: ApiResult.Error? = null,
-)
+    val answered: Boolean = false,
+) {
+
+    /** The page is drawn from the first answer on, even a failure: the members blocked and muted open on their own. */
+    val isShown: Boolean get() = preferences != null || answered
+}
 
 internal sealed interface PrivacyAction {
     data class Load(val shelves: Boolean = false) : PrivacyAction
@@ -55,7 +60,7 @@ internal class PrivacyViewModel(
                 is PrivacyAction.Change -> change(action.patch)
             }
 
-            state.update { it.copy(busy = false) }
+            state.update { it.copy(busy = false, answered = true) }
         }
     }
 

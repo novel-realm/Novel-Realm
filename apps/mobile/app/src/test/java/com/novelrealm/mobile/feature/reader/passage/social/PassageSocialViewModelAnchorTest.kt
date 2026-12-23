@@ -43,6 +43,7 @@ import org.junit.Test
 
 private const val CHAPTER_ID = 7L
 private const val BLOCK = 3
+private const val READ_ABOVE = 5
 private const val FIRE = "🔥"
 private const val UNPROCESSABLE = 422
 private val WRITTEN = listOf("Alpha.", "Bravo.", "Charlie.", "Delta.", "Echo.").joinToString("\n")
@@ -81,9 +82,39 @@ class PassageSocialViewModelAnchorTest {
 
         viewModel().onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
 
-        val expected = ReactToPassageRequest(BLOCK, FIRE, nextHash = current.nextHash, prevHash = current.previousHash,
-            textHash = current.textHash)
+        val expected = ReactToPassageRequest(BLOCK, FIRE, active = true, nextHash = current.nextHash,
+            prevHash = current.previousHash, textHash = current.textHash)
         assertEquals(listOf(expected), reactions)
+    }
+
+    @Test
+    fun aParagraphHashedAfterTheMarksArrivedStillGivesItsAnchorToWhatIsWritten() = runTest {
+        val viewModel = viewModel()
+        val current = anchors.anchorsOf(CHAPTER_ID, TEXT).anchorAt(BLOCK)
+
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
+
+        assertEquals(listOf(current), passageCommentApi.threadAnchors)
+        assertEquals(current.textHash, posted.single().textHash)
+        assertEquals(current.textHash, reactions.single().textHash)
+    }
+
+    @Test
+    fun aChapterShownUnderAnotherReaderStillGivesItsAnchorToWhatIsWritten() = runTest {
+        val shown = anchors.anchorsOf(CHAPTER_ID, TEXT)
+        val viewModel = viewModel()
+
+        repeat(READ_ABOVE) { anchors.anchorsOf(CHAPTER_ID + 1 + it, "Another text $it.") }
+
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.onAction(PassageSocialAction.Send)
+
+        assertEquals(listOf(shown.anchorAt(BLOCK)), passageCommentApi.threadAnchors)
+        assertEquals(shown.anchorAt(BLOCK).textHash, posted.single().textHash)
     }
 
     @Test
@@ -152,8 +183,8 @@ class PassageSocialViewModelAnchorTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
 
-        val expected = ReactToPassageRequest(BLOCK, FIRE, nextHash = former.nextHash, prevHash = former.previousHash,
-            textHash = former.textHash)
+        val expected = ReactToPassageRequest(BLOCK, FIRE, active = false, nextHash = former.nextHash,
+            prevHash = former.previousHash, textHash = former.textHash)
         val mark = blockActivity(BLOCK, reactions = listOf(emojiTally(FIRE, 2)))
         assertEquals(listOf(expected), reactions)
         assertEquals(mark, viewModel.uiState.value.activity[BLOCK])

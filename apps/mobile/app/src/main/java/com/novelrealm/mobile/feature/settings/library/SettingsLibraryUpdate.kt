@@ -85,7 +85,7 @@ private fun updateCategoriesPreference(state: SettingsLibraryUiState, onAction: 
     val title = stringResource(R.string.settings_library_update_shelves_label)
     val defaultName = stringResource(R.string.library_default_shelf_label)
     val categories = mapOf(Category.UNCATEGORIZED_ID.toString() to defaultName) +
-        state.categories.associate { it.id.toString() to it.name }
+        state.categories.associate { it.settingKey to it.name }
     val update = state.update
     val summary = categoriesSummary(categories, update.includedCategories, update.excludedCategories,
         stringResource(R.string.settings_library_update_all_shelves_label) to

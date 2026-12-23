@@ -8,7 +8,6 @@ import com.novelrealm.client.model.PostMediaResponse
 import androidx.compose.ui.test.performClick
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.publication.socialPost
-import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -31,6 +30,7 @@ class ActivityTimelineItemTest {
     private val current = mutableStateOf(marked)
     private var requests = 0
     private var opened: Int? = null
+    private val pages = mutableListOf<Boolean>()
 
     @Test
     fun anOpenPostWithAMarkWaitsForOneLocalTapAndOnlyOpensThatPost() {
@@ -93,10 +93,21 @@ class ActivityTimelineItemTest {
         compose.onNodeWithText(message).assertDoesNotExist()
     }
 
-    private fun show() {
-        val place = TimelinePlace(RailSpan(above = false, below = false), SpoilerStatus())
+    @Test
+    fun aPostRevealedHereOpensItsPageRevealed() {
+        show()
+        compose.onNodeWithText(compose.activity.getString(R.string.profile_activity_publication_label),
+            substring = true).performClick()
+        reveal()
+        compose.onNodeWithText("The ending").performClick()
 
-        val events = TimelineEvents({}, {}, { requests++ }, { opened = it })
+        assertEquals(listOf(false, true), pages)
+    }
+
+    private fun show() {
+        val place = TimelinePlace(RailSpan(above = false, below = false))
+
+        val events = TimelineEvents({ pages += it }, {}, { requests++ }, { opened = it })
         screen.show { ActivityTimelineItem(current.value, place, events) }
     }
 

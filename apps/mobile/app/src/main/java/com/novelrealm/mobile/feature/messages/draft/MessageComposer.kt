@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.novelrealm.mobile.core.data.messageoutbox.MESSAGE_LIMIT
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -44,7 +46,8 @@ import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
 import com.novelrealm.mobile.core.ui.composer.ComposerBarContent
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
-import com.novelrealm.mobile.core.ui.mention.activeMentionQuery
+import com.novelrealm.mobile.core.ui.mention.MentionEdit
+import com.novelrealm.mobile.core.ui.mention.replaceMention
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.people.MentionLookup
@@ -64,7 +67,7 @@ internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents,
     val draft = state.draft
     var focused by remember { mutableStateOf(false) }
     val editing = draft.editingId != null
-    val query = activeMentionQuery(draft.text)?.takeIf { it.isNotEmpty() }
+    val mentions = remember(draft.editingId) { ComposerMentions() }
 
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
         .padding(horizontal = NrSpace.sm, vertical = NrSpace.sm)) {
@@ -73,7 +76,9 @@ internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents,
             Modifier.padding(horizontal = NrSpace.sm, vertical = NrSpace.xs))
 
         if (state.canWrite) {
-            MessageMentionsPanel(MentionLookup(query, chat.member), { events.send(ConversationAction.Mention(it)) })
+            MessageMentionsPanel(MentionLookup(mentions.typed, chat.member), { member ->
+                mentions.pick(member.pseudo)?.let { events.send(ConversationAction.Mention(member, it)) }
+            })
         }
 
         val content = ComposerBarContent(draft.text,
@@ -81,14 +86,38 @@ internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents,
             canSend = draft.valid && !state.busy, sending = state.busy, quickEmoji = focused,
             quickEmojiWithKeyboard = true, palette = palette, maxLines = COMPOSER_LINES, mentionButton = false,
             sendLabel = stringResource(if (editing) com.novelrealm.mobile.R.string.messages_compose_save_label
-                else com.novelrealm.mobile.R.string.messages_send_label), editing = editing)
-        val actions = ComposerBarActions({ text, _ -> events.send(ConversationAction.Text(text)) },
-            { events.send(ConversationAction.Send) }, leading = {
-                AttachButton(!editing, events.attach)
-            })
+                else com.novelrealm.mobile.R.string.messages_send_label), editing = editing,
+            caret = mentions.caretIn(draft.text))
+        val actions = ComposerBarActions({ text, caret ->
+            mentions.typed = MentionEdit(text, caret)
+            events.send(ConversationAction.Text(text))
+        }, {
+            mentions.typed = null
+            events.send(ConversationAction.Send)
+        }, leading = { AttachButton(!editing, events.attach) })
 
         ComposerBar(content, actions, focus, Modifier.onFocusChanged { focused = it.hasFocus })
     }
+}
+
+/** The text being typed with its caret, null once a name was picked or the message left, and the last name picked. */
+@Stable
+private class ComposerMentions {
+    var typed by mutableStateOf<MentionEdit?>(null)
+    private var picked by mutableStateOf<MentionEdit?>(null)
+
+    /** The text with [pseudo] in place of the « @ » at the caret. */
+    fun pick(pseudo: String): String? {
+        val edit = typed?.let { replaceMention(it.text, it.caret, pseudo) } ?: return null
+
+        picked = edit
+        typed = null
+
+        return edit.text
+    }
+
+    /** Right after the name just picked, else the end of [text]. */
+    fun caretIn(text: String): Int = picked?.takeIf { it.text == text }?.caret ?: text.length
 }
 
 /** What the draft answers or edits, over the field: what it is in the accent, one line of it, and a cross. */

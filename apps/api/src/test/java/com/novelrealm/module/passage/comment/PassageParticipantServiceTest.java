@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.mention.ConversationRole;
 import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
@@ -54,12 +53,11 @@ class PassageParticipantServiceTest {
     @BeforeEach
     void seedThePassage() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
-        when(userDirectory.hiddenFrom(READER_ID)).thenReturn(HiddenMembersProjection.none());
         firstRoot = comment(10L, 20L, null);
         answered = comment(11L, 21L, firstRoot);
         secondRoot = comment(12L, 30L, null);
         latestReply = comment(13L, 22L, firstRoot);
-        when(threadService.commentsOf(CHAPTER_ID, BLOCK, HiddenMembersProjection.none()))
+        when(threadService.commentsOf(CHAPTER_ID, BLOCK, READER_ID))
                 .thenReturn(List.of(firstRoot, answered, secondRoot, latestReply));
     }
 
@@ -96,7 +94,7 @@ class PassageParticipantServiceTest {
     @Test
     void aBlockOutsideTheChapterIsRefused() {
         AnchorRequest outside = new AnchorRequest(7, null, null, null);
-        when(threadService.commentsOf(CHAPTER_ID, outside, HiddenMembersProjection.none()))
+        when(threadService.commentsOf(CHAPTER_ID, outside, READER_ID))
                 .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThatThrownBy(() -> service.suggest(EMAIL, CHAPTER_ID, outside, "an", null))

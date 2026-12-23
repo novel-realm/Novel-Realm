@@ -6,8 +6,18 @@ import com.novelrealm.client.model.SocialReplyResponse
 
 sealed interface PostAction {
     data class Read(val id: Long, val reveal: Boolean) : PostAction
+
+    /** Reads a page already open again: its post, then its newest replies, over the older ones it shows. */
+    data class Refresh(val id: Long, val reveal: Boolean) : PostAction
+
+    /** Brings [reply] on the page, once the page under way is read: older replies load until it shows. */
+    data class Reach(val id: Long, val reveal: Boolean, val reply: Long) : PostAction
+
+    /** The page showed the reply it was asked for: it is not brought into view again. */
+    data object Reached : PostAction
     data class React(val post: SocialPostResponse, val reveal: Boolean) : PostAction
     data class Replies(val id: Long, val reveal: Boolean, val cursor: String?) : PostAction
+    data class WriteReply(val text: String) : PostAction
     data class Reply(val id: Long, val reveal: Boolean, val body: String) : PostAction
     data class Moderate(val post: SocialPostResponse, val command: PostModeration,
         val reason: ReportReason? = null) : PostAction
@@ -28,4 +38,4 @@ sealed interface PostAction {
     data object ClearNotice : PostAction
 }
 
-enum class PostModeration { Report, Mute, Block, Hide, Delete }
+enum class PostModeration { Pin, Report, Mute, Block, Hide, Delete }

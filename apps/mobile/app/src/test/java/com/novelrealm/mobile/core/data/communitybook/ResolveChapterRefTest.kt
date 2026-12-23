@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.core.data.communitybook
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.novelrealm.client.model.NovelRefResponse
 import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.data.catalog.novelRefResponse
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
@@ -87,12 +86,9 @@ class ResolveChapterRefTest {
 
     @Test
     fun theLocatorsOfAPushReadBackAsTheyWereWritten() {
-        val novel = novelRefResponse(7)
-        val chapter = chapterRefResponse(70, 3)
+        val chapter = CommunityChapter(CommunityNovel(7, novelRefResponse(7)), 70, chapterRefResponse(70, 3), block = 4)
 
-        assertEquals(novel, CommunityRefs.novel(CommunityRefs.encode(novel)))
         assertEquals(chapter, CommunityRefs.chapter(CommunityRefs.encode(chapter)))
-        assertNull(CommunityRefs.novel("not a locator"))
-        assertNull(CommunityRefs.encode(null as NovelRefResponse?))
+        assertNull(CommunityRefs.chapter("not a locator"))
     }
 }

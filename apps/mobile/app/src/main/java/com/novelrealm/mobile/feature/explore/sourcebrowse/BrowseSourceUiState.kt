@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
 // BrowseSourceViewModel.kt (State).
 // Modified for Novel Realm: the pages of the listing are part of the state, which the screen collects, each novel the
-// flow of its row; the question or the notice of a long press too.
+// flow of its row; the question or the notice of a long press too; the extension that gives back a missing source.
 package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import androidx.paging.PagingData
@@ -45,5 +45,8 @@ data class BrowseSourceUiState(
 /** What the screen shows of the source it browses. */
 data class BrowsedSource(val name: String, val supportsLatest: Boolean, val homeUrl: String?)
 
-/** Mihon's StubSource: the [name] of a source whose extension is gone, and its [label], with its language. */
-data class MissingSource(val name: String?, val label: String)
+/**
+ * Mihon's StubSource: the [name] of a source whose extension is gone, and its [label], with its language. The member
+ * adds back the extension [extensionKey], null when the index no longer lists it.
+ */
+data class MissingSource(val name: String?, val label: String, val extensionKey: String? = null)

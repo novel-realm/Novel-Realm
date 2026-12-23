@@ -20,20 +20,19 @@ import com.novelrealm.mobile.core.ui.noticequeue.LibraryRefresh
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.core.data.category.CategoryFilter
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.download.listing.DownloadKey
 import com.novelrealm.mobile.core.data.download.listing.onTap
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.updates.GetUpdates
 import com.novelrealm.mobile.core.data.updates.UpdatesFilter
+import com.novelrealm.mobile.core.data.updates.UpdatesFilters
 import com.novelrealm.mobile.core.database.driver.SubscriberGate
 import com.novelrealm.mobile.core.database.trace.TraceSection
 import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateStore
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
-import com.novelrealm.mobile.core.preference.updates.UpdatesPreferences
 import com.novelrealm.mobile.core.ui.selection.SelectionSet
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.updates.rows.UpdatesItem
@@ -43,7 +42,6 @@ import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,7 +64,7 @@ private const val WINDOW_MONTHS = 3L
 @OptIn(ExperimentalCoroutinesApi::class)
 class UpdatesViewModel(
     getUpdates: GetUpdates,
-    updatesPreferences: UpdatesPreferences,
+    filters: UpdatesFilters,
     private val libraryPreferences: LibraryPreferences,
     private val downloads: ChapterDownloads,
     manual: ManualUpdateStore,
@@ -82,25 +80,12 @@ class UpdatesViewModel(
 
     private val filterOpen = MutableStateFlow(false)
 
-    private val filterDownloaded = updatesPreferences.filterDownloaded.changes().distinctUntilChanged()
-
-    private val filter: Flow<UpdatesFilter> = combine(
-        updatesPreferences.filterUnread.changes(),
-        updatesPreferences.filterStarted.changes(),
-        updatesPreferences.filterBookmarked.changes(),
-        updatesPreferences.filterIncludedCategories.changes(),
-        updatesPreferences.filterExcludedCategories.changes(),
-    ) { unread, started, bookmarked, included, excluded ->
-        UpdatesFilter(read = unread.toBooleanOrNull()?.not(), started = started.toBooleanOrNull(),
-            bookmarked = bookmarked.toBooleanOrNull(), categories = CategoryFilter(included.toSet(), excluded.toSet()))
-    }.distinctUntilChanged()
-
     // Mihon's filter of the downloaded chapters runs on the rows, as their states come from the downloads, not the
     // database.
     private val updates = combine(
-        filter.flatMapLatest { getUpdates.subscribe(windowStart(), it).distinctUntilChanged() },
+        filters.rows.flatMapLatest { getUpdates.subscribe(windowStart(), it).distinctUntilChanged() },
         downloads.changes,
-        filterDownloaded,
+        filters.downloaded,
     ) { updates, _, downloaded ->
         val states = downloads.statesOf(updates.map { DownloadKey(it.chapterId, it.sourceId, it.chapterUrl) })
 
@@ -115,7 +100,7 @@ class UpdatesViewModel(
         updates,
         selection,
         filterOpen,
-        combine(filter, filterDownloaded) { chosen, downloaded ->
+        combine(filters.rows, filters.downloaded) { chosen, downloaded ->
             chosen.isActive() || downloaded != TriStateFilter.DISABLED
         },
         libraryPreferences.lastUpdatedTimestamp.changes(),
@@ -162,7 +147,7 @@ class UpdatesViewModel(
             initializer {
                 val container = appContainer()
 
-                UpdatesViewModel(container.interactors.getUpdates, container.updatesPreferences,
+                UpdatesViewModel(container.interactors.getUpdates, container.updatesFilters,
                     container.libraryPreferences, container.downloads.listing, container.libraryUpdates.manual,
                     container.libraryUpdates.startLibraryUpdate)
             }
@@ -171,17 +156,10 @@ class UpdatesViewModel(
 }
 
 private fun UpdatesFilter.isActive(): Boolean =
-    read != null || started != null || bookmarked != null || categories.included.isNotEmpty() ||
-        categories.excluded.isNotEmpty()
+    read != null || started != null || bookmarked != null || categories.isActive
 
 /** Mihon's applyFilter: whether a row whose state is [state] passes this filter. */
 private fun TriStateFilter.accepts(state: Boolean): Boolean = toBooleanOrNull()?.let { it == state } ?: true
-
-private fun TriStateFilter.toBooleanOrNull(): Boolean? = when (this) {
-    TriStateFilter.DISABLED -> null
-    TriStateFilter.ENABLED_IS -> true
-    TriStateFilter.ENABLED_NOT -> false
-}
 
 /** Mihon's window of the updates: three months back from now, in the phone's calendar. */
 private fun windowStart(): Instant =

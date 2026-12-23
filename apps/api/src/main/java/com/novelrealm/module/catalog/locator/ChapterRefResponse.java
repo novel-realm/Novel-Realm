@@ -10,7 +10,13 @@ import org.jspecify.annotations.Nullable;
  * @param address the address of the chapter at the source, relative to its site: its key within the edition
  * @param number  the number the source gives it, decimals included, null when it gives none
  * @param ordinal its place in the edition, which the server gives and the spoiler gate compares
- * @param title   its title at the source, empty when it has none
+ * @param title   its title at the source, empty when it has none or when the response veils it
  */
 public record ChapterRefResponse(
-        long chapterId, String address, @Nullable BigDecimal number, int ordinal, String title) {}
+        long chapterId, String address, @Nullable BigDecimal number, int ordinal, String title) {
+
+    /** The chapter without its title, which may give away what happens there, for a viewer who has not read it. */
+    public ChapterRefResponse untitled() {
+        return new ChapterRefResponse(chapterId, address, number, ordinal, "");
+    }
+}

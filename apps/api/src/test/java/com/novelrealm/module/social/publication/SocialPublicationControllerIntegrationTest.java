@@ -11,7 +11,6 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +22,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -51,9 +52,6 @@ class SocialPublicationControllerIntegrationTest {
     private static final String COMMUNITY = "/api/social/feed?scope=community";
     private static final String FOLLOWING = "/api/social/feed?scope=following";
     private static final JsonMapper JSON = JsonMapper.shared();
-    // A novel ongoing or completed at its site, as Mihon numbers its status.
-    private static final int ONGOING = 1;
-    private static final int COMPLETED = 2;
 
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
@@ -189,6 +187,21 @@ class SocialPublicationControllerIntegrationTest {
         assertThat(get(moderator, queue + "?kind=REVIEW&reviewed=true").at("/items/0/id").asLong()).isEqualTo(first);
     }
 
+    /** A mute changes what its owner reads by default, and takes no gesture away; a block ends every gesture. */
+    @ParameterizedTest
+    @CsvSource({"MUTE,true,204", "MUTE,false,204", "BLOCK,true,404", "BLOCK,false,404"})
+    void aReviewIsReportedUnlessABlockStandsBetweenItsAuthorAndTheReader(String kind, boolean byReader, int expected)
+            throws Exception {
+        long review = jdbc.sql("""
+                INSERT INTO review(user_id, novel_id, rating, body, created_at, updated_at)
+                VALUES (?, ?, 4, 'Original', now(), now()) RETURNING id
+                """).params(author.id(), novel).query(Long.class).single();
+        jdbc.sql("INSERT INTO social_restriction(owner_id, member_id, kind) VALUES (?, ?, ?)")
+                .params(byReader ? viewer.id() : author.id(), byReader ? author.id() : viewer.id(), kind).update();
+
+        call(viewer, "POST", "/api/community/REVIEW/" + review + "/reports", Map.of("reasonCode", "SPAM"), expected);
+    }
+
     @Test
     void readersCanReportPublicCommentsButNeverPrivatePassages() throws Exception {
         long chapter = chapter(4);
@@ -221,10 +234,10 @@ class SocialPublicationControllerIntegrationTest {
         call(viewer, "DELETE", POSTS + "/" + post + "/hidden", null, 204);
         call(viewer, "POST", POSTS + "/" + post + "/reports", Map.of("reasonCode", "SPOILER"), 204);
         assertThat(get(viewer, COMMUNITY).get("items").size()).isZero();
-        assertThat(get(moderator, "/api/admin/social/reports").at("/items/0/reasonCode").asString()).isEqualTo("SPOILER");
+        assertThat(get(moderator, "/api/admin/reports?kind=POST").at("/items/0/counts").asString()).isEqualTo("{\"SPOILER\": 1}");
 
         call(moderator, "PUT", "/api/admin/social/posts/" + post + "/chapter", Map.of("chapterId", chapter(9)), 204);
-        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+        assertThat(get(moderator, "/api/admin/reports?kind=POST").get("items").size()).isZero();
         assertThat(get(author, POSTS + "/" + post).at("/book/chapterNumber").asInt()).isEqualTo(9);
         call(moderator, "PUT", "/api/admin/social/posts/" + post + "/hidden", null, 204);
         call(moderator, "GET", POSTS + "/" + post, null, 404);
@@ -245,52 +258,6 @@ class SocialPublicationControllerIntegrationTest {
         jdbc.sql("UPDATE community_usage SET resets_at = now() - interval '1 second' WHERE user_id = ?").param(author.id()).update();
 
         assertThat(publish(author, "tomorrow", Map.of("text", "One more"), 201).get("kind").asString()).isEqualTo("NOTE");
-    }
-
-    @Test
-    void theComposerSuggestsTheLastChapterAndTheNovelFinished() throws Exception {
-        long first = chapter(1);
-        long last = chapter(2);
-        MemberRows rows = new MemberRows(jdbc);
-        rows.library(viewer.id(), rows.edition(novel), Instant.now(), COMPLETED);
-        rows.read(viewer.id(), first);
-        rows.read(viewer.id(), last);
-        JsonNode context = get(viewer, "/api/social/composer");
-
-        assertThat(context.at("/chapter/chapterId").asLong()).isEqualTo(last);
-        assertThat(context.at("/chapter/chapterRef/address").asString()).isEqualTo("/c/2");
-        assertThat(context.at("/finished/novelId").asLong()).isEqualTo(novel);
-        assertThat(context.at("/finished/novelRef/address").asString()).isEqualTo("novel-" + novel);
-        assertThat(context.get("imagesAllowed").asBoolean()).isTrue();
-    }
-
-    @Test
-    void aNovelItsSiteHasNotCompletedIsNotSuggestedAsFinished() throws Exception {
-        long last = chapter(1);
-        MemberRows rows = new MemberRows(jdbc);
-        rows.library(viewer.id(), rows.edition(novel), Instant.now(), ONGOING);
-        rows.read(viewer.id(), last);
-        JsonNode context = get(viewer, "/api/social/composer");
-
-        assertThat(context.at("/chapter/chapterId").asLong()).isEqualTo(last);
-        assertThat(context.at("/finished/novelId").isMissingNode()).isTrue();
-    }
-
-    @Test
-    void aWorkMergedFromALongerSourceIsFinishedAtTheLastChapterOfTheEditionTheMemberReads() throws Exception {
-        long last = chapter(1);
-        jdbc.sql("""
-                WITH merged AS (
-                    INSERT INTO novel_editions (novel_id, source, address, language, merged_at)
-                    VALUES (?, 'romans', '/roman/' || ?, 'fr', now()) RETURNING id, novel_id)
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
-                SELECT novel_id, id, number, 'Title', now(), '/c/' || number FROM merged, generate_series(1, 3) AS number
-                """).params(novel, novel).update();
-        MemberRows rows = new MemberRows(jdbc);
-        rows.library(viewer.id(), rows.edition(novel), Instant.now(), COMPLETED);
-        rows.read(viewer.id(), last);
-
-        assertThat(get(viewer, "/api/social/composer").at("/finished/novelId").asLong()).isEqualTo(novel);
     }
 
     private Path stored(JsonNode image) {

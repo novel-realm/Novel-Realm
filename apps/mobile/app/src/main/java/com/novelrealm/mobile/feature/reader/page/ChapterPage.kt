@@ -58,9 +58,11 @@ data class PageDisplay(
 
 /**
  * Where the community of a chapter stands: ready once the chapter has its id on the server, connecting while the
- * server learns of it, or off when the server will not know it. The text reads alike in the three.
+ * server learns of it, delayed when that takes too long or failed, for the whole novel or only for a chapter of one
+ * the server knows, refused when the server refused the novel, or off when the server will not know the chapter. The
+ * text reads alike in all of them.
  */
-enum class Community { READY, CONNECTING, OFF }
+enum class Community { READY, CONNECTING, DELAYED, CHAPTER_DELAYED, REFUSED, OFF }
 
 data class ChapterPageContent(
     val chapter: ChapterText,
@@ -157,7 +159,7 @@ private fun ChapterList.open(opening: PageOpening, topInset: Int) {
     when (opening) {
         PageOpening.Top -> Unit
         is PageOpening.Saved -> requestScrollTo(opening.position)
-        is PageOpening.Kept -> requestScrollTo(opening.anchor)
+        is PageOpening.Kept -> requestScrollTo(opening)
         // The text of a passage shows under the top bar, below the gap its item starts with.
         is PageOpening.Passage -> state.requestScrollToItem(item(opening.block.coerceIn(blocks.indices)),
             gapAbove(opening.block) - topInset)

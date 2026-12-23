@@ -30,13 +30,19 @@ fun NrDialog(title: String, onDismissRequest: (() -> Unit)?, modifier: Modifier 
     val properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible)
 
     BasicAlertDialog(onDismissRequest = { onDismissRequest?.invoke() }, properties = properties) {
-        NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero),
-            modifier.fillMaxWidth().semantics { paneTitle = title }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(NrSpace.xxl),
-                verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
-                NrText(NrTextRole.Subhead, title)
-                content()
-            }
+        NrDialogPane(title, modifier, content)
+    }
+}
+
+/** The surface of a dialog alone, for a dialog of the back stack, whose window the navigation opens. */
+@Composable
+fun NrDialogPane(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero),
+        modifier.fillMaxWidth().semantics { paneTitle = title }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(NrSpace.xxl),
+            verticalArrangement = Arrangement.spacedBy(NrSpace.lg)) {
+            NrText(NrTextRole.Subhead, title)
+            content()
         }
     }
 }

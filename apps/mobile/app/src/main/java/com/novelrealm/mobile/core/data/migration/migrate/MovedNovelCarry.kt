@@ -14,7 +14,7 @@ import com.novelrealm.mobile.core.database.profile.DatabaseHandler
  * device still offline made them, go to the novel it moved to, by chapter number as Mihon's migration carries them,
  * once this device holds the target's complete site list. A value goes only where the target's own is older, so that
  * the carry runs after every sync without undoing what the member did on the target since; each goes through the
- * write funnels, so the sync carries it to the other devices.
+ * write funnels, so the sync carries it to the other devices. A novel back in the library is no longer moved away.
  */
 class MovedNovelCarry(private val handler: DatabaseHandler) {
 
@@ -73,7 +73,10 @@ class MovedNovelCarry(private val handler: DatabaseHandler) {
             val own = targets[reading.chapterNumber] ?: return@forEach
             val readAt = reading.readAt ?: return@forEach
 
-            if (reading.stamp > own.stamp) history.upsertHistory(HistoryUpdate(own.chapterId, readAt, 0))
+            // The same reading written again would take a new stamp and call for another sync, without end.
+            if (reading.stamp > own.stamp && readAt != own.readAt) {
+                history.upsertHistory(HistoryUpdate(own.chapterId, readAt, 0))
+            }
         }
     }
 

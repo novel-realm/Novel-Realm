@@ -35,13 +35,13 @@ class SocialFeedController {
     @GetMapping("/members/{id}/posts")
     CursorPageResponse<SocialPostResponse> memberPosts(@PathVariable long id, @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) @Nullable List<SocialPostKind> kind,
-            Authentication auth) {
-        return feed.byMember(auth.getName(), id, new MemberPostsRequest(kind, cursor, limit));
+            @RequestParam(defaultValue = "false") boolean preview, Authentication auth) {
+        return feed.byMember(auth.getName(), id, new MemberPostsRequest(kind, cursor, limit, preview));
     }
 
     @GetMapping("/social/posts/{id}")
-    SocialPostResponse post(@PathVariable long id, Authentication auth) {
-        return feed.post(auth.getName(), id, false);
+    SocialPostResponse post(@PathVariable long id, @RequestParam(defaultValue = "false") boolean preview, Authentication auth) {
+        return preview ? feed.preview(auth.getName(), id) : feed.post(auth.getName(), id, false);
     }
 
     @PostMapping("/social/posts/{id}/reveal")

@@ -21,63 +21,46 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Mihon downloads ahead once the reader is past a quarter of the chapter. */
-private const val DOWNLOAD_AHEAD_PERCENT = 25
-
-/** The chapter read: its novel, where it is among the novel's chapters, and whether its text came from a download. */
-data class ReadChapter(val novel: Novel, val viewer: ViewerChapters, val downloaded: Boolean)
-
 /**
- * When the reader asks the downloads, as Mihon's: ahead once the reader is a quarter into a downloaded chapter, the
- * downloads checking that the next one is downloaded too, and a deletion once a chapter is finished. A chapter opened
- * while queued leaves the queue, and is queued again first when the reader closes before it is read.
+ * When the reader asks the downloads, as Mihon's: ahead as the member reads past a quarter of a chapter, the downloads
+ * checking on the files that it and the next one are downloaded, and a deletion once a chapter is finished. A chapter
+ * opened while queued leaves the queue, and is queued again first when the reader closes before it is read.
  */
 class ReaderDownloadHooks(private val repository: ReaderProgressRepository, private val scope: CoroutineScope) {
 
-    private var downloadedAfter: Long? = null
+    // A chapter id names a row of the profile open when the reader opened, and of no other
+    private val generation = repository.generation()
 
-    // Read and written on the reader's main thread, as Mihon's chapterToDownload.
+    // Read and written on the repository's queue only: the reader may close while its chapter still leaves the queue
     private var chapterToDownload: Long? = null
 
     /** Mihon's cancelQueuedDownloads, as a chapter opens: the site is not asked twice for the text on the screen. */
     fun onChapterOpened(chapterId: Long) {
-        scope.launch { chapterToDownload = chapterId.takeIf { repository.downloads.cancelQueued(it) } }
+        repository.launch(generation) { chapterToDownload = chapterId.takeIf { downloads.cancelQueued(it) } }
     }
 
     /** The chapter taken out of the queue and not read through goes back first, as the reader closes. */
     fun onClosed() {
-        val chapterId = chapterToDownload ?: return
-
-        repository.launch { downloads.queueFirst(chapterId) }
+        repository.launch(generation) { chapterToDownload?.let { downloads.queueFirst(it) } }
     }
 
-    /** Called as the reader reads [percent] of [read]: downloads ahead once, past a quarter. */
-    fun onRead(read: ReadChapter, percent: Int) {
-        if (percent > DOWNLOAD_AHEAD_PERCENT) downloadNextChapters(read)
-    }
-
-    private fun downloadNextChapters(read: ReadChapter) {
-        val downloadAheadAmount = repository.preferences.download.autoDownloadWhileReading.get()
-        val current = read.viewer.currChapter
-        val nextChapter = read.viewer.nextChapter
-
-        // Only ahead of a downloaded chapter, so that reading online fetches nothing.
-        val wanted = downloadAheadAmount > 0 && read.downloaded
-
-        if (!wanted || nextChapter == null || downloadedAfter == current.id) return
-
-        downloadedAfter = current.id
-        scope.launch { repository.downloads.downloadAhead(read.novel, current, nextChapter) }
+    /**
+     * Mihon's downloadNextChapters, called each time the member reads on: the chapter after [current], [next], may
+     * have been downloading still the time before.
+     */
+    fun downloadNextChapters(novel: Novel, current: Chapter, next: Chapter) {
+        scope.launch { repository.downloads.downloadAhead(novel, current, next) }
     }
 
     /** Mihon's deletion after reading: the chapter the slots behind [finished], if read, once [finished] is. */
     fun deleteChapterIfNeeded(novel: Novel, finished: Chapter, chapters: List<Chapter>) {
         if (repository.preferences.download.removeAfterReadSlots.get() == -1) return
 
-        // A chapter read through needs no download
-        chapterToDownload = null
-
-        repository.launch { downloads.deleteAfterRead(novel, chapters, finished) }
+        repository.launch(generation) {
+            // A chapter read through needs no download
+            chapterToDownload = null
+            downloads.deleteAfterRead(novel, chapters, finished)
+        }
     }
 
     /** Mihon's deletion as the reader finishes: the chapters kept to delete go, after the writes queued before. */

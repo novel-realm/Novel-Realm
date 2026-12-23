@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -54,9 +55,10 @@ import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.paging.NextPageFooter
+import com.novelrealm.mobile.feature.messages.chrome.NewSearchEffect
 
-/** How a face of the grid stands: picked, sent at an earlier try, or refused at the last one. */
-private enum class Mark { None, Picked, Sent, Failed }
+/** How a face of the grid stands: picked, sent or left to wait at an earlier try, or refused at the last one. */
+private enum class Mark { None, Picked, Sent, Waiting, Failed }
 
 private val CELL = NrAvatarSize.card + NrSpace.xxl
 
@@ -65,6 +67,8 @@ private val CELL = NrAvatarSize.card + NrSpace.xxl
 internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Unit, modifier: Modifier = Modifier) {
     val rows = remember(state.query, state.recents, state.people, state.picked) { state.rows() }
     val grid = rememberLazyGridState()
+
+    NewSearchEffect(state.found) { grid.requestScrollToItem(0) }
 
     if (state.nextPage.canStart()) LoadMoreEffect(grid, rows.size) { onAction(SendToAction.More) }
 
@@ -89,7 +93,9 @@ internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Uni
 }
 
 private fun LazyGridScope.recipientFeedback(state: SendToUiState, onAction: (SendToAction) -> Unit) {
-    if (state.loading) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { NrLoadingFooter() }
+    if (state.loading && state.people.isEmpty()) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
+        NrLoadingFooter()
+    }
 
     if (state.nextPage.showFooter) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
         NextPageFooter(state.nextPage, { onAction(SendToAction.RetryMore) })
@@ -105,23 +111,28 @@ private fun LazyGridScope.recipientFeedback(state: SendToUiState, onAction: (Sen
 private fun SendToUiState.mark(person: Recipient): Mark = when {
     person.id !in pickedIds -> Mark.None
     deliveries[person.id]?.error != null -> Mark.Failed
+    waiting(person) -> Mark.Waiting
     sent(person) -> Mark.Sent
     else -> Mark.Picked
 }
 
-/** One face and its name; a member closed to you stays in sight, greyed and inert, as in New message. */
+/** One face and its name; a member out of reach stays in sight, greyed and inert, as in New message. */
 @Composable
 private fun RecipientCell(person: Recipient, mark: Mark, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val state = stringResource(when (mark) {
-        Mark.None -> if (person.enabled) com.novelrealm.mobile.R.string.messages_send_not_selected_state
-            else com.novelrealm.mobile.R.string.messages_compose_cannot_receive_state
+        Mark.None -> when {
+            person.enabled -> com.novelrealm.mobile.R.string.messages_send_not_selected_state
+            person.pending -> com.novelrealm.mobile.R.string.messages_compose_request_pending_state
+            else -> com.novelrealm.mobile.R.string.messages_compose_cannot_receive_state
+        }
         Mark.Picked -> com.novelrealm.mobile.R.string.messages_send_selected_state
         Mark.Sent -> com.novelrealm.mobile.R.string.messages_status_sent
+        Mark.Waiting -> com.novelrealm.mobile.R.string.messages_status_waiting
         Mark.Failed -> com.novelrealm.mobile.R.string.messages_send_failed_state
     })
 
-    val inert = !person.enabled || mark == Mark.Sent
+    val inert = !person.enabled || mark == Mark.Sent || mark == Mark.Waiting
 
     Column(Modifier.clip(NrShape.medium).toggleable(mark != Mark.None, enabled = !inert, role = Role.Checkbox) {
         onToggle()
@@ -154,6 +165,7 @@ private fun markIcon(mark: Mark): Pair<ImageVector, Color>? {
         Mark.None -> null
         Mark.Picked -> Icons.Filled.CheckCircle to colors.primary
         Mark.Sent -> Icons.Filled.CheckCircle to colors.onSurfaceVariant
+        Mark.Waiting -> Icons.Filled.Schedule to colors.onSurfaceVariant
         Mark.Failed -> Icons.Filled.Error to colors.error
     }
 }

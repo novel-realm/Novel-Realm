@@ -1,0 +1,94 @@
+package com.novelrealm.mobile.core.data.syncpreference
+
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.novelrealm.mobile.core.data.sync.SyncedPreferenceRepository
+import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import com.novelrealm.mobile.core.database.profile.ProfileKey
+import com.novelrealm.mobile.core.preference.account.SettingsFiles
+import com.novelrealm.mobile.core.preference.account.put
+import com.novelrealm.mobile.core.preference.synced.SyncedPreferenceKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+
+/**
+ * Carries the synced preferences between the file of each profile and its `synced_preference` table: a change the
+ * member makes goes, stamped, into the table for the sync, and a value the sync brought from another device goes from
+ * the table into the file. A value of the file is never deleted: a profile whose table holds none leaves it as it is.
+ */
+class PreferenceMirror(
+    private val files: SettingsFiles,
+    private val handler: DatabaseHandler,
+    private val scope: CoroutineScope,
+) {
+
+    private val repository = SyncedPreferenceRepository(handler)
+
+    /** Mirrors into its file the values each profile opened holds, as the sync changes them. */
+    fun start() {
+        scope.launch {
+            handler.sessions.filterNotNull().collectLatest {
+                handler.onProfileOpen { profile ->
+                    handler.subscribeToList { sync_statusQueries.getPulledPreferences() }.collect { rows ->
+                        files.of(profile).take(decodedSettings(rows.associate { it.key to it.value_ }))
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The member set [key] while [profile] was signed in: its value goes into that profile, which may open only after
+     * the session started, and never into another.
+     */
+    fun record(profile: ProfileKey, key: String) {
+        val kind = SyncedPreferenceKey.of(key)?.kind
+        val value = files.of(profile).all[key]?.let { raw -> kind?.let { encodedSetting(it, raw) } } ?: return
+
+        scope.launch {
+            handler.sessions.first { it?.key == profile }
+            handler.onProfileOpen { open -> if (open == profile) repository.set(key, value) }
+        }
+    }
+
+    private fun SharedPreferences.take(values: Map<String, Any>) {
+        val changed = all.let { held -> values.filter { (key, value) -> held[key] != value } }
+
+        if (changed.isNotEmpty()) edit { changed.forEach { (key, value) -> put(key, value) } }
+    }
+}
+
+/** The JSON value of a preference as the server keeps it, of the type its [kind] says. */
+internal fun encodedSetting(kind: SyncedPreferenceKey.Kind, raw: Any): String? = when (kind) {
+    SyncedPreferenceKey.Kind.BOOLEAN -> (raw as? Boolean)?.let(::JsonPrimitive)
+    SyncedPreferenceKey.Kind.INT, SyncedPreferenceKey.Kind.LONG -> (raw as? Number)?.toLong()?.let(::JsonPrimitive)
+    SyncedPreferenceKey.Kind.FLOAT -> (raw as? Number)?.toFloat()?.let(::JsonPrimitive)
+    SyncedPreferenceKey.Kind.STRING -> (raw as? String)?.let(::JsonPrimitive)
+}?.toString()
+
+/** The values a file keeps for [rows], JSON values by key; a key or a value this version does not know is left out. */
+internal fun decodedSettings(rows: Map<String, String>): Map<String, Any> = rows.mapNotNull { (key, value) ->
+    SyncedPreferenceKey.of(key)?.let { decodedSetting(it.kind, value) }?.let { key to it }
+}.toMap()
+
+private fun decodedSetting(kind: SyncedPreferenceKey.Kind, value: String): Any? {
+    val primitive = runCatching { Json.parseToJsonElement(value).jsonPrimitive }.getOrNull() ?: return null
+
+    return when (kind) {
+        SyncedPreferenceKey.Kind.BOOLEAN -> primitive.booleanOrNull
+        SyncedPreferenceKey.Kind.INT -> primitive.intOrNull
+        SyncedPreferenceKey.Kind.LONG -> primitive.longOrNull
+        SyncedPreferenceKey.Kind.FLOAT -> primitive.floatOrNull
+        SyncedPreferenceKey.Kind.STRING -> primitive.takeIf { it.isString }?.content
+    }
+}

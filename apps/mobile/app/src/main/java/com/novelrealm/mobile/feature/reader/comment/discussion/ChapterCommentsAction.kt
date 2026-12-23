@@ -12,6 +12,8 @@ sealed interface ChapterCommentsAction {
 
     data class FinishRemoval(val noticeId: String, val undo: Boolean) : ChapterCommentsAction
 
+    data object ActionErrorShown : ChapterCommentsAction
+
     data object ShowArrivals : ChapterCommentsAction
 
     data object Send : ChapterCommentsAction
@@ -56,6 +58,9 @@ sealed interface ChapterCommentsAction {
     data class ChangeDraft(val draft: String, val caret: Int = draft.length) : Composer
 
     data object CloseComposer : Composer
+
+    /** « Annuler » over the field: closes it, and gives up the edit whose words a mere closing keeps. */
+    data object CancelComposer : Composer
 
     /** Puts the chosen pseudo in place of the `@` being typed, and remembers whom it designates. */
     data class PickMention(val user: MentionSuggestionResponse) : Composer

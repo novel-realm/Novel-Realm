@@ -91,7 +91,7 @@ class SyntheticLibraryTest {
 
         assertEquals(listOf(0, 0, 0), listOf(batch.request.novels.size, batch.request.novels.sumOf { it.chapters.size },
             batch.request.categories.size))
-        assertEquals(0L, fixture.handler.await { sync_statusQueries.countPending().awaitAsOne() })
+        assertEquals(0L, fixture.handler.await { sync_statusQueries.countUnsent().awaitAsOne() }.pending)
     }
 
     @Test

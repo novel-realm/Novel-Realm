@@ -8,10 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.noticequeue.ImmediateGesture
+import com.novelrealm.mobile.core.ui.noticequeue.ImmediateGestures
 import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,31 +35,33 @@ class ChapterQuoteViewModel(
     private val mutableUiState = MutableStateFlow(ChapterQuoteUiState())
     val uiState: StateFlow<ChapterQuoteUiState> = mutableUiState.asStateFlow()
 
+    private val marks = ImmediateGestures<Long>(viewModelScope)
+
     fun onAction(action: ChapterQuoteAction) {
         when (action) {
             is ChapterQuoteAction.Select -> mutableUiState.update { it.copy(selection = action.range, error = null) }
             ChapterQuoteAction.Cancel -> mutableUiState.update { it.copy(selection = null, error = null) }
             ChapterQuoteAction.ConfirmationShown -> mutableUiState.update {
-                it.copy(confirmation = null, savedQuote = null)
+                it.copy(confirmation = null, savedQuote = null, markError = null)
             }
             ChapterQuoteAction.Save -> save()
             ChapterQuoteAction.ToggleSpoiler -> toggleSpoiler()
         }
     }
 
-    /** Shows the new mark at once, and the old one back if the server refuses it. */
+    /**
+     * Shows the new mark at once, and the old one back with the reason if the server refuses it, even once the
+     * confirmation of the quote ended: a refusal may come long after.
+     */
     private fun toggleSpoiler() {
         val quote = mutableUiState.value.savedQuote ?: return
-        val spoiler = !quote.spoiler
+        val marked = quote.copy(spoiler = !quote.spoiler)
 
-        mark(quote.id, spoiler)
-        viewModelScope.launch {
-            if (quoteRepository.markSpoiler(quote.id, spoiler) is ApiResult.Error) mark(quote.id, !spoiler)
-        }
-    }
-
-    private fun mark(id: Long, spoiler: Boolean) = mutableUiState.update { state ->
-        state.copy(savedQuote = state.savedQuote?.takeIf { it.id == id }?.copy(spoiler = spoiler) ?: state.savedQuote)
+        marks.run(quote.id, ImmediateGesture(
+            show = { mutableUiState.update { it.confirming(marked) } },
+            undo = { refusal -> mutableUiState.update { it.confirming(quote, refusal.toUiText()) } },
+            send = { quoteRepository.markSpoiler(quote.id, marked.spoiler) },
+        ))
     }
 
     private fun save() {
@@ -76,15 +77,13 @@ class ChapterQuoteViewModel(
             val result = quoteRepository.create(chapterId, request)
             mutableUiState.update { state ->
                 when (result) {
-                    is ApiResult.Success -> state.copy(
+                    is ApiResult.Success -> state.confirming(result.data).copy(
                         isSaving = false,
                         selection = state.selection.takeUnless { it === range },
-                        confirmation = UiText.Resource(R.string.reader_quote_saved_message),
-                        savedQuote = result.data,
                     )
                     is ApiResult.Error -> state.copy(
                         isSaving = false,
-                        error = result.toUiText(ServerUnavailable).takeIf { state.selection === range },
+                        error = result.toUiText().takeIf { state.selection === range },
                     )
                 }
             }

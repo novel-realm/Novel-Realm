@@ -13,7 +13,6 @@ import com.novelrealm.mobile.core.designsystem.colorscheme.system.ThemePalette
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import com.novelrealm.mobile.feature.auth.login.LoginContent
@@ -36,7 +35,7 @@ private const val PASSWORD = "plume-et-encre"
 private const val PSEUDO = "Mira"
 
 // A spinner stands still outside full motion, so that the image of a pending sign-up does not depend on the frame.
-private val light = NrAppearance(dark = false, accent = AccentPalette.Default, motion = NrMotion.Reduced)
+private val light = NrAppearance(dark = false, motion = NrMotion.Reduced)
 private val dark = light.copy(dark = true)
 private val tidalWave = dark.copy(choice = PaletteOptions(ThemePalette.TIDAL_WAVE))
 

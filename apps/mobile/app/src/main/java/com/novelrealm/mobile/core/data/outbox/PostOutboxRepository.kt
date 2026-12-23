@@ -50,10 +50,10 @@ class PostOutboxRepository(
     /** The posts on their way or failed, the oldest first. */
     val posts: StateFlow<List<OutboxPost>> = state.asStateFlow()
 
-    private val arrivals = MutableSharedFlow<SocialPostResponse>(extraBufferCapacity = ARRIVALS_BUFFER)
+    private val unreadable = MutableSharedFlow<Unit>(extraBufferCapacity = ARRIVALS_BUFFER)
 
-    /** Each post the server takes from now on, while the account that sent it is still signed in. */
-    val sent: SharedFlow<SocialPostResponse> = arrivals.asSharedFlow()
+    /** Each post the server took with an answer this version cannot read: only a new page of the Fil shows it. */
+    val sentUnread: SharedFlow<Unit> = unreadable.asSharedFlow()
 
     init {
         scope.launch { signedIn.collect { follow() } }
@@ -70,7 +70,8 @@ class PostOutboxRepository(
 
         if (held?.phase is OutboxPhase.Sending) return false
 
-        val queued = OutboxPost(draft.copy(earlierVersionPublished = false), OutboxPhase.Queued)
+        val queued = OutboxPost(draft.copy(earlierVersionPublished = false, removedSincePublished = false),
+            OutboxPhase.Queued)
 
         held?.let { forgetImages(it.draft, draft) }
         commit(if (held == null) state.value + queued else state.value.replaced(draft.key) { queued })
@@ -79,13 +80,8 @@ class PostOutboxRepository(
         true
     }
 
-    /**
-     * As [send], from the composer: the queue is written off the main thread, then [whenQueued] runs there too, for
-     * the composer's own draft.
-     */
-    suspend fun publish(draft: PostDraft, whenQueued: () -> Unit = {}): Boolean = withContext(io) {
-        send(draft).also { queued -> if (queued) whenQueued() }
-    }
+    /** Runs [change], which the queue writes to its file, off the main thread. */
+    suspend fun <T> offMain(change: PostOutboxRepository.() -> T): T = withContext(io) { change() }
 
     fun retry(key: String) {
         synchronized(lock) {
@@ -185,10 +181,11 @@ class PostOutboxRepository(
             synchronized(lock) {
                 if (!holds()) return
 
-                if (phase.isAcceptedEarlierVersion()) {
-                    commit(state.value.replaced(key) { OutboxPost(it.draft.keepUnsentEdits(), phase) })
-                } else {
-                    state.value = state.value.replaced(key) { it.copy(phase = phase) }
+                when (phase.refusal()) {
+                    "POST_KEY_REUSED" ->
+                        commit(state.value.replaced(key) { OutboxPost(it.draft.keepUnsentEdits(), phase) })
+                    "POST_REMOVED" -> commit(state.value.replaced(key) { OutboxPost(it.draft.keepRemoved(), phase) })
+                    else -> state.value = state.value.replaced(key) { it.copy(phase = phase) }
                 }
             }
         }
@@ -197,14 +194,20 @@ class PostOutboxRepository(
             edit { posts -> posts.replaced(key) { it.copy(draft = draft) } }
         }
 
-        override fun published(post: SocialPostResponse) {
+        override fun published(post: SocialPostResponse?) {
             synchronized(lock) {
                 val draft = edit { posts -> posts.filterNot { it.key == key } }
 
                 draft?.let { forgetImages(it, null) }
 
-                if (holds()) arrivals.tryEmit(post)
+                if (!holds()) return
+
+                if (post == null) unreadable.tryEmit(Unit)
             }
+        }
+
+        override fun alreadyShared() {
+            edit { posts -> posts.filterNot { it.key == key } }
         }
 
         /** The next post goes, unless the session ended, which stopped the queue. */
@@ -255,7 +258,8 @@ private fun forgetImages(before: PostDraft, after: PostDraft?) {
 private fun List<OutboxPost>.replaced(key: String, change: (OutboxPost) -> OutboxPost): List<OutboxPost> =
     map { if (it.key == key) change(it) else it }
 
-private fun OutboxPhase.isAcceptedEarlierVersion(): Boolean =
-    this is OutboxPhase.Failed && reason is PostFailure.Request && reason.error.reason == "POST_KEY_REUSED"
+/** The code of the server's refusal, null for any other phase. */
+private fun OutboxPhase.refusal(): String? =
+    if (this is OutboxPhase.Failed && reason is PostFailure.Request) reason.error.reason else null
 
 private const val ARRIVALS_BUFFER = 16

@@ -77,7 +77,7 @@ fun BookCard(content: BookCardContent, modifier: Modifier = Modifier, size: Book
                     NrText(NrTextRole.Secondary, content.line, Modifier.weight(1f, fill = false),
                         NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
                             overflow = TextOverflow.Ellipsis))
-                    content.rating?.let { CardStars(it, Modifier.padding(start = NrSpace.xs)) }
+                    content.rating?.let { BookStars(it, Modifier.padding(start = NrSpace.xs)) }
                 }
             }
         }
@@ -100,7 +100,7 @@ private fun BookThumb(cover: String?, size: BookCardSize) {
 
 /** The stars of a review, in the accent of the screen. */
 @Composable
-private fun CardStars(rating: Int, modifier: Modifier = Modifier) {
+fun BookStars(rating: Int, modifier: Modifier = Modifier) {
     val shown = rating.coerceIn(0, STARS)
     val colors = MaterialTheme.colorScheme
 

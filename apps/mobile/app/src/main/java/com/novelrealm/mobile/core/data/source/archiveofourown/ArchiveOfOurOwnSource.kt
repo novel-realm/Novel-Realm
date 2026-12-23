@@ -92,9 +92,9 @@ class ArchiveOfOurOwnSource(site: SiteDefinition, network: OkHttpClient, filterC
     override suspend fun getSearchNovelList(page: Int, query: String, filters: FilterList): NovelsPage =
         works(search(page).addSearch(query, filters))
 
-    override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
-        if (url.host != baseUrl.toHttpUrl().host && url.host !in SITE_HOSTS) return null
+    override val addresses: List<String> get() = super.addresses + SITE_HOSTS.map { "https://$it" }
 
+    override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
         val path = url.encodedPath
         val work = workPathOf(path) ?: SHORT_CHAPTER_PATH.find(path)?.let { workOfChapter(it.value) }
 

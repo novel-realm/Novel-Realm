@@ -21,9 +21,15 @@ class DraftFieldState(initial: String, caret: Int = initial.length) {
         private set
 
     private val sent = ArrayDeque<String>()
+    private var followed = initial
 
     fun sync(draft: String, caret: Int = draft.length) {
+        // The field is redrawn at each keystroke, before the ViewModel answered the last ones.
+        if (draft == followed && sent.isNotEmpty()) return
+
         val echo = sent.indexOf(draft)
+
+        followed = draft
 
         when {
             draft == value.text -> sent.clear()

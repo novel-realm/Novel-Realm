@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
@@ -36,27 +39,32 @@ class ReviewService {
     private final CommunityPolicyService policy;
     private final ReviewRepository reviewRepository;
     private final UserDirectoryService userDirectory;
+    private final CommunityReportService reports;
     private final NovelCatalogService novelCatalog;
     private final WorkMergeLogService mergeLog;
+    private final ApplicationEventPublisher events;
 
     ReviewService(
             CommunityPolicyService policy,
-            ReviewRepository reviewRepository, UserDirectoryService userDirectory,
-            NovelCatalogService novelCatalog, WorkMergeLogService mergeLog) {
+            ReviewRepository reviewRepository, UserDirectoryService userDirectory, CommunityReportService reports,
+            NovelCatalogService novelCatalog, WorkMergeLogService mergeLog, ApplicationEventPublisher events) {
         this.policy = policy;
         this.reviewRepository = reviewRepository;
         this.userDirectory = userDirectory;
+        this.reports = reports;
         this.novelCatalog = novelCatalog;
         this.mergeLog = mergeLog;
+        this.events = events;
     }
 
-    /** The reader's restrictions apply before pagination. The book's aggregate rating remains common to everyone. */
+    /** The reader's restrictions and reports apply before pagination. The book's aggregate rating remains common to everyone. */
     @Transactional(readOnly = true)
     Page<ReviewResponse> listForNovel(String email, Long novelId, int page, int size) {
         Long workId = novelCatalog.requireCurrentNovel(novelId).id();
-        var hidden = userDirectory.hiddenFrom(userDirectory.requireIdByEmail(email));
+        Long readerId = userDirectory.requireIdByEmail(email);
         PageRequest request = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), NEWEST_FIRST);
-        Page<ReviewEntity> reviews = reviewRepository.findByNovelIdAndUserIdNotIn(workId, hidden.asParameter(), request);
+        Page<ReviewEntity> reviews = reviewRepository.findByNovelIdAndUserIdNotInAndIdNotIn(workId,
+                userDirectory.hiddenFrom(readerId).asParameter(), reports.reportedBy(readerId, Target.REVIEW), request);
 
         Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
@@ -136,6 +144,7 @@ class ReviewService {
             throw new ReviewNotFoundException(novelId);
         }
 
+        events.publishEvent(new ReviewDeletedEvent(userId, review.getId()));
         reviewRepository.delete(review);
     }
 

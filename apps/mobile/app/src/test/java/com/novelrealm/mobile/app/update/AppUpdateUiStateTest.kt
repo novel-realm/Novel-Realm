@@ -38,12 +38,13 @@ class AppUpdateUiStateTest {
     }
 
     @Test
-    fun aCheckKeepsTheDownloadOfTheOfferAlreadyShown() {
+    fun aCheckKeepsTheDownloadOfTheOfferAlreadyShownAndLearnsThatItIsRequired() {
         val offer = updateOffer(release("1.4.0"), installedVersion = "1.3.0", dismissedVersion = null)
         val downloading = AppUpdateUiState(offer = offer, download = UpdateDownload.Running(progress = 0.5f))
 
-        val checked = downloading.afterCheck(offer)
+        val checked = downloading.afterCheck(offer?.copy(required = true))
 
+        assertEquals(true, checked.offer?.required)
         assertEquals(UpdateDownload.Running(progress = 0.5f), checked.download)
         assertEquals(UpdateCheck.IDLE, checked.check)
     }

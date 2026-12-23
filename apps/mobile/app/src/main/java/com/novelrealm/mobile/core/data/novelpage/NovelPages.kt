@@ -20,6 +20,7 @@ import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novelsource.NovelSources
 import com.novelrealm.mobile.core.data.serverlist.ServerChapterList
 import com.novelrealm.mobile.core.data.serverlist.ServerLookup
+import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 
@@ -33,7 +34,8 @@ class NovelPages(context: Context, handler: DatabaseHandler, private val interac
 
     private val novels = NovelRepository(handler)
     private val links = LinkRepository(handler)
-    private val sources = NovelSources(SourceRepository(handler), remote.registry)
+    private val storedSources = SourceRepository(handler)
+    private val sources = NovelSources(storedSources, remote.registry)
     private val session = LinkSession(handler, remote.signedIn)
     private val jobs = LinkJobRepository(handler)
     private val requests = LinkRequests(jobs, session, { profile, expedited ->
@@ -55,7 +57,7 @@ class NovelPages(context: Context, handler: DatabaseHandler, private val interac
     val workerFactory: WorkerFactory get() = LinkWorker.Factory(lane, session)
 
     val page by lazy { NovelPageRepository(novels, ChapterRepository(handler), links, sources::of, remote.library) }
-    val edits by lazy { NovelEditRepository(interactors, novels, requests, remote.scope) }
+    val edits by lazy { NovelEditRepository(interactors, novels, remote.scope) }
     val refresh by lazy { NovelRefreshRepository(interactors, server) }
 
     val marks by lazy {
@@ -68,12 +70,22 @@ class NovelPages(context: Context, handler: DatabaseHandler, private val interac
     /** Starts the link lane at once for the jobs already waiting, as the reader asks once it queued its own. */
     suspend fun wakeLinkLane() = requests.wake(expedited = true)
 
-    /** Wakes the link lane at each sign-in for the novels queued while signed out, on the app's scope. */
+    /** Asks for the chapters the phone lacks of [novel], for the reader of [reading]; a failure stays silent. */
+    suspend fun completeList(novel: Novel, reading: Long) {
+        sourceResult { refresh.completeList(novel, sources.of(novel), reading) }
+    }
+
+    /** Asks the link lane, each time an account opens, for the library novels the server has not named. */
     fun followSignIn() = requests.followSignIn(remote.scope)
 
     private suspend fun laneSite(novel: Novel): LaneSite? {
         val site = sources.of(novel)
+        val family = site.stored ?: return null
 
-        return site.stored?.let { LaneSite(it.key, it.language, site.source) }
+        // The server refuses the key of a variant that the index no longer lists
+        val variant = novel.variant?.let { storedSources.getSource(it) }?.takeIf { it.installed }
+        val reported = variant ?: family
+
+        return LaneSite(reported.key, reported.language, site.source, family.key)
     }
 }

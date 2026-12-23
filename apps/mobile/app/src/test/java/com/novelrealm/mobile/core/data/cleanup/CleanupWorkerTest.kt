@@ -2,6 +2,8 @@ package com.novelrealm.mobile.core.data.cleanup
 
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.history.HistoryRepository
@@ -65,6 +67,20 @@ class CleanupWorkerTest {
         assertEquals(1L, bed.cleanup.run(NOW).novels)
         assertNull(bed.novels.getNovelOrNull(stale.id))
         listOf(recent, kept, marked, downloaded).forEach { assertNotNull(bed.novels.getNovelOrNull(it.id)) }
+    }
+
+    @Test
+    fun aBrowsedNovelStaysWhileTheOnlyChapterDownloadedLeftItsSite() = runTest {
+        val bed = CleanupBed(DatabaseFixture.open())
+        val browsed = bed.opened(bed.fixture.novel("Downloaded", favorite = false), NOW - 31.days)
+        val chapter = bed.fixture.chapters(browsed.id, 1).single()
+
+        ChapterListRepository(bed.fixture.handler)
+            .updateFromRemote(ChapterListChange(removedIds = listOf(chapter.id), removedAt = OLD))
+        bed.downloaded += browsed.id
+        bed.cleanup.run(NOW)
+
+        assertNotNull(bed.novels.getNovelOrNull(browsed.id))
     }
 
     @Test

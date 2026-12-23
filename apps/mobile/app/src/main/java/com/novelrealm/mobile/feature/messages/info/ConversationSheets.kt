@@ -2,8 +2,10 @@ package com.novelrealm.mobile.feature.messages.info
 
 import android.content.ClipData
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,17 +96,38 @@ internal fun rememberCopy(): (String) -> Unit {
     }
 }
 
-private fun ConversationOverlay?.requiresComposer() = this == ConversationOverlay.Attach ||
-    this is ConversationOverlay.Share || this is ConversationOverlay.Emoji || this == ConversationOverlay.Gif
+/** What the sheet serves, the field or the reactions, may close while it is open. */
+private fun ConversationUiState.closes(overlay: ConversationOverlay?) = when (overlay) {
+    ConversationOverlay.Attach, is ConversationOverlay.Share, ConversationOverlay.Gif -> !canWrite
+    is ConversationOverlay.Emoji -> !canReact
+    else -> false
+}
+
+/**
+ * A block that failed says why under its sheet, which closes for the notice to show. The failures are counted because
+ * one that comes back at once leaves no moment where the block is seen under way.
+ */
+@Composable
+internal fun CloseOnRefusedBlock(refusals: Int, close: () -> Unit) {
+    var seen by remember { mutableIntStateOf(refusals) }
+
+    SideEffect(refusals) {
+        if (refusals != seen) close()
+
+        seen = refusals
+    }
+}
 
 @Composable
 internal fun ConversationSheets(state: ConversationUiState, overlay: OverlayState, events: BubbleEvents) {
     val open = overlay.current
 
-    if (!state.canWrite && open.requiresComposer()) return
-
     val send = events.send
     val close = { overlay.close() }
+
+    CloseOnRefusedBlock(state.refusedBlocks, close)
+
+    if (state.closes(open)) return
 
     when (open) {
         ConversationOverlay.Info, ConversationOverlay.Block -> ConversationInfoSheet(state,

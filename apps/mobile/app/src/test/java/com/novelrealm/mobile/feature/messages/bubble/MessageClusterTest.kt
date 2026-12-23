@@ -2,9 +2,9 @@ package com.novelrealm.mobile.feature.messages.bubble
 
 import com.novelrealm.client.model.ReplyResponse
 import com.novelrealm.client.model.MessageKind
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
-import com.novelrealm.mobile.feature.messages.draft.PendingMessage
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals

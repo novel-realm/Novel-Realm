@@ -124,7 +124,7 @@ class SyncServicePerformanceTest extends SyncServiceFixtureTest {
             String url = prefix + "/" + novel;
             SyncChapterPush[] chapters = IntStream.range(0, chaptersPerNovel)
                     .mapToObj(chapter -> new SyncChapterPush(url + "/" + chapter, "Chapter " + chapter, chapter,
-                            new SyncFlag(true, now), null, null, null, null, 1_000))
+                            new SyncFlag(true, now), null, null, null, null, 1_000, null))
                     .toArray(SyncChapterPush[]::new);
             SyncNovelPush pushed = withChapters(withFavorite(novel(url), now, now), chapters);
             batch.novel(pushed);

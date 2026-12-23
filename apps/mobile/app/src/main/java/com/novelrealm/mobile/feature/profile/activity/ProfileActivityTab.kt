@@ -29,9 +29,6 @@ import com.novelrealm.mobile.core.designsystem.row.NrStickySection
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.activity.SpoilerStatus
-import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.feature.profile.content.TabPlaceholder
 import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
 
@@ -73,12 +70,10 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
     items(posts, key = { it.id }) { post ->
         val span = RailSpan(above = !(context.firstMonth && post == posts.first()),
             below = post != context.last || context.closed || state.page.cursor != null)
-        val error = state.page.revealErrors[post.id]
-        val place = TimelinePlace(span, SpoilerStatus(post.id in state.page.revealing,
-            error?.toUiText()?.resolve()))
+        val place = TimelinePlace(span, state.page.revealErrors[post.id])
 
         ActivityTimelineItem(post, place, TimelineEvents(
-            onOpen = { onAction(ProfileActivityAction.Open(post)) },
+            onOpen = { revealed -> onAction(ProfileActivityAction.Open(post, revealed = revealed)) },
             onNovel = {
                 post.book?.let { onAction(ProfileActivityAction.OpenNovel(CommunityNovel(it.novelId, it.novelRef))) }
             },

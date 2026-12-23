@@ -27,12 +27,14 @@ import com.novelrealm.mobile.core.data.migration.search.MigratedNovel
 import com.novelrealm.mobile.core.data.migration.search.MigrationPick
 import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSearchSettings
+import com.novelrealm.mobile.core.data.novel.asNovelCover
+import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.explore.migratedialog.move
 import com.novelrealm.mobile.feature.explore.migrationconfig.searchSettings
-import com.novelrealm.mobile.feature.explore.migratesearch.move
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -102,13 +104,13 @@ class MigrationListViewModel(
     }
 
     private suspend fun migrating(novelId: Long): MigratingNovel? = migrationNovels.row(novelId)?.let { row ->
-        MigratingNovel(row.migrated, row.novel.thumbnailUrl, row.sourceName, row.chapterCount,
+        MigratingNovel(row.migrated, row.novel.asNovelCover().fetchable(), row.sourceName, row.chapterCount,
             row.latestNumber?.toFloat())
     }
 
     private suspend fun runMigrations() {
         val settings = preferences.searchSettings()
-        val sources = preferences.migrationSources.get()
+        val sources = candidateRepository.chosenSources().map { it.id }
         val mode = CandidateSearch(settings.deepSearch, route.extraQuery.trim().ifEmpty { null })
 
         for (id in state.value.items.map { it.id }) {
@@ -144,7 +146,7 @@ class MigrationListViewModel(
         searches.remove(pick.novelId)?.cancel()
         setResult(pick.novelId, MatchResult.Searching)
         searches[pick.novelId] = viewModelScope.launch {
-            val candidate = candidateRepository.candidate(pick.sourceId, pick.novel)?.takeIf { it.chapterCount > 0 }
+            val candidate = candidateRepository.candidate(pick.target)?.takeIf { it.chapterCount > 0 }
 
             if (candidate == null) {
                 setResult(pick.novelId, MatchResult.NotFound, UiText.Resource(R.string.migration_no_chapters_message))

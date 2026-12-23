@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.explore.globalsearch
 
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
 import com.novelrealm.mobile.core.database.networkNovel
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication

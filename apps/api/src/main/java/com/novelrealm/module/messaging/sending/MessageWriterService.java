@@ -1,8 +1,11 @@
 package com.novelrealm.module.messaging.sending;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -11,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.message.MentionValidator;
 import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
@@ -88,10 +92,13 @@ public class MessageWriterService {
                 .param("post", content.kind() == MessageKind.POST ? content.object() : null)
                 .query(Long.class).single();
 
-        replaceMentions(id, viewer, content.mentions());
-        // A message received while muted must not ring later, even if its push is delayed until after unmute.
-        jdbc.sql("UPDATE dm_member SET alert_after_id = ? WHERE conversation_id = ? AND user_id = ? AND muted")
-                .params(id, conversation, context.peer()).update();
+        linkMentions(id, viewer, content.text(), content.mentions());
+        // A message received while muted must not ring later, even if its push is delayed until after unmute. Any other
+        // message takes the conversation out of the recipient's archives, for them to find what rang.
+        jdbc.sql("""
+                UPDATE dm_member SET alert_after_id = CASE WHEN muted THEN ? ELSE alert_after_id END, archived = archived AND muted
+                WHERE conversation_id = ? AND user_id = ? AND (muted OR archived)
+                """).params(id, conversation, context.peer()).update();
         stream.changed(context, id, EventKind.MESSAGE, true);
         events.publishEvent(new DirectPushEvent(context.peer(), conversation, id));
 
@@ -105,20 +112,36 @@ public class MessageWriterService {
                 """).params(id, conversation, viewer).query(MessageProjection.class).optional().orElseThrow(MessagingAccessService::unavailable);
     }
 
-    public void replaceMentions(long message, long viewer, List<Long> users) {
-        var visible = directory.directMentionCards(users, viewer, true);
+    /**
+     * Links the members named in the text. A mention already there keeps its link while its name stays written, once its
+     * member renames too. One the sender may not make stays plain text: to refuse the message would tell them of a block.
+     */
+    public void linkMentions(long message, long viewer, @Nullable String text, List<Long> users) {
+        var previous = jdbc.sql("SELECT user_id, handle FROM dm_mention WHERE message_id = ?").param(message)
+                .query((r, i) -> new Mention(r.getLong(1), r.getString(2))).list();
+        var picked = directory.directMentionCards(users, viewer, true).values().stream()
+                .map(card -> new Mention(card.id(), card.pseudo())).toList();
+        Set<String> written = MentionValidator.written(text, Stream.concat(previous.stream(), picked.stream())
+                .map(Mention::handle).toList());
+        Set<String> kept = new HashSet<>();
 
-        if (users.size() != visible.size()) {
-            throw MessagingAccessService.invalid(MessagingErrorKind.MENTION_UNAVAILABLE);
+        for (Mention mention : previous) {
+            if (written.contains(mention.handle())) {
+                kept.add(mention.handle());
+            } else {
+                jdbc.sql("DELETE FROM dm_mention WHERE message_id = ? AND user_id = ?").params(message, mention.userId()).update();
+            }
         }
 
-        jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(message).update();
-
-        for (long user : users) {
-            jdbc.sql("INSERT INTO dm_mention(message_id, user_id) VALUES (?, ?)").params(message, user).update();
+        for (Mention mention : picked) {
+            if (written.contains(mention.handle()) && !kept.contains(mention.handle())) {
+                jdbc.sql("INSERT INTO dm_mention(message_id, user_id, handle) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+                        .params(message, mention.userId(), mention.handle()).update();
+            }
         }
     }
 
     public record MessageProjection(long id, long senderId, MessageKind kind, boolean removed) {}
+    private record Mention(long userId, String handle) {}
     private record Receipt(long id, String fingerprint, boolean hidden) {}
 }

@@ -9,6 +9,7 @@ import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,6 +83,34 @@ class GifFavoritesRepositoryTest {
 
         assertEquals(listOf("cat"), api.favorites.getValue(ALICE).map { it.id })
         assertEquals(listOf(cat), repository.favorites().value)
+    }
+
+    @Test
+    fun oneFavouriteTooManyIsRefusedAtOnceOfflineTooAsTheServerWould() = runTest {
+        api.favorites[ALICE] = MutableList(MAX_GIF_FAVORITES) { gifFavorite("full-$it") }
+        repository.sync()
+        api.offline = true
+
+        val refusal = repository.toggle(cat) as ApiResult.Error
+
+        assertEquals("GIF_FAVORITE_LIMIT" to mapOf("max" to "200"), refusal.reason to refusal.args)
+        assertFalse(repository.favorites().value.any { it.id == "cat" })
+        assertTrue(repository.toggle(gif(id = "full-3", url = "")) is ApiResult.Success)
+        assertTrue(repository.toggle(cat) is ApiResult.Success)
+    }
+
+    @Test
+    fun aListOfMessagesAsksAgainForTheFavouritesUntilOneAnswerCame() = runTest {
+        api.offline = true
+        repository.syncOnce()
+        api.offline = false
+        api.favorites[ALICE] = mutableListOf(gifFavorite("owl"))
+
+        repository.syncOnce()
+        repository.syncOnce()
+
+        assertEquals(listOf(owl), repository.favorites().value)
+        assertEquals(1, api.calls.count { it == "list" })
     }
 
     @Test

@@ -40,6 +40,7 @@ import com.novelrealm.module.messaging.conversation.ConversationInboxServiceInte
 public class ConversationInboxServiceIntegrationTest {
 
     private static final String UNREAD = "/api/messaging/unread";
+    private static final String ALERTS = "/api/messaging/conversations/alerts";
 
     @LocalServerPort private int port;
     @Autowired private JdbcClient jdbc;
@@ -110,6 +111,87 @@ public class ConversationInboxServiceIntegrationTest {
         api.send(bob, chat, "Bonjour");
 
         api.call(alice, "DELETE", CHATS + "/" + chat, null, 409);
+    }
+
+    @Test
+    void theOnlyMessageOfARequestIsNeitherHiddenNorLeftInTheCountOnceItIs() throws Exception {
+        Member bob = api.member("Bob");
+        long chat = api.open(bob, alice);
+        long message = api.send(bob, chat, "Bonjour");
+
+        api.call(alice, "DELETE", CHATS + "/" + chat + "/messages/" + message, null, 409);
+
+        assertThat(api.get(alice, CHATS + "?filter=requests").at("/items/0/id").asLong()).isEqualTo(chat);
+
+        jdbc.sql("INSERT INTO dm_hidden(message_id, user_id) VALUES (?, ?)").params(message, alice.id()).update();
+
+        assertThat(api.get(alice, CHATS + "?filter=requests").get("items").size()).isZero();
+        assertThat(api.get(alice, UNREAD).get("requestCount").asLong()).isZero();
+    }
+
+    @Test
+    void aMessageBringsAnArchivedConversationBackToTheListTheEnvelopeAndTheAlerts() throws Exception {
+        Member bob = api.member("Bob");
+        long chat = activeFrom(bob, "Avant");
+        api.call(alice, "PATCH", CHATS + "/" + chat, Map.of("archived", true), 200);
+        assertThat(api.get(alice, ALERTS).get("items").size()).isZero();
+
+        api.send(bob, chat, "Après");
+
+        assertThat(api.get(alice, CHATS).at("/items/0/id").asLong()).isEqualTo(chat);
+        assertThat(api.get(alice, UNREAD).get("unreadConversationCount").asLong()).isEqualTo(1);
+        assertThat(api.get(alice, UNREAD).get("archivedCount").asLong()).isZero();
+        assertThat(api.get(alice, ALERTS).at("/items/0/conversationId").asLong()).isEqualTo(chat);
+    }
+
+    @Test
+    void aMutedArchivedConversationStaysArchivedAndSilent() throws Exception {
+        Member bob = api.member("Bob");
+        long chat = activeFrom(bob, "Avant");
+        api.call(alice, "PATCH", CHATS + "/" + chat, Map.of("archived", true, "muted", true), 200);
+
+        api.send(bob, chat, "Après");
+
+        assertThat(api.get(alice, CHATS).get("items").size()).isZero();
+        assertThat(api.get(alice, CHATS + "?filter=archived").at("/items/0/id").asLong()).isEqualTo(chat);
+        assertThat(api.get(alice, UNREAD).get("unreadConversationCount").asLong()).isZero();
+        assertThat(api.get(alice, ALERTS).get("items").size()).isZero();
+    }
+
+    @Test
+    void theUnreadFilterListsTheUnreadConversationsOfTheInboxAlone() throws Exception {
+        long muted = activeFrom(api.member("Muted"), "Un");
+        api.call(alice, "PATCH", CHATS + "/" + muted, Map.of("muted", true), 200);
+        long archived = activeFrom(api.member("Archived"), "Deux");
+        api.call(alice, "PATCH", CHATS + "/" + archived, Map.of("archived", true), 200);
+        Member reader = api.member("Read");
+        long read = activeFrom(reader, "Trois");
+        long last = api.get(alice, CHATS + "/" + read).at("/lastMessage/id").asLong();
+        api.call(alice, "PUT", CHATS + "/" + read + "/read", Map.of("messageId", last), 204);
+        long plain = activeFrom(api.member("Plain"), "Quatre");
+        Member stranger = api.member("Stranger");
+        api.send(stranger, api.open(stranger, alice), "Cinq");
+
+        var first = api.get(alice, CHATS + "?filter=unread&limit=1");
+        var second = api.get(alice, CHATS + "?filter=unread&limit=1&cursor=" + first.get("nextCursor").asString());
+
+        assertThat(first.at("/items/0/id").asLong()).isEqualTo(plain);
+        assertThat(second.at("/items/0/id").asLong()).isEqualTo(muted);
+        assertThat(second.get("nextCursor").isNull()).isTrue();
+    }
+
+    @Test
+    void aSearchFindsAConversationWithoutItsAccentsAndGoesOnPastItsFirstPage() throws Exception {
+        long older = activeFrom(api.member("Théo"), "Un");
+        activeFrom(api.member("Bob"), "Deux");
+        long newer = activeFrom(api.member("théodore"), "Trois");
+
+        var first = api.get(alice, CHATS + "?q=THEO&limit=1");
+        var second = api.get(alice, CHATS + "?q=THEO&limit=1&cursor=" + first.get("nextCursor").asString());
+
+        assertThat(first.at("/items/0/id").asLong()).isEqualTo(newer);
+        assertThat(second.at("/items/0/id").asLong()).isEqualTo(older);
+        assertThat(second.get("nextCursor").isNull()).isTrue();
     }
 
     @Test

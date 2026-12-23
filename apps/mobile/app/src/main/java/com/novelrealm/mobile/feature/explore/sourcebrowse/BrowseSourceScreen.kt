@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.rounded.Favorite
@@ -49,6 +50,7 @@ import com.novelrealm.mobile.core.designsystem.chip.NrFilterChip
 import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
@@ -86,8 +88,10 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
         val missing = state.missing
 
         when {
-            missing != null -> EmptyScreen(stringResource(R.string.explore_source_not_installed_message,
-                missing.label), Modifier.padding(padding))
+            missing != null -> MissingSourceScreen(missing, Modifier.padding(padding)) { key ->
+                onAction(BrowseSourceAction.AddExtension(key))
+            }
+
             source == null -> LoadingScreen(Modifier.padding(padding))
             else -> SourceNovelGrid(novels, NovelGridDisplay(state.layout, state.columns.count(landscape),
                 navigation.onOpenNovel, openWebView, state.hideInLibraryItems) { novel ->
@@ -117,6 +121,17 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
             onUpdate = { onAction(BrowseSourceAction.UpdateFilters(it)) },
         ))
     }
+}
+
+/** Mihon's MissingSourceScreen, with the way out: the extension that gives the source, while the index lists it. */
+@Composable
+private fun MissingSourceScreen(missing: MissingSource, modifier: Modifier = Modifier, onAdd: (String) -> Unit) {
+    val add = missing.extensionKey?.let { key ->
+        EmptyScreenCommand(stringResource(R.string.explore_extension_add_label), Icons.Outlined.Add) { onAdd(key) }
+    }
+
+    EmptyScreen(stringResource(R.string.explore_source_not_installed_message, missing.label), modifier,
+        listOfNotNull(add))
 }
 
 /** What the bar does besides the actions of the ViewModel: go back, and open the site in the WebView. */

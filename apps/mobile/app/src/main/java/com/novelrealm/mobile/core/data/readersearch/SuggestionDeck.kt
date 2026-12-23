@@ -1,30 +1,17 @@
 package com.novelrealm.mobile.core.data.readersearch
 
 import com.novelrealm.client.model.MemberRelationStatus
-import com.novelrealm.client.model.MemberSuggestionResponse
 import com.novelrealm.mobile.core.data.account.followCommand
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.noticequeue.MemberFeedback
+import com.novelrealm.mobile.core.ui.person.SuggestedReaders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/**
- * Readers suggested to the viewer, or close to a profile. [loaded] says the list arrived, even empty; [failed] that it
- * could not; [touched] holds the suggestions followed or dismissed, so a carousel all acted upon folds away.
- */
-data class SuggestedReaders(
-    val rows: List<MemberSuggestionResponse> = emptyList(),
-    val loaded: Boolean = false,
-    val failed: Boolean = false,
-    val busy: Set<Long> = emptySet(),
-    val touched: Set<Long> = emptySet(),
-    val notices: List<MemberFeedback> = emptyList(),
-)
 
 /** Whose suggestions: the viewer's own when [profileId] is null, else the readers close to that profile. */
 data class SuggestionSource(val limit: Int, val profileId: Long? = null)

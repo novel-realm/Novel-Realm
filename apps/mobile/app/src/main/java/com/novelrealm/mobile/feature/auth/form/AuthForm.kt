@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.password.ForgottenPasswordRow
 
 @Composable
 internal fun AuthForm(
@@ -48,7 +49,7 @@ internal fun AuthForm(
         if (!state.isSubmitting) events.onSubmit(pseudo.value.text, email.value.text, password.value.text)
     }
 
-    val complete = mode.canSubmit(pseudo.value.text, email.value.text, password.value.text)
+    val complete = mode.isFilled(pseudo.value.text, email.value.text, password.value.text)
     val username = if (registering) ContentType.NewUsername else ContentType.Username
     val passwordType = if (registering) ContentType.NewPassword else ContentType.Password
     val notice = state.authNotice()
@@ -100,9 +101,15 @@ internal fun AuthForm(
             passwordField()
         },
         extra = pseudoField.takeIf { registering },
+        help = { SignInHelp(mode) },
         action = { AuthAction(mode, notice, submitStatus(state.isSubmitting, complete), send) },
         switch = { AuthSwitch(mode, enabled = !state.isSubmitting, events.onSwitch) },
     ), modifier)
+}
+
+@Composable
+private fun SignInHelp(mode: AuthFormMode) {
+    if (mode == AuthFormMode.Login) ForgottenPasswordRow()
 }
 
 @Composable
@@ -116,7 +123,8 @@ private fun AuthFormState.authNotice(): AuthNotice? {
     }
 }
 
-private fun AuthFormMode.canSubmit(pseudo: String, email: String, password: String) =
+// The button only waits for every field: a tap then says what credentialError refuses, under the field it concerns.
+private fun AuthFormMode.isFilled(pseudo: String, email: String, password: String) =
     email.isNotBlank() && password.isNotBlank() && (this != AuthFormMode.Register || pseudo.isNotBlank())
 
 @Composable

@@ -1,0 +1,2 @@
+-- The language variant that listed each novel. A novel stored before learns it when its site lists it again.
+ALTER TABLE novel ADD COLUMN remote_variant_id INTEGER;

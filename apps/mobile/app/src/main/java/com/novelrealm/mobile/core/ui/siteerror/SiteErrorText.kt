@@ -1,30 +1,36 @@
 package com.novelrealm.mobile.core.ui.siteerror
 
+import androidx.annotation.StringRes
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
-import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
-import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareSolveException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
-import com.novelrealm.mobile.core.sitenetwork.sites.SiteRateLimitedException
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import java.io.IOException
+
+/** What the reader and the notification of a download say of a chapter its site did not give. */
+@get:StringRes
+val SiteFailure.message: Int
+    get() = when (this) {
+        SiteFailure.LOCKED -> R.string.reader_site_locked_message
+        SiteFailure.CHALLENGE -> R.string.error_site_cloudflare_message
+        SiteFailure.RATE_LIMITED -> R.string.error_site_rate_limited_message
+        SiteFailure.NOT_FOUND -> R.string.reader_site_not_found_message
+        SiteFailure.IMAGES_ONLY -> R.string.reader_site_images_only_message
+        SiteFailure.DOWN -> R.string.reader_site_down_message
+    }
 
 /**
  * What a screen says of a call to a site that failed: a check of the site and a pause are solved by the member, and an
  * HTTP status is named with the WebView to check the site in, as Mihon's ExceptionFormatter says it.
  */
 fun siteErrorText(error: Throwable): UiText = when (error) {
-    is CloudflareChallengeException,
-    is CloudflareSolveException,
-    is BrowserCheckException,
-    -> UiText.Resource(R.string.error_site_cloudflare_message)
-    is SiteRateLimitedException -> UiText.Resource(R.string.error_site_rate_limited_message)
-    is SiteException -> error.httpCode?.let { UiText.Resource(R.string.error_site_http_message, listOf(it)) }
-        ?: UiText.Resource(R.string.error_site_unreadable_message, listOf(error.host))
+    is SiteException -> error.text()
     is IOException -> UiText.Resource(R.string.error_site_connection_message)
     else -> UiText.Resource(R.string.error_site_failed_message)
 }
 
-/** Whether the WebView may get past [error] by hand, as a check of Cloudflare or Anubis. */
-fun Throwable.solvedInWebView(): Boolean =
-    this is CloudflareChallengeException || this is CloudflareSolveException || this is BrowserCheckException
+private fun SiteException.text(): UiText = when (val failure = failure) {
+    SiteFailure.CHALLENGE, SiteFailure.RATE_LIMITED -> UiText.Resource(failure.message)
+    else -> httpCode?.let { UiText.Resource(R.string.error_site_http_message, listOf(it)) }
+        ?: UiText.Resource(R.string.error_site_unreadable_message, listOf(host))
+}

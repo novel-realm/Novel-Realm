@@ -7,9 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.chapter.Chapter
-import com.novelrealm.mobile.core.data.chapteractivity.ChapterActivityRepository
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
 import com.novelrealm.mobile.core.data.chaptercache.ChapterTextLoader
 import com.novelrealm.mobile.core.data.chaptercache.DownloadedTexts
@@ -21,12 +19,11 @@ import com.novelrealm.mobile.core.data.chaptertext.ReaderProgressRepository
 import com.novelrealm.mobile.core.data.chaptertext.ReaderRepository
 import com.novelrealm.mobile.core.data.chaptertext.ReaderSources
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
-import com.novelrealm.mobile.core.data.download.manager.ReaderDownloads as DownloadsOfReader
 import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.download.manager.Downloads
+import com.novelrealm.mobile.core.data.download.manager.ReaderDownloads as DownloadsOfReader
 import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.passage.PassageRepository
-import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.ui.readertext.ReaderTextWarmup
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -44,13 +41,17 @@ class ReaderGraph(private val container: AppContainer, context: Context, chapter
     private val texts by lazy {
         val registry = container.sourceRegistry
 
-        ChapterTextLoader(DownloadedTexts(File(container.folders.files, "downloads")), chapterCache,
-            { registry.get(it.sourceId) ?: registry.sourceOfSite(it.chapter.familyKey) }, Dispatchers.IO)
+        ChapterTextLoader(DownloadedTexts(File(container.folders.files, Downloads.DOWNLOADS_FOLDER)), chapterCache,
+            { registry.ofNovel(it.sourceId, it.chapter.familyKey) }, Dispatchers.IO)
     }
 
     private val preparation by lazy {
-        ReaderChapterPreparation({ container.passageRepository }, { container.anchorRepository },
-            ReaderTextWarmup(appContext, Dispatchers.Default), container.readerPreferences)
+        val text = ReaderTextWarmup(appContext, Dispatchers.Default)
+        val preferences = container.readerPreferences
+
+        ChapterPreparation { chapterId, content, block ->
+            text.warm(chapterId, content, preferences.settings().type, block)
+        }
     }
 
     val readerRepository by lazy {
@@ -59,7 +60,7 @@ class ReaderGraph(private val container: AppContainer, context: Context, chapter
         val pages = container.novelPages
 
         ReaderRepository(ReaderSources(database.handler, database.chapterRepository, database.novelRepository, texts,
-            preparation), requestLinkWork = { pages.wakeLinkLane() })
+            preparation, pages::completeList), requestLinkWork = { pages.wakeLinkLane() })
     }
 
     private val progress = lazy {
@@ -74,10 +75,6 @@ class ReaderGraph(private val container: AppContainer, context: Context, chapter
     }
 
     val progressRepository by progress
-
-    val chapterActivityRepository by lazy {
-        ChapterActivityRepository(container.passageRepository, container.anchorRepository)
-    }
 }
 
 /** The downloads the reader drives, through the downloads' own reader rules, which choose the chapters as Mihon's. */
@@ -93,32 +90,6 @@ private class ManagedDownloads(private val reader: DownloadsOfReader) : ReaderDo
         reader.deleteAfterRead(novel, chapters, finished)
 
     override suspend fun deletePending() = reader.deletePending()
-}
-
-/**
- * How the app makes a chapter ready to open: its marks fetched into the memory the reader draws them from, its words
- * shaped with the reader's type as the preferences hold it at that moment, its paragraphs hashed into the memory the
- * marks are placed from. The passages and anchors are built on first use, as the reader builds them while its chapter
- * loads.
- */
-internal class ReaderChapterPreparation(
-    private val passages: () -> PassageRepository,
-    private val anchors: () -> AnchorRepository,
-    private val text: ReaderTextWarmup,
-    private val preferences: ReaderPreferences,
-) : ChapterPreparation {
-
-    override fun shapeText(chapterId: Long, content: String, block: Int) {
-        text.warm(chapterId, content, preferences.settings().type, block)
-    }
-
-    override suspend fun fetchMarks(serverChapterId: Long) {
-        passages().activities.prefetch(serverChapterId)
-    }
-
-    override suspend fun hashText(serverChapterId: Long, content: String) {
-        anchors().anchorsOf(serverChapterId, content)
-    }
 }
 
 internal class ReaderDiscussions(private val users: UserRepository, private val gifs: GifRepository,

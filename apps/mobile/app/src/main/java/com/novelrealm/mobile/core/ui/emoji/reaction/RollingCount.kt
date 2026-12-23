@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.ui.count.compactCount
 
 /** A count whose digits roll up when it grows and down when it shrinks, as the counters of the social apps. */
 @Composable
@@ -29,7 +30,7 @@ fun RollingCount(count: Long, style: TextStyle, modifier: Modifier = Modifier) {
         label = "rollingCount",
         modifier = modifier,
     ) { value ->
-        NrText(NrTextRole.Inherit, value.toString(), options = NrTextOptions(style = style))
+        NrText(NrTextRole.Inherit, compactCount(value), options = NrTextOptions(style = style))
     }
 }
 

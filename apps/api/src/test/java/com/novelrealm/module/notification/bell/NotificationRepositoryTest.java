@@ -93,40 +93,59 @@ class NotificationRepositoryTest {
     }
 
     @Test
-    void growsTheUnreadReactionGroupOfAMessageWithANewSeq() {
+    void renewsTheUnreadReactionGroupOfAMessageUnderItsLatestReactorWithANewSeq() {
         long group = react(recipient);
         long seqBefore = found(group).getSeq();
 
         assertThat(notifications.findOpenReactionGroup(recipient, "CHAPTER_COMMENT", 1L)).contains(group);
-        assertThat(notifications.growReactionGroup(group, other)).isEqualTo(1);
+        notifications.renewReactionGroup(group, other);
 
-        NotificationEntity grown = found(group);
-        assertThat(grown.getEventCount()).isEqualTo(2);
-        assertThat(grown.getActorId()).isEqualTo(other);
-        assertThat(grown.getSeq()).isGreaterThan(seqBefore);
+        NotificationEntity renewed = found(group);
+        assertThat(renewed.getActorId()).isEqualTo(other);
+        assertThat(renewed.getSeq()).isGreaterThan(seqBefore);
     }
 
     @Test
-    void theLatestReactorActingAgainBringsTheGroupBackWithoutCountingTwice() {
-        long group = react(recipient);
-        long seqBefore = found(group).getSeq();
-
-        assertThat(notifications.growReactionGroup(group, actor)).isEqualTo(1);
-
-        NotificationEntity grown = found(group);
-        assertThat(grown.getEventCount()).isEqualTo(1);
-        assertThat(grown.getSeq()).isGreaterThan(seqBefore);
-    }
-
-    @Test
-    void neverGrowsAReactionGroupOnceRead() {
+    void aGroupOnceReadIsNoLongerOpen() {
         long group = react(recipient);
         found(group).markRead();
         entities.flush();
 
         assertThat(notifications.findOpenReactionGroup(recipient, "CHAPTER_COMMENT", 1L)).isEmpty();
-        assertThat(notifications.growReactionGroup(group, other)).isZero();
         assertThat(notifications.findOpenReactionGroup(other, "CHAPTER_COMMENT", 1L)).isEmpty();
+    }
+
+    @Test
+    void aGroupTakesEveryGestureOfAReactorOnceAndCountsThePeople() {
+        long group = react(recipient);
+        put(other, "🔥");
+        put(other, "😭");
+        vote(other, 1);
+
+        notifications.linkReactions(group, "CHAPTER_COMMENT", 1L, other);
+
+        assertThat(notifications.findShownActors(List.of(group))).singleElement().satisfies(shown -> {
+            assertThat(shown.getActorId()).isEqualTo(actor);
+            assertThat(shown.getPeople()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void aGroupLeavesTheBellWithItsLastReactionAndAVoteTurnedAgainstIsNone() {
+        long group = react(recipient);
+        vote(other, 1);
+        notifications.linkReactions(group, "CHAPTER_COMMENT", 1L, other);
+        nativeQuery("DELETE FROM comment_reaction WHERE user_id = :user", Map.of("user", actor)).executeUpdate();
+        notifications.deleteEmptyReactionGroups("CHAPTER_COMMENT", 1L);
+        assertThat(notifications.findShownActors(List.of(group))).extracting(shown -> shown.getActorId())
+                .containsExactly(other);
+
+        nativeQuery("UPDATE comment_vote SET value = -1 WHERE user_id = :user", Map.of("user", other)).executeUpdate();
+        assertThat(notifications.countByUserIdAndReadFalse(recipient)).isZero();
+        notifications.unlinkVoteAgainst("CHAPTER_COMMENT", 1L, other);
+        notifications.deleteEmptyReactionGroups("CHAPTER_COMMENT", 1L);
+
+        assertThat(notifications.announcedReactions("CHAPTER_COMMENT", 1L)).isFalse();
     }
 
     @Test
@@ -210,7 +229,25 @@ class NotificationRepositoryTest {
     private long react(long authorId) {
         MessagePostedEvent reactedTo =
                 new MessagePostedEvent(SourceKind.CHAPTER_COMMENT, 1L, authorId, chapter, null, "hello");
-        return entities.persistAndFlush(NotificationEntity.reaction(actor, novel, reactedTo)).getId();
+        long group = entities.persistAndFlush(NotificationEntity.reaction(actor, novel, reactedTo)).getId();
+        put(actor, "🔥");
+        notifications.linkReactions(group, "CHAPTER_COMMENT", 1L, actor);
+
+        return group;
+    }
+
+    private void put(long reactor, String emoji) {
+        nativeQuery("""
+                INSERT INTO comment_reaction (source_kind, source_id, user_id, emoji, created_at)
+                VALUES ('CHAPTER_COMMENT', 1, :user, :emoji, now())
+                """, Map.of("user", reactor, "emoji", emoji)).executeUpdate();
+    }
+
+    private void vote(long voter, int value) {
+        nativeQuery("""
+                INSERT INTO comment_vote (source_kind, source_id, user_id, value, created_at)
+                VALUES ('CHAPTER_COMMENT', 1, :user, :value, now())
+                """, Map.of("user", voter, "value", value)).executeUpdate();
     }
 
     private NotificationEntity found(long id) {

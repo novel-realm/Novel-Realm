@@ -19,9 +19,9 @@ import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateError
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateFailure
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.siteerror.siteErrorText
 import java.io.File
-import java.math.BigDecimal
 
 /** Mihon names at most this many chapters in a notification, then counts the others. */
 internal const val NAMED_CHAPTERS = 5
@@ -34,7 +34,7 @@ private const val ERROR_FILE = "library_update/errors.txt"
  */
 internal fun chaptersDescription(chapters: List<Chapter>): UiText {
     val numbers = chapters.filter { it.isRecognizedNumber }.sortedBy { it.chapterNumber }
-        .map { BigDecimal.valueOf(it.chapterNumber).stripTrailingZeros().toPlainString() }.distinct()
+        .map { formatChapterNumber(it.chapterNumber) }.distinct()
     val others = chapters.size - numbers.size
     val unnamed = numbers.size - NAMED_CHAPTERS
 

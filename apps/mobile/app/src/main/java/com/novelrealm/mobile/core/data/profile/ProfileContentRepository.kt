@@ -6,19 +6,16 @@ import com.novelrealm.client.api.MemberStatsApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.MemberCommentKind
 import com.novelrealm.client.model.PinnedPostRequest
-import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.StatsPeriod
-import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.network.safeApiCall
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
 
 /**
  * What the tabs of a profile list: the member's publications by kind, their comments and their reading stats; and,
- * for the owner, the publication pinned first and the posts the outbox sends while the profile is open.
+ * for the owner, the publication pinned first.
  */
 class ProfileContentRepository(
     private val feed: SocialFeedApi,
@@ -26,20 +23,18 @@ class ProfileContentRepository(
     private val comments: MemberCommentsApi,
     private val stats: MemberStatsApi,
     private val profiles: MemberProfileApi,
-    private val outbox: PostOutboxRepository,
 ) {
-    /** The posts sent from now on; the one sent before the profile opened is already in its lists. */
-    val sentPosts: Flow<SocialPostResponse> get() = outbox.sent
+    /** The posts of a member; in a [preview], the owner reads them as a member who does not follow them. */
+    suspend fun posts(memberId: Long, kinds: List<SocialPostKind>, cursor: String?, preview: Boolean = false) =
+        safeApiCall { feed.memberPosts(memberId, cursor, kind = kinds, preview = preview) }
 
-    suspend fun posts(memberId: Long, kinds: List<SocialPostKind>, cursor: String?) =
-        safeApiCall { feed.memberPosts(memberId, cursor, kind = kinds) }
-
-    suspend fun post(postId: Long) = safeApiCall { feed.post(postId) }
+    /** One post of a profile, with the rights [posts] reads the others with. */
+    suspend fun post(postId: Long, preview: Boolean = false) = safeApiCall { feed.post(postId, preview) }
 
     suspend fun revealPost(postId: Long) = safeApiCall { feed.reveal(postId) }
 
-    val removals: Flow<PostChange.Removal> = publications.changes.filterIsInstance<PostChange.Removal>()
-    val visibility: Flow<PostChange.Visibility> = publications.changes.filterIsInstance<PostChange.Visibility>()
+    /** What happens to a post anywhere in the app, from now on. */
+    val changes: Flow<PostChange> get() = publications.changes
 
     suspend fun withdraw(postId: Long) = publications.withdrawPost(postId)
 

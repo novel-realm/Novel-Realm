@@ -155,10 +155,10 @@ class SyncServiceReplayTest extends SyncServiceFixtureTest {
     }
 
     private static SyncChapterPush reading(String url, long duration) {
-        return new SyncChapterPush(url, "", 1, null, null, null, null, null, duration);
+        return new SyncChapterPush(url, "", 1, null, null, null, null, null, duration, null);
     }
 
     private static SyncChapterPush readAt(String url, long at) {
-        return new SyncChapterPush(url, "", 1, null, null, null, null, new SyncReading(at, at), 0);
+        return new SyncChapterPush(url, "", 1, null, null, null, null, new SyncReading(at, at), 0, null);
     }
 }

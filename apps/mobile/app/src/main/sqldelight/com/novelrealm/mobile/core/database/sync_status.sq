@@ -1,27 +1,88 @@
--- What the Settings sync line tells: how many changes wait for the next push. A placeholder category is never pushed,
--- so it never waits, nor does the made-up library of the debug seed, its shelves included, which never leaves the
--- phone.
-countPending:
-WITH seeded(id) AS (
-    SELECT novel.id FROM novel JOIN source ON source.id = novel.source_id WHERE source.family = 'seed'
-),
-seeded_chapter(id) AS (
-    SELECT chapter.id FROM chapter WHERE chapter.novel_id IN (SELECT id FROM seeded)
-),
-seeded_category(id) AS (
-    SELECT id FROM category WHERE uuid LIKE '00000000-5eed-%'
+-- The changes the server does not hold, one per marked row: those the next push sends, by the rule of sync_collect, and
+-- those of the rows the server refused at their version, which stay on the phone until they change or the member asks
+-- for a sync. A placeholder category is never pushed, so it never waits, nor does the made-up library of the debug
+-- seed, its shelves included, which never leaves the phone.
+countUnsent:
+WITH unsent(refused) AS (
+    SELECT EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'novel'
+        AND entity_key = source.family || '|' || novel.remote_url
+        AND sync_rejection.sync_version = novel.sync_version
+    )
+    FROM novel
+    JOIN source ON source.id = novel.source_id
+    WHERE novel.sync_dirty = 1
+    AND source.family != 'seed'
+    UNION ALL
+    SELECT EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'novel'
+        AND entity_key = source.family || '|' || novel.remote_url
+        AND sync_rejection.sync_version = novel.sync_version
+    )
+    FROM novel_category
+    JOIN novel ON novel.id = novel_category.novel_id
+    JOIN source ON source.id = novel.source_id
+    WHERE novel_category.sync_dirty = 1
+    AND source.family != 'seed'
+    AND novel_category.category_id NOT IN (SELECT id FROM category WHERE uuid LIKE '00000000-5eed-%')
+    UNION ALL
+    SELECT EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'novel'
+        AND entity_key = source.family || '|' || novel.remote_url
+        AND sync_rejection.sync_version = novel.sync_version
+    ) OR EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'chapter'
+        AND entity_key = source.family || '|' || novel.remote_url || '|' || chapter.remote_url
+        AND sync_rejection.sync_version = chapter.sync_version
+    )
+    FROM (
+        SELECT id FROM chapter WHERE sync_dirty = 1
+        UNION ALL
+        SELECT chapter_id FROM chapter_position WHERE sync_dirty = 1
+        UNION ALL
+        SELECT chapter_id FROM history WHERE sync_dirty = 1
+    ) AS marked
+    JOIN chapter ON chapter.id = marked.id
+    JOIN novel ON novel.id = chapter.novel_id
+    JOIN source ON source.id = novel.source_id
+    WHERE source.family != 'seed'
+    UNION ALL
+    SELECT EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'category'
+        AND entity_key = category.uuid
+        AND sync_rejection.sync_version = category.sync_version
+    )
+    FROM category
+    WHERE sync_dirty = 1
+    AND id > 0
+    AND name_modified_at > 0
+    AND uuid NOT LIKE '00000000-5eed-%'
+    UNION ALL
+    SELECT EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'preference'
+        AND entity_key = synced_preference.`key`
+        AND sync_rejection.sync_version = synced_preference.sync_version
+    )
+    FROM synced_preference
+    WHERE sync_dirty = 1
+    UNION ALL
+    SELECT EXISTS (
+        SELECT 1 FROM sync_rejection
+        WHERE entity = 'history_clear'
+        AND entity_key = history_clear.scope
+        AND sync_rejection.sync_version = history_clear.cleared_at
+    )
+    FROM history_clear
+    WHERE sync_dirty = 1
 )
-SELECT
-    (SELECT count(*) FROM novel WHERE sync_dirty = 1 AND id NOT IN (SELECT id FROM seeded))
-    + (SELECT count(*) FROM chapter WHERE sync_dirty = 1 AND id NOT IN (SELECT id FROM seeded_chapter))
-    + (SELECT count(*) FROM chapter_position WHERE sync_dirty = 1 AND chapter_id NOT IN (SELECT id FROM seeded_chapter))
-    + (SELECT count(*) FROM history WHERE sync_dirty = 1 AND chapter_id NOT IN (SELECT id FROM seeded_chapter))
-    + (SELECT count(*) FROM history_clear WHERE sync_dirty = 1)
-    + (SELECT count(*) FROM category WHERE sync_dirty = 1 AND id > 0 AND name_modified_at > 0
-        AND id NOT IN (SELECT id FROM seeded_category))
-    + (SELECT count(*) FROM novel_category WHERE sync_dirty = 1 AND novel_id NOT IN (SELECT id FROM seeded)
-        AND category_id NOT IN (SELECT id FROM seeded_category))
-    + (SELECT count(*) FROM synced_preference WHERE sync_dirty = 1) AS pending;
+SELECT count(nullif(refused, 1)) AS pending, count(nullif(refused, 0)) AS refused
+FROM unsent;
 
 getSyncMeta:
 SELECT `key`, value

@@ -2,7 +2,6 @@ package com.novelrealm.mobile.core.data.sync
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.novelrealm.mobile.core.data.history.HISTORY_CLEAR_ALL
-import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.syncbatch.SentChapter
 import com.novelrealm.mobile.core.data.syncbatch.SentNovel
 import com.novelrealm.mobile.core.data.syncbatch.SentRows
@@ -11,7 +10,8 @@ import java.util.Locale
 
 /**
  * The server holds what a batch sent: each row it named loses its mark, unless the member changed it during the push,
- * which left it at a later version to send next time; the reading time sent leaves what this device still owes.
+ * which left it at a later version to send next time; the reading time and the finishes sent leave what this device
+ * still owes.
  */
 internal suspend fun WriteScope.acknowledgeNovels(novels: List<SentNovel>) {
     novels.filter { it.marked }.forEach { database.novelQueries.clearDirty(it.id, it.version) }
@@ -21,6 +21,7 @@ internal suspend fun WriteScope.acknowledgeChapters(chapters: List<SentChapter>)
     chapters.forEach { chapter ->
         if (chapter.marked) database.chapterQueries.clearDirty(chapter.id, chapter.version)
         chapter.positionVersion?.let { database.chapter_positionQueries.clearDirty(chapter.id, it) }
+        chapter.finishes.forEach { database.chapter_finishQueries.delete(chapter.id, it) }
 
         if (chapter.historyVersion != null) {
             database.sync_applyQueries.subtractSentDuration(chapter.duration, chapter.id)
@@ -67,59 +68,39 @@ internal suspend fun WriteScope.applyClearFromSync(scope: String, clearedAt: Lon
     observe(clearedAt)
 }
 
+/** Two categories of one name made one: [absorbed] went, and [kept] took its novels. Both are uuids. */
+data class MergedCategory(val absorbed: String, val kept: String)
+
 /**
- * The server made two categories of the same name one: the memberships of [absorbed] move to [kept], and [absorbed]
- * is deleted at [at], as the server holds it.
+ * The server made two categories of the same name one: the memberships of the absorbed one move to the kept one, and
+ * the absorbed one is deleted at [at], as the server holds it.
  */
-internal suspend fun WriteScope.mergeCategory(absorbed: String, kept: String, at: Long) {
-    val absorbedId = categoryIdOf(absorbed)
-    val keptId = categoryIdOf(kept)
+internal suspend fun WriteScope.mergeCategory(merge: MergedCategory, at: Long) {
+    val absorbedId = categoryIdOf(merge.absorbed)
+    val keptId = categoryIdOf(merge.kept)
 
     database.sync_applyQueries.repointMemberships(keptId, absorbedId)
     database.sync_applyQueries.deleteMembershipsOf(absorbedId)
-    database.categoryQueries.deletedFromSync(at, absorbed)
+    database.categoryQueries.deletedFromSync(at, merge.absorbed)
 }
 
 /**
  * After a merge into an account, a category this device made signed out takes the place of the account's of the same
- * name, whatever its case, as Mihon's restore does: its memberships move there and it goes.
+ * name, whatever its case, as Mihon's restore does: its memberships move there and it goes. Returns those that went.
  */
-internal suspend fun WriteScope.joinCategoriesByName() {
+internal suspend fun WriteScope.joinCategoriesByName(): List<MergedCategory> {
     val categories = database.sync_applyQueries.getNamedCategories().awaitAsList()
     val synced = categories.filter { it.server_category_id != null }
         .groupBy { it.name.lowercase(Locale.ROOT) }
 
-    categories.filter { it.server_category_id == null }.forEach { local ->
-        val kept = synced[local.name.lowercase(Locale.ROOT)]?.firstOrNull() ?: return@forEach
+    return categories.filter { it.server_category_id == null }.mapNotNull { local ->
+        val kept = synced[local.name.lowercase(Locale.ROOT)]?.firstOrNull() ?: return@mapNotNull null
 
         database.sync_applyQueries.repointMemberships(kept.id, local.id)
         database.sync_applyQueries.deleteMembershipsOf(local.id)
         database.sync_applyQueries.deleteUnsyncedCategory(local.id)
         markDirty()
+
+        MergedCategory(local.uuid, kept.uuid)
     }
 }
-
-/**
- * Marks again a row the server refused, at a new version, so that the next push sends it: a retryable refusal once the
- * index of the extensions changed. [key] is the natural key the refusal was stored under.
- */
-internal suspend fun WriteScope.markRefusedRow(entity: String, key: String) {
-    val parts = key.split('|', limit = NATURAL_KEY_PARTS)
-    val sourceId = HttpSource.generateId(parts.first())
-
-    when {
-        entity == REFUSED_CATEGORY -> database.sync_applyQueries.markCategoryDirty(key)
-        entity == REFUSED_PREFERENCE -> database.sync_applyQueries.markPreferenceDirty(key)
-        parts.size < 2 -> Unit
-        entity == REFUSED_NOVEL -> database.sync_applyQueries.markNovelDirty(sourceId, parts.drop(1).joinToString("|"))
-        parts.size == NATURAL_KEY_PARTS -> database.sync_applyQueries.markChapterDirty(parts[2], sourceId, parts[1])
-    }
-
-    database.sync_rejectionQueries.remove(entity, key)
-    markDirty()
-}
-
-private const val NATURAL_KEY_PARTS = 3
-private const val REFUSED_NOVEL = "novel"
-private const val REFUSED_CATEGORY = "category"
-private const val REFUSED_PREFERENCE = "preference"

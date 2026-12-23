@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.libraryupdate
 
 import com.novelrealm.client.model.EditionChapterResponse
 import com.novelrealm.client.model.EditionChaptersResponse
+import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRunner
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
@@ -74,6 +75,7 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
     val manualUpdates = mutableListOf<ManualUpdate>()
     val linked = mutableListOf<List<Long>>()
     val logs = mutableListOf<String>()
+    var categories = emptyList<Category>()
     var signedIn = true
     var current = true
     var syncs = 0
@@ -83,6 +85,7 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
     var serverEditions: List<EditionChaptersResponse>? = emptyList()
     var siteChapters: (Novel) -> List<Chapter> = { emptyList() }
     var failing: Set<Long> = emptySet()
+    var onDownload: () -> Unit = {}
 
     val runner = LibraryUpdateRunner(RunnerParts(
         getNovel = { novels[it] },
@@ -104,8 +107,8 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
         val inputs = JobInputs({ RunProfile("local", 1) }, { current }, { library }, { novels[it] }, { signedIn }, step)
 
         return LibraryUpdateJob(inputs, runner, preferences, JobOutputs(UpdateProgress { _, _, _ -> },
-            { report, _ -> reports += report }, {}, { linked += it }, QueueFeedback(manual = { manualUpdates += it }),
-            log = { logs += it }))
+            { report, _ -> reports += report }, { onDownload() }, { linked += it },
+            QueueFeedback(manual = { manualUpdates += it }), log = { logs += it })) { categories }
     }
 
     private suspend fun fetch(request: RemoteFetch): RemoteNovelUpdate {

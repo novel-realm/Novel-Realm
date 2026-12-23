@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-/** The theme mode and accent of the app: the root theme observes the same preferences, so a choice applies at once. */
+/** The theme and its mode: the root theme observes the same preferences, so a choice applies at once. */
 class AppearanceViewModel(private val preferences: UiPreferences) : ViewModel() {
 
     val uiState: StateFlow<AppearanceUiState> =
@@ -29,7 +29,6 @@ class AppearanceViewModel(private val preferences: UiPreferences) : ViewModel() 
         when (action) {
             is AppearanceAction.SelectThemeMode -> preferences.themeMode.set(action.mode)
             is AppearanceAction.SelectDateFormat -> preferences.dateFormat.set(action.format)
-            is AppearanceAction.SelectAccent -> preferences.accent.set(action.accent)
             is AppearanceAction.SelectAppTheme -> preferences.appTheme.set(action.theme)
             is AppearanceAction.SetPureBlack -> preferences.themeDarkAmoled.set(action.enabled)
             // The screen handles it.

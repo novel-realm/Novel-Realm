@@ -19,7 +19,8 @@ import com.novelrealm.module.catalog.novel.NovelCatalogService;
 /**
  * The work and the edition of a reported sheet: a page of a source nobody reported creates both, or joins the work a
  * migration names as one more of its editions. Every member reads the fields of a work, so only the member who created
- * its default edition rewrites them, at most every {@link #FIELDS_REFRESH}; any other report leaves them.
+ * its default edition rewrites them, at most every {@link #FIELDS_REFRESH}; any other report leaves them, unless that
+ * member deleted their account: the next one to report the edition then takes their place.
  */
 @Service
 class SheetEditionService {
@@ -41,8 +42,8 @@ class SheetEditionService {
 
     /**
      * The edition of the sheet, created with its work when nobody reported it, the fields of its work written again
-     * when the member who created it reports it once they are {@link #FIELDS_REFRESH} old. The reports of one page wait
-     * for each other until their transaction ends. A page already known keeps its work, whatever work the report
+     * when the member who maintains it reports it once they are {@link #FIELDS_REFRESH} old. The reports of one page
+     * wait for each other until their transaction ends. A page already known keeps its work, whatever work the report
      * names to join.
      *
      * @throws com.novelrealm.module.account.throttle.TooManyAttemptsException when the report would create an edition

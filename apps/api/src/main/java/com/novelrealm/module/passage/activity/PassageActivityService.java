@@ -9,13 +9,18 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.EmojiValidator;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.passage.annotation.PassageAnchorService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
@@ -29,7 +34,8 @@ import com.novelrealm.platform.web.ApiException;
  * The marks in the margin of the reader: the comments and reactions of every block of a chapter, counted in one call
  * when the chapter opens, and the reactions a reader toggles on a block. The server holds no text of the chapter, so
  * an anchor counts at the index it was written at; the same counts also go out one per anchor, for the app to place
- * on its own blocks. The comments and reactions of the members hidden from the reader are not counted.
+ * on its own blocks. The comments and reactions of the members hidden from the reader are not counted,
+ * nor are the comments the reader reported.
  */
 @Service
 class PassageActivityService {
@@ -40,17 +46,23 @@ class PassageActivityService {
     private final PassageAnnotationRepository annotationRepository;
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
+    private final CommunityReportService reports;
 
     private final CommunityPolicyService policy;
+    private final ApplicationEventPublisher events;
 
     PassageActivityService(CommunityPolicyService policy,
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
-            UserDirectoryService userDirectory) {
+            UserDirectoryService userDirectory,
+            CommunityReportService reports,
+            ApplicationEventPublisher events) {
         this.policy = policy;
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
+        this.reports = reports;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -59,7 +71,8 @@ class PassageActivityService {
         anchorService.requireChapter(chapterId);
         Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
-        List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden);
+        List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden,
+                reports.reportedBy(userId, Target.PASSAGE_COMMENT));
         List<ReactionTallyProjection> reactions = annotationRepository.tallyReactions(chapterId, userId, hidden);
 
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
@@ -78,9 +91,9 @@ class PassageActivityService {
 
     /**
      * Puts the emoji on the block, or removes it when the reader had put it; a reader may put several emojis on a
-     * block. The app removes a reaction by the anchor it was stored with, which may name a former text of the block.
-     * The toggles of one reader run one after the other: two taps at once would both find nothing to remove, and both
-     * store the emoji.
+     * block. A request that says the state it wants, and finds it, changes nothing. The app removes a reaction by the
+     * anchor it was stored with, which may name a former text of the block. The toggles of one reader run one after the
+     * other: two taps at once would both find nothing to remove, and both store the emoji.
      *
      * @throws ApiException when the app sent no hash of the block, or the string is not an emoji
      */
@@ -92,12 +105,18 @@ class PassageActivityService {
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_EMOJI));
 
         userDirectory.lockWriter(userId);
-        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         List<PassageAnnotationEntity> onThisBlock = annotationRepository.findReactions(anchor, userId).stream()
                 .filter(reaction -> emoji.equals(qualified(reaction.getEmoji())))
                 .filter(reaction -> reaction.anchor().equals(anchor))
                 .toList();
+        Boolean wanted = request.active();
+
+        if (wanted != null && wanted != onThisBlock.isEmpty()) {
+            return reactionsOf(anchor, userId);
+        }
+
+        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         if (onThisBlock.isEmpty()) {
             annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji));
@@ -107,6 +126,7 @@ class PassageActivityService {
 
         // Counted again from the database, or the chip would jump back under the finger.
         annotationRepository.flush();
+        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.PASSAGE_COMMENT));
 
         return reactionsOf(anchor, userId);
     }

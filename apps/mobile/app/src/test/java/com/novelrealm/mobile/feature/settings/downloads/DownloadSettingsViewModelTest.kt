@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.settings.downloads
 import com.novelrealm.mobile.core.data.category.CategoryRepository
 import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
+import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.work.DownloadQueueRepository
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -31,8 +32,11 @@ class DownloadSettingsViewModelTest {
         val state get() = viewModel.uiState.value
     }
 
-    private suspend fun TestScope.screen(): Screen {
+    private suspend fun TestScope.screen(prepare: suspend (DownloadTestbed) -> Unit = {}): Screen {
         val bed = DownloadTestbed.open(backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+        prepare(bed)
+
         val queue = DownloadQueueRepository(bed.manager, { null }, bed.preferences)
         val viewModel = DownloadSettingsViewModel(bed.preferences, basePreferences,
             CategoryRepository(bed.db.handler), queue)
@@ -103,5 +107,19 @@ class DownloadSettingsViewModelTest {
         runCurrent()
 
         assertEquals(QueueSummary(4, paused = true), screen.state.queue)
+    }
+
+    @Test
+    fun theQueueRowCountsTheChaptersInErrorAsTheQueueDoes() = runTest {
+        val screen = screen { bed ->
+            val (novel, chapters) = bed.novelWithChapters(3)
+
+            bed.manager.downloadChapters(novel, chapters, autoStart = false)
+            bed.manager.queueState.value.first().status = Download.State.ERROR
+        }
+
+        runCurrent()
+
+        assertEquals(QueueSummary(3, paused = true), screen.state.queue)
     }
 }

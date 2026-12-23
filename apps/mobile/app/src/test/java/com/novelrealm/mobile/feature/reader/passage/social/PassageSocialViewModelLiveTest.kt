@@ -5,6 +5,8 @@ import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
+import com.novelrealm.mobile.core.data.account.Restriction
+import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -29,6 +31,7 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -71,6 +74,7 @@ class PassageSocialViewModelLiveTest {
     }
 
     private val server = MutableSharedFlow<LiveSignal>()
+    private val restrictions = MutableSharedFlow<RestrictionChange>()
     private val liveApi = FakeChapterLiveApi().apply { onConnect = { openedConnection(server) } }
 
     @Test
@@ -102,6 +106,20 @@ class PassageSocialViewModelLiveTest {
     }
 
     @Test
+    fun aChangeWhileTheThreadOpensHandsItsFirstAnswerToTheNextRequest() = runTest {
+        passageCommentApi.onThread = {
+            if (threadRequests.isEmpty()) awaitFirstAnswer() else throw IOException("tunnel")
+        }
+
+        val viewModel = shownViewModel()
+
+        receive(discussionEvent(SourceKind.PASSAGE_COMMENT))
+
+        assertEquals(false, viewModel.uiState.value.threadLoading)
+        assertEquals(true, viewModel.uiState.value.threadLoadFailed)
+    }
+
+    @Test
     fun aChangeOfTheChapterCommentsLeavesThePassagesAlone() = runTest {
         shownViewModel()
 
@@ -109,6 +127,22 @@ class PassageSocialViewModelLiveTest {
 
         assertEquals(1, activityRequests)
         assertEquals(listOf(OPEN_BLOCK), threadRequests)
+    }
+
+    @Test
+    fun aBlockOverTheOpenThreadReadsTheMarksAndTheThreadAgain() = runTest {
+        val kept = passageComment(id = 5, body = "Bien vu")
+        activity = chapterActivity(blocks = listOf(blockActivity(OPEN_BLOCK, commentCount = 2)))
+        thread = listOf(kept, passageComment(id = 6, body = "Hidden"))
+
+        val viewModel = shownViewModel()
+        activity = chapterActivity(blocks = listOf(blockActivity(OPEN_BLOCK, commentCount = 1)))
+        thread = listOf(kept)
+        restrictions.emit(RestrictionChange(1L, Restriction.Block, active = true))
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        assertEquals(listOf(kept), viewModel.uiState.value.thread)
+        assertEquals(1L, viewModel.uiState.value.activity.getValue(OPEN_BLOCK).commentCount)
     }
 
     @Test
@@ -136,6 +170,11 @@ class PassageSocialViewModelLiveTest {
         assertEquals(listOf(OPEN_BLOCK, OPEN_BLOCK), threadRequests)
     }
 
+    private suspend fun awaitFirstAnswer(): Nothing {
+        threadRequests += OPEN_BLOCK
+        awaitCancellation()
+    }
+
     private suspend fun TestScope.receive(signal: LiveSignal) {
         server.emit(signal)
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
@@ -151,7 +190,7 @@ class PassageSocialViewModelLiveTest {
         )
 
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(liveApi, backgroundScope),
-            notificationRepository())
+            notificationRepository(), restrictions)
 
         val viewModel = PassageSocialViewModel(CHAPTER_ID, PassageRepository(passageActivityApi, passageCommentApi),
             updates, composer, AnchorRepository(FakeAnnotationAnchorApi()))

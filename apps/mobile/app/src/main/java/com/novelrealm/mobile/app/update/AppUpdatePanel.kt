@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import java.io.File
 
 private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
@@ -50,6 +51,8 @@ fun AppUpdatePanel(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val pendingInstall = uiState.pendingInstall
+
+    ReloadEffect { viewModel.onAction(AppUpdateAction.Returned) }
 
     SideEffect(pendingInstall) {
         if (pendingInstall != null) {
@@ -71,12 +74,12 @@ internal fun AppUpdateDialog(
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
-    val canPutOff = !offer.required && download !is UpdateDownload.Running
-
     val putOff = { onAction(AppUpdateAction.Dismiss) }
+    // During the download only the button puts the update off: a touch beside the prompt must not lose what came in.
+    val closesOutside = !offer.required && download !is UpdateDownload.Running
     val title = if (offer.required) R.string.app_update_required_title else R.string.app_update_available_title
 
-    NrDialog(stringResource(title), putOff.takeIf { canPutOff }, modifier) {
+    NrDialog(stringResource(title), putOff.takeIf { closesOutside }, modifier) {
         AppUpdateMessage(offer, download)
         AppUpdatePrimaryButton(download, onAction)
 
@@ -85,7 +88,7 @@ internal fun AppUpdateDialog(
                 { uriHandler.openUri(notes) }, Modifier.fillMaxWidth())
         }
 
-        if (canPutOff) {
+        if (!offer.required) {
             NrButton(NrButtonSpec(stringResource(R.string.app_update_later_label), NrButtonKind.Text),
                 putOff, Modifier.fillMaxWidth())
         }

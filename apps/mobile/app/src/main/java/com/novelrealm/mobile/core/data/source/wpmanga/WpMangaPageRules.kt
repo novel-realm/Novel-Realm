@@ -12,6 +12,7 @@
 // from the theme and site files.
 package com.novelrealm.mobile.core.data.source.wpmanga
 
+import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import com.novelrealm.mobile.core.data.source.http.get
 import com.novelrealm.mobile.core.data.source.online.asJsoup
 import kotlinx.serialization.Serializable
@@ -22,7 +23,8 @@ import org.jsoup.nodes.Document
 
 /**
  * What the reader of WP Manga does to a chapter page, `chapterPage` in a theme or site file: [protector] decrypts the
- * chapter of its protector, and [singlePagerToList] asks again for a chapter split across pages as one.
+ * chapter of its protector, and [singlePagerToList] asks again for a chapter split across pages as one, and refuses it
+ * when the site still answers one page of it.
  */
 @Serializable
 data class WpMangaPageRules(val protector: Boolean = true, val singlePagerToList: Boolean = true)
@@ -30,11 +32,15 @@ data class WpMangaPageRules(val protector: Boolean = true, val singlePagerToList
 /** The page of the chapter at [chapterUrl], whole and decrypted as [rules] say. */
 suspend fun OkHttpClient.chapterPage(chapterUrl: String, headers: Headers, rules: WpMangaPageRules): Document {
     val first = get(chapterUrl, headers).asJsoup()
-    val document = if (rules.singlePagerToList && first.selectFirst("#single-pager") != null) {
+    val document = if (rules.singlePagerToList && first.isSplit()) {
         get(chapterUrl.toHttpUrl().newBuilder().addQueryParameter("style", "list").build(), headers).asJsoup()
+            .also { if (it.isSplit()) throw PageChangedException(chapterUrl, "whole chapter") }
     } else {
         first
     }
 
     return if (rules.protector) unprotected(document) else document
 }
+
+/** Whether this page of a chapter is one of several, which the pager of WP Manga leads through. */
+private fun Document.isSplit(): Boolean = selectFirst("#single-pager") != null

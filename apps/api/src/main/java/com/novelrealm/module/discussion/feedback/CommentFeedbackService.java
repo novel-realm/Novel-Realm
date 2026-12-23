@@ -9,10 +9,16 @@ import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
+import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 
-/** The source locks the reader and checks the message before a vote or reaction. */
+/**
+ * The source locks the reader and checks the message before a vote or reaction. A gesture that says the state it wants,
+ * sent again after its answer was lost, finds that state and changes nothing: it neither takes the first one back nor
+ * tells the author twice.
+ */
 @Service
 public class CommentFeedbackService {
 
@@ -27,7 +33,14 @@ public class CommentFeedbackService {
         this.events = events;
     }
 
-    public CommentReactionsResponse react(Long readerId, MessagePostedEvent target, String emoji) {
+    public CommentReactionsResponse react(Long readerId, MessagePostedEvent target, ReactToCommentRequest gesture) {
+        String emoji = gesture.emoji();
+        Boolean wanted = gesture.active();
+
+        if (wanted != null && wanted == reactions.holds(target.kind(), target.messageId(), readerId, emoji)) {
+            return reactions.current(target.kind(), target.messageId(), readerId);
+        }
+
         CommentReactionsResponse after = reactions.toggle(target.kind(), target.messageId(), readerId, emoji);
         boolean added = EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent();
         changed(readerId, target, added);
@@ -35,7 +48,14 @@ public class CommentFeedbackService {
         return after;
     }
 
-    public CommentVotesResponse vote(Long readerId, MessagePostedEvent target, int value) {
+    public CommentVotesResponse vote(Long readerId, MessagePostedEvent target, VoteOnCommentRequest gesture) {
+        int value = gesture.value();
+        Boolean wanted = gesture.active();
+
+        if (wanted != null && wanted == votes.holds(target.kind(), target.messageId(), readerId, value)) {
+            return votes.current(target.kind(), target.messageId(), readerId);
+        }
+
         CommentVotesResponse after = votes.vote(target.kind(), target.messageId(), readerId, value);
         changed(readerId, target, after.myVote() == CommentVotesResponse.VOTE_FOR);
 
@@ -43,10 +63,12 @@ public class CommentFeedbackService {
     }
 
     private void changed(Long readerId, MessagePostedEvent target, boolean positive) {
-        if (positive && !readerId.equals(target.authorId())) {
-            events.publishEvent(new ReactionPostedEvent(readerId, target));
+        if (!readerId.equals(target.authorId())) {
+            events.publishEvent(positive
+                    ? new ReactionPostedEvent(readerId, target)
+                    : new ReactionPostedEvent.Withdrawn(readerId, target));
         }
 
-        events.publishEvent(new DiscussionChangedEvent(target.chapterId(), target.kind(), target.blockIndex()));
+        events.publishEvent(new DiscussionChangedEvent(target.chapterId(), target.kind()));
     }
 }

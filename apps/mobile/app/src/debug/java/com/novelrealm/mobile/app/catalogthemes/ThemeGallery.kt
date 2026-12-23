@@ -9,11 +9,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.novelrealm.mobile.app.catalog.CatalogFamily
 import com.novelrealm.mobile.app.root.AppSystemBars
-import com.novelrealm.mobile.core.data.preferences.AccentId
 import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
-import com.novelrealm.mobile.core.designsystem.theme.AccentPalette
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
@@ -31,10 +29,7 @@ internal val ThemeGallery = CatalogFamily("Thèmes de l’application", "mihon-t
 
 @Composable
 private fun ThemeGalleryPage(initial: NrAppearance, close: () -> Unit) {
-    val initialAccent = AccentId.entries.firstOrNull { AccentPalette.named(it.id) == initial.accent }
-        ?: AccentId.DEFAULT
     var mode by rememberSaveable { mutableStateOf(if (initial.dark) ThemeMode.DARK else ThemeMode.LIGHT) }
-    var accent by rememberSaveable { mutableStateOf(initialAccent) }
     var theme by rememberSaveable { mutableStateOf(com.novelrealm.mobile.core.data.preferences.AppTheme.named(
         initial.choice.theme.id) ?: com.novelrealm.mobile.core.data.preferences.AppTheme.DEFAULT) }
     var format by rememberSaveable { mutableStateOf(CalendarDateFormat.SYSTEM) }
@@ -48,12 +43,10 @@ private fun ThemeGalleryPage(initial: NrAppearance, close: () -> Unit) {
     val choice = AppThemeChoice(theme, black)
     BackHandler(onBack = close)
     AppSystemBars(dark)
-    NovelRealmTheme(NrAppearance(dark, AccentPalette.named(accent.id), initial.motion, PaletteOptions.fromId(
-        choice.theme.id, choice.pureBlack))) {
-        AppearanceContent(AppearanceUiState(mode, accent, choice, format, CatalogDay), { action ->
+    NovelRealmTheme(NrAppearance(dark, initial.motion, PaletteOptions.fromId(choice.theme.id, choice.pureBlack))) {
+        AppearanceContent(AppearanceUiState(mode, choice, format, CatalogDay), { action ->
             when (action) {
                 is AppearanceAction.SelectThemeMode -> mode = action.mode
-                is AppearanceAction.SelectAccent -> accent = action.accent
                 is AppearanceAction.SelectAppTheme -> theme = action.theme
                 is AppearanceAction.SetPureBlack -> black = action.enabled
                 is AppearanceAction.SelectDateFormat -> format = action.format

@@ -7,9 +7,11 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
+import com.novelrealm.module.catalog.edition.EditionService.SourcePage;
 import com.novelrealm.module.catalog.extension.ExtensionIndexService;
 import com.novelrealm.module.catalog.extension.ExtensionSiteResponse;
 import com.novelrealm.module.catalog.extension.UnknownSourceException;
@@ -44,14 +46,24 @@ class SheetValidatorTest {
         SheetReportRequest validated = validator.validated(report("romans-be", "fr", "/roman/saga", "/roman/saga/1"));
 
         assertThat(validated.source()).isEqualTo("romans");
-        assertThat(validator.familyOf("romans-be")).isEqualTo("romans");
+        assertThat(validator.pageOf("romans-be", "/roman/saga")).isEqualTo(new SourcePage("romans", "/roman/saga"));
     }
 
     @Test
     void looksUpASourceTheIndexDoesNotListUnderItsOwnKey() {
         when(extensionIndex.requireSite("legacy")).thenThrow(new UnknownSourceException());
 
-        assertThat(validator.familyOf("legacy")).isEqualTo("legacy");
+        assertThat(validator.pageOf("legacy", " /saga ")).isEqualTo(new SourcePage("legacy", "/saga"));
+    }
+
+    @Test
+    void looksUpAPageUnderTheAddressAReportOfItIsKeptAt() {
+        when(extensionIndex.requireSite("romans")).thenReturn(ROMANS);
+
+        assertThat(validator.pageOf("romans", "//www.romans.example/roman/saga").address()).isEqualTo("/roman/saga");
+        assertThat(validator.pageOf("romans", "https://www.romans.example?id=1").address()).isEqualTo("/?id=1");
+        assertThat(validator.pageOf("romans", "https://elsewhere.example/saga").address())
+                .isEqualTo("https://elsewhere.example/saga");
     }
 
     @Test
@@ -81,10 +93,9 @@ class SheetValidatorTest {
 
     @Test
     void keepsAnAddressFromTheRootOfTheSiteAsItIs() {
-        assertThat(SheetValidator.relativeAddress(ROMANS, " /roman/saga ")).isEqualTo("/roman/saga");
-        assertThat(SheetValidator.relativeAddress(ROMANS, "/roman/saga?page=2#top"))
-                .isEqualTo("/roman/saga?page=2#top");
-        assertThat(SheetValidator.relativeAddress(ROMANS, "//WWW.Romans.example")).isEqualTo("/");
+        assertThat(SheetValidator.addressOnSite(ROMANS, " /roman/saga ")).isEqualTo("/roman/saga");
+        assertThat(SheetValidator.addressOnSite(ROMANS, "/roman/saga?page=2#top")).isEqualTo("/roman/saga?page=2#top");
+        assertThat(SheetValidator.addressOnSite(ROMANS, "//WWW.Romans.example")).isEqualTo("/");
     }
 
     @Test
@@ -92,22 +103,16 @@ class SheetValidatorTest {
         for (String address : List.of("roman/saga", "@evil.example/roman/saga", ":1@evil.example/roman/saga",
                 ".evil.example/roman/saga", "/\\evil.example/roman/saga", "?page=2", "/roman/saga\tevil",
                 "/roman\n/saga", "https://www.romans.example//evil.example/roman/saga")) {
-            assertThatThrownBy(() -> SheetValidator.relativeAddress(ROMANS, address))
-                    .as(address)
-                    .isInstanceOfSatisfying(ApiException.class,
-                            refused -> assertThat(refused.code().name()).isEqualTo("ADDRESS_NOT_ON_SOURCE"));
+            assertThat(SheetValidator.addressOnSite(ROMANS, address)).as(address).isNull();
         }
     }
 
     @Test
-    void refusesAReportWhosePageOrChapterHasNoPathFromTheRoot() {
+    void refusesAReportWhosePageHasNoPathFromTheRoot() {
         when(extensionIndex.requireSite("romans")).thenReturn(ROMANS);
         SheetReportRequest page = report("romans", "fr", "@evil.example/roman/saga", "/roman/saga/1");
-        SheetReportRequest chapter = report("romans", "fr", "/roman/saga", "@evil.example/roman/saga/1");
 
         assertThatThrownBy(() -> validator.validated(page)).isInstanceOfSatisfying(ApiException.class,
-                refused -> assertThat(refused.code().name()).isEqualTo("ADDRESS_NOT_ON_SOURCE"));
-        assertThatThrownBy(() -> validator.validated(chapter)).isInstanceOfSatisfying(ApiException.class,
                 refused -> assertThat(refused.code().name()).isEqualTo("ADDRESS_NOT_ON_SOURCE"));
     }
 
@@ -115,20 +120,22 @@ class SheetValidatorTest {
     void refusesAnAddressOnAnotherSiteOrOfAnotherScheme() {
         for (String address : List.of("https://elsewhere.example/roman/saga", "//elsewhere.example/saga",
                 "ftp://www.romans.example/saga", "javascript:alert(1)", "https://www.romans.example:bad/saga")) {
-            assertThatThrownBy(() -> SheetValidator.relativeAddress(ROMANS, address))
-                    .as(address)
-                    .isInstanceOfSatisfying(ApiException.class,
-                            refused -> assertThat(refused.code().name()).isEqualTo("ADDRESS_NOT_ON_SOURCE"));
+            assertThat(SheetValidator.addressOnSite(ROMANS, address)).as(address).isNull();
         }
     }
 
     @Test
-    void refusesAChapterOnAnotherSite() {
+    void leavesOutAloneAChapterWhoseAddressIsNotOneOfTheSite() {
         when(extensionIndex.requireSite("romans")).thenReturn(ROMANS);
-        SheetReportRequest report = report("romans", "fr", "/roman/saga", "https://elsewhere.example/1");
+        List<SheetChapterRequest> chapters = Stream.of("/roman/saga/1", "https://elsewhere.example/2",
+                "@evil.example/3", "", "/roman/saga/" + "4".repeat(512), "/roman/saga/5")
+                .map(address -> new SheetChapterRequest(address, "One", null, null)).toList();
 
-        assertThatThrownBy(() -> validator.validated(report)).isInstanceOfSatisfying(ApiException.class,
-                refused -> assertThat(refused.code().name()).isEqualTo("ADDRESS_NOT_ON_SOURCE"));
+        SheetReportRequest validated = validator.validated(new SheetReportRequest("romans", "/roman/saga", "fr",
+                "Saga", null, null, null, chapters));
+
+        assertThat(validated.chapters()).extracting(SheetChapterRequest::address)
+                .containsExactly("/roman/saga/1", "/roman/saga/5");
     }
 
     @Test

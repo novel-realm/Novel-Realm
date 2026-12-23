@@ -9,10 +9,9 @@ sealed interface ReviewsAction {
     data class Rate(val rating: Int) : ReviewsAction
     data class ChangeBody(val body: String) : ReviewsAction
     data object Save : ReviewsAction
-    data object Publish : ReviewsAction
+    /** Sends again the publication that failed: the first goes through the composer. */
+    data object RetryPublication : ReviewsAction
     data object Delete : ReviewsAction
     data class FinishDeletion(val noticeId: String, val undo: Boolean) : ReviewsAction
-    /** The member left the editor without saving: the form goes back to the published review. */
-    data object DiscardDraft : ReviewsAction
     data object AcknowledgeSave : ReviewsAction
 }

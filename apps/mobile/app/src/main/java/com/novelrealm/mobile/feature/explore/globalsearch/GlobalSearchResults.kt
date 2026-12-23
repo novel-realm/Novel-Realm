@@ -52,6 +52,8 @@ import com.novelrealm.mobile.feature.explore.languages.sourceLanguageName
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceCover
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceCoverLook
+import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
+import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import kotlinx.coroutines.flow.StateFlow
 
 /** A source and what its search found; its header opens the browse of the source on the same search, if it can. */

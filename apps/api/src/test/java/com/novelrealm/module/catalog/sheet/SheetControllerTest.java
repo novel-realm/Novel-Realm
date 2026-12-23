@@ -97,7 +97,7 @@ class SheetControllerTest {
             coverUrl   | "http://img.example/a.jpg"         | coverUrl            | INVALID_FORMAT
             joinWorkId | 0                                  | joinWorkId          | INVALID_ID
             chapters   | null                               | chapters            | FIELD_REQUIRED
-            chapters   | [{"address": ""}]                  | chapters[0].address | FIELD_REQUIRED
+            chapters   | [{"address": null}]                | chapters[0].address | FIELD_REQUIRED
             chapters   | [{"address": "a", "number": -1}]   | chapters[0].number  | VALUE_TOO_SMALL
             """)
     void refusesAReportOutOfShape(String field, String value, String path, String code) {

@@ -27,6 +27,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.feature.socialfeed.suggestions.FollowingFeedPanel
 import com.novelrealm.mobile.feature.socialfeed.suggestions.SuggestionLinks
@@ -41,14 +42,16 @@ fun CommunityEmpty(modifier: Modifier = Modifier) {
 
 /**
  * Where an empty « Abonnements » leads: to « Communauté », to the search of readers to follow, and to the profile of a
- * reader it suggests.
+ * reader it suggests or a [message] to them.
  */
-data class FeedElsewhere(val community: () -> Unit, val readers: () -> Unit, val profile: (Long) -> Unit)
+data class FeedElsewhere(val community: () -> Unit, val readers: () -> Unit, val profile: (Long) -> Unit,
+    val message: (Long) -> Unit)
 
-/** An empty « Abonnements »: « Communauté » meanwhile, then readers to follow right here. */
+/** An empty « Abonnements »: « Communauté » meanwhile, then readers to follow right here; [say] shows a failure. */
 @Composable
-fun FollowingEmpty(elsewhere: FeedElsewhere, modifier: Modifier = Modifier) {
-    FollowingFeedPanel(SuggestionLinks(elsewhere.profile, elsewhere.readers), elsewhere.community, modifier)
+fun FollowingEmpty(elsewhere: FeedElsewhere, say: (UiText) -> Unit, modifier: Modifier = Modifier) {
+    FollowingFeedPanel(SuggestionLinks(elsewhere.profile, elsewhere.message, elsewhere.readers, say),
+        elsewhere.community, modifier)
 }
 
 /** A tab that could not load anything: the reason and « Réessayer », as on the other screens of the app. */

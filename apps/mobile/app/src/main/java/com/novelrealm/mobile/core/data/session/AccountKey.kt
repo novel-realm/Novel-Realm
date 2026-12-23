@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.session
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.novelrealm.mobile.core.database.profile.ProfileKey
 import java.net.URLEncoder
 
 /**
@@ -44,3 +45,6 @@ fun SharedPreferences.adoptFor(account: AccountKey, legacyKey: String, keyOf: (S
         remove(former)
     }
 }
+
+/** The profile that holds the reading of this account: the phone's own while signed out, or without its id. */
+val AccountKey?.profile: ProfileKey get() = ProfileKey.of(this?.name?.toLongOrNull())

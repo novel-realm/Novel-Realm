@@ -99,6 +99,23 @@ class EditionServiceTest {
                 .isInstanceOf(EditionNotFoundException.class);
     }
 
+    /** The account of the reporter may be deleted while another member's report corrects the language. */
+    @Test
+    void aCorrectedLanguageLeavesTheReporterAsAnotherTransactionLeftIt() {
+        long bruno = EditionRepositoryTest.member(entities, "bruno");
+        Long editionId = editions.create(EditionRepositoryTest.novel(entities, "saga"), SAGA_AT_SOURCE, alice).id();
+        entities.flush();
+        entities.getEntityManager().createNativeQuery("UPDATE novel_editions SET reported_by = NULL WHERE id = :id")
+                .setParameter("id", editionId)
+                .executeUpdate();
+
+        editions.correctLanguage(editionId, "en");
+        reportedAgo(editionId, INTERVAL.plusMinutes(1));
+
+        assertThat(editions.requireEdition(editionId).language()).isEqualTo("en");
+        assertThat(editions.takeFieldsWrite(editionId, bruno, INTERVAL)).isTrue();
+    }
+
     @Test
     void aWorkKeepsItsOwnEditionAsDefaultWhenAMergeBringsInAnOlderOne() {
         long absorbed = EditionRepositoryTest.novel(entities, "absorbed");

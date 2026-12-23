@@ -31,12 +31,12 @@ class SessionStore(private val tokenStore: TokenStore) {
 
     private val mutableSessionExpired = MutableStateFlow(false)
 
-    /** True only when the session ended on a 401, so that the sign-in screen can say why. */
+    /** True when the session ended without a sign-out, so that the sign-in screen can say why. */
     val sessionExpired: StateFlow<Boolean> = mutableSessionExpired.asStateFlow()
 
     private val mutableAccountDeleted = MutableStateFlow(false)
 
-    /** True when that 401 said the account itself was deleted, on another device or on the web site. */
+    /** True when it ended with the account itself, deleted here, on another device or on the web site. */
     val accountDeleted: StateFlow<Boolean> = mutableAccountDeleted.asStateFlow()
 
     /** [store] hears every start and end of a session from now on, and at once the account signed in, if any. */
@@ -77,12 +77,12 @@ class SessionStore(private val tokenStore: TokenStore) {
     }
 
     /**
-     * The server deleted [deleted]: the session ends, then the device forgets what it kept of the account. The caller
-     * names the account as it was before the deletion, since a call answered 401 in between ends the session first.
+     * The server deleted [deleted]: the holders learn which account goes, then the session ends. The caller names the
+     * account as it was before the deletion, since a call answered 401 in between ends the session first.
      */
     fun onAccountDeleted(deleted: AccountKey? = mutableAccount.value) {
-        onLoggedOut()
         deleted?.let { account -> scoped.forEach { it.onAccountDeleted(account) } }
+        endUnasked(accountDeleted = true)
     }
 
     /**
@@ -92,19 +92,22 @@ class SessionStore(private val tokenStore: TokenStore) {
     fun onUnauthorized(reason: String? = null) {
         if (!mutableIsAuthenticated.value) return
 
-        val account = mutableAccount.value
         val deleted = reason == ACCOUNT_DELETED_REASON
 
-        clearSession()
-        mutableAccountDeleted.value = deleted
-        mutableSessionExpired.value = true
+        if (deleted) mutableAccount.value?.let { gone -> scoped.forEach { it.onAccountDeleted(gone) } }
 
-        if (deleted) account?.let { gone -> scoped.forEach { it.onAccountDeleted(gone) } }
+        endUnasked(accountDeleted = deleted)
     }
 
     fun acknowledgeExpiry() {
         mutableSessionExpired.value = false
         mutableAccountDeleted.value = false
+    }
+
+    private fun endUnasked(accountDeleted: Boolean) {
+        clearSession()
+        mutableAccountDeleted.value = accountDeleted
+        mutableSessionExpired.value = true
     }
 
     private fun clearSession() {

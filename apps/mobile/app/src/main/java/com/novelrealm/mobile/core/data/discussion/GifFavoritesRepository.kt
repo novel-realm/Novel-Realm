@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.network.WriteFate
 import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.network.safeApiCall
 import com.novelrealm.mobile.core.network.writeFate
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,7 +24,8 @@ internal const val MAX_GIF_FAVORITES = 200
  *
  * A toggle shows at once and is sent in the background. A failure for now, by [writeFate], leaves it in the queue of
  * the store until the next [sync]; the server refusing it for good undoes it, and its error is returned for a
- * notice. The last toggle of a GIF wins. The first [sync] of an account sends the favourites the device kept on its
+ * notice. One favourite too many is refused here, in the server's words: offline it would show, then vanish without
+ * a word. The last toggle of a GIF wins. The first [sync] of an account sends the favourites the device kept on its
  * own, once; from then on the device follows the server.
  */
 class GifFavoritesRepository(
@@ -43,37 +45,50 @@ class GifFavoritesRepository(
         return store.favorites
     }
 
-    /** Success also when the change waits to be sent again; an error once the server refused it and it was undone. */
+    /** Success also when the change waits to be sent again; an error once it was refused, and shows no more. */
     suspend fun toggle(gif: GifResponse): ApiResult<Unit> {
-        val member = account()
-        val change = member?.let { store.select(it); store.toggle(it, gif) }
+        val member = account() ?: return ApiResult.Success(Unit)
 
-        if (member == null || change == null) return ApiResult.Success(Unit)
+        store.select(member)
 
-        return sending.withLock { settle(member, change) }
+        return when {
+            !store.favorites.value.hasRoomFor(gif) -> limitReached()
+            else -> store.toggle(member, gif)?.let { sending.withLock { settle(member, it) } }
+                ?: ApiResult.Success(Unit)
+        }
     }
 
     /**
      * Sends the device's own favourites once, then the queued changes, then takes the server's list: the list it
      * started from when there was nothing to send, as when the reader opens, else the list once they are sent.
      */
-    suspend fun sync(): ApiResult<Unit> = sending.withLock {
-        val member = account() ?: return@withLock ApiResult.Success(Unit)
+    suspend fun sync(): ApiResult<Unit> = sending.withLock { account()?.let { refresh(it) } ?: ApiResult.Success(Unit) }
 
+    /**
+     * [sync] unless it already succeeded for the signed-in member since the process started: a list of messages shows
+     * its hearts right without asking the server each time it opens. The picker still syncs each time.
+     */
+    suspend fun syncOnce(): ApiResult<Unit> = sending.withLock {
+        account()?.takeIf { it !in synced }?.let { refresh(it) } ?: ApiResult.Success(Unit)
+    }
+
+    private suspend fun refresh(member: String): ApiResult<Unit> {
         store.select(member)
 
-        val listed = safeApiCall { api.list() }
-        val server = when (listed) {
-            is ApiResult.Success -> listed.data
-            is ApiResult.Error -> return@withLock listed
+        return when (val listed = safeApiCall { api.list() }) {
+            is ApiResult.Success -> settleWith(member, listed)
+            is ApiResult.Error -> listed
         }
+    }
 
-        val unchanged = nothingToSend(member, server)
+    private suspend fun settleWith(member: String,
+        listed: ApiResult.Success<List<GifFavoriteResponse>>): ApiResult<Unit> {
+        val unchanged = nothingToSend(member, listed.data)
+        val failure = importDeviceFavorites(member, listed.data) ?: flush(member)
 
-        importDeviceFavorites(member, server)?.let { return@withLock it }
-        flush(member)?.let { return@withLock it }
+        if (failure != null) return failure
 
-        when (val result = if (unchanged) listed else safeApiCall { api.list() }) {
+        return when (val result = if (unchanged) listed else safeApiCall { api.list() }) {
             is ApiResult.Success -> {
                 synced += member
                 ApiResult.Success(store.replace(member, result.data.map { it.toGif() }))
@@ -81,18 +96,6 @@ class GifFavoritesRepository(
 
             is ApiResult.Error -> result
         }
-    }
-
-    /**
-     * [sync] unless it already succeeded for the signed-in member since the process started: a list of messages shows
-     * its hearts right without asking the server each time it opens. The picker still syncs each time.
-     */
-    suspend fun syncOnce(): ApiResult<Unit> {
-        val member = account()
-
-        if (member == null || sending.withLock { member in synced }) return ApiResult.Success(Unit)
-
-        return sync()
     }
 
     private fun nothingToSend(member: String, server: List<GifFavoriteResponse>): Boolean {
@@ -153,6 +156,10 @@ class GifFavoritesRepository(
     }
 }
 
+/** The answer of the server to a favourite past the limit, which the notices already word. */
+private fun limitReached() = ApiResult.Error(HTTP_CONFLICT, "", reason = "GIF_FAVORITE_LIMIT",
+    args = mapOf("max" to MAX_GIF_FAVORITES.toString()))
+
 private fun ApiResult<GifFavoriteResponse>.withoutData(): ApiResult<Unit> = when (this) {
     is ApiResult.Success -> ApiResult.Success(Unit)
     is ApiResult.Error -> this
@@ -163,3 +170,7 @@ private fun GifResponse.toRequest(): GifFavoriteRequest =
 
 private fun GifFavoriteResponse.toGif(): GifResponse =
     GifResponse(height = height, id = id, previewUrl = previewUrl, url = url, width = width)
+
+/** Whether the member may keep [gif] too; taking one out always has room. */
+private fun List<GifResponse>.hasRoomFor(gif: GifResponse): Boolean =
+    size < MAX_GIF_FAVORITES || any { gif.isOf(it.id, it.url) }

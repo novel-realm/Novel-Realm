@@ -69,14 +69,13 @@ class LegacyMessagesGateTest {
             USER_NOT_FOUND | Aucun utilisateur trouvé
             ADMIN_ONLY | Accès réservé à l’administration.
             TOO_MANY_ATTEMPTS | Trop de tentatives. Réessayez dans {0} minute(s).
-            NOVEL_NOT_FOUND | Aucun novel trouvé
+            NOVEL_NOT_FOUND | Aucun roman trouvé
             CHAPTER_NOT_FOUND | Aucun chapitre trouvé
             REVIEW_NOT_FOUND | Vous n’avez pas encore donné d’avis sur ce roman
             REVIEW_TOO_LONG | Le commentaire ne peut pas dépasser {0} caractères
             RATING_OUT_OF_RANGE | La note doit être comprise entre {0} et {1}
             COMMENT_NOT_FOUND | Commentaire introuvable
             COMMENT_NOT_OWNED | Vous ne pouvez modifier que vos propres commentaires
-            COMMENT_RATE_LIMITED | Doucement — attends {0} secondes avant de publier à nouveau
             MESSAGE_EMPTY | Le message ne peut pas être vide
             MESSAGE_TOO_LONG | Le message ne peut pas dépasser {0,number,0} caractères
             TOO_MANY_MENTIONS | Un message ne peut pas mentionner plus de {0} personnes
@@ -132,12 +131,10 @@ class LegacyMessagesGateTest {
             PUSH_TOKEN_TOO_LONG | Le jeton de l’appareil est trop long
             APP_VERSION_TOO_LONG | La version de l’app est trop longue
             NOTIFICATION_UNAVAILABLE | Notification indisponible.
-            COMMUNITY_TERMS_REQUIRED | Acceptez les règles de la communauté pour publier.
-            POST_DAILY_LIMIT | Vous avez publié {0} fois aujourd’hui. Réessayez demain.
+            COMMUNITY_TERMS_REQUIRED | Acceptez les règles de la communauté pour participer.
             IMAGES_NOT_YET_ALLOWED | Les images sont disponibles un jour après la création de votre compte.
-            IMAGE_DAILY_LIMIT | Vous avez ajouté {0} images aujourd’hui. Réessayez demain.
             SELF_TARGET | Choisissez un autre membre.
-            RESOURCE_UNAVAILABLE | Ressource indisponible.
+            RESOURCE_UNAVAILABLE | Ce contenu n’est plus disponible.
             POST_DISCUSSION_HIDDEN | Révélez cette publication pour ouvrir les échanges.
             REPLY_REQUIRED | Renseignez votre réponse.
             SOCIAL_TEXT_TOO_LONG | Texte trop long.
@@ -191,7 +188,6 @@ class LegacyMessagesGateTest {
             MESSAGE_LENGTH | 'Écrivez entre {0,number,0} et {1,choice,0#{1,number,0}|2000#2 000|2000<{1,number,0}} caractères.'
             UNKNOWN_INBOX | Boîte inconnue.
             INVALID_CONVERSATION_CURSOR | Curseur de conversation invalide.
-            MESSAGE_REQUEST_DAILY_LIMIT | Vous avez atteint la limite de nouvelles demandes sur 24 heures.
             RECIPIENT_REFUSES_MESSAGES | Ce membre ne reçoit pas vos messages.
             REQUEST_DECLINE_REQUIRED | Refusez la demande.
             NO_PENDING_REQUEST | Aucune demande à traiter.
@@ -203,8 +199,6 @@ class LegacyMessagesGateTest {
             EDIT_WINDOW_OVER | Le délai de modification de {0,number,0} minutes est écoulé.
             MESSAGE_REMOVED | Ce message a été retiré.
             MESSAGE_EMOJI_REQUIRED | Choisissez un emoji.
-            MESSAGE_REPORT_REASON_REQUIRED | Indiquez le motif du signalement.
-            MESSAGE_REPORT_REASON_TOO_LONG | 'Limitez le motif à {0,choice,0#{0,number,0}|1000#1 000|1000<{0,number,0}} caractères.'
             REPORT_TARGET_REQUIRED | Choisissez une conversation ou un message reçu.
             PROFILE_UNAVAILABLE | La lecture du profil est indisponible.
             MESSAGE_PROJECTION_UNAVAILABLE | Lecture indisponible.

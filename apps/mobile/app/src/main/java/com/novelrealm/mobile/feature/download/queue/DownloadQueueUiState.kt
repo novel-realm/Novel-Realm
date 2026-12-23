@@ -15,6 +15,8 @@ package com.novelrealm.mobile.feature.download.queue
 
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadWarning
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 
 /** The orders of Mihon's sort menu: by date of publication, newest or oldest first, or by chapter number. */
 enum class QueueSort { NEWEST, OLDEST, NUMBER_ASCENDING, NUMBER_DESCENDING }
@@ -24,7 +26,7 @@ data class QueueRow(
     val chapterId: Long,
     val novelId: Long,
     val novelTitle: String,
-    val chapterName: String,
+    val chapterTitle: UiText,
     val chapterNumber: Double,
     val dateUpload: Long,
     val state: Download.State,
@@ -48,5 +50,6 @@ fun List<QueueRow>.sortedFor(sort: QueueSort): List<Long> = when (sort) {
     QueueSort.NUMBER_DESCENDING -> sortedByDescending { it.chapterNumber }
 }.map { it.chapterId }
 
-internal fun Download.toRow(): QueueRow = QueueRow(chapter.id, novel.id, novel.title, chapter.name,
-    chapter.chapterNumber, chapter.dateUpload?.toEpochMilliseconds() ?: 0L, status, waitsUntil)
+internal fun Download.toRow(): QueueRow = QueueRow(chapter.id, novel.id, novel.title,
+    chapterDisplayTitle(chapter.name, chapter.chapterNumber), chapter.chapterNumber,
+    chapter.dateUpload?.toEpochMilliseconds() ?: 0L, status, waitsUntil)

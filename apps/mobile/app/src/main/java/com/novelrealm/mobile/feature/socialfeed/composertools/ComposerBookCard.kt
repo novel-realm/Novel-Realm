@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.composertools
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -39,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
 import com.novelrealm.mobile.core.ui.bookcard.BookCardSize
+import com.novelrealm.mobile.core.ui.bookcard.BookStars
 
 /** The novel a post names, as its card shows it: the title, the cover, and « Ch. 9 · Le phare » or « Roman entier ». */
 data class BookCardLine(val title: String, val cover: String?, val line: UiText)
@@ -58,26 +62,54 @@ fun ComposerBookCard(card: BookCardLine, events: BookCardEvents, modifier: Modif
     val colors = MaterialTheme.colorScheme
 
     BookCardFrame(modifier.fillMaxWidth(), BookCardSize.Inline.inset, events.changeChapter) {
-        Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
-            BookThumb(card.cover)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-                NrText(NrTextRole.Item, card.title,
-                    options = NrTextOptions(color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NrText(NrTextRole.Secondary, card.line.resolve(), Modifier.weight(1f, fill = false),
-                        NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis))
-                    NrIcon(NrIconSpec(Icons.Outlined.ExpandMore, null), Modifier.size(NrSize.iconMeta),
-                        tint = colors.onSurfaceVariant)
-                }
+        CardRow(card.title, card.cover, CardRemoval(R.string.feed_remove_novel_description, events.remove)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NrText(NrTextRole.Secondary, card.line.resolve(), Modifier.weight(1f, fill = false),
+                    NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis))
+                NrIcon(NrIconSpec(Icons.Outlined.ExpandMore, null), Modifier.size(NrSize.iconMeta),
+                    tint = colors.onSurfaceVariant)
             }
-
-            NrIconButton(NrIconButtonSpec(
-                stringResource(com.novelrealm.mobile.R.string.feed_remove_novel_description), Icons.Outlined.Close,
-            ), events.remove)
         }
     }
 }
+
+/** The review a post shares, in the same frame: its novel, its stars, a cross, then how its words begin. */
+@Composable
+fun ComposerReviewCard(review: DraftReview, remove: () -> Unit, modifier: Modifier = Modifier) {
+    val title = review.title ?: stringResource(R.string.common_novel_label)
+
+    BookCardFrame(modifier.fillMaxWidth(), BookCardSize.Inline.inset) {
+        Column(verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+            CardRow(title, review.cover, CardRemoval(R.string.feed_remove_review_description, remove)) {
+                BookStars(review.rating)
+            }
+
+            review.body?.takeIf(String::isNotBlank)?.let {
+                NrText(NrTextRole.Secondary, it, options = NrTextOptions(maxLines = REVIEW_LINES,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Ellipsis))
+            }
+        }
+    }
+}
+
+private data class CardRemoval(@StringRes val label: Int, val remove: () -> Unit)
+
+/** The cover of a novel, its title over [line], and the cross that takes the card off the post. */
+@Composable
+private fun CardRow(title: String, cover: String?, removal: CardRemoval, line: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
+        BookThumb(cover)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
+            NrText(NrTextRole.Item, title, options = NrTextOptions(color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis))
+            line()
+        }
+
+        NrIconButton(NrIconButtonSpec(stringResource(removal.label), Icons.Outlined.Close), removal.remove)
+    }
+}
+
+private const val REVIEW_LINES = 4
 
 /** A cover the size of a book in a list row, the book glyph while it loads or when the novel has none. */
 @Composable

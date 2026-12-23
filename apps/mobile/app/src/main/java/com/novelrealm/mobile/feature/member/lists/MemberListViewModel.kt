@@ -10,6 +10,7 @@ import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
+import com.novelrealm.mobile.core.data.account.Restriction
 import com.novelrealm.mobile.core.data.account.followCommand
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.readersearch.SuggestionDeck
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -68,7 +70,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         state.update { current -> current.copy(removals = pending.map { commit ->
             val row = current.page.rows.firstOrNull { it.id == commit.key.memberId }
             val message = if (commit.key.command == MemberCommand.Refuse) {
-                UiText.Resource(R.string.member_request_refused_message)
+                UiText.Resource(R.string.common_request_refused_message)
             } else {
                 UiText.Resource(R.string.member_follower_removed_message, listOf(row?.pseudo.orEmpty()))
             }
@@ -100,11 +102,18 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             relationships.relationChanges.collect { state.update { s -> s.withRelation(it.memberId, it.relation) } }
         }
 
+        if (tab == MemberListTab.Received) viewModelScope.launch {
+            relationships.answeredRequests.collect { id ->
+                state.update { it.without(id).answered() }
+                summary()
+            }
+        }
+
         viewModelScope.launch { relationships.unavailableProfiles.collect(::forget) }
         viewModelScope.launch {
-            relationships.muteChanges.collect { change ->
-                if (state.value.page.loading) mutesDuringLoad[change.memberId] = change.muted
-                state.update { it.withMutes(mapOf(change.memberId to change.muted)) }
+            relationships.restrictionChanges.filter { it.restriction == Restriction.Mute }.collect { change ->
+                if (state.value.page.loading) mutesDuringLoad[change.memberId] = change.active
+                state.update { it.withMutes(mapOf(change.memberId to change.active)) }
             }
         }
     }
@@ -133,11 +142,14 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             MemberListAction.RefreshSummary -> summary()
             is MemberListAction.Filter -> filter(action.query)
             is MemberListAction.Follow -> follow(action.memberId)
-            is MemberListAction.Answer -> if (action.accept) accept(action.memberId)
-                else defer(action.memberId, MemberCommand.Refuse)
+            is MemberListAction.Answer -> answer(action)
             is MemberListAction.RemoveFollower -> defer(action.memberId, MemberCommand.RemoveFollower)
             is MemberListAction.Mute -> mute(action)
             is MemberListAction.NoticeHandled -> resolve(action)
+            is MemberListAction.SuggestionFailed -> {
+                state.update { it.copy(notices = it.notices + action.feedback) }
+                deck?.resolve(action.feedback.id)
+            }
             else -> deck?.handle(action)
         }
     }
@@ -148,11 +160,7 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
 
         removals.stage(ListRemoval(id, command), "") {
             when (val result = relationships.change(id, command)) {
-                is ApiResult.Success -> state.update { current ->
-                    val left = current.withRows(current.page.rows.filterNot { it.id == id })
-
-                    if (command == MemberCommand.Refuse) left.answered() else left
-                }
+                is ApiResult.Success -> state.update { it.without(id) }
                 is ApiResult.Error -> state.update {
                     it.copy(notices = it.notices + MemberFeedback(result))
                 }
@@ -181,10 +189,11 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
             val result = relationships.readers(tab, memberId, query, cursor)
             state.update { current ->
                 when (result) {
-                    is ApiResult.Success -> current.copy(refreshing = false, privateList = false,
+                    is ApiResult.Success -> current.copy(found = query, refreshing = false, privateList = false,
                         page = current.page.arrived(result.data.items, result.data.nextCursor, first) { it.id })
                         .withMutes(mutesDuringLoad)
-                    is ApiResult.Error -> current.copy(refreshing = false, page = current.page.failed(result, first),
+                    is ApiResult.Error -> current.copy(found = query, refreshing = false,
+                        page = current.page.failed(result, first).kept(query == current.found),
                         privateList = result.code == HTTP_FORBIDDEN || result.code == HTTP_NOT_FOUND)
                 }
             }
@@ -206,13 +215,10 @@ class MemberListViewModel(handle: SavedStateHandle, private val relationships: R
         run(id, command) { relation -> state.update { it.withRelation(id, relation ?: MemberRelationStatus.NONE) } }
     }
 
-    private fun accept(id: Long) {
-        if (state.value.page.rows.none { it.id == id }) return
+    private fun answer(action: MemberListAction.Answer) {
+        if (!action.accept) return defer(action.memberId, MemberCommand.Refuse)
 
-        run(id, MemberCommand.Accept) {
-            state.update { current -> current.withRows(current.page.rows.filterNot { it.id == id }).answered() }
-            summary()
-        }
+        if (state.value.page.rows.any { it.id == action.memberId }) run(action.memberId, MemberCommand.Accept) {}
     }
 
     private fun mute(action: MemberListAction.Mute) {
@@ -259,7 +265,6 @@ private fun SuggestionDeck.handle(action: MemberListAction) {
     when (action) {
         is MemberListAction.FollowSuggestion -> follow(action.memberId)
         is MemberListAction.DismissSuggestion -> dismiss(action.memberId)
-        is MemberListAction.SuggestionNoticeHandled -> resolve(action.id)
         else -> Unit
     }
 }

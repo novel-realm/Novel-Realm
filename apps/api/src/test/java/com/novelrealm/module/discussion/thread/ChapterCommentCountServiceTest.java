@@ -16,6 +16,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -41,7 +42,8 @@ class ChapterCommentCountServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ChapterCommentCountService service =
-            new ChapterCommentCountService(commentRepository, chapterCatalog, novelCatalog, userDirectory);
+            new ChapterCommentCountService(commentRepository, chapterCatalog, novelCatalog, userDirectory,
+                    mock(CommunityReportService.class));
 
     @BeforeEach
     void signIn() {
@@ -53,18 +55,18 @@ class ChapterCommentCountServiceTest {
     @Test
     void countsTheMessagesOfTheChaptersOfANovelByTheNovelWithoutListingItsChapters() {
         when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
-        when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter())).thenReturn(List.of(count(2L, 5)));
+        when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter(), List.of())).thenReturn(List.of(count(2L, 5)));
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEqualTo(Map.of(2L, 5L));
         verify(chapterCatalog, never()).chaptersOfNovel(NOVEL_ID);
-        verify(commentRepository, never()).countByChapters(anyCollection(), anyCollection());
+        verify(commentRepository, never()).countByChapters(anyCollection(), anyCollection(), anyCollection());
     }
 
     @Test
     void countsTheMessagesOfAChapterWithoutTheMembersHiddenFromTheReader() {
-        when(commentRepository.countByChapters(List.of(CHAPTER_ID), BLOCKED.asParameter()))
+        when(commentRepository.countByChapters(List.of(CHAPTER_ID), BLOCKED.asParameter(), List.of()))
                 .thenReturn(List.of(count(CHAPTER_ID, 4)));
-        when(commentRepository.countByChapters(List.of(CHAPTER_ID), HiddenMembersProjection.none().asParameter()))
+        when(commentRepository.countByChapters(List.of(CHAPTER_ID), HiddenMembersProjection.none().asParameter(), List.of()))
                 .thenReturn(List.of(count(CHAPTER_ID, 6)));
 
         assertThat(service.count(EMAIL, CHAPTER_ID)).isEqualTo(4L);
@@ -73,7 +75,7 @@ class ChapterCommentCountServiceTest {
 
     @Test
     void countsZeroForAChapterWithoutMessage() {
-        when(commentRepository.countByChapters(List.of(CHAPTER_ID), BLOCKED.asParameter())).thenReturn(List.of());
+        when(commentRepository.countByChapters(List.of(CHAPTER_ID), BLOCKED.asParameter(), List.of())).thenReturn(List.of());
 
         assertThat(service.count(EMAIL, CHAPTER_ID)).isZero();
     }
@@ -81,7 +83,7 @@ class ChapterCommentCountServiceTest {
     @Test
     void countsNothingForANovelWithoutMessages() {
         when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
-        when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter())).thenReturn(List.of());
+        when(commentRepository.countByNovel(NOVEL_ID, BLOCKED.asParameter(), List.of())).thenReturn(List.of());
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEmpty();
     }
@@ -89,7 +91,7 @@ class ChapterCommentCountServiceTest {
     @Test
     void countsTheMessagesOfTheWorkAMergeMovedTheNovelInto() {
         when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(KEPT_ID));
-        when(commentRepository.countByNovel(KEPT_ID, BLOCKED.asParameter())).thenReturn(List.of(count(2L, 5)));
+        when(commentRepository.countByNovel(KEPT_ID, BLOCKED.asParameter(), List.of())).thenReturn(List.of(count(2L, 5)));
 
         assertThat(service.countsByNovel(EMAIL, NOVEL_ID)).isEqualTo(Map.of(2L, 5L));
     }

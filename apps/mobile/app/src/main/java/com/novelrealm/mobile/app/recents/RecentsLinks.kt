@@ -8,7 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.ui.selection.TabSelection
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueRoute
-import com.novelrealm.mobile.feature.explore.migratesearch.MigrateSearchRoute
+import com.novelrealm.mobile.feature.explore.migratedialog.MigrateDialogRoute
 import com.novelrealm.mobile.feature.history.overview.HistoryNavigation
 import com.novelrealm.mobile.feature.history.overview.HistoryScreen
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
@@ -56,7 +56,7 @@ internal fun RecentsLinks.history(page: RecentsPage) = HistoryNavigation(
     onOpenNovel = { open(NovelRoute(it, fromSource = false)) },
     onOpenChapter = { open(ReaderRoute(it)) },
     onOpenCategories = { open(CategoryRoute) },
-    onMigrate = { open(MigrateSearchRoute(it)) },
+    onMigrate = { from, to -> open(MigrateDialogRoute(from, to)) },
     reselect = page.reselect,
     onBar = page.onBar,
     bell = bell,

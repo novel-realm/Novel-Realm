@@ -5,7 +5,6 @@ import com.novelrealm.mobile.R
 internal val discussionErrors = mapOf(
     "COMMENT_NOT_FOUND" to stringText(R.string.error_api_comment_not_found),
     "COMMENT_NOT_OWNED" to stringText(R.string.error_api_comment_not_owned),
-    "COMMENT_RATE_LIMITED" to pluralText(R.plurals.error_api_comment_rate_limited, "seconds"),
     "MESSAGE_EMPTY" to stringText(R.string.error_api_message_empty),
     "MESSAGE_TOO_LONG" to pluralText(R.plurals.error_api_message_too_long, "max"),
     "TOO_MANY_MENTIONS" to pluralText(R.plurals.error_api_too_many_mentions, "max"),
@@ -37,9 +36,7 @@ internal val discussionErrors = mapOf(
 
 internal val socialErrors = mapOf(
     "COMMUNITY_TERMS_REQUIRED" to stringText(R.string.error_api_community_terms_required),
-    "POST_DAILY_LIMIT" to pluralText(R.plurals.error_api_post_daily_limit, "limit"),
     "IMAGES_NOT_YET_ALLOWED" to stringText(R.string.error_api_images_not_yet_allowed),
-    "IMAGE_DAILY_LIMIT" to pluralText(R.plurals.error_api_image_daily_limit, "limit"),
     "SELF_TARGET" to stringText(R.string.error_api_self_target),
     "RESOURCE_UNAVAILABLE" to stringText(R.string.error_api_resource_unavailable),
     "POST_DISCUSSION_HIDDEN" to stringText(R.string.error_api_post_discussion_hidden),

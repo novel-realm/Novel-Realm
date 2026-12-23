@@ -3,6 +3,8 @@ package com.novelrealm.mobile.feature.reader.comment.discussion
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.SourceKind
+import com.novelrealm.mobile.core.data.account.Restriction
+import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
@@ -39,10 +41,12 @@ import org.junit.Rule
 import org.junit.Test
 
 private const val CHAPTER_ID = 7L
+private const val AUTHOR_ID = 2L
 
 private val FirstRoot = chapterComment(id = 1, body = "Premier")
 private val SecondRoot = chapterComment(id = 2, body = "Deuxième")
 private val NewRoot = chapterComment(id = 3, body = "Nouveau")
+private val NewestRoot = chapterComment(id = 4, body = "Le plus récent")
 
 /** The discussion of the chapter follows the comments other readers post while it is shown. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,6 +68,8 @@ class ChapterCommentsViewModelLiveTest {
     }
 
     private val server = MutableSharedFlow<LiveSignal>()
+    private val restrictions = MutableSharedFlow<RestrictionChange>()
+    private val reported = MutableSharedFlow<Long>()
     private val liveApi = FakeChapterLiveApi().apply { onConnect = { openedConnection(server) } }
 
     @Test
@@ -134,6 +140,79 @@ class ChapterCommentsViewModelLiveTest {
     }
 
     @Test
+    fun aMuteSetOrLiftedOverTheChapterReadsTheDiscussionAgain() = runTest {
+        pages = listOf(listOf(SecondRoot, FirstRoot))
+
+        val viewModel = viewModel()
+        show(viewModel)
+
+        for ((muted, readable) in listOf(true to listOf(FirstRoot), false to listOf(SecondRoot, FirstRoot))) {
+            pages = listOf(readable)
+            restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Mute, active = muted))
+            advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+            assertEquals(readable, viewModel.uiState.value.threads)
+            assertEquals(readable.size.toLong(), viewModel.uiState.value.total)
+        }
+    }
+
+    @Test
+    fun aReportedCommentTakesItsThreadAwayFromTheOpenDiscussion() = runTest {
+        pages = listOf(listOf(SecondRoot, FirstRoot))
+
+        val viewModel = viewModel()
+        show(viewModel)
+        pages = listOf(listOf(FirstRoot))
+        reported.emit(SecondRoot.id)
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        assertEquals(listOf(FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(1L, viewModel.uiState.value.total)
+    }
+
+    @Test
+    fun aBlockTakesAwayTheThreadANewRootHadPushedToTheNextPage() = runTest {
+        pages = listOf(listOf(NewRoot, SecondRoot), listOf(FirstRoot))
+
+        val viewModel = viewModel()
+        show(viewModel)
+        pages = listOf(listOf(NewestRoot, NewRoot), listOf(FirstRoot))
+        restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Block, active = true))
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        assertEquals(listOf(NewestRoot, NewRoot), viewModel.uiState.value.threads)
+        assertFalse(viewModel.uiState.value.endReached)
+    }
+
+    @Test
+    fun aMuteTakesAwayTheRepliesOfAThreadANewRootHadPushedToTheNextPage() = runTest {
+        val answered = SecondRoot.copy(replies = listOf(chapterComment(id = 3, body = "Réponse")))
+        pages = listOf(listOf(answered), listOf(FirstRoot))
+
+        val viewModel = viewModel()
+        show(viewModel)
+        pages = listOf(listOf(NewestRoot), listOf(SecondRoot), listOf(FirstRoot))
+        restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Mute, active = true))
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        assertEquals(listOf(NewestRoot, SecondRoot), viewModel.uiState.value.threads)
+    }
+
+    @Test
+    fun theOlderThreadABlockUncoversShowsAtOnce() = runTest {
+        pages = listOf(listOf(NewRoot, SecondRoot), listOf(FirstRoot))
+
+        val viewModel = viewModel()
+        show(viewModel)
+        pages = listOf(listOf(NewRoot, FirstRoot))
+        restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Block, active = true))
+        advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
+
+        assertEquals(listOf(NewRoot, FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.arrivals)
+    }
+
+    @Test
     fun theStreamIsOpenOnlyWhileTheDiscussionIsShownAndOutlivesARotation() = runTest {
         val viewModel = viewModel()
         runCurrent()
@@ -177,7 +256,7 @@ class ChapterCommentsViewModelLiveTest {
         )
 
         val updates = DiscussionUpdatesRepository(chapterLiveRepository(liveApi, backgroundScope),
-            notificationRepository())
+            notificationRepository(), restrictions, reported)
 
         return ChapterCommentsViewModel(CHAPTER_ID, CommentRepository(commentApi, FakeChapterCommentFeedbackApi()),
             updates, composer)

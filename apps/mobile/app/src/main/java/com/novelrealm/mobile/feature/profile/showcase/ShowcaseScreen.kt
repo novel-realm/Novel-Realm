@@ -34,6 +34,8 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.feature.profile.overview.accountFeedback
 
@@ -90,9 +92,11 @@ private fun showcaseFeedback(state: ShowcaseUiState, onAction: (ShowcaseAction) 
         onAction(if (state.books == null) ShowcaseAction.Load else ShowcaseAction.Save)
     }
 
-    if (!state.unlinked || feedback.banner != null) return feedback
+    val unlinked = state.unlinked
 
-    return feedback.copy(banner = NrMessage(stringResource(R.string.ui_community_link_pending), ""))
+    if (unlinked == null || feedback.banner != null) return feedback
+
+    return feedback.copy(banner = NrMessage(unlinkedNovelText(unlinked.refused).resolve(), ""))
 }
 
 @Composable

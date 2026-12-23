@@ -142,10 +142,4 @@ class RoyalRoadPagesTest {
         assertEquals(listOf("Drama", "Mature"), detailsOf(Jsoup.parse(page(false), BASE), "/fiction/3").genres)
         assertEquals(listOf("Drama"), detailsOf(Jsoup.parse(page(true), BASE), "/fiction/3").genres)
     }
-
-    @Test
-    fun theCheckOfAnubisIsToldFromAPage() {
-        assertTrue(Jsoup.parse(recorded("royalroad/anubis.html")).isBrowserCheck())
-        assertFalse(Jsoup.parse(recorded("royalroad/chapter.html")).isBrowserCheck())
-    }
 }

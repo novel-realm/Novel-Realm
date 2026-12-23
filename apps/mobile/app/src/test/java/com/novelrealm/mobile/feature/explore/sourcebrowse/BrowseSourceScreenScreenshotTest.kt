@@ -54,7 +54,7 @@ class BrowseSourceScreenScreenshotTest {
             sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
-        runBlocking { extensions.index.load() }
+        runBlocking { extensions.index.current() }
         preferences.addedExtensions += "lumiere"
 
         val sourceId = registry.sources.value.keys.single()
@@ -96,7 +96,7 @@ class BrowseSourceScreenScreenshotTest {
         val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
             sites)
 
-        runBlocking { extensions.index.load() }
+        runBlocking { extensions.index.current() }
         screenshots.provide(BrowseSourceViewModel::class.java, BrowseSourceViewModel(repository,
             BrowseFavoriteRepository(rows.favorites, sites), preferences, LibraryPreferences(InMemoryPreferenceStore()),
             SavedStateHandle(mapOf("sourceId" to HttpSource.generateId("lumiere")))))

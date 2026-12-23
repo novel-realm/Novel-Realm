@@ -14,7 +14,8 @@ interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
 
     Optional<ReviewEntity> findByUserIdAndNovelId(Long userId, Long novelId);
 
-    Page<ReviewEntity> findByNovelIdAndUserIdNotIn(Long novelId, Collection<Long> hidden, Pageable pageable);
+    Page<ReviewEntity> findByNovelIdAndUserIdNotInAndIdNotIn(
+            Long novelId, Collection<Long> hidden, Collection<Long> reported, Pageable pageable);
 
     @Query(value = "SELECT id FROM social_post WHERE review_id = :review AND author_id = :author AND deleted_at IS NULL", nativeQuery = true)
     Optional<Long> publicationId(@Param("review") long review, @Param("author") long author);

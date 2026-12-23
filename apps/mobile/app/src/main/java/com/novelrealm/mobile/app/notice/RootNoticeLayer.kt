@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.app.notice
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -16,21 +17,29 @@ import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.feature.messages.entry.MessageSessionScreen
+import com.novelrealm.mobile.feature.socialfeed.hidden.HiddenPostsScreen
 
 /** Material's navigation bar, which a snackbar of the root clears over the tabs. */
 private val TabBarHeight = NrLayout.tabBarHeight
 
-/** Where a snackbar of the root sits: at the bottom, above the bar of the tabs when they show. */
+/** Where a snackbar of the root sits: at the bottom, above the bar of the tabs or the keyboard when they show. */
 internal fun BoxScope.rootNoticePlace(stack: RouteStack): Modifier = Modifier.align(Alignment.BottomCenter)
-    .navigationBarsPadding().padding(bottom = if (stack.top is ShellRoute) TabBarHeight else NrSpace.none)
+    .navigationBarsPadding().imePadding()
+    .padding(bottom = if (stack.top is ShellRoute) TabBarHeight else NrSpace.none)
 
 /** The notice a screen leaves behind as it closes, kept across a rotation until it showed. */
 @Composable
 internal fun rememberRootNotice(): MutableState<String?> = rememberSaveable { mutableStateOf(null) }
 
-/** Opening a community book can fail after the previous screen has closed. */
+/**
+ * What outlives the screen it comes from: a book of the community that could not open, a post hidden from its page, and
+ * what the messages say, such as a conversation removed on the screen that just closed.
+ */
 @Composable
 internal fun BoxScope.RootNoticeLayer(notice: String?, stack: RouteStack, onDismiss: () -> Unit) {
     NrSnackbarHost(NrNoticeQueue(listOfNotNull(notice?.let { NrNotice("root/$it", it) })) { _, _ -> onDismiss() },
         rootNoticePlace(stack))
+    MessageSessionScreen(rootNoticePlace(stack))
+    HiddenPostsScreen(rootNoticePlace(stack))
 }

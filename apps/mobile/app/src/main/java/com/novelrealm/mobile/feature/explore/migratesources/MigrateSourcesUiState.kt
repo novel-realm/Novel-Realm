@@ -11,7 +11,7 @@
 // MigrateSourceViewModel.kt (State) and app/src/main/java/eu/kanade/domain/source/interactor/
 // GetSourcesWithFavoriteCount.kt (sortFn).
 // Modified for Novel Realm: a source of the library is the site of the edition a novel is followed through, known by
-// its key, and it is not installed when the member did not add its extension.
+// its key, and it is not installed when the index of the extensions no longer lists it, added by the member or not.
 package com.novelrealm.mobile.feature.explore.migratesources
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection

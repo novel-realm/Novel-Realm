@@ -71,8 +71,8 @@ fun NrInlineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, spe
 
 private fun NrInlineKind.keyboardOptions() = when (this) {
     NrInlineKind.Search -> KeyboardOptions(imeAction = ImeAction.Search)
-    NrInlineKind.Notes, is NrInlineKind.Message -> KeyboardOptions.Default
-    NrInlineKind.Post -> KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+    NrInlineKind.Notes, NrInlineKind.Post, is NrInlineKind.Message ->
+        KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 }
 
 /** Text input for a canvas that draws its own selection and caret. */

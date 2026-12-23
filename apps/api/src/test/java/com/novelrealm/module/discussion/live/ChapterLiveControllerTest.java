@@ -109,8 +109,8 @@ class ChapterLiveControllerTest {
         MvcResult chapter = open(live(CHAPTER_ID).with(user(EMAIL)));
         MvcResult otherChapter = open(live(OTHER_CHAPTER_ID).with(user(EMAIL)));
 
-        listener.onChanged(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 2));
-        listener.onChanged(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
+        listener.onChanged(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
+        listener.onChanged(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT));
         streams.close(ChapterLiveService.topicOf(CHAPTER_ID));
         streams.close(ChapterLiveService.topicOf(OTHER_CHAPTER_ID));
 
@@ -121,7 +121,7 @@ class ChapterLiveControllerTest {
                 :ping
 
                 event:discussion
-                data: {"chapterId":4,"kind":"PASSAGE_COMMENT","blockIndex":2}
+                data: {"chapterId":4,"kind":"PASSAGE_COMMENT","blockIndex":null}
 
                 event:discussion
                 data: {"chapterId":4,"kind":"CHAPTER_COMMENT","blockIndex":null}

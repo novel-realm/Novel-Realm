@@ -1,0 +1,53 @@
+-- The finishes of a chapter the server does not hold yet, in epoch milliseconds. The chapter keeps its last finish alone,
+-- while the reading days count each one: a chapter finished twice before a sync sends both. A finish always marks its
+-- chapter for the sync, and goes from here once the server holds it. A chapter read before its first finish, as a list
+-- marks one, also sends the day it was read then.
+CREATE TABLE chapter_finish(
+    chapter_id INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL,
+    PRIMARY KEY(chapter_id, finished_at),
+    FOREIGN KEY(chapter_id) REFERENCES chapter(id) ON DELETE CASCADE
+);
+
+-- A chapter its site dropped while the member read it takes none.
+insert:
+INSERT INTO chapter_finish(chapter_id, finished_at)
+SELECT chapter.id, :finishedAt
+FROM chapter
+WHERE chapter.id = :chapterId
+ON CONFLICT(chapter_id, finished_at) DO NOTHING;
+
+-- The day a chapter read without a finish counts on would go with its first finish: the time it was marked read, or its
+-- last reading when that came before the mark. The position is no such time, the reading that ends having moved it.
+keepFirstReading:
+INSERT INTO chapter_finish(chapter_id, finished_at)
+SELECT chapter.id, min(chapter.user_read_modified_at, coalesce(history.read_at, chapter.user_read_modified_at))
+FROM chapter
+LEFT JOIN history ON history.chapter_id = chapter.id
+WHERE chapter.id = :chapterId
+AND chapter.user_read = 1
+AND chapter.user_read_modified_at > 0
+AND chapter.user_finished_at IS NULL
+ON CONFLICT(chapter_id, finished_at) DO NOTHING;
+
+getAll:
+SELECT *
+FROM chapter_finish
+ORDER BY chapter_id, finished_at;
+
+delete:
+DELETE FROM chapter_finish
+WHERE chapter_id = :chapterId
+AND finished_at = :finishedAt;
+
+-- A finish of the signed-out profile, whose chapter the account's file holds under another id.
+insertByAddress:
+INSERT INTO chapter_finish(chapter_id, finished_at)
+SELECT chapter.id, :finishedAt
+FROM chapter
+JOIN novel ON novel.id = chapter.novel_id
+JOIN source ON source.id = novel.source_id
+WHERE source.family = :family
+AND novel.remote_url = :novelUrl
+AND chapter.remote_url = :chapterUrl
+ON CONFLICT(chapter_id, finished_at) DO NOTHING;

@@ -1,0 +1,18 @@
+-- Every finish of a chapter the server does not hold yet. A chapter still marked for the sync may hold one, which a new
+-- finish would take away before it is sent.
+CREATE TABLE chapter_finish(
+    chapter_id INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL,
+    PRIMARY KEY(chapter_id, finished_at),
+    FOREIGN KEY(chapter_id) REFERENCES chapter(id) ON DELETE CASCADE
+);
+
+INSERT INTO chapter_finish(chapter_id, finished_at)
+SELECT id, user_finished_at
+FROM chapter
+WHERE sync_dirty = 1
+AND user_finished_at IS NOT NULL;
+
+-- The accent of the former default theme, which the app no longer has nor sends: marked, it would wait for the sync
+-- forever.
+DELETE FROM synced_preference WHERE `key` = 'accent';

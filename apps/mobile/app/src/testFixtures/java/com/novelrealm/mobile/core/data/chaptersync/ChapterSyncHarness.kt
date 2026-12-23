@@ -20,13 +20,17 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import com.novelrealm.mobile.core.database.Chapter as ChapterRow
 
-/** The time every list of these tests starts at: a day after the seeded chapters were fetched. */
+/** The time the lists of these tests start at: a day after the seeded chapters were fetched. */
 val FLOW_START: Instant = SEED_TIME + 1.days
 
-/** The interactors of the chapter sync on [fixture], all writing under one set of locks, at [FLOW_START]. */
+/** The interactors of the chapter sync on [fixture], all writing under one set of locks. */
 class ChapterSyncHarness(val fixture: DatabaseFixture, pageInterval: Duration = Duration.ZERO) {
+
+    /** The time the next list starts at. */
+    var startsAt: Instant = FLOW_START
+
     val clock = object : Clock {
-        override fun now(): Instant = FLOW_START
+        override fun now(): Instant = startsAt
     }
 
     val preferences = LibraryPreferences(InMemoryPreferenceStore())

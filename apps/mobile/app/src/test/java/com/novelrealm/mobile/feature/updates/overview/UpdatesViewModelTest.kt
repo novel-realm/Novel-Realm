@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.feature.updates.overview
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.category.CategoryRepository
+import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
+import com.novelrealm.mobile.core.data.updates.UpdatesFilters
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
@@ -58,8 +61,9 @@ class UpdatesViewModelTest {
         val updates = UpdatesPreferences(store)
         val libraryPreferences = LibraryPreferences(store)
         val manual = ManualUpdateStore()
-        val viewModel = UpdatesViewModel(GetUpdates(UpdatesRepository(fixture.handler), Dispatchers.Main), updates,
-            libraryPreferences, ChapterDownloads(downloads.manager), manual, StartLibraryUpdate { true })
+        val viewModel = UpdatesViewModel(GetUpdates(UpdatesRepository(fixture.handler), Dispatchers.Main),
+            UpdatesFilters(updates, CategoryRepository(fixture.handler).getAllAsFlow()), libraryPreferences,
+            ChapterDownloads(downloads.manager), manual, StartLibraryUpdate { true })
 
         val ids: List<Long> get() = chapters.map { it.id }
     }
@@ -187,6 +191,23 @@ class UpdatesViewModelTest {
         library.updates.filterUnread.set(TriStateFilter.ENABLED_NOT)
 
         assertEquals(listOf(library.ids[0]), library.viewModel.shown { it.size == 1 }.items.map { it.update.chapterId })
+    }
+
+    @Test
+    fun aCategoryDeletedOnAnotherDeviceNoLongerFiltersTheUpdates() = runTest {
+        val library = library()
+        val categories = CategoryRepository(library.fixture.handler)
+
+        categories.insert(NewCategory("Fantasy", 0))
+
+        val fantasy = categories.getAll().single { it.name == "Fantasy" }
+
+        library.viewModel.shown { it.size == COUNT }
+        library.updates.filterIncludedCategories.set(setOf(fantasy.settingKey))
+        assertTrue(library.viewModel.shown { it.isEmpty() }.hasActiveFilters)
+
+        categories.delete(fantasy.id)
+        assertFalse(library.viewModel.shown { it.size == COUNT }.hasActiveFilters)
     }
 
     @Test

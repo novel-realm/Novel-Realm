@@ -18,6 +18,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
+/** A category of another account of the phone, whose choice a change of this one leaves alone. */
+private const val OTHER_ACCOUNT_CATEGORY = "5e2a8b14-7f3d-4c6a-b0e9-6d1c9f8e7a33"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class UpdatesSettingsViewModelTest {
 
@@ -55,25 +58,27 @@ class UpdatesSettingsViewModelTest {
 
         categories.insert(NewCategory("Summer", 0))
 
-        val summer = categories.getAll().single { !it.isSystemCategory }.id
+        val summer = categories.getAll().single { !it.isSystemCategory }.settingKey
+
+        preferences.filterIncludedCategories.set(setOf(OTHER_ACCOUNT_CATEGORY))
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         viewModel.onAction(UpdatesSettingsAction.CycleCategory(summer))
-        assertEquals(listOf(summer), preferences.filterIncludedCategories.get())
+        assertEquals(setOf(OTHER_ACCOUNT_CATEGORY, summer), preferences.filterIncludedCategories.get())
         assertEquals(TriStateFilter.ENABLED_IS, viewModel.stateOf(summer))
 
         viewModel.onAction(UpdatesSettingsAction.CycleCategory(summer))
-        assertEquals(emptyList<Long>(), preferences.filterIncludedCategories.get())
-        assertEquals(listOf(summer), preferences.filterExcludedCategories.get())
+        assertEquals(setOf(OTHER_ACCOUNT_CATEGORY), preferences.filterIncludedCategories.get())
+        assertEquals(setOf(summer), preferences.filterExcludedCategories.get())
         assertEquals(TriStateFilter.ENABLED_NOT, viewModel.stateOf(summer))
 
         viewModel.onAction(UpdatesSettingsAction.CycleCategory(summer))
-        assertEquals(emptyList<Long>(), preferences.filterExcludedCategories.get())
+        assertEquals(emptySet<String>(), preferences.filterExcludedCategories.get())
         assertEquals(TriStateFilter.DISABLED, viewModel.stateOf(summer))
     }
 
-    private suspend fun UpdatesSettingsViewModel.stateOf(categoryId: Long): TriStateFilter? = uiState.first {
-        it.categories?.any { category -> category.id == categoryId } == true
-    }.categories?.single { it.id == categoryId }?.state
+    private suspend fun UpdatesSettingsViewModel.stateOf(key: String): TriStateFilter? = uiState.first {
+        it.categories?.any { category -> category.key == key } == true
+    }.categories?.single { it.key == key }?.state
 }

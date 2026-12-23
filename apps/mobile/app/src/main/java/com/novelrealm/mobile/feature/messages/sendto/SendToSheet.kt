@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.core.data.messageoutbox.MESSAGE_LIMIT
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
@@ -50,6 +51,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.composer.LengthBudget
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.bubble.PostShareCard
 
@@ -132,15 +134,21 @@ private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
     val noteLine = state.noteLine()?.resolve()
     val lines = listOfNotNull(reachLine, noteLine)
     val failureLine = state.failureLine()?.resolve()
-    val status = if (state.sending) NrButtonStatus.Loading else NrButtonStatus.Ready
+    val status = when {
+        state.sending -> NrButtonStatus.Loading
+        state.noteFits -> NrButtonStatus.Ready
+        else -> NrButtonStatus.Disabled
+    }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         NrTextField(NrFieldModel(note.value,
             stringResource(com.novelrealm.mobile.R.string.messages_send_note_hint), imeAction = ImeAction.Done,
-            enabled = !state.sending), NrFieldEvents({ edited ->
+            enabled = !state.sending, sentences = true), NrFieldEvents({ edited ->
             note.edit(edited)?.let { onAction(SendToAction.Note(it)) }
         }))
+
+        LengthBudget(state.note.length, MESSAGE_LIMIT, Modifier.align(Alignment.End))
 
         lines.forEach { NrText(NrTextRole.Detail, it, options = NrTextOptions(color = colors.onSurfaceVariant)) }
 

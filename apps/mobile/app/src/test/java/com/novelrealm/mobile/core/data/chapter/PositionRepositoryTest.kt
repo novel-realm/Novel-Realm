@@ -30,4 +30,16 @@ class PositionRepositoryTest {
         assertTrue(row.sync_dirty)
         assertEquals(2L, row.sync_version)
     }
+
+    @Test
+    fun thePositionOfAChapterItsSiteDroppedMeanwhileIsLeftOut() = runTest {
+        val fixture = DatabaseFixture.open()
+        val chapter = fixture.chapters(fixture.novel().id, 1).single()
+        val repository = PositionRepository(fixture.handler)
+
+        fixture.database.chapterQueries.deleteUnmarked(listOf(chapter.id))
+        repository.setPosition(chapter.id, ChapterPosition(3, 2_500))
+
+        assertNull(repository.getPosition(chapter.id))
+    }
 }

@@ -4,8 +4,13 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
+import com.novelrealm.mobile.core.data.chaptercache.CachedChapter
+import com.novelrealm.mobile.core.data.chaptercache.DownloadedTexts
+import com.novelrealm.mobile.core.data.chapterlookup.GetChapter
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
+import com.novelrealm.mobile.core.data.download.TEST_SITE_KEY
 import com.novelrealm.mobile.core.data.download.TEST_SOURCE_ID
 import com.novelrealm.mobile.core.data.history.GetNextChapters
 import com.novelrealm.mobile.core.data.history.HistoryRepository
@@ -47,8 +52,9 @@ class ReaderDownloadsTest {
 
         val chapterRepository = ChapterRepository(bed.db.handler)
         val next = GetNextChapters(GetChaptersByNovelId(chapterRepository), GetNovel(NovelRepository(bed.db.handler)),
-            HistoryRepository(bed.db.handler))
-        val reader = ReaderDownloads(bed.manager, next, LibraryPreferences(InMemoryPreferenceStore()))
+            HistoryRepository(bed.db.handler), GetChapter(chapterRepository))
+        val reader = ReaderDownloads(bed.manager, bed.deleteDownload, next,
+            LibraryPreferences(InMemoryPreferenceStore()))
 
         return Reading(bed, reader, novel, added.sortedBy { it.chapterNumber })
     }
@@ -67,6 +73,19 @@ class ReaderDownloadsTest {
 
         assertEquals(reading.chapters.take(4).map { it.id }.toSet(),
             reading.bed.manager.getDownloadedChapterIds(reading.chapters, reading.novel))
+    }
+
+    @Test
+    fun theReaderFindsADownloadWhereTheDownloaderWroteIt() = runTest {
+        val reading = reading()
+        val chapter = reading.chapters.first()
+
+        reading.bed.manager.downloadChapters(reading.novel, listOf(chapter))
+        advanceTimeBy(1.minutes)
+        runCurrent()
+
+        assertEquals("Text of ${chapter.url}", DownloadedTexts(reading.bed.root)
+            .read(CachedChapter(TEST_SITE_KEY, chapter.url), reading.novel.url))
     }
 
     @Test
@@ -115,4 +134,45 @@ class ReaderDownloadsTest {
         assertEquals((chapters - chapters[1]).map { it.id }.toSet(),
             reading.bed.manager.getDownloadedChapterIds(chapters, reading.novel))
     }
+
+    @Test
+    fun aBookmarkSetWhileReadingKeepsTheDownloadWhetherItComesBeforeOrAfterTheEnd() = runTest {
+        val reading = reading()
+        val (before, after, plain) = reading.chapters
+
+        reading.chapters.forEach { reading.bed.writeOnDisk(reading.novel, it) }
+        reading.bed.preferences.removeAfterReadSlots.set(0)
+
+        // The reader's list was read as it opened: none of its rows holds a bookmark.
+        reading.bookmark(before, true)
+        reading.reader.deleteAfterRead(reading.novel, reading.chapters, before)
+        reading.reader.deleteAfterRead(reading.novel, reading.chapters, after)
+        reading.bookmark(after, true)
+        reading.reader.deleteAfterRead(reading.novel, reading.chapters, plain)
+        reading.reader.deletePending()
+
+        assertEquals((reading.chapters - plain).map { it.id }.toSet(),
+            reading.bed.manager.getDownloadedChapterIds(reading.chapters, reading.novel))
+    }
+
+    @Test
+    fun aBookmarkTakenOffWhileReadingNoLongerKeepsTheDownload() = runTest {
+        val reading = reading()
+
+        reading.bookmark(reading.chapters.first(), true)
+
+        val listed = ChapterRepository(reading.bed.db.handler).getChaptersByNovelId(reading.novel.id)
+            .sortedBy { it.chapterNumber }
+
+        reading.bed.writeOnDisk(reading.novel, listed.first())
+        reading.bed.preferences.removeAfterReadSlots.set(0)
+        reading.bookmark(listed.first(), false)
+        reading.reader.deleteAfterRead(reading.novel, listed, listed.first())
+        reading.reader.deletePending()
+
+        assertEquals(0, reading.bed.manager.getDownloadCount())
+    }
+
+    private suspend fun Reading.bookmark(chapter: Chapter, bookmarked: Boolean) =
+        ChapterRepository(bed.db.handler).update(ChapterUpdate(chapter.id) { bookmark = bookmarked })
 }

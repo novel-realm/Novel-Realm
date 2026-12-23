@@ -5,11 +5,11 @@ import com.novelrealm.mobile.core.ui.readertext.isServerWhitespace
 import kotlin.math.abs
 
 /**
- * The anchors of one chapter as the app holds it now: the hash of each paragraph of [chapterBlocks], computed once, to
- * write the anchor of a passage and to find where a stored one lands. Never the reader's display blocks, whose fallback
- * for a chapter of blank lines the server does not have.
+ * The anchors of one chapter as the app holds its [content] now: the hash of each paragraph of [chapterBlocks],
+ * computed once, to write the anchor of a passage and to find where a stored one lands. Never the reader's display
+ * blocks, whose fallback for a chapter of blank lines the server does not have.
  */
-class ChapterAnchors(content: String) {
+class ChapterAnchors(val content: String) {
 
     /** The paragraphs as the server splits them, which a quote and the excerpt of a comment are cut from. */
     val blocks: List<String> = chapterBlocks(content)

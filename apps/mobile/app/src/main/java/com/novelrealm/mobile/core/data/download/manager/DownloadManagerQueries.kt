@@ -7,16 +7,13 @@
 // an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
 // specific language governing permissions and limitations under the License.
 //
-// Ported from mihonapp/mihon at 6770b88, the lookups, downloadFromChapterId, enqueueChaptersToDelete,
-// deletePendingChapters and getChaptersToDelete of app/src/main/java/eu/kanade/tachiyomi/data/download/
-// DownloadManager.kt, and downloadChapters of app/src/main/java/eu/kanade/tachiyomi/data/notification/
-// NotificationReceiver.kt.
+// Ported from mihonapp/mihon at 6770b88, the lookups and downloadFromChapterId of app/src/main/java/eu/kanade/
+// tachiyomi/data/download/DownloadManager.kt, and downloadChapters of app/src/main/java/eu/kanade/tachiyomi/data/
+// notification/NotificationReceiver.kt.
 // Modified for Novel Realm: extensions of DownloadManager, to fit the repository's limits; a downloaded chapter is read
-// as its text; the categories a member excludes are named by uuid, the default one by "0" as in Mihon; a chapter
-// marked read is excluded by its new mark.
+// as its text.
 package com.novelrealm.mobile.core.data.download.manager
 
-import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.Downloader
@@ -49,16 +46,6 @@ suspend fun DownloadManager.readChapterText(novel: Novel, chapter: Chapter): Str
     }
 }
 
-/** Keeps the downloads of [chapters] of [novel] to delete when the reader closes, as the settings allow. */
-suspend fun DownloadManager.enqueueChaptersToDelete(chapters: List<Chapter>, novel: Novel) {
-    pendingDeleter.addChapters(getChaptersToDelete(chapters, novel), novel)
-}
-
-/** Deletes the downloads kept to delete, as the reader closes. */
-suspend fun DownloadManager.deletePendingChapters() {
-    pendingDeleter.getPendingChapters().forEach { deleteFiles(it.sourceId, it.novelUrl, it.chapterUrls) }
-}
-
 /**
  * Downloads the chapters [chapterIds] of the novel [novelId], at most 15 of them: the action of a library update's
  * notification, which offers it only up to that many, [Downloader.CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD].
@@ -71,22 +58,10 @@ suspend fun DownloadManager.downloadChapters(novelId: Long, chapterIds: List<Lon
     downloadChapters(novel, chapters)
 }
 
-/** Mihon's rule: a novel of an excluded category keeps its unread chapters, and bookmarks stay unless allowed. */
-internal suspend fun DownloadManager.getChaptersToDelete(chapters: List<Chapter>, novel: Novel): List<Chapter> {
-    val preferences = lookups.preferences
-    val excluded = preferences.removeExcludeCategories.get()
-    val keys = lookups.categories.getCategoriesByNovelId(novel.id)
-        .flatMap { listOf(it.id.toString(), it.uuid) }
-        .ifEmpty { listOf(Category.UNCATEGORIZED_ID.toString()) }
-    val byCategory = if (keys.any { it in excluded }) chapters.filterNot { it.read } else chapters
-
-    return if (preferences.removeBookmarkedChapters.get()) byCategory else byCategory.filterNot { it.bookmark }
-}
-
 internal suspend fun DownloadManager.downloadFromChapterId(chapterId: Long): Download? {
     val chapter = lookups.chapters.getChapterById(chapterId)
     val novel = chapter?.let { lookups.novels.getNovelOrNull(it.novelId) }
-    val source = novel?.let { lookups.sources.sourceOf(it.source) }
+    val source = novel?.let { lookups.sources.sourceOf(it) }
 
     return if (chapter == null || novel == null || source == null) null else Download(source, novel, chapter)
 }

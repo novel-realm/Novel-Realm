@@ -1,9 +1,12 @@
 package com.novelrealm.mobile.core.data.syncrun
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.novelrealm.client.model.SyncEntity
 import com.novelrealm.client.model.SyncRejection
+import com.novelrealm.client.model.SyncRejectionKind
 import com.novelrealm.client.model.SyncResponse
 import com.novelrealm.mobile.core.data.sync.SyncRepository
+import com.novelrealm.mobile.core.data.sync.MergedCategory
 import com.novelrealm.mobile.core.data.sync.joinCategoriesByName
 import com.novelrealm.mobile.core.data.sync.mergeCategory
 import com.novelrealm.mobile.core.data.syncbatch.RejectedEntity
@@ -31,12 +34,35 @@ internal object SyncAnswers {
             refused.forEach { (rejection, key) ->
                 val version = sent.versionOf(key.first, key.second) ?: return@forEach
 
-                database.sync_rejectionQueries.upsert(key.first, key.second, rejection.message,
+                database.sync_rejectionQueries.upsert(key.first, key.second, reasonOf(rejection),
                     rejection.retryable, version, now)
             }
         }
 
         return refused.map { it.second }.toSet()
+    }
+
+    /**
+     * The [accepted] rows, and those the answer holds a state of, are refused no more: the server spoke of an earlier
+     * value. A value pulled from another device leaves the version of its row as it was, so that the refusal of that
+     * version would hold the row back whatever the other device corrected. The rows this answer [refused] stay so.
+     */
+    suspend fun forgetRejections(
+        handler: DatabaseHandler,
+        response: SyncResponse,
+        accepted: SentRows,
+        refused: Set<Pair<String, String>>,
+    ) {
+        val held = handler.await { sync_rejectionQueries.getRejections().awaitAsList() }
+
+        if (held.isEmpty()) return
+
+        val named = keysOf(response) - refused
+        val settled = held.filter {
+            (it.entity to it.entity_key) in named || accepted.versionOf(it.entity, it.entity_key) != null
+        }
+
+        handler.write { settled.forEach { database.sync_rejectionQueries.remove(it.entity, it.entity_key) } }
     }
 
     /**
@@ -58,9 +84,7 @@ internal object SyncAnswers {
 
         handler.write {
             response.merges.forEach { database.novel_linkQueries.remapServerNovel(it.kept, it.absorbed) }
-            response.categoryMerges.forEach {
-                mergeCategory(it.absorbed.toString(), it.kept.toString(), response.serverTime)
-            }
+            categoryMergesOf(response).forEach { mergeCategory(it, response.serverTime) }
 
             val meta = database.metaQueries
             val clock = hlc.state()
@@ -77,16 +101,41 @@ internal object SyncAnswers {
 
     /**
      * The pull before a push ended. After a merge into an account, a category made signed out joins the account's of
-     * the same name; after a reset of the server, every row holding a stamp goes again.
+     * the same name, which it returns; after a reset of the server, every row holding a stamp goes again.
      */
-    suspend fun endPullFirst(handler: DatabaseHandler, repository: SyncRepository, reason: String) {
+    suspend fun endPullFirst(handler: DatabaseHandler, repository: SyncRepository, reason: String):
+        List<MergedCategory> {
         if (reason == PULL_AFTER_RESET) repository.markStampedDirty()
 
-        handler.write {
-            if (reason == PULL_AFTER_MERGE) joinCategoriesByName()
+        return handler.write {
+            val joined = if (reason == PULL_AFTER_MERGE) joinCategoriesByName() else emptyList()
 
             database.metaQueries.removeValue(PULL_FIRST)
+
+            joined
         }
+    }
+
+    /** The categories the server made one with another of the same name. */
+    fun categoryMergesOf(response: SyncResponse): List<MergedCategory> =
+        response.categoryMerges.map { MergedCategory(it.absorbed.toString(), it.kept.toString()) }
+
+    /** The rows an answer holds the state of, by entity and natural key as `sync_rejection` names them. */
+    private fun keysOf(response: SyncResponse): Set<Pair<String, String>> = buildSet {
+        response.novels.forEach { novel ->
+            add(RejectedEntity.NOVEL to novelKey(novel.source, novel.url))
+            novel.chapters.forEach { add(RejectedEntity.CHAPTER to chapterKey(novel.source, novel.url, it.url)) }
+        }
+
+        response.categories.forEach { add(RejectedEntity.CATEGORY to it.uuid.toString()) }
+        response.preferences.forEach { add(RejectedEntity.PREFERENCE to it.key) }
+        response.historyClears.forEach { add(RejectedEntity.HISTORY_CLEAR to it.scope) }
+    }
+
+    /** The code, which the app words in the language it shows, or the server's words for one it does not know. */
+    private fun reasonOf(rejection: SyncRejection): String = when (val reason = rejection.reason) {
+        SyncRejectionKind.UNKNOWN_DEFAULT_OPEN_API -> rejection.message
+        else -> reason.value
     }
 
     private fun keyOf(rejection: SyncRejection): Pair<String, String>? = when (rejection.entity) {
@@ -98,6 +147,10 @@ internal object SyncAnswers {
         }
         SyncEntity.CATEGORY -> rejection.categoryUuid?.let { RejectedEntity.CATEGORY to it.toString() }
         SyncEntity.PREFERENCE -> rejection.preferenceKey?.let { RejectedEntity.PREFERENCE to it }
+        SyncEntity.HISTORY_CLEAR ->
+            pairOf(RejectedEntity.HISTORY_CLEAR, rejection.source, rejection.url) { source, url ->
+                novelKey(source, url)
+            }
         SyncEntity.UNKNOWN_DEFAULT_OPEN_API -> null
     }
 

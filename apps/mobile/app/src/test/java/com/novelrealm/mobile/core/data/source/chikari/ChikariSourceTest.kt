@@ -1,9 +1,10 @@
 package com.novelrealm.mobile.core.data.source.chikari
 
-import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.LoopbackSite
+import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
+import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import com.novelrealm.mobile.core.data.source.catalogue.getChapterList
 import com.novelrealm.mobile.core.data.source.catalogue.getChapterListUpdates
 import com.novelrealm.mobile.core.data.source.catalogue.getNovelDetails
@@ -302,6 +303,19 @@ class ChikariSourceTest {
     }
 
     @Test
+    fun anEmptyPageBeforeTheTotalFailsTheListRatherThanDroppingItsChapters() = runTest {
+        val site = SiteStub { request ->
+            val offset = checkNotNull(request.url.queryParameter("offset")).toInt()
+
+            SiteAnswer(if (offset == 100) """{"items":[],"total":$LONG_LIST}""" else chapterPage(offset, LONG_LIST))
+        }
+
+        val failure = runCatching { source(site).getChapterList(LONG_NOVEL) }.exceptionOrNull()
+
+        assertEquals("chapter pagination", (failure as? PageChangedException)?.what)
+    }
+
+    @Test
     fun theTextOfAChapterIsTheBodyTheSiteServesAsIs() = runTest {
         val site = SiteStub(::recordedSite)
         val served = Json.parseToJsonElement(recorded("chikari/read.json")).jsonObject.getValue("body").jsonPrimitive
@@ -518,6 +532,21 @@ class ChikariSourceTest {
         assertTrue(callsCanceled)
         assertEquals(askedWhenStopped, held.asked.size)
         assertTrue(held.asked.size < LONGER_LIST / 100)
+    }
+
+    @Test
+    fun theAddressOfANovelOrOfOneOfItsChaptersPastedInTheSearchOpensTheNovel() = runTest {
+        val site = SiteStub(::recordedSite)
+        val source = source(site)
+
+        val novel = source.getSearchNovel(1, "https://chikari.moe/novels/$SLUG", FilterList()).novels.single()
+        val chapter = source.getSearchNovel(1, "https://chikari.moe/novels/$SLUG/12?from=home", FilterList())
+        val genres = source.getSearchNovel(1, "https://chikari.moe/genres/action", FilterList())
+
+        assertEquals("/novels/$SLUG", novel.url)
+        assertEquals(listOf(novel), chapter.novels)
+        assertEquals(emptyList<SNovel>(), genres.novels)
+        assertEquals(List(2) { "/api/novels/$SLUG" }, site.paths)
     }
 
     private fun loopbackSource(site: LoopbackSite): ChikariSource {

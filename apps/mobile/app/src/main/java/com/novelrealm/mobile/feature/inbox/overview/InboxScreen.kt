@@ -25,7 +25,6 @@ import com.novelrealm.mobile.core.designsystem.chip.NrFilterPills
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
@@ -35,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.rememberLocalDay
+import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeEvents
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeGroup
 import com.novelrealm.mobile.feature.inbox.alerts.NoticeRow
@@ -64,7 +64,7 @@ fun InboxScreen(navigation: InboxNavigation, modifier: Modifier = Modifier,
 internal fun InboxContent(uiState: InboxUiState, onAction: (InboxAction) -> Unit, modifier: Modifier = Modifier) {
     val filters = listOf(NrChoice(false, stringResource(R.string.inbox_overview_filter_all_label)),
         NrChoice(true, stringResource(R.string.inbox_overview_filter_unread_label)))
-    val queue = NrNoticeQueue(uiState.notices) { id, _ -> onAction(InboxAction.MessageShown(id)) }
+    val queue = memberNotices(uiState.shownNotices) { id, undo -> onAction(InboxAction.NoticeHandled(id, undo)) }
     val day = rememberLocalDay()
     val rows = uiState.visibleNotifications
     val groups = remember(rows, day) { groupNotices(rows, day.zone) }
@@ -75,7 +75,7 @@ internal fun InboxContent(uiState: InboxUiState, onAction: (InboxAction) -> Unit
         Column(Modifier.padding(insets)) {
             NrFilterPills(NrChoiceGroup(filters, uiState.unreadOnly), { onAction(InboxAction.ShowUnreadOnly(it)) },
                 Modifier.padding(horizontal = NrSpace.lg))
-            val pull = PullRefreshSpec(uiState.isLoading && rows.isNotEmpty(), true, { onAction(InboxAction.Retry) })
+            val pull = PullRefreshSpec(uiState.isPulling && rows.isNotEmpty(), true, { onAction(InboxAction.Retry) })
 
             PullRefresh(pull) {
                 InboxRows(uiState, InboxRowsData(groups, day), onAction)

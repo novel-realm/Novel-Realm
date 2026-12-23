@@ -1,6 +1,7 @@
 package com.novelrealm.module.social.follow;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -61,10 +62,16 @@ class MemberFollowService {
     void remove(String email, long member, boolean incoming) {
         long viewer = access.viewer(email);
         access.lockOther(viewer, member);
-        int changed = jdbc.sql("DELETE FROM social_follow WHERE follower_id = ? AND followed_id = ?")
-                .params(incoming ? member : viewer, incoming ? viewer : member).update();
 
-        if (changed > 0) policy.record(viewer, CommunityPolicyService.Action.FOLLOW);
+        find(incoming ? member : viewer, incoming ? viewer : member).ifPresent(follow -> {
+            end(follow);
+            policy.record(viewer, CommunityPolicyService.Action.FOLLOW);
+        });
+    }
+
+    private void end(Follow follow) {
+        events.publishEvent(new MemberFollowEvent.Superseded(List.of(follow.id())));
+        jdbc.sql("DELETE FROM social_follow WHERE id = ?").param(follow.id()).update();
     }
 
     void decide(String email, long requester, boolean accept) {
@@ -72,8 +79,8 @@ class MemberFollowService {
         access.lockOther(viewer, requester);
 
         if (!accept) {
-            jdbc.sql("DELETE FROM social_follow WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED'")
-                    .params(requester, viewer).update();
+            find(requester, viewer).filter(follow -> follow.status() == MemberRelationStatus.REQUESTED).ifPresent(this::end);
+
             return;
         }
 
@@ -84,6 +91,7 @@ class MemberFollowService {
                 """).params(requester, viewer, viewer, requester).query(Long.class).optional();
 
         if (accepted.isPresent()) {
+            events.publishEvent(new MemberFollowEvent.Superseded(List.of(accepted.get())));
             events.publishEvent(new MemberFollowEvent(accepted.get(), requester, viewer, FollowNoticeKind.FOLLOW_REQUEST_ACCEPTED));
         } else if (find(requester, viewer).filter(f -> f.status() == MemberRelationStatus.FOLLOWING).isEmpty()) {
             throw SocialAccessService.unavailable();
@@ -111,6 +119,11 @@ class MemberFollowService {
                 """).param("member", member).query((row, index) -> new MemberFollowEvent(row.getLong(1), row.getLong(2), member,
                         FollowNoticeKind.FOLLOW_REQUEST_ACCEPTED)).list();
 
+        if (accepted.isEmpty()) {
+            return;
+        }
+
+        events.publishEvent(new MemberFollowEvent.Superseded(accepted.stream().map(MemberFollowEvent::followId).toList()));
         accepted.stream().sorted(Comparator.comparingLong(MemberFollowEvent::recipientId)).forEach(events::publishEvent);
     }
 

@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.SharedPreferences
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.SimpleDateFormat
 import java.time.Clock
 import java.time.LocalDate
@@ -72,24 +72,8 @@ internal fun systemDateFormatter(): DateTimeFormatter {
 
 @Composable
 internal fun rememberDateFormatter(): DateTimeFormatter {
-    val context = LocalContext.current.applicationContext
-    // The application's context has the file's place and its contents in memory, both read as the app started; the
-    // context of an activity would look for the folder of the preferences on the disk again.
-    val storage = remember(context) { context.getSharedPreferences(CalendarDateFormat.STORAGE, Context.MODE_PRIVATE) }
-
-    fun readFormat() = CalendarDateFormat.stored(storage.getString(CalendarDateFormat.KEY, null))
-
-    var choice by remember(storage) { mutableStateOf(readFormat()) }
-    DisposableEffect(storage) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == CalendarDateFormat.KEY || key == null) choice = readFormat()
-        }
-
-        storage.registerOnSharedPreferenceChangeListener(listener)
-        choice = readFormat()
-        onDispose { storage.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
+    val owner = LocalContext.current.applicationContext as? DateFormatOwner
+    val choice = owner?.dateFormat?.collectAsStateWithLifecycle()?.value ?: CalendarDateFormat.SYSTEM
     val system = systemDateFormatter()
 
     return remember(choice, system) { choice.formatter(system) }

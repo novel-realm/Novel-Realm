@@ -38,6 +38,8 @@ import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.content.TabSignals
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabRefresh
+import com.novelrealm.mobile.feature.profile.paging.reading
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteCommand
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteSelection
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteSelectionBar
@@ -75,8 +77,12 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
         }
     }
 
-    TabSignals(args, { grid.animateScrollToItem(0) }, { viewModel.onAction(ProfileQuotesAction.Load(true)) },
-        state.page.refreshing)
+    TabSignals(args, { grid.animateScrollToItem(0) }, { why ->
+        val pulled = why == ProfileTabRefresh.Pulled
+
+        viewModel.onAction(if (pulled) ProfileQuotesAction.Load(true) else ProfileQuotesAction.Returned)
+    }, state.page.reading)
+
     BackHandler(state.selecting) { viewModel.onAction(ProfileQuotesAction.ClearSelection) }
     QuoteEffects(args, state, current, viewModel::onAction)
 

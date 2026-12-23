@@ -73,7 +73,7 @@ class PassageActivityControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void togglesAnEmojiOnABlock() {
-        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(2, HEART, null, null, null))).thenReturn(
+        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(2, HEART, null, null, null, null))).thenReturn(
                 new PassageReactionResponse(2, List.of(HEART), List.of(new EmojiTallyResponse(HEART, 1)), HASH,
                         OTHER_HASH, null));
 
@@ -90,7 +90,7 @@ class PassageActivityControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void passesTheHashesOfTheBlockAndOfItsNeighbours() {
-        ReactToPassageRequest hashed = new ReactToPassageRequest(2, HEART, HASH, OTHER_HASH, null);
+        ReactToPassageRequest hashed = new ReactToPassageRequest(2, HEART, HASH, OTHER_HASH, null, null);
         when(activityService.react(EMAIL, 4L, hashed)).thenReturn(
                 new PassageReactionResponse(2, List.of(HEART), List.of(), HASH, OTHER_HASH, null));
 
@@ -121,7 +121,7 @@ class PassageActivityControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void answersBadRequestForABlockOutsideTheChapter() {
-        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(9, HEART, null, null, null)))
+        when(activityService.react(EMAIL, 4L, new ReactToPassageRequest(9, HEART, null, null, null, null)))
                 .thenThrow(new ApiException(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
 
         assertThat(mvc.put().uri("/api/chapters/4/passages/reactions")

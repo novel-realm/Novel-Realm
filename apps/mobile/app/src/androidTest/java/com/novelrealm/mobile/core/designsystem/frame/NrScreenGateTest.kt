@@ -91,7 +91,8 @@ class NrScreenGateTest {
             }
         }
 
-        compose.onNodeWithText(resources.getString(R.string.common_offline_title)).assertExists()
+        // The strip of the app says the device is offline: a screen that has its content does not say it again
+        compose.onNodeWithText(resources.getString(R.string.common_offline_title)).assertDoesNotExist()
         compose.onNodeWithText("Chapitre 12").assertExists()
         compose.onNodeWithText(resources.getString(R.string.common_undo)).performClick()
         compose.onNodeWithText(resources.getString(R.string.common_undo)).performClick()

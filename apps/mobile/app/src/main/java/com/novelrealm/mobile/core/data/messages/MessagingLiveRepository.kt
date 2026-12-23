@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.live.LiveSignal
 import com.novelrealm.mobile.core.data.live.LiveStreamRefusedException
 import com.novelrealm.mobile.core.data.live.OkHttpLiveStream
 import com.novelrealm.mobile.core.data.live.ReconnectionPolicy
+import com.novelrealm.mobile.core.data.liveburst.inBursts
 import com.novelrealm.mobile.core.data.session.InstallationStore
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
@@ -28,11 +29,13 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -41,6 +44,9 @@ private const val DEVICE_PARAMETER = "device"
 
 // Long enough to outlive a rotation or a hop between the shell and a messages screen, which stop and start collecting.
 private val KEEP_AFTER_LAST_COLLECTOR = 5.seconds
+
+/** A burst of messages, or a message and its receipts, is waited out this long: too short to be felt in a talk. */
+private val QUIET_PERIOD = 200.milliseconds
 
 /**
  * The messaging stream of this installation. Its id is read as the stream opens, off the main thread, and lets the
@@ -107,13 +113,20 @@ class MessagingLiveRepository(
         signedIn.distinctUntilChanged().collectLatest { session -> if (session) stream.collect { send(it) } }
     }.shareIn(scope, SharingStarted.WhileSubscribed(KEEP_AFTER_LAST_COLLECTOR.inWholeMilliseconds))
 
+    /** What changed according to [events], gathered so that several changes in a row are read again once. */
+    val bursts: Flow<Set<MessagingStreamResponse>> =
+        events.filter { it.kind != EventKind.TYPING }.inBursts(QUIET_PERIOD)
+
     /**
      * The unread counts. Every collector of [events] asks for them on the same event: a call that finds one on its way,
      * sent since the last event, waits for its answer instead of sending another. One sent before the event may answer
-     * with the counts from before the change the event announces, so it is not shared.
+     * with the counts from before the change the event announces, so it is not shared; nor is one sent before a change
+     * of the member's own, which no event announces and [changed] tells.
      */
-    suspend fun unread(): ApiResult<UnreadResponse> {
+    suspend fun unread(changed: Boolean = false): ApiResult<UnreadResponse> {
         val call = synchronized(unreadLock) {
+            if (changed) invalidateUnread()
+
             unreadCall?.takeIf { it.isActive } ?: askUnread(changes).also { unreadCall = it }
         }
 

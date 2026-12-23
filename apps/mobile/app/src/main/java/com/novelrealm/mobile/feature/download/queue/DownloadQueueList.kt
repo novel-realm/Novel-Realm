@@ -61,10 +61,10 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * Where a row of the queue sits, which decides the moves its menu offers, whether a drag holds it, and the [handle]
@@ -114,7 +114,7 @@ private fun DownloadQueueItem(row: QueueRow, place: QueueRowPlace, onAction: (Do
             Column(Modifier.weight(1f).padding(vertical = MaterialTheme.padding.small),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
                 QueueItemTitle(row)
-                NrText(NrTextRole.Detail, row.chapterName,
+                NrText(NrTextRole.Detail, row.chapterTitle.resolve(),
                     options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
                 SitePauseLine(row)
                 QueueItemProgress(row)
@@ -143,9 +143,9 @@ private fun QueueItemTitle(row: QueueRow) {
 private fun SitePauseLine(row: QueueRow) {
     if (row.state != Download.State.QUEUE || row.waitsUntil <= System.currentTimeMillis()) return
 
-    val time = remember(row.waitsUntil) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-            .format(Instant.ofEpochMilli(row.waitsUntil).atZone(ZoneId.systemDefault()))
+    val patterns = rememberDatePatterns()
+    val time = remember(row.waitsUntil, patterns) {
+        patterns.time.format(Instant.ofEpochMilli(row.waitsUntil).atZone(ZoneId.systemDefault()))
     }
 
     NrText(NrTextRole.Detail, stringResource(R.string.download_queue_site_wait_message, time),

@@ -1,8 +1,11 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import com.novelrealm.client.model.PostShape
+import com.novelrealm.client.model.PostVeilResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.publication.after
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.publication.withoutPublication
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
@@ -78,6 +81,35 @@ class FeedUiStateTest {
     }
 
     @Test
+    fun aReportedReviewTakesAwayThePostsThatShareItWithTheirWordsAndReplies() {
+        val note = socialPost(6, text = "Another book")
+        val original = socialPost(7, kind = SocialPostKind.REVIEW, text = "Caption")
+        val review = original.copy(content = original.content?.copy(reviewId = 24, reviewText = "Ending"),
+            replyCount = 2)
+        val state = FeedUiState(posts = listOf(review, note), revealed = mapOf(review.id to review))
+
+        val updated = state.applied(PostChange.ReviewReported(24))
+
+        assertEquals(listOf(note), updated.visible)
+        assertEquals(emptyMap<Long, SocialPostResponse>(), updated.revealed)
+    }
+
+    @Test
+    fun aReportedReviewTakesAwayThePostThatVeilsItAndALateRevealOrPageCannotBringItBack() {
+        val original = socialPost(7, kind = SocialPostKind.REVIEW, text = "Caption")
+        val review = original.copy(content = original.content?.copy(reviewId = 24, reviewText = "Ending"))
+        val veiled = review.copy(content = null, spoilerHidden = true,
+            veil = PostVeilResponse(colour = null, ratio = null, reviewId = 24, shape = PostShape.TEXT))
+        val reported = PostChange.ReviewReported(24)
+
+        val updated = FeedUiState(posts = listOf(veiled), pending = listOf(veiled)).applied(reported)
+
+        assertEquals(FeedUiState(), updated)
+        assertEquals(updated, updated.revealing(veiled, review))
+        assertEquals(emptyList<SocialPostResponse>(), listOf(veiled).after(reported))
+    }
+
+    @Test
     fun aLateRevealCannotRestoreThePostOrTheReviewThatWasRemoved() {
         val original = socialPost(7, kind = SocialPostKind.REVIEW, text = "Caption")
         val review = original.copy(content = original.content?.copy(reviewId = 24, reviewText = "Ending"))
@@ -105,6 +137,17 @@ class FeedUiStateTest {
         assertEquals(listOf(arrival), page.pending)
         assertEquals(listOf(updated, older), page.posts)
         assertEquals(null, page.cursor)
+    }
+
+    @Test
+    fun aPostHiddenFromItsPageComesBackInItsPlaceWhenTheUndoFollowsAReadingWithoutIt() {
+        val posts = listOf(post(3, 3), post(2, 2), post(1, 1))
+        val hidden = FeedUiState(posts = posts, loaded = true).applied(PostChange.Visibility(posts[1], hidden = true))
+
+        val readAgain = hidden.refreshed(listOf(posts[0], posts[2]), null)
+
+        assertEquals(listOf(posts[0], posts[2]), readAgain.visible)
+        assertEquals(posts, readAgain.applied(PostChange.Visibility(posts[1], hidden = false)).visible)
     }
 
     @Test

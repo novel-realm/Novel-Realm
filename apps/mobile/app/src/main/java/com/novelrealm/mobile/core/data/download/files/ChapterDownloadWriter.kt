@@ -20,10 +20,13 @@ import com.novelrealm.mobile.core.data.download.queue.DownloadError
 import com.novelrealm.mobile.core.data.download.queue.DownloadNotifierBridge
 import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
 import com.novelrealm.mobile.core.data.novellookup.toSChapter
+import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.retryWhen
@@ -68,11 +71,13 @@ class ChapterDownloadWriter(
         download.status = Download.State.DOWNLOADING
         notifier.onProgressChange(download)
 
-        try {
+        sourceResult {
             write(target, fetchText(download))
             finish(download, target)
-        } catch (error: IOException) {
-            onFailure(download, error)
+        }.onFailure {
+            // The site may answer a run stopped meanwhile, whose chapter stays as the stop left it
+            currentCoroutineContext().ensureActive()
+            onFailure(download, it)
         }
     }
 
@@ -120,14 +125,14 @@ class ChapterDownloadWriter(
         }
     }
 
-    private fun onFailure(download: Download, error: IOException) {
+    private fun onFailure(download: Download, error: Throwable) {
         if (download.waitsUntil > now()) {
             download.status = Download.State.QUEUE
 
             return
         }
 
-        download.failure = error.toSiteError(null).reason
+        download.failure = (error as? IOException)?.toSiteError(null)?.reason
         fail(download, if (download.failure != null) DownloadProblem.SITE else DownloadProblem.UNKNOWN, error.message)
     }
 

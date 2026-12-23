@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.notification
 import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.PageResponseNotificationResponse
+import com.novelrealm.client.model.SocialInboxResponse
 import com.novelrealm.client.model.SourceKind
 import com.novelrealm.client.model.UnreadCountResponse
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
@@ -16,6 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private val SERVER_PAGE = """
@@ -208,7 +211,7 @@ class NotificationRepositoryTest {
 
         val before = repository.localReads.value
 
-        repository.markUnread("bell-7")
+        repository.mark(listOf("bell-7"), read = false)
 
         assertEquals(before + 1, repository.localReads.value)
 
@@ -224,6 +227,61 @@ class NotificationRepositoryTest {
 
         assertEquals(1L, notifications.unread.value)
         assertEquals(1L, notifications.localReads.value)
+    }
+
+    @Test
+    fun theEchoOfAReadOfThisPhoneAsksForNothingAndAChangeMadeElsewhereReadsTheLinesAgain() = runTest {
+        val repository = clocked()
+        repository.mark(listOf("bell-1", "bell-2"), read = true)
+
+        val shown = repository.changes.value
+
+        assertFalse(repository.heard(repository.unread.value))
+        assertEquals(shown, repository.changes.value)
+
+        assertTrue(repository.heard(5))
+        assertEquals(5L, repository.unread.value)
+        assertEquals(shown + 1, repository.changes.value)
+        assertEquals(1, countRequests)
+    }
+
+    @Test
+    fun aSameCountLongAfterTheLastReadStillReadsTheLinesAgain() = runTest {
+        val repository = clocked()
+        repository.mark(listOf("bell-1"), read = true)
+        clock += 6 * SECOND
+
+        assertTrue(repository.heard(repository.unread.value))
+    }
+
+    @Test
+    fun thePushOfAReadMadeHereAsksTheCountAloneAndOneMadeElsewhereReadsTheLinesAgain() = runTest {
+        var unread = 4L
+        api.onInbox = { _, _, _ -> SocialInboxResponse(emptyList(), null, unread) }
+
+        val repository = clocked()
+        repository.mark(listOf("bell-1"), read = true)
+
+        val shown = repository.changes.value
+
+        assertFalse(repository.heard())
+        assertEquals(shown, repository.changes.value)
+
+        unread = 3
+        assertTrue(repository.heard())
+        assertEquals(3L, repository.unread.value)
+        assertEquals(shown + 1, repository.changes.value)
+    }
+
+    @Test
+    fun aPushWhoseCountCannotBeAskedStillReadsTheLinesAgain() = runTest {
+        api.onInbox = { _, _, _ -> throw IOException("offline") }
+
+        val repository = clocked()
+        val shown = repository.changes.value
+
+        assertFalse(repository.heard())
+        assertEquals(shown + 1, repository.changes.value)
     }
 
     @Test
@@ -245,19 +303,20 @@ class NotificationRepositoryTest {
     }
 
     @Test
-    fun theLatestSeqIsThatOfTheNewestNotificationOrZero() = runTest {
+    fun theNewestNotificationsAreOnePageOfTheInboxUnderItsFilter() = runTest {
         val notificationApi = FakeNotificationApi()
-        val repository = notificationRepository(notificationApi)
-
-        assertEquals(ApiResult.Success(0L), repository.latestSeq())
-
-        notificationApi.onInbox = { _, _, _ ->
-            val row = with(notificationApi) { notification(id = 40).copy(seq = 41).notice() }
-
+        val row = with(notificationApi) { notification(id = 40).copy(seq = 41).notice() }
+        val asked = mutableListOf<Pair<Boolean, Int>>()
+        notificationApi.onInbox = { unreadOnly, _, limit ->
+            asked += unreadOnly to limit
             com.novelrealm.client.model.SocialInboxResponse(listOf(row), null, 0)
         }
 
-        assertEquals(ApiResult.Success(41L), repository.latestSeq())
+        val repository = notificationRepository(notificationApi)
+
+        assertEquals(ApiResult.Success(listOf(row)), repository.newest(count = 1))
+        assertEquals(ApiResult.Success(listOf(row)), repository.newest(count = 50, unreadOnly = true))
+        assertEquals(listOf(false to 1, true to 50), asked)
     }
 
     // The generated model marks its enums contextual; with no serializer registered, the enum's own one must decode.

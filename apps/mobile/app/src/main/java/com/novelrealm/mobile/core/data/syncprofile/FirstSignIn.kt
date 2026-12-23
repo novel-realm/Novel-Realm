@@ -79,6 +79,7 @@ class FirstSignIn(
             if (batch.sent.isEmpty) return
 
             applier.apply(batch.request.asCopiedPage(), SentRows(), ApplyMode.Copy)
+            handler.write { copyFinishes(batch.request) }
             local.forgetCopied(batch.sent)
         }
     }

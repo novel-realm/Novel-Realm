@@ -9,6 +9,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -16,8 +19,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 /**
  * Asks Android for the permission to notify, from Android 13 on, once [canAsk]: the root lets it once signed in, so
- * that the request follows the sign-in, and never over the update prompt. The answer needs no handling here: back in
- * the app, the server learns of it with the state of the channels.
+ * that the request follows the sign-in, and never over the update prompt. Only an answer settles the request: a window
+ * the user never saw is asked again. Back in the app, the server learns of the answer with the state of the channels.
  */
 @Composable
 fun NotificationPermissionPanel(
@@ -28,12 +31,17 @@ fun NotificationPermissionPanel(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val shouldAsk = canAsk && !uiState.asked && !isGranted(context)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.onAction(NotificationPermissionAction.Answered)
+    }
+
+    // A rotation keeps the window of Android and its answer: the request does not go twice.
+    var launched by rememberSaveable { mutableStateOf(false) }
+    val shouldAsk = canAsk && uiState.due && !launched && !isGranted(context)
 
     SideEffect(shouldAsk) {
         if (shouldAsk) {
-            viewModel.onAction(NotificationPermissionAction.Asked)
+            launched = true
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

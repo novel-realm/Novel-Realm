@@ -44,8 +44,12 @@ class PassageSocialViewModelGifTest {
 
     @Test
     fun theGifButtonShowsOnlyWhenTheServerOffersGifs() = runTest {
-        assertTrue(viewModel(gifsAvailable = true).uiState.value.gifAvailable)
-        assertFalse(viewModel(gifsAvailable = false).uiState.value.gifAvailable)
+        listOf(true, false).forEach { available ->
+            val viewModel = viewModel(gifsAvailable = available)
+            viewModel.onAction(PassageSocialAction.SetEditing(true))
+
+            assertEquals(available, viewModel.uiState.value.gifAvailable)
+        }
     }
 
     @Test
@@ -64,7 +68,7 @@ class PassageSocialViewModelGifTest {
     }
 
     @Test
-    fun bothDiscussionsAwaitOneIdentityAndTheChapterComposerRetriesGifAvailability() = runTest {
+    fun bothDiscussionsAwaitOneIdentityAndEachComposerRetriesGifAvailability() = runTest {
         val me = user(10, "Lecteur").copy(avatarUrl = "/avatar")
         val gate = CompletableDeferred<Unit>()
         var reads = 0
@@ -109,6 +113,9 @@ class PassageSocialViewModelGifTest {
         chapter.onAction(ChapterCommentsAction.StartNewThread)
         assertTrue(chapter.uiState.value.gifAvailable)
         assertFalse(passage.uiState.value.gifAvailable)
+
+        passage.onAction(PassageSocialAction.SetEditing(true))
+        assertTrue(passage.uiState.value.gifAvailable)
     }
 
     @Test

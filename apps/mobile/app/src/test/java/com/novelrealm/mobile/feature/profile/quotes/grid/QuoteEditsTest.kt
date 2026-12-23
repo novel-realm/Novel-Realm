@@ -3,10 +3,6 @@ package com.novelrealm.mobile.feature.profile.quotes.grid
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.client.model.SocialPostKind
-import com.novelrealm.mobile.core.data.composer.ComposerRepository
-import com.novelrealm.mobile.core.data.composer.PostDraftStore
-import com.novelrealm.mobile.core.data.outbox.OutboxServers
-import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
@@ -30,13 +26,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class QuoteEditsTest {
-    @get:Rule val folder = TemporaryFolder()
-
     private val deleted = mutableListOf<Long>()
     private val api = FakeQuoteApi().apply { onDelete = { deleted += it } }
     private val quotes = QuoteRepository(api, unusedApi())
@@ -53,9 +45,7 @@ class QuoteEditsTest {
 
     private fun edits(feed: SocialFeedApi = unusedApi()): QuoteEdits {
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
-        val outbox = PostOutboxRepository(scope, PostDraftStore(folder.root, { null }, "outbox"),
-            OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
-        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi(), outbox)
+        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi())
 
         pager.load(true)
 
@@ -67,7 +57,8 @@ class QuoteEditsTest {
     fun aPinArrivingAfterTheQuoteWasHiddenOnlyReturnsOnUndo() {
         val waiting = CompletableDeferred<Unit>()
         val feed = object : SocialFeedApi by unusedApi() {
-            override suspend fun post(id: Long) = socialPost(id, kind = SocialPostKind.QUOTE).also { waiting.await() }
+            override suspend fun post(id: Long, preview: Boolean?) =
+                socialPost(id, kind = SocialPostKind.QUOTE).also { waiting.await() }
         }
 
         val edits = edits(feed)

@@ -1,14 +1,13 @@
 package com.novelrealm.module.account.directory;
 
 import java.util.EnumMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.env.Environment;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,23 +21,21 @@ import com.novelrealm.platform.web.ErrorKind.Platform;
 
 /** A single row per member and action. The database clock and row lock are shared across API instances. */
 @Service
+@EnableConfigurationProperties(CommunityProperties.class)
 public class CommunityPolicyService {
 
     public enum Action {
-        COMMENT(120, true), POST(60, true), IMAGE(500, true, 86400), MESSAGE(300, true),
-        REQUEST(100, false, 86400), REACTION(600, false), FOLLOW(240, false), REPORT(120, false),
-        REVIEW(60, true), PROFILE(60, true);
+        COMMENT(true), POST(true), IMAGE(true, 86400), MESSAGE(true), REQUEST(false, 86400), REACTION(false),
+        FOLLOW(false), REPORT(false), REVIEW(true), PROFILE(true);
 
-        final int initial;
         final boolean terms;
         final int seconds;
 
-        Action(int initial, boolean terms) {
-            this(initial, terms, 60);
+        Action(boolean terms) {
+            this(terms, 60);
         }
 
-        Action(int initial, boolean terms, int seconds) {
-            this.initial = initial;
+        Action(boolean terms, int seconds) {
             this.terms = terms;
             this.seconds = seconds;
         }
@@ -47,29 +44,20 @@ public class CommunityPolicyService {
     private static final Logger log = LoggerFactory.getLogger(CommunityPolicyService.class);
 
     private final JdbcClient jdbc;
-    private final int version;
-    private final Map<Action, Integer> limits = new EnumMap<>(Action.class);
+    private final CommunityProperties settings;
     private final Map<Action, LongAdder> rejected = new EnumMap<>(Action.class);
 
-    CommunityPolicyService(JdbcClient jdbc, Environment environment) {
+    CommunityPolicyService(JdbcClient jdbc, CommunityProperties settings) {
         this.jdbc = jdbc;
-        version = environment.getProperty("app.community.terms-version", Integer.class, 1);
+        this.settings = settings;
 
-        for (Action action : Action.values()) {
-            String key = "app.community.limits." + action.name().toLowerCase(Locale.ROOT);
-            int limit = environment.getProperty(key, Integer.class, action.initial);
-
-            if (limit < 1 || version < 1) throw new IllegalArgumentException("Invalid community policy");
-
-            limits.put(action, limit);
-            rejected.put(action, new LongAdder());
-        }
+        for (Action action : Action.values()) rejected.put(action, new LongAdder());
     }
 
     public boolean termsAccepted(long member) {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT FROM social_preference WHERE user_id = ? AND terms_accepted_at IS NOT NULL AND terms_version >= ?)
-                """).params(member, version).query(Boolean.class).single();
+                """).params(member, settings.termsVersion()).query(Boolean.class).single();
     }
 
     public void accept(long member) {
@@ -77,14 +65,14 @@ public class CommunityPolicyService {
                 INSERT INTO social_preference(user_id, terms_accepted_at, terms_version) VALUES (?, now(), ?)
                 ON CONFLICT (user_id) DO UPDATE SET terms_accepted_at = now(), terms_version = excluded.terms_version
                 WHERE social_preference.terms_accepted_at IS NULL OR social_preference.terms_version < excluded.terms_version
-                """).params(member, version).update();
+                """).params(member, settings.termsVersion()).update();
     }
 
     public boolean imagesAllowed(long member) {
         return jdbc.sql("""
                 SELECT NOT EXISTS (SELECT FROM community_usage WHERE user_id = ? AND action = 'IMAGE'
                     AND resets_at > clock_timestamp() AND used >= ?)
-                """).params(member, limits.getOrDefault(Action.IMAGE, Action.IMAGE.initial)).query(Boolean.class).single();
+                """).params(member, settings.limit(Action.IMAGE)).query(Boolean.class).single();
     }
 
     /** Call after identifying a replay. Rollback refunds the reservation if the write fails. */
@@ -103,7 +91,7 @@ public class CommunityPolicyService {
                 RETURNING used, greatest(1, ceil(extract(epoch FROM resets_at - clock_timestamp())))::int AS seconds
                 """).params(member, action.name(), action.seconds).query(Usage.class).single();
 
-        if (usage.used() > limits.getOrDefault(action, action.initial)) {
+        if (usage.used() > settings.limit(action)) {
             java.util.Objects.requireNonNull(rejected.get(action)).increment();
             var error = new ApiException(Platform.TOO_MANY_REQUESTS);
             error.getHeaders().set(HttpHeaders.RETRY_AFTER, Integer.toString(usage.seconds()));

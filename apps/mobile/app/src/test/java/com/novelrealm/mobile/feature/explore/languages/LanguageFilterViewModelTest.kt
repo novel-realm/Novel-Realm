@@ -41,7 +41,7 @@ class LanguageFilterViewModelTest {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
 
-        extensions.index.load()
+        extensions.index.current()
         SITES.forEach { preferences.addedExtensions += it.key }
         runCurrent()
 

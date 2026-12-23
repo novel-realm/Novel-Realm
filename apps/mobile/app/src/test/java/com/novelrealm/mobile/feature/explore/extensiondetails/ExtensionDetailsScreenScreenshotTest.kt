@@ -56,7 +56,7 @@ class ExtensionDetailsScreenScreenshotTest {
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
 
-        runBlocking { extensions.index.load() }
+        runBlocking { extensions.index.current() }
         SITES.forEach { preferences.addedExtensions += it.key }
 
         screenshots.provide(ExtensionDetailsViewModel::class.java, ExtensionDetailsViewModel(
@@ -84,7 +84,7 @@ class ExtensionDetailsScreenScreenshotTest {
             ExtensionDetailsScreen(ExtensionDetailsNavigation({ closed = true }, { _, _ -> }))
         }
 
-        val lumiere = registry.getCatalogueSources().first { it.name == "Lumière Nocturne" }.id
+        val lumiere = runBlocking { registry.getCatalogueSources() }.first { it.name == "Lumière Nocturne" }.id
 
         screenshots.compose.onNode(hasText("Français") and isToggleable()).performClick()
         screenshots.compose.waitForIdle()

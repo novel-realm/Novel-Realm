@@ -43,7 +43,7 @@ class DirectConversationController {
 
     @GetMapping
     CursorPageResponse<DirectConversationResponse> conversations(
-            @Parameter(schema = @Schema(allowableValues = {"inbox", "requests", "archived"})) @RequestParam(defaultValue = "inbox") String filter,
+            @Parameter(schema = @Schema(allowableValues = {"inbox", "unread", "requests", "archived"})) @RequestParam(defaultValue = "inbox") String filter,
             @RequestParam(defaultValue = "") String q, @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "20") int limit, Authentication auth) {
         return inbox.list(access.viewer(auth.getName()), filter, q, cursor, limit);

@@ -5,6 +5,9 @@ import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 
 sealed interface PostChange {
+    /** A post the server took from the account still signed in: a note, a quote or a review. */
+    data class Published(val post: SocialPostResponse) : PostChange
+
     data class Reacted(val id: Long, val reacted: Boolean, val count: Long) : PostChange
     data class Visibility(val id: Long, val authorId: Long, val kind: SocialPostKind,
         val hidden: Boolean) : PostChange {
@@ -27,6 +30,13 @@ sealed interface PostChange {
             thread ?: post.takeIf { keepKnownReplies && it.replyCount > 0 }?.withoutPublication()
     }
 
+    /** The member reported the review [id]: it leaves them with every post that shares it, veiled ones included. */
+    data class ReviewReported(val id: Long) : Removal {
+        override fun matches(post: SocialPostResponse) = (post.content?.reviewId ?: post.veil?.reviewId) == id
+
+        override fun remaining(post: SocialPostResponse): SocialPostResponse? = null
+    }
+
     data class Detached(val kind: SocialPostKind, val sourceId: Long) : Removal {
         override fun matches(post: SocialPostResponse): Boolean = when (kind) {
             SocialPostKind.QUOTE -> post.content?.quoteId == sourceId
@@ -43,6 +53,18 @@ sealed interface PostChange {
         }
     }
 }
+
+/** This post once [change] happened to it: null when nothing of it is left. The change of another post leaves it. */
+fun SocialPostResponse.after(change: PostChange): SocialPostResponse? = when (change) {
+    is PostChange.Published -> change.post.takeIf { it.id == id } ?: this
+    is PostChange.Reacted -> if (change.id == id) copy(reacted = change.reacted, reactionCount = change.count) else this
+    is PostChange.Replied -> if (change.id == id) copy(replyCount = change.count) else this
+    is PostChange.Removal -> if (change.matches(this)) change.remaining(this) else this
+    is PostChange.Visibility -> this
+}
+
+/** The posts of a list once [change] happened. */
+fun List<SocialPostResponse>.after(change: PostChange): List<SocialPostResponse> = mapNotNull { it.after(change) }
 
 /** A pending withdrawal or a successful deletion whose follow-up read could not reach the server. */
 fun SocialPostResponse.withoutPublication(attachment: Boolean = false): SocialPostResponse = copy(

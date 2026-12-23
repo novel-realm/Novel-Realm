@@ -19,6 +19,7 @@ import com.novelrealm.module.sync.exchange.SyncRequest;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncCategoryPush;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncChapterPush;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncFavorite;
+import com.novelrealm.module.sync.exchange.SyncRequest.SyncFinished;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncFlag;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncNovelPush;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncNumber;
@@ -37,7 +38,7 @@ class SyncServiceTest extends SyncServiceFixtureTest {
     void answersTheEchoOfEveryEntryTheBatchNamed() {
         Device phone = new Device(PHONE);
         SyncChapterPush read = new SyncChapterPush("/saga/1", "One", 1, new SyncFlag(true, 300), null, null, null,
-                null, 0);
+                null, 0, null);
 
         SyncResponse answer = phone.send(new Batch().novel(withChapters(withFavorite(novel("/saga"), 10, 200),
                 read)));
@@ -131,6 +132,21 @@ class SyncServiceTest extends SyncServiceFixtureTest {
     }
 
     @Test
+    void everyFinishOfAChapterIsKeptOnceThoseOfAChangeThatLostIncluded() {
+        Device phone = new Device(PHONE);
+        phone.send(new Batch().novel(withChapters(novel("/saga"), finished(3_000, List.of(1_000L, 3_000L)))));
+
+        // Sent again under another batch, then by an app that tells its last finish alone, as 1.11.0 does.
+        phone.send(new Batch().novel(withChapters(novel("/saga"), finished(3_000, List.of(1_000L, 3_000L)))));
+        new Device(TABLET).send(new Batch().novel(withChapters(novel("/saga"), finished(2_000, null))));
+
+        assertThat(jdbc.sql("SELECT extract(epoch FROM finished_at) FROM member_chapter_finish ORDER BY finished_at")
+                .query(Integer.class).list()).containsExactly(1, 2, 3);
+        assertThat(jdbc.sql("SELECT extract(epoch FROM finished_at) FROM member_chapter").query(Integer.class)
+                .single()).isEqualTo(3);
+    }
+
+    @Test
     void aNovelAddedAgainKeepsItsFirstEntryDate() {
         new Device(PHONE).send(new Batch().novel(withFavorite(novel("/saga"), 10, 100)));
 
@@ -151,12 +167,16 @@ class SyncServiceTest extends SyncServiceFixtureTest {
     }
 
     private static SyncChapterPush marks(@Nullable SyncFlag read, @Nullable SyncFlag bookmark) {
-        return new SyncChapterPush("/saga/1", "One", 1, read, bookmark, null, null, null, 0);
+        return new SyncChapterPush("/saga/1", "One", 1, read, bookmark, null, null, null, 0, null);
     }
 
     private static SyncNovelPush removedFromLibrary(SyncNovelPush novel, long at) {
         return new SyncNovelPush(novel.source(), novel.url(), novel.snapshot(), new SyncFavorite(null, at),
                 novel.notes(), novel.chapterFlags(), novel.movedTo(), novel.customCover(), novel.categories(),
                 novel.chapters());
+    }
+
+    private static SyncChapterPush finished(long at, @Nullable List<Long> finishes) {
+        return new SyncChapterPush("/saga/1", "One", 1, null, null, new SyncFinished(at, at), null, null, 0, finishes);
     }
 }

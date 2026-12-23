@@ -14,7 +14,6 @@ import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -25,6 +24,8 @@ import com.novelrealm.mobile.app.navigation.book.rememberBookTap
 import com.novelrealm.mobile.app.navigation.composer.composerDestinations
 import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
 import com.novelrealm.mobile.app.navigation.inbox.destinationOf
+import com.novelrealm.mobile.app.navigation.inbox.openFromNotification
+import com.novelrealm.mobile.app.navigation.inbox.showInShell
 import com.novelrealm.mobile.app.navigation.library.libraryDestinations
 import com.novelrealm.mobile.app.navigation.member.memberDestinations
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
@@ -34,25 +35,29 @@ import com.novelrealm.mobile.app.navigation.explore.exploreDestinations
 import com.novelrealm.mobile.app.navigation.explore.migrationDestinations
 import com.novelrealm.mobile.app.navigation.webview.webViewDestinations
 import com.novelrealm.mobile.app.navigation.reader.readerDestinations
-import com.novelrealm.mobile.app.notify.display.PushTarget
+import com.novelrealm.mobile.core.data.shade.PushTarget
 import com.novelrealm.mobile.app.notice.RootNoticeLayer
 import com.novelrealm.mobile.app.notice.rememberRootNotice
 import com.novelrealm.mobile.app.sendto.SendToLayer
 import com.novelrealm.mobile.app.sendto.openOrSend
 import com.novelrealm.mobile.app.sendto.rememberSending
-import com.novelrealm.mobile.app.shell.SHOW_FEED
+import com.novelrealm.mobile.app.shell.SHELL_PLACE
 import com.novelrealm.mobile.app.shell.ShellNavigation
+import com.novelrealm.mobile.app.shell.ShellPlace
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.app.shell.ShellScreen
 import com.novelrealm.mobile.app.statebanner.AppStatePanel
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
+import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
+import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.RetainedDisplay
 import com.novelrealm.mobile.core.ui.navigation.SceneTransitions
@@ -69,7 +74,6 @@ import com.novelrealm.mobile.feature.appearance.language.AppLanguageScreen
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
-import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
 import com.novelrealm.mobile.feature.profile.customize.CustomizeNavigation
 import com.novelrealm.mobile.feature.profile.edit.EditProfileNavigation
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
@@ -87,8 +91,11 @@ import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsNavigation
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsRoute
 import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsScreen
+import com.novelrealm.mobile.feature.review.overview.ReviewsNavigation
 import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
+import com.novelrealm.mobile.feature.review.overview.ReviewsScreen
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
+import com.novelrealm.mobile.feature.socialfeed.composer.ComposerRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 @Composable
@@ -111,14 +118,14 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val books: (CommunityBook) -> Unit = remember(tap) { { tap.value = BookTap(it) } }
 
     val missing = stringResource(R.string.inbox_overview_content_unavailable_message)
-    val offline = stringResource(R.string.error_network_unreachable_message)
+    val failure = pendingTarget?.failure?.toUiText()?.resolve()
 
     SideEffect(pendingTarget) {
         if (pendingTarget != null) {
             val route = destinationOf(pendingTarget)
 
             when {
-                pendingTarget.offline -> notice.value = offline
+                failure != null -> notice.value = failure
                 route == null -> notice.value = missing
                 else -> openTarget(stack, route, books)
             }
@@ -144,8 +151,8 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
 private fun openTarget(stack: RouteStack, route: Any, books: (CommunityBook) -> Unit) {
     when (route) {
         is CommunityBook -> books(route)
-        InboxRoute -> stack.pushSingleTop(InboxRoute)
-        else -> stack.push(route.asRoute())
+        is ShellPlace -> stack.showInShell(route)
+        else -> stack.openFromNotification(route.asRoute())
     }
 }
 
@@ -201,8 +208,8 @@ private fun ShellEntry(nav: EntryNavigator, motion: NrMotion, send: (SendItem) -
     books: (CommunityBook) -> Unit) {
     val navigation = remember(nav) {
         ShellNavigation(onOpen = { nav.openOrSend(it, send, books) },
-            feedRequest = nav.handle.getStateFlow(SHOW_FEED, false),
-            feedShown = { nav.handle[SHOW_FEED] = false })
+            place = nav.handle.getStateFlow(SHELL_PLACE, null),
+            placeShown = { nav.handle[SHELL_PLACE] = null })
     }
 
     ShellScreen(motion = motion, navigation = navigation)
@@ -235,10 +242,7 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
 
     screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
     composerDestinations(stack, { inputs.value.appearance }) { nav ->
-        nav.move {
-            handleOf(0)[SHOW_FEED] = true
-            popTo(ShellRoute::class)
-        }
+        nav.move { showInShell(ShellPlace.Feed) }
     }
 
     screen<GalleryRoute>(stack) { nav ->
@@ -262,11 +266,14 @@ private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack) {
     novelDestinations(stack)
 
     screen<ReviewsRoute>(stack) { nav ->
-        // The reviews share the ViewModels of the screen under them, which stays composed.
-        val depth = stack.routes.lastIndexOf(nav.key)
-        val entryOwner = checkNotNull(LocalViewModelStoreOwner.current) { "The reviews have no ViewModels" }
-        val owner = remember(nav) { stack.ownerOf(depth - 1) ?: entryOwner }
-        ReviewDestination(nav.route(), owner, nav.back) { nav.navigate(PostRoute(it)) }
+        val route = nav.route<ReviewsRoute>()
+
+        ReviewsScreen(ReviewsNavigation(nav.back, route, openPost = { nav.navigate(PostRoute(it)) },
+            openMember = { nav.navigate(PublicProfileRoute(it)) }, share = {
+                val composer = ComposerRoute.withReview(it.id, DraftReview(route.novelId, it.rating, it.body))
+
+                nav.move { pushSingleTop(composer) }
+            }))
     }
 }
 

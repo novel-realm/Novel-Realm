@@ -37,6 +37,7 @@ internal fun novelOf(sourceId: Long, url: String, title: String) = Novel(
     coverLastModified = null,
     initialized = false,
     lastOpenedAt = null,
+    variant = null,
 )
 
 /** A chapter as a source would list it, before it is stored. */

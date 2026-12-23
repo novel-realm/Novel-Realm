@@ -7,22 +7,14 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * A draft of one account on this device: the one being written, kept silently between two openings of the composer,
- * or, in another [slot], the queue of posts the outbox sends; and whether the spoiler hint was shown. A slot is
- * written whole, through a temporary file, so a crash never leaves half of one.
+ * The queue of posts the outbox sends, one per account, in the file its [slot] names. It is written whole, through a
+ * temporary file, so a crash never leaves half of one.
  */
 class PostDraftStore(private val root: File, private val account: () -> String?, private val slot: String) {
-    private val json = Json { ignoreUnknownKeys = true }
     private val queue = ListSerializer(PostDraft.serializer())
 
     /** The account signed in now, whose slot the calls that name none use. */
     fun owner(): String? = account()
-
-    fun load(): PostDraft? = synchronized(this) {
-        val text = file(account())?.let(::read) ?: return null
-
-        decoded { json.decodeFromString<PostDraft>(text) }
-    }
 
     /**
      * The posts the outbox holds for [owner], who may have signed out since, in the order they were published. The
@@ -31,8 +23,7 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
     fun loadQueue(owner: String?): List<PostDraft> = synchronized(this) {
         val text = file(owner)?.let(::read) ?: return emptyList()
 
-        decoded { json.decodeFromString(queue, text) } ?: decoded { listOf(json.decodeFromString<PostDraft>(text)) }
-            .orEmpty()
+        decoded { json.decodeFromString(queue, text) } ?: listOfNotNull(postDraft(text))
     }
 
     /** Keeps the posts of [owner]'s queue, whole, or forgets the slot once none is left. */
@@ -44,25 +35,7 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
         }
     }
 
-    /** Keeps [draft], or forgets the kept one and its images when nothing worth keeping is left. */
-    fun save(draft: PostDraft) {
-        if (draft.isEmpty) {
-            discard(load())
-        } else {
-            val text = json.encodeToString(PostDraft.serializer(), draft)
-
-            synchronized(this) { file(account())?.let { write(it, text) } }
-        }
-    }
-
-    /** Forgets the draft; its images go with it unless [keepImages], when the outbox still needs them. */
-    fun discard(draft: PostDraft? = load(), keepImages: Boolean = false) {
-        synchronized(this) { file(account())?.delete() }
-
-        if (!keepImages) draft?.images?.forEach { File(it.path).delete() }
-    }
-
-    /** Both the draft and the queue can be read as a queue, including after sign-out. */
+    /** The queue of [owner] and its images leave the phone, including after sign-out. */
     @Synchronized
     internal fun erase(owner: String) {
         val images = File(root, "images")
@@ -74,16 +47,13 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
         File(slotFile.path + ".tmp").delete()
     }
 
-    var hinted: Boolean
-        get() = flag().exists()
-        set(value) {
-            if (value) flag().apply { parentFile?.mkdirs() }.createNewFile() else flag().delete()
-        }
-
-    private fun flag() = File(root, "spoiler-hint")
-
     private fun file(owner: String?): File? = owner?.let { File(root, "$slot-${it.hashCode().toUInt()}.json") }
 }
+
+private val json = Json { ignoreUnknownKeys = true }
+
+/** The post [text] holds, or null for a text this version cannot read. */
+internal fun postDraft(text: String): PostDraft? = decoded { json.decodeFromString<PostDraft>(text) }
 
 /** True once [text] replaced what [file] held, through a temporary file so that a crash never leaves half. */
 internal fun write(file: File, text: String): Boolean = try {

@@ -57,6 +57,8 @@ import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.CommentGif
 import com.novelrealm.mobile.core.ui.gif.GifHeart
+import com.novelrealm.mobile.core.ui.mention.MentionGestures
+import com.novelrealm.mobile.core.ui.mention.MentionStyle
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.visibility.onContentVisible
@@ -110,8 +112,7 @@ internal fun NrAppearance.CommentBody(
         Column(Modifier.padding(horizontal = appearance.contentInset, vertical = NrSpace.sm)
             .semantics { liveRegion = LiveRegionMode.Polite }) {
             NrText(NrTextRole.Meta, stringResource(R.string.ui_comment_sending_state))
-
-            if (!comment.spoiler) theme.CommentContent(comment, appearance.foreground, actions.onOpenUser, null)
+            theme.CommentContent(comment, appearance.foreground, AuthorGestures(actions.onOpenUser, null), null)
         }
     } else if (comment.deleted) {
         DeletedComment(appearance)
@@ -149,37 +150,33 @@ private fun NrAppearance.LiveComment(
     appearance: CommentAppearance,
     actions: CommentActions,
 ) {
-    var revealed by rememberSaveable(comment.id, comment.spoiler) { mutableStateOf(!comment.spoiler) }
+    var revealed by rememberSaveable(comment.id, comment.spoiler) { mutableStateOf(false) }
+    val veil = comment.veil(revealed)
     val menu = rememberCommentDialogState(comment.id)
-    val gestures = menu.gestures(comment, actions)
-    val onSeen = if (revealed) actions.onSeen else null
+    val gestures = if (veil == null) menu.gestures(comment, actions) else CommentGestures(onLongPress = null)
+    val author = AuthorGestures(actions.onOpenUser, gestures.onLongPress)
+    val onSeen = actions.onSeen.takeIf { veil == null }
 
     this@LiveComment.CommentDialog(menu, comment, actions) {
         this@LiveComment.PressableRow(
             appearance = appearance,
-            gestures = if (revealed) gestures else CommentGestures(onLongPress = null),
+            gestures = gestures,
             onArrivalFinish = if (comment.highlighted) actions.onHighlightShown else null,
         ) {
-            this@LiveComment.CommentAvatar(comment, appearance, actions.onOpenUser)
+            this@LiveComment.CommentAvatar(comment, appearance, author)
             Spacer(Modifier.width(AvatarGap))
             Column(modifier = Modifier.weight(1f).onContentVisible(comment, onSeen)) {
-                CommentHeaderLine(comment, replyTo, appearance.foreground, actions.onOpenUser)
-                this@LiveComment.SpoilerContent(comment, appearance.foreground, actions, {
+                CommentHeaderLine(comment, replyTo, appearance.foreground, author)
+                SpoilerGuard(veil, {
                     revealed = true
                     actions.onRevealed()
-                }.takeUnless { revealed })
+                }, Modifier.padding(top = NrSpace.hair)) {
+                    this@LiveComment.CommentContent(comment, appearance.foreground, author, actions.gifHeart)
+                }
 
-                if (revealed) this@LiveComment.CommentFeedback(comment, appearance.foreground, actions, menu)
+                if (veil == null) this@LiveComment.CommentFeedback(comment, appearance.foreground, actions, menu)
             }
         }
-    }
-}
-
-@Composable
-private fun NrAppearance.SpoilerContent(comment: ThreadComment, foreground: Color, actions: CommentActions,
-    onReveal: (() -> Unit)?) {
-    this.SpoilerGuard(onReveal = onReveal, modifier = Modifier.padding(top = NrSpace.hair)) {
-        this@SpoilerContent.CommentContent(comment, foreground, actions.onOpenUser, actions.gifHeart)
     }
 }
 
@@ -263,16 +260,16 @@ private fun NrAppearance.PressableRow(
 }
 
 @Composable
-private fun NrAppearance.CommentContent(comment: ThreadComment, foreground: Color, onOpenUser: (Long) -> Unit,
+private fun NrAppearance.CommentContent(comment: ThreadComment, foreground: Color, gestures: AuthorGestures,
     gifHeart: GifHeart?) {
     Column {
         if (comment.body.isNotBlank()) {
             MentionText(
                 text = MentionedText(comment.body, comment.mentions),
-                style = MaterialTheme.typography.commentBody.copy(
+                style = MentionStyle(MaterialTheme.typography.commentBody.copy(
                     color = foreground.copy(alpha = BODY_TEXT_ALPHA),
-                ),
-                onMentionClick = onOpenUser,
+                )),
+                gestures = MentionGestures(gestures.onOpenUser, gestures.onLongPress),
             )
         }
 

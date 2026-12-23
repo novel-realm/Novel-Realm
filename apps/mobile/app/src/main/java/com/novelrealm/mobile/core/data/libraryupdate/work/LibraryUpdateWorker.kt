@@ -14,6 +14,7 @@ package com.novelrealm.mobile.core.data.libraryupdate.work
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
@@ -54,9 +55,12 @@ class LibraryUpdateWorker private constructor(
 
         parts.notifier.cancelProgress()
 
-        return when (outcome.exceptionOrNull()) {
+        return when (val failure = outcome.exceptionOrNull()) {
             null, is CancellationException -> Result.success()
-            else -> Result.failure()
+            else -> {
+                Log.e(LIBRARY_UPDATE_LOG_TAG, "The library update failed", failure)
+                Result.failure()
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +26,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -36,7 +36,10 @@ private val BarRadius = 4.dp
 private const val BAR_FILL = 0.62f
 private const val RESTING_ALPHA = 0.55f
 
-/** One bar: its [label] under the axis, which may be empty, and the [description] said when it is tapped or read. */
+/**
+ * One bar: its [label] under the axis, empty beside a label wider than its bar, and the [description] said when it is
+ * tapped or read.
+ */
 data class NrBar(val label: String, val value: Long, val description: String)
 
 /**
@@ -59,8 +62,9 @@ fun NrBarChart(bars: List<NrBar>, summary: String, modifier: Modifier = Modifier
 
         Row(Modifier.fillMaxWidth()) {
             bars.forEach { bar ->
-                Text(bar.label, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1)
+                Text(bar.label, Modifier.weight(1f).wrapContentWidth(unbounded = true),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    softWrap = false, maxLines = 1)
             }
         }
     }

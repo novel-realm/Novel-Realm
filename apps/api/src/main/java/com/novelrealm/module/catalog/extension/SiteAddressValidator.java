@@ -21,6 +21,9 @@ public final class SiteAddressValidator {
     /** The longest address the catalogue and the members' rows hold. */
     public static final int MAX_LENGTH = 512;
 
+    /** The longest address of a cover the catalogue and the members' rows hold. */
+    public static final int MAX_COVER_LENGTH = 500;
+
     /** One slash, then anything but a second slash or a backslash, and no control character. */
     private static final Pattern SITE_PATH = Pattern.compile("^/(?![/\\\\])\\P{Cntrl}*$");
 
@@ -31,7 +34,12 @@ public final class SiteAddressValidator {
 
     /** Whether the address is a path from the root of its site, no longer than the rows hold. */
     public static boolean isSitePath(@Nullable String address) {
-        return address != null && address.length() <= MAX_LENGTH && SITE_PATH.matcher(address).matches();
+        return address != null && address.length() <= MAX_LENGTH && isSitePathOfAnyLength(address);
+    }
+
+    /** The rule of {@link #isSitePath} but its length, for a row that sets another bound. */
+    public static boolean isSitePathOfAnyLength(String address) {
+        return SITE_PATH.matcher(address).matches();
     }
 
     /**

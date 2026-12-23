@@ -8,6 +8,8 @@ import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.communitypick.PickChapter
 import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.novel.chapterLine
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 
 /** The novels « Lus récemment » and « Reprendre » offer. */
 private const val RECENT_NOVELS = 5
@@ -21,7 +23,7 @@ internal data class ShareBook(
     val title: String,
     val cover: String?,
     val chapterId: Long? = null,
-    val chapterNumber: Int? = null,
+    val chapterNumber: Double? = null,
     val lastRead: Long? = null,
 )
 
@@ -41,20 +43,12 @@ internal data class ShareChoice(
     val key: String get() = card?.let { "quote-${it.quoteId}" } ?: "book-${book?.novelId}-${book?.chapterId}"
 }
 
-/** « Chapitre 12 », with « · title » only when the title says more than the number it repeats. */
-internal fun chapterLabel(number: Int, title: String?): UiText {
-    val base = UiText.Resource(R.string.messages_share_chapter_number_label, listOf(number))
-    val numbered = Regex("""^(?:(?:chapitre|chapter|ch\.?)\s*)?$number\s*(?:[-:.–—]\s*|$)""",
-        RegexOption.IGNORE_CASE)
-    val named = title?.trim()?.let { start ->
-        generateSequence(start) { it.replaceFirst(numbered, "").trim().takeIf { rest -> rest != it } }.last()
-    }?.takeIf { it.isNotEmpty() }
+private fun PickChapter.label(): UiText = chapterLine(name, number)
 
-    return if (named == null) base else UiText.Resource(R.string.messages_share_chapter_with_title,
-        listOf(number, named))
-}
-
-private fun PickChapter.label(): UiText = shownNumber?.let { chapterLabel(it, name) } ?: UiText.Raw(name)
+/** « Shadow Slave · Ch. 12 », or the novel alone for a chapter without a number, which its own line names. */
+private fun recentLabel(novel: PickNovel, chapter: PickChapter): UiText = chapter.number?.let {
+    UiText.Resource(R.string.messages_share_recent_chapter, listOf(novel.title, formatChapterNumber(it)))
+} ?: UiText.Raw(novel.title)
 
 /** The novels read last, for « Lus récemment », or their last chapter read, for « Reprendre ». */
 internal fun recentReads(novels: List<PickNovel>, kind: MessageKind): List<ShareChoice> =
@@ -62,10 +56,9 @@ internal fun recentReads(novels: List<PickNovel>, kind: MessageKind): List<Share
         val chapter = novel.lastRead
         val book = ShareBook(novel.novelId, novel.title, novel.cover, lastRead = chapter?.chapterId)
 
-        if (kind == MessageKind.CHAPTER && chapter != null) ShareChoice(UiText.Resource(
-            R.string.messages_share_recent_chapter, listOf(novel.title, chapter.shownNumber ?: 0)),
-            chapter.label(), novel.cover, book.copy(chapterId = chapter.chapterId,
-                chapterNumber = chapter.shownNumber), direct = true)
+        if (kind == MessageKind.CHAPTER && chapter != null) ShareChoice(recentLabel(novel, chapter),
+            chapter.label(), novel.cover, book.copy(chapterId = chapter.chapterId, chapterNumber = chapter.number),
+            direct = true)
         else novelChoice(novel)
     }
 
@@ -75,9 +68,9 @@ internal fun novelChoice(novel: PickNovel) = ShareChoice(UiText.Raw(novel.title)
 
 /** The chapters of [book] whose number or title holds [query], the one read last marked. */
 internal fun chapterChoices(book: ShareBook, chapters: List<PickChapter>, query: String) =
-    chapters.filter { it.shownNumber?.toString()?.contains(query) == true || it.name.contains(query, true) }
+    chapters.filter { it.number?.let(::formatChapterNumber)?.contains(query) == true || it.name.contains(query, true) }
         .map {
-            val chapter = book.copy(chapterId = it.chapterId, chapterNumber = it.shownNumber)
+            val chapter = book.copy(chapterId = it.chapterId, chapterNumber = it.number)
 
             ShareChoice(it.label(), UiText.Raw(book.title), book.cover, chapter,
                 current = it.chapterId == book.lastRead)
@@ -92,6 +85,6 @@ internal fun quoteChoice(quote: QuoteResponse) = ShareChoice(UiText.Raw(quote.qu
 
 /** The card a message sends for [book], by the server's ids [link] of its novel and chapter. */
 internal fun ShareBook.card(link: LinkedBook) = MessageShareResponse(blockIndex = null,
-    chapterId = link.serverChapterId.takeIf { chapterId != null }, chapterNumber = chapterNumber, chapterRef = null,
-    coverUrl = cover, novelId = link.serverNovelId, novelRef = null, novelTitle = title, quoteId = null,
-    quoteText = null, spoiler = false, spoilerHidden = false)
+    chapterId = link.serverChapterId.takeIf { chapterId != null }, chapterNumber = chapterNumber?.toInt(),
+    chapterRef = null, coverUrl = cover, novelId = link.serverNovelId, novelRef = null, novelTitle = title,
+    quoteId = null, quoteText = null, spoiler = false, spoilerHidden = false)

@@ -96,9 +96,10 @@ class ShowcaseViewModel(
      * carries it.
      */
     private fun link(localId: Long, then: (Long) -> Unit) {
-        state.update { it.copy(linking = localId, unlinked = false) }
+        state.update { it.copy(linking = localId, unlinked = null) }
         viewModelScope.launch {
-            val serverId = links.await(-localId)?.serverNovelId
+            val answer = links.await(-localId)
+            val serverId = answer.book?.serverNovelId
 
             state.update { current ->
                 val books = current.books.orEmpty()
@@ -108,7 +109,7 @@ class ShowcaseViewModel(
                     else -> books.map { if (it.id == localId) it.copy(id = serverId) else it }
                 }
 
-                current.copy(books = linked, linking = null, unlinked = serverId == null)
+                current.copy(books = linked, linking = null, unlinked = answer.standing.takeIf { serverId == null })
             }
 
             serverId?.let(then)

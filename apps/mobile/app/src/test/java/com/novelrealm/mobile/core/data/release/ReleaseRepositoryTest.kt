@@ -2,6 +2,9 @@ package com.novelrealm.mobile.core.data.release
 
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.ServerStub
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -10,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +43,35 @@ class ReleaseRepositoryTest {
     }
 
     @Test
+    fun aDownloadThatFinishedIsServedAgainWithoutTheNetwork() = runTest {
+        val directory = folder.newFolder("updates")
+        val complete = archive()
+        directory.resolve("novel-realm-1.4.0.apk").writeBytes(complete)
+        directory.resolve("novel-realm-1.4.0.apk.part").writeText("cut")
+
+        val result = repository(NotFound(), directory).downloadApk(APK_URL, "1.4.0") {}
+
+        assertArrayEquals(complete, (result as ApiResult.Success).data.readBytes())
+        assertEquals(listOf("novel-realm-1.4.0.apk"), directory.list()?.toList())
+    }
+
+    @Test
+    fun aDamagedFileOfTheVersionIsDownloadedAgain() = runTest {
+        val directory = folder.newFolder("updates")
+        val complete = archive()
+        directory.resolve("novel-realm-1.4.0.apk").writeBytes(complete.copyOf(complete.size / 2))
+
+        val result = repository(ServerStub("apk bytes"), directory).downloadApk(APK_URL, "1.4.0") {}
+
+        assertEquals("apk bytes", (result as ApiResult.Success).data.readText())
+    }
+
+    /** What an APK is to a reader of files: a ZIP archive, whose list of entries stands at its end. */
+    private fun archive(): ByteArray = ByteArrayOutputStream().also { bytes ->
+        ZipOutputStream(bytes).use { it.putNextEntry(ZipEntry("AndroidManifest.xml")) }
+    }.toByteArray()
+
+    @Test
     fun aFailedDownloadAnswersItsStatusAndLeavesNoFile() = runTest {
         val directory = folder.newFolder("updates")
 
@@ -54,6 +87,7 @@ class ReleaseRepositoryTest {
         downloadDirectory = directory,
         ioDispatcher = StandardTestDispatcher(testScheduler),
         installedVersion = "1.3.0",
+        clock = { 0L },
     )
 }
 

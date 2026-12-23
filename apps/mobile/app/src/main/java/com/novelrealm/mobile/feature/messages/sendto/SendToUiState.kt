@@ -4,11 +4,12 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
+import com.novelrealm.mobile.core.data.messageoutbox.MESSAGE_LIMIT
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.feature.messages.draft.MessageDraft
 import java.util.UUID
 
 /** The message the item makes, as the server will keep it. */
@@ -20,7 +21,8 @@ internal fun SendItem.draft(): MessageDraft = when (this) {
 /** A person the item may go to; [reach] stays null until the server said what a first message would meet. */
 internal data class Recipient(val id: Long, val pseudo: String, val avatarUrl: String?,
     val conversationId: Long? = null, val reach: MessagingReach? = null) {
-    val enabled get() = reach != MessagingReach.CLOSED
+    val enabled get() = reach != MessagingReach.CLOSED && !pending
+    val pending get() = reach == MessagingReach.PENDING
     val request get() = reach == MessagingReach.REQUEST
 }
 
@@ -28,30 +30,32 @@ internal fun MessagingCandidateResponse.recipient() = Recipient(member.id, membe
     conversationId, reach)
 
 /**
- * Where the sending to one person stands. Its client ids stay through every retry, so the server keeps a message
- * once however often it is sent again; the text gets a new one when the note changes before it went.
+ * Where the sending to one person stands. Once [itemTaken], the item is sent or waits in the conversation, and a retry
+ * sends the note alone; [refused] names what the server refused, which [error] explains; [kept] is the note a request
+ * left in the field of the conversation.
  */
 internal data class Delivery(
-    val shareKey: UUID = UUID.randomUUID(),
-    val textKey: UUID = UUID.randomUUID(),
     val conversationId: Long? = null,
-    val shareSent: Boolean = false,
-    val textSent: Boolean = false,
+    val itemTaken: Boolean = false,
+    val waiting: Boolean = false,
+    val refused: List<String> = emptyList(),
+    val kept: String? = null,
     val error: UiText? = null,
-) {
-    fun done(withText: Boolean) = shareSent && (textSent || !withText)
-}
+)
 
-/** What the snackbar says once everything went: « Envoyé », or « Envoyé à 3 personnes ». */
-internal data class SendReceipt(val count: Int, val conversationId: Long?, val id: String = UUID.randomUUID()
-    .toString()) {
-    val message get() = if (count > 1) UiText.Plural(R.plurals.messages_send_receipt_many, count)
-        else UiText.Resource(R.string.messages_send_receipt_one)
-}
+/**
+ * What the snackbar says once the sheet closed: « Envoyé », or « Envoyé à 3 personnes », that it leaves when the
+ * network is back, or whom it did not reach. « Voir » opens [conversationId] for one person, the messages for several,
+ * and is not offered when no conversation [holds] the item.
+ */
+internal data class SendReceipt(val message: UiText, val conversationId: Long?, val holds: Boolean,
+    val id: String = UUID.randomUUID().toString())
 
+/** [people] are those [found], which stay while the member types the next search. */
 internal data class SendToUiState(
     val item: SendItem? = null,
     val query: String = "",
+    val found: String = "",
     val recents: List<Recipient> = emptyList(),
     val people: List<Recipient> = emptyList(),
     val nextPage: NextPage = NextPage(),
@@ -60,26 +64,36 @@ internal data class SendToUiState(
     val picked: List<Recipient> = emptyList(),
     val note: String = "",
     val deliveries: Map<Long, Delivery> = emptyMap(),
-    val sending: Boolean = false,
-    val receipt: SendReceipt? = null,
+    /** The parcel on its way, which holds the sheet until each person has it. */
+    val parcel: SendParcel? = null,
+    /** Everyone has the item, or will: the sheet closes. */
+    val done: Boolean = false,
+    val receipts: List<SendReceipt> = emptyList(),
 ) {
+    val sending: Boolean get() = parcel != null
+
     val pickedIds: Set<Long> get() = picked.mapTo(mutableSetOf()) { it.id }
 
     /** The people who did not get everything at the last try. */
     val failed: List<Recipient> get() = picked.filter { deliveries[it.id]?.error != null }
 
-    val canSend: Boolean get() = !sending && picked.isNotEmpty()
+    val canSend: Boolean get() = !sending && picked.isNotEmpty() && noteFits
 
-    /** Whether [person] gets the note as a second message: a request holds only the item. */
-    fun withText(person: Recipient): Boolean = note.isNotBlank() && !person.request
+    /** A note too long for a message is kept whole and waits to be shortened, as a post does. */
+    val noteFits: Boolean get() = note.length <= MESSAGE_LIMIT
 
-    /** A person who got everything already is shown as sent and is not sent it again. */
-    fun sent(person: Recipient): Boolean = deliveries[person.id]?.done(withText(person)) ?: false
+    /** A person who got everything already, or will, is shown so and is not sent it again. */
+    fun sent(person: Recipient): Boolean = deliveries[person.id]?.let { it.error == null } ?: false
+
+    fun waiting(person: Recipient): Boolean = sent(person) && deliveries[person.id]?.waiting == true
 }
 
 internal sealed interface SendToAction {
-    /** The sheet opens on [item] with a new pick, unless it is still sending that same item. */
+    /** The sheet opens on [item], or comes back after a rotation with its pick. */
     data class Open(val item: SendItem) : SendToAction
+
+    /** The sheet closed: what it was sending goes on, and says how it ended in [SendToUiState.receipts]. */
+    data object Close : SendToAction
     data class Search(val query: String) : SendToAction
     data object More : SendToAction
     data object RetryMore : SendToAction
@@ -88,19 +102,20 @@ internal sealed interface SendToAction {
     data class Note(val text: String) : SendToAction
     data object Send : SendToAction
 
-    /** The snackbar of [SendToUiState.receipt] went away. */
-    data object Acknowledge : SendToAction
+    /** The snackbar of the receipt [id] went away. */
+    data class Acknowledge(val id: String) : SendToAction
 }
 
 /**
  * Before typing, the recent conversations then the people followed; while typing, the results. The people picked
- * elsewhere stay in sight at the start, so a search never hides a check.
+ * elsewhere stay in sight at the start, so a search never hides a check, and a person picked shows as picked.
  */
 internal fun SendToUiState.rows(): List<Recipient> {
     val listed = (if (query.isBlank()) recents + people else people).distinctBy { it.id }
     val shown = listed.mapTo(mutableSetOf()) { it.id }
+    val picks = picked.associateBy { it.id }
 
-    return picked.filterNot { it.id in shown } + listed
+    return picked.filterNot { it.id in shown } + listed.map { picks[it.id] ?: it }
 }
 
 internal fun SendToUiState.buttonLabel(): UiText = when {
@@ -121,17 +136,33 @@ internal fun SendToUiState.reachLine(): UiText? {
     }
 }
 
-/** A request holds a single message: the people it goes to get the item without the note. */
+/** A request holds a single message: the people it goes to get the item, and the note stays in their conversation. */
 internal fun SendToUiState.noteLine(): UiText? =
     if (note.isNotBlank() && picked.any { it.request && !sent(it) }) {
         UiText.Resource(R.string.messages_send_request_note)
     } else null
 
-internal fun SendToUiState.failureLine(): UiText? {
-    val failed = failed.takeIf { it.isNotEmpty() } ?: return null
-    val reason = deliveries[failed.first().id]?.error
+internal fun SendToUiState.failureLine(): UiText? = failureOf(failed, deliveries)
 
-    return UiText.Resource(R.string.messages_send_failed, listOf(names(failed), reason ?: ""))
+private fun failureOf(failed: List<Recipient>, deliveries: Map<Long, Delivery>): UiText? {
+    val reason = failed.firstNotNullOfOrNull { deliveries[it.id]?.error } ?: return null
+
+    return UiText.Resource(R.string.messages_send_failed, listOf(names(failed), reason))
+}
+
+/** How the item went to [people]: whom it did not reach comes first, then that it waits for the network. */
+internal fun receiptOf(people: List<Recipient>, deliveries: Map<Long, Delivery>): SendReceipt {
+    val theirs = people.mapNotNull { deliveries[it.id] }
+    val failure = failureOf(people.filter { deliveries[it.id]?.error != null }, deliveries)
+    val message = when {
+        failure != null -> failure
+        theirs.any { it.waiting } -> UiText.Resource(R.string.messages_send_receipt_waiting)
+        people.size > 1 -> UiText.Plural(R.plurals.messages_send_receipt_many, people.size)
+        else -> UiText.Resource(R.string.messages_send_receipt_one)
+    }
+
+    return SendReceipt(message, people.singleOrNull()?.let { deliveries[it.id]?.conversationId },
+        holds = theirs.any { it.conversationId != null })
 }
 
 private const val NAMED = 2

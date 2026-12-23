@@ -15,6 +15,6 @@ interface SessionScoped {
     /** Also called at registration when an account is already signed in. */
     fun onSessionStarted(account: AccountKey) = Unit
 
-    /** After [onSessionEnded]: what the device keeps of the deleted account goes. */
+    /** Before [onSessionEnded], which nothing names the account after: what the device keeps of it is to go. */
     fun onAccountDeleted(account: AccountKey) = Unit
 }

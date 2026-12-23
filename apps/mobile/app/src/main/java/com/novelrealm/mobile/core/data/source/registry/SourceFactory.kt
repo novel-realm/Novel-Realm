@@ -28,6 +28,43 @@ private val KOTLIN_SOURCES: Map<String, (SiteDefinition, OkHttpClient, FilterDat
     "NovelFrance" to ::NovelFranceSource,
 )
 
+/** What builds the source of one site, its class or the engine of its theme already chosen. */
+private typealias SiteBuilder = (OkHttpClient, FilterDataCache) -> CatalogueSource
+
+/** Whether this build has the class [site] names, or the engine of its [theme], the one the site follows. */
+internal fun readsSite(site: SiteDefinition, theme: ThemeDefinition?): Boolean =
+    builderOf(site, theme, THEMED_SOURCES) != null
+
+private fun builderOf(
+    site: SiteDefinition,
+    theme: ThemeDefinition?,
+    themedSources: Map<String, ThemedSource>,
+): SiteBuilder? {
+    val kotlin = site.kotlin?.let(KOTLIN_SOURCES::get)
+    val engine = theme?.let { engineOf(site, it, themedSources) }
+
+    return when {
+        kotlin != null -> { network, cache -> kotlin(site, network, cache) }
+        theme != null && engine != null -> { network, cache -> engine(ThemeSettings(theme, site), network, cache) }
+        else -> null
+    }
+}
+
+// A class named beside a theme is a subclass of the engine of that theme, or no source of this build.
+private fun engineOf(
+    site: SiteDefinition,
+    theme: ThemeDefinition,
+    themedSources: Map<String, ThemedSource>,
+): ThemeEngine? {
+    val themed = site.kotlin?.let(themedSources::get)
+
+    return when {
+        site.kotlin == null -> THEME_ENGINES[theme.engine.kind]
+        themed != null && themed.engine == theme.engine.kind -> themed.build
+        else -> null
+    }
+}
+
 /**
  * Builds the source of a site file with [network], the client of the sites, its filter data kept under
  * [filterDirectory] and fetched in [scope]: the class the site names, the subclass of the engine of its theme it names
@@ -47,7 +84,7 @@ class SourceFactory(
 ) {
     /** The source of [site], its theme among [themes], or null when it has none. */
     fun create(site: SiteDefinition, themes: List<ThemeDefinition>): CatalogueSource? {
-        val built = runCatching { build(site, themes)?.also { (it as? KeiSource)?.let(::register) } }
+        val built = runCatching { build(site, themes).also { (it as? KeiSource)?.let(::register) } }
         val failure = built.exceptionOrNull()
 
         if (failure is CancellationException) throw failure
@@ -57,27 +94,11 @@ class SourceFactory(
         return built.getOrNull()
     }
 
-    private fun build(site: SiteDefinition, themes: List<ThemeDefinition>): CatalogueSource? {
-        val kotlin = site.kotlin?.let(KOTLIN_SOURCES::get)
+    private fun build(site: SiteDefinition, themes: List<ThemeDefinition>): CatalogueSource {
         val theme = site.theme?.let { key -> themes.firstOrNull { it.key == key } }
-        val engine = theme?.let { engineOf(site, it) }
+        val builder = checkNotNull(builderOf(site, theme, themedSources)) { "No class or engine of this build" }
 
-        return when {
-            kotlin != null -> kotlin(site, network, filterCache(site))
-            theme != null && engine != null -> engine(ThemeSettings(theme, site), network, filterCache(site))
-            else -> null
-        }
-    }
-
-    // A class named beside a theme is a subclass of the engine of that theme, or no source of this build.
-    private fun engineOf(site: SiteDefinition, theme: ThemeDefinition): ThemeEngine? {
-        val themed = site.kotlin?.let(themedSources::get)
-
-        return when {
-            site.kotlin == null -> THEME_ENGINES[theme.engine.kind]
-            themed != null && themed.engine == theme.engine.kind -> themed.build
-            else -> null
-        }
+        return builder(network, filterCache(site))
     }
 
     private fun register(source: KeiSource) {

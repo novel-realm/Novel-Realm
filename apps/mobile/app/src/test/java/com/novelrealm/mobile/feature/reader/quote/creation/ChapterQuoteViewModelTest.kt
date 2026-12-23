@@ -50,7 +50,9 @@ class ChapterQuoteViewModelTest {
     }
 
     private val anchors = AnchorRepository(FakeAnnotationAnchorApi())
-    private val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi, unusedApi()), anchors)
+    private val viewModel by lazy {
+        ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(quoteApi, unusedApi()), anchors)
+    }
 
     @Test
     fun selectingAWordAndCancellingClearsTheRange() = runTest {
@@ -183,6 +185,40 @@ class ChapterQuoteViewModelTest {
         viewModel.onAction(ChapterQuoteAction.ToggleSpoiler)
 
         assertEquals(true, viewModel.uiState.value.savedQuote?.spoiler)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.markError)
         assertEquals(listOf(1L to true, 1L to false), marks)
+
+        refuse = false
+        viewModel.onAction(ChapterQuoteAction.ToggleSpoiler)
+
+        assertEquals(false, viewModel.uiState.value.savedQuote?.spoiler)
+        assertEquals(null, viewModel.uiState.value.markError)
+    }
+
+    @Test
+    fun aMarkRefusedAfterItsConfirmationEndedIsSaidWithTheQuoteItConcerns() = runTest {
+        val refused = CompletableDeferred<Unit>()
+        quoteApi.onMarkSpoiler = { _, _ ->
+            refused.await()
+
+            throw IOException("offline")
+        }
+
+        viewModel.onAction(ChapterQuoteAction.Select(WORD))
+        viewModel.onAction(ChapterQuoteAction.Save)
+        viewModel.onAction(ChapterQuoteAction.ToggleSpoiler)
+        viewModel.onAction(ChapterQuoteAction.ConfirmationShown)
+        assertEquals(null, viewModel.uiState.value.said)
+
+        refused.complete(Unit)
+
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.said)
+        assertEquals(1L to false, viewModel.uiState.value.savedQuote?.let { it.id to it.spoiler })
+
+        quoteApi.onMarkSpoiler = { _, _ -> }
+        viewModel.onAction(ChapterQuoteAction.ToggleSpoiler)
+
+        assertEquals(UiText.Resource(R.string.reader_quote_saved_message), viewModel.uiState.value.said)
+        assertEquals(true, viewModel.uiState.value.savedQuote?.spoiler)
     }
 }

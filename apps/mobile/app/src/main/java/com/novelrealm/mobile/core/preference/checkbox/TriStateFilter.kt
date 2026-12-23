@@ -24,4 +24,11 @@ enum class TriStateFilter {
         ENABLED_IS -> ENABLED_NOT
         ENABLED_NOT -> DISABLED
     }
+
+    /** What the filter asks of a row, null when it asks nothing. */
+    fun toBooleanOrNull(): Boolean? = when (this) {
+        DISABLED -> null
+        ENABLED_IS -> true
+        ENABLED_NOT -> false
+    }
 }

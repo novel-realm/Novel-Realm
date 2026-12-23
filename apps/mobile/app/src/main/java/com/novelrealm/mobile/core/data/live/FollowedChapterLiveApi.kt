@@ -27,10 +27,24 @@ import java.io.IOException
 import java.net.HttpURLConnection.HTTP_CONFLICT
 
 private const val DISCUSSION_EVENT = "discussion"
+private const val BELL_EVENT = "notification"
 private const val FIRST_SERVER_ERROR = 500
 
 // Events wait here for the collectors that are slower than the stream; past it the oldest go, as a missed change does.
 private const val EVENT_BUFFER = 64
+
+private val LIVE_JSON = Json { ignoreUnknownKeys = true }
+
+/** Where the bell of the member stands: the highest number of its lines, and how many of them are unread. */
+@Serializable
+data class BellChange(val seq: Long, val unreadCount: Long)
+
+/** Null for data this version cannot read, which the bell then asks the server for. */
+private fun ServerSentEvent.bellChange(): BellChange? = try {
+    LIVE_JSON.decodeFromString<BellChange>(data)
+} catch (_: SerializationException) {
+    null
+}
 
 /** The chapter a `discussion` event of the messaging stream is about. */
 @Serializable
@@ -53,10 +67,13 @@ class LiveStreamTap {
 
     val events: SharedFlow<ServerSentEvent> = received.asSharedFlow()
 
-    /** Refresh after a gap as well as on incoming changes, without keeping the socket open in the background. */
-    val bellChanges: Flow<Unit> = merge(
-        opened.filterNotNull().map { Unit },
-        events.filter { it.name == "notification" }.map { Unit },
+    /**
+     * Where the bell stands after each change of it, and null at each opening of the stream, whose silence may have
+     * missed some, without keeping the socket open in the background.
+     */
+    val bellChanges: Flow<BellChange?> = merge(
+        opened.filterNotNull().map { null },
+        events.filter { it.name == BELL_EVENT }.map { it.bellChange() },
     )
 
     /** [connection], whose openings and events this tap shows as they pass. */
@@ -86,8 +103,6 @@ class FollowedChapterLiveApi(
     private val unfollow: suspend (chapterId: Long) -> Unit,
     private val scope: CoroutineScope,
 ) : ChapterLiveApi {
-
-    private val json = Json { ignoreUnknownKeys = true }
 
     override fun connect(chapterId: Long): Flow<LiveSignal> = channelFlow {
         launch { keepOpen.collect {} }
@@ -123,7 +138,7 @@ class FollowedChapterLiveApi(
         if (name != DISCUSSION_EVENT) return false
 
         val event = try {
-            json.decodeFromString<FollowedChapterEvent>(data)
+            LIVE_JSON.decodeFromString<FollowedChapterEvent>(data)
         } catch (_: SerializationException) {
             null
         }

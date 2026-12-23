@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition.Companion.OFFSET_SCALE
 import com.novelrealm.mobile.core.ui.readertext.ChapterHeights
 import com.novelrealm.mobile.core.ui.readertext.ChapterOffsets
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
@@ -32,8 +33,6 @@ internal const val HEADING_ITEMS = 1
 private const val FULL_PERCENT = 100
 private const val NO_ANCHOR = -1
 
-/** A position's offset is a share of its paragraph's height in ten-thousandths, from 0 to 9999. */
-private const val OFFSET_SCALE = 10_000L
 private const val LAST_OFFSET = OFFSET_SCALE - 1
 
 /**
@@ -185,6 +184,9 @@ class ChapterList internal constructor(
         }
     }
 
+    /** Whether the heading and the end of the text show together, which leaves nothing to scroll in between. */
+    internal val whole: Boolean get() = percent == FULL_PERCENT && topAnchor() == null
+
     /**
      * Where the reader is, as the phone keeps it: the paragraph at the top of the screen and how far down it the
      * screen starts, as a share of its height, which holds on a screen of another width. The start of the chapter
@@ -237,22 +239,30 @@ class ChapterList internal constructor(
     companion object {
         /**
          * Keeps the visit of the page across a rotation or the death of the process: whether it took its place, and
-         * its first line on screen, which the recreated page shows again whatever the width of its new window.
+         * its first line on screen, which the recreated page shows again whatever the width of its new window. Under
+         * the text, in the discussion, it keeps how far down the end of the chapter it was.
          */
         internal fun saver(blocks: List<String>): Saver<ChapterList, Any> = listSaver(
             save = { page ->
                 val anchor = page.topAnchor()
 
-                if (!page.visit.initialized) emptyList() else listOf(anchor?.block ?: NO_ANCHOR, anchor?.offset ?: 0)
+                if (!page.visit.initialized) emptyList()
+                else listOf(anchor?.block ?: NO_ANCHOR, anchor?.offset ?: 0, page.belowText() ?: NO_ANCHOR)
             },
             restore = { values ->
-                val anchor = values.takeIf { it.size == 2 && it[0] != NO_ANCHOR }?.let { TextAnchor(it[0], it[1]) }
+                val anchor = values.takeIf { it.size > 2 && it[0] != NO_ANCHOR }?.let { TextAnchor(it[0], it[1]) }
+                val below = values.getOrNull(2)?.takeIf { it != NO_ANCHOR }
 
-                ChapterList(LazyListState(), blocks, ReaderPageVisit(anchor, initialized = values.isNotEmpty()))
+                ChapterList(LazyListState(), blocks,
+                    ReaderPageVisit(PageOpening.Kept(anchor, below), initialized = values.isNotEmpty()))
             },
         )
     }
 }
+
+/** How far down the end of the chapter the screen starts, in pixels; null while a part of the text shows. */
+private fun ChapterList.belowText(): Int? =
+    state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index >= endItem }?.let { -it.offset }
 
 /** Shows [anchor] at the top from the next layout, the first one included. */
 internal fun ChapterList.requestScrollTo(anchor: TextAnchor?) {
@@ -260,6 +270,10 @@ internal fun ChapterList.requestScrollTo(anchor: TextAnchor?) {
 
     state.requestScrollToItem(index, offset)
 }
+
+/** Shows the page where it was left, from the next layout, the first one included. */
+internal fun ChapterList.requestScrollTo(kept: PageOpening.Kept) =
+    if (kept.below == null) requestScrollTo(kept.anchor) else state.requestScrollToItem(endItem, kept.below)
 
 /** The item and its scroll offset that bring [position] to the top of the list, the heading for the start. */
 internal fun ChapterList.target(position: ChapterPosition): Pair<Int, Int> {

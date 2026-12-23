@@ -95,10 +95,13 @@ fun MigrationConfigScreen(route: MigrationConfigRoute, navigation: MigrationConf
 
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
         AppBar(null, options = AppBarOptions(navigateUp = navigation.onBack, scrollBehavior = scroll,
-            actions = { SelectionActions(viewModel::onAction) }))
+            actions = { if (!state.isLoading) SelectionActions(viewModel::onAction) }))
     }, floatingActionButton = {
-        ScrollFloatingActionButton(FloatingButtonSpec(stringResource(R.string.migration_continue_label),
-            Icons.AutoMirrored.Rounded.ArrowForward, proceed), list)
+        // As in Mihon, nothing saves the choice before the sources load: it would save an empty one.
+        if (!state.isLoading) {
+            ScrollFloatingActionButton(FloatingButtonSpec(stringResource(R.string.migration_continue_label),
+                Icons.AutoMirrored.Rounded.ArrowForward, proceed), list)
+        }
     })) { padding ->
         if (state.isLoading) {
             LoadingScreen(Modifier.padding(padding))

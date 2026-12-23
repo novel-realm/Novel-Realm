@@ -10,11 +10,12 @@ FROM download_queue
 JOIN chapter ON chapter.id = download_queue.chapter_id
 ORDER BY download_queue.position;
 
+-- Nothing for a chapter whose row is gone: its site stopped listing it while it was queued.
 enqueue:
 INSERT INTO download_queue(chapter_id, position)
-SELECT :chapterId, coalesce(max(position), -1) + 1
-FROM download_queue
-WHERE 1 = 1
+SELECT chapter.id, (SELECT coalesce(max(download_queue.position), -1) + 1 FROM download_queue)
+FROM chapter
+WHERE chapter.id = :chapterId
 ON CONFLICT(chapter_id) DO NOTHING;
 
 setPosition:

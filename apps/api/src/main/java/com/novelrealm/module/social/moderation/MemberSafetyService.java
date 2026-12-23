@@ -1,20 +1,19 @@
 package com.novelrealm.module.social.moderation;
 
-import java.util.function.Function;
-
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
+import com.novelrealm.module.account.directory.SocialReportRequest;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
-import com.novelrealm.module.social.follow.MemberBlockedEvent;
+import com.novelrealm.module.social.feed.PostActivityEvent;
+import com.novelrealm.module.social.follow.ContributionReportedEvent;
+import com.novelrealm.module.social.follow.MemberRestrictionEvent;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -24,9 +23,9 @@ class MemberSafetyService {
 
     enum RestrictionKind { BLOCK, MUTE }
 
-    // The mapper query(SocialReportResponse.class) uses, typed without the null of a single column.
-    private static final RowMapper<SocialReportResponse> REPORTS =
-            new SimplePropertyRowMapper<>(SocialReportResponse.class);
+    // The row is locked before its deletion is read: the function alone would judge it as it was before the wait.
+    private static final String REPORTED_COMMENT =
+            "SELECT user_id FROM %s WHERE id = :id AND deleted_at IS NULL AND comment_can_visit(:viewer, '%s', id) FOR UPDATE";
 
     private final CommunityReportService reports;
     private final JdbcClient jdbc;
@@ -47,27 +46,28 @@ class MemberSafetyService {
         long viewer = access.viewer(email);
         access.lockOther(viewer, member);
 
-        if (!enabled) {
-            jdbc.sql("DELETE FROM social_restriction WHERE owner_id = ? AND member_id = ? AND kind = ?")
-                    .params(viewer, member, kind.name()).update();
+        int changed = jdbc.sql(enabled
+                ? "INSERT INTO social_restriction(owner_id, member_id, kind) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
+                : "DELETE FROM social_restriction WHERE owner_id = ? AND member_id = ? AND kind = ?")
+                .params(viewer, member, kind.name()).update();
+
+        if (changed == 0) {
             return;
         }
 
-        jdbc.sql("INSERT INTO social_restriction(owner_id, member_id, kind) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
-                .params(viewer, member, kind.name()).update();
-
-        if (kind == RestrictionKind.BLOCK) {
+        if (enabled && kind == RestrictionKind.BLOCK) {
             jdbc.sql("""
                     DELETE FROM social_follow WHERE (follower_id = ? AND followed_id = ?) OR (follower_id = ? AND followed_id = ?)
                     """).params(viewer, member, member, viewer).update();
-            events.publishEvent(new MemberBlockedEvent(viewer, member));
         }
+
+        events.publishEvent(new MemberRestrictionEvent(viewer, member, kind == RestrictionKind.BLOCK));
     }
 
     void reportMember(String email, long member, SocialReportRequest request) {
         long viewer = access.viewer(email);
         access.lockOther(viewer, member);
-        reports.submit(viewer, member, Target.MEMBER, member, null, code(request), describe(request));
+        reports.submit(viewer, member, Target.MEMBER, member, null, request.code(), describe(request));
     }
 
     void reportPost(String email, long post, SocialReportRequest request) {
@@ -84,7 +84,7 @@ class MemberSafetyService {
             throw SocialAccessService.unavailable();
         }
 
-        reports.submit(viewer, author, Target.POST, post, null, code(request), detail);
+        reports.submit(viewer, author, Target.POST, post, null, request.code(), detail);
     }
 
     /**
@@ -111,16 +111,17 @@ class MemberSafetyService {
             throw SocialAccessService.unavailable();
         }
 
-        reports.submit(viewer, authors.replyAuthor(), Target.REPLY, reply, post, code(request), describe(request));
+        reports.submit(viewer, authors.replyAuthor(), Target.REPLY, reply, post, request.code(), describe(request));
+        events.publishEvent(new PostActivityEvent.ReplyWithdrawn(viewer, reply));
     }
 
     /** Assign submission ids in commit order for this target, including concurrent reports by different readers. */
     void reportContribution(String email, Target kind, long target, SocialReportRequest request) {
         long viewer = access.viewer(email);
         String query = switch (kind) {
-            case REVIEW -> "SELECT user_id FROM review WHERE id = :id AND NOT social_hidden(:viewer, user_id) FOR UPDATE";
-            case CHAPTER_COMMENT -> commentAuthor("chapter_comment", "");
-            case PASSAGE_COMMENT -> commentAuthor("passage_annotation", "AND c.kind = 'COMMENT' AND NOT c.is_private");
+            case REVIEW -> "SELECT user_id FROM review WHERE id = :id AND NOT social_blocked(:viewer, user_id) FOR UPDATE";
+            case CHAPTER_COMMENT -> REPORTED_COMMENT.formatted("chapter_comment", kind);
+            case PASSAGE_COMMENT -> REPORTED_COMMENT.formatted("passage_annotation", kind);
             default -> throw SocialAccessService.unavailable();
         };
 
@@ -129,15 +130,8 @@ class MemberSafetyService {
 
         if (viewer == author) throw SocialAccessService.invalid(SocialErrorKind.SELF_TARGET);
 
-        reports.submit(viewer, author, kind, target, null, code(request), describe(request));
-    }
-
-    private static String commentAuthor(String table, String condition) {
-        return """
-                SELECT c.user_id FROM %s c LEFT JOIN %s p ON p.id = c.parent_id
-                WHERE c.id = :id AND c.deleted_at IS NULL AND NOT social_hidden(:viewer, c.user_id)
-                AND (p.id IS NULL OR NOT social_hidden(:viewer, p.user_id)) %s FOR UPDATE OF c
-                """.formatted(table, table, condition);
+        reports.submit(viewer, author, kind, target, null, request.code(), describe(request));
+        events.publishEvent(new ContributionReportedEvent(viewer));
     }
 
     private void lockReportedAuthor(long viewer, long author) {
@@ -171,22 +165,6 @@ class MemberSafetyService {
         return CursorPageResponse.fromOffset(rows, limit, offset);
     }
 
-    @Transactional(readOnly = true)
-    CursorPageResponse<SocialReportResponse> unresolved(@Nullable String cursor, int limit) {
-        var rows = jdbc.sql("""
-                SELECT id, reporter_id, member_id, kind, post_id, reply_id,
-                    CASE WHEN reason_code = 'IMPERSONATION' THEN 'OTHER' ELSE reason_code END AS reason_code,
-                    reason, created_at FROM social_report
-                WHERE kind IN ('MEMBER','POST','REPLY') AND reviewed_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?
-                """).params(CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1).query(REPORTS).list();
-
-        return CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.id()));
-    }
-
-    private static @Nullable String code(SocialReportRequest request) {
-        return request.reasonCode() == null ? null : request.reasonCode().name();
-    }
-
     /** A report without a reason must say what is wrong in words. */
     private static @Nullable String describe(SocialReportRequest request) {
         if (request.reasonCode() == null && request.words() == null) {
@@ -194,14 +172,6 @@ class MemberSafetyService {
         }
 
         return request.words();
-    }
-
-    void review(long report) {
-        int changed = jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE kind IN ('MEMBER','POST','REPLY') AND id = ?").param(report).update();
-
-        if (changed == 0) {
-            throw SocialAccessService.unavailable();
-        }
     }
 
     private record ReplyAuthors(long replyAuthor, long postAuthor) {}

@@ -8,11 +8,15 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/tachiyomi/domain/manga/interactor/UpdateMangaNotes.kt.
-// Modified for Novel Realm: manga renamed novel; the notes are stamped and synced like the member's other values.
+// Modified for Novel Realm: manga renamed novel; the notes are stamped and synced like the member's other values, and
+// their length is bounded.
 package com.novelrealm.mobile.core.data.novelchange
 
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
+
+/** The longest notes the server keeps: past it, it refuses the novel with its chapters. */
+const val MAX_NOTES_LENGTH = 10_000
 
 class UpdateNovelNotes(private val novelRepository: NovelRepository) {
 

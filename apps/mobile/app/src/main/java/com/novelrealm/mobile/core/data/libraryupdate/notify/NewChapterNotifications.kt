@@ -10,18 +10,14 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotifier.kt.
 // Modified for Novel Realm: the new chapters part of the notifier, apart; the cover drawn without the hardware
 // bitmaps a notification cannot hold; each notification of a novel is tagged with the profile it was posted for, and
-// opens a local target of that profile. Private announcements only carry totals and the app shortcut.
+// opens a local target of that profile. Private announcements only carry totals and the way to the new chapters.
 package com.novelrealm.mobile.core.data.libraryupdate.notify
 
-import android.Manifest
 import android.app.Notification
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -30,6 +26,11 @@ import coil3.toBitmap
 import coil3.transform.CircleCropTransformation
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdatedNovel
+import com.novelrealm.mobile.core.data.shade.AlertPlace
+import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.chop
+import com.novelrealm.mobile.core.data.shade.openAppIntent
+import com.novelrealm.mobile.core.data.shade.post
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
@@ -86,14 +87,23 @@ internal class NewChapterNotifications(
     }
 
     @Synchronized
-    fun hideDetails() {
-        manager.activeNotifications.filter { it.id == NEW_CHAPTERS_ID && it.notification.group == NEW_CHAPTERS_GROUP }
-            .forEach { manager.cancel(it.tag, it.id) }
+    fun hideDetails() = grouped().forEach { manager.cancel(it.tag, it.id) }
+
+    /** As in Mihon, the last novel dismissed takes the summary with it: left alone, it would break the next group. */
+    @Synchronized
+    fun dismiss(profile: String, novelId: Long) {
+        val tag = tagOf(profile, novelId)
+        val left = grouped().filter { it.tag != tag }
+
+        manager.cancel(tag, NEW_CHAPTERS_ID)
+
+        if (left.none { it.tag != null }) left.forEach { manager.cancel(it.tag, it.id) }
     }
 
-    fun dismiss(profile: String, novelId: Long) = manager.cancel(tagOf(profile, novelId), NEW_CHAPTERS_ID)
+    private fun grouped() = manager.activeNotifications
+        .filter { it.id == NEW_CHAPTERS_ID && it.notification.group == NEW_CHAPTERS_GROUP }
 
-    /** One standalone summary keeps the app shortcut available even without child notifications. */
+    /** One standalone summary keeps the way to the new chapters even without child notifications. */
     private fun showCounts(novels: List<UpdatedNovel>) {
         hideDetails()
 
@@ -104,7 +114,7 @@ internal class NewChapterNotifications(
                 chapters, chapters))
             .setContentText(resources.getQuantityString(R.plurals.notification_library_new_chapters_summary,
                 novels.size, novels.size))
-            .setContentIntent(openLocalIntent(context, null, NEW_CHAPTERS_ID))
+            .setContentIntent(openAppIntent(context, AlertPlace.NewChapters))
             .build()
 
         manager.post(context, NEW_CHAPTERS_ID, notice)
@@ -120,7 +130,7 @@ internal class NewChapterNotifications(
             .setStyle(NotificationCompat.BigTextStyle()
                 .bigText(novels.joinToString("\n") { it.novel.title.chop(TITLE_LENGTH) }))
             .setGroupSummary(true)
-            .setContentIntent(openLocalIntent(context, null, NEW_CHAPTERS_ID))
+            .setContentIntent(openAppIntent(context, AlertPlace.NewChapters))
             .build()
     }
 
@@ -136,11 +146,12 @@ internal class NewChapterNotifications(
             .setLargeIcon(cover(updated.novel))
             .setContentText(description)
             .setStyle(NotificationCompat.BigTextStyle().bigText(description))
-            .setContentIntent(openLocalIntent(context, LocalTarget(novelId, first, profile), requestOf(action, "open")))
+            .setContentIntent(
+                openAppIntent(context, PushTarget.book(profile, novelId, first), requestOf(action, "open")))
             .addAction(0, context.getString(R.string.notification_library_mark_read_label),
                 LibraryUpdateReceiver.markRead(context, action))
             .addAction(0, context.getString(R.string.notification_library_view_chapters_label),
-                openLocalIntent(context, LocalTarget(novelId, null, profile), requestOf(action, "view")))
+                openAppIntent(context, PushTarget.book(profile, novelId), requestOf(action, "view")))
 
         if (ids.size <= CHAPTERS_TO_DOWNLOAD) {
             builder.addAction(0, context.getString(R.string.notification_library_download_label),
@@ -178,23 +189,7 @@ private suspend fun coverOf(context: Context, novel: Novel): Bitmap? {
     return context.imageLoader.execute(request).image?.toBitmap()
 }
 
-/** Posts [notification], unless the member refused the notifications. */
-internal fun NotificationManagerCompat.post(
-    context: Context,
-    id: Int,
-    notification: Notification,
-    tag: String? = null,
-) {
-    val refused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-        PackageManager.PERMISSION_GRANTED
-
-    if (!refused) notify(tag, id, notification)
-}
-
 private fun tagOf(profile: String, novelId: Long) = "$NOVEL_TAG_PREFIX$profile:$novelId"
 
-private fun requestOf(action: ChapterButton, button: String): Int =
-    "${tagOf(action.profile, action.novelId)}:$button".hashCode()
-
-internal fun String.chop(length: Int): String = if (this.length <= length) this else take(length - 1) + "…"
+private fun requestOf(action: ChapterButton, button: String): String =
+    "${tagOf(action.profile, action.novelId)}:$button"

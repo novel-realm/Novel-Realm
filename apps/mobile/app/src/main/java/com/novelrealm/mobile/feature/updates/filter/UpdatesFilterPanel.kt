@@ -103,7 +103,7 @@ private fun CategoryFilterSheet(categories: List<UpdatesCategoryFilter>?, onActi
                 val name = category.name.ifEmpty { stringResource(R.string.library_default_shelf_label) }
 
                 TriStateItem(name, category.state.choice, {
-                    onAction(UpdatesSettingsAction.CycleCategory(category.id))
+                    onAction(UpdatesSettingsAction.CycleCategory(category.key))
                 })
             }
         }

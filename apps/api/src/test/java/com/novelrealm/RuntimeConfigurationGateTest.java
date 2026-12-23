@@ -3,6 +3,12 @@ package com.novelrealm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.env.YamlPropertySourceLoader;
@@ -20,6 +26,10 @@ class RuntimeConfigurationGateTest {
 
     private static final String SQL_LOGGER = "logging.level[org.hibernate.SQL]";
     private static final String FORMAT_SQL = "spring.jpa.properties.hibernate[format_sql]";
+
+    /** What {@code @Value} and {@code @ConditionalOnProperty} name; a record of properties fails at startup instead. */
+    private static final Pattern SETTING =
+            Pattern.compile("(?:@Value\\(\"\\$\\{|@ConditionalOnProperty\\(name = \")((?:app|novelrealm)\\.[a-z.-]+)");
 
     @Test
     void productionLogsNoSqlStatementAndTheDevelopmentProfileLogsThemFormatted() throws IOException {
@@ -39,6 +49,22 @@ class RuntimeConfigurationGateTest {
         assertThat(production.getProperty("server.tomcat.max-connections", Integer.class)).isEqualTo(20_000);
         assertThat(production.getProperty("spring.datasource.hikari.maximum-pool-size", Integer.class)).isEqualTo(10);
         assertThat(production.getProperty("spring.threads.virtual.enabled", Boolean.class)).isFalse();
+    }
+
+    /** A setting read by the code alone, with its default there, is one the owner of a server cannot find. */
+    @Test
+    void everySettingTheCodeReadsIsDeclared() throws IOException {
+        StandardEnvironment production = environment("application.yml");
+        List<String> undeclared = new ArrayList<>();
+
+        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
+            for (Path source : sources.filter(Files::isRegularFile).toList()) {
+                SETTING.matcher(Files.readString(source)).results().map(match -> match.group(1))
+                        .filter(name -> !production.containsProperty(name)).forEach(undeclared::add);
+            }
+        }
+
+        assertThat(undeclared).isEmpty();
     }
 
     /** The files in order of precedence, the first winning, as a profile's file wins over the base. */

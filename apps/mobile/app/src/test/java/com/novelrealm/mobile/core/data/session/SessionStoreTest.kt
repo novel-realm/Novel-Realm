@@ -19,6 +19,7 @@ class SessionStoreTest {
     private var endedSessions = 0
     private val started = mutableListOf<String>()
     private val deleted = mutableListOf<String>()
+    private val sessionsEndedAtDeletion = mutableListOf<Int>()
 
     /** A holder of what belongs to the account, which counts what the session tells it. */
     private val holder = object : SessionScoped {
@@ -32,6 +33,7 @@ class SessionStoreTest {
 
         override fun onAccountDeleted(account: AccountKey) {
             deleted += account.name
+            sessionsEndedAtDeletion += endedSessions
         }
     }
 
@@ -178,15 +180,16 @@ class SessionStoreTest {
     }
 
     @Test
-    fun deletingTheAccountEndsTheSessionThenNamesTheDeletedAccount() {
+    fun deletingTheAccountNamesItWhileItsSessionIsStillOpenThenEndsIt() {
         val session = newSession()
 
         session.onAuthenticated(TOKEN, PSEUDO, userId = 7)
         session.onAccountDeleted()
 
         assertEquals(1, endedSessions)
-        assertEquals(listOf("7"), deleted)
+        assertEquals(listOf("7") to listOf(0), deleted to sessionsEndedAtDeletion)
         assertFalse(session.isAuthenticated.value)
+        assertTrue(session.sessionExpired.value && session.accountDeleted.value)
     }
 
     @Test
@@ -201,7 +204,7 @@ class SessionStoreTest {
         session.onAccountDeleted(account)
 
         assertEquals(listOf("7"), deleted)
-        assertFalse(session.sessionExpired.value)
+        assertTrue(session.accountDeleted.value)
     }
 
     @Test
@@ -212,6 +215,7 @@ class SessionStoreTest {
         session.onUnauthorized(ACCOUNT_DELETED_REASON)
         session.onUnauthorized(ACCOUNT_DELETED_REASON)
 
+        assertEquals(listOf(0), sessionsEndedAtDeletion)
         assertEquals(1, endedSessions)
         assertEquals(listOf("7"), deleted)
         assertTrue(session.sessionExpired.value)

@@ -3,6 +3,7 @@ package com.novelrealm.module.discussion.thread;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -29,6 +30,7 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -41,6 +43,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.vote.CommentVoteService;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 class ChapterCommentServiceTest {
 
@@ -54,17 +57,19 @@ class ChapterCommentServiceTest {
 
     private final ChapterCommentRepository commentRepository = mock(ChapterCommentRepository.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final CommentAccessService access = mock(CommentAccessService.class);
     private final MentionService mentions = mock(MentionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
     private final ChapterCommentService service = new ChapterCommentService(policy, commentRepository, mock(ChapterLookupService.class), userDirectory,
-            new CommentDiscussionService(
+            access, new CommentDiscussionService(
                     mentions, mock(CommentReactionService.class), mock(CommentVoteService.class), events),
             new CreationReceiptService(mock(JdbcClient.class)), events);
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
+        when(access.canVisit(eq(AUTHOR.id()), eq(SourceKind.CHAPTER_COMMENT), anyLong())).thenReturn(true);
         when(commentRepository.save(any())).thenAnswer(call -> persisted(call.getArgument(0)));
     }
 
@@ -138,7 +143,7 @@ class ChapterCommentServiceTest {
     void tellsTheReadersOfTheChapterThatItsDiscussionChanged() {
         service.create(EMAIL, CHAPTER_ID, null, request("Hi", null));
 
-        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT, null));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.CHAPTER_COMMENT));
     }
 
     @Test
@@ -185,13 +190,13 @@ class ChapterCommentServiceTest {
 
     @Test
     void refusesAMessagePostedTooSoonAfterThePrevious() {
-        org.mockito.Mockito.doThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 3L)))
+        org.mockito.Mockito.doThrow(new ApiException(ErrorKind.Platform.TOO_MANY_REQUESTS))
                 .when(policy).record(AUTHOR.id(), CommunityPolicyService.Action.COMMENT);
 
         assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, request("Hi", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
-                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
-                    assertThat(error.args()).isEqualTo(Map.of("seconds", 3L));
+                    assertThat(error.code()).isEqualTo(ErrorKind.Platform.TOO_MANY_REQUESTS);
+                    assertThat(error.args()).isEqualTo(Map.of());
                 });
         verify(commentRepository, never()).save(any());
         verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));

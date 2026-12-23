@@ -2,10 +2,13 @@ package com.novelrealm.mobile.core.data.communitypick
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** The novels the pickers list at most: those read or kept first, which a search narrows. */
 private const val PICK_LIMIT = 50L
@@ -21,7 +24,7 @@ class CommunityPickRepository(private val handler: DatabaseHandler) {
         community_pickQueries.pickNovels(query.trim(), limit).awaitAsList().map { row ->
             val chapterId = row.chapterId
             val lastRead = if (chapterId == null) null else {
-                PickChapter(chapterId, row.chapterName.orEmpty(), row.chapterNumber ?: -1.0, read = true)
+                PickChapter(chapterId, row.chapterName.orEmpty(), row.chapterNumber?.known(), read = true)
             }
 
             PickNovel(row.novelId, row.title, row.cover, row.author, row.favorite, row.serverNovelId, lastRead,
@@ -29,10 +32,17 @@ class CommunityPickRepository(private val handler: DatabaseHandler) {
         }
     }
 
+    /** The novel of the phone that stands for the server's work [serverNovelId]; null when it holds none. */
+    suspend fun novelOfWork(serverNovelId: Long): PickedNovel? = handler.await {
+        community_pickQueries.novelOfWork(serverNovelId).awaitAsOneOrNull()?.let { id ->
+            novelQueries.getNovelById(id).awaitAsOneOrNull()?.let { PickedNovel(it.remote_title, it.remote_cover) }
+        }
+    }
+
     /** The chapters of [novelId] still listed, the latest first. */
     suspend fun chapters(novelId: Long): List<PickChapter> = handler.await {
-        community_pickQueries.pickChapters(novelId).awaitAsList().map { PickChapter(it.chapterId, it.name, it.number,
-            it.read) }
+        community_pickQueries.pickChapters(novelId).awaitAsList().map { PickChapter(it.chapterId, it.name,
+            it.number.known(), it.read) }
     }
 
     /** The member's shelves, the server's id of each arriving with the sync. */
@@ -65,6 +75,15 @@ class CommunityPickRepository(private val handler: DatabaseHandler) {
             else LinkedBook(serverNovelId, serverEditionId, chapterLink?.server_chapter_id)
         }.distinctUntilChanged()
     }
+
+    /** Where the report of [novelId] stands in the link lane, each time it moves. */
+    fun subscribeStanding(novelId: Long): Flow<LinkStanding> =
+        handler.subscribeToOneOrNull { link_jobQueries.getJob(novelId) }
+            .map { LinkStanding.of(it, Clock.System.now()) }
+            .distinctUntilChanged()
+
+    /** The number of a chapter's row, which holds -1 when its site gives none. */
+    private fun Double.known(): Double? = takeIf { it >= 0 }
 
     private companion object {
         const val NO_CHAPTER = -1L

@@ -20,10 +20,28 @@ import kotlin.time.Instant
 import kotlinx.serialization.json.JsonObject
 import com.novelrealm.mobile.core.database.Chapter as ChapterRow
 
-/** How far a chapter was read: the paragraph at the top of the reader and the share of it scrolled past. */
+/**
+ * How far a chapter was read: the paragraph at the top of the reader and the share of it scrolled past, in parts of
+ * [OFFSET_SCALE].
+ */
 data class ChapterPosition(val block: Long, val blockOffset: Long) {
+
+    /**
+     * The share of a chapter of [blockCount] paragraphs read down to here, in percent, as every list shows it while
+     * the chapter is begun and not [read]; null otherwise, or before its text was opened and counted.
+     */
+    fun percentRead(blockCount: Long?, read: Boolean): Int? {
+        val blocks = blockCount?.takeIf { it > 0 && !read && this != START } ?: return null
+        val share = (block + blockOffset.toDouble() / OFFSET_SCALE) / blocks
+
+        return (share * FULL_PERCENT).toInt().coerceIn(1, FULL_PERCENT - 1)
+    }
+
     companion object {
+        const val OFFSET_SCALE = 10_000L
         val START = ChapterPosition(0, 0)
+
+        private const val FULL_PERCENT = 100
     }
 }
 

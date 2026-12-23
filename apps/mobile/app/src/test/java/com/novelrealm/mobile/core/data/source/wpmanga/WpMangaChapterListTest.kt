@@ -3,10 +3,12 @@ package com.novelrealm.mobile.core.data.source.wpmanga
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.data.source.recorded
 import com.novelrealm.mobile.core.data.source.theme.ChapterDateFormat
 import com.novelrealm.mobile.core.data.source.theme.ChapterDateReader
 import com.novelrealm.mobile.core.data.source.theme.RelativeDateWords
+import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import kotlinx.coroutines.test.runTest
 import okhttp3.FormBody
@@ -118,6 +120,22 @@ class WpMangaChapterListTest {
         val chapters = listOn(stub).fetch(ChapterMode.AJAX_PAGINATED, query, ROWS::parse)
 
         assertEquals(2, chapters.size)
+    }
+
+    @Test
+    fun thePaginatedModeTellsAChallengeFromAnOrdinaryError() = runTest {
+        val server = mapOf("Server" to "cloudflare")
+        val answers = listOf(SiteAnswer("", 403, server + ("cf-mitigated" to "challenge")), SiteAnswer("", 403, server))
+
+        val query = ChapterListQuery(NOVEL, null, null)
+
+        val failures = answers.map { answer ->
+            runCatching { listOn(SiteStub { answer }).fetch(ChapterMode.AJAX_PAGINATED, query, ROWS::parse) }
+                .exceptionOrNull()
+        }
+
+        assertTrue(failures.first() is CloudflareChallengeException)
+        assertEquals(403, (failures.last() as? HttpException)?.code)
     }
 
     @Test

@@ -7,9 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.content.TabSignals
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabReading
+import com.novelrealm.mobile.feature.profile.pager.ProfileTabRefresh
 
 /** The "Stats" tab of a profile. */
 @Composable
@@ -25,7 +28,10 @@ fun ProfileStatsPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
         }
     }
 
-    TabSignals(args, { list.animateScrollToItem(0) }, { viewModel.onAction(ProfileStatsAction.Refresh) })
+    ReloadEffect { viewModel.onAction(ProfileStatsAction.Shown) }
+    TabSignals(args, { list.animateScrollToItem(0) }, { why ->
+        if (why == ProfileTabRefresh.Pulled) viewModel.onAction(ProfileStatsAction.Refresh)
+    }, ProfileTabReading(state.refreshing, state.error.takeIf { state.stats != null }))
 
-    Box(modifier) { ProfileStatsTab(state, onAction, args.contentPadding, list) }
+    Box(modifier) { ProfileStatsTab(state, onAction, args.edges, list) }
 }

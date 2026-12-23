@@ -10,7 +10,7 @@ private val NOTHING = JsonObject(emptyMap())
  * A site file of `extensions/sites/<language>/<key>.json`, shaped by `extensions/schema/site.schema.json`: the site,
  * then what it changes in its [theme], or the [kotlin] class of the app that reads it. [overrides], [vocabulary] and
  * [filters] stay JSON here: the engine of a theme merges them onto the theme defaults. [icon] is the path of its logo,
- * which the index lists with its sha256.
+ * which the index lists with its sha256, and [coverHosts] the hosts that serve its covers alone, such as a CDN.
  */
 @Serializable
 data class SiteDefinition(
@@ -24,6 +24,7 @@ data class SiteDefinition(
     val theme: String? = null,
     val kotlin: String? = null,
     val mirrors: List<String> = emptyList(),
+    val coverHosts: List<String> = emptyList(),
     val contentRating: ContentRating = ContentRating.SAFE,
     val contentKind: ContentKind = ContentKind.NOVEL,
     val overrides: JsonObject = NOTHING,

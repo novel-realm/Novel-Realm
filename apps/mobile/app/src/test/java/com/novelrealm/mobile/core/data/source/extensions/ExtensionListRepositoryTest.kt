@@ -36,7 +36,7 @@ class ExtensionListRepositoryTest {
     private suspend fun TestScope.repository(): ExtensionListRepository {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
 
-        extensions.index.load()
+        extensions.index.current()
 
         return ExtensionListRepository(extensions.index, preferences)
     }
@@ -128,7 +128,7 @@ class ExtensionListRepositoryTest {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
         val repository = ExtensionListRepository(extensions.index, preferences)
 
-        extensions.index.load()
+        extensions.index.current()
 
         val added = repository.extensions.first().added
 

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.live
 
+import com.novelrealm.mobile.core.network.HTTP_TOO_MANY_REQUESTS
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
@@ -16,7 +17,6 @@ import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
 
 private const val ACCEPT_HEADER = "Accept"
 private const val EVENT_STREAM = "text/event-stream"
-private const val TOO_MANY_REQUESTS = 429
 private const val FIRST_SERVER_ERROR = 500
 
 /**
@@ -56,10 +56,10 @@ class OkHttpLiveStream(
         }
     }
 
-
     private fun checkAccepted(response: Response) {
         val status = response.code
-        val transient = status >= FIRST_SERVER_ERROR || status == HTTP_CLIENT_TIMEOUT || status == TOO_MANY_REQUESTS
+        val transient = status >= FIRST_SERVER_ERROR || status == HTTP_CLIENT_TIMEOUT ||
+            status == HTTP_TOO_MANY_REQUESTS
 
         if (response.isSuccessful) return
 

@@ -11,33 +11,38 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A removal the screen already hides by [key], waiting for its [notice] and its « Annuler » to end. */
-data class PendingCommit<K>(val key: K, val notice: NrNotice)
+/**
+ * A removal the screen already hides by [key], waiting for its [notice] and its « Annuler » to end. Once [sent] it
+ * stays hidden until the server answers, without its notice: « Annuler » would no longer hold anything back.
+ */
+data class PendingCommit<K>(val key: K, val notice: NrNotice, val sent: Boolean = false)
 
 internal fun <K> List<PendingCommit<K>>.keys(): Set<K> = mapTo(mutableSetOf()) { it.key }
 
-internal fun <K> List<PendingCommit<K>>.notices(): List<NrNotice> = map { it.notice }
+internal fun List<PendingCommit<*>>.notices(): List<NrNotice> = filterNot { it.sent }.map { it.notice }
 
 /**
- * Removals shown at once and sent once their notice ends without « Annuler ». What still waits when [scope] ends is
- * sent then, so that leaving a screen never takes a removal back; [commitAll] sends it earlier, for a screen that
- * outlives the pages it serves. [changed] receives what waits, in the order it was staged.
+ * Removals shown at once and sent once their notice ends without « Annuler ». The snackbar ends it with its screen,
+ * and what still waits when [scope] ends is sent then, so that leaving never takes a removal back. [changed] receives
+ * what waits, in the order it was staged.
  */
 class DeferredCommits<K>(private val scope: CoroutineScope, private val changed: (List<PendingCommit<K>>) -> Unit) {
-    private class Entry<K>(val pending: PendingCommit<K>) {
+    private class Entry<K>(var pending: PendingCommit<K>) {
         val undo = CompletableDeferred<Boolean>()
     }
 
     private val entries = mutableListOf<Entry<K>>()
 
     /** Hides [key] under [message] until its notice ends; a key already waiting stays as it is, sent once. */
-    fun stage(key: K, message: String, commit: suspend () -> Unit) = stage(key, UiText.Raw(message), commit)
+    fun stage(key: K, message: String, commit: suspend () -> Unit) = stage(key, UiText.Raw(message), commit = commit)
 
-    fun stage(key: K, message: UiText, commit: suspend () -> Unit) {
+    /** As above, for a removal that already took [key] away, which [restore] gives back on « Annuler ». */
+    fun stage(key: K, message: UiText, restore: () -> Unit = {}, commit: suspend () -> Unit) {
         if (entries.any { it.pending.key == key }) return
 
-        val entry = Entry(
-            PendingCommit(key, NrNotice(UUID.randomUUID().toString(), message, UiText.Resource(R.string.common_undo))))
+        val notice = NrNotice(UUID.randomUUID().toString(), message, UiText.Resource(R.string.common_undo),
+            endsWithScreen = true)
+        val entry = Entry(PendingCommit(key, notice))
         entries += entry
         publish()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -47,7 +52,7 @@ class DeferredCommits<K>(private val scope: CoroutineScope, private val changed:
                 undone = entry.undo.await()
             } finally {
                 withContext(NonCancellable) {
-                    if (!undone) commit()
+                    if (undone) restore() else commit()
 
                     if (entries.remove(entry)) publish()
                 }
@@ -57,17 +62,14 @@ class DeferredCommits<K>(private val scope: CoroutineScope, private val changed:
 
     /** The notice [noticeId] ended, with « Annuler » when [undo]; false when no removal waits on that notice. */
     fun resolve(noticeId: String, undo: Boolean): Boolean {
-        val entry = entries.firstOrNull { it.pending.notice.id == noticeId } ?: return false
+        val entry = entries.firstOrNull { it.pending.notice.id == noticeId && !it.pending.sent } ?: return false
 
-        if (undo && entries.remove(entry)) publish()
+        if (undo) entries.remove(entry) else entry.pending = entry.pending.copy(sent = true)
 
+        publish()
         entry.undo.complete(undo)
 
         return true
-    }
-
-    fun commitAll() {
-        entries.toList().forEach { it.undo.complete(false) }
     }
 
     private fun publish() = changed(entries.map { it.pending })

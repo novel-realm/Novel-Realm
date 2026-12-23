@@ -27,7 +27,7 @@ class SyncCoverValidator {
 
     /** The cover, when it is on a host of its source or a path of its site; any other is left out. */
     @Nullable String onSource(String source, @Nullable String cover) {
-        if (cover == null || cover.length() > SyncValidator.COVER_LENGTH) {
+        if (cover == null || cover.length() > SiteAddressValidator.MAX_COVER_LENGTH) {
             return null;
         }
 

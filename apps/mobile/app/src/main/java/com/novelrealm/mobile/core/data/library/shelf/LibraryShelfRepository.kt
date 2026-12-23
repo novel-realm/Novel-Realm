@@ -2,15 +2,21 @@ package com.novelrealm.mobile.core.data.library.shelf
 
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapterlookup.applyFilters
+import com.novelrealm.mobile.core.data.chapterlookup.nextUnread
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
+import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.LibraryNovel
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.preference.library.LibrarySort
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
  * The library on the phone: Mihon's `libraryView` and categories, read once each by the screen that observes them,
@@ -57,8 +63,14 @@ class LibraryShelfRepository(
         edits.updateNovel.awaitAll(dates.map { (novelId, at) -> NovelUpdate(novelId) { favoriteAt = at } })
     }
 
-    /** The first unread chapter of the novel in its own order, which the resume button of its cover opens. */
-    suspend fun nextUnreadChapter(novelId: Long): Long? = reads.getNextChapters.await(novelId).firstOrNull()?.id
+    /** The chapter the resume button of the cover of [novel] opens: the one its page resumes with, filters included. */
+    suspend fun nextUnreadChapter(novel: Novel): Long? = withContext(computation) {
+        val chapters = reads.getNextChapters.await(novel.id)
+        val states = downloads.statesOf(novel, chapters)
+
+        chapters.applyFilters(novel, downloads.downloadedOnly.first()) { states[it.id] == Download.State.DOWNLOADED }
+            .nextUnread(novel)?.id
+    }
 
     suspend fun chaptersInReadingOrder(novelId: Long): List<Chapter> =
         reads.getNextChapters.await(novelId, onlyUnread = false)

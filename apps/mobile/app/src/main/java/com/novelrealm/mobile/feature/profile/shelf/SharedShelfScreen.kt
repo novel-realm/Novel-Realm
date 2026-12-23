@@ -51,7 +51,8 @@ fun SharedShelfScreen(route: SharedShelfRoute, navigation: SharedShelfNavigation
     val page = state.page
     val firstPage = page.items.isEmpty() && page.cursor == null && !page.empty
     val load = { first: Boolean -> viewModel.onAction(SharedShelfAction.Load(first)) }
-    val feedback = accountFeedback(page.error.takeIf { firstPage }, !firstPage) { load(true) }
+    val error = page.error.takeIf { firstPage } ?: page.refreshError
+    val feedback = accountFeedback(error, !firstPage) { load(true) }
 
     NrScreen(NrFrame.Detail(NrTopBarSpec(route.name, navigation.onBack)), feedback, modifier) { padding ->
         SharedShelfContent(state, padding, navigation.onNovel, load)

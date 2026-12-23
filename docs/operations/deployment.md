@@ -87,14 +87,14 @@ The deployment is the clone `~/novelrealm` that `mise server:install` sets up, a
 
 ## The update prompt of the app
 
-When the app starts, it asks the API which Android release it serves, through `GET /api/releases/latest`. The endpoint is open without a session, so an app too old to sign in still learns that it has to update. Compose passes the server version in `NOVELREALM_VERSION` and the app version in `NOVELREALM_APP_VERSION`. The API returns the app version and links to its APK and release notes. A server-only release therefore leaves the update offer unchanged. Deployments that supply only the server version continue to advertise that version. A development stack has no version and advertises no release, and a development build of the app, `dev`, never asks.
+The app asks the API which Android release it serves, through `GET /api/releases/latest`, when it starts and when it comes back to the screen: at most every three hours, and at once if the last check failed or if **À propos** (about) still shows the result of a check. **Rechercher une mise à jour** (check for an update) asks whenever the member wants. The endpoint is open without a session, so an app too old to sign in still learns that it has to update. Compose passes the server version in `NOVELREALM_VERSION` and the app version in `NOVELREALM_APP_VERSION`. The API returns the app version and links to its APK and release notes. A server-only release therefore leaves the update offer unchanged. Deployments that supply only the server version continue to advertise that version. A development stack has no version and advertises no release, and a development build of the app, `dev`, never asks.
 
 The following diagram shows what happens between the app, the API and GitHub when a newer release exists:
 
 ```mermaid
 sequenceDiagram
   accTitle: The update prompt of the app
-  accDescr: At start, the app asks the API for the latest release. When that release is newer than the app, the app shows a dialog; on Mettre à jour it downloads the APK from GitHub Releases without the session token and hands it to the Android installer, which checks the signature. Otherwise the app shows nothing.
+  accDescr: At its start and when it comes back to the screen, the app asks the API for the latest release. When that release is newer than the app, the app shows a dialog; on Mettre à jour it downloads the APK from GitHub Releases without the session token and hands it to the Android installer, which checks the signature. Otherwise the app shows nothing.
   actor reader as Reader
   participant app as Android app
   participant api as API
@@ -114,9 +114,9 @@ sequenceDiagram
   end
 ```
 
-When the release is newer than the app, the dialog offers three choices. **Nouveautés** opens the page of the release on GitHub. **Plus tard** hides this release until the next one, which the app remembers on the device (`core/data/release/ReleaseStore.kt`). **Mettre à jour** downloads the APK into the cache of the app, through a client that carries no session token, then hands it to the installer of Android. The first time, Android asks the user to allow the app to install apps, and the installer then checks that the APK carries the signature of the installed app.
+When the release is newer than the app, the dialog offers three choices. **Nouveautés** opens the page of the release on GitHub. **Plus tard** hides this release until the next one, which the app remembers on the device (`core/data/release/ReleaseStore.kt`); it stops a check still running, and the download, during which it stays available. **Mettre à jour** downloads the APK into the cache of the app, through a client that carries no session token, then hands it to the installer of Android. A complete APK of the same release already in the cache is not downloaded again; a damaged one is. The first time, Android asks the user to allow the app to install apps, and the installer then checks that the APK carries the signature of the installed app.
 
-When the server sets `APP_MINIMUM_VERSION` and the app is older, the dialog is titled **Mise à jour requise** and offers no **Plus tard**. A failed check stays silent, so the app works without the server's answer. The code lives in `module/release` on the API side and in `app/update` and `core/data/release` in the app; [Publish a release](../runbooks/publish-a-release.md#raise-the-minimum-app-version) says when to raise the minimum.
+When the server sets `APP_MINIMUM_VERSION` and the app is older, the dialog is titled **Mise à jour requise** and offers no **Plus tard**. A failed check the member did not ask for stays silent, so the app works without the server's answer. The code lives in `module/release` on the API side and in `app/update` and `core/data/release` in the app; [Publish a release](../runbooks/publish-a-release.md#raise-the-minimum-app-version) says when to raise the minimum.
 
 ## Backups
 

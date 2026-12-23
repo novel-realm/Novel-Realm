@@ -74,8 +74,8 @@ class WattpadSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
     // The address of a part, which the browser shows while reading and the site shares, opens its story, which the
     // page of the part names.
     override suspend fun getNovelByUrl(url: HttpUrl): SNovel? {
-        val path = url.encodedPath.takeIf { isSiteHost(url.host) }
-        val id = path?.let(::storyIdOf) ?: path?.let(::partIdIn)?.let { part ->
+        val path = url.encodedPath
+        val id = storyIdOf(path) ?: partIdIn(path)?.let { part ->
             client.get("$baseUrl/$part", headers).asJsoup().storyIdOfPart(part)
         }
 
