@@ -231,6 +231,7 @@ class SocialInboxServiceIntegrationTest {
         JsonNode items = inbox().get("items");
 
         assertThat(items.get(0).get("excerpt").isNull()).isTrue();
+        assertThat(items.get(0).at("/chapterRef/title").asString()).isEqualTo("Title");
         assertThat(items.get(1).get("excerpt").asString()).isEqualTo("Quel chapitre");
     }
 
@@ -242,6 +243,8 @@ class SocialInboxServiceIntegrationTest {
         JsonNode items = inbox().get("items");
 
         assertThat(items.get(0).get("excerpt").isNull()).isTrue();
+        assertThat(items.get(0).at("/chapterRef/title").asString()).isEmpty();
+        assertThat(items.get(1).at("/chapterRef/title").asString()).isEqualTo("Title");
         assertThat(items.get(1).get("excerpt").asString()).isEqualTo("Quel chapitre");
     }
 
@@ -362,7 +365,12 @@ class SocialInboxServiceIntegrationTest {
         String body = mvc.perform(get("/api/notifications").with(user(readerEmail))).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(JsonMapper.shared().readTree(body).at("/content/0/excerpt").isNull()).isTrue();
+        JsonNode line = JsonMapper.shared().readTree(body).at("/content/0");
+        assertThat(line.get("excerpt").isNull()).isTrue();
+        assertThat(line.get("chapterTitle").isNull()).isTrue();
+        assertThat(line.at("/chapterRef/address").asString()).isEqualTo("/c/1");
+        assertThat(line.at("/chapterRef/title").asString()).isEmpty();
+        assertThat(inbox().at("/items/0/chapterRef")).isEqualTo(line.get("chapterRef"));
     }
 
     @Test

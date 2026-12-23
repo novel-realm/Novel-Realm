@@ -74,6 +74,8 @@ public class SocialInboxService {
     private static final String LATEST = SOURCES.formatted("ORDER BY seq DESC LIMIT 1");
     private static final RowMapper<SocialNoticeResponse> NOTICES =
             new SimplePropertyRowMapper<>(SocialNoticeResponse.class);
+    private static final RowMapper<NoticeRow> ROWS = (row, index) -> new NoticeRow(
+            Objects.requireNonNull(NOTICES.mapRow(row, index)), row.getBoolean("chapter_open"));
 
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
@@ -96,7 +98,8 @@ public class SocialInboxService {
                     u.pseudo AS actor_pseudo, u.avatar_url AS actor_avatar_url,
                     e.novel_id, n.title AS novel_title, e.chapter_id, c.chapter_number, e.comment_kind, e.comment_id, e.block_index,
                     e.excerpt, e.event_count, NULL AS novel_ref, NULL AS chapter_ref, e.post_id, e.conversation_id,
-                    e.reply_id, e.message_id
+                    e.reply_id, e.message_id, e.excerpt IS NOT NULL
+                        OR spoiler_open(:viewer, e.actor_id, e.chapter_id, true) AS chapter_open
                 FROM entries e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN novels n ON n.id = e.novel_id
                 LEFT JOIN chapters c ON c.id = e.chapter_id
             """;
@@ -106,8 +109,8 @@ public class SocialInboxService {
         long viewer = directory.requireIdByEmail(email);
         var rows = jdbc.sql(PAGE + DETAILS + " ORDER BY e.seq DESC LIMIT :limit")
                 .param("viewer", viewer).param("before", CursorPageResponse.before(cursor)).param("unread", unreadOnly)
-                .param("limit", CursorPageResponse.limit(limit) + 1).query(NOTICES).list();
-        var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.seq()));
+                .param("limit", CursorPageResponse.limit(limit) + 1).query(ROWS).list();
+        var page = CursorPageResponse.from(rows, limit, Function.identity(), row -> Long.toString(row.notice().seq()));
 
         return new SocialInboxResponse(locate(page.items()), page.nextCursor(), unreadCount(viewer));
     }
@@ -119,7 +122,7 @@ public class SocialInboxService {
         var rows = jdbc.sql(ENTRIES + DETAILS + """
                 WHERE e.seq > :after AND NOT e.is_read AND NOT e.reminder AND u.deleted_at IS NULL AND
                 """ + REACHABLE + " ORDER BY e.seq LIMIT :limit").param("viewer", viewer).param("after", after).param("limit", CursorPageResponse.limit(limit))
-                .query(NOTICES).list();
+                .query(ROWS).list();
 
         return locate(rows);
     }
@@ -129,15 +132,15 @@ public class SocialInboxService {
         long viewer = directory.requireIdByEmail(email);
         var row = jdbc.sql(ENTRIES + DETAILS + " WHERE e.social = :social AND e.row_id = :id AND " + REACHABLE)
                 .param("viewer", viewer).param("social", social(key)).param("id", number(key))
-                .query(NOTICES).optional().orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE));
+                .query(ROWS).optional().orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE));
 
         return locate(List.of(row)).getFirst();
     }
 
-    private List<SocialNoticeResponse> locate(List<SocialNoticeResponse> rows) {
-        var located = locators.locate(rows, SocialNoticeResponse::novelId, SocialNoticeResponse::chapterId);
+    private List<SocialNoticeResponse> locate(List<NoticeRow> rows) {
+        var located = locators.locate(rows, row -> row.notice().novelId(), row -> row.notice().chapterId());
 
-        return rows.stream().map(item -> item.located(located)).toList();
+        return rows.stream().map(row -> row.notice().located(located, row.chapterOpen())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -268,4 +271,7 @@ public class SocialInboxService {
             events.publishEvent(new NotificationReadEvent(viewer));
         }
     }
+
+    /** A notice, and whether its chapter may show its title: once the words show, or once it is read behind a mark. */
+    private record NoticeRow(SocialNoticeResponse notice, boolean chapterOpen) {}
 }

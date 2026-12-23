@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.catalog.locator.ChapterRefResponse;
 import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
@@ -227,8 +228,8 @@ public class NotificationService {
     }
 
     /**
-     * Former members keep an anonymous card. An excerpt shows only when its notification is in {@code openExcerpts}. A
-     * line withdrawn while its page was read names nobody.
+     * Former members keep an anonymous card. An excerpt, and the title of its chapter, show only when the notification
+     * is in {@code openExcerpts}. A line withdrawn while its page was read names nobody.
      */
     private record PageLabels(
             Map<Long, ShownActorProjection> shown,
@@ -243,6 +244,8 @@ public class NotificationService {
             Optional<UserCardProjection> actor = people.flatMap(named -> find(actors, named.getActorId()));
             Optional<NovelResponse> novel = find(novels, notification.getNovelId());
             Optional<ChapterTitleProjection> chapter = find(chapters, notification.getChapterId());
+            Optional<ChapterRefResponse> address = chapter.map(named -> located.chapter(named.getId()));
+            boolean open = openExcerpts.contains(notification.getId());
 
             return new NotificationResponse(
                     notification.getId(),
@@ -256,16 +259,16 @@ public class NotificationService {
                     novel.map(NovelResponse::coverImageUrl).orElse(null),
                     chapter.map(ChapterTitleProjection::getId).orElse(null),
                     chapter.map(ChapterTitleProjection::getChapterNumber).orElse(null),
-                    chapter.map(ChapterTitleProjection::getTitle).orElse(null),
+                    chapter.filter(named -> open).map(ChapterTitleProjection::getTitle).orElse(null),
                     notification.getCommentKind(),
                     notification.getCommentId(),
                     notification.getBlockIndex(),
-                    openExcerpts.contains(notification.getId()) ? notification.getExcerpt() : null,
+                    open ? notification.getExcerpt() : null,
                     people.map(ShownActorProjection::getPeople).orElse(0),
                     notification.isRead(),
                     notification.getCreatedAt(),
                     novel.isPresent() ? located.novel(notification.getNovelId(), notification.getChapterId()) : null,
-                    chapter.isPresent() ? located.chapter(notification.getChapterId()) : null,
+                    address.map(at -> open ? at : at.untitled()).orElse(null),
                     actor.map(UserCardProjection::deleted).orElse(false));
         }
 

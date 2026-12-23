@@ -16,6 +16,9 @@ import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
 class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTest {
 
+    private static final String MEMBER_REPORTS = "/api/admin/reports?kind=MEMBER";
+    private static final String POST_REPORTS = "/api/admin/reports?kind=POST";
+
     @Test
     void aLikeGroupSurvivesUntilTheLastReactionIsWithdrawn() throws Exception {
         long post = publish(author, "likes", Map.of("text", "Hello"), 201).get("id").asLong();
@@ -214,14 +217,14 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         call(viewer, "POST", reports, Map.of("reasonCode", "SPAM"), 204);
         assertThat(get(viewer, author.profile()).get("actions").toString()).doesNotContain("REPORT");
 
-        long first = get(moderator, "/api/admin/social/reports").at("/items/0/id").asLong();
-        call(moderator, "PUT", "/api/admin/social/reports/" + first + "/reviewed", null, 204);
+        long first = get(moderator, MEMBER_REPORTS).at("/items/0/id").asLong();
+        call(moderator, "PUT", "/api/admin/reports/" + first + "/reviewed", null, 204);
 
         JsonNode profile = get(viewer, author.profile());
         assertThat(profile.get("reported").asBoolean()).isFalse();
         assertThat(profile.get("actions").toString()).contains("REPORT");
         call(viewer, "POST", reports, Map.of("reasonCode", "HARASSMENT"), 204);
-        assertThat(get(moderator, "/api/admin/social/reports").at("/items/0/reasonCode").asString()).isEqualTo("HARASSMENT");
+        assertThat(get(moderator, MEMBER_REPORTS).at("/items/0/counts").asString()).isEqualTo("{\"HARASSMENT\": 1}");
     }
 
     @Test
@@ -265,14 +268,15 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         long post = publish(author, "reviewed", recap("Published text"), 201).get("id").asLong();
         call(viewer, "POST", POSTS + "/" + post + "/reports", Map.of("reason", "Unwanted contact"), 204);
         call(viewer, "POST", POSTS + "/" + post + "/reports", Map.of("reason", "Repeated submission"), 204);
-        call(viewer, "GET", "/api/admin/social/reports", null, 403);
-        JsonNode queue = get(moderator, "/api/admin/social/reports").get("items");
+        call(viewer, "GET", POST_REPORTS, null, 403);
+        JsonNode queue = get(moderator, POST_REPORTS).get("items");
         assertThat(queue.size()).isEqualTo(1);
-        assertThat(queue.at("/0/postId").asLong()).isEqualTo(post);
-        assertThat(queue.at("/0/reason").asString()).isEqualTo("Unwanted contact");
-        call(moderator, "PUT", "/api/admin/social/reports/" + queue.at("/0/id").asLong() + "/reviewed", null, 204);
+        assertThat(queue.at("/0/targetId").asLong()).isEqualTo(post);
+        String reported = "/api/admin/reports/" + queue.at("/0/id").asLong();
+        assertThat(get(moderator, reported + "/submissions").at("/items/0/reason").asString()).isEqualTo("Unwanted contact");
+        call(moderator, "PUT", reported + "/reviewed", null, 204);
 
-        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+        assertThat(get(moderator, POST_REPORTS).get("items").size()).isZero();
         call(viewer, "GET", POSTS + "/" + post, null, 404);
         assertThat(get(neighbor, POSTS + "/" + post).at("/content/text").asString()).isEqualTo("Published text");
     }
@@ -292,11 +296,11 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         call(viewer, "POST", replies + "/" + rude + "/reports", Map.of("reasonCode", "HARASSMENT"), 204);
         call(viewer, "POST", replies + "/" + rude + "/reports", Map.of("reasonCode", "SPAM"), 204);
         call(viewer, "POST", replies + "/" + own + "/reports", Map.of("reasonCode", "SPAM"), 400);
-        JsonNode queue = get(moderator, "/api/admin/social/reports").get("items");
+        JsonNode queue = get(moderator, "/api/admin/reports?kind=REPLY").get("items");
         assertThat(queue.size()).isEqualTo(1);
-        assertThat(queue.at("/0/kind").asString()).isEqualTo("REPLY");
-        assertThat(queue.at("/0/replyId").asLong()).isEqualTo(rude);
-        assertThat(queue.at("/0/postId").asLong()).isEqualTo(post);
+        assertThat(queue.at("/0/targetId").asLong()).isEqualTo(rude);
+        JsonNode reported = get(moderator, "/api/admin/reports/" + queue.at("/0/id").asLong() + "/submissions");
+        assertThat(reported.at("/items/0/snapshot").asString()).contains("\"post_id\": " + post);
 
         call(viewer, "POST", replies + "/" + spam + "/reports", Map.of("reasonCode", "SPAM"), 204);
         call(author, "POST", replies + "/" + own + "/reports", Map.of("reasonCode", "SPAM"), 204);
@@ -399,6 +403,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         assertThat(get(viewer, COMMUNITY).at("/items/0/spoilerHidden").asBoolean()).isTrue();
         assertThat(get(viewer, "/api/members/" + author.id() + "/posts").toString()).doesNotContain("The ending");
         assertThat(get(viewer, path).get("content").isNull()).isTrue();
+        assertThat(get(viewer, path).at("/veil/reviewId").asLong()).isEqualTo(review);
         call(viewer, "GET", path + "/replies", null, 403);
         assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/reviewText").asString()).isEqualTo("The ending");
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
@@ -641,6 +646,26 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         assertThat(open.at("/book/novelRef")).isEqualTo(veiled.at("/book/novelRef"));
         assertThat(open.at("/book/chapterRef/address").asString()).isEqualTo("/chapter/1");
         assertThat(open.at("/book/chapterRef/title").asString()).isEqualTo("Title");
+    }
+
+    @Test
+    void aVeiledPostSaysItsChapterHasNoNumberWithoutGivingItsTitle() throws Exception {
+        jdbc.sql("UPDATE chapters SET address = '/interlude', title = 'The gulls', source_number = NULL WHERE id = ?")
+                .param(chapter).update();
+        long numbered = chapter(2);
+        jdbc.sql("UPDATE chapters SET source_number = 2 WHERE id = ?").param(numbered).update();
+        String path = POSTS + "/" + publish(author, "unnumbered", Map.of("novelId", novel, "chapterId", chapter,
+                "text", "The twist", "spoiler", true), 201).get("id").asLong();
+        String other = POSTS + "/" + publish(author, "numbered", Map.of("novelId", novel, "chapterId", numbered,
+                "text", "The end", "spoiler", true), 201).get("id").asLong();
+
+        JsonNode veiled = get(viewer, path);
+
+        assertThat(veiled.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(veiled.at("/book/chapterUnnumbered").asBoolean()).isTrue();
+        assertThat(veiled.toString()).doesNotContain("gulls");
+        assertThat(get(author, path).at("/book/chapterTitle").asString()).isEqualTo("The gulls");
+        assertThat(get(viewer, other).at("/book/chapterUnnumbered").asBoolean()).isFalse();
     }
 
     @Test

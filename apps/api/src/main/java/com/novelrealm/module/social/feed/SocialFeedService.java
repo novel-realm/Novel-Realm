@@ -70,11 +70,12 @@ public class SocialFeedService {
                 u.deleted_at IS NOT NULL AS author_deleted,
                 p.published_at, p.hidden_at IS NOT NULL AS taken_down, p.deleted_at IS NOT NULL AS deleted,
                 p.removed_attachment IS NOT NULL AS attachment_deleted,
-                n.id AS novel_id, n.title, n.cover_image_url AS cover, p.chapter_id, c.chapter_number, gate.open, mark.marked,
+                n.id AS novel_id, n.title, n.cover_image_url AS cover, p.chapter_id, c.chapter_number,
+                c.id IS NOT NULL AND c.source_number IS NULL AS chapter_unnumbered, gate.open, mark.marked,
                 p.author_id = :viewer AS mine,
                 CASE WHEN gate.open THEN p.body END AS body, CASE WHEN gate.open THEN q.quoted_text END AS quoted_text,
                 CASE WHEN gate.open THEN r.body END AS review_text, CASE WHEN gate.open THEN r.rating END AS rating,
-                CASE WHEN gate.open THEN p.quote_id END AS quote_id, CASE WHEN gate.open THEN p.review_id END AS review_id,
+                CASE WHEN gate.open THEN p.quote_id END AS quote_id, p.review_id,
                 CASE WHEN gate.open THEN qc.design END AS card_design, qc.photo_url AS card_photo,
                 qc.updated_at AS card_updated_at, CASE WHEN gate.open THEN c.title END AS chapter_title,
                 n.author AS novel_author,
@@ -220,26 +221,27 @@ public class SocialFeedService {
         var kind = SocialPostKind.valueOf(row.getString("kind"));
         boolean open = row.getBoolean("open");
         List<PostMediaResponse> media = media(row.getString("media"));
+        Long review = row.getObject("review_id", Long.class);
         var content = open && !deleted ? new PostContentResponse(row.getString("body"), row.getString("quoted_text"),
                 row.getString("review_text"), row.getObject("rating", Integer.class), row.getObject("quote_id", Long.class),
-                row.getObject("review_id", Long.class), media, card(row)) : null;
+                review, media, card(row)) : null;
 
         return new SocialPostResponse(row.getLong("id"), kind, author, row.getTimestamp("published_at").toInstant(),
-                deleted ? null : book(row), !open, content, open ? null : veil(detached ? SocialPostKind.NOTE : kind, media),
+                deleted ? null : book(row), !open, content, open ? null : veil(detached ? SocialPostKind.NOTE : kind, media, review),
                 !deleted && row.getBoolean("mine"),
                 row.getBoolean("taken_down"), row.getBoolean("reacted"), row.getLong("reaction_count"),
                 row.getLong("reply_count"), row.getBoolean("marked"), deleted, detached);
     }
 
-    private static PostVeilResponse veil(SocialPostKind kind, List<PostMediaResponse> media) {
+    private static PostVeilResponse veil(SocialPostKind kind, List<PostMediaResponse> media, @Nullable Long review) {
         if (media.isEmpty()) {
-            return new PostVeilResponse(kind == SocialPostKind.QUOTE ? PostShape.QUOTE : PostShape.TEXT, null, null);
+            return new PostVeilResponse(kind == SocialPostKind.QUOTE ? PostShape.QUOTE : PostShape.TEXT, null, null, review);
         }
 
         var first = media.getFirst();
         float ratio = media.size() > 1 ? GRID : Math.clamp((float) first.width() / first.height(), TALLEST, WIDEST);
 
-        return new PostVeilResponse(PostShape.IMAGES, ratio, first.colour());
+        return new PostVeilResponse(PostShape.IMAGES, ratio, first.colour(), review);
     }
 
     private static @Nullable PostBookResponse book(ResultSet row) throws SQLException {
@@ -251,7 +253,8 @@ public class SocialFeedService {
 
         return new PostBookResponse(novel, row.getString("title"), row.getString("cover"),
                 row.getObject("chapter_id", Long.class), row.getObject("chapter_number", Integer.class),
-                row.getString("chapter_title"), row.getString("novel_author"), null, null);
+                row.getString("chapter_title"), row.getString("novel_author"), null, null,
+                row.getBoolean("chapter_unnumbered"));
     }
 
     private static @Nullable QuoteCardResponse card(ResultSet row) throws SQLException {
