@@ -50,7 +50,8 @@ class SignOutViewModelTest {
     private val authApi = FakeAuthApi()
     private val coverApi = FakeCoverApi()
     private val covers = CustomCovers(CoverCache { Files.createTempDirectory("covers").toFile() })
-    private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
+    private val tokens = TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() }
+    private val session = SessionStore(tokens)
         .apply { onAuthenticated("token", "Lectrice", MEMBER) }
 
     /** The phone of the member and of a friend, whose data nothing erases here. */
@@ -211,7 +212,7 @@ class SignOutViewModelTest {
     }
 
     private fun TestScope.newModel(phone: SyncDevice) = SignOutViewModel(status(phone), accountData,
-        SignOut(AuthRepository(authApi, session), session, accountData, this))
+        SignOut(AuthRepository(authApi, session), session, tokens, accountData, this))
 
     private fun TestScope.status(phone: SyncDevice): SyncStatusRepository {
         val fixture = phone.fixture

@@ -43,6 +43,7 @@ import com.novelrealm.mobile.core.data.accountdata.AccountStores
 import com.novelrealm.mobile.core.data.accountdata.ErasureNotes
 import com.novelrealm.mobile.core.data.accountdata.LocalAccountData
 import com.novelrealm.mobile.core.data.accountdata.SignOut
+import com.novelrealm.mobile.core.data.accountdata.endSessionCutShort
 import com.novelrealm.mobile.core.data.accountdata.accountJobTag
 import com.novelrealm.mobile.core.data.category.CategorySettings
 import com.novelrealm.mobile.core.data.cleanup.CleanupRepository
@@ -172,7 +173,9 @@ class AppContainer(context: Context) {
 
     val cardMediaRepository by lazy { CardMediaRepository(appContext, Dispatchers.IO, folders) }
 
-    private val tokenStore: TokenStore by lazy { TokenStore(appContext) }
+    private val erasureNotes by lazy { ErasureNotes(appContext) }
+
+    private val tokenStore: TokenStore by lazy { TokenStore(appContext).also { endSessionCutShort(it, erasureNotes) } }
 
     // Each holder of what belongs to the account registers as the container builds it: see SessionScoped. The data of
     // the accounts registers before the first request, which may answer that the account was deleted elsewhere.
@@ -200,7 +203,7 @@ class AppContainer(context: Context) {
             { siteBrowsingStore.forgetSites() },
         ))
 
-        LocalAccountData(ErasureNotes(appContext), { database.profileFiles }, stores, { sessionStore.userId() },
+        LocalAccountData(erasureNotes, { database.profileFiles }, stores, { sessionStore.userId() },
             { block -> appScope.launch { sync.switcher.betweenSwitches(block) } }, Dispatchers.IO)
     }
 
@@ -319,7 +322,7 @@ class AppContainer(context: Context) {
     }
 
     val downloads by lazy {
-        val input = DownloadsInput(database.profiles, database.handler, downloadPreferences, libraryPreferences,
+        val input = DownloadsInput(database.profiles, database.phoneDatabases, downloadPreferences, libraryPreferences,
             basePreferences) {
             sourceRegistry
         }
@@ -392,7 +395,7 @@ class AppContainer(context: Context) {
         AuthRepository(authApi, sessionStore, unregisterDevice = pushDeviceRepository::unregister)
     }
 
-    val signOut by lazy { SignOut(authRepository, sessionStore, accountData, appScope) }
+    val signOut by lazy { SignOut(authRepository, sessionStore, tokenStore, accountData, appScope) }
 
     /** The books the community names, opened on the phone's database, and the pickers of its own novels. */
     val communityBooks by lazy {
@@ -468,7 +471,7 @@ class AppContainer(context: Context) {
 
     internal val discussionUpdates by lazy {
         DiscussionUpdatesRepository(chapterLiveRepository, notificationRepository,
-            relationshipRepository.restrictionChanges)
+            relationshipRepository.restrictionChanges, relationshipRepository.reportedComments)
     }
 
     internal val readerDiscussions by lazy {

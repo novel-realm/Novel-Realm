@@ -10,6 +10,7 @@ private const val IDENTITY_FILE_NAME = "novelrealm_session"
 private const val KEY_SIGNED_IN = "signed_in"
 private const val KEY_PSEUDO = "user_pseudo"
 private const val KEY_USER_ID = "user_id"
+private const val KEY_ENDING = "ending"
 private const val NO_USER_ID = -1L
 
 /**
@@ -35,11 +36,15 @@ class TokenStore internal constructor(
     private var token: String? = null
     private var tokenRead = false
 
+    /** Whether the member asked to end the session open, by [markEnding]. */
+    val isEnding: Boolean get() = isSignedIn() && identity.getBoolean(KEY_ENDING, false)
+
     fun saveSession(token: String, pseudo: String?) {
         writeToken(token)
         identity.edit {
             putBoolean(KEY_SIGNED_IN, true)
             putString(KEY_PSEUDO, pseudo)
+            remove(KEY_ENDING)
         }
     }
 
@@ -74,6 +79,14 @@ class TokenStore internal constructor(
 
     /** Null for a session opened by a version of the app that did not keep the id yet. */
     fun getUserId(): Long? = identity.getLong(KEY_USER_ID, NO_USER_ID).takeIf { it != NO_USER_ID }
+
+    /**
+     * Marks this session as one the member asked to end, on the disk when this returns: it lives in the file of the
+     * session, so that the sign-out and a later sign-in take it with them.
+     */
+    fun markEnding() {
+        if (isSignedIn()) identity.edit(commit = true) { putBoolean(KEY_ENDING, true) }
+    }
 
     fun clear() {
         synchronized(tokenLock) {

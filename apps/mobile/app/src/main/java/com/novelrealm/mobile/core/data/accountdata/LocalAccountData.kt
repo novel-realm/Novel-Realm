@@ -32,8 +32,7 @@ fun interface BetweenSwitches {
  *
  * The account is noted on the disk while its session is open, and its data goes once its database closed, so that no
  * screen writes any of it again. An erasure that did not end goes on at the next start, unless that account is open
- * then: the sign-out did not happen, or the member came back, and nothing goes. What the accounts share goes with the
- * last of them.
+ * then: the member came back, and nothing goes. What the accounts share goes with the last of them.
  */
 class LocalAccountData(
     private val notes: ErasureNotes,

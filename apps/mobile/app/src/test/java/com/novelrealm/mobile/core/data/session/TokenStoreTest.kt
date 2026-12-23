@@ -121,6 +121,35 @@ class TokenStoreTest {
     }
 
     @Test
+    fun aSessionToEndIsKnownAtTheNextStartUntilItEnds() {
+        newStore().apply { saveSession(TOKEN, PSEUDO); saveUserId(7) }
+        assertFalse(newStore().isEnding)
+
+        newStore().markEnding()
+        assertTrue(newStore().isEnding)
+
+        newStore().clear()
+        assertFalse(newStore().isEnding)
+    }
+
+    @Test
+    fun aSessionOpenedAfterOneToEndIsNotToEnd() {
+        newStore().apply { saveSession(TOKEN, PSEUDO); markEnding() }
+
+        newStore().saveSession("friend.token", "Ami")
+
+        assertFalse(newStore().isEnding)
+    }
+
+    @Test
+    fun aPhoneSignedOutHasNoSessionToEnd() {
+        newStore().markEnding()
+        newStore().saveSession(TOKEN, PSEUDO)
+
+        assertFalse(newStore().isEnding)
+    }
+
+    @Test
     fun aSignedOutLaunchNeverOpensTheVault() {
         newStore().apply { saveSession(TOKEN, PSEUDO) }.clear()
 

@@ -123,7 +123,7 @@ class LocalAccountDataTest {
     }
 
     @Test
-    fun aSignOutThatDidNotHappenErasesNothingEvenOnceTheSessionExpires() = runTest {
+    fun anAccountOpenAtTheStartKeepsItsDataEvenOnceItsSessionExpires() = runTest {
         keepsDataOf(READER)
         signedIn = READER
         start().eraseAfterSignOut()
