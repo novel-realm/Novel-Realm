@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.libraryupdate.work
 
+import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.libraryupdate.LibraryUpdateTestbed
 import com.novelrealm.mobile.core.data.libraryupdate.chapterOf
 import com.novelrealm.mobile.core.data.libraryupdate.edition
@@ -24,6 +25,22 @@ class LibraryUpdateWorkerTest {
         bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = false))
 
         assertEquals(listOf(1L), bed.asked.map { it.novel.id })
+    }
+
+    @Test
+    fun aShelfTheAccountNoLongerHasLeavesTheUpdateToTheWholeLibrary() = runTest {
+        val summer = Category(1, "0b6c2f0e-6f0a-4d0e-9a51-0d8a3f6f1c11", "Summer", 0, 0)
+        val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1)).copy(categories = listOf(1L)),
+            entry(libraryNovel(2))))
+
+        bed.preferences.updateCategories.set(setOf(summer.settingKey))
+        bed.categories = listOf(summer)
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = false))
+        assertEquals(listOf(1L), bed.asked.map { it.novel.id })
+
+        bed.categories = emptyList()
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = false))
+        assertEquals(listOf(1L, 1L, 2L), bed.asked.map { it.novel.id }.sorted())
     }
 
     @Test

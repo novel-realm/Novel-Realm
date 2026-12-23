@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.libraryupdate.notify
 
 import android.Manifest
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -10,6 +11,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdatedNovel
+import com.novelrealm.mobile.core.data.shade.AlertPlace
+import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
@@ -81,7 +85,7 @@ class NewChapterNotificationsTest {
         assertNull(notice.extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT))
         assertNull(notice.getLargeIcon())
         assertEquals(0, notice.actions.orEmpty().size)
-        assertNull(localTargetOf(shadowOf(checkNotNull(notice.contentIntent)).savedIntent))
+        assertEquals(PushTarget.of(AlertPlace.NewChapters), targetOf(notice))
     }
 
     @Test
@@ -103,7 +107,29 @@ class NewChapterNotificationsTest {
         val priorities = posted.map { it.priority }
 
         assertEquals(2, posted.size)
+        assertEquals(PushTarget.book("local", 7, 70), targetOf(ofTheNovel))
+        assertEquals(PushTarget.of(AlertPlace.NewChapters), targetOf(posted.single { it != ofTheNovel }))
         assertNotNull(ofTheNovel.getLargeIcon())
         assertEquals(listOf(NotificationCompat.PRIORITY_HIGH, NotificationCompat.PRIORITY_HIGH), priorities)
     }
+
+    @Test
+    fun theLastNovelDismissedTakesTheSummaryWithIt() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val notifications = NewChapterNotifications(context, NotificationManagerCompat.from(context)) { null }
+        val shade = shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        val novels = listOf(7L, 8L).map { networkNovel("Novel $it").copy(id = it) }
+
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        notifications.show(novels.map { UpdatedNovel(it, listOf(networkChapter(it.id, 1))) }, "local")
+
+        notifications.dismiss("local", 7)
+        assertEquals(2, shade.allNotifications.size)
+
+        notifications.dismiss("local", 8)
+        assertEquals(emptyList<Notification>(), shade.allNotifications)
+    }
+
+    private fun targetOf(notice: Notification) =
+        pushTargetOf(shadowOf(checkNotNull(notice.contentIntent)).savedIntent)
 }

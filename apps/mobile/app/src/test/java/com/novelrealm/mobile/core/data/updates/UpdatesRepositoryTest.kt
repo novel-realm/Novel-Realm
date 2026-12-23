@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.chapter.PositionRepository
+import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
@@ -88,5 +89,31 @@ class UpdatesRepositoryTest {
         assertEquals(listOf(filedChapter), repository.ids(inSummer))
         assertEquals(listOf(looseChapter), repository.ids(inNone))
         assertEquals(listOf(looseChapter), repository.ids(outOfSummer))
+    }
+
+    @Test
+    fun aNovelWhoseOnlyCategoryWasDeletedIsInTheDefaultOneAsInTheLibrary() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel("Filed")
+        val chapter = fixture.chapters(novel.id, 1).single().id
+        val categories = CategoryRepository(fixture.handler)
+        val repository = UpdatesRepository(fixture.handler)
+        val inDefault = UpdatesFilter(categories = CategoryFilter(included = setOf(0L)))
+        val outOfDefault = UpdatesFilter(categories = CategoryFilter(excluded = setOf(0L)))
+
+        categories.insert(NewCategory("Marsh", 0))
+
+        val marsh = categories.getAll().last().id
+
+        NovelCategoryRepository(fixture.handler).setNovelCategories(novel.id, listOf(marsh))
+
+        assertEquals(emptyList<Long>(), repository.ids(inDefault))
+        assertEquals(listOf(chapter), repository.ids(outOfDefault))
+
+        categories.delete(marsh)
+
+        assertEquals(listOf(0L), LibraryRepository(fixture.handler).getLibraryNovel().single().categories)
+        assertEquals(listOf(chapter), repository.ids(inDefault))
+        assertEquals(emptyList<Long>(), repository.ids(outOfDefault))
     }
 }

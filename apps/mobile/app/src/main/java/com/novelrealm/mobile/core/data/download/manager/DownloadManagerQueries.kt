@@ -13,9 +13,10 @@
 // NotificationReceiver.kt.
 // Modified for Novel Realm: extensions of DownloadManager, to fit the repository's limits; a downloaded chapter is read
 // as its text; the categories a member excludes are named by uuid, the default one by "0" as in Mihon; a chapter
-// marked read is excluded by its new mark.
+// marked read is excluded by its new mark; the settings are applied again as the pending chapters are deleted.
 package com.novelrealm.mobile.core.data.download.manager
 
+import com.novelrealm.mobile.core.data.category.filterOf
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.Downloader
@@ -53,9 +54,22 @@ suspend fun DownloadManager.enqueueChaptersToDelete(chapters: List<Chapter>, nov
     pendingDeleter.addChapters(getChaptersToDelete(chapters, novel), novel)
 }
 
-/** Deletes the downloads kept to delete, as the reader closes. */
+/** Deletes the downloads kept to delete, as the reader closes, but those the settings keep since. */
 suspend fun DownloadManager.deletePendingChapters() {
-    pendingDeleter.getPendingChapters().forEach { deleteFiles(it.sourceId, it.novelUrl, it.chapterUrls) }
+    pendingDeleter.getPendingChapters().forEach {
+        deleteFiles(it.sourceId, it.novelUrl, it.chapterUrls - getKeptSince(it))
+    }
+}
+
+/**
+ * The chapters of [pending] the settings keep now, as after a bookmark set past the end of the text. None when the
+ * open profile does not have their novel: the settings let them go when they were added.
+ */
+private suspend fun DownloadManager.getKeptSince(pending: PendingDeletion): Set<String> {
+    val novel = lookups.novels.getNovelByUrlAndSourceId(pending.novelUrl, pending.sourceId) ?: return emptySet()
+    val chapters = lookups.chapters.getChaptersByNovelId(novel.id).filter { it.url in pending.chapterUrls }
+
+    return (chapters - getChaptersToDelete(chapters, novel).toSet()).map { it.url }.toSet()
 }
 
 /**
@@ -73,9 +87,9 @@ suspend fun DownloadManager.downloadChapters(novelId: Long, chapterIds: List<Lon
 /** Mihon's rule: a novel of an excluded category keeps its unread chapters, and bookmarks stay unless allowed. */
 internal suspend fun DownloadManager.getChaptersToDelete(chapters: List<Chapter>, novel: Novel): List<Chapter> {
     val preferences = lookups.preferences
-    val excluded = preferences.removeExcludeCategories.get()
-    val keys = lookups.categories.getCategoriesByNovelId(novel.id).downloadSettingKeys()
-    val byCategory = if (keys.any { it in excluded }) chapters.filterNot { it.read } else chapters
+    val removable = lookups.allCategories().filterOf(emptySet(), preferences.removeExcludeCategories.get())
+    val own = lookups.categories.getCategoriesByNovelId(novel.id).map { it.id }
+    val byCategory = if (removable.accepts(own)) chapters else chapters.filterNot { it.read }
 
     return if (preferences.removeBookmarkedChapters.get()) byCategory else byCategory.filterNot { it.bookmark }
 }
@@ -83,7 +97,7 @@ internal suspend fun DownloadManager.getChaptersToDelete(chapters: List<Chapter>
 internal suspend fun DownloadManager.downloadFromChapterId(chapterId: Long): Download? {
     val chapter = lookups.chapters.getChapterById(chapterId)
     val novel = chapter?.let { lookups.novels.getNovelOrNull(it.novelId) }
-    val source = novel?.let { lookups.sources.sourceOf(it.source) }
+    val source = novel?.let { lookups.sources.sourceOf(it) }
 
     return if (chapter == null || novel == null || source == null) null else Download(source, novel, chapter)
 }

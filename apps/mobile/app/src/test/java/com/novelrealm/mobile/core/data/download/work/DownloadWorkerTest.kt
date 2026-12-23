@@ -1,12 +1,12 @@
 package com.novelrealm.mobile.core.data.download.work
 
-import com.novelrealm.mobile.core.data.chaptertext.SiteFailure
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.files.DownloadProvider
 import com.novelrealm.mobile.core.data.download.files.DownloadSpaceCheck
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
 import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteRateLimitedException
 import java.io.File
 import java.io.IOException
@@ -210,6 +210,26 @@ class DownloadWorkerTest {
         assertTrue(bed.manager.queueState.value.all { it.status == Download.State.QUEUE })
         assertEquals(3, bed.store.restore().size)
         assertEquals(1, bed.notifier.paused)
+    }
+
+    @Test
+    fun anAnswerTheSourceCannotReadFailsItsChapterAloneAndTheQueueGoesOn() = runTest {
+        val bed = bed()
+        val (novel, chapters) = bed.novelWithChapters(3)
+
+        bed.source.answer = {
+            require(it.url != chapters[1].url) { "No JSON" }
+
+            "Text"
+        }
+
+        bed.manager.downloadChapters(novel, chapters)
+        advanceTimeBy(1.minutes)
+        runCurrent()
+
+        assertEquals(listOf(true, false, true), chapters.map { bed.fileOf(novel, it).isFile })
+        assertEquals(chapters[1].id to Download.State.ERROR,
+            bed.manager.queueState.value.single().let { it.chapter.id to it.status })
     }
 
     private companion object {

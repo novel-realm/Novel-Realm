@@ -14,6 +14,7 @@
 // pending deletions, shared by every profile, need no row of one profile.
 package com.novelrealm.mobile.core.data.download.manager
 
+import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
@@ -31,9 +32,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
-/** The source a novel of [sourceId] reads its chapters from, when the profile has it. */
+/** The source [Novel] reads its chapters from, when the profile has it. */
 fun interface DownloadSourceLookup {
-    suspend fun sourceOf(sourceId: Long): Source?
+    suspend fun sourceOf(novel: Novel): Source?
 }
 
 /** Starts the work that runs the downloader, and tells whether it runs: WorkManager on the device. */
@@ -48,6 +49,7 @@ class DownloadLookups(
     val novels: NovelRepository,
     val chapters: ChapterRepository,
     val categories: NovelCategoryRepository,
+    val allCategories: suspend () -> List<Category>,
     val sources: DownloadSourceLookup,
     val preferences: DownloadPreferences,
 )
@@ -109,7 +111,7 @@ class DownloadManager(
 
     /** Queues the [chapters] of [novel] not downloaded yet, and starts the downloader when [autoStart] says so. */
     suspend fun downloadChapters(novel: Novel, chapters: List<Chapter>, autoStart: Boolean = true) {
-        val source = lookups.sources.sourceOf(novel.source) ?: return
+        val source = lookups.sources.sourceOf(novel) ?: return
         val downloaded = targets.cache.getDownloadedChapterIds(chapters, novel)
         val downloads = chapters.filter { it.id !in downloaded }.map { Download(source, novel, it) }
 

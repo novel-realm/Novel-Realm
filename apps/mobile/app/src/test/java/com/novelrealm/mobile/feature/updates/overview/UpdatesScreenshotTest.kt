@@ -71,8 +71,8 @@ class UpdatesScreenshotTest {
     fun theFilterSheetListsTheStatesOfTheChapters() {
         val filters = UpdatesSettingsUiState(unread = TriStateFilter.ENABLED_IS,
             bookmarked = TriStateFilter.ENABLED_NOT, categories = listOf(
-                UpdatesCategoryFilter(0, "", TriStateFilter.DISABLED),
-                UpdatesCategoryFilter(1, "Été", TriStateFilter.ENABLED_IS)))
+                UpdatesCategoryFilter("0", "", TriStateFilter.DISABLED),
+                UpdatesCategoryFilter("1", "Été", TriStateFilter.ENABLED_IS)))
 
         screenshots.captureDialog("updates-filter-dialog") { UpdatesFilterDialog(filters, {}, {}) }
     }

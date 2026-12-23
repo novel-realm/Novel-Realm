@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.core.data.download
 
+import com.novelrealm.mobile.core.data.category.CategoryRepository
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.download.files.ChapterDownloadWriter
 import com.novelrealm.mobile.core.data.download.files.DownloadCache
@@ -37,7 +40,7 @@ import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.core.database.chapters
+import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
@@ -167,14 +170,16 @@ class DownloadTestbed private constructor(val db: DatabaseFixture, val scope: Co
     val work = InlineWork(scope).also { it.downloader = downloader }
     val pendingDeleter = DownloadPendingDeleter(File(root.parentFile, "${root.name}.pending.json"))
     val lookups = DownloadLookups(NovelRepository(db.handler), ChapterRepository(db.handler),
-        NovelCategoryRepository(db.handler), { if (it == TEST_SOURCE_ID) source else null }, preferences)
+        NovelCategoryRepository(db.handler), CategoryRepository(db.handler)::getAll,
+        { if (it.source == TEST_SOURCE_ID) source else null }, preferences)
     val manager = DownloadManager(downloader, targets, pendingDeleter, lookups, work, io)
 
-    /** A novel of the test site in the library, with [count] chapters numbered from 1. */
+    /** A novel of the test site in the library, with [count] chapters numbered from 1, the newest listed first. */
     suspend fun novelWithChapters(count: Int, title: String = "A River"): Pair<Novel, List<Chapter>> {
         val novel = db.novel(title, TEST_SOURCE_ID)
+        val chapters = (1..count).map { networkChapter(novel.id, it).copy(sourceOrder = (count - it).toLong()) }
 
-        return novel to db.chapters(novel.id, count)
+        return novel to ChapterListRepository(db.handler).updateFromRemote(ChapterListChange(added = chapters))
     }
 
     /** The file [chapter] of [novel] is downloaded to. */
@@ -200,8 +205,8 @@ class DownloadTestbed private constructor(val db: DatabaseFixture, val scope: Co
             return DownloadTestbed(db, scope, io, DatabaseHandler(db.profiles, storeIo))
         }
 
-        /** The downloads over [db], which another testbed opened. */
-        fun over(db: DatabaseFixture, scope: CoroutineScope, io: CoroutineContext): DownloadTestbed =
-            DownloadTestbed(db, scope, io)
+        /** The downloads over [db], which another testbed opened, their queue stored through [storeHandler]. */
+        fun over(db: DatabaseFixture, scope: CoroutineScope, io: CoroutineContext,
+            storeHandler: DatabaseHandler = db.handler): DownloadTestbed = DownloadTestbed(db, scope, io, storeHandler)
     }
 }

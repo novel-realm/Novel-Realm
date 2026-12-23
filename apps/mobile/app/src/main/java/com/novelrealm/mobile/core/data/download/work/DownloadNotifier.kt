@@ -9,16 +9,12 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/data/download/DownloadNotifier.kt.
 // Modified for Novel Realm: a chapter is one request, so the progress is the queue's rather than a chapter's pages;
-// the warnings and errors are values worded here, the site's failure in the reader's words; a tap opens the app, which
-// shows the queue from the settings; Show novel opens the novel's page in the profile open; no hidden content setting.
+// the warnings and errors are values worded here, the site's failure in the reader's words; Show novel opens the
+// novel's page in the profile open; no hidden content setting.
 package com.novelrealm.mobile.core.data.download.work
 
-import android.Manifest
 import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.SystemClock
@@ -26,17 +22,20 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.ForegroundInfo
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.chaptertext.SiteFailure
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadError
 import com.novelrealm.mobile.core.data.download.queue.DownloadNotifierBridge
 import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
 import com.novelrealm.mobile.core.data.download.queue.DownloadWarning
-import com.novelrealm.mobile.core.data.libraryupdate.notify.LocalTarget
-import com.novelrealm.mobile.core.data.libraryupdate.notify.openLocalIntent
+import com.novelrealm.mobile.core.data.shade.AlertPlace
+import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.chop
+import com.novelrealm.mobile.core.data.shade.openAppIntent
+import com.novelrealm.mobile.core.data.shade.post
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
+import com.novelrealm.mobile.core.ui.siteerror.message
 import kotlinx.coroutines.flow.StateFlow
 
 private const val PROGRESS_CHANNEL = "downloader_progress"
@@ -52,7 +51,8 @@ private const val WARNING_TIMEOUT_MS = 30_000L
 
 /**
  * The notifications of the downloader: the chapter downloading with Pause, the queue paused, and what went wrong, each
- * about a novel with Show novel. [profile] names the profile open, whose ids the novels carry.
+ * about a novel with Show novel. A tap opens the download queue. [profile] names the profile open, whose ids the
+ * novels carry.
  */
 class DownloadNotifier(
     context: Context,
@@ -90,11 +90,11 @@ class DownloadNotifier(
 
         lastProgress = now
         manager.cancel(PAUSED_ID)
-        post(PROGRESS_ID, progress(download))
+        manager.post(appContext, PROGRESS_ID, progress(download))
     }
 
     override fun onPaused() {
-        post(PAUSED_ID, builder(PROGRESS_CHANNEL)
+        manager.post(appContext, PAUSED_ID, builder(PROGRESS_CHANNEL)
             .setContentTitle(appContext.getString(R.string.notification_download_paused_title))
             .setContentText(appContext.getString(R.string.notification_download_paused_message))
             .setSmallIcon(android.R.drawable.ic_media_pause)
@@ -110,7 +110,7 @@ class DownloadNotifier(
     override fun onWarning(warning: DownloadWarning) {
         val text = appContext.getString(warning.message)
 
-        post(ERROR_ID, builder(ERROR_CHANNEL)
+        manager.post(appContext, ERROR_ID, builder(ERROR_CHANNEL)
             .setContentTitle(appContext.getString(R.string.notification_download_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -127,7 +127,7 @@ class DownloadNotifier(
         val title = download?.let { "${it.novel.title}: ${it.chapter.name}" }
             ?: appContext.getString(R.string.notification_download_title)
 
-        post(ERROR_ID, builder(ERROR_CHANNEL)
+        manager.post(appContext, ERROR_ID, builder(ERROR_CHANNEL)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -142,7 +142,8 @@ class DownloadNotifier(
     }
 
     private fun progress(download: Download?): Notification {
-        val remaining = queue.value.count { it.status <= Download.State.DOWNLOADING }
+        // A chapter just finished tells its progress before it leaves the queue
+        val remaining = queue.value.count { it.status != Download.State.DOWNLOADED }
 
         return builder(PROGRESS_CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -158,19 +159,10 @@ class DownloadNotifier(
             .build()
     }
 
-
     private fun builder(channel: String) = NotificationCompat.Builder(appContext, channel)
         .setOnlyAlertOnce(true)
         .setSilent(true)
-        .setContentIntent(openApp(appContext))
-
-    private fun post(id: Int, notification: Notification) {
-        val refused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-
-        if (!refused) manager.notify(id, notification)
-    }
+        .setContentIntent(openAppIntent(appContext, AlertPlace.DownloadQueue))
 }
 
 /** The channels of the downloads, named again when the language changes. */
@@ -186,23 +178,14 @@ fun createDownloadChannels(context: Context) {
 /** Mihon's Show manga: the page of [novelId] in [profile], the profile open, when there is one. */
 private fun NotificationCompat.Builder.showNovel(context: Context, profile: String?, novelId: Long?):
     NotificationCompat.Builder {
-    val target = profile?.let { name -> novelId?.let { LocalTarget(it, null, name) } } ?: return this
+    if (profile == null || novelId == null) return this
 
     return addAction(0, context.getString(R.string.notification_download_show_novel_label),
-        openLocalIntent(context, target, "download:${target.profile}:${target.novelId}".hashCode()))
-}
-
-private fun openApp(context: Context): PendingIntent? {
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-
-    return PendingIntent.getActivity(context, 0, intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        openAppIntent(context, PushTarget.book(profile, novelId), "download:$profile:$novelId"))
 }
 
 /** Mihon's "Title - chapter", each part cut short so that the line fits. */
 private fun Download.title(): String = "${novel.title.chop(TITLE_LENGTH)} - ${chapter.name}".chop(LINE_LENGTH)
-
-private fun String.chop(length: Int): String = if (this.length <= length) this else take(length - 1) + "…"
 
 @get:StringRes
 private val DownloadWarning.message: Int get() = when (this) {
@@ -220,12 +203,5 @@ private val DownloadError.message: Int get() = when (problem) {
 }
 
 @StringRes
-private fun siteMessage(failure: String?): Int = when (SiteFailure.entries.firstOrNull { it.code == failure }) {
-    SiteFailure.LOCKED -> R.string.reader_site_locked_message
-    SiteFailure.CHALLENGE -> R.string.reader_site_challenge_message
-    SiteFailure.RATE_LIMITED -> R.string.reader_site_rate_limited_message
-    SiteFailure.NOT_FOUND -> R.string.reader_site_not_found_message
-    SiteFailure.IMAGES_ONLY -> R.string.reader_site_images_only_message
-    SiteFailure.DOWN -> R.string.reader_site_down_message
-    null -> R.string.notification_download_unknown_error_message
-}
+private fun siteMessage(failure: String?): Int = SiteFailure.entries.firstOrNull { it.code == failure }?.message
+    ?: R.string.notification_download_unknown_error_message

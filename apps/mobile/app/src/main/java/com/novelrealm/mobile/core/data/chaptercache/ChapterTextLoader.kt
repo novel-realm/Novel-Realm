@@ -26,11 +26,6 @@ private const val MEMORY_TEXTS = 3
 
 private const val LOAD_FACTOR = 0.75f
 
-/** Where the text of a chapter was found, in the order the loader looks. */
-enum class TextOrigin { MEMORY, DOWNLOAD, CACHE, SITE }
-
-data class LoadedText(val content: String, val origin: TextOrigin)
-
 /** A chapter to read: where it is on its family's site, the address of its novel, and the chapter its source reads. */
 data class TextRequest(val chapter: CachedChapter, val novelUrl: String, val sourceId: Long, val remote: SChapter)
 
@@ -44,7 +39,7 @@ class MissingSourceException(familyKey: String) : Exception("No source for the s
 class ChapterTextLoader(
     private val downloads: DownloadedTexts,
     private val cache: ChapterCache,
-    private val sources: (TextRequest) -> Source?,
+    private val sources: suspend (TextRequest) -> Source?,
     private val io: CoroutineDispatcher,
 ) {
 
@@ -60,31 +55,29 @@ class ChapterTextLoader(
         withContext(io) { downloads.isDownloaded(request.chapter, request.novelUrl) }
 
     /** The page of [request] on its site, which the WebView opens when the site gave no text. */
-    fun pageUrl(request: TextRequest): String? = (sources(request) as? HttpSource)?.getChapterUrl(request.remote)
+    suspend fun pageUrl(request: TextRequest): String? =
+        (sources(request) as? HttpSource)?.getChapterUrl(request.remote)
 
     /** The text of [request], from the first place that has it; a site's failure is thrown as the source threw it. */
-    suspend fun load(request: TextRequest): LoadedText {
-        peek(request)?.let { return LoadedText(it, TextOrigin.MEMORY) }
+    suspend fun load(request: TextRequest): String {
+        peek(request)?.let { return it }
 
-        val loaded = withContext(io) { fromPhone(request) } ?: fromSite(request)
+        val text = withContext(io) { fromPhone(request) } ?: fromSite(request)
 
-        synchronized(memory) { memory[request.chapter] = loaded.content }
+        synchronized(memory) { memory[request.chapter] = text }
 
-        return loaded
+        return text
     }
 
-    private suspend fun fromPhone(request: TextRequest): LoadedText? {
-        downloads.read(request.chapter, request.novelUrl)?.let { return LoadedText(it, TextOrigin.DOWNLOAD) }
+    private suspend fun fromPhone(request: TextRequest): String? =
+        downloads.read(request.chapter, request.novelUrl) ?: cache.getText(request.chapter)
 
-        return cache.getText(request.chapter)?.let { LoadedText(it, TextOrigin.CACHE) }
-    }
-
-    private suspend fun fromSite(request: TextRequest): LoadedText {
+    private suspend fun fromSite(request: TextRequest): String {
         val source = sources(request) ?: throw MissingSourceException(request.chapter.familyKey)
         val text = withContext(io) { source.getChapterText(request.remote) }
 
         cache.keepText(request.chapter, text)
 
-        return LoadedText(text, TextOrigin.SITE)
+        return text
     }
 }

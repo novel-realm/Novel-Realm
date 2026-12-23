@@ -46,7 +46,7 @@ class ChapterTextLoaderTest {
 
         file.writeText("Downloaded text.")
 
-        assertEquals(LoadedText("Downloaded text.", TextOrigin.DOWNLOAD), loader.load(request("/c/1")))
+        assertEquals("Downloaded text.", loader.load(request("/c/1")))
         assertTrue(loader.isDownloaded(request("/c/1")))
         assertEquals(emptyList<String>(), source.read)
     }
@@ -55,13 +55,13 @@ class ChapterTextLoaderTest {
     fun aChapterReadOnlineIsAskedOfItsSiteOnceThenReadFromTheCache() = runTest {
         val (loader, cache) = loader()
 
-        assertEquals(LoadedText(siteText("/c/1"), TextOrigin.SITE), loader.load(request("/c/1")))
+        assertEquals(siteText("/c/1"), loader.load(request("/c/1")))
         runCurrent()
         assertEquals(siteText("/c/1"), cache.getText(CachedChapter(FAMILY, "/c/1")))
 
         val (reopened, _) = loader()
 
-        assertEquals(LoadedText(siteText("/c/1"), TextOrigin.CACHE), reopened.load(request("/c/1")))
+        assertEquals(siteText("/c/1"), reopened.load(request("/c/1")))
         assertEquals(listOf("/c/1"), source.read)
         assertFalse(reopened.isDownloaded(request("/c/1")))
     }
@@ -71,11 +71,16 @@ class ChapterTextLoaderTest {
         val (loader, cache) = loader()
 
         cache.putText(CachedChapter(FAMILY, "/c/1"), "Cached text.")
-        downloads.file(CachedChapter(FAMILY, "/c/1"), NOVEL_URL).apply { parentFile?.mkdirs() }
-            .writeText("Downloaded.")
 
-        assertEquals(TextOrigin.DOWNLOAD, loader.load(request("/c/1")).origin)
-        assertEquals(LoadedText("Downloaded.", TextOrigin.MEMORY), loader.load(request("/c/1")))
+        val file = downloads.file(CachedChapter(FAMILY, "/c/1"), NOVEL_URL).apply { parentFile?.mkdirs() }
+
+        file.writeText("Downloaded.")
+
+        assertEquals("Downloaded.", loader.load(request("/c/1")))
+
+        file.writeText("Replaced since.")
+
+        assertEquals("Downloaded.", loader.load(request("/c/1")))
         assertEquals("Downloaded.", loader.peek(request("/c/1")))
     }
 
@@ -113,7 +118,7 @@ class ChapterTextLoaderTest {
 
         val failure = runCatching { loader.load(request("/c/2")) }.exceptionOrNull()
 
-        assertEquals(TextOrigin.DOWNLOAD, loader.load(request("/c/1")).origin)
+        assertEquals("Kept.", loader.load(request("/c/1")))
         assertTrue(failure is MissingSourceException)
     }
 }

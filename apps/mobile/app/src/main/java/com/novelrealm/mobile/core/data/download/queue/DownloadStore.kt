@@ -10,11 +10,15 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/data/download/DownloadStore.kt.
 // Modified for Novel Realm: the queue is the download_queue table of the profile's database instead of a preference
 // file, its order a column instead of a counter; the restore returns the chapters by id, which the downloader turns
-// into downloads, and leaves the table as it is.
+// into downloads, and leaves the table as it is; a new order moves the rows instead of clearing the table, which also
+// holds the chapters whose source is missing; the stored chapters are followed, their rows going with the chapters'.
 package com.novelrealm.mobile.core.data.download.queue
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** A chapter of the stored queue: its id and its novel's, in the order of the queue. */
 data class StoredDownload(val novelId: Long, val chapterId: Long)
@@ -46,16 +50,21 @@ class DownloadStore(private val handler: DatabaseHandler) {
         handler.write { database.download_queueQueries.clear() }
     }
 
-    /** Stores [downloads] as the whole queue, in their order. */
-    suspend fun replaceAll(downloads: List<Download>) {
+    /** Stores the order of [downloads] and takes [removed] out, leaving any other stored chapter where it is. */
+    suspend fun reorder(downloads: List<Download>, removed: List<Download>) {
         handler.write {
-            database.download_queueQueries.clear()
+            database.download_queueQueries.remove(removed.map { it.chapter.id })
             downloads.forEachIndexed { position, download ->
                 database.download_queueQueries.enqueue(download.chapter.id)
                 database.download_queueQueries.setPosition(position.toLong(), download.chapter.id)
             }
         }
     }
+
+    /** The stored chapters, each time they change: a chapter whose row is deleted leaves the queue with it. */
+    fun chapterIds(): Flow<Set<Long>> = handler.subscribeToList { download_queueQueries.getQueue() }
+        .map { rows -> rows.mapTo(HashSet()) { it.chapter_id } }
+        .distinctUntilChanged()
 
     /** The stored queue, in its order. It should be read off the main thread, as every call of the handler is. */
     suspend fun restore(): List<StoredDownload> = handler.await {

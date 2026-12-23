@@ -27,8 +27,8 @@ class ReaderDownloads(
 ) {
 
     /**
-     * Downloads the chapters after [next], as many as the settings ask; the reader calls it once the member read past
-     * [DOWNLOAD_AHEAD_SHARE] of [current]. As Mihon, only when [current] and [next] are downloaded already.
+     * Downloads the chapters after [next], as many as the settings ask; the reader calls it as the member reads past a
+     * quarter of [current]. As Mihon, only when [current] and [next] are downloaded already.
      */
     suspend fun downloadAhead(novel: Novel, current: Chapter, next: Chapter?) {
         val amount = downloadManager.lookups.preferences.autoDownloadWhileReading.get()
@@ -51,13 +51,15 @@ class ReaderDownloads(
 
     /**
      * Keeps to delete, as [finished] is read through, the chapter as many places before it in [chapters] (the reader's
-     * order) as the settings say, with its duplicates when the library marks them read along.
+     * order) as the settings say, with its duplicates when the library marks them read along. The row of the chapter is
+     * read again: the reader's list does not follow the bookmarks set since it opened.
      */
     suspend fun deleteAfterRead(novel: Novel, chapters: List<Chapter>, finished: Chapter) {
         val slots = downloadManager.lookups.preferences.removeAfterReadSlots.get()
-        val toDelete = chapters.getOrNull(chapters.indexOfFirst { it.id == finished.id } - slots)
+        val listed = chapters.getOrNull(chapters.indexOfFirst { it.id == finished.id } - slots)
             ?.takeIf { slots >= 0 && (it.id == finished.id || it.read) }
             ?: return
+        val toDelete = downloadManager.lookups.chapters.getChapterById(listed.id) ?: listed
         val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead.get()
             .contains(LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_EXISTING)
         val duplicates = if (markDuplicateAsRead && toDelete.isRecognizedNumber) {
@@ -73,9 +75,4 @@ class ReaderDownloads(
 
     /** Deletes what the reader kept to delete, as it closes. */
     suspend fun deletePending() = downloadManager.deletePendingChapters()
-
-    companion object {
-        /** The share of a chapter read past which the reader downloads ahead, as Mihon's. */
-        const val DOWNLOAD_AHEAD_SHARE = 0.25
-    }
 }

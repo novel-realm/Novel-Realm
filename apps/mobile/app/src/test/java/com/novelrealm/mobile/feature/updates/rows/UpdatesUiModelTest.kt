@@ -7,7 +7,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 private val PARIS: ZoneId = ZoneId.of("Europe/Paris")
@@ -33,16 +32,5 @@ class UpdatesUiModelTest {
             UpdatesUiModel.Item(morning),
             UpdatesUiModel.Item(sameDay),
         ), listOf(late, morning, sameDay).toUpdatesUiModels(PARIS))
-    }
-
-    @Test
-    fun theProgressIsTheShareOfAChapterBegunAndNotReadThrough() {
-        val halfway = update(1).copy(position = ChapterPosition(20, 5_000))
-
-        assertEquals(51, readProgress(halfway))
-        assertEquals(1, readProgress(update(1).copy(position = ChapterPosition(0, 1))))
-        assertNull(readProgress(update(1)))
-        assertNull(readProgress(halfway.copy(read = true)))
-        assertNull(readProgress(halfway.copy(blockCount = null)))
     }
 }

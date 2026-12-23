@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.download.listing.downloadIndication
 import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.data.updates.UpdatesWithRelations
@@ -63,20 +62,6 @@ import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 import java.time.Instant
 
-private const val BLOCK_OFFSET_SCALE = 10_000.0
-private const val PERCENT = 100
-
-/** A tap on a row of Updates. */
-sealed interface UpdatesRowTap {
-    data class Open(val update: UpdatesWithRelations) : UpdatesRowTap
-    data class Cover(val novelId: Long) : UpdatesRowTap
-
-    /** [selected] is what the row becomes; a long press selects the rows between it and the selection. */
-    data class Select(val chapterId: Long, val selected: Boolean, val fromLongPress: Boolean) : UpdatesRowTap
-
-    data class Download(val chapterId: Long, val tap: ChapterDownloadTap) : UpdatesRowTap
-}
-
 /** The updates under the header of the day they were found, a tap opening one and a long press selecting it. */
 internal fun LazyListScope.updatesUiItems(models: List<UpdatesUiModel>, selectionMode: Boolean, localDay: LocalDay,
     onTap: (UpdatesRowTap) -> Unit) {
@@ -87,6 +72,17 @@ internal fun LazyListScope.updatesUiItems(models: List<UpdatesUiModel>, selectio
             is UpdatesUiModel.Item -> UpdatesUiItem(model.item, selectionMode, onTap, Modifier.animateItem())
         }
     }
+}
+
+/** A tap on a row of Updates. */
+sealed interface UpdatesRowTap {
+    data class Open(val update: UpdatesWithRelations) : UpdatesRowTap
+    data class Cover(val novelId: Long) : UpdatesRowTap
+
+    /** [selected] is what the row becomes; a long press selects the rows between it and the selection. */
+    data class Select(val chapterId: Long, val selected: Boolean, val fromLongPress: Boolean) : UpdatesRowTap
+
+    data class Download(val chapterId: Long, val tap: ChapterDownloadTap) : UpdatesRowTap
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -131,7 +127,7 @@ private fun UpdatesUiItem(item: UpdatesItem, selectionMode: Boolean, onTap: (Upd
 private fun UpdateChapterLine(update: UpdatesWithRelations, alpha: Float) {
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodySmall
-    val progress = readProgress(update)
+    val progress = update.position.percentRead(update.blockCount, update.read)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!update.read) {
@@ -154,14 +150,4 @@ private fun UpdateChapterLine(update: UpdatesWithRelations, alpha: Float) {
                     color = colors.onSurface.copy(alpha = ContentAlpha.DISABLED)))
         }
     }
-}
-
-/** The share of a chapter begun but not read through, from its position among its blocks; null otherwise. */
-internal fun readProgress(update: UpdatesWithRelations): Int? {
-    val position = update.position
-    val blocks = update.blockCount?.takeIf { it > 0 && !update.read && position != ChapterPosition.START }
-        ?: return null
-    val read = (position.block + position.blockOffset / BLOCK_OFFSET_SCALE) / blocks
-
-    return (read * PERCENT).toInt().coerceIn(1, PERCENT - 1)
 }

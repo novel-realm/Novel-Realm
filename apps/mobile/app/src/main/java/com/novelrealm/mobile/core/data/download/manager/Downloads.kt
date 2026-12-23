@@ -1,8 +1,10 @@
 package com.novelrealm.mobile.core.data.download.manager
 
 import android.content.Context
+import com.novelrealm.mobile.core.data.category.CategoryRepository
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapterlookup.GetChapter
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.chaptersync.DownloadedChapters
 import com.novelrealm.mobile.core.data.download.files.AndroidStorageMeter
@@ -34,6 +36,7 @@ import com.novelrealm.mobile.core.data.history.GetNextChapters
 import com.novelrealm.mobile.core.data.history.HistoryRepository
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novellookup.GetNovel
+import com.novelrealm.mobile.core.data.novelsource.NovelSources
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
@@ -44,6 +47,7 @@ import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -67,6 +71,7 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
 
     private val appContext = context.applicationContext
     private val sources = SourceRepository(input.handler)
+    private val novelSources by lazy { NovelSources(sources, input.registry()) }
     private val novels = NovelRepository(input.handler)
     private val chapters = ChapterRepository(input.handler)
     private val provider = DownloadProvider(
@@ -90,7 +95,8 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
         novels = novels,
         chapters = chapters,
         categories = NovelCategoryRepository(input.handler),
-        sources = { sourceOf(input, it) },
+        allCategories = CategoryRepository(input.handler)::getAll,
+        sources = { novelSources.of(it).source },
         preferences = input.preferences,
     )
 
@@ -119,7 +125,8 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
     val listing = ChapterDownloads(manager, input.base.downloadedOnly.changes())
 
     val reader = ReaderDownloads(manager,
-        GetNextChapters(GetChaptersByNovelId(chapters), GetNovel(novels), HistoryRepository(input.handler)),
+        GetNextChapters(GetChaptersByNovelId(chapters), GetNovel(novels), HistoryRepository(input.handler),
+            GetChapter(chapters)),
         input.library)
 
     val queueRepository = DownloadQueueRepository(manager, network, input.preferences)
@@ -138,14 +145,19 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
 
     init {
         scope.launch {
-            input.profiles.session.filterNotNull().map { it.generation }.distinctUntilChanged()
-                .collect { downloader.restore() }
+            input.profiles.session.filterNotNull().map { it.generation }.distinctUntilChanged().collectLatest {
+                downloader.restore()
+                queue.lost().collect(downloader::dequeue)
+            }
         }
 
         scope.launch {
             if (input.library.autoClearChapterCache.get()) storage.clearChapterCache()
         }
     }
+
+    /** Ends the downloads of the profile open, before its database closes; its stored queue waits for its return. */
+    suspend fun closing() = downloader.close()
 
     /** The downloads of the stored queue whose chapter, novel and source the profile still has, in its order. */
     private suspend fun resolve(stored: List<StoredDownload>): List<Download> {
@@ -154,7 +166,8 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
             .associateBy { it.id }
         val chaptersById = chapters.getChaptersByNovelIds(novelsById.keys.toList()).values.flatten()
             .associateBy { it.id }
-        val sourcesById = novelsById.values.map { it.source }.distinct().associateWith { lookups.sources.sourceOf(it) }
+        val sourcesById = novelsById.values.distinctBy { it.source }
+            .associate { it.source to lookups.sources.sourceOf(it) }
 
         return stored.mapNotNull { item ->
             val novel = novelsById[item.novelId] ?: return@mapNotNull null
@@ -165,16 +178,13 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
         }
     }
 
-    private suspend fun sourceOf(input: DownloadsInput, sourceId: Long) =
-        sources.getSource(sourceId)?.key?.let { input.registry().sourceOfSite(it) } ?: input.registry().get(sourceId)
-
     companion object {
         /** The folder of the downloaded texts, under the app's files. */
         const val DOWNLOADS_FOLDER = "downloads"
+
+        /** The folder of the reader's text cache, which ChapterCache keeps and the storage settings clear. */
+        const val CHAPTER_CACHE_FOLDER = "chapter_cache"
         private const val INDEX_FILE = "dl_index_cache_v1"
         private const val PENDING_FILE = "downloads_pending_deletion.json"
-
-        // The folder of the reader's text cache, which ChapterCache keeps and the storage settings clear
-        private const val CHAPTER_CACHE_FOLDER = "chapter_cache"
     }
 }

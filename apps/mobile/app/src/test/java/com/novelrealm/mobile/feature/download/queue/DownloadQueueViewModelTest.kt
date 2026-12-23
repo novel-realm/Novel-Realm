@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.download.queue
 
+import com.novelrealm.mobile.core.data.chapter.ChapterListChange
+import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadWarning
@@ -123,5 +125,19 @@ class DownloadQueueViewModelTest {
 
         assertTrue(screen.viewModel.uiState.value.isEmpty)
         assertTrue(screen.bed.store.restore().isEmpty())
+    }
+
+    @Test
+    fun aQueuedChapterTheSiteNoLongerListsDoesNotStopTheQueueFromSorting() = runTest {
+        val screen = screen()
+        val (novel, chapters) = screen.bed.novelWithChapters(3)
+
+        screen.bed.manager.downloadChapters(novel, chapters, autoStart = false)
+        ChapterListRepository(screen.bed.db.handler)
+            .updateFromRemote(ChapterListChange(droppedIds = listOf(chapters[1].id)))
+        screen.viewModel.onAction(DownloadQueueAction.Sort(QueueSort.NUMBER_DESCENDING))
+        runCurrent()
+
+        assertEquals(listOf(chapters[2].id, chapters[0].id), screen.bed.store.restore().map { it.chapterId })
     }
 }

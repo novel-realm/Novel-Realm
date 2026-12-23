@@ -45,32 +45,32 @@ class UpdatesSettingsViewModel(
     val uiState: StateFlow<UpdatesSettingsUiState> = combine(filters, getCategories.subscribe(),
         includedCategories.changes(), excludedCategories.changes()) { state, categories, included, excluded ->
         state.copy(categories = categories.map { category ->
-            val filter = when (category.id) {
+            val filter = when (category.settingKey) {
                 in included -> TriStateFilter.ENABLED_IS
                 in excluded -> TriStateFilter.ENABLED_NOT
                 else -> TriStateFilter.DISABLED
             }
 
-            UpdatesCategoryFilter(category.id, category.name, filter)
+            UpdatesCategoryFilter(category.settingKey, category.name, filter)
         })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UpdatesSettingsUiState())
 
     fun onAction(action: UpdatesSettingsAction) {
         when (action) {
             is UpdatesSettingsAction.Toggle -> preference(action.filter).getAndSet { it.next() }
-            is UpdatesSettingsAction.CycleCategory -> cycleCategory(action.categoryId)
+            is UpdatesSettingsAction.CycleCategory -> cycleCategory(action.key)
         }
     }
 
-    private fun cycleCategory(categoryId: Long) {
-        when (categoryId) {
+    private fun cycleCategory(key: String) {
+        when (key) {
             in includedCategories.get() -> {
-                includedCategories.getAndSet { it - categoryId }
-                excludedCategories.getAndSet { it + categoryId }
+                includedCategories.getAndSet { it - key }
+                excludedCategories.getAndSet { it + key }
             }
 
-            in excludedCategories.get() -> excludedCategories.getAndSet { it - categoryId }
-            else -> includedCategories.getAndSet { it + categoryId }
+            in excludedCategories.get() -> excludedCategories.getAndSet { it - key }
+            else -> includedCategories.getAndSet { it + key }
         }
     }
 

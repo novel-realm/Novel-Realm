@@ -14,9 +14,9 @@ data class UpdatesSettingsUiState(
     val categories: List<UpdatesCategoryFilter>? = null,
 )
 
-/** A category of the library, included in Updates, excluded from it, or neither; the default one has no name. */
+/** A category of the library by its [key] in the settings, included in Updates or not; the default one has no name. */
 @Immutable
-data class UpdatesCategoryFilter(val id: Long, val name: String, val state: TriStateFilter)
+data class UpdatesCategoryFilter(val key: String, val name: String, val state: TriStateFilter)
 
 /** The filters of the sheet's first tab. */
 enum class UpdatesFilterKind { Downloaded, Unread, Started, Bookmarked }

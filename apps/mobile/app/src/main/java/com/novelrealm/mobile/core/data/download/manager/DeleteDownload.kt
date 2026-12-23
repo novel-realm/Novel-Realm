@@ -13,19 +13,11 @@
 // is the hook SetReadStatus calls, so the chapters come with their new mark.
 package com.novelrealm.mobile.core.data.download.manager
 
-import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chaptermark.MarkedReadHook
 import com.novelrealm.mobile.core.data.novel.Novel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-
-/** The key a category set of the download settings names [category] by: its uuid, and "0" for the default one. */
-val Category.downloadSettingKey: String get() = if (isSystemCategory) Category.UNCATEGORIZED_ID.toString() else uuid
-
-/** The keys the download settings know a novel of these categories by: the default one's when it is in none. */
-fun List<Category>.downloadSettingKeys(): Set<String> =
-    if (isEmpty()) setOf(Category.UNCATEGORIZED_ID.toString()) else mapTo(HashSet()) { it.downloadSettingKey }
 
 class DeleteDownload(private val downloadManager: DownloadManager) : MarkedReadHook {
 

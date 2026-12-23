@@ -9,18 +9,19 @@
 //
 // Ported from mihonapp/mihon at 6770b88, domain/src/main/java/mihon/domain/chapter/interactor/
 // FilterChaptersForDownload.kt. Modified for Novel Realm: manga renamed novel; the shelves and chapters are read
-// through functions the library update is given, and the shelves are compared by the keys the download settings keep.
+// through functions the library update is given; the rule of the shelves is CategoryFilter's.
 package com.novelrealm.mobile.core.data.libraryupdate.run
 
 import com.novelrealm.mobile.core.data.category.Category
+import com.novelrealm.mobile.core.data.category.filterOf
 import com.novelrealm.mobile.core.data.chapter.Chapter
-import com.novelrealm.mobile.core.data.download.manager.downloadSettingKeys
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 
 /** Mihon's choice of the new chapters of a novel the library update downloads, by the download settings. */
 class NewChapterDownloads(
     private val preferences: DownloadPreferences,
+    private val categories: suspend () -> List<Category>,
     private val categoriesOf: suspend (Long) -> List<Category>,
     private val chaptersOf: suspend (Long) -> List<Chapter>,
 ) {
@@ -47,15 +48,9 @@ class NewChapterDownloads(
     private suspend fun shouldDownload(novel: Novel): Boolean {
         if (!novel.favorite) return false
 
-        val keys = categoriesOf(novel.id).downloadSettingKeys()
-        val included = preferences.downloadNewChapterCategories.get()
-        val excluded = preferences.downloadNewChapterCategoriesExclude.get()
+        val filter = categories().filterOf(preferences.downloadNewChapterCategories.get(),
+            preferences.downloadNewChapterCategoriesExclude.get())
 
-        return when {
-            included.isEmpty() && excluded.isEmpty() -> true
-            keys.any { it in excluded } -> false
-            included.isEmpty() -> true
-            else -> keys.any { it in included }
-        }
+        return !filter.isActive || filter.accepts(categoriesOf(novel.id).map { it.id })
     }
 }

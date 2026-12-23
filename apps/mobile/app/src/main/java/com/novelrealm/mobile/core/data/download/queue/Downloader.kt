@@ -11,13 +11,16 @@
 // Modified for Novel Realm: split in four, this class keeping the lifecycle (start, stop, pause, the edits of the
 // queue under its lock) while DownloadQueue holds the queue, DownloadQueueRunner the run and ChapterDownloadWriter
 // the chapter; a pause is a stop that keeps the queue; the queue of each profile is restored
-// when the profile opens; the warnings are values the notifier words.
+// when the profile opens, follows the chapters deleted from it, and is let go before the profile closes; the warnings
+// are values the notifier words.
 package com.novelrealm.mobile.core.data.download.queue
 
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The parts of the downloader: its queue, its store, the run that downloads it and what it tells the member. */
 class DownloaderParts(
@@ -63,10 +66,14 @@ class Downloader(private val parts: DownloaderParts, private val resolver: Downl
         if (current && (broken || finished)) stopLocked(null, pause = false)
     }
 
-    /** Adds [downloads] to the queue; returns true when the downloader should start because the queue was empty. */
+    /**
+     * Adds [downloads], chapters of one novel, to the queue from the first to read to the last; returns true when the
+     * downloader should start because the queue was empty, even to a screen that closed meanwhile.
+     */
     suspend fun queueChapters(downloads: List<Download>): Boolean {
         val wasEmpty = queueState.value.isEmpty()
-        val added = queue.addAll(downloads)
+        val ordered = downloads.sortedByDescending { it.chapter.sourceOrder }
+        val added = withContext(NonCancellable) { queue.addAll(ordered) }
 
         if (added.isNotEmpty() && wasEmpty && isLarge(queueState.value)) {
             parts.notifier.onWarning(DownloadWarning.LARGE_QUEUE)
@@ -81,13 +88,19 @@ class Downloader(private val parts: DownloaderParts, private val resolver: Downl
     /** Removes the chapters [chapterIds] from the queue, keeping the state of the downloads that stay. */
     suspend fun dequeue(chapterIds: Set<Long>) = editQueue { queue.removeIf { it.chapter.id in chapterIds } }
 
-    /** Shows the queue of the profile just opened, which its store holds; the queue of the last one stops. */
-    suspend fun restore() = lock.withLock {
-        parts.runner.cancel()
+    /**
+     * Lets go of the queue of the profile about to close, which its store keeps, without waiting for the site of the
+     * chapter in progress: a chapter that ends later finds the queue without it, and writes nothing to the next one.
+     */
+    suspend fun close() = lock.withLock {
+        parts.runner.abandon()
         isPaused = false
-        queue.load(resolver.resolve(parts.store.restore()))
+        queue.release()
         parts.notifier.dismissProgress()
     }
+
+    /** Shows the queue its store holds of the profile just opened, whose sources it may have to wait for. */
+    suspend fun restore() = lock.withLock { queue.restore(resolver.resolve(parts.store.restore())) }
 
     private fun startLocked(): Boolean {
         if (isRunning || queueState.value.isEmpty()) return false
@@ -115,20 +128,23 @@ class Downloader(private val parts: DownloaderParts, private val resolver: Downl
         if (warning == null) isPaused = false
     }
 
-    private suspend inline fun editQueue(edit: () -> Unit) = lock.withLock {
-        val wasRunning = isRunning
+    // The queue's store suspends where Mihon's does not: a screen closed meanwhile would leave the run stopped
+    private suspend fun editQueue(edit: suspend () -> Unit) = lock.withLock {
+        withContext(NonCancellable) {
+            val wasRunning = isRunning
 
-        if (wasRunning) {
-            parts.runner.cancel()
-            queue.interrupt(Download.State.QUEUE)
-        }
+            if (wasRunning) {
+                parts.runner.cancel()
+                queue.interrupt(Download.State.QUEUE)
+            }
 
-        edit()
+            edit()
 
-        if (wasRunning && queueState.value.isEmpty()) {
-            stopLocked(null, pause = false)
-        } else if (wasRunning) {
-            startLocked()
+            if (wasRunning && queueState.value.isEmpty()) {
+                stopLocked(null, pause = false)
+            } else if (wasRunning) {
+                startLocked()
+            }
         }
     }
 

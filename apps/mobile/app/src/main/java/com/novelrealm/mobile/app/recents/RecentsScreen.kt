@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,11 +41,19 @@ internal fun RecentsScreen(navigation: RecentsNavigation, modifier: Modifier = M
     content: @Composable (RecentsTab, RecentsPage) -> Unit) {
     val pager = rememberPagerState { RecentsTab.entries.size }
     val bars = remember { mutableStateMapOf<RecentsTab, NrPageBar>() }
-    val mode = RecentsTab.entries.firstNotNullOfOrNull { bars[it]?.mode }
-    val pages = remember(navigation, pager) {
+    val mode = bars[RecentsTab.entries[pager.currentPage]]?.mode
+    val shown by rememberUpdatedState(navigation.onNewChapters)
+    val pages = remember(navigation.reselect, pager) {
         RecentsTab.entries.associateWith { tab ->
             RecentsPage(navigation.reselect.whileShown(tab) { pager.currentPage }, { bars[tab] = it },
                 { pager.settledPage == tab.ordinal })
+        }
+    }
+
+    LaunchedEffect(navigation.newChapters) {
+        if (navigation.newChapters) {
+            pager.scrollToPage(RecentsTab.Updates.ordinal)
+            shown()
         }
     }
 
