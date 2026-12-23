@@ -106,8 +106,6 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
 
     Optional<PassageAnnotationEntity> findByIdAndUserId(Long id, Long userId);
 
-    Optional<PassageAnnotationEntity> findByIdAndKind(Long id, PassageAnnotationKind kind);
-
     /**
      * Whether the spoiler gate of the database, {@code spoiler_open}, shows this annotation to the viewer: its author,
      * a reader who reached its chapter, or one whose spoiler mode lets an unmarked item through.

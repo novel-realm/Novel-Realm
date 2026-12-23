@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,7 @@ public class QuoteService {
     private final UserDirectoryService userDirectory;
     private final QuoteCardService quoteCards;
     private final LocatorService locators;
+    private final ApplicationEventPublisher events;
 
     QuoteService(
             QuoteRepository quoteRepository,
@@ -48,13 +50,15 @@ public class QuoteService {
             NovelCatalogService novelCatalog,
             UserDirectoryService userDirectory,
             QuoteCardService quoteCards,
-            LocatorService locators) {
+            LocatorService locators,
+            ApplicationEventPublisher events) {
         this.quoteRepository = quoteRepository;
         this.chapterCatalog = chapterCatalog;
         this.novelCatalog = novelCatalog;
         this.userDirectory = userDirectory;
         this.quoteCards = quoteCards;
         this.locators = locators;
+        this.events = events;
     }
 
     /** A direct message needs the quote's anchor and spoiler flag. Only the feed shows its card. */
@@ -167,6 +171,7 @@ public class QuoteService {
         userDirectory.lockWriter(reader);
         PassageAnnotationEntity quote = findOwn(reader, quoteId);
 
+        events.publishEvent(new QuoteDeletedEvent(reader, quote.getId()));
         quoteCards.forget(quote.getId());
         quoteRepository.delete(quote);
     }

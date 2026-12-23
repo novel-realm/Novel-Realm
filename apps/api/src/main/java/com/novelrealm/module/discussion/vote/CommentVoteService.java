@@ -37,6 +37,26 @@ public class CommentVoteService {
     }
 
     /**
+     * Whether the user already votes this way on the message.
+     *
+     * @throws ApiException when the value is neither 1 nor -1
+     */
+    @Transactional(readOnly = true)
+    public boolean holds(SourceKind kind, Long messageId, Long userId, int value) {
+        short wanted = requireType(value).value();
+
+        return voteRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
+                .filter(vote -> vote.getValue() == wanted)
+                .isPresent();
+    }
+
+    @Transactional(readOnly = true)
+    public CommentVotesResponse current(SourceKind kind, Long messageId, Long userId) {
+        return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
+                .getOrDefault(messageId, CommentVotesResponse.none(messageId));
+    }
+
+    /**
      * Votes on the message, removes the vote when the user votes the same way again, switches it otherwise, and
      * returns the votes after it. The votes of one reader run one after the other: two at once would both find no vote,
      * and the second insert would break the unique key.
@@ -45,8 +65,7 @@ public class CommentVoteService {
      */
     @Transactional
     public CommentVotesResponse vote(SourceKind kind, Long messageId, Long userId, int value) {
-        VoteType type = VoteType.of(value)
-                .orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_VOTE));
+        VoteType type = requireType(value);
 
         userDirectory.lockWriter(userId);
         policy.record(userId, CommunityPolicyService.Action.REACTION);
@@ -57,8 +76,7 @@ public class CommentVoteService {
                         () -> voteRepository.save(new CommentVoteEntity(kind, messageId, userId, type.value())));
         voteRepository.flush();
 
-        return summarize(kind, List.of(messageId), userId, userDirectory.hiddenFrom(userId))
-                .getOrDefault(messageId, CommentVotesResponse.none(messageId));
+        return current(kind, messageId, userId);
     }
 
     /**
@@ -93,6 +111,10 @@ public class CommentVoteService {
         if (!messageIds.isEmpty()) {
             voteRepository.deleteBySourceKindAndSourceIdIn(kind, messageIds);
         }
+    }
+
+    private static VoteType requireType(int value) {
+        return VoteType.of(value).orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_VOTE));
     }
 
     private void revote(CommentVoteEntity existing, VoteType type) {

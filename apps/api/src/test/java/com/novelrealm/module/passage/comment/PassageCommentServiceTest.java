@@ -28,6 +28,7 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -43,6 +44,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 class PassageCommentServiceTest {
 
@@ -59,17 +61,19 @@ class PassageCommentServiceTest {
     private final PassageAnnotationRepository annotationRepository = mock(PassageAnnotationRepository.class);
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final CommentAccessService access = mock(CommentAccessService.class);
     private final CommentDiscussionService discussion = mock(CommentDiscussionService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
     private final PassageCommentService service = new PassageCommentService(policy, annotationRepository,
-            new PassageAnchorService(chapterCatalog), userDirectory, discussion,
+            new PassageAnchorService(chapterCatalog), userDirectory, access, discussion,
             new CreationReceiptService(mock(JdbcClient.class)), events);
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireCardByEmail(EMAIL)).thenReturn(AUTHOR);
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
+        when(access.canVisit(eq(AUTHOR.id()), eq(SourceKind.PASSAGE_COMMENT), anyLong())).thenReturn(true);
         when(chapterCatalog.exists(CHAPTER_ID)).thenReturn(true);
         when(annotationRepository.save(any())).thenAnswer(call -> withId(call.getArgument(0), SAVED_ID));
     }
@@ -103,7 +107,7 @@ class PassageCommentServiceTest {
         assertThat(response.id()).isEqualTo(SAVED_ID);
         assertThat(response.mentions()).containsExactly(kept);
         assertThat(response.replies()).isEmpty();
-        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 1));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
     }
 
     @Test
@@ -167,13 +171,13 @@ class PassageCommentServiceTest {
 
     @Test
     void refusesACommentPostedTooSoonAfterThePrevious() {
-        org.mockito.Mockito.doThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 3L)))
+        org.mockito.Mockito.doThrow(new ApiException(ErrorKind.Platform.TOO_MANY_REQUESTS))
                 .when(policy).record(AUTHOR.id(), CommunityPolicyService.Action.COMMENT);
 
         assertThatThrownBy(() -> service.comment(EMAIL, CHAPTER_ID, null, request("Hi", null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
-                    assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_RATE_LIMITED);
-                    assertThat(error.args()).isEqualTo(Map.of("seconds", 3L));
+                    assertThat(error.code()).isEqualTo(ErrorKind.Platform.TOO_MANY_REQUESTS);
+                    assertThat(error.args()).isEqualTo(Map.of());
                 });
     }
 
@@ -189,7 +193,7 @@ class PassageCommentServiceTest {
         verify(discussion).forget(SourceKind.PASSAGE_COMMENT, List.of(10L));
         verify(annotationRepository, never()).delete(root);
         verify(events).publishEvent(new MessageDeletedEvent(SourceKind.PASSAGE_COMMENT, 10L));
-        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT, 0));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
     }
 
     @Test
@@ -199,6 +203,7 @@ class PassageCommentServiceTest {
         when(annotationRepository.findByIdAndUserId(10L, AUTHOR.id())).thenReturn(Optional.of(root));
         when(annotationRepository.findForInteractionByIdAndKind(10L, PassageAnnotationKind.COMMENT))
                 .thenReturn(Optional.of(root));
+        when(access.canVisit(AUTHOR.id(), SourceKind.PASSAGE_COMMENT, 10L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.delete(EMAIL, 10L))
                 .isInstanceOfSatisfying(ApiException.class, error ->
@@ -209,14 +214,14 @@ class PassageCommentServiceTest {
     }
 
     @Test
-    void deletesABlockReactionWithoutTellingTheDiscussion() {
+    void aBlockReactionDeletedTellsTheReadersOfTheChapter() {
         PassageAnnotationEntity reaction = withId(PassageAnnotationEntity.reaction(AUTHOR.id(), ROOT_ANCHOR, "🔥"), 10L);
         when(annotationRepository.findByIdAndUserId(10L, AUTHOR.id())).thenReturn(Optional.of(reaction));
 
         service.delete(EMAIL, 10L);
 
         verify(annotationRepository).delete(reaction);
-        verify(events, never()).publishEvent(any(DiscussionChangedEvent.class));
+        verify(events).publishEvent(new DiscussionChangedEvent(CHAPTER_ID, SourceKind.PASSAGE_COMMENT));
     }
 
     @Test

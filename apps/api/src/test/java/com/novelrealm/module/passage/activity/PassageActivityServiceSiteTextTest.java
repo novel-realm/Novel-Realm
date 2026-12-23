@@ -13,6 +13,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.ArgumentCaptor;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
@@ -49,7 +50,8 @@ class PassageActivityServiceSiteTextTest {
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final PassageActivityService service = new PassageActivityService(mock(CommunityPolicyService.class),
-            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory);
+            annotationRepository, new PassageAnchorService(chapterCatalog), userDirectory,
+            mock(ApplicationEventPublisher.class));
 
     @BeforeEach
     void signIn() {
@@ -137,7 +139,7 @@ class PassageActivityServiceSiteTextTest {
 
     private static ReactToPassageRequest request(Anchor anchor) {
         return new ReactToPassageRequest(anchor.blockIndex(), HEART, anchor.textHash(), anchor.prevHash(),
-                anchor.nextHash());
+                anchor.nextHash(), null);
     }
 
     private static ReactionTallyProjection reactions(Anchor anchor, long total, boolean mine) {

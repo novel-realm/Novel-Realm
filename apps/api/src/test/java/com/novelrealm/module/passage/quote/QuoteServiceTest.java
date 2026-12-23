@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -57,7 +58,7 @@ class QuoteServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final FixedLocators locators = new FixedLocators();
     private final QuoteService service = new QuoteService(quoteRepository, chapterCatalog, novelCatalog, userDirectory,
-            mock(QuoteCardService.class), locators.service());
+            mock(QuoteCardService.class), locators.service(), mock(ApplicationEventPublisher.class));
 
     @BeforeEach
     void signIn() {

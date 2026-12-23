@@ -9,7 +9,6 @@ import com.novelrealm.platform.web.ErrorKind;
 public enum DiscussionErrorKind implements ErrorKind {
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
     COMMENT_NOT_OWNED(HttpStatus.FORBIDDEN),
-    COMMENT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS),
     MESSAGE_EMPTY(HttpStatus.BAD_REQUEST),
     MESSAGE_TOO_LONG(HttpStatus.BAD_REQUEST),
     TOO_MANY_MENTIONS(HttpStatus.BAD_REQUEST),
@@ -53,7 +52,6 @@ public enum DiscussionErrorKind implements ErrorKind {
     public List<String> args() {
         return switch (this) {
             case MESSAGE_TOO_LONG, TOO_MANY_MENTIONS, GIF_FAVORITE_LIMIT, GIF_FAVORITE_IMPORT_TOO_LARGE -> List.of("max");
-            case COMMENT_RATE_LIMITED -> List.of("seconds");
             default -> List.of();
         };
     }

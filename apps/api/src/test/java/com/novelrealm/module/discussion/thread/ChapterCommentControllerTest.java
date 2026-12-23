@@ -20,6 +20,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -30,6 +31,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentPageResponse;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 @WebMvcTest(controllers = ChapterCommentController.class, excludeFilters = @ComponentScan.Filter(
         type = FilterType.REGEX, pattern = "com\\.novelrealm\\.(module\\.account|platform\\.security)\\..*"))
@@ -103,15 +105,14 @@ class ChapterCommentControllerTest {
     @WithMockUser(EMAIL)
     void aBurstOfMessagesIsTooManyRequests() {
         when(commentService.create(any(), any(), any(), any())).thenThrow(
-                new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 1)));
+                new ApiException(ErrorKind.Platform.TOO_MANY_REQUESTS));
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
                         .header("Accept-Language", "en")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Hello\"}"))
                 .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"status": 429, "code": "COMMENT_RATE_LIMITED", "args": {"seconds":"1"},
-                         "message": "Please wait one second before posting again."}
+                        {"status": 429, "code": "TOO_MANY_REQUESTS", "message": "Too many requests."}
                         """);
     }
 
@@ -181,13 +182,16 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void slowsDownAnAuthorWhoPostsTooFast() {
-        when(commentService.create(any(), any(), any(), any())).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_RATE_LIMITED, Map.of("seconds", 15)));
+        var limited = new ApiException(ErrorKind.Platform.TOO_MANY_REQUESTS);
+        limited.getHeaders().set(HttpHeaders.RETRY_AFTER, "15");
+        when(commentService.create(any(), any(), any(), any())).thenThrow(limited);
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"body\":\"Hello\"}"))
                 .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
-                .bodyJson().isLenientlyEqualTo("{\"code\": \"COMMENT_RATE_LIMITED\", \"args\": {\"seconds\": \"15\"}}");
+                .hasHeader(HttpHeaders.RETRY_AFTER, "15")
+                .bodyJson().isLenientlyEqualTo("{\"code\": \"TOO_MANY_REQUESTS\"}");
     }
 
     @Test

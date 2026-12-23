@@ -1,7 +1,7 @@
 package com.novelrealm.module.discussion.comment;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -26,7 +26,9 @@ import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
 import com.novelrealm.module.discussion.reaction.ReactorResponse;
+import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
 import com.novelrealm.module.discussion.vote.CommentVotesResponse;
+import com.novelrealm.module.discussion.vote.VoteOnCommentRequest;
 import com.novelrealm.platform.web.ApiException;
 
 @WebMvcTest(controllers = ChapterCommentFeedbackController.class, excludeFilters = @ComponentScan.Filter(
@@ -44,7 +46,7 @@ class ChapterCommentFeedbackControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void togglesAnEmojiOnAMessage() {
-        when(feedbackService.react(EMAIL, 10L, "🔥")).thenReturn(
+        when(feedbackService.react(EMAIL, 10L, new ReactToCommentRequest("🔥", null))).thenReturn(
                 new CommentReactionsResponse(10L, List.of(new EmojiTallyResponse("🔥", 2)), List.of("🔥")));
 
         assertThat(mvc.put().uri("/api/comments/10/reactions").with(csrf())
@@ -72,7 +74,7 @@ class ChapterCommentFeedbackControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void votesOnAMessage() {
-        when(feedbackService.vote(EMAIL, 10L, -1)).thenReturn(new CommentVotesResponse(10L, 0, 1, -1));
+        when(feedbackService.vote(EMAIL, 10L, new VoteOnCommentRequest(-1, null))).thenReturn(new CommentVotesResponse(10L, 0, 1, -1));
 
         assertThat(mvc.put().uri("/api/comments/10/vote").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -91,13 +93,13 @@ class ChapterCommentFeedbackControllerTest {
                         .content("{}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
-        verify(feedbackService, never()).vote(anyString(), anyLong(), anyInt());
+        verify(feedbackService, never()).vote(anyString(), anyLong(), any());
     }
 
     @Test
     @WithMockUser(EMAIL)
     void answersNotFoundForAReactionOnAMissingMessage() {
-        when(feedbackService.react(EMAIL, 10L, "🔥")).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
+        when(feedbackService.react(EMAIL, 10L, new ReactToCommentRequest("🔥", null))).thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
 
         var result = mvc.put().uri("/api/comments/10/reactions").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)

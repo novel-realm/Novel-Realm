@@ -80,7 +80,7 @@ class PassageCommentController {
             @PathVariable Long annotationId,
             @Valid @RequestBody ReactToCommentRequest request,
             Authentication authentication) {
-        return ResponseEntity.ok(feedbackService.react(authentication.getName(), annotationId, request.emoji()));
+        return ResponseEntity.ok(feedbackService.react(authentication.getName(), annotationId, request));
     }
 
     /** Who put which emoji on a comment of a passage, newest first. */
@@ -95,7 +95,7 @@ class PassageCommentController {
             @PathVariable Long annotationId,
             @Valid @RequestBody VoteOnCommentRequest request,
             Authentication authentication) {
-        return ResponseEntity.ok(feedbackService.vote(authentication.getName(), annotationId, request.value()));
+        return ResponseEntity.ok(feedbackService.vote(authentication.getName(), annotationId, request));
     }
 
     @DeleteMapping("/passages/annotations/{annotationId}")

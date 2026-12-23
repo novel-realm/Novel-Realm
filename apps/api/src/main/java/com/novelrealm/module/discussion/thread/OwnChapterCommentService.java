@@ -62,7 +62,7 @@ class OwnChapterCommentService {
 
         if (changed || mentioned) {
             policy.record(authorId, CommunityPolicyService.Action.COMMENT);
-            events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
+            events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT));
         }
 
         HiddenMembersProjection hidden = userDirectory.hiddenFrom(authorId);
@@ -80,7 +80,7 @@ class OwnChapterCommentService {
         discussion.forget(SourceKind.CHAPTER_COMMENT, List.of(commentId));
 
         events.publishEvent(new MessageDeletedEvent(SourceKind.CHAPTER_COMMENT, commentId));
-        events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT, null));
+        events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT));
     }
 
     private ChapterCommentEntity findOwned(Long authorId, Long commentId) {

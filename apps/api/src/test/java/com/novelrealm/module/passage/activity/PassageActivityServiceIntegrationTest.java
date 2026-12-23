@@ -28,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
@@ -168,7 +167,7 @@ class PassageActivityServiceIntegrationTest {
     /** A reaction on a block of the chapter "Twin line", "Other line", "Twin line", as the app anchors it. */
     private static ReactToPassageRequest reaction(int blockIndex, String emoji) {
         return blockIndex == 0
-                ? new ReactToPassageRequest(blockIndex, emoji, TWIN, null, OTHER)
-                : new ReactToPassageRequest(blockIndex, emoji, TWIN, OTHER, null);
+                ? new ReactToPassageRequest(blockIndex, emoji, TWIN, null, OTHER, null)
+                : new ReactToPassageRequest(blockIndex, emoji, TWIN, OTHER, null, null);
     }
 }

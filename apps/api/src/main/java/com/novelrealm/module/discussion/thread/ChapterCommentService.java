@@ -20,6 +20,7 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
 import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
+import com.novelrealm.module.discussion.feedback.CommentAccessService;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
@@ -38,6 +39,7 @@ class ChapterCommentService {
     private final ChapterCommentRepository commentRepository;
     private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
+    private final CommentAccessService access;
     private final CommentDiscussionService discussion;
     private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
@@ -47,6 +49,7 @@ class ChapterCommentService {
             ChapterCommentRepository commentRepository,
             ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
+            CommentAccessService access,
             CommentDiscussionService discussion,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
@@ -54,6 +57,7 @@ class ChapterCommentService {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.userDirectory = userDirectory;
+        this.access = access;
         this.discussion = discussion;
         this.receipts = receipts;
         this.events = events;
@@ -94,7 +98,7 @@ class ChapterCommentService {
         List<MentionResponse> mentions = discussion.announce(
                 MessagePostedEvent.chapter(saved), repliedTo, request.mentionedUserIds());
 
-        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.CHAPTER_COMMENT, null));
+        events.publishEvent(new DiscussionChangedEvent(chapterId, SourceKind.CHAPTER_COMMENT));
 
         return ChapterCommentResponseService.posted(saved, author, mentions);
     }
@@ -118,8 +122,7 @@ class ChapterCommentService {
 
     /**
      * The message a reply answers, as the client names it. A target under another chapter answers as missing, since the
-     * reply would not show where it was written; so does a target in a thread whose root or answered message was
-     * written by a member with a block between them and the author.
+     * reply would not show where it was written; so does one the author may not visit.
      */
     private @Nullable ChapterCommentEntity replyTargetOf(@Nullable Long parentId, Long chapterId, Long authorId) {
         if (parentId == null) {
@@ -127,11 +130,8 @@ class ChapterCommentService {
         }
 
         return commentRepository.findForInteractionById(parentId)
-                .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> candidate.getChapterId().equals(chapterId))
-                .filter(candidate -> !userDirectory.blocked(authorId, candidate.getUserId()))
-                .filter(candidate -> candidate.isRoot()
-                        || !userDirectory.blocked(authorId, candidate.getThreadRoot().getUserId()))
+                .filter(candidate -> access.canVisit(authorId, SourceKind.CHAPTER_COMMENT, candidate.getId()))
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
     }
 
