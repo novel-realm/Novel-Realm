@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.socialfeed.post
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -21,24 +22,27 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.novelrealm.mobile.core.designsystem.appbar.pageChromeColor
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
 import com.novelrealm.mobile.core.ui.composer.ComposerBarContent
+import com.novelrealm.mobile.core.ui.discussion.DiscussionError
+import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
 import kotlinx.coroutines.flow.first
 
 /**
  * The reply bar under a post, the shared one of the app's discussions: plain words, so no « @ », no GIF and no emoji
  * row, one line that grows to four. A request to reply waits until the field is visible to open the keyboard.
- * The draft stays while the page lives and clears, with a confirming tick, once its reply is in the list.
+ * The words stay on the phone until the server has them, then leave with a confirming tick; the reason a reply did not
+ * leave stands above them.
  */
 @Composable
-internal fun PostReplyBar(page: PostUiState, local: PostPageState, send: (String) -> Unit) {
+internal fun PostReplyBar(page: PostUiState, local: PostPageState, send: (PostAction) -> Unit) {
     val post = page.post ?: return
-    var draft by rememberSaveable(post.id) { mutableStateOf("") }
     var acknowledged by rememberSaveable { mutableStateOf(page.sent) }
     val focusRequester = remember { FocusRequester() }
     val me = page.me
@@ -60,8 +64,6 @@ internal fun PostReplyBar(page: PostUiState, local: PostPageState, send: (String
         if (acknowledged != page.sent) {
             acknowledged = page.sent
             haptics.confirm()
-
-            if (page.replies.any { it.id == page.sent && it.body == draft.trim() }) draft = ""
         }
     }
 
@@ -71,12 +73,16 @@ internal fun PostReplyBar(page: PostUiState, local: PostPageState, send: (String
         stringResource(com.novelrealm.mobile.R.string.feed_reply_hint, post.author.identity.displayName())
     }
 
-    ComposerBar(ComposerBarContent(draft, hint,
-        AvatarIdentity(me?.id, me?.pseudo, me?.avatarUrl), MAX_REPLY_LENGTH, canSend = draft.isNotBlank() && !page.busy,
-        sending = page.sendingReply, quickEmoji = false, mentionButton = false),
-        ComposerBarActions({ text, _ -> draft = text }, { send(draft) }, onGif = null),
-        focusRequester,
-        Modifier.fillMaxWidth().background(pageChromeColor()).padding(horizontal = NrSpace.md, vertical = NrSpace.sm))
+    Column(Modifier.fillMaxWidth().background(pageChromeColor())
+        .padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
+        page.replyError?.let { DiscussionError(it.resolve()) }
+        ComposerBar(ComposerBarContent(page.reply, hint, AvatarIdentity(me?.id, me?.pseudo, me?.avatarUrl),
+            MAX_REPLY_LENGTH, canSend = page.reply.isNotBlank() && !page.busy, sending = page.sendingReply,
+            quickEmoji = false, mentionButton = false),
+            ComposerBarActions({ text, _ -> send(PostAction.WriteReply(text)) },
+                { send(PostAction.Reply(post.id, page.revealed, page.reply)) }, onGif = null),
+            focusRequester)
+    }
 }
 
 private const val MAX_REPLY_LENGTH = 2_000

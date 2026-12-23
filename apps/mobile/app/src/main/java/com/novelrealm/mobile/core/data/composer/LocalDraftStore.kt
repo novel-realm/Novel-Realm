@@ -19,9 +19,13 @@ internal class LocalDraftStore(
     /** A screen stays bound to its original owner through a late response or sign-out. */
     fun open(): DraftFolder? = account()?.let { owner -> DraftFolder(owner, { account() == owner }, this) }
 
-    fun erase(owner: Long) {
-        enqueue(owner) { it.deleteRecursively() }
+    /** Deletes the drafts of [owner] after the writes already asked for, and returns once they are gone. */
+    suspend fun erase(owner: Long) {
+        enqueue(owner) { it.deleteRecursively() }.await()
     }
+
+    /** What the disk holds under [name] for [owner] now, whatever still waits to be written. */
+    internal fun stored(owner: Long, name: String): String? = read(File(File(root(), owner.toString()), name))
 
     /** A screen can close while its last keystroke or discard is still waiting to reach disk. */
     @Synchronized

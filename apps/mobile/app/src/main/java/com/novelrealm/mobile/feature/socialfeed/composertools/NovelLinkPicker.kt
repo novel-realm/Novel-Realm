@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitypick.PickChapter
 import com.novelrealm.mobile.core.data.communitypick.PickNovel
 import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
 import com.novelrealm.mobile.core.designsystem.field.NrSearchField
@@ -33,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.parseInstant
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
+import com.novelrealm.mobile.core.ui.novel.chapterReference
 import java.time.Clock
 import java.time.format.DateTimeFormatter
 
@@ -84,10 +86,9 @@ private fun NovelLinkList(choices: NovelLinkChoices, events: NovelLinkEvents) {
             else -> {
                 item { ListGroupHeader(stringResource(R.string.feed_recently_read_header)) }
                 items(recent, key = { it.novelId }) { read ->
-                    val lastRead = readLabel(read.readAt.toString(), rememberDatePatterns().day).resolve()
+                    val line = recentLine(read, readLabel(read.readAt.toString(), rememberDatePatterns().day))
 
-                    NrListRow(NrRowSpec(read.title,
-                        stringResource(R.string.feed_book_chapter_title, read.lastRead?.shownNumber ?: 0, lastRead),
+                    NrListRow(NrRowSpec(read.title, line.resolve(),
                         onClick = { events.pickNovel(read) },
                         clickLabel = stringResource(R.string.feed_link_novel_description)),
                         leading = { BookThumb(read.cover) })
@@ -103,17 +104,22 @@ private fun NovelLinkList(choices: NovelLinkChoices, events: NovelLinkEvents) {
     }
 }
 
-/** « Ch. 12 · Auteur » for a novel the member read, the author alone otherwise. */
+/** « Ch. 12 · lu hier », or « Prologue · lu hier » for a chapter without a number. */
+internal fun recentLine(novel: PickNovel, read: UiText): UiText = novel.lastRead?.let {
+    UiText.Resource(R.string.feed_book_chapter_title, listOf(it.reference(), read))
+} ?: read
+
+private fun PickChapter.reference(): UiText = chapterReference(name, number)
+
+/** « Ch. 12 · Auteur » or « Prologue · Auteur » for a novel the member read, the author alone otherwise. */
 internal fun foundLine(novel: PickNovel): UiText? {
-    val chapter = novel.lastRead?.shownNumber
+    val chapter = novel.lastRead?.reference()
     val author = novel.author?.takeIf { it.isNotBlank() }
 
     return when {
-        chapter != null && author != null -> UiText.Resource(R.string.feed_novel_chapter_author_line,
-            listOf(chapter, author))
+        chapter != null && author != null -> UiText.Resource(R.string.feed_book_chapter_title, listOf(chapter, author))
         author != null -> UiText.Raw(author)
-        chapter != null -> UiText.Resource(R.string.feed_book_chapter_number, listOf(chapter))
-        else -> null
+        else -> chapter
     }
 }
 

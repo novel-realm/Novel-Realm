@@ -12,7 +12,5 @@ sealed interface ReviewsAction {
     data object Publish : ReviewsAction
     data object Delete : ReviewsAction
     data class FinishDeletion(val noticeId: String, val undo: Boolean) : ReviewsAction
-    /** The member left the editor without saving: the form goes back to the published review. */
-    data object DiscardDraft : ReviewsAction
     data object AcknowledgeSave : ReviewsAction
 }

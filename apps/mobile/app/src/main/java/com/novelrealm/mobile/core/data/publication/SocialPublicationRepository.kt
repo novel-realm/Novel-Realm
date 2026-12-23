@@ -12,6 +12,7 @@ import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CreateSocialPostRequest
+import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyRequest
 import com.novelrealm.client.model.SocialReportRequest
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-internal data class ReportReceipt(val kind: ReportKind, val id: Long, val author: Long, val name: String)
+internal data class ReportReceipt(val kind: ReportKind, val id: Long, val author: SocialActorResponse)
 
 /** Confirm one target at a time, even across rotation. Ignore responses from a previous session. */
 internal class ReportReceipts : SessionScoped {
@@ -68,6 +69,7 @@ class SocialPublicationRepository(
     private val mutableChanges = MutableSharedFlow<PostChange>(extraBufferCapacity = CHANGES_BUFFER)
 
     internal val reportReceipts = ReportReceipts()
+    internal val hiddenFromPage = HiddenPosts()
 
     /** Post changes across all tabs and the detail page, as the server confirmed them. */
     val changes: SharedFlow<PostChange> = mutableChanges.asSharedFlow()
@@ -76,8 +78,11 @@ class SocialPublicationRepository(
         mutableChanges.tryEmit(change)
     }
 
+    /** Reads a post; the lists that show it learn how many replies it has now. */
     suspend fun socialPost(id: Long, reveal: Boolean) = safeApiCall {
         if (reveal) socialFeed.reveal(id) else socialFeed.post(id)
+    }.also { result ->
+        if (result is ApiResult.Success) announce(PostChange.Replied(id, result.data.replyCount))
     }
 
     suspend fun postReaction(id: Long, remove: Boolean, reveal: Boolean) = safeApiCall {
@@ -102,7 +107,7 @@ class SocialPublicationRepository(
 
         if (result is ApiResult.Success && session === reportReceipts.session) {
             mutableChanges.emit(PostChange.Visibility(post, true))
-            reportReceipts.offer(session, ReportReceipt(ReportKind.POST, post.id, post.author.id, post.author.pseudo))
+            reportReceipts.offer(session, ReportReceipt(ReportKind.POST, post.id, post.author))
         }
 
         return result
@@ -113,8 +118,7 @@ class SocialPublicationRepository(
         val result = safeApiCall { memberSafety.reportReply(id, reply.id, SocialReportRequest(reasonCode = reason)) }
 
         if (result is ApiResult.Success) {
-            val receipt = ReportReceipt(ReportKind.REPLY, reply.id, reply.author.id, reply.author.pseudo)
-            reportReceipts.offer(session, receipt)
+            reportReceipts.offer(session, ReportReceipt(ReportKind.REPLY, reply.id, reply.author))
         }
 
         return result
@@ -129,8 +133,16 @@ class SocialPublicationRepository(
         if (result is ApiResult.Success) mutableChanges.emit(PostChange.Visibility(post, hidden))
     }
 
-    suspend fun publishPost(key: String, request: CreateSocialPostRequest) = safeApiCall {
-        socialPublication.publish(key, request)
+    /** Whatever publishes a post, the open lists learn of it here; not those of an account signed in since. */
+    suspend fun publishPost(key: String, request: CreateSocialPostRequest): ApiResult<SocialPostResponse> {
+        val session = reportReceipts.session
+        val result = safeApiCall { socialPublication.publish(key, request) }
+
+        if (result is ApiResult.Success && session === reportReceipts.session) {
+            announce(PostChange.Published(result.data))
+        }
+
+        return result
     }
 
     suspend fun withdrawPost(id: Long): ApiResult<PostChange.Withdrawn> {

@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
+import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -19,7 +20,10 @@ import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -42,6 +46,7 @@ class PostOutboxRepositoryTest {
     private var offline = true
     private var gate: CompletableDeferred<Unit>? = null
     private var expiring = false
+    private var unreadable = false
     private var acceptedKey: String? = null
     private var conflict = "POST_KEY_REUSED"
     private var reading: (() -> Unit)? = null
@@ -58,7 +63,7 @@ class PostOutboxRepositoryTest {
 
             if (expiring) expire()
 
-            if (offline) throw IOException("offline")
+            failure()?.let { throw it }
 
             if (idempotencyKey == acceptedKey) {
                 val error = """{"code":"$conflict","message":"Already published"}"""
@@ -68,11 +73,18 @@ class PostOutboxRepositoryTest {
 
             return socialPost(received.size.toLong(), text = createSocialPostRequest.text)
         }
+
+        private fun failure(): Exception? = when {
+            offline -> IOException("offline")
+            unreadable -> SerializationException("newer contract")
+            else -> null
+        }
     }
 
     private val scope = CoroutineScope(dispatcher.dispatcher)
     private val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(),
         unusedApi())
+    private val published = publications.changes.filterIsInstance<PostChange.Published>().map { it.post }
     private val outbox by lazy { outbox() }
 
     @Test
@@ -148,7 +160,7 @@ class PostOutboxRepositoryTest {
     @Test
     fun anEditedInterruptedPostAlreadyAcceptedKeepsTheEditsForAnExplicitNewPublicationOnly() {
         val original = PostDraft(text = "First")
-        slotOf("A").save(original)
+        slotOf("A").saveQueue(listOf(original), "A")
         offline = false
         acceptedKey = original.key
         outbox.send(requireNotNull(outbox.held(original.key)).copy(text = "Updated"))
@@ -162,6 +174,41 @@ class PostOutboxRepositoryTest {
 
         restarted.send(edits)
         assertEquals(listOf("A" to "Updated", "A" to "Updated"), received)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun aPostRemovedSinceItsPublicationOnlyLeavesAgainWhenTheMemberPublishesItAnew() {
+        val removed = PostDraft(text = "Retirée", images = listOf(DraftImage(folder.newFile().path, 1, 1, mediaId = 3)))
+        offline = false
+        conflict = "POST_REMOVED"
+        acceptedKey = removed.key
+        outbox.send(removed)
+
+        val held = outbox.posts.value.single()
+        outbox.retry(held.key)
+
+        assertEquals(false, held.canRetry)
+        assertNotEquals(removed.key, held.key)
+        assertEquals(listOf<Long?>(null), held.draft.images.map { it.mediaId })
+        assertEquals(1, received.size)
+        assertEquals(false, outbox().posts.value.single().canRetry)
+
+        outbox.send(held.draft.copy(images = emptyList()))
+        assertEquals(2, received.size)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun anUnreadableAnswerEndsThePostAndAsksForTheFilInsteadOfShowingIt() {
+        var reloads = 0
+        offline = false
+        unreadable = true
+        scope.launch { outbox.sentUnread.collect { reloads++ } }
+        outbox.send(PostDraft(text = "En ligne"))
+
+        assertEquals(1, reloads)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
         assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
     }
 
@@ -266,11 +313,11 @@ class PostOutboxRepositoryTest {
         val seenByA = mutableListOf<SocialPostResponse>()
         val seenByB = mutableListOf<SocialPostResponse>()
         offline = false
-        scope.launch { outbox.sent.collect { seenByA += it } }
+        scope.launch { published.collect { seenByA += it } }
         outbox.send(PostDraft(text = "Le texte de A"))
 
         switchAccount("B")
-        scope.launch { outbox.sent.collect { seenByB += it } }
+        scope.launch { published.collect { seenByB += it } }
 
         assertEquals(listOf(socialPost(1, text = "Le texte de A")), seenByA)
         assertEquals(emptyList<SocialPostResponse>(), seenByB)
@@ -280,7 +327,7 @@ class PostOutboxRepositoryTest {
     @Test
     fun anOutboxBuiltSignedOutOffersTheFailedPostWhenItsAuthorSignsIn() {
         val draft = PostDraft(text = "Le texte de A")
-        slotOf("A").save(draft)
+        slotOf("A").saveQueue(listOf(draft), "A")
         account = null
         signedIn.value = false
 
@@ -312,7 +359,7 @@ class PostOutboxRepositoryTest {
 
     @Test
     fun aSignInSeenLateByTheOutboxNeverShowsThePostOnceItsAuthorSignedOut() {
-        slotOf("A").save(PostDraft(text = "Le texte de A"))
+        slotOf("A").saveQueue(listOf(PostDraft(text = "Le texte de A")), "A")
         account = null
         signedIn.value = false
 

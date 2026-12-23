@@ -1,9 +1,8 @@
 package com.novelrealm.mobile.core.data.review
 
 import com.novelrealm.client.api.ReviewApi
-import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.PageResponseReviewResponse
-import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
+import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.ReviewSummaryResponse
 import com.novelrealm.client.model.SocialPostKind
@@ -18,19 +17,26 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
-private const val PAGE_SIZE = 10
+/** The reviews of a page: the list of the server is numbered, page after page. */
+internal const val REVIEWS_PER_PAGE = 10
 
+/**
+ * The reviews of a novel. [restrictions] changes whose reviews the server lists, so that an open list follows it.
+ * [rated] takes each average the server gives with its count, which the page of the novel shows too.
+ */
 class ReviewRepository(
     private val reviewApi: ReviewApi,
-    private val publish: suspend (String, Long) -> ApiResult<Long>,
     val changes: Flow<PostChange> = emptyFlow(),
+    val restrictions: Flow<RestrictionChange> = emptyFlow(),
+    private val rated: suspend (Long, ReviewSummaryResponse) -> Unit = { _, _ -> },
     private val announce: (PostChange) -> Unit = {},
 ) {
 
     suspend fun getReviews(novelId: Long, page: Int): ApiResult<PageResponseReviewResponse> =
-        safeApiCall { reviewApi.list(novelId, page = page, size = PAGE_SIZE) }
+        safeApiCall { reviewApi.list(novelId, page = page, size = REVIEWS_PER_PAGE) }
 
-    suspend fun getSummary(novelId: Long): ApiResult<ReviewSummaryResponse> = safeApiCall { reviewApi.summary(novelId) }
+    suspend fun getSummary(novelId: Long): ApiResult<ReviewSummaryResponse> =
+        safeApiCall { reviewApi.summary(novelId) }.also { result -> result.dataOrNull()?.let { rated(novelId, it) } }
 
     /** An error with code 404 means the user has not reviewed the novel yet. */
     suspend fun getMyReview(novelId: Long): ApiResult<ReviewResponse> = safeApiCall { reviewApi.myReview(novelId) }
@@ -38,23 +44,6 @@ class ReviewRepository(
     /** Zero requests creation only. Omitting the id would let an old screen overwrite a replacement. */
     suspend fun upsertMyReview(novelId: Long, reviewId: Long?, rating: Int, body: String?) = safeApiCall {
         reviewApi.upsert(novelId, UpsertReviewRequest(rating = rating, body = body, expectedReviewId = reviewId ?: 0L))
-    }
-
-    /** Another device may already have published this review since the screen opened. */
-    suspend fun share(novelId: Long, review: ReviewResponse, key: String): ApiResult<ReviewResponse> {
-        val result = publish(key, review.id)
-
-        return when (result) {
-            is ApiResult.Success -> ApiResult.Success(review.copy(postId = result.data))
-            is ApiResult.Error -> {
-                // A share on another device can consume the last slot before the API checks for a duplicate.
-                if (result.reason != "REVIEW_ALREADY_POSTED" && result.reason != "POST_DAILY_LIMIT") return result
-
-                val existing = getMyReview(novelId).dataOrNull()?.takeIf { it.id == review.id && it.postId != null }
-
-                existing?.let { ApiResult.Success(it) } ?: result
-            }
-        }
     }
 
     /** Reconcile a lost acknowledgement with the current review, which may already be a replacement. */
@@ -82,9 +71,3 @@ class ReviewRepository(
 }
 
 internal val ApiResult.Error.isMissingReview get() = hasReason("REVIEW_NOT_FOUND", HTTP_NOT_FOUND)
-
-internal suspend fun SocialPublicationRepository.publishReview(key: String, id: Long): ApiResult<Long> =
-    when (val result = publishPost(key, CreateSocialPostRequest(reviewId = id))) {
-        is ApiResult.Error -> result
-        is ApiResult.Success -> ApiResult.Success(result.data.id)
-    }

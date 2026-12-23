@@ -31,7 +31,7 @@ import com.novelrealm.mobile.feature.review.rating.ReviewRow
 import com.novelrealm.mobile.feature.review.rating.ReviewSummarySection
 
 @Composable
-internal fun ReviewList(page: ReviewsUiState, list: LazyListState, caughtUp: Boolean,
+internal fun ReviewList(page: ReviewsUiState, list: LazyListState, reading: ReviewReading,
     onAction: (ReviewsAction) -> Unit) {
     if (page.canLoadMore && page.pageError == null) {
         LoadMoreEffect(list) { onAction(ReviewsAction.LoadMore) }
@@ -51,7 +51,7 @@ internal fun ReviewList(page: ReviewsUiState, list: LazyListState, caughtUp: Boo
                 RetryMessage(message) { onAction(ReviewsAction.Retry) }
             } }
 
-            if (page.reviews.isNotEmpty()) reviewContent(page, caughtUp)
+            if (page.reviews.isNotEmpty()) reviewContent(page, reading)
 
             reviewPagination(page, onAction)
         }
@@ -67,14 +67,16 @@ private fun LazyListScope.reviewPagination(page: ReviewsUiState, onAction: (Revi
     } }
 }
 
-private fun LazyListScope.reviewContent(page: ReviewsUiState, caughtUp: Boolean) {
-    val showBody = { review: ReviewResponse -> caughtUp || review.id == page.myReview?.id }
+private fun LazyListScope.reviewContent(page: ReviewsUiState, reading: ReviewReading) {
+    val showBody = { review: ReviewResponse -> reading.caughtUp || review.id == page.myReview?.id }
     val average = page.summary?.average ?: page.reviews.takeIf { it.size.toLong() == page.totalReviews }
         ?.map { it.rating }?.average()
     val count = page.summary?.count ?: page.totalReviews
 
     item("reviews-summary") { ReviewSummarySection(average, count) }
-    items(page.reviews, key = { "review-${it.id}" }) { review -> ReviewRow(review, showBody(review)) }
+    items(page.reviews, key = { "review-${it.id}" }) { review ->
+        ReviewRow(review, showBody(review), reading.openMember)
+    }
 }
 
 @Composable

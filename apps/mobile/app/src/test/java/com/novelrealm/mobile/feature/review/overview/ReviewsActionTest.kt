@@ -1,8 +1,14 @@
 package com.novelrealm.mobile.feature.review.overview
 
-import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.novelrealm.mobile.core.data.composer.LocalDraftStore
+import com.novelrealm.mobile.core.data.outbox.OutboxPhase
+import com.novelrealm.mobile.core.data.outbox.PostFailure
+import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -12,11 +18,12 @@ import retrofit2.Response
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
+import com.novelrealm.mobile.core.data.review.ReviewSharing
+import com.novelrealm.mobile.core.data.review.reviewOutbox
 import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
 import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -26,9 +33,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+private const val TOO_MANY_REQUESTS = 429
 
 class ReviewsActionTest {
     @get:Rule val main = MainDispatcherRule()
+    @get:Rule val folder = TemporaryFolder()
     private val changes = MutableSharedFlow<PostChange>()
     private var mine = reviewResponse(id = 9L, userId = 7L, rating = 4)
     private val reviewApi = FakeReviewApi().apply {
@@ -37,10 +48,15 @@ class ReviewsActionTest {
         onMyReview = { mine }
     }
 
-    private suspend fun viewModel(handle: SavedStateHandle = SavedStateHandle(),
-        share: suspend (String, Long) -> ApiResult<Long> = { _, _ -> error("Unexpected post") }) =
-        ReviewsViewModel(1L, ReviewRepository(reviewApi, share, changes), handle,
+    private val drafts by lazy {
+        LocalDraftStore(CoroutineScope(main.dispatcher), { folder.root }) { 7L }.open()
+    }
+
+    private suspend fun viewModel(outbox: PostOutboxRepository = outbox { _, _ -> error("Unexpected post") }) =
+        ReviewsViewModel(1L, ReviewRepository(reviewApi, changes), ReviewSharing(outbox), drafts,
             ChapterRepository(DatabaseFixture.open().handler))
+
+    private fun outbox(publish: suspend (String, Long?) -> Long) = reviewOutbox(folder.root, main.dispatcher, publish)
 
     private fun ReviewsViewModel.resolveDeletion(undo: Boolean) {
         onAction(ReviewsAction.FinishDeletion(uiState.value.deleting.single().notice.id, undo))
@@ -79,87 +95,116 @@ class ReviewsActionTest {
     @Test
     fun anExistingPostIsOpenedEvenWhenAnotherDeviceSharedTheReviewFirst() = runTest {
         var attempts = 0
-        val model = viewModel { _, id ->
+        val outbox = outbox { _, id ->
             attempts++
             assertEquals(9L, id)
             mine = mine.copy(postId = 86L, body = "From elsewhere")
-            ApiResult.Error(409, "Conflict", reason = "REVIEW_ALREADY_POSTED")
+
+            throw refusal(HTTP_CONFLICT, "REVIEW_ALREADY_POSTED")
         }
+
+        val model = viewModel(outbox)
 
         model.onAction(ReviewsAction.Publish)
         model.onAction(ReviewsAction.Publish)
         assertEquals(1, attempts)
         assertEquals("From elsewhere", model.uiState.value.myBody)
         assertEquals(86L, model.uiState.value.shareable?.postId)
-        assertEquals(86L, viewModel().uiState.value.shareable?.postId)
+        assertNull(model.uiState.value.publication)
+        assertTrue(outbox.posts.value.isEmpty())
     }
 
     @Test
-    fun theLastPostSlotCanHaveBeenUsedToShareThisReview() = runTest {
-        val model = viewModel { _, _ ->
-            mine = mine.copy(postId = 86L)
-            ApiResult.Error(429, "Limit", reason = "POST_DAILY_LIMIT")
-        }
+    fun anEditSavedWhileThePublicationEndsKeepsItsWordsAndGetsItsPost() = runTest {
+        val read = CompletableDeferred<Unit>()
+        val model = viewModel(outbox { _, _ ->
+            val published = mine.copy(postId = 85L)
+            reviewApi.onMyReview = {
+                read.await()
+                published
+            }
+
+            85L
+        })
+
+        reviewApi.onUpsert = { body -> mine.copy(body = body.body) }
+
+        model.onAction(ReviewsAction.Publish)
+        model.onAction(ReviewsAction.ChangeBody("Newer words"))
+        model.onAction(ReviewsAction.Save)
+        read.complete(Unit)
+
+        val review = model.uiState.value.shareable
+        assertEquals("Newer words" to 85L, review?.body to review?.postId)
+    }
+
+    @Test
+    fun aRefusedPublicationSaysWhyAndLeavesWithItsReview() = runTest {
+        val outbox = outbox { _, _ -> throw refusal(TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS") }
+        val model = viewModel(outbox)
 
         model.onAction(ReviewsAction.Publish)
 
-        assertEquals(86L, model.uiState.value.shareable?.postId)
-        assertFalse(model.uiState.value.publishFailed)
+        val failure = (model.uiState.value.publication as OutboxPhase.Failed).reason as PostFailure.Request
+        assertEquals(TOO_MANY_REQUESTS, failure.error.code)
+        assertTrue(model.uiState.value.canDelete)
+
+        reviewApi.onDeleteMine = {}
+        model.onAction(ReviewsAction.Delete)
+        model.resolveDeletion(undo = false)
+
+        assertTrue(outbox.posts.value.isEmpty())
     }
 
     @Test
-    fun hittingTheQuotaCannotLinkAReplacementReviewOrInventAPost() = runTest {
-        val limit = ApiResult.Error(429, "Limit", reason = "POST_DAILY_LIMIT")
-        val reviews = ReviewRepository(reviewApi, { _, _ -> limit })
-        val original = mine
+    fun aPublicationGoesOnOnceTheReviewsAreClosedAndShowsWhenTheyOpenAgain() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        val outbox = outbox { _, _ ->
+            answer.await()
+            mine = mine.copy(postId = 85L)
+            85L
+        }
 
-        assertEquals(limit, reviews.share(1L, original, "first"))
+        val closed = viewModel(outbox)
+        closed.onAction(ReviewsAction.Publish)
+        closed.viewModelScope.cancel()
 
-        mine = original.copy(id = 12L, postId = 86L)
-        assertEquals(limit, reviews.share(1L, original, "second"))
+        val reopened = viewModel(outbox)
+        assertTrue(reopened.uiState.value.publishing)
+        assertFalse(reopened.uiState.value.canDelete)
+        answer.complete(Unit)
+
+        assertEquals(85L, reopened.uiState.value.shareable?.postId)
+        assertFalse(reopened.uiState.value.publishing)
     }
 
     @Test
-    fun removingThePostEnablesANewShareWithAFreshKey() = runTest {
+    fun aLostAnswerIsAskedAgainUnderItsKeyAfterARestartAndALaterShareTakesAnother() = runTest {
         val keys = mutableListOf<String>()
-        val model = viewModel { key, _ ->
+        val publish: suspend (String, Long?) -> Long = { key, _ ->
             keys += key
 
-            if (keys.size == 1) ApiResult.Error(null, "lost response") else ApiResult.Success(85L)
+            if (keys.size == 1) throw java.io.IOException("lost answer")
+
+            mine = mine.copy(postId = 85L)
+            85L
         }
 
-        model.onAction(ReviewsAction.Publish)
-        model.onAction(ReviewsAction.Publish)
-        assertEquals(85L, model.uiState.value.shareable?.postId)
-        model.onAction(ReviewsAction.Returned)
-        assertNull(model.uiState.value.shareable?.postId)
-        model.onAction(ReviewsAction.Publish)
-        assertEquals(keys[0], keys[1])
-        assertEquals(2, keys.distinct().size)
-    }
+        viewModel(outbox(publish)).onAction(ReviewsAction.Publish)
 
-    @Test
-    fun aLostResponseSurvivesRecreationUntilTheServerReportsThePost() = runTest {
-        val handle = SavedStateHandle()
-        val keys = mutableListOf<String>()
-        val publish: suspend (String, Long) -> ApiResult<Long> = { key, _ ->
-            keys += key
-            ApiResult.Error(null, "lost response")
-        }
-
-        viewModel(handle, publish).onAction(ReviewsAction.Publish)
-
-        val restored = viewModel(handle, publish)
+        val restored = viewModel(outbox(publish))
         restored.onAction(ReviewsAction.Publish)
         assertEquals(keys[0], keys[1])
+        assertEquals(85L, restored.uiState.value.shareable?.postId)
 
-        mine = mine.copy(postId = 11L)
-        restored.onAction(ReviewsAction.Returned)
         mine = mine.copy(postId = null)
         restored.onAction(ReviewsAction.Returned)
         restored.onAction(ReviewsAction.Publish)
         assertEquals(2, keys.distinct().size)
     }
+
+    private fun refusal(status: Int, code: String) =
+        HttpException(Response.error<Any>(status, """{"code":"$code"}""".toResponseBody()))
 
     private fun missing() = HttpException(Response.error<Any>(HTTP_NOT_FOUND, "".toResponseBody()))
 
@@ -232,26 +277,25 @@ class ReviewsActionTest {
 
     @Test
     fun aDraftCannotWriteOrDeleteTheReviewChosenByAMerge() = runTest {
-        val handle = SavedStateHandle()
-        val editor = viewModel(handle)
+        val editor = viewModel()
         editor.onAction(ReviewsAction.ChangeBody("Unfinished"))
         mine = mine.copy(id = 12L, body = "Kept", postId = 36L)
         editor.onAction(ReviewsAction.Returned)
         assertTrue(editor.uiState.value.draftConflict)
         assertEquals("Unfinished", editor.uiState.value.myBody)
 
-        val recreated = viewModel(handle)
+        val recreated = viewModel()
         recreated.onAction(ReviewsAction.Save)
         recreated.onAction(ReviewsAction.Delete)
         assertTrue(recreated.uiState.value.deleting.isEmpty())
         assertFalse(recreated.uiState.value.canSave)
         assertEquals("Unfinished", recreated.uiState.value.myBody)
-        assertNull(recreated.uiState.value.shareable)
+        assertEquals(mine, recreated.uiState.value.shareable)
 
         recreated.onAction(ReviewsAction.ReloadCurrent)
         assertEquals(mine, recreated.uiState.value.shareable)
         assertEquals("Kept", recreated.uiState.value.myBody)
-        assertFalse(viewModel(handle).uiState.value.dirty)
+        assertFalse(viewModel().uiState.value.dirty)
     }
 
     @Test
@@ -285,19 +329,18 @@ class ReviewsActionTest {
 
     @Test
     fun anUnpublishedDraftCannotReplaceAReviewThatAppearedDuringRecreation() = runTest {
-        val handle = SavedStateHandle()
         reviewApi.onMyReview = { throw missing() }
 
-        val editor = viewModel(handle)
+        val editor = viewModel()
         editor.onAction(ReviewsAction.Rate(5))
         editor.onAction(ReviewsAction.ChangeBody("Before merge"))
         reviewApi.onMyReview = { mine }
 
-        val restored = viewModel(handle)
+        val restored = viewModel()
         assertTrue(restored.uiState.value.draftConflict)
         assertEquals("Before merge", restored.uiState.value.myBody)
         assertFalse(restored.uiState.value.canSave)
-        restored.onAction(ReviewsAction.DiscardDraft)
+        restored.onAction(ReviewsAction.ReloadCurrent)
         assertEquals(mine, restored.uiState.value.shareable)
     }
 }

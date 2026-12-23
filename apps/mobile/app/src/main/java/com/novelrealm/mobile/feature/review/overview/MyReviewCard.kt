@@ -93,4 +93,4 @@ private fun ReviewsUiState.submitStatus() = when {
     else -> NrButtonStatus.Disabled
 }
 
-private fun ReviewsUiState.deleteStatus() = if (writable) NrButtonStatus.Ready else NrButtonStatus.Disabled
+private fun ReviewsUiState.deleteStatus() = if (canDelete) NrButtonStatus.Ready else NrButtonStatus.Disabled

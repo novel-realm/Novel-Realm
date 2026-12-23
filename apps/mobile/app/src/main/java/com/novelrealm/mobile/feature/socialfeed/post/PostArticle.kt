@@ -64,7 +64,7 @@ internal fun FocusedPost(post: SocialPostResponse, events: ArticleEvents,
                 NrText(NrTextRole.Meta, it, Modifier.padding(top = NrSpace.md))
             }
 
-            Box(Modifier.padding(top = NrSpace.sm)) { PostActionRow(post, events, scale = PostActionScale.Focused) }
+            Box(Modifier.padding(top = NrSpace.sm)) { PostActionRow(post, veil, events, PostActionScale.Focused) }
         }
 
         NrDivider()

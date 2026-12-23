@@ -12,48 +12,59 @@ import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
-import java.util.UUID
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.composer.DraftFolder
+import com.novelrealm.mobile.core.data.outbox.OutboxPhase
+import com.novelrealm.mobile.core.data.paging.ListSlice
+import com.novelrealm.mobile.core.data.paging.READ_AGAIN_ROWS
+import com.novelrealm.mobile.core.data.paging.over
+import com.novelrealm.mobile.core.data.paging.readAgain
 import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.review.REVIEWS_PER_PAGE
 import com.novelrealm.mobile.core.data.review.isMissingReview
 import com.novelrealm.mobile.core.data.review.ReviewRepository
+import com.novelrealm.mobile.core.data.review.ReviewSharing
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.network.HttpMessagePolicy.ServerUnavailable
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.dataOrNull
-import com.novelrealm.mobile.core.network.isTransient
+import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val FIRST_PAGE = 0
-private const val SHARE_KEY = "review-share-key"
-private const val SHARE_REVIEW = "review-share-source"
 private const val EDITOR_ROUTE = "review-editor-route"
 
-private fun SavedStateHandle.reviewLoaded(review: ReviewResponse?, replaceDraft: Boolean) {
-    if (review?.postId != null || review?.id != get<Long>(SHARE_REVIEW)) remove<String>(SHARE_KEY)
-
-    if (replaceDraft) reviewDraft = null
-}
-
+/**
+ * The reviews of a novel and the member's own. What they write stays on the phone until it is saved, whatever closes
+ * the editor, and the published review stays shareable meanwhile. Its publication in the feed leaves through the
+ * outbox of posts, whose phase shows here.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReviewsViewModel(
     private val novelId: Long,
     private val reviewRepository: ReviewRepository,
-    private val savedState: SavedStateHandle,
+    private val sharing: ReviewSharing,
+    private val drafts: DraftFolder?,
     chapterRepository: ChapterRepository,
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val mutableUiState = MutableStateFlow(ReviewsUiState(editorRoute = savedState[EDITOR_ROUTE] ?: false,
-        draft = savedState.reviewDraft))
+    private val mutableUiState = MutableStateFlow(ReviewsUiState(editorRoute = savedState[EDITOR_ROUTE] ?: false))
     val uiState: StateFlow<ReviewsUiState> = mutableUiState.asStateFlow()
     private val deletions = DeferredCommits<Long>(viewModelScope) { pending ->
         mutableUiState.update { it.copy(deleting = pending) }
@@ -64,7 +75,20 @@ class ReviewsViewModel(
 
     private var withdrawn: Long? = null
 
+    private val draftName = "review-$novelId"
+    private val opening = viewModelScope.launch {
+        val kept = drafts?.load(draftName, ReviewDraft.serializer())
+
+        mutableUiState.update { it.copy(draft = kept) }
+    }
+
     init {
+        viewModelScope.launch {
+            uiState.map { it.myReview?.id }.distinctUntilChanged()
+                .flatMapLatest { id -> if (id == null) flowOf(null) else sharing.waiting(id) }
+                .collect { post -> showPublication(post?.phase) }
+        }
+
         viewModelScope.launch {
             reviewRepository.changes.filterIsInstance<PostChange.Withdrawn>().collect { change ->
                 withdrawn = change.id
@@ -78,6 +102,17 @@ class ReviewsViewModel(
             }
         }
 
+        viewModelScope.launch {
+            reviewRepository.restrictions.collect { change ->
+                // The read in flight may still hold the reviews of the member just restricted.
+                request?.cancel()
+
+                if (change.active) mutableUiState.update { it.withoutReviewsOf(change.memberId) }
+
+                load()
+            }
+        }
+
         load()
     }
 
@@ -88,21 +123,24 @@ class ReviewsViewModel(
             ReviewsAction.Retry, ReviewsAction.Returned -> load()
             ReviewsAction.ReloadCurrent -> load(replaceDraft = true)
             ReviewsAction.LoadMore -> loadMore()
-            is ReviewsAction.Rate -> setDraft(ReviewDraft(current.myReview?.id, action.rating, current.myBody))
-            is ReviewsAction.ChangeBody -> setDraft(ReviewDraft(current.myReview?.id, current.myRating, action.body))
+            is ReviewsAction.Rate -> write(ReviewDraft(current.myReview?.id, action.rating, current.myBody))
+            is ReviewsAction.ChangeBody -> write(ReviewDraft(current.myReview?.id, current.myRating, action.body))
             ReviewsAction.Save -> saveMyReview()
             ReviewsAction.Publish -> publishMyReview(current)
             ReviewsAction.Delete -> deleteMyReview(current)
             is ReviewsAction.FinishDeletion -> if (!current.isSaving) deletions.resolve(action.noticeId, action.undo)
-            ReviewsAction.DiscardDraft -> setDraft(null)
             ReviewsAction.AcknowledgeSave -> mutableUiState.update { it.copy(saved = false) }
         }
     }
 
-    private fun setDraft(draft: ReviewDraft?) {
-        if (draft != null && !mutableUiState.value.writable) return
+    private fun write(edited: ReviewDraft) {
+        val current = mutableUiState.value
 
-        savedState.reviewDraft = draft
+        if (!current.writable) return
+
+        val draft = edited.takeUnless { it.repeats(current.myReview) }
+
+        drafts?.save(draftName, ReviewDraft.serializer(), draft)
         mutableUiState.update { it.copy(draft = draft, rejected = false, formError = null) }
     }
 
@@ -114,6 +152,8 @@ class ReviewsViewModel(
         request?.cancel()
         mutableUiState.update { it.reloading(replaceDraft) }
         request = viewModelScope.launch {
+            opening.join()
+
             val summary = async { reviewRepository.getSummary(novelId) }
             val mine = async { reviewRepository.getMyReview(novelId) }
             val page = readShown()
@@ -127,10 +167,11 @@ class ReviewsViewModel(
 
                 val review = personal.dataOrNull()?.withoutPost(withdrawn)
 
-                savedState.reviewLoaded(review, replaceDraft)
                 mutableUiState.update { it.loaded(page.data, aggregate.dataOrNull(), review, replaceDraft) }
+
+                if (!mutableUiState.value.dirty) drafts?.clear(draftName)
             } else if (error != null) {
-                mutableUiState.update { it.copy(isLoading = false, error = error.toUiText(ServerUnavailable),
+                mutableUiState.update { it.copy(isLoading = false, error = error.toUiText(),
                     connectionFailed = error.isConnectionFailure) }
             }
         }
@@ -143,7 +184,7 @@ class ReviewsViewModel(
         request = viewModelScope.launch {
             when (val page = reviewRepository.getReviews(novelId, page = nextPage)) {
                 is ApiResult.Error -> mutableUiState.update { it.copy(isLoadingMore = false,
-                    pageError = page.toUiText(ServerUnavailable)) }
+                    pageError = page.toUiText()) }
                 is ApiResult.Success -> {
                     nextPage += 1
                     mutableUiState.update { it.nextPageLoaded(page.data) }
@@ -163,7 +204,7 @@ class ReviewsViewModel(
             val result = reviewRepository.upsertMyReview(novelId, current.myReview?.id, current.myRating, body)
 
             when (result) {
-                is ApiResult.Error -> failWrite(result)
+                is ApiResult.Error -> mutableUiState.update { it.refused(result) }
                 is ApiResult.Success -> {
                     mutableUiState.update { it.copy(myReview = result.data.withoutPost(withdrawn), draft = null) }
                     finishWrite()
@@ -175,30 +216,35 @@ class ReviewsViewModel(
     private fun publishMyReview(current: ReviewsUiState) {
         val review = current.shareable ?: return
 
-        if (!current.writable || review.postId != null) return
+        if (!current.hasLoaded || current.publishing || review.postId != null) return
 
-        request?.cancel()
-
-        savedState[SHARE_REVIEW] = review.id
-
-        val key = savedState.get<String>(SHARE_KEY) ?: UUID.randomUUID().toString().also { savedState[SHARE_KEY] = it }
-        mutableUiState.update { it.copy(publishing = true, isLoadingMore = false, publishFailed = false) }
-
+        mutableUiState.update { it.copy(publication = OutboxPhase.Queued) }
         viewModelScope.launch {
-            val result = reviewRepository.share(novelId, review, key)
+            sharing.publish(review.id)
 
-            if (result !is ApiResult.Error || !result.isTransient) savedState.remove<String>(SHARE_KEY)
-
-            val linked = (result.dataOrNull() ?: review).withoutPost(withdrawn)
-            mutableUiState.update { it.copy(myReview = linked, publishing = false,
-                publishFailed = result is ApiResult.Error) }
+            // It can already have left the outbox again, too fast for the phases followed above.
+            showPublication(sharing.waiting(review.id).first()?.phase)
         }
+    }
+
+    /** A publication that left the outbox is in the feed, or was given up there: the review then says which. */
+    private suspend fun showPublication(phase: OutboxPhase?) {
+        if (phase == null && mutableUiState.value.publication != null) {
+            request?.join()
+
+            val shown = mutableUiState.value.myReview
+            val fresh = reviewRepository.getMyReview(novelId).dataOrNull()?.withoutPost(withdrawn)
+
+            fresh?.let { mutableUiState.update { state -> state.republished(shown, fresh) } }
+        }
+
+        mutableUiState.update { it.copy(publication = phase) }
     }
 
     private fun deleteMyReview(current: ReviewsUiState) {
         val review = current.myReview ?: return
 
-        if (!current.writable) return
+        if (!current.canDelete) return
 
         request?.cancel()
         mutableUiState.update { it.copy(isLoadingMore = false, formError = null) }
@@ -206,9 +252,9 @@ class ReviewsViewModel(
             startWrite()
 
             when (val result = reviewRepository.deleteMyReview(novelId, review.id)) {
-                is ApiResult.Error -> failWrite(result)
+                is ApiResult.Error -> mutableUiState.update { it.refused(result) }
                 is ApiResult.Success -> {
-                    savedState.remove<String>(SHARE_KEY)
+                    sharing.forget(review.id)
 
                     mutableUiState.update { it.withoutMyReview(review, result.data) }
                     finishWrite()
@@ -222,14 +268,8 @@ class ReviewsViewModel(
         mutableUiState.update { it.copy(isSaving = true, isLoadingMore = false, formError = null) }
     }
 
-    private fun failWrite(error: ApiResult.Error) {
-        val conflict = error.reason == "REQUEST_CONFLICT"
-        mutableUiState.update { it.copy(isSaving = false, rejected = conflict,
-            formError = if (conflict) null else error.toUiText(ServerUnavailable)) }
-    }
-
     private suspend fun finishWrite() = coroutineScope {
-        savedState.reviewDraft = mutableUiState.value.draft
+        drafts?.clear(draftName)
 
         val summary = async { reviewRepository.getSummary(novelId) }
         val page = readShown()
@@ -244,41 +284,39 @@ class ReviewsViewModel(
     }
 
     /**
-     * Reads again every page the list holds, at least the first, as one page: a return or a write keeps the place of
-     * a reader far down the list.
+     * Reads again the reviews the list shows, at least a page, as one page: a return or a write keeps the place of a
+     * reader far down the list.
      */
     private suspend fun readShown(): ApiResult<PageResponseReviewResponse> {
-        val reviews = mutableListOf<ReviewResponse>()
-        var index = FIRST_PAGE
-
-        while (true) {
-            val page = when (val result = reviewRepository.getReviews(novelId, page = index)) {
-                is ApiResult.Error -> return result
-                is ApiResult.Success -> result.data
+        val state = mutableUiState.value
+        val shown = ListSlice(state.reviews, nextPage.takeUnless { state.endReached })
+        var last: PageResponseReviewResponse? = null
+        val read = readAgain(ReviewResponse::id, { index: Int? ->
+            reviewRepository.getReviews(novelId, page = index ?: FIRST_PAGE).map { page ->
+                last = page
+                ListSlice(page.content, (page.page + 1).takeUnless { page.isLastPage })
             }
+        }) { rows -> rows.size >= shown.items.size.coerceAtMost(READ_AGAIN_ROWS) }
 
-            reviews += page.content
-            index += 1
+        return read.map { slice ->
+            val rows = slice.over(shown, ReviewResponse::id) { count -> count / REVIEWS_PER_PAGE }
+            val end = requireNotNull(last)
 
-            if (index >= nextPage || page.isLastPage) {
-                return ApiResult.Success(page.copy(content = reviews.distinctBy { it.id }))
-            }
+            end.copy(content = rows.items, page = rows.cursor?.minus(1) ?: end.page)
         }
     }
 
     companion object {
-        val Factory = factory()
-
-        fun factory(id: Long? = null): ViewModelProvider.Factory = viewModelFactory {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val handle = createSavedStateHandle()
-                val route = if (id == null) handle.toRoute<ReviewsRoute>() else ReviewsRoute(id)
+                val route = handle.toRoute<ReviewsRoute>()
                 handle[EDITOR_ROUTE] = route.edit
 
                 val container = appContainer()
 
-                ReviewsViewModel(route.novelId, container.reviewRepository, handle,
-                    container.database.chapterRepository)
+                ReviewsViewModel(route.novelId, container.reviewRepository, ReviewSharing(container.composer.outbox),
+                    container.composer.localDrafts.open(), container.database.chapterRepository, handle)
             }
         }
     }

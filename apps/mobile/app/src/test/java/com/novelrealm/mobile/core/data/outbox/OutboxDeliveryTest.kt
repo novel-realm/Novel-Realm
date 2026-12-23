@@ -1,8 +1,11 @@
 package com.novelrealm.mobile.core.data.outbox
 
+import com.novelrealm.client.api.SocialMediaApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.CreateSocialPostRequest
+import com.novelrealm.client.model.SocialMediaResponse
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.communitypick.SeededNovel
@@ -11,13 +14,19 @@ import com.novelrealm.mobile.core.data.communitypick.linkNovel
 import com.novelrealm.mobile.core.data.communitypick.readNovel
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.DraftBook
+import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.testing.unusedApi
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_CONFLICT
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
+import okhttp3.MultipartBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,11 +37,27 @@ class OutboxDeliveryTest {
     private val requests = mutableListOf<CreateSocialPostRequest>()
     private val phases = mutableListOf<OutboxPhase>()
 
+    private val draft = PostDraft(text = "Deux pages", images = listOf(DraftImage("absent-1.jpg", 10, 10, mediaId = 4),
+        DraftImage("absent-2.jpg", 10, 10, mediaId = 5)))
+    private val keys = mutableListOf<String>()
+    private val published = mutableListOf<SocialPostResponse?>()
+    private var shared = 0
+    private var refusals = ArrayDeque<Exception>()
+    private val media = object : SocialMediaApi by unusedApi<SocialMediaApi>() {
+        override suspend fun upload(image: MultipartBody.Part): SocialMediaResponse {
+            steps += "image"
+
+            return SocialMediaResponse(colour = 0, height = 10, id = 10L + steps.size, url = "image", width = 10)
+        }
+    }
+
     private val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
         override suspend fun publish(idempotencyKey: String, createSocialPostRequest: CreateSocialPostRequest):
             SocialPostResponse {
             steps += "post"
             requests += createSocialPostRequest
+            keys += idempotencyKey
+            refusals.removeFirstOrNull()?.let { throw it }
 
             return socialPost(1, text = createSocialPostRequest.text)
         }
@@ -47,7 +72,13 @@ class OutboxDeliveryTest {
 
         override fun uploaded(draft: PostDraft) = Unit
 
-        override fun published(post: SocialPostResponse) = Unit
+        override fun published(post: SocialPostResponse?) {
+            published += post
+        }
+
+        override fun alreadyShared() {
+            shared++
+        }
     }
 
     /** Sends [draft], the link lane giving [tides] the server's work 30 and its chapter 3 the id 303 when [links]. */
@@ -62,14 +93,13 @@ class OutboxDeliveryTest {
         }, { steps += "flush" }, budget = 1.seconds)
 
         val servers = OutboxServers(ComposerRepository(unusedApi(), unusedApi()),
-            SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi()),
-            OutboxSteps(links = await::await))
+            publications(), OutboxSteps(links = await::await))
 
         OutboxDelivery(draft, servers, track).run()
     }
 
     private fun book(tides: SeededNovel) = DraftBook("Les Marées", localNovelId = tides.novel.id,
-        localChapterId = tides.chapter(3).id, chapterNumber = 3)
+        localChapterId = tides.chapter(3).id, chapterNumber = 3.0)
 
     @Test
     fun aPostOnANovelOfThePhoneFlushesTheSyncThenLinksItThenPublishesByTheServersIds() = runTest {
@@ -90,7 +120,7 @@ class OutboxDeliveryTest {
         send(fixture, tides, PostDraft(text = "Le phare", book = book(tides)), links = false)
 
         assertEquals(listOf("flush", "link"), steps)
-        assertEquals(listOf<OutboxPhase>(OutboxPhase.Failed(PostFailure.Unlinked)), phases)
+        assertEquals(listOf<OutboxPhase>(OutboxPhase.Failed(PostFailure.Unlinked(LinkStanding.DELAYED))), phases)
         assertEquals(emptyList<CreateSocialPostRequest>(), requests)
     }
 
@@ -105,4 +135,56 @@ class OutboxDeliveryTest {
         assertEquals(listOf("flush", "link", "post", "post"), steps)
         assertEquals(listOf(30L to null, null to null), requests.map { it.novelId to it.chapterId })
     }
+
+    @Test
+    fun imagesTheServerDroppedGoOnceMoreFromTheDeviceUnderTheSameKey() = runTest {
+        refusals += refusal(HTTP_BAD_REQUEST, "IMAGE_EXPIRED")
+
+        deliver(draft)
+
+        assertEquals(listOf("post", "image", "image", "post"), steps)
+        assertEquals(listOf(4L, 5L, 12L, 13L), requests.flatMap { it.media.orEmpty() }.map { it.id })
+        assertEquals(listOf(draft.key, draft.key), keys)
+        assertEquals(1, published.size)
+        assertEquals(emptyList<OutboxPhase>(), phases.filterIsInstance<OutboxPhase.Failed>())
+    }
+
+    @Test
+    fun imagesRefusedAgainRightAfterTheirUploadLeaveThePostToTheMember() = runTest {
+        repeat(2) { refusals += refusal(HTTP_BAD_REQUEST, "IMAGE_EXPIRED") }
+
+        deliver(draft)
+
+        assertEquals(listOf("post", "image", "image", "post"), steps)
+        assertEquals(1, phases.filterIsInstance<OutboxPhase.Failed>().size)
+        assertEquals(emptyList<SocialPostResponse?>(), published)
+    }
+
+    @Test
+    fun aPostWhoseAnswerCannotBeReadIsOnTheServerAndNotAFailure() = runTest {
+        refusals += SerializationException("newer contract")
+
+        deliver(PostDraft(text = "En ligne"))
+
+        assertEquals(listOf<SocialPostResponse?>(null), published)
+        assertEquals(emptyList<OutboxPhase>(), phases)
+    }
+
+    @Test
+    fun aReviewAlreadyInTheFeedLeavesTheQueueWithoutAFailureNorANewPost() = runTest {
+        refusals += refusal(HTTP_CONFLICT, "REVIEW_ALREADY_POSTED")
+
+        deliver(PostDraft(reviewId = 9))
+
+        assertEquals(listOf<Long?>(9L), requests.map { it.reviewId })
+        assertEquals(1, shared)
+        assertEquals(emptyList<OutboxPhase>(), phases)
+        assertEquals(emptyList<SocialPostResponse?>(), published)
+    }
+
+    private suspend fun deliver(draft: PostDraft) =
+        OutboxDelivery(draft, OutboxServers(ComposerRepository(unusedApi(), media), publications()), track).run()
+
+    private fun publications() =
+        SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(), unusedApi())
 }

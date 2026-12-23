@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.outbox
 
-import com.novelrealm.mobile.core.data.communitypick.LinkedBook
+import com.novelrealm.mobile.core.data.communitypick.LinkAnswer
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
@@ -25,7 +26,8 @@ data class OutboxPost(val draft: PostDraft, val phase: OutboxPhase) {
 
     val reviewQuote: Boolean get() = draft.card != null && (draft.earlierVersionPublished || quoteAlreadyPosted)
 
-    val canRetry: Boolean get() = phase is OutboxPhase.Failed && !draft.earlierVersionPublished && !reviewQuote
+    val canRetry: Boolean get() = phase is OutboxPhase.Failed && !draft.earlierVersionPublished &&
+        !draft.removedSincePublished && !reviewQuote
 }
 
 /**
@@ -41,17 +43,17 @@ class OutboxServers(
 /**
  * What a post needs before it leaves: the card of its quote, given to the server if it lacks it, whose failure never
  * stops the post, and the server's ids of its book, a novel of the phone and maybe one of its chapters, which [links]
- * gives once the sync was flushed and the link lane asked at once, null when the server does not know the book yet.
+ * gives once the sync was flushed and the link lane asked at once, or why the server does not name the book.
  */
 class OutboxSteps(
     val cards: suspend (Long) -> Unit = {},
-    val links: suspend (novelId: Long, chapterId: Long?) -> LinkedBook? = { _, _ -> null },
+    val links: suspend (novelId: Long, chapterId: Long?) -> LinkAnswer = { _, _ -> LinkAnswer(null) },
 )
 
 sealed interface PostFailure {
     data class Request(val error: ApiResult.Error) : PostFailure
     data object Interrupted : PostFailure
 
-    /** The server does not know the book of the post yet: a retry asks the link lane again. */
-    data object Unlinked : PostFailure
+    /** The server does not name the book of the post, for [standing]: a retry asks the link lane again. */
+    data class Unlinked(val standing: LinkStanding) : PostFailure
 }

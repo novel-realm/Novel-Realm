@@ -2,12 +2,15 @@ package com.novelrealm.mobile.feature.socialfeed.post
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,26 +30,30 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReplyResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
-import com.novelrealm.mobile.core.designsystem.button.NrButton
-import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
-import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrMessage
+import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
+import com.novelrealm.mobile.core.designsystem.frame.NrPhase
+import com.novelrealm.mobile.core.designsystem.frame.NrRefresh
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.ArticleEvents
 import com.novelrealm.mobile.core.ui.activity.PostSkeleton
 import com.novelrealm.mobile.core.ui.activity.postVeil
+import com.novelrealm.mobile.core.ui.lifecycle.ArrivalEffect
+import com.novelrealm.mobile.core.ui.lifecycle.ReadAgainEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
+import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
 import com.novelrealm.mobile.feature.socialfeed.interaction.pendingWithdrawal
@@ -102,16 +109,17 @@ fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier 
 
     val bar = NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.feed_post_title), navigation.back,
         actions = { PostActionsButton(page, local) })
-    val feedback = NrScreenFeedback(notices = postNotices(page, local, send))
+    // The confirmation of a block says its own failure.
+    val told = if (local.overlay == PostOverlay.Block) page.copy(error = null) else page
+    val feedback = postFeedback(told, send, navigation.back)
 
-    NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, hooks, send) }), feedback, modifier) { padding ->
+    NrScreen(NrFrame.Detail(bar, bottomBar = { ReplyBarSlot(page, hooks, send) }),
+        feedback.copy(notices = postNotices(page, local, send)), modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            PostFeedback(page, send)
-
             when {
                 page.removed != null -> Unit
                 page.post != null -> PostThread(page, hooks, send)
-                page.error == null -> PostSkeleton(rows = 1)
+                else -> PostSkeleton(rows = 1)
             }
         }
     }
@@ -135,11 +143,7 @@ private fun PostActionsButton(page: PostUiState, local: PostPageState) {
 
 @Composable
 private fun ReplyBarSlot(page: PostUiState, hooks: PostHooks, send: (PostAction) -> Unit) {
-    val post = page.post ?: return
-
-    if (hooks.veil != null || page.removed != null) return
-
-    PostReplyBar(page, hooks.local) { send(PostAction.Reply(post.id, page.revealed, it)) }
+    if (hooks.veil == null && page.removed == null) PostReplyBar(page, hooks.local, send)
 }
 
 @Composable
@@ -148,36 +152,61 @@ private fun PostThread(page: PostUiState, hooks: PostHooks, send: (PostAction) -
     val list = rememberLazyListState()
     val events = postEvents(post, page, hooks, send)
 
+    val more = { send(PostAction.Replies(post.id, page.revealed, page.nextPage.cursor)) }
+
     RepliedEffect(page, list)
+    ReachedEffect(page, list)
+
+    if (hooks.veil == null && !page.busy && page.nextPage.canStart()) {
+        LoadMoreEffect(list, page.nextPage.cursor, more)
+    }
 
     LazyColumn(Modifier.fillMaxSize(), list) {
         item(key = "post") { FocusedPost(post, events, hooks.veil) }
 
         if (hooks.veil == null) {
             items(page.replies, key = { it.id }) { reply ->
-                ReplyRow(reply, hooks.navigation.feed.member) { hooks.local.overlay = PostOverlay.Reply(reply) }
+                ReplyRow(reply, ReplyEvents(hooks.navigation.feed.member,
+                    { hooks.local.overlay = PostOverlay.Reply(reply) },
+                    if (reply.id == page.reached) ({ send(PostAction.Reached) }) else null))
             }
 
-            page.nextCursor?.let { cursor ->
-                item(key = "more") {
-                    NrButton(NrButtonSpec(
-                        stringResource(com.novelrealm.mobile.R.string.feed_more_replies_label), NrButtonKind.Text,
-                    ),
-                        { send(PostAction.Replies(post.id, page.revealed, cursor)) })
-                }
-            }
+            repliesEnd(page, more)
         }
     }
 }
 
-/** A reply just sent lands first under the post; the list brings it into view. */
+private fun LazyListScope.repliesEnd(page: PostUiState, more: () -> Unit) {
+    when {
+        page.nextPage.showFooter -> item(key = "more") { NextPageFooter(page.nextPage, more) }
+        page.repliesLoaded && page.replies.isEmpty() -> item(key = "empty") {
+            EmptyContent(stringResource(com.novelrealm.mobile.R.string.feed_replies_empty),
+                Modifier.fillMaxWidth().padding(vertical = NrSpace.xxl), decoration = {})
+        }
+    }
+}
+
+/** A reply just sent, or one a notification leads to, lands first under the post; the list brings it into view. */
 @Composable
 private fun RepliedEffect(page: PostUiState, list: LazyListState) {
-    var seen by rememberSaveable { mutableStateOf(page.sent) }
+    var seen by rememberSaveable { mutableStateOf(page.landed) }
 
-    LaunchedEffect(page.sent) {
-        if (page.sent != null && page.sent != seen) list.animateScrollToItem(1)
-        seen = page.sent
+    LaunchedEffect(page.landed) {
+        if (page.landed != null && page.landed != seen) list.animateScrollToItem(1)
+        seen = page.landed
+    }
+}
+
+/** Brings the reply a notification leads to on screen, unless it shows under its post already; its row flashes. */
+@Composable
+private fun ReachedEffect(page: PostUiState, list: LazyListState) {
+    val replies by rememberUpdatedState(page.replies)
+
+    LaunchedEffect(page.reached) {
+        val index = replies.indexOfFirst { it.id == page.reached }
+        val shown = list.layoutInfo.visibleItemsInfo.any { it.key == page.reached }
+
+        if (index >= 0 && !shown) list.animateScrollToItem(index + 1)
     }
 }
 
@@ -222,30 +251,51 @@ private fun ThreadEffects(route: PostRoute, page: PostUiState, hooks: PostHooks,
         }
     }
 
+    ReadAgainEffect(hooks.navigation.readAgain, page.busy) {
+        dispatch(PostAction.Refresh(route.postId, route.revealed || page.revealed))
+    }
+
     val open = post?.takeIf { hooks.veil == null && page.removed == null }
     SideEffect(open?.id, page.revealed, page.busy) {
-        val waiting = !page.busy && !page.repliesLoaded && page.error == null
+        val waiting = !page.busy && !page.repliesLoaded && page.nextPage.error == null
 
         if (open != null && waiting) {
             dispatch(PostAction.Replies(open.id, page.revealed, null))
         }
     }
 
+    // A page also asked to read itself again answers that first: the reply may be among those it lacks.
+    val rereading by hooks.navigation.readAgain.asked.collectAsStateWithLifecycle()
+    ArrivalEffect(hooks.navigation.reply, open != null && page.repliesLoaded && !page.busy && !rereading) { reply ->
+        dispatch(PostAction.Reach(route.postId, route.revealed || page.revealed, reply))
+    }
+
     MoveWhenResumed(page.removed != null) { hooks.navigation.back() }
 }
 
-/** A post that could not load or a write that failed: the reason, and « Réessayer » when it can be. */
+/**
+ * A post that could not load says why in its place, and one that is gone offers the way out. Over a post on screen,
+ * the reason stands above it, for its reading again as for what the member did to it.
+ */
 @Composable
-private fun PostFeedback(page: PostUiState, send: (PostAction) -> Unit) {
-    page.error?.let { message ->
-        NrText(NrTextRole.Secondary, message.resolve(), Modifier.padding(horizontal = NrSpace.lg))
+private fun postFeedback(page: PostUiState, send: (PostAction) -> Unit, back: () -> Unit): NrScreenFeedback {
+    val post = page.post
+    val refresh = post?.let {
+        NrRefresh(page.refreshing) { send(PostAction.Refresh(it.id, page.revealed)) }
+    }
 
-        val failed = page.failed
-        val label = stringResource(
-            if (failed == null) com.novelrealm.mobile.R.string.common_close
-            else com.novelrealm.mobile.R.string.common_retry,
-        )
+    val reason = page.error?.resolve() ?: return NrScreenFeedback(refresh = refresh)
+    val failed = page.failed
+    val retry = NrMessageActionSpec(stringResource(com.novelrealm.mobile.R.string.common_retry),
+        { failed?.let(send) })
+    val close = NrMessageActionSpec(stringResource(com.novelrealm.mobile.R.string.common_close),
+        { if (post == null) back() else send(PostAction.ClearError) }, icon = Icons.Outlined.Close)
 
-        NrButton(NrButtonSpec(label, NrButtonKind.Text), { send(failed ?: PostAction.ClearError) })
+    val message = NrMessage(reason, "", if (failed == null) close else retry)
+
+    return when {
+        post == null -> NrScreenFeedback(NrPhase.Error(message))
+        failed is PostAction.Refresh -> NrScreenFeedback(NrPhase.Error(message, hasContent = true), refresh)
+        else -> NrScreenFeedback(refresh = refresh, banner = message)
     }
 }

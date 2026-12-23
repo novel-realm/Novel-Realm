@@ -37,15 +37,14 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.ui.error.catalogueText
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import java.io.File
-import java.net.HttpURLConnection.HTTP_CONFLICT
-import java.net.HttpURLConnection.HTTP_FORBIDDEN
 
 /**
  * A post of the member on its way, on top of the tab: its first image and a bar that fills as the images leave; a line
  * while it waits for the posts before it; then « Réessayer » and « Abandonner » when it failed, and a tap that opens it
- * again in the composer.
+ * again in the composer, unless it shares a review, which is written elsewhere.
  */
 @Composable
 fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = Modifier) {
@@ -65,7 +64,7 @@ fun OutboxRow(post: OutboxPost, commands: OutboxCommands, modifier: Modifier = M
 
             OutboxLine(post.draft, label ?: stringResource(com.novelrealm.mobile.R.string.feed_outbox_sending_message))
         }
-        is OutboxPhase.Failed -> Row(modifier.clickable(
+        is OutboxPhase.Failed -> Row(modifier.clickable(enabled = post.draft.reviewId == null,
             onClickLabel = stringResource(com.novelrealm.mobile.R.string.feed_edit_post_description),
             onClick = { commands.edit(post.key) }), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
@@ -111,23 +110,16 @@ private fun OutboxLine(draft: PostDraft, label: String, modifier: Modifier = Mod
 
 private const val PERCENT = 100
 
-private const val TOO_MANY_REQUESTS = 429
-
 @Composable
 private fun OutboxPost.failureLabel(reason: PostFailure): String = when {
     reviewQuote -> stringResource(R.string.feed_outbox_quote_review_message)
+    draft.removedSincePublished -> stringResource(R.string.feed_outbox_removed_message)
     draft.earlierVersionPublished -> stringResource(R.string.feed_outbox_earlier_version_message)
     else -> stringResource(R.string.ui_post_send_failure_message, reason.label().resolve())
 }
 
 private fun PostFailure.label(): UiText = when (this) {
     PostFailure.Interrupted -> UiText.Resource(R.string.ui_post_interrupted_message)
-    PostFailure.Unlinked -> UiText.Resource(R.string.ui_community_link_pending)
-    is PostFailure.Request -> error.catalogueText() ?: UiText.Resource(when (error.code) {
-        null -> R.string.ui_post_connection_message
-        HTTP_CONFLICT -> R.string.ui_post_duplicate_message
-        TOO_MANY_REQUESTS -> R.string.ui_post_limit_message
-        HTTP_FORBIDDEN -> R.string.ui_post_forbidden_message
-        else -> R.string.ui_post_unknown_message
-    })
+    is PostFailure.Unlinked -> unlinkedNovelText(standing.refused)
+    is PostFailure.Request -> error.toUiText()
 }

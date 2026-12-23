@@ -46,7 +46,7 @@ internal fun ComposerAttachment(state: ComposerUiState, navigation: ComposerNavi
 
     when {
         card != null -> AttachedCard(card, navigation, { send(ComposerAction.RemoveCard) }, modifier)
-        state.draft.images.isNotEmpty() -> AttachedImages(state.draft.images, modifier) {
+        state.draft.images.isNotEmpty() -> AttachedImages(state.draft.images, state.encoding, modifier) {
             send(ComposerAction.RemoveImage(it))
         }
         state.encoding -> NrSkeletonBlock(modifier.aspectRatio(GRID_RATIO).clip(NrShape.medium))
@@ -86,10 +86,14 @@ private fun AttachedCard(card: DraftCard, navigation: ComposerNavigation, remove
     }
 }
 
+/** The images in place; one more cell waits while others chosen after them are [encoding]. */
 @Composable
-private fun AttachedImages(images: List<DraftImage>, modifier: Modifier = Modifier, remove: (Int) -> Unit) {
-    MediaGrid(imagesRatio(images.map { it.width to it.height }), images.size, modifier) { index, place ->
-        Box(place) {
+private fun AttachedImages(images: List<DraftImage>, encoding: Boolean, modifier: Modifier = Modifier,
+    remove: (Int) -> Unit) {
+    val cells = if (encoding) images.size + 1 else images.size
+
+    MediaGrid(imagesRatio(images.map { it.width to it.height }), cells, modifier) { index, place ->
+        if (index == images.size) NrSkeletonBlock(place) else Box(place) {
             AsyncImage(File(images[index].path), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             RemoveBadge(stringResource(com.novelrealm.mobile.R.string.feed_remove_image_description, index + 1)) {
                 remove(index)

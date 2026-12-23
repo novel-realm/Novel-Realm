@@ -9,9 +9,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraft
-import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
 import com.novelrealm.mobile.core.data.passage.CardPassage
@@ -24,19 +24,23 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The composer of the Fil. The draft is the device's, restored at the next opening and saved when the screen leaves;
- * « Publier » hands it to the outbox, which sends it after the composer closed. Opened on a failed post of the
- * outbox, it changes that post where it waits and leaves the kept draft alone. Nothing names a novel until the member
- * picks one of the phone, which the outbox names by the server's ids when the post leaves.
+ * The composer of the Fil. The draft is the device's, restored at the next opening and kept at each change, so that
+ * neither a killed app nor a session that ends takes it; « Publier » hands it to the outbox, which sends it after the
+ * composer closed. Opened on a failed post of the outbox, it changes that post where it waits and leaves the kept draft
+ * alone. Nothing names a novel until the member picks one of the phone, which the outbox names by the server's ids when
+ * the post leaves.
  */
 internal class ComposerViewModel(
-    saved: SavedStateHandle,
+    private val saved: SavedStateHandle,
     private val composer: ComposerRepository,
-    private val drafts: PostDraftStore,
+    private val drafts: ComposerDraftStore,
     private val outbox: PostOutboxRepository,
     quotes: QuoteRepository,
     picks: CommunityPickRepository,
@@ -44,9 +48,9 @@ internal class ComposerViewModel(
     private val route = saved.composerRoute()
 
     /** The failed post of the outbox this composer changes, if it opened on one that still waits. */
-    private val editing: String? = route.outboxKey?.takeIf { outbox.held(it) != null }
+    private val editing: PostDraft? = route.outboxKey?.let(outbox::held)
 
-    private val state = MutableStateFlow(ComposerUiState(opening(route)))
+    private val state = MutableStateFlow(ComposerUiState(editing ?: PostDraft()))
     private var publishing = false
     val uiState: StateFlow<ComposerUiState> = state.asStateFlow()
     private val pickers = ComposerPickers(viewModelScope, picks, quotes, uiState) { transform ->
@@ -54,6 +58,8 @@ internal class ComposerViewModel(
     }
 
     init {
+        viewModelScope.launch { open() }
+
         viewModelScope.launch {
             val context = (composer.context() as? ApiResult.Success)?.data
 
@@ -90,30 +96,42 @@ internal class ComposerViewModel(
                 pickers.searchNovels(action.query, SEARCH_DELAY_MS)
             }
             ComposerAction.Publish -> publish()
-            ComposerAction.Save -> save()
             ComposerAction.ClearMessage -> state.update { it.copy(message = null) }
             else -> Unit
         }
     }
 
     /**
-     * The draft the composer opens on: the failed post it was opened on, else the one kept, with the card La Forge
-     * sends attached.
+     * Shows the failed post the composer opened on, else the draft kept, with the card La Forge sends attached: once,
+     * so that a member who removed it does not find it again after Android killed the app. The queue of the outbox is a
+     * file too, which the changes of its post reach off the main thread.
      */
-    private fun opening(route: ComposerRoute): PostDraft {
-        val kept = editing?.let(outbox::held) ?: drafts.load()
-        val (quoteId, passage) = route.card ?: return kept ?: PostDraft()
-        val saved = kept ?: PostDraft()
+    private suspend fun open() {
+        val kept = editing ?: drafts.load() ?: PostDraft()
 
-        return saved.withCard(quoteId, passage).also { forget(saved, it) }
+        state.update { it.copy(draft = kept, opened = true) }
+
+        route.card?.takeUnless { saved.contains(CARD_ATTACHED) }?.let { (quoteId, passage) ->
+            saved[CARD_ATTACHED] = true
+            change { it.withCard(quoteId, passage) }
+        }
+
+        // An emptied post waits for the member to leave: they may be about to write it again.
+        if (editing != null) state.map { it.draft }.distinctUntilChanged().drop(1).collect {
+            outbox.offMain { state.value.draft.takeUnless { it.isEmpty || publishing }?.let(::update) }
+        }
     }
 
     private fun change(transform: (PostDraft) -> PostDraft) {
         val before = state.value.draft
         val after = transform(before)
 
+        if (!state.value.opened) return
+
         forget(before, after)
         state.update { it.copy(draft = after) }
+
+        if (editing == null && !publishing) drafts.save(after)
     }
 
     private fun pick(transform: (PostDraft) -> PostDraft) {
@@ -127,16 +145,6 @@ internal class ComposerViewModel(
      */
     private fun forget(before: PostDraft, after: PostDraft) {
         if (editing == null) (before.images - after.images.toSet()).forEach { File(it.path).delete() }
-    }
-
-    private fun save() {
-        val current = state.value
-
-        when {
-            current.closed -> Unit
-            editing != null -> outbox.update(current.draft)
-            else -> drafts.save(current.draft)
-        }
     }
 
     private fun addImages(uris: List<Uri>) {
@@ -154,14 +162,15 @@ internal class ComposerViewModel(
         viewModelScope.launch {
             val wanted = uris.take(PostDraft.MAX_IMAGES - current.draft.images.size)
             val encoded = wanted.mapNotNull { composer.encodeImage(it) }
-            val failed = UiText.Resource(R.string.feed_image_read_failed_message).takeIf { encoded.size < wanted.size }
+            val notice = imagesNotice(unread = wanted.size - encoded.size, left = uris.size - wanted.size)
 
             change { it.withImages(encoded) }
-            state.update { it.copy(encoding = false, message = failed) }
+            state.update { it.copy(encoding = false, message = notice) }
         }
     }
 
-    // The queue and the draft are files: they are written off the main thread, the composer closing once they are.
+    // The queue is a file: it is written off the main thread, the composer closing once it is. The draft goes there and
+    // then, so that a member who leaves at that moment does not find the post again.
     private fun publish() {
         val current = state.value
 
@@ -171,19 +180,16 @@ internal class ComposerViewModel(
 
         publishing = true
         viewModelScope.launch {
-            if (!mayPublish(current)) {
+            val queued = mayPublish(current) && outbox.offMain {
+                send(draft).also { taken -> if (taken && editing == null) drafts.clear() }
+            }
+
+            if (queued) {
+                state.update { it.copy(closed = true) }
+            } else {
                 publishing = false
-
-                return@launch
+                change { it }
             }
-
-            val queued = outbox.publish(draft) {
-                if (editing == null) drafts.discard(current.draft, keepImages = true)
-            }
-
-            publishing = false
-
-            if (queued) state.update { it.copy(closed = true) }
         }
     }
 
@@ -198,16 +204,20 @@ internal class ComposerViewModel(
             else -> session.ask()
         }
 
-        if (accepted) state.update { it.copy(context = it.context?.copy(termsAccepted = true)) }
+        state.update {
+            if (accepted) it.copy(context = it.context?.copy(termsAccepted = true))
+            else it.copy(message = UiText.Resource(R.string.error_api_community_terms_required))
+        }
 
         return accepted
     }
 
     override fun onCleared() {
-        onAction(ComposerAction.Save)
+        if (editing != null && !publishing) outbox.update(state.value.draft)
     }
 
     companion object {
+        private const val CARD_ATTACHED = "composer-card-attached"
         private const val SEARCH_DELAY_MS = 300L
 
         val Factory = viewModelFactory {
@@ -215,8 +225,8 @@ internal class ComposerViewModel(
                 val container = appContainer()
                 val publishing = container.composer
 
-                ComposerViewModel(createSavedStateHandle(), publishing.repository, publishing.drafts, publishing.outbox,
-                    container.quoteRepository, container.communityBooks.picks)
+                ComposerViewModel(createSavedStateHandle(), publishing.repository, publishing.openDraft(),
+                    publishing.outbox, container.quoteRepository, container.communityBooks.picks)
             }
         }
     }

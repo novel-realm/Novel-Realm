@@ -12,11 +12,14 @@ import com.novelrealm.client.model.SuggestedChapter
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.communitypick.markRead
 import com.novelrealm.mobile.core.data.communitypick.readNovel
+import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
+import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
@@ -54,6 +57,8 @@ class ComposerViewModelTest {
     }
 
     private var offline = false
+    private var accepted = true
+    private var handle: SavedStateHandle? = null
     private var gate: CompletableDeferred<Unit>? = null
 
     /** The words of each post the server received, in the order they arrived. */
@@ -81,7 +86,16 @@ class ComposerViewModelTest {
             io = io ?: dispatcher.dispatcher)
     }
 
-    private val kept by lazy { PostDraftStore(folder.root, { "A" }, "draft") }
+    private val earlier by lazy { PostDraftStore(folder.root, { "7" }, "draft") }
+    private val stored by lazy {
+        LocalDraftStore(CoroutineScope(dispatcher.dispatcher), { folder.root.resolve("drafts") }) { account }
+    }
+
+    private var account: Long? = 7L
+
+    private fun drafts() = ComposerDraftStore(stored.open(), earlier)
+
+    private fun kept(): PostDraft? = runBlocking { drafts().load() }
 
     @Test
     fun aPostPublishedWhileAnotherIsOnItsWayWaitsItsTurnAndBothReachTheServer() {
@@ -100,7 +114,7 @@ class ComposerViewModelTest {
 
         assertTrue(closed)
         assertEquals(listOf("Premier", "Second"), received)
-        assertNull(kept.load())
+        assertNull(kept())
     }
 
     @Test
@@ -125,16 +139,57 @@ class ComposerViewModelTest {
 
         val failed = PostDraft(text = "Échoué")
         outbox.send(failed)
-        kept.save(PostDraft(text = "Brouillon"))
+        drafts().save(PostDraft(text = "Brouillon"))
 
         val model = model(ComposerRoute(outboxKey = failed.key))
         val opened = model.uiState.value.draft
+        model.onAction(ComposerAction.Write(""))
         model.onAction(ComposerAction.Write("Échoué, corrigé"))
-        model.onAction(ComposerAction.Save)
 
         assertEquals(failed, opened)
         assertEquals(listOf(failed.copy(text = "Échoué, corrigé")), outbox.posts.value.map { it.draft })
-        assertEquals("Brouillon", kept.load()?.text)
+        assertEquals("Brouillon", kept()?.text)
+    }
+
+    @Test
+    fun theDraftIsKeptAsItIsWrittenForTheAccountThatOpenedTheComposer() {
+        val model = model()
+        model.onAction(ComposerAction.Write("Mot à mot"))
+        assertEquals("Mot à mot", kept()?.text)
+
+        account = null
+        model.onAction(ComposerAction.Write("Session finie"))
+        account = 8L
+        assertNull(kept())
+
+        account = 7L
+        assertEquals("Mot à mot", model().uiState.value.draft.text)
+    }
+
+    @Test
+    fun theDraftOfTheVersionBeforeMovesToItsNewPlaceOnce() {
+        earlier.saveQueue(listOf(PostDraft(text = "D'avant")), "7")
+
+        val model = model()
+        assertEquals("D'avant", model.uiState.value.draft.text)
+        assertEquals(emptyList<PostDraft>(), earlier.loadQueue("7"))
+
+        model.onAction(ComposerAction.Write(""))
+        assertNull(kept())
+    }
+
+    @Test
+    fun aCardRemovedDoesNotComeBackOnceAndroidRestoresTheComposer() {
+        val passage = CardPassage("Le phare", 3, "Les Marées d'Ardent", null, 9, "Le phare")
+        handle = saved(ComposerRoute.withCard(4L, passage))
+
+        val model = model()
+        assertEquals(4L, model.uiState.value.draft.card?.quoteId)
+        model.onAction(ComposerAction.RemoveCard)
+        model.onAction(ComposerAction.Write("Sans carte"))
+
+        val restored = model().uiState.value.draft
+        assertEquals("Sans carte" to null, restored.text to restored.card)
     }
 
     @Test
@@ -161,7 +216,7 @@ class ComposerViewModelTest {
         assertNull(model.uiState.value.sheet)
         assertEquals(tides.chapter(9).id, model.uiState.value.draft.book?.localChapterId)
         assertEquals(UiText.Raw("Chapter 9"), model.uiState.value.bookCard?.line)
-        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf(9))),
+        assertEquals(AudienceLine(UiText.Resource(R.string.feed_spoiler_chapter_audience, listOf("9"))),
             model.uiState.value.audience)
     }
 
@@ -215,18 +270,34 @@ class ComposerViewModelTest {
         assertNull(model.uiState.value.audience)
     }
 
+    @Test
+    fun aPostKeptBackByTheRulesOfTheCommunityStaysInTheComposerWhichSaysWhatItNeeds() {
+        accepted = false
+
+        val model = model()
+        model.onAction(ComposerAction.Write("Premier"))
+        model.onAction(ComposerAction.Publish)
+
+        assertEquals(UiText.Resource(R.string.error_api_community_terms_required), model.uiState.value.message)
+        assertEquals("Premier", model.uiState.value.draft.text)
+        assertEquals(false, model.uiState.value.closed)
+        assertEquals(emptyList<String?>(), received)
+    }
+
     private fun model(route: ComposerRoute = ComposerRoute()): ComposerViewModel {
         val composer = object : ComposerApi by unusedApi<ComposerApi>() {
             override suspend fun context() = ComposerContextResponse(
-                SuggestedChapter(90, 9, null, null, 3, null, "Les Marées d'Ardent"), null, true, null, true)
-
+                SuggestedChapter(90, 9, null, null, 3, null, "Les Marées d'Ardent"), null, true, null, accepted)
         }
 
         val repository = ComposerRepository(composer, unusedApi())
         val quotes = QuoteRepository(unusedApi(), unusedApi())
 
-        val saved = SavedStateHandle(mapOf(ComposerRoute::outboxKey.name to route.outboxKey))
-
-        return ComposerViewModel(saved, repository, kept, outbox, quotes, CommunityPickRepository(fixture.handler))
+        return ComposerViewModel(saved(route), repository, drafts(), outbox, quotes,
+            CommunityPickRepository(fixture.handler))
     }
+
+    private fun saved(route: ComposerRoute) = handle ?: SavedStateHandle(mapOf(
+        ComposerRoute::outboxKey.name to route.outboxKey, ComposerRoute::quoteId.name to route.quoteId,
+        ComposerRoute::passage.name to route.passage))
 }
