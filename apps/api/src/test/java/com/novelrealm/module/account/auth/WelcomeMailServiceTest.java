@@ -22,8 +22,8 @@ class WelcomeMailServiceTest {
         welcomeMail.send("alice@example.com", "Alice", null);
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendHtml(eq("alice@example.com"), eq("Bienvenue sur NovelRealm !"), html.capture());
-        assertThat(html.getValue()).contains("Bienvenue, Alice !", "Ton compte a bien été créé.", "Commencer à lire",
+        verify(mailService).sendHtml(eq("alice@example.com"), eq("Bienvenue sur Novel Realm !"), html.capture());
+        assertThat(html.getValue()).contains("Bienvenue, Alice !", "Votre compte a bien été créé.", "Commencer à lire",
                 "href=\"https://novel.example/login\"");
     }
 
@@ -33,7 +33,7 @@ class WelcomeMailServiceTest {
         welcomeMail.send("alice@example.com", "Alice", language);
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendHtml(eq("alice@example.com"), eq("Welcome to NovelRealm!"), html.capture());
+        verify(mailService).sendHtml(eq("alice@example.com"), eq("Welcome to Novel Realm!"), html.capture());
         assertThat(html.getValue()).contains("Welcome, Alice!", "Your account is ready.", "Start reading");
     }
 
@@ -42,7 +42,7 @@ class WelcomeMailServiceTest {
         welcomeMail.send("mallory@example.com", "<a href=//ev.il>Reset</a>", "fr-CA");
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendHtml(eq("mallory@example.com"), eq("Bienvenue sur NovelRealm !"), html.capture());
+        verify(mailService).sendHtml(eq("mallory@example.com"), eq("Bienvenue sur Novel Realm !"), html.capture());
         assertThat(html.getValue())
                 .contains("Bienvenue, &lt;a href=//ev.il&gt;Reset&lt;/a&gt; !")
                 .doesNotContain("<a href=//ev.il>");

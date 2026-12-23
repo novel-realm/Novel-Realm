@@ -3,6 +3,7 @@ package com.novelrealm.module.account.user;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,6 +23,27 @@ import org.jspecify.annotations.Nullable;
 @DynamicUpdate
 @Table(name = "users")
 public class UserEntity {
+
+    public static final int PSEUDO_MIN_LENGTH = 3;
+    public static final int PSEUDO_MAX_LENGTH = 30;
+
+    /** Every space, and the letters drawn as an empty one: the Hangul fillers and the empty Braille cell. */
+    private static final Pattern BLANK = Pattern.compile("[\\s\\p{Z}\\u115F\\u1160\\u3164\\uFFA0\\u2800]");
+
+    /** Control characters, and the hyphens, direction marks and joiners of words that no script draws. */
+    private static final Pattern NEVER_SHOWN = Pattern.compile(
+            "[\\p{Cc}\\u00AD\\u034F\\u061C\\u180E\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFEFF]");
+
+    /**
+     * A joiner, a variation selector or a tag with nothing to change: after a letter of an alphabet without any, or, for
+     * a joiner, before a space or the end. An emoji, a keycap and the scripts drawn with joiners keep theirs.
+     */
+    private static final Pattern IDLE_JOINER = Pattern.compile(
+            "(?<=^|[\\p{ASCII}\\p{IsLatin}\\p{IsGreek}\\p{IsCyrillic}])"
+                    + "[\\u200C\\u200D\\uFE00-\\uFE0F\\x{E0020}-\\x{E007F}\\x{E0100}-\\x{E01EF}]+(?!\\u20E3)"
+                    + "|[\\u200C\\u200D]+(?= |$)");
+
+    private static final Pattern SPACES = Pattern.compile(" {2,}");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,6 +102,18 @@ public class UserEntity {
      */
     public static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The one text of a pseudo: the requests clean it on arrival, so its length, its check and its row all agree. What
+     * shows nothing is dropped and every space is a plain one, so that no two pseudos differ only by that.
+     */
+    public static String normalizePseudo(String pseudo) {
+        String spaced = BLANK.matcher(pseudo).replaceAll(" ");
+        String shown = NEVER_SHOWN.matcher(spaced).replaceAll("");
+        String joined = IDLE_JOINER.matcher(shown).replaceAll("");
+
+        return SPACES.matcher(joined).replaceAll(" ").strip();
     }
 
     @PrePersist

@@ -5,12 +5,17 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
+
+    /** The unique index of the pseudos in db/, which leaves the deleted accounts out. */
+    String PSEUDO_INDEX = "users_pseudo_lower_key";
 
     @Query(value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
     @Nullable Long lockIdentity(@Param("id") Long id);
@@ -45,11 +50,19 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
         return findByEmail(email).isPresent();
     }
 
-    /** Whether a member goes by this pseudo, whatever its case: two members never share one. */
+    /** Whether a member goes by this pseudo, compared as {@link #PSEUDO_INDEX} does: two members never share one. */
+    @Query("SELECT count(u) > 0 FROM UserEntity u WHERE lower(u.pseudo) = lower(:pseudo)")
     boolean existsByPseudoIgnoreCase(String pseudo);
 
     /** Whether a member other than {@code id} goes by this pseudo, whatever its case. */
+    @Query("SELECT count(u) > 0 FROM UserEntity u WHERE lower(u.pseudo) = lower(:pseudo) AND u.id <> :id")
     boolean existsByPseudoIgnoreCaseAndIdNot(String pseudo, Long id);
+
+    /** Whether the index refused this write: another member took the pseudo after the check found it free. */
+    static boolean pseudoTaken(DataIntegrityViolationException refused) {
+        return refused.getCause() instanceof ConstraintViolationException violation
+                && PSEUDO_INDEX.equals(violation.getConstraintName());
+    }
 
     @Query(value = """
             SELECT u.* FROM users u JOIN users v ON lower(v.email) = lower(:email)
@@ -59,9 +72,8 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query(value = """
             SELECT u.* FROM users u WHERE u.id IN (:ids) AND u.deleted_at IS NULL AND NOT social_hidden(:viewer, u.id)
-                AND (:writing = false OR NOT social_hidden(u.id, :viewer))
             """, nativeQuery = true)
-    List<UserEntity> visibleMentions(Collection<Long> ids, @Nullable Long viewer, boolean writing);
+    List<UserEntity> visibleMentions(Collection<Long> ids, @Nullable Long viewer);
 
     @Query(value = """
             SELECT u.* FROM users u WHERE u.id IN (:ids) AND u.deleted_at IS NULL AND NOT social_blocked(:viewer, u.id)
@@ -71,9 +83,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     /** The members {@code social_hidden(:viewer, member)} holds for, read once rather than per row of a discussion. */
     @Query(value = "SELECT DISTINCT member_id FROM social_restrictions_for(:viewer)", nativeQuery = true)
     List<Long> hiddenFrom(@Param("viewer") Long viewer);
-
-    @Query(value = "SELECT social_blocked(:member, :other)", nativeQuery = true)
-    boolean blocked(@Param("member") Long member, @Param("other") Long other);
 
     default List<UserEntity> findMentionCandidates(String query, List<Long> closestFirst, Long excludedId, int limit) {
         return searchByPseudo(query.strip(), closestFirst.toArray(Long[]::new), excludedId, limit, true);
