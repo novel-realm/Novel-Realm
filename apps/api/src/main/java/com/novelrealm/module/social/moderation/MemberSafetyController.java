@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
+import com.novelrealm.module.account.directory.SocialReportRequest;
 import com.novelrealm.module.social.member.MemberSummaryResponse;
 import com.novelrealm.platform.web.CursorPageResponse;
 

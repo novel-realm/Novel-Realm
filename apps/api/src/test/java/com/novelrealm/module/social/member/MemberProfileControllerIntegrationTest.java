@@ -91,6 +91,56 @@ class MemberProfileControllerIntegrationTest {
     }
 
     @Test
+    void thePreviewListsThePostsOfTheOwnerAsAMemberSeesThem() throws Exception {
+        long chapter = jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Title', now(), '/c/1' FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).param(novel).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, novel_id, chapter_id, body, is_spoiler, hidden_at) VALUES
+                    (:owner, 'NOTE', NULL, NULL, 'Open', false, NULL),
+                    (:owner, 'NOTE', :novel, :chapter, 'The twist', true, NULL),
+                    (:owner, 'NOTE', NULL, NULL, 'Taken down', false, now())
+                """).param("owner", owner.id()).param("novel", novel).param("chapter", chapter).update();
+        String posts = "/api/members/" + owner.id() + "/posts";
+
+        JsonNode preview = get(owner, posts + "?preview=true").get("items");
+
+        assertThat(get(owner, posts).get("items").size()).isEqualTo(3);
+        assertThat(preview).isEqualTo(get(visitor, posts).get("items"));
+        assertThat(preview.size()).isEqualTo(get(owner, owner.profile() + "?preview=true").get("postCount").asInt());
+        assertThat(preview.findValues("spoilerHidden").toString()).isEqualTo("[true, false]");
+        call(visitor, "GET", posts + "?preview=true", null, 404);
+    }
+
+    @Test
+    void thePreviewReadsAPinnedPostAsAMemberSeesIt() throws Exception {
+        long chapter = jdbc.sql("""
+                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
+                SELECT novel_id, id, 1, 'Title', now(), '/c/1' FROM novel_editions WHERE novel_id = ? RETURNING id
+                """).param(novel).query(Long.class).single();
+        String spoiler = post(chapter, "The twist", false);
+        String takenDown = post(null, "Taken down", true);
+
+        assertThat(get(owner, spoiler).get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(get(owner, spoiler + "?preview=true")).isEqualTo(get(visitor, spoiler));
+        assertThat(get(visitor, spoiler).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(owner, takenDown).get("takenDown").asBoolean()).isTrue();
+        call(owner, "GET", takenDown + "?preview=true", null, 404);
+        call(visitor, "GET", spoiler + "?preview=true", null, 404);
+    }
+
+    /** @return the path of a post by Owner, a spoiler when it is about a chapter */
+    private String post(@Nullable Long chapter, String body, boolean takenDown) {
+        return "/api/social/posts/" + jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, novel_id, chapter_id, body, is_spoiler, hidden_at)
+                VALUES (:owner, 'NOTE', CASE WHEN :spoiler THEN :novel END, :chapter, :body, :spoiler,
+                    CASE WHEN :takenDown THEN now() END) RETURNING id
+                """).param("owner", owner.id()).param("novel", novel).param("chapter", chapter).param("body", body)
+                .param("spoiler", chapter != null).param("takenDown", takenDown).query(Long.class).single();
+    }
+
+    @Test
     void theShowcaseLocatesEachNovelAtItsDefaultEdition() throws Exception {
         jdbc.sql("INSERT INTO social_showcase(user_id, position, novel_id) VALUES (?, 1, ?)").params(owner.id(), novel)
                 .update();

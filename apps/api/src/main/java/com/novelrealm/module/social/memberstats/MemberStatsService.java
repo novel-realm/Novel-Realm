@@ -15,6 +15,7 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.social.access.SocialAccessService;
+import com.novelrealm.module.social.access.SocialAccessService.OptInTab;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsDayResponse;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsMonthResponse;
 import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsNovelResponse;
@@ -31,10 +33,10 @@ import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsPeriod;
 
 /**
  * The stats of a member over a period, from the chapters their devices synced as read or spent time on and the novels
- * these belong to, each dated in the zone of the viewer. A chapter is dated by its last finished reading, else by its
- * last reading, else by the time it was marked read, or, unread, by the time its reading was last stamped. The reading
- * time adds what every device spent on the chapters dated in the period. A novel the catalogue does not hold yet counts
- * its chapters, but no work or completion.
+ * these belong to, each dated in the zone of the viewer by {@code member_read_at}: its last finished reading, else its
+ * last reading, else, once the history was cleared, the position it reached, else the time it was marked read. The
+ * reading time adds what every device spent on the chapters dated in the period; that of a chapter nothing dates counts
+ * in the whole history alone. A novel the catalogue does not hold yet counts its chapters, but no work or completion.
  */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -56,7 +58,7 @@ class MemberStatsService {
     }
 
     MemberStatsResponse stats(String email, MemberStatsRequest request) {
-        long viewer = viewer(email, request);
+        long viewer = access.profileViewer(email, request.member(), request.preview(), OptInTab.STATS);
         var zone = request.zone();
         var scope = new Scope(request.period(), zone, LocalDate.now(zone), viewer == request.member());
 
@@ -65,48 +67,27 @@ class MemberStatsService {
         return stats.located(locators.locate(stats.topNovels(), StatsNovelResponse::novelId));
     }
 
-    /** Who reads: the caller, or nobody in particular for the preview of one's own profile as members see it. */
-    private long viewer(String email, MemberStatsRequest request) {
-        long caller = access.viewer(email);
-        long member = request.member();
-
-        if (request.preview() && caller != member) {
-            throw SocialAccessService.unavailable();
-        }
-
-        long viewer = request.preview() ? 0 : caller;
-        boolean shown = viewer == member || jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM users u JOIN social_preference p ON p.user_id = u.id
-                    WHERE u.id = :member AND u.deleted_at IS NULL AND p.show_stats AND social_can_visit(:viewer, u.id))
-                """).param("member", member).param("viewer", viewer).query(Boolean.class).single();
-
-        if (!shown) {
-            throw SocialAccessService.unavailable();
-        }
-
-        return viewer;
-    }
-
     private List<Reading> readings(long member) {
         return jdbc.sql("""
-                SELECT e.novel_id, mc.read, mc.read_duration_ms,
-                       coalesce(mc.finished_at, mc.last_read_at, to_timestamp(
-                           CASE WHEN mc.read THEN mc.read_changed_at ELSE mc.last_read_changed_at END / 1000.0)) AS read_time
+                SELECT e.novel_id, mc.read, mc.read_duration_ms, member_read_at(mc) AS read_time
                 FROM member_chapter mc JOIN member_novel mn ON mn.id = mc.member_novel_id
                 LEFT JOIN novel_editions e ON e.id = mn.edition_id
                 WHERE mc.user_id = :member AND (mc.read OR mc.read_duration_ms > 0)
                 """).param("member", member)
-                .query((row, index) -> new Reading(row.getObject("novel_id", Long.class),
-                        row.getObject("read_time", OffsetDateTime.class).toInstant(), row.getBoolean("read"),
-                        row.getLong("read_duration_ms")))
-                .list();
+                .query((row, index) -> {
+                    OffsetDateTime time = row.getObject("read_time", OffsetDateTime.class);
+
+                    return new Reading(row.getObject("novel_id", Long.class), time == null ? null : time.toInstant(),
+                            row.getBoolean("read"), row.getLong("read_duration_ms"));
+                }).list();
     }
 
     private Library library(long member) {
         // A work merged from two sources holds an edition of each: it is finished once an edition the member reads it
         // in is read to its last chapter the catalogue holds.
         Map<Long, Novel> novels = jdbc.sql("""
-                SELECT n.id, n.title, n.cover_image_url, bool_or(edition.total > 0 AND edition.read = edition.total) AS finished
+                SELECT n.id, n.title, n.cover_image_url, bool_or(edition.total > 0 AND edition.read = edition.total) AS finished,
+                    n.id IN (SELECT novel_id FROM social_shown_novels WHERE user_id = :member) AS shown
                 FROM member_novel mn
                 JOIN novel_editions e ON e.id = mn.edition_id JOIN novels n ON n.id = e.novel_id
                 CROSS JOIN LATERAL (SELECT (SELECT count(*) FROM chapters c WHERE c.edition_id = e.id) AS total,
@@ -118,7 +99,7 @@ class MemberStatsService {
                 """).param("member", member)
                 .query((row, index) -> Map.entry(row.getLong("id"),
                         new Novel(row.getString("title"), row.getString("cover_image_url"),
-                                row.getBoolean("finished"))))
+                                row.getBoolean("finished"), row.getBoolean("shown"))))
                 .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
         return new Library(novels);
@@ -126,19 +107,21 @@ class MemberStatsService {
 
     /** The stats of the period of {@code scope}, from every reading of the member. */
     static MemberStatsResponse compute(List<Reading> readings, Library library, Scope scope) {
-        List<Read> dated = readings.stream().map(r -> new Read(r.novelId(),
-                LocalDateTime.ofInstant(r.time(), scope.zone()), r.read(), r.durationMs())).toList();
-        List<Read> all = dated.stream().filter(Read::read).toList();
+        List<Read> all = readings.stream().filter(Reading::read)
+                .flatMap(reading -> Stream.ofNullable(reading.timeIn(scope.zone()))
+                        .map(time -> new Read(reading.novelId(), time)))
+                .toList();
         List<Read> period = all.stream().filter(read -> scope.covers(read.time())).toList();
-        Set<LocalDate> days = period.stream().map(read -> read.time().toLocalDate()).collect(Collectors.toCollection(TreeSet::new));
-        long readingTime = dated.stream().filter(read -> scope.covers(read.time())).mapToLong(Read::durationMs).sum();
+        Set<LocalDate> days = daysOf(all);
+        long readingTime = readings.stream().filter(reading -> scope.covers(reading.timeIn(scope.zone())))
+                .mapToLong(Reading::durationMs).sum();
         boolean owner = scope.owner();
 
         return new MemberStatsResponse(scope.period(), scope.period() == StatsPeriod.YEAR ? scope.today().getYear() : null,
-                period.size(), completed(all, library, scope), days.size(), readingTime,
-                owner ? currentStreak(all, scope.today()) : null, owner ? longestStreak(days) : null,
+                period.size(), completed(all, library, scope), daysOf(period).size(), readingTime,
+                owner ? currentStreak(days, scope.today()) : null, owner ? longestStreak(days) : null,
                 months(all, scope), owner ? calendar(all, scope.today()) : null, owner ? hours(period) : null,
-                topNovels(period, library));
+                topNovels(period, library, owner));
     }
 
     /** The novels whose every chapter is read, the last of them within the period. */
@@ -154,9 +137,13 @@ class MemberStatsService {
         }).count();
     }
 
+    /** The days of {@code reads}, sorted. */
+    private static Set<LocalDate> daysOf(List<Read> reads) {
+        return reads.stream().map(read -> read.time().toLocalDate()).collect(Collectors.toCollection(TreeSet::new));
+    }
+
     /** The consecutive reading days up to today; a run that reached yesterday still runs. */
-    private static long currentStreak(List<Read> all, LocalDate today) {
-        Set<LocalDate> days = all.stream().map(read -> read.time().toLocalDate()).collect(Collectors.toSet());
+    private static long currentStreak(Set<LocalDate> days, LocalDate today) {
         LocalDate day = days.contains(today) ? today : today.minusDays(1);
         long streak = 0;
 
@@ -209,12 +196,17 @@ class MemberStatsService {
         return LongStream.of(counts).boxed().toList();
     }
 
-    private static List<StatsNovelResponse> topNovels(List<Read> period, Library library) {
+    /** A visitor sees the most read among the novels the member shows elsewhere, and none of the others. */
+    private static List<StatsNovelResponse> topNovels(List<Read> period, Library library, boolean owner) {
         Map<Long, Long> counts = period.stream().filter(read -> read.novelId() != null)
                 .collect(Collectors.groupingBy(read -> Objects.requireNonNull(read.novelId()), Collectors.counting()));
 
         return counts.entrySet().stream()
-                .filter(entry -> library.novels().containsKey(entry.getKey()))
+                .filter(entry -> {
+                    Novel novel = library.novels().get(entry.getKey());
+
+                    return novel != null && (owner || novel.shown());
+                })
                 .sorted(Map.Entry.<Long, Long>comparingByValue().reversed().thenComparing(Map.Entry::getKey))
                 .limit(TOP_NOVELS)
                 .map(entry -> {
@@ -226,22 +218,30 @@ class MemberStatsService {
 
     /**
      * A chapter read, or unread with time spent on it, of the work the catalogue holds its novel in, none while it
-     * holds it nowhere, with the time every device spent reading it.
+     * holds it nowhere, with the time every device spent reading it; {@code time} is null for one no reading dates.
      */
-    record Reading(@Nullable Long novelId, Instant time, boolean read, long durationMs) {}
+    record Reading(@Nullable Long novelId, @Nullable Instant time, boolean read, long durationMs) {
 
-    /** A novel read, {@code finished} once every chapter of the edition the member reads it in is read. */
-    record Novel(String title, @Nullable String coverUrl, boolean finished) {}
+        @Nullable LocalDateTime timeIn(ZoneId zone) {
+            return time == null ? null : LocalDateTime.ofInstant(time, zone);
+        }
+    }
+
+    /**
+     * A novel read, {@code finished} once every chapter of the edition the member reads it in is read, {@code shown}
+     * when the member names it elsewhere: a shared shelf, a favourite, a review, a comment or a post.
+     */
+    record Novel(String title, @Nullable String coverUrl, boolean finished, boolean shown) {}
 
     /** What the readings refer to: the novels read, and whether each is finished. */
     record Library(Map<Long, Novel> novels) {}
 
     record Scope(StatsPeriod period, ZoneId zone, LocalDate today, boolean owner) {
 
-        boolean covers(LocalDateTime time) {
-            return period == StatsPeriod.ALL || time.getYear() == today.getYear();
+        boolean covers(@Nullable LocalDateTime time) {
+            return period == StatsPeriod.ALL || (time != null && time.getYear() == today.getYear());
         }
     }
 
-    private record Read(@Nullable Long novelId, LocalDateTime time, boolean read, long durationMs) {}
+    private record Read(@Nullable Long novelId, LocalDateTime time) {}
 }

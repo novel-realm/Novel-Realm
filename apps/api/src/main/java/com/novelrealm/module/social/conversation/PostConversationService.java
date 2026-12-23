@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
+import com.novelrealm.module.account.directory.CommunityReportService;
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
 import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
@@ -45,9 +47,11 @@ class PostConversationService {
     private final SocialAccessService access;
     private final SocialFeedService feed;
     private final CreationReceiptService receipts;
+    private final CommunityReportService reports;
 
     PostConversationService(
             CommunityPolicyService policy,
+            CommunityReportService reports,
             JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
             CreationReceiptService receipts,
             ApplicationEventPublisher events) {
@@ -57,6 +61,7 @@ class PostConversationService {
         this.access = access;
         this.feed = feed;
         this.receipts = receipts;
+        this.reports = reports;
     }
 
     /** The replies the viewer can read, newest first, less those they reported, as a reported post leaves their Fil. */
@@ -105,25 +110,24 @@ class PostConversationService {
 
     /**
      * Removes the reply for its author, for the author of the post when they can read the reply, and for an
-     * administrator; its reports are settled with it, the content they were about being gone.
+     * administrator, who settles its reports by removing someone else's.
      */
     void removeReply(Reader reader, long post, long reply) {
         long viewer = access.viewer(reader.email());
-        lockPost(viewer, post);
-        boolean removable = jdbc.sql("""
-                SELECT r.id FROM social_reply r JOIN social_post p ON p.id = r.post_id
+        long postAuthor = lockPost(viewer, post);
+        long author = jdbc.sql("""
+                SELECT r.author_id FROM social_reply r JOIN social_post p ON p.id = r.post_id
                 WHERE r.id = :reply AND r.post_id = :post
                   AND (:admin OR r.author_id = :viewer OR (p.author_id = :viewer AND social_reply_visible(:viewer, r)))
                 FOR UPDATE OF r
                 """).param("reply", reply).param("post", post).param("viewer", viewer).param("admin", reader.admin())
-                .query(Long.class).optional().isPresent();
+                .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
 
-        if (!removable) {
-            throw SocialAccessService.unavailable();
+        if (reader.admin() && author != viewer) {
+            reports.settle(Target.REPLY, reply);
         }
 
-        jdbc.sql("UPDATE social_report SET reviewed_at = coalesce(reviewed_at, now()) WHERE reply_id = ? AND kind = 'REPLY'")
-                .param(reply).update();
+        events.publishEvent(new PostActivityEvent.ReplyWithdrawn(postAuthor, reply));
         jdbc.sql("DELETE FROM social_reply WHERE id = ?").param(reply).update();
         jdbc.sql("""
                 DELETE FROM social_post WHERE id = ? AND deleted_at IS NOT NULL

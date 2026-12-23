@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class MemberStatsServiceTest {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 5);
     private static final Library LIBRARY = new Library(
-            Map.of(10L, new Novel("Short", null, true), 20L, new Novel("Long", "/long.jpg", false)));
+            Map.of(10L, new Novel("Short", null, true, false), 20L, new Novel("Long", "/long.jpg", false, true)));
     private static final List<Reading> READINGS = List.of(
             read(10L, Instant.parse("2026-12-04T22:30:00Z")),
             read(10L, Instant.parse("2026-12-05T08:00:00Z")),
@@ -58,6 +59,8 @@ class MemberStatsServiceTest {
         assertThat(stats.longestStreak()).isNull();
         assertThat(stats.days()).isNull();
         assertThat(stats.hours()).isNull();
+        assertThat(stats.topNovels()).extracting(novel -> novel.title()).containsExactly("Long");
+        assertThat(stats.topNovels().getFirst().chapters()).isEqualTo(2);
     }
 
     @Test
@@ -74,6 +77,44 @@ class MemberStatsServiceTest {
         assertThat(year.readingDays()).isEqualTo(1);
         assertThat(all.readingTimeMs()).isEqualTo(360_000);
         assertThat(all.chaptersRead()).isEqualTo(2);
+    }
+
+    @Test
+    void theRunOfDaysAndTheRecordGoThroughTheNewYear() {
+        LocalDate today = LocalDate.of(2027, 1, 10);
+        List<Reading> readings = LocalDate.of(2026, 12, 1).datesUntil(today.plusDays(1))
+                .map(day -> read(10L, day.atTime(12, 0).atZone(PARIS).toInstant())).toList();
+
+        var stats = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.YEAR, PARIS, today, true));
+
+        assertThat(stats.chaptersRead()).isEqualTo(10);
+        assertThat(stats.currentStreak()).isEqualTo(41);
+        assertThat(stats.longestStreak()).isEqualTo(41);
+    }
+
+    @Test
+    void theRecordIsTheLongestRunOfEveryYearWhateverThePeriod() {
+        List<Reading> readings = Stream.concat(
+                LocalDate.of(2025, 3, 1).datesUntil(LocalDate.of(2025, 3, 8)), Stream.of(TODAY.minusDays(1), TODAY))
+                .map(day -> read(10L, day.atTime(12, 0).atZone(PARIS).toInstant())).toList();
+
+        var stats = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.YEAR, PARIS, TODAY, true));
+
+        assertThat(stats.readingDays()).isEqualTo(2);
+        assertThat(stats.currentStreak()).isEqualTo(2);
+        assertThat(stats.longestStreak()).isEqualTo(7);
+    }
+
+    @Test
+    void theTimeOfAReadingWithoutADateCountsInNoYear() {
+        List<Reading> readings = List.of(new Reading(10L, null, false, 3_600_000),
+                new Reading(20L, Instant.parse("2026-06-01T08:00:00Z"), false, 120_000));
+
+        var year = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.YEAR, PARIS, TODAY, true));
+        var all = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.ALL, PARIS, TODAY, true));
+
+        assertThat(year.readingTimeMs()).isEqualTo(120_000);
+        assertThat(all.readingTimeMs()).isEqualTo(3_720_000);
     }
 
     @Test

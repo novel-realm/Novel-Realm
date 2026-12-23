@@ -183,7 +183,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         call(author, "PUT", "/api/me/mutes/" + viewer.id(), null, 204);
         JsonNode comment = call(viewer, "POST", "/api/chapters/" + chapter + "/comments",
                 Map.of("body", "@" + author.pseudo(), "mentionedUserIds", List.of(author.id())), 201);
-        assertThat(comment.get("mentions").size()).isZero();
+        assertThat(comment.at("/mentions/0/userId").asLong()).isEqualTo(author.id());
         assertThat(get(author, INBOX).get("items").toString()).doesNotContain(viewer.pseudo());
 
         call(viewer, "POST", "/api/members/" + author.id() + "/reports", Map.of("reason", "Unwanted contact"), 204);
@@ -278,7 +278,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     }
 
     @Test
-    void aReplyIsRemovedByItsAuthorThePostAuthorOrAModeratorAndReportedOnceByAReader() throws Exception {
+    void aReplyIsRemovedByItsAuthorThePostAuthorOrAModeratorWhoAloneSettlesItsReports() throws Exception {
         Member moderator = member("Moderator" + UUID.randomUUID().toString().substring(0, 8), "safety@example.test");
         long post = publish(author, "replied", recap("Published text"), 201).get("id").asLong();
         String replies = POSTS + "/" + post + "/replies";
@@ -298,12 +298,17 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         assertThat(queue.at("/0/replyId").asLong()).isEqualTo(rude);
         assertThat(queue.at("/0/postId").asLong()).isEqualTo(post);
 
+        call(viewer, "POST", replies + "/" + spam + "/reports", Map.of("reasonCode", "SPAM"), 204);
+        call(author, "POST", replies + "/" + own + "/reports", Map.of("reasonCode", "SPAM"), 204);
         call(author, "DELETE", replies + "/" + rude, null, 204);
         call(viewer, "DELETE", replies + "/" + own, null, 204);
         call(moderator, "DELETE", replies + "/" + spam, null, 204);
         call(viewer, "DELETE", replies + "/" + own, null, 404);
         assertThat(get(author, replies).get("items").size()).isZero();
-        assertThat(get(moderator, "/api/admin/social/reports").get("items").size()).isZero();
+        assertThat(get(moderator, "/api/admin/reports?kind=REPLY").findValues("targetId").toString())
+                .isEqualTo("[" + own + ", " + rude + "]");
+        assertThat(get(moderator, "/api/admin/reports?kind=REPLY&reviewed=true").findValues("targetId").toString())
+                .isEqualTo("[" + spam + "]");
     }
 
     @Test

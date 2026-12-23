@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
+import com.novelrealm.module.social.feed.PostActivityEvent;
 import com.novelrealm.module.social.feed.SocialFeedService;
 import com.novelrealm.module.social.feed.SocialPostKind;
 import com.novelrealm.module.social.feed.SocialPostResponse;
@@ -30,13 +32,15 @@ class SocialPublicationService {
     private final SocialAccessService access;
     private final SocialFeedService feed;
     private final CommunityPolicyService limits;
+    private final ApplicationEventPublisher events;
 
     SocialPublicationService(JdbcClient jdbc, SocialAccessService access, SocialFeedService feed,
-            CommunityPolicyService limits) {
+            CommunityPolicyService limits, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.access = access;
         this.feed = feed;
         this.limits = limits;
+        this.events = events;
     }
 
     /** A replay of the same key answers the same post, so that a retry after a lost answer never posts twice. */
@@ -74,8 +78,15 @@ class SocialPublicationService {
     void delete(String email, long post) {
         long author = access.viewer(email);
         access.lockMembers(author, author);
-        jdbc.sql("SELECT social_withdraw_post(id, false) FROM social_post WHERE id = ? AND author_id = ?")
-                .params(post, author).query().listOfRows();
+        boolean live = jdbc.sql("SELECT id FROM social_post WHERE id = ? AND author_id = ? AND deleted_at IS NULL FOR UPDATE")
+                .params(post, author).query(Long.class).optional().isPresent();
+
+        if (!live) {
+            return;
+        }
+
+        events.publishEvent(new PostActivityEvent.PostWithdrawn(author, post));
+        jdbc.sql("SELECT social_withdraw_post(?, false)").param(post).query().listOfRows();
     }
 
     private Draft draft(long author, CreateSocialPostRequest request) {

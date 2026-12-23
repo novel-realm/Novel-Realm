@@ -141,7 +141,7 @@ public class SocialFeedService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     CursorPageResponse<SocialPostResponse> byMember(String email, long member, MemberPostsRequest request) {
-        long viewer = access.viewer(email);
+        long viewer = access.profileViewer(email, member, request.preview());
         access.requireProfile(viewer, member);
 
         String filter = """
@@ -173,6 +173,14 @@ public class SocialFeedService {
 
     SocialPostResponse post(String email, long post, boolean reveal) {
         return post(access.viewer(email), post, reveal);
+    }
+
+    /** A post its author reads as members see it, for the one they pinned to the profile they preview. */
+    SocialPostResponse preview(String email, long post) {
+        long author = jdbc.sql("SELECT author_id FROM social_post WHERE id = ?").param(post).query(Long.class).optional()
+                .orElseThrow(SocialAccessService::unavailable);
+
+        return post(access.profileViewer(email, author, true), post, false);
     }
 
     private CursorPageResponse<SocialPostResponse> page(PageQuery query, @Nullable String cursor, int limit) {
