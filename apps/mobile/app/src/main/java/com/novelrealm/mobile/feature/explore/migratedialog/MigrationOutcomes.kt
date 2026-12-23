@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.explore.migratesearch
+package com.novelrealm.mobile.feature.explore.migratedialog
 
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.migration.migrate.MigrateNovelUseCase

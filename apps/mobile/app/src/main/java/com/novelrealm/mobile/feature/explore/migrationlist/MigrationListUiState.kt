@@ -15,6 +15,7 @@ package com.novelrealm.mobile.feature.explore.migrationlist
 
 import com.novelrealm.mobile.core.data.migration.search.Candidate
 import com.novelrealm.mobile.core.data.migration.search.MigratedNovel
+import com.novelrealm.mobile.core.data.novel.NovelCover
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
 /** What the search of the target sources found for a novel. */
@@ -30,7 +31,7 @@ sealed interface MatchResult {
 /** A novel of the list: what it is now, where it comes from, how far it goes, and its match. */
 data class MigratingNovel(
     val novel: MigratedNovel,
-    val coverUrl: String?,
+    val cover: NovelCover?,
     val sourceName: String,
     val chapterCount: Long,
     val latestNumber: Float?,

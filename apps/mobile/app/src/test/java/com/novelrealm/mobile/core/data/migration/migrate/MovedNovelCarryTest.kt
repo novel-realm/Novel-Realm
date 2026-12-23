@@ -17,46 +17,97 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+private const val OLD_SITE = "royalroad"
 private const val TARGET_SITE = "novelbin"
+
+/** The sites, the novels and the readings of a phone, and the carry that follows its syncs. */
+private class CarryBed(val fixture: DatabaseFixture) {
+    val chapters = ChapterRepository(fixture.handler)
+    val novels = NovelRepository(fixture.handler)
+    val carry = MovedNovelCarry(fixture.handler)
+
+    suspend fun addSite(site: String): Long = HttpSource.generateId(site).also { id ->
+        fixture.handler.write { database.sourceQueries.upsert(id, site, site, site, "en") }
+    }
+
+    suspend fun read(chapterId: Long) {
+        chapters.update(ChapterUpdate(chapterId) { read = true })
+        HistoryRepository(fixture.handler).upsertHistory(HistoryUpdate(chapterId, SEED_TIME, 60_000))
+    }
+
+    suspend fun marks(novelId: Long) = chapters.getChaptersByNovelId(novelId).sortedBy { it.chapterNumber }
+        .map { it.read to it.bookmark }
+
+    suspend fun readings(novelId: Long) = fixture.handler.await {
+        historyQueries.getStampedReadings(novelId).awaitAsList().sortedBy { it.chapterNumber }
+    }
+
+    /** A novel moved to another site then back to the first one, where it is still in the library when [kept]. */
+    suspend fun movedAndBack(kept: Boolean): Pair<Long, Long> {
+        val first = fixture.novel("River", addSite(OLD_SITE), favorite = kept)
+        val second = fixture.novel("River", addSite(TARGET_SITE), favorite = false)
+
+        novels.update(NovelUpdate(first.id) { movedTo = NovelMove(TARGET_SITE, second.url) })
+        novels.update(NovelUpdate(second.id) { movedTo = NovelMove(OLD_SITE, first.url) })
+
+        listOf(first, second).forEach { novel ->
+            fixture.chapters(novel.id, 3)
+            novels.update(NovelUpdate(novel.id) { chapterListCompleteAt = SEED_TIME })
+        }
+
+        return first.id to second.id
+    }
+}
 
 /** The migration record pulled from another device: what the member did on the old novel after the move follows it. */
 class MovedNovelCarryTest {
 
     @Test
     fun theMarksAndReadingsMadeOnTheOldNovelAfterTheMoveGoToTheTargetOnce() = runTest {
-        val fixture = DatabaseFixture.open()
-        val targetSource = HttpSource.generateId(TARGET_SITE)
-        val chapters = ChapterRepository(fixture.handler)
-        val novels = NovelRepository(fixture.handler)
+        val bed = CarryBed(DatabaseFixture.open())
+        val old = bed.fixture.novel("Old", favorite = false)
+        val oldChapters = bed.fixture.chapters(old.id, 3)
+        val target = bed.fixture.novel("Old", bed.addSite(TARGET_SITE))
+        val targetChapters = bed.fixture.chapters(target.id, 3)
 
-        fixture.handler.write {
-            database.sourceQueries.upsert(targetSource, TARGET_SITE, TARGET_SITE, "NovelBin", "en")
-        }
+        bed.chapters.update(ChapterUpdate(oldChapters[0].id) { bookmark = true })
+        bed.novels.update(NovelUpdate(old.id) { movedTo = NovelMove(TARGET_SITE, old.url) })
+        bed.novels.update(NovelUpdate(target.id) { chapterListCompleteAt = SEED_TIME })
+        bed.read(oldChapters[1].id)
 
-        val old = fixture.novel("Old")
-        val oldChapters = fixture.chapters(old.id, 3)
-        val target = fixture.novel("Old", sourceId = targetSource)
-        val targetChapters = fixture.chapters(target.id, 3)
+        bed.carry.carry()
+        bed.chapters.update(ChapterUpdate(targetChapters[0].id) { read = false })
+        bed.carry.carry()
 
-        chapters.update(ChapterUpdate(oldChapters[0].id) { bookmark = true })
-        novels.update(NovelUpdate(old.id) { movedTo = NovelMove(TARGET_SITE, old.url) })
-        novels.update(NovelUpdate(target.id) { chapterListCompleteAt = SEED_TIME })
-        chapters.update(ChapterUpdate(oldChapters[1].id) { read = true })
-        HistoryRepository(fixture.handler).upsertHistory(HistoryUpdate(oldChapters[1].id, SEED_TIME, 60_000))
+        assertEquals(listOf(false to false, true to false, false to false), bed.marks(target.id))
+        assertEquals(listOf(null, SEED_TIME, null), bed.readings(target.id).map { it.readAt })
+    }
 
-        val carry = MovedNovelCarry(fixture.handler)
+    @Test
+    fun whatIsReadOnANovelBackInTheLibraryStaysOnIt() = runTest {
+        val bed = CarryBed(DatabaseFixture.open())
+        val (back, left) = bed.movedAndBack(kept = true)
 
-        carry.carry()
-        chapters.update(ChapterUpdate(targetChapters[0].id) { read = false })
-        carry.carry()
+        bed.read(bed.readings(back).first().chapterId)
+        bed.carry.carry()
 
-        val marks = chapters.getChaptersByNovelId(target.id).sortedBy { it.chapterNumber }
-            .map { listOf(it.read, it.bookmark) }
-        val readings = fixture.handler.await {
-            historyQueries.getStampedReadings(target.id).awaitAsList().sortedBy { it.chapterNumber }.map { it.readAt }
-        }
+        assertEquals(List(3) { false to false }, bed.marks(left))
+        assertEquals(List(3) { null }, bed.readings(left).map { it.readAt })
+    }
 
-        assertEquals(listOf(listOf(false, false), listOf(true, false), listOf(false, false)), marks)
-        assertEquals(listOf(null, SEED_TIME, null), readings)
+    @Test
+    fun aReadingTheTargetHasIsNotWrittenAgainAtEverySync() = runTest {
+        val bed = CarryBed(DatabaseFixture.open())
+        val (first, second) = bed.movedAndBack(kept = false)
+
+        bed.read(bed.readings(first).first().chapterId)
+        bed.carry.carry()
+
+        val carried = bed.readings(second).first()
+
+        bed.carry.carry()
+
+        assertEquals(SEED_TIME, carried.readAt)
+        assertEquals(carried, bed.readings(second).first())
     }
 }

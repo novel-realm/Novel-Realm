@@ -10,9 +10,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MigrateSearchRoute(val novelId: Long, val fromList: Boolean = false) : NavKey
 
-/** Where the manual search leads: back, the page of a novel of a source, and the page of the novel migrated to. */
+/** Where the manual search leads: back, the page of a novel of a source, and the dialog that migrates to a novel. */
 data class MigrateSearchNavigation(
     val onBack: () -> Unit,
     val onOpenSourceNovel: (novelId: Long) -> Unit,
-    val onMigrated: (novelId: Long) -> Unit,
+    val onMigrate: (toNovelId: Long) -> Unit,
 )

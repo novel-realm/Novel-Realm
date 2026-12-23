@@ -20,6 +20,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.library.favorite.GetFavorites
+import com.novelrealm.mobile.core.data.novel.asNovelCover
+import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
@@ -49,7 +51,7 @@ class MigrateNovelsViewModel(
         stored?.let { getFavorites.subscribe(it.id) } ?: flowOf(emptyList())
     }, selection) { stored, favorites, selected ->
         val novels = favorites.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-            .map { MigratableNovel(it.id, it.title, it.thumbnailUrl) }
+            .map { MigratableNovel(it.id, it.title, it.asNovelCover().fetchable()) }
 
         MigrateNovelsUiState(isLoading = false, sourceName = stored?.name ?: siteKey, novels = novels,
             selection = selected.filterTo(HashSet()) { id -> novels.any { it.id == id } })

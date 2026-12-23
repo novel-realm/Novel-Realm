@@ -64,7 +64,7 @@ class UpdateNovelFromRemoteTest {
         val novel = stored(rows)
         val old = checkNotNull(rows.coverCache.getCoverFile(OLD_COVER)).also { it.writeText("old") }
 
-        val updated = rows.candidates.updateNovelFromRemote(RemoteFetch(novel, CoverSite(NEW_COVER),
+        val updated = rows.updateNovelFromRemote(RemoteFetch(novel, CoverSite(NEW_COVER),
             fetchDetails = true))
 
         assertFalse(old.exists())
@@ -78,11 +78,11 @@ class UpdateNovelFromRemoteTest {
         val custom = stored(rows, customCover = "abc")
         val old = checkNotNull(rows.coverCache.getCoverFile(OLD_COVER)).also { it.writeText("old") }
 
-        rows.candidates.updateNovelFromRemote(RemoteFetch(custom, CoverSite(OLD_COVER), fetchDetails = true))
+        rows.updateNovelFromRemote(RemoteFetch(custom, CoverSite(OLD_COVER), fetchDetails = true))
 
         assertTrue(old.exists())
 
-        val updated = rows.candidates.updateNovelFromRemote(RemoteFetch(custom, CoverSite(NEW_COVER),
+        val updated = rows.updateNovelFromRemote(RemoteFetch(custom, CoverSite(NEW_COVER),
             fetchDetails = true))
 
         assertFalse(old.exists())

@@ -26,6 +26,7 @@ import com.novelrealm.mobile.core.data.linkreport.LinkLaneParts
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelMove
+import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.RemoteFetch
 import com.novelrealm.mobile.core.data.novelchange.RemoteNovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.UpdateNovel
@@ -45,6 +46,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 private const val TARGET_KEY = "beta"
+private const val NOTES = "The keeper lies from the harbour on"
+private const val COVER = "sha256 of a cover"
 private const val OLD_WORK = 77L
 
 /** The server of the link lane: it keeps the reports it hears and answers each with new ids. */
@@ -90,17 +93,30 @@ private class MigrationBed(val harness: ChapterSyncHarness) {
         },
     )
 
-    val migrate = MigrateNovelUseCase(parts, { setOf(MigrationFlag.Chapters, MigrationFlag.Categories) },
-        harness.clock)
+    var flags = MigrationFlag.entries.toSet()
+    val migrate = MigrateNovelUseCase(parts, { flags }, harness.clock)
 
     suspend fun novel(id: Long): Novel = harness.novels.getNovelById(id)
+
+    /** A novel of the library with notes and a cover the member chose. */
+    suspend fun annotated(title: String = "Old", sourceId: Long = 1, notes: String = NOTES,
+        cover: String = COVER): Novel {
+        val id = harness.fixture.novel(title, sourceId).id
+
+        harness.novels.update(NovelUpdate(id) {
+            this.notes = notes
+            customCover = cover
+        })
+
+        return novel(id)
+    }
 
     /** Runs the link lane once, as its worker does, with the target's site. */
     suspend fun reportLinks(api: SheetApi) {
         val parts = LinkLaneParts(jobs, harness.novels, harness.chapters, links, { LaneSite(TARGET_KEY, "en", target) },
             harness.sync, LinkLookups(harness.fixture.handler)::getMovedFromWork)
 
-        LinkLane(parts, api, NovelWriteLocks(), harness.clock).drain { true }
+        LinkLane(parts, api, NovelWriteLocks(), harness.clock).drain()
     }
 
     private suspend fun fetch(request: RemoteFetch): RemoteNovelUpdate {
@@ -156,6 +172,38 @@ class MigrateNovelUseCaseTest {
         assertEquals(old.favoriteAt, bed.novel(old.id).favoriteAt)
         assertNull(bed.novel(old.id).movedTo)
         assertNotNull(bed.novel(target.id).favoriteAt)
+    }
+
+    @Test
+    fun theNotesAndTheCustomCoverFollowTheNovelAndStayOnTheOldOne() = runTest {
+        val bed = MigrationBed(ChapterSyncHarness(DatabaseFixture.open()))
+        val old = bed.annotated()
+        val target = bed.harness.fixture.novel("New", sourceId = 2, favorite = false)
+
+        bed.migrate(old, target, replace = true)
+
+        val both = listOf(target.id, old.id).map { bed.novel(it) }
+
+        assertEquals(listOf(NOTES, NOTES), both.map { it.notes })
+        assertEquals(listOf(COVER, COVER), both.map { it.customCover })
+    }
+
+    @Test
+    fun theNotesAndTheCustomCoverOfTheTargetStayWhenTheirBoxesAreUntickedOrTheOldNovelHasNone() = runTest {
+        val bed = MigrationBed(ChapterSyncHarness(DatabaseFixture.open()))
+        val target = bed.annotated("New", sourceId = 2)
+        val bare = bed.harness.fixture.novel("Bare")
+
+        bed.migrate(bare, target, replace = false)
+
+        val afterBare = bed.novel(target.id)
+        val old = bed.annotated("Old", notes = "Other", cover = "other")
+
+        bed.flags = setOf(MigrationFlag.Chapters)
+        bed.migrate(old, afterBare, replace = false)
+
+        assertEquals(NOTES to COVER, afterBare.notes to afterBare.customCover)
+        assertEquals(NOTES to COVER, bed.novel(target.id).run { notes to customCover })
     }
 
     @Test

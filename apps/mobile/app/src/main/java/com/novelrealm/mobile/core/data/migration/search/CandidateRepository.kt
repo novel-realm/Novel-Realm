@@ -21,17 +21,17 @@ import com.novelrealm.mobile.core.data.novelchange.RemoteFetch
 import com.novelrealm.mobile.core.data.novelchange.UpdateNovelFromRemote
 import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
 import com.novelrealm.mobile.core.data.novellookup.toDomainNovel
+import com.novelrealm.mobile.core.data.novelsource.NovelSite
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.catalogue.getNovelDetails
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.urlWithoutDomain
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.data.source.sources.sourceFilter
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /** A source a migration may search, and whether the member hid it from Explorer: Mihon's disabled sources. */
@@ -55,11 +55,15 @@ data class Candidate(
     val latestNumber: Double?,
 )
 
-/** What a match is stored and read with: Mihon's networkToLocalManga, updateMangaFromRemote and chapter summary. */
+/**
+ * What a match is stored and read with: Mihon's networkToLocalManga, updateMangaFromRemote and chapter summary, and
+ * the site of a row of the phone.
+ */
 class CandidateRows(
     val networkToLocalNovel: NetworkToLocalNovel,
     val updateNovelFromRemote: UpdateNovelFromRemote,
     val getChapterSummary: GetChapterSummaryByNovelId,
+    val siteOf: suspend (Novel) -> NovelSite,
 )
 
 /**
@@ -69,7 +73,8 @@ class CandidateRows(
  */
 class CandidateRepository(
     sites: BrowsedSites,
-    private val globalSearch: GlobalSearchRepository,
+    /** The search of one source, which the manual search shares with the global search, as in Mihon. */
+    val globalSearch: GlobalSearchRepository,
     private val rows: CandidateRows,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
@@ -78,41 +83,37 @@ class CandidateRepository(
     private val preferences = sites.preferences
 
     /**
-     * Mihon's sources of a migration: those of the added extensions in the enabled languages, hidden ones included,
-     * each marked pinned or hidden, once the index is read.
+     * Mihon's sources of a migration: those of the added extensions in the enabled languages that the content filter
+     * lets through, those hidden by hand included, each marked pinned or hidden, once the index is read.
      */
     suspend fun targetSources(): List<TargetSource> {
-        if (index.catalog.value == ExtensionCatalog.EMPTY) index.load()
-
-        val languages = preferences.enabledLanguages.get()
+        val filter = preferences.sourceFilter()
         val pinned = preferences.pinnedSources.get()
-        val hidden = preferences.disabledSources.get()
 
-        return registry.getCatalogueSources().filter { it.lang in languages }.map { source ->
-            val id = source.id.toString()
-            val entry = SourceEntry(source.id, source.name, source.lang, source.supportsLatest, id in pinned,
-                icon = registry.iconOf(source.id))
+        return registry.getCatalogueSources().filter { filter.offers(it, registry) }.map { source ->
+            val entry = SourceEntry(source.id, source.name, source.lang, source.supportsLatest,
+                pinned = source.id.toString() in pinned, icon = registry.iconOf(source.id))
 
-            TargetSource(entry, hidden = id in hidden)
+            TargetSource(entry, hidden = filter.hides(source))
         }
     }
 
-    /** The name the index gives the site [key], the key itself when the index lists no such site. */
-    suspend fun siteName(key: String): String {
-        if (index.catalog.value == ExtensionCatalog.EMPTY) index.load()
+    /** The sources a migration searches, by hand or not: the targets the member chose last, in their order. */
+    suspend fun chosenSources(): List<SourceEntry> {
+        val chosen = preferences.migrationSources.get()
 
-        return index.catalog.value.sites.firstOrNull { it.key == key }?.name ?: key
+        return targetSources().map { it.entry }.filter { it.id in chosen }.sortedBy { chosen.indexOf(it.id) }
     }
+
+    /** The name the index gives the site [key], the key itself when the index lists no such site. */
+    suspend fun siteName(key: String): String = index.current().sites.firstOrNull { it.key == key }?.name ?: key
 
     /**
      * The title of [novel] and the alternative titles its source lists, read from the site of its edition whether the
      * member added that extension or not; the title alone when no source reads the site or the site fails.
      */
     suspend fun titlesOf(novel: MigratedNovel): List<String> {
-        if (index.catalog.value == ExtensionCatalog.EMPTY) index.load()
-
-        val source = registry.sourceOfSite(novel.siteKey)
-        val details = source?.let { site ->
+        val details = registry.ofSite(novel.siteKey)?.let { site ->
             sourceResult { withContext(ioDispatcher) { site.getNovelDetails(SNovel(novel.address, novel.title)) } }
                 .getOrNull()
         }
@@ -132,32 +133,21 @@ class CandidateRepository(
             if (mode.deep) engine.deepSearch(action, titles) else engine.regularSearch(action, titles)
         }.getOrNull() ?: return null
 
-        val sameEdition = registry.siteOf(sourceId)?.key == novel.siteKey &&
+        // A novel is known by the key of the family of its site, which the language variants of the site share
+        val sameEdition = registry.siteOf(sourceId)?.let { index.current().familyOf(it.key) } == novel.siteKey &&
             urlWithoutDomain(found.url) == urlWithoutDomain(novel.address)
 
-        return if (sameEdition) null else candidate(sourceId, found)
+        return if (sameEdition) null else registry.get(sourceId)?.let { source ->
+            candidate(source, rows.networkToLocalNovel(found.toDomainNovel(sourceId)))
+        }
     }
-
-    /** The first page of [query] on the source [sourceId] as rows of the phone, for the manual search. */
-    suspend fun searchSource(sourceId: Long, query: String): List<Novel> = globalSearch.search(sourceId, query)
-
-    /** The filter of the sources with results, which the manual search shares with the global search, as in Mihon. */
-    val hasResultsOnly: Flow<Boolean> get() = globalSearch.hasResultsOnly
-
-    fun toggleHasResultsOnly() = globalSearch.toggleHasResultsOnly()
 
     /**
-     * [novel] of the source [sourceId] stored as a row of the phone, with its details and its chapters read from its
-     * site when it answers; null once the source is gone.
+     * Mihon's useMangaForMigration: the row [novel] the member picked, with its details and its chapters read from its
+     * site when it answers; null when no source reads its site.
      */
-    suspend fun candidate(sourceId: Long, novel: SNovel): Candidate? {
-        val source: CatalogueSource = registry.get(sourceId) ?: return null
-        val local = rows.networkToLocalNovel(novel.toDomainNovel(sourceId))
+    suspend fun candidate(novel: Novel): Candidate? = rows.siteOf(novel).source?.let { candidate(it, novel) }
 
-        return candidate(source, local)
-    }
-
-    /** Mihon's useMangaForMigration: the novel [local] of [source], read again from its site when it answers. */
     private suspend fun candidate(source: CatalogueSource, local: Novel): Candidate {
         val fetch = RemoteFetch(local, source, fetchDetails = true, fetchChapters = true)
         val stored = sourceResult { withContext(ioDispatcher) { rows.updateNovelFromRemote(fetch).novel } }

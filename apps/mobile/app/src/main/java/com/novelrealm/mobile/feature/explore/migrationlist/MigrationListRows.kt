@@ -40,6 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.novel.NovelCover as NovelCoverData
+import com.novelrealm.mobile.core.data.novel.asNovelCover
+import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.designsystem.badge.Badge
 import com.novelrealm.mobile.core.designsystem.badge.BadgeGroup
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -59,13 +62,12 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.COVER_RATIO_BOOK
 import com.novelrealm.mobile.core.ui.novel.NovelCover
-import java.text.DecimalFormat
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 
 private const val SIDE_WEIGHT = 0.2f
-private const val NUMBER_FORMAT = "#.###"
 
 /** A novel on either side of a row: its cover, title and count of chapters, its source and its latest number. */
-internal data class MigrationSide(val title: String, val coverUrl: String?, val chapterCount: Long,
+internal data class MigrationSide(val title: String, val cover: NovelCoverData?, val chapterCount: Long,
     val source: String, val latestNumber: Float?)
 
 /** What a row of the list does. */
@@ -83,7 +85,7 @@ internal fun MigrationRow(item: MigratingNovel, actions: MigrationRowActions, mo
         Row(Modifier.fillMaxWidth().padding(start = MaterialTheme.padding.medium, end = MaterialTheme.padding.small)
             .height(IntrinsicSize.Min), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            MigrationSideItem(MigrationSide(item.novel.title, item.coverUrl, item.chapterCount, item.sourceName,
+            MigrationSideItem(MigrationSide(item.novel.title, item.cover, item.chapterCount, item.sourceName,
                 item.latestNumber), actions.openCurrent, Modifier.weight(1f).align(Alignment.Top).fillMaxHeight())
 
             NrIcon(NrIconSpec(Icons.AutoMirrored.Rounded.ArrowForward, null), Modifier.weight(SIDE_WEIGHT))
@@ -105,7 +107,7 @@ private fun MigrationSideItem(side: MigrationSide, onClick: () -> Unit, modifier
     Column(modifier.widthIn(max = NrNovelGeometry.comparisonCover).fillMaxWidth().clickable(onClick = onClick)
         .padding(NrSpace.xs)) {
         Box(Modifier.fillMaxWidth()) {
-            NovelCover(side.coverUrl, side.title, Modifier.fillMaxWidth())
+            NovelCover(side.cover, side.title, Modifier.fillMaxWidth())
             BadgeGroup(Modifier.padding(NrSpace.xs)) { Badge("${side.chapterCount}") }
         }
 
@@ -115,7 +117,7 @@ private fun MigrationSideItem(side: MigrationSide, onClick: () -> Unit, modifier
             NrText(NrTextRole.Item, side.source,
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
-            val latest = side.latestNumber?.let { DecimalFormat(NUMBER_FORMAT).format(it) }
+            val latest = side.latestNumber?.let(::formatChapterNumber)
                 ?: stringResource(R.string.migration_unknown_latest_label)
 
             NrText(NrTextRole.Secondary, stringResource(R.string.migration_latest_label, latest),
@@ -141,7 +143,7 @@ private fun MigrationResult(result: MatchResult, openMatch: () -> Unit, modifier
             is MatchResult.Found -> {
                 val candidate = result.candidate
 
-                MigrationSideItem(MigrationSide(candidate.novel.title, candidate.novel.thumbnailUrl,
+                MigrationSideItem(MigrationSide(candidate.novel.title, candidate.novel.asNovelCover().fetchable(),
                     candidate.chapterCount, candidate.sourceName, candidate.latestNumber?.toFloat()), openMatch,
                     Modifier.fillMaxSize())
             }

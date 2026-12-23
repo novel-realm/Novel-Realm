@@ -9,18 +9,29 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/mihon/domain/migration/models/MigrationFlag.kt and
 // domain/src/main/java/tachiyomi/domain/source/interactor/SetMigrateSorting.kt.
-// Modified for Novel Realm: the chapters and the categories only, as no custom cover, note or tracker exists here and
-// the downloads stay with the old novel.
+// Modified for Novel Realm: no tracker, and no removal of the downloads, which stay with the old novel; which data a
+// novel has to carry, asked by Mihon's MigrateDialogViewModel, is said here for the dialog and the migration alike.
 package com.novelrealm.mobile.core.data.migration.settings
 
-/**
- * What a migration carries to the new novel besides the entry: Mihon's « Chapters » and « Categories », kept as Mihon's
- * bits of one number.
- */
+import com.novelrealm.mobile.core.data.novel.Novel
+
+private const val CUSTOM_COVER_BIT = 0b01000
+private const val NOTES_BIT = 0b100000
+
+/** What a migration carries to the new novel besides the entry, kept as Mihon's bits of one number. */
 enum class MigrationFlag(val flag: Int) {
     Chapters(0b00001),
     Categories(0b00010),
+    CustomCover(CUSTOM_COVER_BIT),
+    Notes(NOTES_BIT),
     ;
+
+    /** Whether [novel] has such data to carry: a cover or notes the member never gave it are not asked about. */
+    fun appliesTo(novel: Novel): Boolean = when (this) {
+        Chapters, Categories -> true
+        CustomCover -> novel.customCover != null
+        Notes -> novel.notes.isNotBlank()
+    }
 
     companion object {
         fun fromBit(bit: Int): Set<MigrationFlag> = entries.filterTo(mutableSetOf()) { bit and it.flag != 0 }

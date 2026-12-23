@@ -45,7 +45,7 @@ class MigrationConfigViewModelTest {
     private fun MigrationConfigViewModel.names(selected: Boolean) =
         (if (selected) uiState.value.selected else uiState.value.available).map { it.source.entry.name }
 
-    private fun saved() = testbed.preferences.migrationSources.get().map { id ->
+    private suspend fun saved() = testbed.preferences.migrationSources.get().map { id ->
         testbed.registry.get(id)?.name
     }
 
@@ -101,8 +101,10 @@ class MigrationConfigViewModelTest {
         model.onAction(MigrationConfigAction.ToggleFlag(MigrationFlag.Chapters))
         model.onAction(MigrationConfigAction.ChangeSearch(search))
 
-        assertEquals(setOf(MigrationFlag.Categories), model.uiState.value.flags)
-        assertEquals(setOf(MigrationFlag.Categories), testbed.preferences.migrationFlags.get())
+        val others = MigrationFlag.entries.toSet() - MigrationFlag.Chapters
+
+        assertEquals(others, model.uiState.value.flags)
+        assertEquals(others, testbed.preferences.migrationFlags.get())
         assertEquals(search, testbed.preferences.searchSettings())
     }
 }
