@@ -11,7 +11,7 @@ interface IconProps {
   className?: string | undefined
 }
 
-/** A Hugeicons icon drawn in `currentColor`, so that `text-primary` or `text-muted-foreground` colour it. */
+/** A Hugeicons icon drawn in `currentColor`, so that `text-primary` colours it. The text beside it says what it means. */
 export function Icon({ icon, size = DEFAULT_SIZE, strokeWidth = DEFAULT_STROKE_WIDTH, className }: Readonly<IconProps>) {
-  return <HugeiconsIcon icon={icon} size={size} strokeWidth={strokeWidth} className={cn('shrink-0', className)} />
+  return <HugeiconsIcon aria-hidden='true' icon={icon} size={size} strokeWidth={strokeWidth} className={cn('shrink-0', className)} />
 }
