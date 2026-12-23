@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
@@ -39,14 +40,15 @@ class CommentDialogTest {
 
         compose.onNodeWithText("First").performClick()
         compose.runOnIdle { comment.value = comment.value.copy(body = "Edited") }
-        compose.onNodeWithText(resources.getString(R.string.ui_comment_react_label)).performClick()
-        compose.onNodeWithContentDescription(resources.getString(R.string.common_close)).performClick()
+        compose.onNodeWithContentDescription(resources.getString(R.string.ui_reactions_more_description)).performClick()
+        compose.onNodeWithText(resources.getString(R.string.ui_emoji_search_hint)).assertExists()
+        Espresso.pressBack()
         compose.onNodeWithText("Edited").performClick()
         compose.onNodeWithText(resources.getString(R.string.common_edit)).performClick()
         compose.onNodeWithText("Edited").performClick()
-        compose.onNodeWithText(resources.getString(R.string.ui_comment_react_label)).performClick()
+        compose.onNodeWithContentDescription(resources.getString(R.string.ui_reactions_more_description)).performClick()
         compose.runOnIdle { comment.value = comment.value.copy(id = 2, body = "Second") }
-        compose.onNodeWithText(resources.getString(R.string.ui_reactions_title)).assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.ui_emoji_search_hint)).assertDoesNotExist()
         compose.onNodeWithText("Second").performClick()
         compose.onNodeWithText(resources.getString(R.string.common_delete)).performClick()
         assertEquals(listOf(1L), edits)

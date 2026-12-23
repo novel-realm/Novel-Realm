@@ -37,10 +37,12 @@ class NoticeRowAccessibilityTest {
 
     @Test
     fun theUnreadStateAndTheOpenActionBelongToOneFullSizeTarget() {
+        // A request has its two answers in the row, whose touch targets reach the middle of it
+        val follower = notice.copy(kind = "NEW_FOLLOWER")
         var opens = 0
         compose.setContent {
             NovelRealmTheme(motion = NrMotion.Instant) {
-                NoticeRow(NoticeRowSpec(NoticeGroup(listOf(notice))), NoticeEvents({ opens++ }, {}))
+                NoticeRow(NoticeRowSpec(NoticeGroup(listOf(follower))), NoticeEvents({ opens++ }, {}))
             }
         }
 
