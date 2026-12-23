@@ -255,7 +255,7 @@ public class SyncValidator {
                         findings.stamp(position.at(), named, SyncGroup.POSITION)),
                 history == null ? null : new SyncReading(history.readAt(),
                         findings.stamp(history.at(), named, SyncGroup.HISTORY)),
-                Math.max(0, chapter.durationAdd()));
+                Math.max(0, chapter.durationAdd()), chapter.finishes());
     }
 
     private static Named named(SyncNovelPush novel) {

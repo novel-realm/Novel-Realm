@@ -9,9 +9,10 @@ import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.NovelRefResponse;
 
 /**
- * The reading of a member over a period, for the stats of their profile. A chapter counts once, at its latest reading:
- * {@code member_chapter} keeps one row per chapter, not a log. The streaks, the calendar and the hours are the
- * member's own: they are null for everyone else. The streaks and the calendar span the years, whatever the period.
+ * The reading of a member over a period, for the stats of their profile. The days, the streaks, the calendar and the
+ * hours count every finish of a chapter, so that one read again keeps the day it was read before. A chapter counts once
+ * in each total: the period, each month and each novel. The streaks, the calendar and the hours are the member's own:
+ * they are null for everyone else. The streaks and the calendar span the years, whatever the period.
  *
  * @param readingTimeMs the time the member's devices spent reading the chapters dated in the period, in milliseconds
  */
@@ -41,6 +42,7 @@ public record MemberStatsResponse(
     /** {@code month} is the year and month, {@code 2026-03}. */
     public record StatsMonthResponse(String month, long chapters) {}
 
+    /** {@code chapters} counts the finishes of the day. */
     public record StatsDayResponse(LocalDate date, long chapters) {}
 
     /** {@code novelRef} locates the default edition of the novel at its source. */

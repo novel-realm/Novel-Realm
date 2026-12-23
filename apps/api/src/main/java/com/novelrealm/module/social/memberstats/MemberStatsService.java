@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -33,10 +34,11 @@ import com.novelrealm.module.social.memberstats.MemberStatsResponse.StatsPeriod;
 
 /**
  * The stats of a member over a period, from the chapters their devices synced as read or spent time on and the novels
- * these belong to, each dated in the zone of the viewer by {@code member_read_at}: its last finished reading, else its
- * last reading, else, once the history was cleared, the position it reached, else the time it was marked read. The
- * reading time adds what every device spent on the chapters dated in the period; that of a chapter nothing dates counts
- * in the whole history alone. A novel the catalogue does not hold yet counts its chapters, but no work or completion.
+ * these belong to, dated in the zone of the viewer. A chapter read counts on the day of each of its finishes; one the
+ * reader never finished counts once, by {@code member_read_at}: its last reading, else, once the history was cleared,
+ * the position it reached, else the time it was marked read. The reading time adds what every device spent on the
+ * chapters whose last reading falls in the period; that of a chapter nothing dates counts in the whole history alone.
+ * A novel the catalogue does not hold yet counts its chapters, but no work or completion.
  */
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -69,16 +71,20 @@ class MemberStatsService {
 
     private List<Reading> readings(long member) {
         return jdbc.sql("""
-                SELECT e.novel_id, mc.read, mc.read_duration_ms, member_read_at(mc) AS read_time
+                SELECT e.novel_id, mc.read, mc.read_duration_ms, member_read_at(mc) AS read_time,
+                    ARRAY(SELECT CAST(EXTRACT(EPOCH FROM finish.finished_at) * 1000 AS bigint)
+                          FROM member_chapter_finish finish WHERE finish.member_chapter_id = mc.id) AS finishes
                 FROM member_chapter mc JOIN member_novel mn ON mn.id = mc.member_novel_id
                 LEFT JOIN novel_editions e ON e.id = mn.edition_id
                 WHERE mc.user_id = :member AND (mc.read OR mc.read_duration_ms > 0)
                 """).param("member", member)
                 .query((row, index) -> {
                     OffsetDateTime time = row.getObject("read_time", OffsetDateTime.class);
+                    List<Instant> finishes = Stream.of((Long[]) row.getArray("finishes").getArray())
+                            .map(Instant::ofEpochMilli).toList();
 
                     return new Reading(row.getObject("novel_id", Long.class), time == null ? null : time.toInstant(),
-                            row.getBoolean("read"), row.getLong("read_duration_ms"));
+                            finishes, row.getBoolean("read"), row.getLong("read_duration_ms"));
                 }).list();
     }
 
@@ -108,10 +114,10 @@ class MemberStatsService {
     /** The stats of the period of {@code scope}, from every reading of the member. */
     static MemberStatsResponse compute(List<Reading> readings, Library library, Scope scope) {
         List<Read> all = readings.stream().filter(Reading::read)
-                .flatMap(reading -> Stream.ofNullable(reading.timeIn(scope.zone()))
-                        .map(time -> new Read(reading.novelId(), time)))
+                .map(reading -> new Read(reading.novelId(), reading.timesIn(scope.zone())))
+                .filter(read -> !read.times().isEmpty()).toList();
+        List<Read> period = all.stream().map(read -> read.within(scope)).filter(read -> !read.times().isEmpty())
                 .toList();
-        List<Read> period = all.stream().filter(read -> scope.covers(read.time())).toList();
         Set<LocalDate> days = daysOf(all);
         long readingTime = readings.stream().filter(reading -> scope.covers(reading.timeIn(scope.zone())))
                 .mapToLong(Reading::durationMs).sum();
@@ -131,7 +137,7 @@ class MemberStatsService {
 
         return byNovel.entrySet().stream().filter(entry -> {
             Novel novel = library.novels().get(entry.getKey());
-            LocalDateTime last = entry.getValue().stream().map(Read::time).max(Comparator.naturalOrder()).orElseThrow();
+            LocalDateTime last = timesOf(entry.getValue()).max(Comparator.naturalOrder()).orElseThrow();
 
             return novel != null && novel.finished() && scope.covers(last);
         }).count();
@@ -139,7 +145,12 @@ class MemberStatsService {
 
     /** The days of {@code reads}, sorted. */
     private static Set<LocalDate> daysOf(List<Read> reads) {
-        return reads.stream().map(read -> read.time().toLocalDate()).collect(Collectors.toCollection(TreeSet::new));
+        return timesOf(reads).map(LocalDateTime::toLocalDate).collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /** Every reading of {@code reads}, a chapter once per finish. */
+    private static Stream<LocalDateTime> timesOf(List<Read> reads) {
+        return reads.stream().flatMap(read -> read.times().stream());
     }
 
     /** The consecutive reading days up to today; a run that reached yesterday still runs. */
@@ -171,8 +182,9 @@ class MemberStatsService {
 
     /** The twelve months of the year, or the last twelve for the whole history. */
     private static List<StatsMonthResponse> months(List<Read> all, Scope scope) {
-        Map<YearMonth, Long> counts = all.stream().collect(Collectors.groupingBy(read -> YearMonth.from(read.time()),
-                Collectors.counting()));
+        Map<YearMonth, Long> counts = all.stream()
+                .flatMap(read -> read.times().stream().map(YearMonth::from).distinct())
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
         YearMonth first = scope.period() == StatsPeriod.YEAR ? YearMonth.of(scope.today().getYear(), 1)
                 : YearMonth.from(scope.today()).minusMonths(MONTHS - 1L);
 
@@ -181,7 +193,7 @@ class MemberStatsService {
     }
 
     private static List<StatsDayResponse> calendar(List<Read> all, LocalDate today) {
-        Map<LocalDate, Long> counts = all.stream().collect(Collectors.groupingBy(read -> read.time().toLocalDate(),
+        Map<LocalDate, Long> counts = timesOf(all).collect(Collectors.groupingBy(LocalDateTime::toLocalDate,
                 Collectors.counting()));
         LocalDate first = today.minusDays(CALENDAR_DAYS - 1L);
 
@@ -191,7 +203,7 @@ class MemberStatsService {
 
     private static List<Long> hours(List<Read> period) {
         long[] counts = new long[HOURS];
-        period.forEach(read -> counts[read.time().getHour()]++);
+        timesOf(period).forEach(time -> counts[time.getHour()]++);
 
         return LongStream.of(counts).boxed().toList();
     }
@@ -218,12 +230,21 @@ class MemberStatsService {
 
     /**
      * A chapter read, or unread with time spent on it, of the work the catalogue holds its novel in, none while it
-     * holds it nowhere, with the time every device spent reading it; {@code time} is null for one no reading dates.
+     * holds it nowhere, with the time every device spent reading it; {@code time} dates its last reading, null for one
+     * no reading dates, and {@code finishes} tells each time the reader finished it.
      */
-    record Reading(@Nullable Long novelId, @Nullable Instant time, boolean read, long durationMs) {
+    record Reading(@Nullable Long novelId, @Nullable Instant time, List<Instant> finishes, boolean read,
+            long durationMs) {
 
         @Nullable LocalDateTime timeIn(ZoneId zone) {
             return time == null ? null : LocalDateTime.ofInstant(time, zone);
+        }
+
+        /** The times this chapter counts at: its finishes, or its last reading when the reader never finished it. */
+        List<LocalDateTime> timesIn(ZoneId zone) {
+            Stream<Instant> times = finishes.isEmpty() ? Stream.ofNullable(time) : finishes.stream();
+
+            return times.map(at -> LocalDateTime.ofInstant(at, zone)).toList();
         }
     }
 
@@ -243,5 +264,11 @@ class MemberStatsService {
         }
     }
 
-    private record Read(@Nullable Long novelId, LocalDateTime time) {}
+    /** A chapter read, at each time it counts at. */
+    private record Read(@Nullable Long novelId, List<LocalDateTime> times) {
+
+        Read within(Scope scope) {
+            return new Read(novelId, times.stream().filter(scope::covers).toList());
+        }
+    }
 }

@@ -65,9 +65,9 @@ class MemberStatsServiceTest {
 
     @Test
     void theReadingTimeAddsWhatWasSpentOnTheChaptersOfThePeriodReadOrNot() {
-        List<Reading> readings = List.of(new Reading(10L, Instant.parse("2026-12-05T08:00:00Z"), true, 180_000),
-                new Reading(20L, Instant.parse("2026-06-01T08:00:00Z"), false, 120_000),
-                new Reading(20L, Instant.parse("2025-06-01T08:00:00Z"), true, 60_000));
+        List<Reading> readings = List.of(new Reading(10L, Instant.parse("2026-12-05T08:00:00Z"), List.of(), true, 180_000),
+                new Reading(20L, Instant.parse("2026-06-01T08:00:00Z"), List.of(), false, 120_000),
+                new Reading(20L, Instant.parse("2025-06-01T08:00:00Z"), List.of(), true, 60_000));
 
         var year = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.YEAR, PARIS, TODAY, true));
         var all = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.ALL, PARIS, TODAY, false));
@@ -107,8 +107,8 @@ class MemberStatsServiceTest {
 
     @Test
     void theTimeOfAReadingWithoutADateCountsInNoYear() {
-        List<Reading> readings = List.of(new Reading(10L, null, false, 3_600_000),
-                new Reading(20L, Instant.parse("2026-06-01T08:00:00Z"), false, 120_000));
+        List<Reading> readings = List.of(new Reading(10L, null, List.of(), false, 3_600_000),
+                new Reading(20L, Instant.parse("2026-06-01T08:00:00Z"), List.of(), false, 120_000));
 
         var year = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.YEAR, PARIS, TODAY, true));
         var all = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.ALL, PARIS, TODAY, true));
@@ -129,7 +129,36 @@ class MemberStatsServiceTest {
         assertThat(stats.topNovels()).extracting(novel -> novel.title()).containsExactly("Short");
     }
 
+    @Test
+    void aChapterReadAgainKeepsEveryDayItWasReadAndCountsOnceInEachTotal() {
+        List<Reading> readings = List.of(read(20L, Instant.parse("2026-12-03T20:00:00Z")),
+                finished(10L, "2025-11-02T12:00:00Z", "2026-11-30T20:00:00Z", "2026-12-04T20:00:00Z",
+                        "2026-12-05T21:00:00Z"));
+
+        var year = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.YEAR, PARIS, TODAY, true));
+        var all = MemberStatsService.compute(readings, LIBRARY, new Scope(StatsPeriod.ALL, PARIS, TODAY, true));
+
+        assertThat(year.chaptersRead()).isEqualTo(2);
+        assertThat(year.readingDays()).isEqualTo(4);
+        assertThat(year.currentStreak()).isEqualTo(3);
+        assertThat(year.longestStreak()).isEqualTo(3);
+        assertThat(year.months().subList(10, 12)).extracting(month -> month.chapters()).containsExactly(1L, 2L);
+        assertThat(Objects.requireNonNull(year.hours()).subList(21, 23)).containsExactly(3L, 1L);
+        assertThat(Objects.requireNonNull(year.days()).subList(179, 182)).extracting(day -> day.chapters())
+                .containsExactly(1L, 1L, 1L);
+        assertThat(year.topNovels()).extracting(novel -> novel.chapters()).containsExactly(1L, 1L);
+        assertThat(all.chaptersRead()).isEqualTo(2);
+        assertThat(all.readingDays()).isEqualTo(5);
+    }
+
     private static Reading read(@Nullable Long novelId, Instant time) {
-        return new Reading(novelId, time, true, 0);
+        return new Reading(novelId, time, List.of(), true, 0);
+    }
+
+    /** A chapter finished at each of these times, the last one its last reading. */
+    private static Reading finished(long novelId, String... times) {
+        List<Instant> finishes = Stream.of(times).map(Instant::parse).toList();
+
+        return new Reading(novelId, finishes.getLast(), finishes, true, 0);
     }
 }

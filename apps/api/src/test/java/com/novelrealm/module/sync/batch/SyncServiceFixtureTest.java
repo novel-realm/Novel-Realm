@@ -92,7 +92,7 @@ abstract class SyncServiceFixtureTest {
     }
 
     static SyncChapterPush chapter(String url) {
-        return new SyncChapterPush(url, "Chapter " + url, 1, null, null, null, null, null, 0);
+        return new SyncChapterPush(url, "Chapter " + url, 1, null, null, null, null, null, 0, null);
     }
 
     static SyncNovelPush withFavorite(SyncNovelPush novel, long addedAt, long at) {

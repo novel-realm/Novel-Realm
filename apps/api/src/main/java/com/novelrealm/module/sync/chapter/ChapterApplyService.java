@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.sync.chapter.ChapterFinishRepository.ChapterFinish;
 import com.novelrealm.module.sync.chapter.MemberChapterRepository.ChapterKey;
 import com.novelrealm.module.sync.exchange.SyncNovelId;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncChapterPush;
@@ -32,7 +33,8 @@ import com.novelrealm.module.sync.setting.HistoryClearApplyService.AppliedClears
 /**
  * Applies the chapters of a batch: each group the latest change wins, a reading stamped before a clear of the
  * history that covers it is cleared, and the reading time a batch adds is added once, whatever wins. The chapter of
- * the catalogue at the chapter's address is cached on its row once the catalogue holds it. A member holds at most
+ * the catalogue at the chapter's address is cached on its row once the catalogue holds it. Every finish of a chapter is
+ * kept, those of a change that lost included, since each is a reading the member did. A member holds at most
  * {@value #MAX_CHAPTERS} chapters: a new one past it is refused until the member's chapters shrink.
  */
 @Service
@@ -41,11 +43,14 @@ public class ChapterApplyService {
     static final int MAX_CHAPTERS = 1_000_000;
 
     private final MemberChapterRepository chapters;
+    private final ChapterFinishRepository finishes;
     private final CatalogLinkRepository links;
     private final SyncMergeService merge;
 
-    ChapterApplyService(MemberChapterRepository chapters, CatalogLinkRepository links, SyncMergeService merge) {
+    ChapterApplyService(MemberChapterRepository chapters, ChapterFinishRepository finishes,
+            CatalogLinkRepository links, SyncMergeService merge) {
         this.chapters = chapters;
+        this.finishes = finishes;
         this.links = links;
         this.merge = merge;
     }
@@ -84,6 +89,10 @@ public class ChapterApplyService {
         }
 
         chapters.upsert(scope.userId(), List.copyOf(written.values()));
+        finishes.add(pushed.stream().filter(chapter -> !refused.contains(chapter.key()))
+                .flatMap(chapter -> chapter.push().allFinishes().stream()
+                        .map(finishedAt -> new ChapterFinish(chapter.key(), finishedAt)))
+                .toList());
 
         return refused;
     }

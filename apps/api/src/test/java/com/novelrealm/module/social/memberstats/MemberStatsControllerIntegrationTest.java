@@ -190,6 +190,22 @@ class MemberStatsControllerIntegrationTest {
     }
 
     @Test
+    void aChapterFinishedYesterdayAndTodayCountsOnBothDaysAndOnceAmongTheChapters() throws Exception {
+        jdbc.sql("""
+                INSERT INTO member_chapter_finish (member_chapter_id, finished_at)
+                SELECT id, now() - ago * INTERVAL '1 day' FROM member_chapter, generate_series(0, 1) AS ago
+                WHERE user_id = ?
+                """).param(author).update();
+
+        JsonNode own = call(author, "?period=ALL&tz=Europe/Paris", 200);
+
+        assertThat(own.get("chaptersRead").asLong()).isOne();
+        assertThat(own.get("readingDays").asLong()).isEqualTo(2);
+        assertThat(own.get("currentStreak").asLong()).isEqualTo(2);
+        assertThat(own.at("/topNovels/0/chapters").asLong()).isOne();
+    }
+
+    @Test
     void theReadingTimeIsWhatTheDevicesSpentOnTheChaptersReadOrStarted() throws Exception {
         long row = jdbc.sql("SELECT member_novel_id FROM member_chapter WHERE user_id = ?").param(author)
                 .query(Long.class).single();

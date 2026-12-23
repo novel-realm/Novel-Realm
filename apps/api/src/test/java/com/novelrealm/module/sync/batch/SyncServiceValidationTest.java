@@ -90,7 +90,7 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
     @Test
     void notesTooLongRefuseTheWholeNovelSoThatItsReadingTimeAppliesOnceTheNotesAreCut() {
         Device phone = new Device(PHONE);
-        SyncChapterPush read = new SyncChapterPush("/saga/1", "One", 1, null, null, null, null, null, 100);
+        SyncChapterPush read = new SyncChapterPush("/saga/1", "One", 1, null, null, null, null, null, 100, null);
 
         SyncResponse refused = phone.send(new Batch()
                 .novel(withChapters(withFavorite(withNotes(novel("/saga"), "n".repeat(10_001), 100), 1, 100), read)));
@@ -155,6 +155,15 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
                 .containsExactlyInAnyOrder("reader.fontId", "reader.themeId", "anything.at.all");
         assertThat(answer.rejected()).allSatisfy(rejection -> assertThat(rejection.reason())
                 .isEqualTo(SyncRejectionKind.SYNC_PREFERENCE_INVALID));
+    }
+
+    @Test
+    void theAccentAnOlderAppStillSendsIsTaken() {
+        SyncResponse answer = new Device(PHONE).send(new Batch()
+                .preference(new SyncPreference("accent", "\"violet\"", 10)));
+
+        assertThat(answer.preferences()).extracting(SyncPreference::key).containsExactly("accent");
+        assertThat(answer.rejected()).isEmpty();
     }
 
     @Test
@@ -235,7 +244,7 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
     void valuesPastTheirColumnsAndEntriesSentTwiceApplyRatherThanFailingTheBatch() {
         UUID shelf = UUID.randomUUID();
         SyncNovelPush saga = withChapters(withSnapshot(novel("/saga"), new SyncSnapshot("Saga", null, null, 40_000)),
-                new SyncChapterPush("/saga/1", "Chapter", 1e39, null, null, null, null, null, 0));
+                new SyncChapterPush("/saga/1", "Chapter", 1e39, null, null, null, null, null, 0, null));
 
         SyncResponse answer = new Device(PHONE).send(new Batch()
                 .category(new SyncCategoryPush(shelf, new SyncText("Old", 10), null, null, null))
