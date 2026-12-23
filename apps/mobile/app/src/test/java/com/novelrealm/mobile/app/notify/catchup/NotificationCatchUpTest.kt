@@ -25,6 +25,7 @@ import org.junit.Before
 import org.junit.Test
 
 private const val TOKEN = "header.payload.signature"
+private const val ON_SCREEN = 25L
 
 class NotificationCatchUpTest {
 
@@ -57,6 +58,13 @@ class NotificationCatchUpTest {
 
         assertEquals(9L, store.highestSeq.value)
         assertEquals(emptyList<PushMessage>(), shown)
+    }
+
+    @Test
+    fun aFirstRunOnAnEmptyInboxStartsFromZero() = runTest {
+        assertTrue(catchUp.run())
+
+        assertEquals(0L, store.highestSeq.value)
     }
 
     @Test
@@ -111,6 +119,24 @@ class NotificationCatchUpTest {
         assertTrue(catchUp.run())
         assertEquals(listOf(6L), shown.map { it.seq })
         assertEquals(8L, store.highestSeq.value)
+    }
+
+    @Test
+    fun aReactionInTheConversationOnScreenIsReadThereAndRingsNowhere() = runTest {
+        val read = mutableListOf<Pair<String, Long>>()
+        val reactions = listOf(6L to ON_SCREEN, 7L to ON_SCREEN + 1).map { (seq, conversation) ->
+            with(api) { notification(id = seq).notice() }.copy(kind = "DM_REACTION", conversationId = conversation)
+        }
+
+        store.recordSeq(5)
+        api.onAlerts = { _, _ -> reactions }
+        api.onReadTarget = { kind, id -> read += kind to id }
+
+        NotificationCatchUp(notificationRepository(api), store, session, { ON_SCREEN }) { shown += it }.run()
+
+        assertEquals(listOf("CONVERSATION" to ON_SCREEN), read)
+        assertEquals(listOf(7L), shown.map { it.seq })
+        assertEquals(7L, store.highestSeq.value)
     }
 
     @Test

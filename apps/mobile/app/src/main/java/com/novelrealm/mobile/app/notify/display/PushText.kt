@@ -2,15 +2,16 @@ package com.novelrealm.mobile.app.notify.display
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.ui.notification.noticeHeadline
+import com.novelrealm.mobile.core.data.inbox.noticeHeadline
 
 data class PushText(val title: UiText, val body: UiText?)
 
 internal fun pushTextOf(message: PushMessage): PushText {
     val row = message.notice
     val actor = row.actorPseudo?.takeIf(String::isNotBlank)?.let(UiText::Raw)
-    val title = noticeHeadline(row.kind, listOfNotNull(actor), row.eventCount)
+    val title = noticeHeadline(row.noticeKind, listOfNotNull(actor), row.eventCount)
 
     return PushText(title.text, placeOf(row))
 }

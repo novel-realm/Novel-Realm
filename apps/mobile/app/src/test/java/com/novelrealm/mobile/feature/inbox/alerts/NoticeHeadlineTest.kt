@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.inbox.alerts
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.ui.notification.NoticeHeadline
+import com.novelrealm.mobile.core.data.inbox.NoticeHeadline
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import org.junit.Assert.assertEquals
@@ -20,12 +20,12 @@ class NoticeHeadlineTest {
         assertEquals(NoticeHeadline(UiText.Resource(R.string.inbox_notice_mention_headline,
             listOf(UiText.Resource(R.string.inbox_notice_someone_name))),
             listOf(UiText.Resource(R.string.inbox_notice_someone_name))),
-            single(inboxNotice("bell-2", KIND_MENTION).copy(actorPseudo = " ")).headline())
+            single(inboxNotice("bell-2", "MENTION").copy(actorPseudo = " ")).headline())
     }
 
     @Test
     fun aGroupNamesTwoPeopleOrTheLatestAndHowManyOthers() {
-        val lea = inboxNotice("bell-3", KIND_REACTION).copy(actorId = 1, actorPseudo = "Léa")
+        val lea = inboxNotice("bell-3", "REACTION").copy(actorId = 1, actorPseudo = "Léa")
         val marc = lea.copy(id = "bell-2", actorId = 2, actorPseudo = "Marc")
         val leaText = UiText.Raw("Léa")
         val marcText = UiText.Raw("Marc")
@@ -41,8 +41,24 @@ class NoticeHeadlineTest {
     }
 
     @Test
+    fun theLikesOfAPostNameTwoPeopleOrTheLatestAndHowManyOthers() {
+        val lea = inboxNotice("social-3", "POST_LIKE").copy(actorId = 1, actorPseudo = "Léa")
+        val marc = lea.copy(id = "social-2", actorId = 2, actorPseudo = "Marc")
+        val leaText = UiText.Raw("Léa")
+        val marcText = UiText.Raw("Marc")
+
+        assertEquals(headline(R.string.notification_post_like_title, leaText), single(lea).headline())
+        assertEquals(NoticeHeadline(UiText.Resource(R.string.inbox_notice_like_two_headline,
+            listOf(leaText, marcText)), listOf(leaText, marcText)), NoticeGroup(listOf(lea, marc)).headline())
+        assertEquals(NoticeHeadline(UiText.Plural(R.plurals.inbox_notice_like_many_headline, 1,
+            listOf(leaText, 1)), listOf(leaText)), single(lea.copy(eventCount = 2)).headline())
+        assertEquals(NoticeHeadline(UiText.Plural(R.plurals.inbox_notice_like_many_headline, 3,
+            listOf(leaText, 3)), listOf(leaText)), single(lea.copy(eventCount = 4)).headline())
+    }
+
+    @Test
     fun followEventsUseTheirOwnLocalizedHeadlineResources() {
-        val follower = inboxNotice("social-1", KIND_FOLLOWER)
+        val follower = inboxNotice("social-1", "NEW_FOLLOWER")
         val bob = UiText.Raw("Bob")
         val ann = UiText.Raw("Ann")
 
@@ -51,9 +67,9 @@ class NoticeHeadlineTest {
             listOf(bob, ann)), NoticeGroup(listOf(follower, follower.copy(id = "social-0", actorId = 15,
                 actorPseudo = "Ann"))).headline())
         assertEquals(headline(R.string.inbox_notice_request_headline, bob),
-            single(inboxNotice("social-2", KIND_REQUEST)).headline())
+            single(inboxNotice("social-2", "FOLLOW_REQUEST")).headline())
         assertEquals(headline(R.string.inbox_notice_accepted_headline, bob),
-            single(inboxNotice("social-3", KIND_ACCEPTED)).headline())
+            single(inboxNotice("social-3", "FOLLOW_REQUEST_ACCEPTED")).headline())
     }
 
     @Test
@@ -74,7 +90,16 @@ class NoticeHeadlineTest {
         assertEquals(NoticePreview.Text(UiText.Raw("Un passage")), reply.preview())
         assertEquals(NoticePreview.Masked, reply.copy(excerpt = null).preview())
         assertEquals(NoticePreview.None, reply.copy(excerpt = null, chapterId = null).preview())
-        assertEquals(NoticePreview.None, inboxNotice("social-4", KIND_FOLLOWER).preview())
+        assertEquals(NoticePreview.None, inboxNotice("social-4", "NEW_FOLLOWER").preview())
+    }
+
+    @Test
+    fun aReplyToAPostShowsHowItBeginsAndIsNeverHiddenAsASpoiler() {
+        val reply = inboxNotice("social-6", "POST_REPLY").copy(postId = 9, novelId = null, chapterId = null)
+
+        assertEquals(NoticePreview.Text(UiText.Raw("Un passage")), reply.preview())
+        assertEquals(NoticePreview.None, reply.copy(excerpt = null).preview())
+        assertEquals(NoticePreview.None, reply.copy(kind = "POST_LIKE").preview())
     }
 
     @Test
@@ -83,7 +108,7 @@ class NoticeHeadlineTest {
 
         assertEquals(listOf(UiText.Raw("Dune"), UiText.Resource(R.string.inbox_notice_chapter_short, listOf(5)),
             time), inboxNotice("bell-6").metaLine("relative-time"))
-        assertEquals(listOf(time), inboxNotice("social-5", KIND_FOLLOWER).metaLine("relative-time"))
+        assertEquals(listOf(time), inboxNotice("social-5", "NEW_FOLLOWER").metaLine("relative-time"))
     }
 
     private fun single(notice: SocialNoticeResponse) = NoticeGroup(listOf(notice))

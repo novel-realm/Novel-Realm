@@ -2,18 +2,26 @@ package com.novelrealm.mobile.app.notify.display
 
 import android.content.Context
 import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import com.novelrealm.client.model.NotificationType
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.notification.DeviceChannels
+import com.novelrealm.mobile.core.data.shade.AlertPlace
+import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private val SERVER_CHANNELS = setOf("direct_messages", "social", "reactions", "dm_request", "dm_reaction",
@@ -31,7 +39,7 @@ class PushChannelTest {
 
     @Test
     fun eachKindRingsOnItsChannel() {
-        val channels = NotificationType.entries.associateWith { channelOf(it.value) }
+        val channels = NotificationType.entries.associateWith { channelOf(NoticeKind.of(it.value)) }
 
         assertEquals(PushChannel.SOCIAL, channels[NotificationType.COMMENT_REPLY])
         assertEquals(PushChannel.MENTION, channels[NotificationType.MENTION])
@@ -49,7 +57,7 @@ class PushChannelTest {
 
     @Test
     fun disablingOneKindLeavesIndependentInteractionsEnabled() {
-        val device = DeviceChannels(true, true, true, disabledKinds = setOf("POST_LIKE"))
+        val device = DeviceChannels(true, disabled = setOf(NoticeKind.POST_LIKE))
 
         assertEquals(PushChannel.entries - PushChannel.POST_LIKE, PushChannel.entries.filter(device::allows))
         assertEquals(emptyList<PushChannel>(),
@@ -59,9 +67,7 @@ class PushChannelTest {
     @Test
     fun eachDisabledChannelSilencesExactlyOneCategory() {
         PushChannel.entries.forEach { off ->
-            val device = DeviceChannels(true, social = off != PushChannel.SOCIAL,
-                reactions = off != PushChannel.REACTIONS, direct = off != PushChannel.DIRECT,
-                disabledKinds = setOf(off.kind))
+            val device = DeviceChannels(true, disabled = setOf(off.kind))
 
             assertEquals(listOf(off), PushChannel.entries.filterNot(device::allows))
         }
@@ -79,7 +85,66 @@ class PushChannelTest {
         notifier.show(pushMessageOf(inboxNotice("bell-2", "MENTION"), 7))
         notifier.show(first)
 
-        assertEquals(listOf("bell-1", "bell-2"), manager.activeNotifications.map { it.tag }.sorted())
+        assertEquals(listOf("bell-1", "bell-2", "summary:bell"), manager.activeNotifications.map { it.tag }.sorted())
+    }
+
+    @Test
+    fun theStackOfTheAlertsLeadsToTheBellAndLeavesWithTheLastOne() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = NotificationManagerCompat.from(context)
+        val notifier = PushNotifier(context)
+        createPushChannels(context)
+        notifier.show(pushMessageOf(inboxNotice("bell-1", "MENTION"), 7))
+        notifier.show(pushMessageOf(inboxNotice("social-2", "POST_LIKE"), 7))
+
+        val posted = manager.activeNotifications.associate { it.tag to it.notification }
+        val stack = posted.getValue("summary:bell")
+        val opened = pushTargetOf(shadowOf(checkNotNull(stack.contentIntent)).savedIntent)
+
+        assertEquals(1, posted.values.map { it.group }.distinct().size)
+        assertEquals(PushTarget.of(AlertPlace.Bell), opened)
+
+        notifier.dismissRead(setOf("bell-1"))
+        assertEquals(setOf("social-2", "summary:bell"), manager.activeNotifications.map { it.tag }.toSet())
+
+        notifier.dismissRead(setOf("social-2"))
+        assertEquals(emptyList<String>(), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun anAlertThatComesLateTellsWhenItsEventHappened() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        createPushChannels(context)
+        PushNotifier(context).show(pushMessageOf(inboxNotice("bell-1", "MENTION"), 7))
+
+        val alert = NotificationManagerCompat.from(context).activeNotifications.single { it.tag == "bell-1" }
+            .notification
+
+        assertEquals(Instant.parse("2026-12-05T08:00:00Z").toEpochMilli(), alert.`when`)
+        assertEquals(NotificationCompat.CATEGORY_SOCIAL, alert.category)
+    }
+
+    @Test
+    fun aGroupRenewedKeepsItsSlotAndOneTheReaderSwipedStaysAway() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = NotificationManagerCompat.from(context)
+        val notifier = PushNotifier(context)
+        createPushChannels(context)
+
+        notifier.show(pushMessageOf(inboxNotice("bell-2", "MENTION"), 7))
+        assertEquals(listOf(PostedAlert("bell-2")), notifier.posted())
+        manager.cancel("bell-2", 0)
+
+        val group = inboxNotice("bell-1", "REACTION").copy(actorId = 7, eventCount = 2)
+        notifier.show(pushMessageOf(group, 7))
+        assertEquals(listOf(PostedAlert("bell-1", people = 2, actorId = 7)), notifier.posted())
+
+        notifier.renew(pushMessageOf(group.copy(actorId = 8, eventCount = 1), 7))
+        assertEquals(listOf(PostedAlert("bell-1", people = 1, actorId = 8)), notifier.posted())
+
+        manager.cancel("bell-1", 0)
+        notifier.renew(pushMessageOf(group, 7))
+        assertTrue(notifier.posted().isEmpty())
     }
 
     // The new chapters are the library update's to announce: the channel the server pushed them on leaves the settings.

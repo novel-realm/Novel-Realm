@@ -12,6 +12,9 @@ import com.novelrealm.client.model.PreviewResponse
 import com.novelrealm.mobile.app.notify.display.createPushChannels
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
+import com.novelrealm.mobile.core.data.shade.AlertPlace
+import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -27,6 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -62,7 +66,7 @@ class DirectAlertSyncTest {
         assertTrue(sync.reconcile())
 
         assertEquals(listOf("New"), history(4))
-        assertEquals(92L, manager.activeNotifications.single().notification.`when`)
+        assertEquals(92L, alerts().single().notification.`when`)
     }
 
     @Test
@@ -75,7 +79,7 @@ class DirectAlertSyncTest {
         store.startDirect(128, 90, 4)
         assertTrue(sync.reconcile())
         assertEquals(listOf("Original"), history(4))
-        assertEquals(1, manager.activeNotifications.size)
+        assertEquals(1, alerts().size)
 
         manager.cancel("dm:4", 0)
         store.startDirect(128, 90, 4)
@@ -141,7 +145,7 @@ class DirectAlertSyncTest {
 
         assertTrue(sync.reconcile())
 
-        assertEquals(listOf("dm:7"), manager.activeNotifications.map { it.tag })
+        assertEquals(listOf("dm:7"), alerts().map { it.tag })
         notifier.leave(4)
         unread = listOf(alert(4, 93, "New"))
         assertTrue(sync.reconcile())
@@ -212,7 +216,7 @@ class DirectAlertSyncTest {
         assertFalse(sync.reconcile())
 
         assertEquals(listOf("Original"), history(4))
-        assertEquals(1, manager.activeNotifications.size)
+        assertEquals(1, alerts().size)
     }
 
     @Test
@@ -236,12 +240,34 @@ class DirectAlertSyncTest {
 
         assertTrue(sync.reconcile())
 
-        val notification = manager.activeNotifications.single().notification
+        val notification = alerts().single().notification
         assertFalse(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Original"))
         assertFalse(notification.extras.containsKey(Notification.EXTRA_MESSAGES))
         notifier.blocked(2)
         assertTrue(manager.activeNotifications.isEmpty())
     }
+
+    @Test
+    fun severalConversationsStackUnderOneEntryThatLeadsToTheMessages() = runTest {
+        unread = listOf(alert(4, 91, "Original"), alert(7, 92, "Another"))
+        assertTrue(sync.reconcile())
+
+        val stack = manager.activeNotifications.single { it.tag == "summary:messages" }.notification
+        val opened = pushTargetOf(shadowOf(checkNotNull(stack.contentIntent)).savedIntent)
+        val chat = pushTargetOf(shadowOf(checkNotNull(alerts().first { it.tag == "dm:4" }.notification.contentIntent))
+            .savedIntent)
+
+        assertEquals(PushTarget.of(AlertPlace.Messages), opened)
+        assertEquals(PushTarget(91, conversationId = 4, recipientId = 128), chat)
+        assertEquals(listOf("messages"), manager.activeNotifications.map { it.notification.group }.distinct())
+
+        unread = listOf(alert(7, 92, "Another"))
+        assertTrue(sync.reconcile())
+        assertEquals(setOf("dm:7", "summary:messages"), manager.activeNotifications.map { it.tag }.toSet())
+    }
+
+    /** The alerts of the conversations, without the entry they stack under. */
+    private fun alerts() = manager.activeNotifications.filter { it.tag != "summary:messages" }
 
     private fun history(id: Long): List<String> {
         val entry = manager.activeNotifications.single { it.tag == "dm:$id" }

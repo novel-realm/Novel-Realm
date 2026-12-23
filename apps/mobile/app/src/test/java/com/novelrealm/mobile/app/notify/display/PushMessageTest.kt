@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.app.notify.display
 
+import com.novelrealm.mobile.core.data.inbox.noticeKind
+import com.novelrealm.mobile.core.data.inbox.notificationDestination
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -33,7 +35,16 @@ class PushMessageTest {
         val message = pushMessageOf(row, 7)
 
         assertEquals(4, message.notice.eventCount)
-        assertEquals(PushChannel.POST_LIKE, channelOf(message.notice.kind))
+        assertEquals(PushChannel.POST_LIKE, channelOf(message.notice.noticeKind))
+    }
+
+    @Test
+    fun anAlertCarriesTheChapterItWasAboutAndNoOtherPage() {
+        val reply = inboxNotice("bell-30")
+        val like = inboxNotice("social-1", "POST_LIKE").copy(postId = 9)
+
+        assertEquals(notificationDestination(reply), pushMessageOf(reply, 7).target.chapter)
+        assertEquals(null, pushMessageOf(like, 7).target.chapter)
     }
 
     @Test

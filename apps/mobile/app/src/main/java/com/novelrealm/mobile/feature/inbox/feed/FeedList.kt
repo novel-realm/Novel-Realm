@@ -32,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyContent
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
+import com.novelrealm.mobile.core.designsystem.scroll.StayAtTopEffect
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -81,6 +82,8 @@ internal fun <T> FeedList(page: FeedPage<T>, spec: FeedSpec<T>,
 
         return
     }
+
+    StayAtTopEffect(list, spec.key(page.items.first()))
 
     val sections = remember(page.items, spec.dateOf, day) { feedSections(page.items, spec.dateOf, day) }
 

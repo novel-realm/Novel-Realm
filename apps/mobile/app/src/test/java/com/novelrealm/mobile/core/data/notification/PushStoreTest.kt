@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.notification
 
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,7 +27,7 @@ class PushStoreTest {
         store.saveRegistration("token-1", ALL_CHANNELS_ON)
 
         assertTrue(store.isRegistered("token-1", ALL_CHANNELS_ON))
-        assertFalse(store.isRegistered("token-1", ALL_CHANNELS_ON.copy(reactions = false)))
+        assertFalse(store.isRegistered("token-1", ALL_CHANNELS_ON.copy(disabled = setOf(NoticeKind.REACTION))))
         assertFalse(store.isRegistered("token-2", ALL_CHANNELS_ON))
     }
 
@@ -34,13 +35,13 @@ class PushStoreTest {
     fun clearingForgetsEverythingTheSessionKept() {
         store.recordSeq(3)
         store.saveRegistration("token-1", ALL_CHANNELS_ON)
-        store.markPermissionAsked()
+        store.markPermissionAnswered()
 
         store.clear()
 
         assertNull(store.highestSeq.value)
         assertNull(store.registeredToken())
-        assertFalse(store.permissionAsked.value)
-        assertFalse(PushStore(storage).permissionAsked.value)
+        assertFalse(store.permissionAnswered.value)
+        assertFalse(PushStore(storage).permissionAnswered.value)
     }
 }

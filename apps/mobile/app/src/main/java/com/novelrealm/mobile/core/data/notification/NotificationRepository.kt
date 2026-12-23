@@ -7,6 +7,7 @@ import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.concurrent.ConcurrentHashMap
@@ -31,10 +32,12 @@ class NotificationRepository(
     now: () -> Long = System::nanoTime,
 ) : SessionScoped {
 
-    private val reads = NotificationReads(now) { inbox.page(false, null, 1).unreadCount }
+    private val reads = NotificationReads(now, inbox::count)
     val unread = reads.unread
     val changes = reads.changes
     val localReads = reads.localReads
+
+    val tapped = TappedNotices()
 
     /**
      * The unread notifications that came, or grew, after [after], the oldest first: one page of what the catch-up
@@ -44,9 +47,9 @@ class NotificationRepository(
         inbox.api.alerts(after, CATCH_UP_PAGE_SIZE)
     }
 
-    /** The seq of the newest notification of the user, 0 without any: where a first catch-up starts from. */
-    suspend fun latestSeq(): ApiResult<Long> = safeApiCall {
-        inbox.page(false, null, 1).items.firstOrNull()?.seq ?: 0L
+    /** The newest notifications of the user, at most [count] of them. */
+    suspend fun newest(count: Int, unreadOnly: Boolean = false): ApiResult<List<SocialNoticeResponse>> = safeApiCall {
+        inbox.page(unreadOnly, null, count).items
     }
 
     /**
@@ -59,12 +62,10 @@ class NotificationRepository(
 
     suspend fun target(id: String) = safeApiCall { inbox.api.noticeTarget(id) }
 
-    /** Null acknowledges the whole inbox. A partial read keeps the current badge until the server answers. */
-    suspend fun acknowledge(keys: List<String>?) = reads.write({ if (keys == null) 0L else it }) {
-        inbox.acknowledge(keys)
+    /** Null marks the whole inbox. A partial mark keeps the current badge until the server answers. */
+    suspend fun mark(keys: List<String>?, read: Boolean) = reads.write({ if (keys == null) 0L else it }) {
+        if (read) inbox.acknowledge(keys) else inbox.markUnread(keys.orEmpty())
     }
-
-    suspend fun markUnread(id: String) = reads.write({ it }) { inbox.markUnread(id) }
 
     suspend fun readTarget(kind: String, id: Long) = reads.write({ it }) { inbox.api.readTarget(kind, id) }
 
@@ -77,7 +78,24 @@ class NotificationRepository(
 
     suspend fun refresh(localRead: Boolean = false) = reads.refresh(localRead)
 
+    /**
+     * The server says the bell changed: the live stream with the badge, which then needs no request, a push without
+     * [count], which is asked. Whether the lines changed too, elsewhere: both also echo what this app just wrote, which
+     * it already shows.
+     */
+    suspend fun heard(count: Long? = null): Boolean = reads.heard(count)
+
     override fun onSessionEnded() = reads.onSessionEnded()
+}
+
+/** The notices a tap is opening, which show read before the server knows, and unread again if they cannot open. */
+class TappedNotices {
+    private val opening = MutableStateFlow(emptySet<String>())
+    val keys = opening.asStateFlow()
+
+    fun opening(ids: Set<String>) = opening.update { it + ids }
+
+    fun opened(ids: Set<String>) = opening.update { it - ids }
 }
 
 private class NotificationReads(private val now: () -> Long, private val fetchCount: suspend () -> Long) {
@@ -95,6 +113,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
 
     private val counting = Mutex()
     @Volatile private var countSentAt: Long? = null
+    @Volatile private var writtenAt: Long? = null
     private val readTargets: MutableSet<Pair<SourceKind, Long>> = ConcurrentHashMap.newKeySet()
 
     /**
@@ -142,6 +161,8 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
             val anyRead = result.response.marked > 0
             badge.value = count
 
+            if (anyRead) writtenAt = now()
+
             if (anyRead || countChanged) changed(localRead = anyRead)
         }
 
@@ -155,17 +176,39 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         optimisticCount: (Long) -> Long,
         call: suspend () -> Unit,
     ): ApiResult<Unit> = withContext(NonCancellable) {
-        val result = inSession(call, optimisticCount) {
+        // The count follows its write before anything else, for the stream's echo of the write to find it there.
+        val result = inSession({ call(); safeApiCall(fetchCount).dataOrNull() }, optimisticCount) { count ->
+            count?.let(::counted)
+            writtenAt = now()
             readTargets.clear()
             changed(localRead = true)
         }
 
-        if (result is ApiResult.Success) refreshCount()
+        if (result is ApiResult.Error) result else ApiResult.Success(Unit)
+    }
 
-        result
+    suspend fun heard(announced: Long?): Boolean {
+        var news = false
+
+        val answer = inSession({ announced ?: fetchCount() }) { count ->
+            val echo = count == badge.value && writtenAt?.let { now() - it < CHECK_INTERVAL_NANOS } == true
+            news = !echo
+            counted(count)
+
+            if (news) {
+                readTargets.clear()
+                changed(localRead = false)
+            }
+        }
+
+        if (answer is ApiResult.Error && announced == null) refresh(localRead = false)
+
+        return news
     }
 
     suspend fun refresh(localRead: Boolean) {
+        if (localRead) writtenAt = now()
+
         readTargets.clear()
         changed(localRead)
         refreshCount()
@@ -176,7 +219,13 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         session++
         badge.value = 0
         countSentAt = null
+        writtenAt = null
         readTargets.clear()
+    }
+
+    private fun counted(count: Long) {
+        badge.value = count
+        countSentAt = now()
     }
 
     private fun changed(localRead: Boolean) {

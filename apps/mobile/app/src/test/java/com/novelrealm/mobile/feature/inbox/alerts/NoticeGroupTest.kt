@@ -85,8 +85,8 @@ class NoticeGroupTest {
     }
 
     private fun reaction(id: String, actor: Long, pseudo: String) =
-        inboxNotice(id, KIND_REACTION).copy(actorId = actor, actorPseudo = pseudo)
+        inboxNotice(id, "REACTION").copy(actorId = actor, actorPseudo = pseudo)
 
     private fun follower(id: String, actor: Long, pseudo: String) =
-        inboxNotice(id, KIND_FOLLOWER).copy(actorId = actor, actorPseudo = pseudo, novelId = null, chapterId = null)
+        inboxNotice(id, "NEW_FOLLOWER").copy(actorId = actor, actorPseudo = pseudo, novelId = null, chapterId = null)
 }

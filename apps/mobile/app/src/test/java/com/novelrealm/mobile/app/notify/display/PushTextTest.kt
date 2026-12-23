@@ -47,6 +47,16 @@ class PushTextTest {
     }
 
     @Test
+    fun theLikesOfAPostNameTheLatestAndCountTheOthers() {
+        val like = REPLY.copy(kind = "POST_LIKE")
+
+        assertEquals(UiText.Resource(R.string.notification_post_like_title, listOf(UiText.Raw("Bob"))),
+            text(like).title)
+        assertEquals(UiText.Plural(R.plurals.inbox_notice_like_many_headline, 1,
+            listOf(UiText.Raw("Bob"), 1)), text(like.copy(eventCount = 2)).title)
+    }
+
+    @Test
     fun aKindThisVersionDoesNotKnowGuessesNothing() {
         val unknown = REPLY.copy(kind = "FUTURE")
 

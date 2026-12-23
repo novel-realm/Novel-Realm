@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.novelrealm.mobile.core.data.accountdata.accountJobTag
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.WriteFate
@@ -48,6 +49,7 @@ class MessageDeliveryWorker private constructor(context: Context, params: Worker
         internal fun enqueue(context: Context, push: DirectPush) {
             val work = OneTimeWorkRequestBuilder<MessageDeliveryWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .addTag(accountJobTag(push.recipientId))
                 .setInputData(workDataOf("account" to push.recipientId, "conversation" to push.conversationId,
                     "message" to push.messageId))
                 .build()

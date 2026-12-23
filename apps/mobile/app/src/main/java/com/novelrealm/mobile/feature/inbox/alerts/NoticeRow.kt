@@ -23,10 +23,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.ui.notification.NoticeHeadline
-import com.novelrealm.mobile.core.designsystem.button.NrPillButton
-import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
-import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
+import com.novelrealm.mobile.core.data.inbox.noticeKind
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.data.inbox.NoticeHeadline
+import com.novelrealm.mobile.core.ui.person.RequestAnswerPills
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
@@ -90,7 +91,7 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
                     overflow = TextOverflow.Ellipsis))
         }
 
-        if (lead.kind == KIND_REQUEST) RequestAnswers(row.answering, events.answer)
+        if (lead.noticeKind == NoticeKind.FOLLOW_REQUEST) RequestAnswerPills(row.answering, events.answer)
     }
 }
 
@@ -101,22 +102,8 @@ private fun NoticePreviewLine(notice: SocialNoticeResponse, open: () -> Unit) {
         is NoticePreview.Text -> NrText(NrTextRole.Secondary, preview.text.resolve(),
             options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis))
-        NoticePreview.Masked -> SpoilerGuard(open) {}
+        NoticePreview.Masked -> SpoilerGuard(NrVeilReason.Marked, open) {}
         NoticePreview.None -> Unit
-    }
-}
-
-@Composable
-private fun RequestAnswers(answering: Boolean, answer: (Boolean) -> Unit) {
-    val accept = stringResource(R.string.inbox_notice_accept_label)
-    val acceptDescription = stringResource(R.string.inbox_notice_accept_description)
-    val decline = stringResource(R.string.inbox_notice_decline_label)
-    val declineDescription = stringResource(R.string.inbox_notice_decline_description)
-
-    Row(Modifier.padding(top = NrSpace.xs), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrPillButton(NrPillSpec(accept, busy = answering, clickLabel = acceptDescription), { answer(true) })
-        NrPillButton(NrPillSpec(decline, NrPillStyle.Outlined, clickLabel = declineDescription),
-            { if (!answering) answer(false) })
     }
 }
 

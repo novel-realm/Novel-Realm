@@ -20,10 +20,7 @@ internal fun notificationDestination(notice: SocialNoticeResponse): CommunityCha
 
     val base = CommunityChapter(CommunityNovel(novel, notice.novelRef), chapter, notice.chapterRef)
 
-    return when (notice.kind) {
-        "MENTION", "REACTION", "COMMENT_REPLY" -> base.commentTarget(notice)
-        else -> null
-    }
+    return base.takeIf { notice.noticeKind.onComment }?.commentTarget(notice)
 }
 
 private fun CommunityChapter.commentTarget(notice: SocialNoticeResponse): CommunityChapter? {

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.inbox
 
+import com.novelrealm.client.api.SocialInboxApi
 import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.client.model.SocialInboxResponse
 import com.novelrealm.client.model.SourceKind
@@ -40,7 +41,7 @@ class InboxUnreadRepositoryTest {
         val first = repository()
         val second = repository()
         assertTrue(second.page(false, null).items.single().read)
-        first.markUnread(row.id)
+        first.markUnread(listOf(row.id))
         assertEquals(1L, second.page(true, null).unreadCount)
         assertFalse(second.page(false, null).items.single().read)
         second.acknowledge(listOf(row.id))
@@ -62,12 +63,33 @@ class InboxUnreadRepositoryTest {
     }
 
     @Test
+    fun aGroupPastTheLimitOfTheServerGoesInSeveralWrites() = runTest {
+        val sizes = mutableListOf<Int>()
+        val limited = object : SocialInboxApi by api {
+            override suspend fun readGroup(keys: List<String>) {
+                sizes += keys.size
+            }
+
+            override suspend fun unreadGroup(keys: List<String>) {
+                sizes += keys.size
+            }
+        }
+
+        val inbox = InboxUnreadRepository(limited)
+        val keys = (1..120).map { "social-$it" }
+        inbox.acknowledge(keys)
+        inbox.markUnread(keys)
+
+        assertEquals(listOf(100, 20, 100, 20), sizes)
+    }
+
+    @Test
     fun hiddenAndAlreadyUnreadTargetsNeverInflateTheBadge() = runTest {
         api.onInbox = { _, _, _ -> SocialInboxResponse(emptyList(), null, 1) }
 
         val inbox = repository()
-        inbox.markUnread("social-1")
-        inbox.markUnread("social-1")
+        inbox.markUnread(listOf("social-1"))
+        inbox.markUnread(listOf("social-1"))
 
         val page = inbox.page(false, null)
 
@@ -87,7 +109,7 @@ class InboxUnreadRepositoryTest {
         }
 
         val inbox = repository()
-        inbox.markUnread("bell-7")
+        inbox.markUnread(listOf("bell-7"))
         assertEquals(2L, inbox.page(true, "next").unreadCount)
         assertEquals(1, calls)
     }

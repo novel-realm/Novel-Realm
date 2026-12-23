@@ -12,16 +12,16 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.novelrealm.mobile.app.cardprinter.CardPrinting
 import com.novelrealm.mobile.app.cardprinter.CardPrintingOwner
-import com.novelrealm.mobile.app.notify.display.LOCAL_NOTIFICATION_ID
-import com.novelrealm.mobile.app.notify.display.PushTarget
-import com.novelrealm.mobile.app.notify.display.pushTargetOf
 import com.novelrealm.mobile.app.root.AppRootAction
 import com.novelrealm.mobile.app.root.AppRootScreen
 import com.novelrealm.mobile.app.root.AppRootViewModel
+import com.novelrealm.mobile.app.startup.keepSplashTheme
 import com.novelrealm.mobile.core.data.language.AppLocale
-import com.novelrealm.mobile.core.data.libraryupdate.notify.localTargetOf
+import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.core.ui.startup.FirstDrawGate
 import com.novelrealm.mobile.core.ui.startup.FirstDrawOwner
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
@@ -70,6 +70,11 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
 
         gate = FirstDrawGate(held = savedInstanceState == null && opensLibrary(intent))
         setContent { AppRootScreen() }
+
+        lifecycleScope.launch {
+            rootViewModel.uiState.map { it.themeMode }.distinctUntilChanged().collect(::keepSplashTheme)
+        }
+
         gate.hold(findViewById(android.R.id.content)) { window.decorView.post { app?.onFirstFrame() } }
     }
 
@@ -99,7 +104,7 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
     }
 
     /** A plain launch of a signed-in reader opens on the library, which holds the splash until it can draw. */
-    private fun opensLibrary(intent: Intent): Boolean = targetOf(intent) == null && intent.data == null &&
+    private fun opensLibrary(intent: Intent): Boolean = pushTargetOf(intent) == null && intent.data == null &&
         app?.appContainer?.sessionStore?.isAuthenticated?.value == true
 
     override fun onNewIntent(intent: Intent) {
@@ -123,11 +128,6 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
     }
 
     private fun openNotification(intent: Intent) {
-        targetOf(intent)?.let { target -> rootViewModel.onAction(AppRootAction.OpenNotification(target)) }
+        pushTargetOf(intent)?.let { target -> rootViewModel.onAction(AppRootAction.OpenNotification(target)) }
     }
-
-    // A notification of the library update names its profile: its ids mean nothing in another one.
-    private fun targetOf(intent: Intent): PushTarget? = pushTargetOf(intent) ?: localTargetOf(intent)
-        ?.takeIf { it.profile == app?.appContainer?.database?.profiles?.session?.value?.key?.name }
-        ?.let { PushTarget(LOCAL_NOTIFICATION_ID, it.novelId, it.chapterId, local = true) }
 }
