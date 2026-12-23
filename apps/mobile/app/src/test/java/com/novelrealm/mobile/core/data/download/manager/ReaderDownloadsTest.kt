@@ -53,7 +53,8 @@ class ReaderDownloadsTest {
         val chapterRepository = ChapterRepository(bed.db.handler)
         val next = GetNextChapters(GetChaptersByNovelId(chapterRepository), GetNovel(NovelRepository(bed.db.handler)),
             HistoryRepository(bed.db.handler), GetChapter(chapterRepository))
-        val reader = ReaderDownloads(bed.manager, next, LibraryPreferences(InMemoryPreferenceStore()))
+        val reader = ReaderDownloads(bed.manager, bed.deleteDownload, next,
+            LibraryPreferences(InMemoryPreferenceStore()))
 
         return Reading(bed, reader, novel, added.sortedBy { it.chapterNumber })
     }

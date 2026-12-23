@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.data.download.files.DownloadTargets
 import com.novelrealm.mobile.core.data.download.files.SourceKeys
 import com.novelrealm.mobile.core.data.download.files.StorageMeter
 import com.novelrealm.mobile.core.data.download.files.scanDownloads
+import com.novelrealm.mobile.core.data.download.manager.DeleteDownload
 import com.novelrealm.mobile.core.data.download.manager.DownloadLookups
 import com.novelrealm.mobile.core.data.download.manager.DownloadManager
 import com.novelrealm.mobile.core.data.download.manager.DownloadPendingDeleter
@@ -173,6 +174,10 @@ class DownloadTestbed private constructor(val db: DatabaseFixture, val scope: Co
         NovelCategoryRepository(db.handler), CategoryRepository(db.handler)::getAll,
         { if (it.source == TEST_SOURCE_ID) source else null }, preferences)
     val manager = DownloadManager(downloader, targets, pendingDeleter, lookups, work, io)
+
+    /** The addresses of the chapters another account of the phone has still to read. */
+    val unreadByAnother = mutableSetOf<String>()
+    val deleteDownload = DeleteDownload(manager) { _, _, urls -> urls.filterTo(HashSet()) { it in unreadByAnother } }
 
     /** A novel of the test site in the library, with [count] chapters numbered from 1, the newest listed first. */
     suspend fun novelWithChapters(count: Int, title: String = "A River"): Pair<Novel, List<Chapter>> {

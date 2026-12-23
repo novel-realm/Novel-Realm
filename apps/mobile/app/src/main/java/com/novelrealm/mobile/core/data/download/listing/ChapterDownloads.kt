@@ -77,7 +77,7 @@ class ChapterDownloads(private val manager: DownloadManager, val downloadedOnly:
         manager.cancelQueuedDownloads(listOf(queued))
     }
 
-    /** Deletes the downloads of [chapters] of [novel], but those the settings keep. */
+    /** Deletes the downloads of [chapters] of [novel], which the member chose. */
     suspend fun delete(novel: Novel, chapters: List<Chapter>) = manager.deleteChapters(chapters, novel)
 
     /** Whether a chapter of [novel] is in the queue, which [deleteNovel] empties of it. */

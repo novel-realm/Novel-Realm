@@ -27,6 +27,7 @@ import com.novelrealm.mobile.core.data.download.queue.Downloader
 import com.novelrealm.mobile.core.data.download.queue.DownloaderParts
 import com.novelrealm.mobile.core.data.download.queue.StoredDownload
 import com.novelrealm.mobile.core.data.download.storage.StorageRepository
+import com.novelrealm.mobile.core.data.download.storage.UnreadOnPhone
 import com.novelrealm.mobile.core.data.download.work.AndroidDownloadNetwork
 import com.novelrealm.mobile.core.data.download.work.DownloadNotifier
 import com.novelrealm.mobile.core.data.download.work.DownloadQueueRepository
@@ -39,7 +40,7 @@ import com.novelrealm.mobile.core.data.novellookup.GetNovel
 import com.novelrealm.mobile.core.data.novelsource.NovelSources
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
-import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import com.novelrealm.mobile.core.data.syncprofile.ProfileDatabases
 import com.novelrealm.mobile.core.database.profile.ProfileDatabase
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
@@ -53,10 +54,13 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** What the downloads are built from: the profile's database, the settings, and the sources, read when first used. */
+/**
+ * What the downloads are built from: the profile open and those of the phone, the settings, and the sources, read when
+ * first used.
+ */
 class DownloadsInput(
     val profiles: ProfileDatabase,
-    val handler: DatabaseHandler,
+    val phone: ProfileDatabases,
     val preferences: DownloadPreferences,
     val library: LibraryPreferences,
     val base: BasePreferences,
@@ -70,10 +74,11 @@ class DownloadsInput(
 class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, io: CoroutineContext) {
 
     private val appContext = context.applicationContext
-    private val sources = SourceRepository(input.handler)
+    private val handler = input.phone.handler
+    private val sources = SourceRepository(handler)
     private val novelSources by lazy { NovelSources(sources, input.registry()) }
-    private val novels = NovelRepository(input.handler)
-    private val chapters = ChapterRepository(input.handler)
+    private val novels = NovelRepository(handler)
+    private val chapters = ChapterRepository(handler)
     private val provider = DownloadProvider(
         root = File(appContext.filesDir, DOWNLOADS_FOLDER),
         sourceKeys = SourceKeys { sources.getSource(it)?.key },
@@ -88,14 +93,14 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
     private val space = DownloadSpaceCheck(AndroidStorageMeter(appContext))
     private val network = AndroidDownloadNetwork(appContext)
     private val targets = DownloadTargets(provider, cache, space)
-    private val store = DownloadStore(input.handler)
+    private val store = DownloadStore(handler)
     private val queue = DownloadQueue(store)
     private val notifier = DownloadNotifier(appContext, queue.queueState) { input.profiles.session.value?.key?.name }
     private val lookups = DownloadLookups(
         novels = novels,
         chapters = chapters,
-        categories = NovelCategoryRepository(input.handler),
-        allCategories = CategoryRepository(input.handler)::getAll,
+        categories = NovelCategoryRepository(handler),
+        allCategories = CategoryRepository(handler)::getAll,
         sources = { novelSources.of(it).source },
         preferences = input.preferences,
     )
@@ -119,13 +124,13 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
         io = io,
     )
 
-    val deleteDownload = DeleteDownload(manager)
+    val deleteDownload = DeleteDownload(manager, UnreadOnPhone(input.phone))
 
     /** The downloads of the chapters a list shows, for the novel page, Updates and the library. */
     val listing = ChapterDownloads(manager, input.base.downloadedOnly.changes())
 
-    val reader = ReaderDownloads(manager,
-        GetNextChapters(GetChaptersByNovelId(chapters), GetNovel(novels), HistoryRepository(input.handler),
+    val reader = ReaderDownloads(manager, deleteDownload,
+        GetNextChapters(GetChaptersByNovelId(chapters), GetNovel(novels), HistoryRepository(handler),
             GetChapter(chapters)),
         input.library)
 

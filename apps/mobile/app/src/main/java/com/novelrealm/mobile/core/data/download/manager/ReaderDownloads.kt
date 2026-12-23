@@ -22,18 +22,20 @@ import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 /** What the reader asks of the downloads as the member reads: download ahead, and delete what is read. */
 class ReaderDownloads(
     private val downloadManager: DownloadManager,
+    private val deleteDownload: DeleteDownload,
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
 ) {
 
     /**
      * Downloads the chapters after [next], as many as the settings ask; the reader calls it as the member reads past a
-     * quarter of [current]. As Mihon, only when [current] and [next] are downloaded already.
+     * quarter of [current]. As Mihon, only when [current] and [next] are downloaded already; nothing follows a [next]
+     * the site removed.
      */
     suspend fun downloadAhead(novel: Novel, current: Chapter, next: Chapter?) {
         val amount = downloadManager.lookups.preferences.autoDownloadWhileReading.get()
         val from = next?.takeIf {
-            amount > 0 && downloadManager.isChapterDownloaded(current.url, novel) &&
+            amount > 0 && it.removedAt == null && downloadManager.isChapterDownloaded(current.url, novel) &&
                 downloadManager.isChapterDownloaded(it.url, novel)
         } ?: return
 
@@ -70,9 +72,9 @@ class ReaderDownloads(
             emptyList()
         }
 
-        downloadManager.enqueueChaptersToDelete(listOf(toDelete.copy(read = true)) + duplicates, novel)
+        deleteDownload.enqueue(listOf(toDelete.copy(read = true)) + duplicates, novel)
     }
 
     /** Deletes what the reader kept to delete, as it closes. */
-    suspend fun deletePending() = downloadManager.deletePendingChapters()
+    suspend fun deletePending() = deleteDownload.deletePending()
 }

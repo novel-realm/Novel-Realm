@@ -12,6 +12,8 @@ import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.syncprofile.ProfileDatabases
+import com.novelrealm.mobile.core.data.syncprofile.ProfileFiles
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
@@ -52,8 +54,10 @@ class DownloadsTest {
         val store = InMemoryPreferenceStore()
         val registry = SourceRegistry(MutableStateFlow(ExtensionCatalog.EMPTY), MutableStateFlow(emptySet()),
             SourceFactory(OkHttpClient(), folder.root, backgroundScope), backgroundScope, { LISTED })
-        val input = DownloadsInput(fixture.profiles, fixture.handler, DownloadPreferences(store),
-            LibraryPreferences(store), BasePreferences(store)) { registry }
+        val phone = ProfileDatabases(ProfileFiles(folder.root), { error("The phone has no other profile") },
+            fixture.handler)
+        val input = DownloadsInput(fixture.profiles, phone, DownloadPreferences(store), LibraryPreferences(store),
+            BasePreferences(store)) { registry }
 
         return Downloads(ApplicationProvider.getApplicationContext<Context>(), input, backgroundScope,
             UnconfinedTestDispatcher(testScheduler))

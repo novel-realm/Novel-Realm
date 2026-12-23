@@ -87,24 +87,28 @@ class DownloadManagerTest {
     }
 
     @Test
-    fun aBookmarkedChapterIsKeptUnlessTheSettingsSayOtherwise() = runTest {
+    fun aDeletionByHandTakesTheBookmarksAndTheShelvesTheSettingsKeep() = runTest {
         val bed = bed()
         val (novel, chapters) = bed.novelWithChapters(2)
+        val categories = CategoryRepository(bed.db.handler)
 
-        ChapterRepository(bed.db.handler).update(ChapterUpdate(chapters[0].id) { bookmark = true })
+        categories.insert(NewCategory("Summer", 0))
 
-        val stored = ChapterRepository(bed.db.handler).getChaptersByNovelId(novel.id)
+        val summer = categories.getAll().single { it.name == "Summer" }
+
+        NovelCategoryRepository(bed.db.handler).setNovelCategories(novel.id, listOf(summer.id))
+        bed.preferences.removeExcludeCategories.set(setOf(summer.settingKey))
+        ChapterRepository(bed.db.handler).updateAll(chapters.map {
+            ChapterUpdate(it.id) {
+                read = true
+                bookmark = true
+            }
+        })
 
         chapters.forEach { bed.writeOnDisk(novel, it) }
-        bed.manager.deleteChapters(stored, novel)
+        bed.manager.deleteChapters(ChapterRepository(bed.db.handler).getChaptersByNovelId(novel.id), novel)
 
-        assertTrue(bed.manager.isChapterDownloaded(chapters[0].url, novel))
-        assertFalse(bed.manager.isChapterDownloaded(chapters[1].url, novel))
-
-        bed.preferences.removeBookmarkedChapters.set(true)
-        bed.manager.deleteChapters(stored, novel)
-
-        assertFalse(bed.manager.isChapterDownloaded(chapters[0].url, novel))
+        assertEquals(emptySet<Long>(), bed.manager.getDownloadedChapterIds(chapters, novel))
     }
 
     @Test
@@ -120,8 +124,8 @@ class DownloadManagerTest {
         NovelCategoryRepository(bed.db.handler).setNovelCategories(novel.id, listOf(summer.id))
         bed.preferences.removeExcludeCategories.set(setOf(summer.settingKey))
         bed.writeOnDisk(novel, chapters[0])
-        bed.manager.enqueueChaptersToDelete(listOf(chapters[0].copy(read = true)), novel)
-        bed.manager.deletePendingChapters()
+        bed.deleteDownload.enqueue(listOf(chapters[0].copy(read = true)), novel)
+        bed.deleteDownload.deletePending()
 
         assertTrue(bed.manager.isChapterDownloaded(chapters[0].url, novel))
     }
@@ -132,11 +136,11 @@ class DownloadManagerTest {
         val (novel, chapters) = bed.novelWithChapters(3)
 
         chapters.forEach { bed.writeOnDisk(novel, it) }
-        bed.manager.enqueueChaptersToDelete(chapters.take(2), novel)
+        bed.deleteDownload.enqueue(chapters.take(2), novel)
 
         assertEquals(3, bed.manager.getDownloadCount())
 
-        bed.manager.deletePendingChapters()
+        bed.deleteDownload.deletePending()
 
         assertEquals(setOf(chapters[2].id), bed.manager.getDownloadedChapterIds(chapters, novel))
     }
