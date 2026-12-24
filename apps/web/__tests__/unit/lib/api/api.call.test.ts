@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { call } from '@/lib/api/api.call'
+import { addressOf, call } from '@/lib/api/api.call'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -24,5 +24,13 @@ describe('call', () => {
 
     expect(comment).toEqual({ id: 3 })
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBe('{"body":"Edited"}')
+  })
+})
+
+describe('addressOf', () => {
+  it('writes the address of a read with its parameters in place', () => {
+    expect(addressOf('/api/admin/reports/submissions/{id}/images/{position}', { id: 7, position: 1 })).toBe(
+      'http://localhost:8080/api/admin/reports/submissions/7/images/1',
+    )
   })
 })

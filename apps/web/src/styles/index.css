@@ -3,13 +3,14 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/geist';
 @import '@fontsource-variable/sora';
 
 /* The default theme of the app, Mihon's, colour for colour and role for role (TachiyomiColorScheme.kt), light or dark as
    the device is set: neutral surfaces, and blue for what can be acted on. docs/design/design-system.md gives the roles. */
 
 @theme inline {
-  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --font-sans: var(--text-face), system-ui, sans-serif;
   --font-heading: 'Sora Variable', var(--font-sans);
 
   --color-background: var(--background);
@@ -32,6 +33,14 @@
   --color-rift-plain: var(--rift-plain);
   --color-rift-shaded: var(--rift-shaded);
 
+  /* The admin space alone: its rail, the grid of its charts, a series and the period before it, and two states. */
+  --color-sidebar: var(--sidebar);
+  --color-grid: var(--grid);
+  --color-series: var(--series);
+  --color-series-past: var(--series-past);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.6);
   --radius-lg: var(--radius);
@@ -42,6 +51,7 @@
 }
 
 :root {
+  --text-face: 'Figtree Variable';
   --radius: 0.75rem;
   color-scheme: light dark;
 
@@ -104,6 +114,46 @@
   }
 }
 
+/* The admin space, under /admin: neutral greys and one blue, light or dark as the button of its header says, or as the
+   device is set. The attributes sit on the root, so that a menu or a dialog drawn outside the page follows too. */
+:root[data-space='admin'] {
+  --radius: 0.5rem;
+  --text-face: 'Geist Variable';
+
+  --background: light-dark(#ffffff, #151517);
+  --foreground: light-dark(#18181b, #f1f1f4);
+  --muted: light-dark(#f6f7f9, #1c1c1f);
+  --muted-foreground: light-dark(#5c606a, #acacb6);
+  --primary: light-dark(#0058ca, #a9c2ff);
+  --primary-foreground: light-dark(#ffffff, #0c1a3a);
+  --primary-active: light-dark(#004db2, #bccfff);
+  --secondary: var(--accent);
+  --secondary-foreground: var(--foreground);
+  --accent: light-dark(#f1f2f5, #212125);
+  --accent-foreground: var(--foreground);
+  --destructive: light-dark(#b42a33, #ff8a8c);
+  --border: light-dark(#e2e4e9, #2d2d32);
+  --input: var(--border);
+  --ring: var(--primary);
+
+  --sidebar: light-dark(#f7f8fa, #111113);
+  --grid: light-dark(#eceef1, #27272b);
+  --series: light-dark(#2f6fe0, #6f9dfb);
+  --series-past: light-dark(#8d919c, #a2a2ad);
+  --success: light-dark(#0a7353, #4cc596);
+  --warning: light-dark(#8f5700, #f2b856);
+  --scrim: rgb(0 0 0 / 0.47);
+  --float: 0 14px 40px light-dark(rgb(24 24 27 / 0.12), rgb(0 0 0 / 0.53));
+}
+
+:root[data-space='admin'][data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-space='admin'][data-theme='dark'] {
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -113,6 +163,11 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  :root[data-space='admin'] body {
+    font-size: 13.5px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
   }
   ::selection {
     background: color-mix(in oklab, var(--primary) 35%, transparent);
@@ -125,6 +180,15 @@
   line-height: 0.99;
   letter-spacing: -0.03em;
   text-wrap: balance;
+}
+
+/* The side margin of a page of the admin space, and the shadow of what floats over it. */
+@utility px-edge {
+  padding-inline: clamp(16px, 2.25vw, 40px);
+}
+
+@utility shadow-float {
+  box-shadow: var(--float);
 }
 
 @layer components {
