@@ -22,7 +22,7 @@ internal fun ApiResult.Error.authError(): AuthError {
 }
 
 private fun authField(reason: String?): AuthField? = when (reason) {
-    "PSEUDO_TAKEN", "PSEUDO_REQUIRED", "PSEUDO_LENGTH" -> AuthField.Pseudo
+    "PSEUDO_TAKEN", "PSEUDO_REQUIRED", "PSEUDO_LENGTH", "PSEUDO_IS_PASSWORD" -> AuthField.Pseudo
     "EMAIL_TAKEN", "EMAIL_REQUIRED", "EMAIL_INVALID", "EMAIL_LENGTH" -> AuthField.Email
     "INVALID_CREDENTIALS", "PASSWORD_REQUIRED", "PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG" -> AuthField.Password
     else -> null

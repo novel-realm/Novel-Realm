@@ -107,9 +107,9 @@ private val ASKED_WITHIN = 5.seconds
 /** How long the calls of a list stopped take at most to end, well before the site answers those it holds. */
 private val CANCELED_WITHIN = 1.seconds
 
-/** The page at [offset] of a list whose newest chapter is [newest]. */
-private fun chapterPage(offset: Int, newest: Int): String {
-    val numbers = (newest - offset) downTo maxOf(newest - offset - 99, 1)
+/** The page at [offset] of a list whose newest chapter is [newest], of [size] chapters at most, whatever was asked. */
+private fun chapterPage(offset: Int, newest: Int, size: Int = 100): String {
+    val numbers = (newest - offset) downTo maxOf(newest - offset - size + 1, 1)
     val items = numbers.joinToString(",") { """{"number":$it,"title":"Chapter $it"}""" }
 
     return """{"items":[$items],"total":$newest}"""
@@ -264,7 +264,7 @@ class ChikariSourceTest {
 
         val chapters = source(site).getChapterList(SNovel(url = "/novels/$SLUG", title = ""))
 
-        assertEquals(listOf("/api/novels/$SLUG/chapters?offset=0&limit=100"), site.paths)
+        assertEquals(listOf("/api/novels/$SLUG/chapters?offset=0&limit=500"), site.paths)
         assertEquals(listOf("/novels/$SLUG/3", "/novels/$SLUG/2.5", "/novels/$SLUG/1"), chapters.map { it.url })
         assertEquals(listOf(3f, 2.5f, 1f), chapters.map { it.chapterNumber })
         assertEquals(listOf("Chapter 3: Synthetic", "", "Chapter 1"), chapters.map { it.name })
@@ -287,19 +287,17 @@ class ChikariSourceTest {
     }
 
     @Test
-    fun aLongChapterListIsReadPageAfterPage() = runTest {
+    fun aLongChapterListIsReadPageAfterPageByTheLargestTheSiteServes() = runTest {
         val site = SiteStub { request ->
-            when (request.url.queryParameter("offset")) {
-                "0" -> SiteAnswer("""{"items":[{"number":101,"title":"Last"}],"total":101}""")
-                "100" -> SiteAnswer("""{"items":[{"number":"1.00","title":"First"}],"total":101}""")
-                else -> null
-            }
+            val (offset, limit) = listOf("offset", "limit").map { request.url.queryParameter(it)!!.toInt() }
+
+            SiteAnswer(chapterPage(offset, LONGER_LIST, size = limit))
         }
 
-        val chapters = source(site).getChapterList(SNovel(url = "/novels/long", title = ""))
+        val chapters = source(site).getChapterList(LONG_NOVEL)
 
-        assertEquals(listOf("/novels/long/101", "/novels/long/1"), chapters.map { it.url })
-        assertEquals(2, site.paths.size)
+        assertEquals(listOf(0, 500).map { "/api/novels/long/chapters?offset=$it&limit=500" }, site.paths.sorted())
+        assertEquals((LONGER_LIST downTo 1).map { "/novels/long/$it" }, chapters.map { it.url })
     }
 
     @Test

@@ -59,7 +59,7 @@ class LoginScreenTest {
         composeRule.onNodeWithText(text(R.string.auth_password_label)).performTextInput(PASSWORD)
         composeRule.onNodeWithText(SUBMIT_LABEL).assertIsEnabled().performClick()
 
-        assertEquals(listOf(LoginAction.Submit(EMAIL, PASSWORD)), actions)
+        assertEquals(listOf(LoginAction.Submit(EMAIL, PASSWORD)), actions.filterIsInstance<LoginAction.Submit>())
     }
 
     @Test
@@ -121,7 +121,7 @@ class LoginScreenTest {
             }
         }
 
-        assertEquals(listOf(LoginAction.Submit(EMAIL, pasted)), actions)
+        assertEquals(listOf(LoginAction.Submit(EMAIL, pasted)), actions.filterIsInstance<LoginAction.Submit>())
     }
 
     @Test

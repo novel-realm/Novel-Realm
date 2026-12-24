@@ -38,7 +38,8 @@ sealed interface ChapterListItem {
 /**
  * A novel's chapter list as its screen shows it: the [chapters] its filters keep in its order, the [items] drawn with
  * the gaps between them, the [total] of its chapters, how many its numbers miss, whether a filter hides some, and
- * Mihon's [next] chapter to read, never one the site removed, [started] once one was read.
+ * Mihon's [next] chapter to read, never one the site removed and null while it is not known, [started] once one was
+ * read.
  */
 @Immutable
 data class NovelChapterList(

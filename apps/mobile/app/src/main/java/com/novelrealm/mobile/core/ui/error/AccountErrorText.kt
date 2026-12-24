@@ -8,6 +8,7 @@ internal val accountErrors = mapOf(
     "PSEUDO_TAKEN" to stringText(R.string.error_api_pseudo_taken),
     "PSEUDO_REQUIRED" to stringText(R.string.error_api_pseudo_required),
     "PSEUDO_LENGTH" to pluralText(R.plurals.error_api_pseudo_length, "min", "max"),
+    "PSEUDO_IS_PASSWORD" to stringText(R.string.error_api_pseudo_is_password),
     "EMAIL_REQUIRED" to stringText(R.string.error_api_email_required),
     "EMAIL_INVALID" to stringText(R.string.error_api_email_invalid),
     "EMAIL_LENGTH" to pluralText(R.plurals.error_api_email_length, "min", "max"),

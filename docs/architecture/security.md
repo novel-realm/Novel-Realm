@@ -78,6 +78,8 @@ The administrators merge two works that are the same book, review the reports of
 
 An email is counted before its password is checked, so concurrent guesses cannot all pass, and a successful sign-in or password check clears its count. The address of a client is the `CF-Connecting-IP` header that Cloudflare writes over whatever the client sent; the socket address serves only a call that bypasses Cloudflare, such as one on the server or in development. Past the cap of welcome mails, accounts are still created, without the mail, so that the mailbox of the project is never suspended for bulk sending. The counters live in memory, belong to the single API container and start again when it restarts. `application-dev.yml` raises the limits per address for the web e2e specs, and `AuthenticationGateTest` and `AttemptThrottleServiceTest` hold the limits.
 
+A registration whose pseudo is its password, whatever the case, is refused with `PSEUDO_IS_PASSWORD`, by the app and by the API: every member reads a pseudo, and the app up to 1.12.0 asked for it right under the password, where a form usually asks to type the password again.
+
 ## Public endpoints and CORS
 
 A request needs a valid token unless it targets `/api/auth/**`, `GET /api/releases/latest`, the OAuth2 endpoints `/oauth2/**` and `/login/**`, the uploaded files `/uploads/**` or `/v3/api-docs/**` where the description is served. A request under `/api/` without a valid token receives a plain `401` rather than a redirection to Google, which a client reads as the end of its session. `SecurityConfigTest` holds the list.

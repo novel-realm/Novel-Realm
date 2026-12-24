@@ -12,24 +12,24 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.color.NrPigment
-import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 private const val GLOW_LIGHT = 0.10f
 private const val GLOW_DARK = 0.16f
 
-// Behind the brand, which stands about a third of the way down the page.
-private const val GLOW_HEIGHT = 0.32f
+// Behind the brand, at the top of both forms.
+private val GLOW_CENTER = 96.dp
 private const val GLOW_WIDTH = 0.8f
 private const val GLOW_EDGE = 0.98f
 private const val GLOW_HALF = 0.35f
 
 /**
  * The room of the sign-in and of the sign-up: a halo of the accent behind the brand, and the switch from one form to
- * the other as a crossfade. Both forms set the brand, the shared fields and the action at the same places, so that
- * only what differs between them fades.
+ * the other as a crossfade. Both forms set the brand and the action at the same places, so that only the fields between
+ * them fade.
  */
 @Composable
 internal fun AuthStage(
@@ -40,9 +40,8 @@ internal fun AuthStage(
     val appearance = materialAppearance()
     val glow = MaterialTheme.colorScheme.primary.copy(alpha = if (appearance.dark) GLOW_DARK else GLOW_LIGHT)
     val fade = appearance.motion.effect<Float>(Duration.fadeThrough)
-    val keyboard = rememberKeyboardOpening()
 
-    AnimatedContent(registering, modifier.fillMaxSize().halo(glow) { 1f - keyboard() }, label = "auth form",
+    AnimatedContent(registering, modifier.fillMaxSize().halo(glow), label = "auth form",
         transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }) { shown ->
         content(shown)
     }
@@ -50,13 +49,12 @@ internal fun AuthStage(
 
 /**
  * The frame clips the page under the status bar, so the halo fades out before the top edge, where a colour cut by the
- * bar would show as a line. It fades away with the brand as the keyboard rises, by [shown].
+ * bar would show as a line. It hangs from the top like the form: the keyboard, which shortens the page, leaves it.
  */
-private fun Modifier.halo(glow: Color, shown: () -> Float): Modifier = drawBehind {
-    val color = glow.copy(alpha = glow.alpha * shown())
-    val center = Offset(size.width / 2, size.height * GLOW_HEIGHT)
+private fun Modifier.halo(glow: Color): Modifier = drawBehind {
+    val center = Offset(size.width / 2, GLOW_CENTER.toPx())
     val reach = minOf(size.width * GLOW_WIDTH, center.y * GLOW_EDGE)
-    val half = color.copy(alpha = color.alpha * GLOW_HALF)
+    val half = glow.copy(alpha = glow.alpha * GLOW_HALF)
 
-    drawRect(Brush.radialGradient(listOf(color, half, NrPigment.transparent), center, reach))
+    drawRect(Brush.radialGradient(listOf(glow, half, NrPigment.transparent), center, reach))
 }

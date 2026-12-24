@@ -18,6 +18,7 @@ import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimit
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -35,7 +36,7 @@ import okhttp3.OkHttpClient
 private const val SERIES_PAGE_SIZE = 36
 
 /** The largest page `/api/novels/{slug}/chapters` serves. */
-private const val CHAPTER_PAGE_SIZE = 100
+private const val CHAPTER_PAGE_SIZE = 500
 
 /** Three requests a second at most, the pace keiyoushi gives most of the sites it limits. */
 private const val PERMITS_PER_SECOND = 3
@@ -147,8 +148,9 @@ class ChikariSource(site: SiteDefinition, network: OkHttpClient, filterCache: Fi
 private suspend fun ChikariSource.details(slug: String, url: String): SNovel =
     client.get(api("novels", slug), headers).parseAs<NovelDetail>(chikariJson).toSNovel(url)
 
-// The site lists the newest chapter first. The total of the first page tells the pages left, asked at once in
-// order; each is given as soon as those before it are, and the first that fails ends the list with its error.
+// The site lists the newest chapter first. The first page tells the pages left, by its total and by the chapters it
+// holds: should the site come to serve fewer than asked, none would be lost between two pages. They are asked at once
+// in order; each is given as soon as those before it are, and the first that fails ends the list with its error.
 // Started undispatched, each page joins the queue of the gate in its order, whatever the dispatcher. A chapter
 // released meanwhile pushes the oldest past the pages planned: the total of the last answer tells those left.
 private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flow {
@@ -157,13 +159,18 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
 
     emit(list.page(last.items))
 
-    val pageCount = (last.total + CHAPTER_PAGE_SIZE - 1) / CHAPTER_PAGE_SIZE
+    val pageSize = last.items.size.coerceAtLeast(1)
+    val pageCount = (last.total + pageSize - 1) / pageSize
 
     supervisorScope {
         val gate = Semaphore(PAGES_IN_FLIGHT)
         val later = (1 until pageCount).map { index ->
             async(start = CoroutineStart.UNDISPATCHED) {
-                gate.withPermit { chapterPage(slug, offset = index * CHAPTER_PAGE_SIZE) }
+                gate.withPermit {
+                    // A page stopped gives its place to the next one, which may not know yet that the list stopped
+                    this@supervisorScope.ensureActive()
+                    chapterPage(slug, offset = index * pageSize)
+                }
             }
         }
 
@@ -173,12 +180,12 @@ private fun ChikariSource.chapterPages(slug: String): Flow<List<SChapter>> = flo
         }
     }
 
-    var offset = pageCount * CHAPTER_PAGE_SIZE
+    var offset = pageCount * pageSize
 
     while (offset < last.total) {
         last = chapterPage(slug, offset)
         emit(list.page(last.items))
-        offset += CHAPTER_PAGE_SIZE
+        offset += pageSize
     }
 
     emit(list.end())

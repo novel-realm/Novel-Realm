@@ -25,6 +25,8 @@ internal fun credentialError(email: String, password: String, pseudo: String? = 
     password.isBlank() -> AuthError(UiText.Resource(R.string.auth_password_hint), AuthField.Password)
     pseudo != null && password.length < MINIMUM_PASSWORD_LENGTH ->
         AuthError(UiText.Resource(R.string.auth_password_minimum_hint), AuthField.Password)
+    pseudo != null && pseudo.trim().equals(password.trim(), ignoreCase = true) ->
+        AuthError(UiText.Resource(R.string.error_api_pseudo_is_password), AuthField.Pseudo)
     pseudo != null && password.encodeToByteArray().size > MAXIMUM_PASSWORD_BYTES ->
         AuthError(UiText.Resource(R.string.auth_password_too_long_hint), AuthField.Password)
     else -> null

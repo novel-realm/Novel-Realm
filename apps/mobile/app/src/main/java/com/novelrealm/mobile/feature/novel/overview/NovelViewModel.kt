@@ -117,10 +117,11 @@ class NovelViewModel(
         NovelHead(row, link, state.site)
     }.distinctUntilChanged()
 
-    // The list is read again only when the rows, the novel's chapter settings, the swipes or the downloads change,
-    // holds still while the page opens, and grows while the site lists them as their hold tells.
-    private val rows = page.rows(novel.distinctUntilChanged { old, new -> old.chapterFlags == new.chapterFlags },
-        route.novelId, marks.downloads, refresh.state.map { it.hold }.distinctUntilChanged())
+    // The list is read again only when the rows, the novel's chapter settings, the end of its list, the swipes or the
+    // downloads change, holds still while the page opens, and grows while the site lists them as their hold tells.
+    private val rows = page.rows(novel.distinctUntilChanged { old, new ->
+        old.chapterFlags == new.chapterFlags && old.chapterListCompleteAt == new.chapterListCompleteAt
+    }, route.novelId, marks.downloads, refresh.state.map { it.hold }.distinctUntilChanged())
         .flowOn(page.worker).distinctUntilChanged()
         .settledWhileOpening(OPEN_SETTLE) { it.list.chapters.isEmpty() }
 

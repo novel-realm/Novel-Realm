@@ -32,6 +32,13 @@ class AuthFieldTest {
         assertEquals(AuthField.Password, refused(EMAIL, "é".repeat(40), pseudo = "Lia"))
     }
 
+    @Test
+    fun aSignUpNeverShowsItsPasswordAsThePseudo() {
+        assertEquals(AuthField.Pseudo, refused(EMAIL, PASSWORD, pseudo = PASSWORD))
+        assertEquals(AuthField.Pseudo, refused(EMAIL, PASSWORD, pseudo = " MotDePasse "))
+        assertNull(credentialError(EMAIL, PASSWORD, pseudo = "motdepasse2"))
+    }
+
     private fun refused(email: String, password: String, pseudo: String? = null): AuthField? =
         credentialError(email, password, pseudo)?.field
 }

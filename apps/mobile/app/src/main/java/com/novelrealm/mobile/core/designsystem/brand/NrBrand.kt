@@ -27,6 +27,8 @@ private val TAGLINE_TRACKING = 0.22.em
 
 val NrQuillSize: Dp = 64.dp
 
+private val LOCKUP_QUILL = 48.dp
+
 /** The quill of the logo, in the accent of the theme: the launcher icon draws it in its own blue. */
 @Composable
 fun NrQuill(modifier: Modifier = Modifier, size: Dp = NrQuillSize) {
@@ -41,7 +43,7 @@ fun NrBrandLockup(tagline: String, modifier: Modifier = Modifier) {
 
     Column(modifier.semantics(mergeDescendants = true) { heading() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrQuill()
+        NrQuill(size = LOCKUP_QUILL)
         Text(stringResource(R.string.app_name), color = colors.onBackground, textAlign = TextAlign.Center,
             style = type.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = WORDMARK_TRACKING))
         Text(tagline.uppercase(LocalConfiguration.current.locales[0]), color = colors.onSurfaceVariant,

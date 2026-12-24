@@ -1,7 +1,11 @@
 package com.novelrealm.mobile.feature.auth.register
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.autofill.FillableData
@@ -43,8 +47,12 @@ class RegisterScreenTest {
         val actions = mutableListOf<RegisterAction>()
         show { actions += it }
 
+        val pseudo = compose.onNodeWithText(text(R.string.auth_username_label))
+        pseudo.performClick().performTextInput("Lectrice")
+        pseudo.performImeAction()
+
         val email = compose.onNodeWithText(text(R.string.auth_email_label))
-        email.performClick().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
+        email.assertIsFocused().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentType))
         email.performSemanticsAction(SemanticsActions.OnFillData) {
             it(requireNotNull(FillableData.createFromText(EMAIL)))
         }
@@ -62,12 +70,24 @@ class RegisterScreenTest {
         compose.onNodeWithContentDescription("Masquer le mot de passe").performClick()
         password.performImeAction()
 
-        val pseudo = compose.onNodeWithText(text(R.string.auth_username_label))
-        pseudo.assertIsFocused()
-        pseudo.performTextInput("Lectrice")
-        pseudo.performImeAction()
+        val sent = actions.filterIsInstance<RegisterAction.Submit>()
+        assertEquals(listOf(RegisterAction.Submit("Lectrice", EMAIL, PASSWORD)), sent)
+    }
 
-        assertEquals(listOf(RegisterAction.Submit("Lectrice", EMAIL, PASSWORD)), actions)
+    @Test
+    fun theKeyboardMovesNothingOfTheForm() {
+        var keyboardOpen = false
+        show(onKeyboard = { keyboardOpen = it })
+
+        val parts = listOf(R.string.app_name, R.string.auth_email_label, R.string.auth_create_account_label)
+        val places = { parts.map { compose.onNodeWithText(text(it)).fetchSemanticsNode().positionInRoot } }
+        val before = places()
+
+        compose.onNodeWithText(text(R.string.auth_password_minimum_label)).performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { keyboardOpen }
+        compose.waitForIdle()
+
+        assertEquals(before, places())
     }
 
     @Test
@@ -85,8 +105,13 @@ class RegisterScreenTest {
         }
     }
 
-    private fun show(largeType: Boolean = false, onAction: (RegisterAction) -> Unit = {}) {
+    @OptIn(ExperimentalLayoutApi::class)
+    private fun show(largeType: Boolean = false, onKeyboard: (open: Boolean) -> Unit = {},
+        onAction: (RegisterAction) -> Unit = {}) {
         compose.setContent {
+            val keyboardOpen = WindowInsets.isImeVisible
+            SideEffect { onKeyboard(keyboardOpen) }
+
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, if (largeType) 2f else 1f)) {
                 NovelRealmTheme {

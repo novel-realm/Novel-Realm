@@ -2357,6 +2357,10 @@
                 "args": [],
                 "status": 503
               },
+              "PSEUDO_IS_PASSWORD": {
+                "args": [],
+                "status": 400
+              },
               "PSEUDO_LENGTH": {
                 "args": [
                   "min",
@@ -3347,6 +3351,10 @@
               "PROFILE_UNAVAILABLE": {
                 "args": [],
                 "status": 503
+              },
+              "PSEUDO_IS_PASSWORD": {
+                "args": [],
+                "status": 400
               },
               "PSEUDO_LENGTH": {
                 "args": [
@@ -9500,6 +9508,10 @@
               "PROFILE_UNAVAILABLE": {
                 "args": [],
                 "status": 503
+              },
+              "PSEUDO_IS_PASSWORD": {
+                "args": [],
+                "status": 400
               },
               "PSEUDO_LENGTH": {
                 "args": [

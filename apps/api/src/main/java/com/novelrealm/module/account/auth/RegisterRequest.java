@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import com.novelrealm.module.account.user.PasswordLengthValidator;
 import com.novelrealm.module.account.user.UserEntity;
 
+@PseudoSecrecyValidator.PseudoKeepsPassword
 record RegisterRequest(
         @NotBlank(message = "{PSEUDO_REQUIRED}")
         @Size(min = UserEntity.PSEUDO_MIN_LENGTH, max = UserEntity.PSEUDO_MAX_LENGTH, message = "{PSEUDO_LENGTH}")

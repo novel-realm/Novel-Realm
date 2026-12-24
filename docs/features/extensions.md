@@ -155,7 +155,7 @@ Each section below follows the same order: the site files and their languages, t
 | Search and filters | `GET /api/series?type=novel&q=...&sort=...&status=...&genre=...&genre_exclude=...` |
 | The genres of the filters | `GET /api/genres?novels=true` |
 | One novel | `GET /api/novels/<slug>`, with its alternative titles |
-| Its chapters | `GET /api/novels/<slug>/chapters?offset=N&limit=100`, the first page, then the pages its `total` tells |
+| Its chapters | `GET /api/novels/<slug>/chapters?offset=N&limit=500`, the largest page the site serves: the first one, then those its `total` and its length tell |
 | One chapter | `GET /api/novels/<slug>/chapters/<number>/read` |
 
 A novel is at `/novels/<slug>` and a chapter at `/novels/<slug>/<number>`, the number without trailing zeros, the addresses the ingestion of the API gave them too, as [Novel ingestion](ingestion.md#addresses) recalls; the source also reads a novel named by its bare slug. The text of a chapter is the `body` of the answer, unchanged unless it carries markup, the same text the API stores when it imports the chapter: some chapters mix HTML tags such as `<strong>` and `<p>` into their text, and such a body is read as HTML, so that no tag shows, while a bracket of the story, such as `<Skill Acquired>`, stays text; a locked chapter or an empty body is an error the reader can show. The status filter offers any status, ongoing and completed, the only two statuses for which the site lists novels. The chapter list comes page by page, the newest chapters first, as [above](#the-sources). The source sends at most three requests a second to the site; its covers, on `cdn.irakich.st` and `cdn.chikari.moe`, are not held by that pace.
