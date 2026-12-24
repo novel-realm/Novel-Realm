@@ -790,7 +790,7 @@
     <string name="auth_email_or_password_error">Email address or password is incorrect.</string>
     <string name="auth_email_taken_error">This email address is already in use.</string>
     <string name="auth_too_many_attempts_error">Too many attempts. Try again in a few minutes.</string>
-    <string name="auth_username_label">Username (3 to 30 characters)</string>
+    <string name="auth_username_label">Public username (3 to 30 characters)</string>
     <string name="auth_email_label">Email</string>
     <string name="auth_password_label">Password</string>
     <string name="auth_username_hint">Choose a username between 3 and 30 characters.</string>
@@ -2851,6 +2851,7 @@
     <string name="error_api_email_taken">This email is already in use.</string>
     <string name="error_api_pseudo_taken">This username is already in use.</string>
     <string name="error_api_pseudo_required">Enter a username.</string>
+    <string name="error_api_pseudo_is_password">Everyone sees your username. Do not use your password.</string>
     <!-- %1$d (min) is the lower bound. %2$d (max) is the upper bound. -->
     <plurals name="error_api_pseudo_length">
         <item quantity="one">The username must be between %1$d and %2$d character.</item>

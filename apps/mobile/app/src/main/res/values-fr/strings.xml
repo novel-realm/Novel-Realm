@@ -662,7 +662,7 @@
     <string name="auth_email_or_password_error">Adresse e-mail ou mot de passe incorrect.</string>
     <string name="auth_email_taken_error">Cette adresse e-mail est déjà utilisée.</string>
     <string name="auth_too_many_attempts_error">Trop de tentatives. Réessayez dans quelques minutes.</string>
-    <string name="auth_username_label">Pseudo (3 à 30 caractères)</string>
+    <string name="auth_username_label">Pseudo public (3 à 30 caractères)</string>
     <string name="auth_email_label">Email</string>
     <string name="auth_password_label">Mot de passe</string>
     <string name="auth_username_hint">Choisissez un pseudo de 3 à 30 caractères.</string>
@@ -2252,6 +2252,7 @@
     <string name="error_api_email_taken">Cette adresse e-mail est déjà utilisée</string>
     <string name="error_api_pseudo_taken">Ce pseudo est déjà utilisé</string>
     <string name="error_api_pseudo_required">Le pseudo est obligatoire</string>
+    <string name="error_api_pseudo_is_password">Tout le monde voit votre pseudo : n’y mettez pas votre mot de passe</string>
     <plurals name="error_api_pseudo_length">
         <item quantity="one">Le pseudo doit faire entre %1$d et %2$d caractère</item>
         <item quantity="many">Le pseudo doit faire entre %1$d et %2$d caractères</item>
