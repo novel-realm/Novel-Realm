@@ -1,5 +1,8 @@
 package com.novelrealm.module.sync.chapter;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import com.novelrealm.module.sync.chapter.ChapterFinishRepository.ChapterFinish;
 import com.novelrealm.module.sync.chapter.MemberChapterRepository.ChapterKey;
+import com.novelrealm.module.sync.chapter.ReadingDayRepository.AddedReading;
 import com.novelrealm.module.sync.exchange.SyncNovelId;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncChapterPush;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncFinished;
@@ -34,8 +38,9 @@ import com.novelrealm.module.sync.setting.HistoryClearApplyService.AppliedClears
  * Applies the chapters of a batch: each group the latest change wins, a reading stamped before a clear of the
  * history that covers it is cleared, and the reading time a batch adds is added once, whatever wins. The chapter of
  * the catalogue at the chapter's address is cached on its row once the catalogue holds it. Every finish of a chapter is
- * kept, those of a change that lost included, since each is a reading the member did. A member holds at most
- * {@value #MAX_CHAPTERS} chapters: a new one past it is refused until the member's chapters shrink.
+ * kept, those of a change that lost included, since each is a reading the member did, and the time a batch adds is kept
+ * by day too. A member holds at most {@value #MAX_CHAPTERS} chapters: a new one past it is refused until the member's
+ * chapters shrink.
  */
 @Service
 public class ChapterApplyService {
@@ -44,13 +49,15 @@ public class ChapterApplyService {
 
     private final MemberChapterRepository chapters;
     private final ChapterFinishRepository finishes;
+    private final ReadingDayRepository days;
     private final CatalogLinkRepository links;
     private final SyncMergeService merge;
 
     ChapterApplyService(MemberChapterRepository chapters, ChapterFinishRepository finishes,
-            CatalogLinkRepository links, SyncMergeService merge) {
+            ReadingDayRepository days, CatalogLinkRepository links, SyncMergeService merge) {
         this.chapters = chapters;
         this.finishes = finishes;
+        this.days = days;
         this.links = links;
         this.merge = merge;
     }
@@ -89,12 +96,32 @@ public class ChapterApplyService {
         }
 
         chapters.upsert(scope.userId(), List.copyOf(written.values()));
-        finishes.add(pushed.stream().filter(chapter -> !refused.contains(chapter.key()))
-                .flatMap(chapter -> chapter.push().allFinishes().stream()
-                        .map(finishedAt -> new ChapterFinish(chapter.key(), finishedAt)))
-                .toList());
+        keepReadings(pushed.stream().filter(chapter -> !refused.contains(chapter.key())).toList());
 
         return refused;
+    }
+
+    /** Keeps what the member read, whichever change of each chapter won. */
+    private void keepReadings(List<Pushed> read) {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+
+        finishes.add(read.stream().flatMap(chapter -> chapter.push().allFinishes().stream()
+                .map(finishedAt -> new ChapterFinish(chapter.key(), finishedAt))).toList());
+        days.add(read.stream().filter(chapter -> chapter.push().durationAdd() > 0)
+                .map(chapter -> new AddedReading(chapter.novel().id(), dayOf(chapter.push().history(), today),
+                        chapter.push().durationAdd()))
+                .toList());
+    }
+
+    /** The day of a reading, {@code today} when it is unknown or when the clock of the device runs ahead. */
+    private static LocalDate dayOf(@Nullable SyncReading reading, LocalDate today) {
+        if (reading == null || reading.readAt() == null) {
+            return today;
+        }
+
+        LocalDate day = LocalDate.ofInstant(Instant.ofEpochMilli(reading.readAt()), ZoneOffset.UTC);
+
+        return day.isAfter(today) ? today : day;
     }
 
     private MemberChapterProjection merged(Scope scope, MemberChapterProjection before, Pushed chapter,

@@ -37,6 +37,8 @@ class SyncServiceReplayTest extends SyncServiceFixtureTest {
         assertThat(again.reset()).isFalse();
         assertThat(only(again.novels(), "/saga").chapters()).singleElement()
                 .satisfies(chapter -> assertThat(chapter.durationTotal()).isEqualTo(1_000));
+        assertThat(jdbc.sql("SELECT read_duration_ms FROM member_reading_day").query(Long.class).list())
+                .containsExactly(1_000L);
         assertThat(seqOf()).isEqualTo(2);
     }
 
