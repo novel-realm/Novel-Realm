@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { lingui } from '@lingui/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -6,7 +7,12 @@ import { defineConfig } from 'vite'
 const polling = (process.env.VITE_USE_POLLING ?? '') !== ''
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    // A text without its French translation fails the build instead of showing in English.
+    lingui({ macroTransform: true, failOnMissing: true, failOnCompileError: true }),
+    tailwindcss(),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
