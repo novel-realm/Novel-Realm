@@ -2996,6 +2996,7 @@
         <item quantity="other">You’ve reached the limit of %1$d favorite GIFs. Remove one before adding another.</item>
     </plurals>
     <string name="error_api_community_terms_required">Accept the community rules to take part.</string>
+    <string name="error_api_account_suspended">Your account is suspended: you can read, but not publish for now.</string>
     <string name="error_api_images_not_yet_allowed">You can add images one day after creating your account.</string>
     <string name="error_api_self_target">Choose another member.</string>
     <string name="error_api_resource_unavailable">This content is no longer available.</string>
