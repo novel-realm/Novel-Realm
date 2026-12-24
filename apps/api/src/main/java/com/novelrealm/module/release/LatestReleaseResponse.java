@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param minimumVersion the oldest version of the app this server still serves: an older app must update, null when
  *                       every version is served
  */
-record LatestReleaseResponse(
+public record LatestReleaseResponse(
         @Nullable String version,
         @Nullable String apkUrl,
         @Nullable String notesUrl,

@@ -1,7 +1,5 @@
 package com.novelrealm.module.release;
 
-import java.util.Objects;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -19,7 +17,7 @@ import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
 
 @WebMvcTest(ReleaseController.class)
-@Import({SecurityConfig.class, ReleaseConfig.class})
+@Import({SecurityConfig.class, ReleaseConfig.class, ReleaseService.class})
 @TestPropertySource(properties = {"NOVELREALM_VERSION=1.4.0", "NOVELREALM_APP_VERSION=1.3.0"})
 class ReleaseControllerTest {
 
@@ -54,22 +52,19 @@ class ReleaseControllerTest {
 
     @Test
     void aServerWithoutAReleaseAdvertisesNone() {
-        LatestReleaseResponse latest = new ReleaseController(new ReleaseProperties("", "", "", "novel-realm/Novel-Realm"))
-                .latest()
-                .getBody();
+        LatestReleaseResponse latest = new ReleaseService(new ReleaseProperties("", "", "", "novel-realm/Novel-Realm"))
+                .latest();
 
         assertThat(latest).isEqualTo(new LatestReleaseResponse(null, null, null, null));
     }
 
     @Test
     void anOlderDeploymentAdvertisesTheServerVersionAndTheConfiguredMinimum() {
-        LatestReleaseResponse latest = new ReleaseController(
+        LatestReleaseResponse latest = new ReleaseService(
                 new ReleaseProperties(" 1.4.0 ", " ", "1.3.0", "novel-realm/Novel-Realm"))
-                .latest()
-                .getBody();
+                .latest();
 
-        assertThat(latest).isNotNull();
-        assertThat(Objects.requireNonNull(latest).version()).isEqualTo("1.4.0");
+        assertThat(latest.version()).isEqualTo("1.4.0");
         assertThat(latest.apkUrl()).isEqualTo(RELEASES + "/download/v1.4.0/novel-realm-1.4.0.apk");
         assertThat(latest.notesUrl()).isEqualTo(RELEASES + "/tag/v1.4.0");
         assertThat(latest.minimumVersion()).isEqualTo("1.3.0");
