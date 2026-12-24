@@ -7,32 +7,40 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.brand.NrQuill
 import com.novelrealm.mobile.core.designsystem.button.NrButton
+import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
-import com.novelrealm.mobile.core.designsystem.button.NrPromptButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -40,14 +48,17 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
+private val BAR_QUILL = 28.dp
+
 @Composable
-internal fun AuthAction(mode: AuthFormMode, notice: AuthNotice?, primary: NrButtonStatus, onClick: () -> Unit) {
+internal fun AuthAction(mode: AuthFormMode, notice: AuthNotice?, busy: Boolean, onClick: () -> Unit) {
+    val status = if (busy) NrButtonStatus.Loading else NrButtonStatus.Ready
+
     Column(Modifier.fillMaxWidth()) {
         AuthNoticeSlot(notice)
-        NrButton(NrButtonSpec(stringResource(mode.submitLabel), state = primary), onClick,
+        NrButton(NrButtonSpec(stringResource(mode.title), state = status), onClick,
             Modifier.fillMaxWidth().height(NrSize.field))
     }
 }
@@ -82,22 +93,30 @@ private fun NoticeRow(notice: AuthNotice, modifier: Modifier = Modifier) {
     }
 }
 
+/** Back to the brand at one end, the other form at the other. */
 @Composable
-internal fun AuthSwitch(mode: AuthFormMode, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val alpha = if (enabled) 1f else Opacity.disabledInk
-    val prompt = stringResource(mode.switchPrompt)
-    val action = stringResource(mode.switchAction)
-    val label = buildAnnotatedString {
-        withStyle(SpanStyle(color = colors.onSurfaceVariant.copy(alpha = alpha))) {
-            append(prompt)
-        }
+internal fun AuthBar(mode: AuthFormMode, enabled: Boolean, onBack: () -> Unit, onSwitch: () -> Unit) {
+    val status = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
 
-        append(' ')
-        withStyle(SpanStyle(color = colors.primary.copy(alpha = alpha), fontWeight = FontWeight.SemiBold)) {
-            append(action)
-        }
+    Box(Modifier.fillMaxWidth().height(NrSize.bar)) {
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.common_back), Icons.AutoMirrored.Outlined.ArrowBack,
+            state = status), onBack, Modifier.align(Alignment.CenterStart).padding(start = NrSpace.sm))
+        NrQuill(BAR_QUILL, Modifier.align(Alignment.Center))
+        NrButton(NrButtonSpec(stringResource(mode.switchLabel), NrButtonKind.Text, status), onSwitch,
+            Modifier.align(Alignment.CenterEnd).padding(end = NrSpace.md))
     }
+}
 
-    NrPromptButton(label, onClick, modifier, enabled)
+/** The question of a member who lost their password: a tap answers it there. */
+@Composable
+internal fun AuthHelp(modifier: Modifier = Modifier) {
+    var answered by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier.fillMaxWidth()) {
+        // The button keeps a margin around its label, which starts at the edge of the fields.
+        NrButton(NrButtonSpec(stringResource(R.string.account_password_forgot_label), NrButtonKind.Text),
+            { answered = !answered }, Modifier.offset(x = -NrSpace.md))
+
+        if (answered) NrText(NrTextRole.Secondary, stringResource(R.string.account_password_reset_unavailable_message))
+    }
 }

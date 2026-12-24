@@ -2,12 +2,16 @@ package com.novelrealm.mobile.feature.auth.form
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.novelrealm.mobile.R
@@ -19,6 +23,7 @@ import com.novelrealm.mobile.feature.auth.login.LoginUiState
 import com.novelrealm.mobile.feature.auth.register.RegisterAction
 import com.novelrealm.mobile.feature.auth.register.RegisterContent
 import com.novelrealm.mobile.feature.auth.register.RegisterUiState
+import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
@@ -27,12 +32,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private val refusedEmail = mapOf(AuthField.Email to UiText.Resource(R.string.error_api_email_invalid))
 
 /** A field the server refused, with no error for the form as a whole: its correction reaches the ViewModel. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
 class AuthFormEditTest {
 
     @get:Rule
@@ -57,17 +64,43 @@ class AuthFormEditTest {
     }
 
     @Test
-    fun theSignUpCanBeSentOnceEveryFieldIsFilled() {
-        compose.setContent { NovelRealmTheme { RegisterContent(RegisterUiState(), {}) } }
+    fun anEmptySignUpCanBeSentToHearWhatItLacks() {
+        val actions = mutableListOf<RegisterAction>()
+        compose.setContent { NovelRealmTheme { RegisterContent(RegisterUiState(), { actions += it }) } }
 
-        val send = hasText(text(AuthFormMode.Register.submitLabel)) and hasClickAction()
+        compose.onNode(hasText(text(AuthFormMode.Register.title)) and hasClickAction()).performClick()
 
-        listOf(AuthField.Email.label, AuthFormMode.Register.passwordLabel, AuthField.Pseudo.label).forEach { label ->
-            compose.onNode(send).assertIsNotEnabled()
-            compose.onNodeWithText(text(label)).performTextInput("a")
+        assertEquals(listOf(RegisterAction.Submit("", "", "")), actions)
+    }
+
+    @Test
+    fun eachFormOpensOnItsFirstField() {
+        var mode by mutableStateOf(AuthFormMode.Login)
+        compose.setContent {
+            NovelRealmTheme {
+                when (mode) {
+                    AuthFormMode.Login -> LoginContent(LoginUiState(), {})
+                    AuthFormMode.Register -> RegisterContent(RegisterUiState(), {})
+                }
+            }
         }
 
-        compose.onNode(send).assertIsEnabled()
+        compose.onNodeWithText(text(AuthField.Email.label)).assertIsFocused()
+        mode = AuthFormMode.Register
+        compose.onNodeWithText(text(AuthField.Pseudo.label)).assertIsFocused()
+    }
+
+    @Test
+    fun aRefusalUnderEachFieldMovesNoneOfThem() {
+        var state by mutableStateOf(RegisterUiState())
+        compose.setContent { NovelRealmTheme { RegisterContent(state, {}) } }
+
+        val labels = listOf(AuthField.Pseudo.label, AuthField.Email.label, AuthFormMode.Register.passwordLabel)
+        val tops = { labels.map { compose.onNodeWithText(text(it)).getBoundsInRoot().top } }
+        val before = tops()
+
+        state = RegisterUiState(fieldErrors = requireNotNull(credentialError("", "", pseudo = "")).fieldErrors)
+        assertEquals(before, tops())
     }
 
     private fun text(id: Int) = ApplicationProvider.getApplicationContext<Context>().getString(id)

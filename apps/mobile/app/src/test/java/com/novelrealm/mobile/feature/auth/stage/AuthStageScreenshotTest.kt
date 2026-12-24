@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.auth.form.AuthField
+import com.novelrealm.mobile.feature.auth.form.credentialError
 import com.novelrealm.mobile.feature.auth.login.LoginContent
 import com.novelrealm.mobile.feature.auth.login.LoginUiState
 import com.novelrealm.mobile.feature.auth.register.RegisterContent
@@ -54,7 +55,7 @@ class AuthStageScreenshotTest {
     }
 
     @Test
-    fun theSignInOpensOnTheBrandAndItsTwoFields() {
+    fun theSignInAsksItsTwoFieldsUnderItsTitle() {
         screenshots.show(light) { Room(AuthPage.SignIn) { LoginContent(LoginUiState(), {}, it) } }
 
         screenshots.record("auth-login")
@@ -89,6 +90,15 @@ class AuthStageScreenshotTest {
         type(AuthField.Pseudo.label, PSEUDO)
         state = RegisterUiState(isSubmitting = true)
         screenshots.record("auth-register-loading")
+    }
+
+    @Test
+    fun aSignUpSentTooEarlySaysWhatEachFieldLacks() {
+        val state = RegisterUiState(errorField = AuthField.Pseudo,
+            fieldErrors = requireNotNull(credentialError("", "", pseudo = "")).fieldErrors)
+        screenshots.show(dark) { Room(AuthPage.SignUp) { RegisterContent(state, {}, it) } }
+
+        screenshots.record("auth-register-incomplete-dark")
     }
 
     private fun type(label: Int, text: String) {

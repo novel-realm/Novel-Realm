@@ -12,9 +12,9 @@ interface AuthFormState {
     val expiryNotice: Int get() = R.string.error_session_expired_message
 }
 
-internal enum class AuthFormMode(val submitLabel: Int, val switchPrompt: Int, val switchAction: Int) {
-    Login(R.string.auth_login_label, R.string.auth_register_prompt, R.string.auth_register_label),
-    Register(R.string.auth_create_account_label, R.string.auth_login_prompt, R.string.auth_login_label),
+internal enum class AuthFormMode(val title: Int, val switchLabel: Int, val firstField: AuthField) {
+    Login(R.string.auth_login_label, R.string.auth_register_label, AuthField.Email),
+    Register(R.string.auth_create_account_label, R.string.auth_login_label, AuthField.Pseudo),
 }
 
 /** A message of the whole form rather than of one of its fields. */
