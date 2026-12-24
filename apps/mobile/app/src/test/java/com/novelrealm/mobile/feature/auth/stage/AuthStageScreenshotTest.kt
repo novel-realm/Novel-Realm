@@ -66,7 +66,7 @@ class AuthStageScreenshotTest {
     }
 
     @Test
-    fun theSignUpAddsThePseudoUnderTheSharedFieldsInAnotherTheme() {
+    fun theSignUpAsksThePseudoFirstInAnotherTheme() {
         screenshots.show(tidalWave) { Room(registering = true) { RegisterContent(RegisterUiState(), {}, it) } }
 
         screenshots.record("auth-register-tidal-wave")

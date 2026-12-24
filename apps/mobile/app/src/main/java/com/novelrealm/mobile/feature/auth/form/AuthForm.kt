@@ -1,8 +1,6 @@
 package com.novelrealm.mobile.feature.auth.form
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
@@ -20,7 +18,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -68,48 +65,37 @@ internal fun AuthForm(
     }
 
     val passwordField: @Composable () -> Unit = {
-        val actions = if (registering) {
-            KeyboardActions(onNext = { focus.getValue(AuthField.Pseudo).requestFocus() })
-        } else {
-            KeyboardActions(onSend = { send() })
-        }
-
         CredentialField(
             NrFieldModel(password.value, stringResource(mode.passwordLabel), NrFieldKind.Password,
                 error = state.errorAt(AuthField.Password)?.resolve(), enabled = !state.isSubmitting,
-                imeAction = if (registering) ImeAction.Next else ImeAction.Send, clearable = false,
-                autofill = passwordType),
-            NrFieldEvents(password.updateField(AuthField.Password, events), actions),
+                imeAction = ImeAction.Send, clearable = false, autofill = passwordType),
+            NrFieldEvents(password.updateField(AuthField.Password, events), KeyboardActions(onSend = { send() })),
             focus.getValue(AuthField.Password),
         )
     }
 
-    // The sign-up asks its pseudo last, under the fields both forms share, so that these stay in place between them.
+    // First, never under the password: that is where a form asks to type it again, and every member reads a pseudo.
     val pseudoField: @Composable () -> Unit = {
         CredentialField(
             NrFieldModel(pseudo.value, stringResource(AuthField.Pseudo.label),
                 error = state.errorAt(AuthField.Pseudo)?.resolve(),
-                enabled = !state.isSubmitting, imeAction = ImeAction.Send, clearable = false),
-            NrFieldEvents(pseudo.updateField(AuthField.Pseudo, events), KeyboardActions(onSend = { send() })),
+                enabled = !state.isSubmitting, imeAction = ImeAction.Next, clearable = false),
+            NrFieldEvents(pseudo.updateField(AuthField.Pseudo, events),
+                KeyboardActions(onNext = { focus.getValue(AuthField.Email).requestFocus() })),
             focus.getValue(AuthField.Pseudo),
         )
     }
 
     AuthLayout(AuthSlots(
         fields = {
+            if (registering) pseudoField()
             emailField()
             passwordField()
         },
-        extra = pseudoField.takeIf { registering },
-        help = { SignInHelp(mode) },
+        help = if (registering) null else ({ ForgottenPasswordRow() }),
         action = { AuthAction(mode, notice, submitStatus(state.isSubmitting, complete), send) },
         switch = { AuthSwitch(mode, enabled = !state.isSubmitting, events.onSwitch) },
     ), modifier)
-}
-
-@Composable
-private fun SignInHelp(mode: AuthFormMode) {
-    if (mode == AuthFormMode.Login) ForgottenPasswordRow()
 }
 
 @Composable
@@ -145,9 +131,8 @@ private fun AuthFieldFocus(state: AuthFormState, focus: Map<AuthField, FocusRequ
 private fun CredentialField(model: NrFieldModel, events: NrFieldEvents, focus: FocusRequester) {
     val reveal = remember { BringIntoViewRequester() }
     var focused by remember { mutableStateOf(false) }
-    val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
 
-    LaunchedEffect(focused, keyboardHeight, model.error) {
+    LaunchedEffect(focused, model.error) {
         if (focused) reveal.bringIntoView()
     }
 
