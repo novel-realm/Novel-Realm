@@ -17,6 +17,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -75,19 +78,21 @@ class RegisterScreenTest {
     }
 
     @Test
-    fun theKeyboardMovesNothingOfTheForm() {
+    fun theFormOpensWithTheKeyboardWhichMovesNoFieldAsItCloses() {
         var keyboardOpen = false
         show(onKeyboard = { keyboardOpen = it })
-
-        val parts = listOf(R.string.app_name, R.string.auth_email_label, R.string.auth_create_account_label)
-        val places = { parts.map { compose.onNodeWithText(text(it)).fetchSemanticsNode().positionInRoot } }
-        val before = places()
-
-        compose.onNodeWithText(text(R.string.auth_password_minimum_label)).performClick()
         compose.waitUntil(timeoutMillis = 5_000) { keyboardOpen }
+
+        val fields = listOf(R.string.auth_username_label, R.string.auth_email_label,
+            R.string.auth_password_minimum_label)
+        val places = { fields.map { compose.onNodeWithText(text(it)).fetchSemanticsNode().positionInRoot } }
+        val open = places()
+
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(timeoutMillis = 5_000) { !keyboardOpen }
         compose.waitForIdle()
 
-        assertEquals(before, places())
+        assertEquals(open, places())
     }
 
     @Test
@@ -97,7 +102,7 @@ class RegisterScreenTest {
         val password = compose.onNodeWithText(text(R.string.auth_password_minimum_label))
         password.performScrollTo().performClick().performTextInput(PASSWORD)
 
-        compose.onNodeWithText(text(R.string.auth_create_account_label)).assertIsDisplayed()
+        compose.onNode(hasText(text(R.string.auth_create_account_label)) and hasClickAction()).assertIsDisplayed()
         password.assertIsFocused()
         compose.waitUntil {
             val field = password.fetchSemanticsNode()

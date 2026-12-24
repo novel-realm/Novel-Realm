@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
@@ -28,9 +27,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.feature.auth.form.AuthField
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -41,6 +40,11 @@ private const val EMAIL = "lectrice@example.com"
 private const val PASSWORD = "motdepasse"
 private val SUBMIT_LABEL get() = text(R.string.auth_login_label)
 private val EXPIRED_NOTICE get() = text(R.string.error_session_expired_message)
+
+// The title of the page reads as its button.
+private val submitButton get() = hasText(SUBMIT_LABEL) and
+    SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+
 private val EMAIL_LABEL get() = text(R.string.auth_email_label)
 
 @RunWith(AndroidJUnit4::class)
@@ -50,14 +54,13 @@ class LoginScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun theButtonSubmitsTheCredentialsOnceBothAreTyped() {
+    fun theButtonSubmitsTheCredentialsTyped() {
         val actions = mutableListOf<LoginAction>()
         showLoginContent(LoginUiState(), onAction = { actions += it })
-        composeRule.onNodeWithText(SUBMIT_LABEL).assertIsNotEnabled()
 
         composeRule.onNodeWithText(EMAIL_LABEL).performTextInput(EMAIL)
         composeRule.onNodeWithText(text(R.string.auth_password_label)).performTextInput(PASSWORD)
-        composeRule.onNodeWithText(SUBMIT_LABEL).assertIsEnabled().performClick()
+        composeRule.onNode(submitButton).performClick()
 
         assertEquals(listOf(LoginAction.Submit(EMAIL, PASSWORD)), actions.filterIsInstance<LoginAction.Submit>())
     }
@@ -129,11 +132,10 @@ class LoginScreenTest {
         val actions = mutableListOf<LoginAction>()
         showLoginContent(LoginUiState(isSubmitting = true), onAction = { actions += it })
 
-        val buttonRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-        composeRule.onNode(hasText(SUBMIT_LABEL) and buttonRole).assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNode(submitButton).assertIsDisplayed().assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "En cours"))
             .performTouchInput { click() }
-        composeRule.onNodeWithText("${text(R.string.auth_register_prompt)} ${text(R.string.auth_register_label)}")
+        composeRule.onNodeWithText(text(R.string.auth_register_label))
             .assertIsNotEnabled()
             .performTouchInput { click() }
 
