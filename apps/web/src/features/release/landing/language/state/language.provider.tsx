@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { otherLanguage, preferredLanguage } from '../lib/language.helpers'
+import { otherLanguage, preferredLanguage } from '@/lib/i18n/language.helpers'
 import { LanguageContext } from './language.context'
 
 export function LanguageProvider({ children }: Readonly<{ children: ReactNode }>) {

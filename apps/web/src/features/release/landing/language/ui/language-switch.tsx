@@ -1,5 +1,5 @@
 import { useLanguage } from '../hooks/use-language'
-import { otherLanguage } from '../lib/language.helpers'
+import { otherLanguage } from '@/lib/i18n/language.helpers'
 import type { Translated } from '../types/language.types'
 
 const LANGUAGE_NAMES: Translated<string> = { fr: 'Français', en: 'English' }
