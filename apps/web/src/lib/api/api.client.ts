@@ -58,7 +58,7 @@ async function sendRequest(path: string, request: ApiRequest): Promise<Response>
     method: request.method,
     credentials: 'include',
     ...encoded,
-    headers: { ...encoded.headers, 'Accept-Language': 'fr' },
+    headers: { ...encoded.headers, 'Accept-Language': document.documentElement.lang },
     ...(request.signal === undefined ? {} : { signal: request.signal }),
   })
 
