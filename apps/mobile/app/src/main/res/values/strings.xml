@@ -800,10 +800,8 @@
     <string name="auth_password_too_long_hint">Password is too long: up to 72 characters, fewer with accented letters.</string>
     <string name="auth_email_invalid_hint">Enter a valid email address.</string>
     <string name="auth_login_label">Sign in</string>
-    <string name="auth_register_prompt">Don’t have an account yet?</string>
     <string name="auth_register_label">Sign up</string>
     <string name="auth_create_account_label">Create my account</string>
-    <string name="auth_login_prompt">Already have an account?</string>
     <string name="auth_password_minimum_label">Password (8 characters min.)</string>
     <string name="auth_tagline">Web novels and community</string>
 

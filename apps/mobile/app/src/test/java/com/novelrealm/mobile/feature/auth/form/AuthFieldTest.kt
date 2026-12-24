@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.auth.form
 
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -37,6 +39,20 @@ class AuthFieldTest {
         assertEquals(AuthField.Pseudo, refused(EMAIL, PASSWORD, pseudo = PASSWORD))
         assertEquals(AuthField.Pseudo, refused(EMAIL, PASSWORD, pseudo = " MotDePasse "))
         assertNull(credentialError(EMAIL, PASSWORD, pseudo = "motdepasse2"))
+    }
+
+    @Test
+    fun everyFieldLeftEmptySaysWhatItLacksAtOnce() {
+        assertEquals(mapOf(
+            AuthField.Pseudo to UiText.Resource(R.string.auth_username_hint),
+            AuthField.Email to UiText.Resource(R.string.auth_email_hint),
+            AuthField.Password to UiText.Resource(R.string.auth_password_minimum_hint),
+        ), credentialError("", "", pseudo = "")?.fieldErrors)
+
+        assertEquals(mapOf(
+            AuthField.Email to UiText.Resource(R.string.auth_email_hint),
+            AuthField.Password to UiText.Resource(R.string.auth_password_hint),
+        ), credentialError("", "")?.fieldErrors)
     }
 
     private fun refused(email: String, password: String, pseudo: String? = null): AuthField? =

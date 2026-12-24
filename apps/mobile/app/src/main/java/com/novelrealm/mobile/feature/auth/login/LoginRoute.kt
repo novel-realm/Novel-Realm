@@ -5,4 +5,4 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object LoginRoute
 
-data class LoginNavigation(val onOpenRegister: () -> Unit)
+data class LoginNavigation(val onOpenRegister: () -> Unit, val onBack: () -> Unit)

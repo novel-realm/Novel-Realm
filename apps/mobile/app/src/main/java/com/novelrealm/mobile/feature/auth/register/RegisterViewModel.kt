@@ -34,7 +34,7 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
                     state.clearError()
                 } else state
             }
-            RegisterAction.OpenLogin -> mutableUiState.update { it.clearError() }
+            RegisterAction.OpenLogin, RegisterAction.Back -> mutableUiState.update { it.clearError() }
         }
     }
 

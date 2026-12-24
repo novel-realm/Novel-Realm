@@ -21,10 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import com.novelrealm.mobile.app.catalog.CatalogFamily
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconButton
@@ -42,7 +38,6 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSize
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
-import com.novelrealm.mobile.core.designsystem.button.NrPromptButton
 import com.novelrealm.mobile.core.designsystem.button.NrToolButton
 import com.novelrealm.mobile.core.designsystem.button.NrToolSpec
 import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
@@ -95,10 +90,6 @@ private fun SocialActions() {
     var writing by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     val label = if (unread) "12 notifications non lues" else "Notifications"
-    val prompt = buildAnnotatedString {
-        append(if (unread) "Tout est lu ? " else "Voir le compteur ? ")
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(if (unread) "Effacer" else "Rétablir") }
-    }
 
     Column(verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         NrText(NrTextRole.Section, "Actions du fil")
@@ -107,8 +98,6 @@ private fun SocialActions() {
                 { unread = !unread })
             NrFloatingButton(FloatingButtonSpec("Écrire une publication", Icons.Outlined.Edit) { writing = true })
         }
-
-        NrPromptButton(prompt, { unread = !unread })
 
         if (writing) {
             DraftDialog(draft, { draft = it }, { writing = false })

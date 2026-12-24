@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.auth.form.AuthField
+import com.novelrealm.mobile.feature.auth.form.credentialError
 import com.novelrealm.mobile.feature.auth.login.LoginContent
 import com.novelrealm.mobile.feature.auth.login.LoginUiState
 import com.novelrealm.mobile.feature.auth.register.RegisterContent
@@ -39,7 +40,7 @@ private val light = NrAppearance(dark = false, motion = NrMotion.Reduced)
 private val dark = light.copy(dark = true)
 private val tidalWave = dark.copy(choice = PaletteOptions(ThemePalette.TIDAL_WAVE))
 
-/** The sign-in and the sign-up as the root shows them, in the frame and the room of the stage, light and dark. */
+/** The page of the brand, the sign-in and the sign-up as the root shows them, in the frame of the app. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
@@ -47,8 +48,15 @@ class AuthStageScreenshotTest {
     @get:Rule val screenshots = ScreenshotRule()
 
     @Test
-    fun theSignInOpensOnTheBrandAndItsTwoFields() {
-        screenshots.show(light) { Room(registering = false) { LoginContent(LoginUiState(), {}, it) } }
+    fun theAppOpensOnTheBrandAndTheWayToEachForm() {
+        screenshots.show(dark) { Room(AuthPage.Brand) { AuthBrandPage({}, it) } }
+
+        screenshots.record("auth-brand-dark")
+    }
+
+    @Test
+    fun theSignInAsksItsTwoFieldsUnderItsTitle() {
+        screenshots.show(light) { Room(AuthPage.SignIn) { LoginContent(LoginUiState(), {}, it) } }
 
         screenshots.record("auth-login")
     }
@@ -56,7 +64,7 @@ class AuthStageScreenshotTest {
     @Test
     fun aRefusedSignInSaysWhyUnderThePasswordInTheDark() {
         var state by mutableStateOf(LoginUiState())
-        screenshots.show(dark) { Room(registering = false) { LoginContent(state, {}, it) } }
+        screenshots.show(dark) { Room(AuthPage.SignIn) { LoginContent(state, {}, it) } }
 
         type(AuthField.Email.label, EMAIL)
         type(AuthField.Password.label, PASSWORD)
@@ -67,7 +75,7 @@ class AuthStageScreenshotTest {
 
     @Test
     fun theSignUpAsksThePseudoFirstInAnotherTheme() {
-        screenshots.show(tidalWave) { Room(registering = true) { RegisterContent(RegisterUiState(), {}, it) } }
+        screenshots.show(tidalWave) { Room(AuthPage.SignUp) { RegisterContent(RegisterUiState(), {}, it) } }
 
         screenshots.record("auth-register-tidal-wave")
     }
@@ -75,7 +83,7 @@ class AuthStageScreenshotTest {
     @Test
     fun aPendingSignUpKeepsItsActionInPlaceWhileItWaits() {
         var state by mutableStateOf(RegisterUiState())
-        screenshots.show(light) { Room(registering = true) { RegisterContent(state, {}, it) } }
+        screenshots.show(light) { Room(AuthPage.SignUp) { RegisterContent(state, {}, it) } }
 
         type(AuthField.Email.label, EMAIL)
         type(com.novelrealm.mobile.R.string.auth_password_minimum_label, PASSWORD)
@@ -84,14 +92,23 @@ class AuthStageScreenshotTest {
         screenshots.record("auth-register-loading")
     }
 
+    @Test
+    fun aSignUpSentTooEarlySaysWhatEachFieldLacks() {
+        val state = RegisterUiState(errorField = AuthField.Pseudo,
+            fieldErrors = requireNotNull(credentialError("", "", pseudo = "")).fieldErrors)
+        screenshots.show(dark) { Room(AuthPage.SignUp) { RegisterContent(state, {}, it) } }
+
+        screenshots.record("auth-register-incomplete-dark")
+    }
+
     private fun type(label: Int, text: String) {
         screenshots.compose.onNodeWithText(screenshots.compose.activity.getString(label)).performTextInput(text)
     }
 }
 
 @Composable
-private fun Room(registering: Boolean, form: @Composable (Modifier) -> Unit) {
+private fun Room(page: AuthPage, content: @Composable (Modifier) -> Unit) {
     NrScreen(NrFrame.Detail()) { padding ->
-        AuthStage(registering, Modifier.padding(padding)) { form(Modifier) }
+        AuthStage(page, Modifier.padding(padding)) { content(Modifier) }
     }
 }

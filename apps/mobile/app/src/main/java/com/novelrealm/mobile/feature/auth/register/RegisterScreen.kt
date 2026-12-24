@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.auth.register
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -25,7 +24,11 @@ fun RegisterScreen(
         onAction = { action ->
             viewModel.onAction(action)
 
-            if (action == RegisterAction.OpenLogin) navigation.onOpenLogin()
+            when (action) {
+                RegisterAction.OpenLogin -> navigation.onOpenLogin()
+                RegisterAction.Back -> navigation.onBack()
+                is RegisterAction.Submit, is RegisterAction.Edit -> Unit
+            }
         },
         modifier = modifier,
     )
@@ -37,8 +40,6 @@ internal fun RegisterContent(
     onAction: (RegisterAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler { if (!uiState.isSubmitting) onAction(RegisterAction.OpenLogin) }
-
     AuthForm(
         mode = AuthFormMode.Register,
         state = uiState,
@@ -46,6 +47,7 @@ internal fun RegisterContent(
             onSubmit = { pseudo, email, password -> onAction(RegisterAction.Submit(pseudo, email, password)) },
             onEdit = { field -> onAction(RegisterAction.Edit(field)) },
             onSwitch = { onAction(RegisterAction.OpenLogin) },
+            onBack = { onAction(RegisterAction.Back) },
         ),
         modifier = modifier,
     )

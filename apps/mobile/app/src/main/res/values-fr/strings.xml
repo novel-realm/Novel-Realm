@@ -672,10 +672,8 @@
     <string name="auth_password_too_long_hint">Mot de passe trop long : 72 caractères au plus, moins avec des accents.</string>
     <string name="auth_email_invalid_hint">Saisissez une adresse e-mail valide.</string>
     <string name="auth_login_label">Se connecter</string>
-    <string name="auth_register_prompt">Pas encore de compte ?</string>
     <string name="auth_register_label">S’inscrire</string>
     <string name="auth_create_account_label">Créer mon compte</string>
-    <string name="auth_login_prompt">Déjà un compte ?</string>
     <string name="auth_password_minimum_label">Mot de passe (8 caractères min.)</string>
     <string name="auth_tagline">Romans web &amp; communauté</string>
 

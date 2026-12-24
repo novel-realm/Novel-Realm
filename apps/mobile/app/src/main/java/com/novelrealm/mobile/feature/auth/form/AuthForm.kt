@@ -1,9 +1,13 @@
 package com.novelrealm.mobile.feature.auth.form
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -18,17 +22,17 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.password.ForgottenPasswordRow
 
 @Composable
 internal fun AuthForm(
@@ -46,17 +50,16 @@ internal fun AuthForm(
         if (!state.isSubmitting) events.onSubmit(pseudo.value.text, email.value.text, password.value.text)
     }
 
-    val complete = mode.isFilled(pseudo.value.text, email.value.text, password.value.text)
     val username = if (registering) ContentType.NewUsername else ContentType.Username
     val passwordType = if (registering) ContentType.NewPassword else ContentType.Password
     val notice = state.authNotice()
-    AuthFieldFocus(state, focus)
+    AuthFieldFocus(mode, state, focus)
+    BackHandler { if (!state.isSubmitting) events.onBack() }
 
     val emailField: @Composable () -> Unit = {
         CredentialField(
             NrFieldModel(email.value, stringResource(AuthField.Email.label), NrFieldKind.Email,
-                error = state.errorAt(AuthField.Email)?.resolve(),
-                enabled = !state.isSubmitting, imeAction = ImeAction.Next, clearable = false,
+                error = state.errorAt(AuthField.Email)?.resolve(), imeAction = ImeAction.Next, clearable = false,
                 autofill = ContentType.EmailAddress + username),
             NrFieldEvents(email.updateField(AuthField.Email, events),
                 KeyboardActions(onNext = { focus.getValue(AuthField.Password).requestFocus() })),
@@ -67,8 +70,8 @@ internal fun AuthForm(
     val passwordField: @Composable () -> Unit = {
         CredentialField(
             NrFieldModel(password.value, stringResource(mode.passwordLabel), NrFieldKind.Password,
-                error = state.errorAt(AuthField.Password)?.resolve(), enabled = !state.isSubmitting,
-                imeAction = ImeAction.Send, clearable = false, autofill = passwordType),
+                error = state.errorAt(AuthField.Password)?.resolve(), imeAction = ImeAction.Send, clearable = false,
+                autofill = passwordType),
             NrFieldEvents(password.updateField(AuthField.Password, events), KeyboardActions(onSend = { send() })),
             focus.getValue(AuthField.Password),
         )
@@ -78,24 +81,24 @@ internal fun AuthForm(
     val pseudoField: @Composable () -> Unit = {
         CredentialField(
             NrFieldModel(pseudo.value, stringResource(AuthField.Pseudo.label),
-                error = state.errorAt(AuthField.Pseudo)?.resolve(),
-                enabled = !state.isSubmitting, imeAction = ImeAction.Next, clearable = false),
+                error = state.errorAt(AuthField.Pseudo)?.resolve(), imeAction = ImeAction.Next, clearable = false),
             NrFieldEvents(pseudo.updateField(AuthField.Pseudo, events),
                 KeyboardActions(onNext = { focus.getValue(AuthField.Email).requestFocus() })),
             focus.getValue(AuthField.Pseudo),
         )
     }
 
-    AuthLayout(AuthSlots(
-        fields = {
-            if (registering) pseudoField()
-            emailField()
-            passwordField()
-        },
-        help = if (registering) null else ({ ForgottenPasswordRow() }),
-        action = { AuthAction(mode, notice, submitStatus(state.isSubmitting, complete), send) },
-        switch = { AuthSwitch(mode, enabled = !state.isSubmitting, events.onSwitch) },
-    ), modifier)
+    AuthLayout(AuthFrame(
+        stringResource(mode.title),
+        bar = { AuthBar(mode, enabled = !state.isSubmitting, events.onBack, events.onSwitch) },
+        action = { AuthAction(mode, notice, state.isSubmitting, send) },
+    ), modifier) {
+        if (registering) pseudoField()
+        emailField()
+        passwordField()
+
+        if (!registering) AuthHelp()
+    }
 }
 
 @Composable
@@ -109,23 +112,22 @@ private fun AuthFormState.authNotice(): AuthNotice? {
     }
 }
 
-// The button only waits for every field: a tap then says what credentialError refuses, under the field it concerns.
-private fun AuthFormMode.isFilled(pseudo: String, email: String, password: String) =
-    email.isNotBlank() && password.isNotBlank() && (this != AuthFormMode.Register || pseudo.isNotBlank())
-
+/** The form opens with the keyboard, on its first field, and a refusal goes to the field it concerns. */
 @Composable
-private fun AuthFieldFocus(state: AuthFormState, focus: Map<AuthField, FocusRequester>) {
-    val keyboard = LocalSoftwareKeyboardController.current
+private fun AuthFieldFocus(mode: AuthFormMode, state: AuthFormState, focus: Map<AuthField, FocusRequester>) {
+    var opened by rememberSaveable { mutableStateOf(false) }
+
+    SideEffect(mode) {
+        if (!opened) focus.getValue(mode.firstField).requestFocus()
+        opened = true
+    }
 
     SideEffect(state.error, state.errorField) {
         state.errorField?.let { focus.getValue(it).requestFocus() }
     }
-
-    SideEffect(state.isSubmitting) {
-        if (state.isSubmitting) keyboard?.hide()
-    }
 }
 
+/** Keeps the line of its message free under it, so that a refusal moves nothing of the form. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CredentialField(model: NrFieldModel, events: NrFieldEvents, focus: FocusRequester) {
@@ -136,8 +138,12 @@ private fun CredentialField(model: NrFieldModel, events: NrFieldEvents, focus: F
         if (focused) reveal.bringIntoView()
     }
 
-    NrTextField(model, events, Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus }
-        .focusRequester(focus))
+    val message = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
+
+    Box(Modifier.heightIn(min = NrSpace.sm + NrSize.field + NrSpace.xs + message)) {
+        NrTextField(model, events, Modifier.bringIntoViewRequester(reveal).onFocusChanged { focused = it.hasFocus }
+            .focusRequester(focus))
+    }
 }
 
 private fun AuthFormState.errorAt(field: AuthField?) = fieldErrors[field] ?: error.takeIf { errorField == field }
@@ -147,10 +153,4 @@ private fun MutableState<TextFieldValue>.updateField(
 ): (TextFieldValue) -> Unit = { next ->
     if (next.text != value.text) events.onEdit(field)
     value = next
-}
-
-private fun submitStatus(busy: Boolean, complete: Boolean): NrButtonStatus = when {
-    busy -> NrButtonStatus.Loading
-    complete -> NrButtonStatus.Ready
-    else -> NrButtonStatus.Disabled
 }

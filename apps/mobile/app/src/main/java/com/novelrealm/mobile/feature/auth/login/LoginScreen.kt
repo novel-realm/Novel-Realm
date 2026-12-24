@@ -24,7 +24,11 @@ fun LoginScreen(
         onAction = { action ->
             viewModel.onAction(action)
 
-            if (action == LoginAction.OpenRegister) navigation.onOpenRegister()
+            when (action) {
+                LoginAction.OpenRegister -> navigation.onOpenRegister()
+                LoginAction.Back -> navigation.onBack()
+                is LoginAction.Submit, is LoginAction.Edit -> Unit
+            }
         },
         modifier = modifier,
     )
@@ -43,6 +47,7 @@ internal fun LoginContent(
             onSubmit = { _, email, password -> onAction(LoginAction.Submit(email, password)) },
             onEdit = { field -> onAction(LoginAction.Edit(field)) },
             onSwitch = { onAction(LoginAction.OpenRegister) },
+            onBack = { onAction(LoginAction.Back) },
         ),
         modifier = modifier,
     )
