@@ -1,7 +1,6 @@
 package com.novelrealm.module.account.profile;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,15 +9,14 @@ import org.springframework.web.multipart.MultipartFile;
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
-import com.novelrealm.module.account.failure.AccountErrorKind;
 import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
+import com.novelrealm.module.account.user.PseudoService;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
 import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.module.account.user.UserResponse;
 import com.novelrealm.platform.storage.FileStorageService;
-import com.novelrealm.platform.web.ApiException;
 
 /** The signed-in user's own account: the profile, the password, the pictures, and the deletion of the account. */
 @Service
@@ -26,6 +24,7 @@ class ProfileService {
 
     private final CommunityPolicyService policy;
     private final UserRepository userRepository;
+    private final PseudoService pseudos;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
     private final AdminAccessService adminAccessService;
@@ -35,6 +34,7 @@ class ProfileService {
     ProfileService(
             CommunityPolicyService policy,
             UserRepository userRepository,
+            PseudoService pseudos,
             PasswordEncoder passwordEncoder,
             FileStorageService fileStorageService,
             AdminAccessService adminAccessService,
@@ -42,6 +42,7 @@ class ProfileService {
             AttemptThrottleService throttle) {
         this.policy = policy;
         this.userRepository = userRepository;
+        this.pseudos = pseudos;
         this.passwordEncoder = passwordEncoder;
         this.fileStorageService = fileStorageService;
         this.adminAccessService = adminAccessService;
@@ -66,7 +67,9 @@ class ProfileService {
         }
 
         if (request.pseudo() != null) {
-            rename(user, request.pseudo());
+            if (!request.pseudo().equals(user.getPseudo())) policy.requireNotSuspended(user.getId());
+
+            pseudos.rename(user, request.pseudo());
         }
 
         if (request.bio() != null) {
@@ -166,20 +169,5 @@ class ProfileService {
 
     private UserResponse ownResponse(UserEntity user) {
         return UserResponse.own(user, adminAccessService.isAdmin(user.getEmail()));
-    }
-
-    /** Flushes the new pseudo, so that a member who took it since the check is answered like one who had it before. */
-    private void rename(UserEntity user, String pseudo) {
-        if (userRepository.existsByPseudoIgnoreCaseAndIdNot(pseudo, user.getId())) {
-            throw new ApiException(AccountErrorKind.PSEUDO_TAKEN);
-        }
-
-        user.setPseudo(pseudo);
-
-        try {
-            userRepository.flush();
-        } catch (DataIntegrityViolationException refused) {
-            throw UserRepository.pseudoTaken(refused) ? new ApiException(AccountErrorKind.PSEUDO_TAKEN) : refused;
-        }
     }
 }

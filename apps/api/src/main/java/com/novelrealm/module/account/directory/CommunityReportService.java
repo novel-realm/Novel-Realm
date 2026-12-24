@@ -85,10 +85,35 @@ public class CommunityReportService {
     /**
      * Takes the open reports of a target out of the queue: a moderator answered them by acting on it. A member who
      * removes their own words settles nothing, as the evidence stays to be read.
+     *
+     * @return the reports it settled, oldest first, none when another moderator just did
      */
-    public void settle(Target kind, long target) {
-        jdbc.sql("UPDATE social_report SET reviewed_at = now() WHERE kind = ? AND target_id = ? AND reviewed_at IS NULL")
-                .params(kind.name(), target).update();
+    public List<Long> settle(Target kind, long target) {
+        return jdbc.sql("""
+                WITH settled AS (
+                    UPDATE social_report SET reviewed_at = now() WHERE id IN (
+                        SELECT id FROM social_report WHERE kind = ? AND target_id = ? AND reviewed_at IS NULL
+                        ORDER BY id FOR UPDATE)
+                    RETURNING id)
+                SELECT id FROM settled ORDER BY id
+                """).params(kind.name(), target).query((row, index) -> row.getLong("id")).list();
+    }
+
+    /**
+     * Puts settled reports back in the queue. A reader who reported the target again since keeps that report alone, and
+     * a report whose evidence is gone stays settled.
+     */
+    public void reopen(Collection<Long> settled) {
+        if (settled.isEmpty()) {
+            return;
+        }
+
+        jdbc.sql("""
+                UPDATE social_report r SET reviewed_at = NULL WHERE r.id IN (:settled) AND r.expired_at IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM social_report again WHERE again.reporter_id = r.reporter_id
+                        AND again.kind = r.kind AND again.target_id = r.target_id
+                        AND again.reviewed_at IS NULL AND again.expired_at IS NULL)
+                """).param("settled", settled).update();
     }
 
     /**

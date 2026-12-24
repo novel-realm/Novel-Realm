@@ -2,9 +2,7 @@ package com.novelrealm.module.account.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -22,7 +20,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -32,12 +29,12 @@ import com.novelrealm.module.account.admin.AdminAccessService;
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.throttle.AttemptThrottleService;
 import com.novelrealm.module.account.user.AuthProviderType;
+import com.novelrealm.module.account.user.PseudoService;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
 import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.module.account.user.UserResponse;
 import com.novelrealm.platform.storage.FileStorageService;
-import com.novelrealm.platform.web.ApiException;
 
 class ProfileServiceTest {
 
@@ -47,13 +44,14 @@ class ProfileServiceTest {
     private static final String OLD_BANNER = "/uploads/banners/old.png";
 
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final PseudoService pseudos = mock(PseudoService.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final AdminAccessService adminAccessService = mock(AdminAccessService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final AttemptThrottleService throttle = mock(AttemptThrottleService.class);
     private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
-    private final ProfileService service = new ProfileService(policy, userRepository, passwordEncoder, fileStorageService, adminAccessService, events, throttle);
+    private final ProfileService service = new ProfileService(policy, userRepository, pseudos, passwordEncoder, fileStorageService, adminAccessService, events, throttle);
 
     private final UserEntity user = signedIn(new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL));
 
@@ -84,7 +82,7 @@ class ProfileServiceTest {
         UserResponse response = service.updateProfile(EMAIL,
                 new UpdateProfileRequest("  Alicia  ", "   ", null));
 
-        assertThat(response.pseudo()).isEqualTo("Alicia");
+        verify(pseudos).rename(user, "Alicia");
         assertThat(response.bio()).isNull();
     }
 
@@ -96,27 +94,6 @@ class ProfileServiceTest {
 
         assertThat(response.pseudo()).isEqualTo("Alice");
         assertThat(response.bio()).isEqualTo("Bio");
-    }
-
-    @Test
-    void updateRefusesAPseudoAnotherMemberGoesByAndKeepsTheOldOne() {
-        when(userRepository.existsByPseudoIgnoreCaseAndIdNot(eq("bob"), any())).thenReturn(true);
-
-        assertThatThrownBy(() -> service.updateProfile(EMAIL,
-                new UpdateProfileRequest(" bob ", null, null)))
-                .isInstanceOf(ApiException.class)
-                .extracting(exception -> ((ApiException) exception).code().name())
-                .isEqualTo("PSEUDO_TAKEN");
-        assertThat(user.getPseudo()).isEqualTo("Alice");
-    }
-
-    @Test
-    void anUnexpectedRefusalOfTheDatabaseIsNotReportedAsATakenPseudo() {
-        DataIntegrityViolationException refused = new DataIntegrityViolationException("another constraint");
-        doThrow(refused).when(userRepository).flush();
-
-        assertThatThrownBy(() -> service.updateProfile(EMAIL, new UpdateProfileRequest("Alicia", null, null)))
-                .isSameAs(refused);
     }
 
     @Test

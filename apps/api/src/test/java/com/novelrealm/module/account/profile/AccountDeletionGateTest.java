@@ -106,6 +106,7 @@ class AccountDeletionGateTest {
                 "dm_member.user_id", "dm_hidden.user_id", "dm_reaction.user_id", "dm_mention.user_id",
                 "community_usage.user_id", "member_sync_state.user_id", "sync_batch.user_id", "sync_device.user_id",
                 "member_novel.user_id", "member_category.user_id", "member_history_clear.user_id",
-                "member_preference.user_id", "member_cover.user_id");
+                "member_preference.user_id", "member_cover.user_id",
+                "member_suspension.user_id", "moderation_action.member_id", "moderation_action.admin_id");
     }
 }

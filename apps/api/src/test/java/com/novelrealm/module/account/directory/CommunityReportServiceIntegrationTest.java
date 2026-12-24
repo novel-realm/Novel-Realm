@@ -101,6 +101,26 @@ class CommunityReportServiceIntegrationTest {
                 .param(reader).query(Boolean.class).list()).containsExactly(false, true);
     }
 
+    @Test
+    void aSettledReportWaitsAgainUnlessItsReaderSentAnotherOrItsEvidenceIsGone() {
+        submit(Target.MEMBER, "SPAM", "First");
+        List<Long> first = settle();
+        submit(Target.MEMBER, "HARASSMENT", "Second");
+
+        reopen(first);
+        assertThat(waiting()).hasSize(1).doesNotContainAnyElementsOf(first);
+
+        List<Long> second = settle();
+        reopen(second);
+        assertThat(waiting()).isEqualTo(second);
+
+        assertThat(settle()).isEqualTo(second);
+        assertThat(settle()).isEmpty();
+        jdbc.sql("UPDATE social_report SET expired_at = now() WHERE id IN (:ids)").param("ids", second).update();
+        reopen(second);
+        assertThat(waiting()).isEmpty();
+    }
+
     /** Every deployment plays all the migrations again, on a database where readers have reported a target twice. */
     @Test
     void theMigrationsReplayOverRepeatedReports() throws Exception {
@@ -136,6 +156,19 @@ class CommunityReportServiceIntegrationTest {
         }
 
         throw new AssertionError("The submission did not wait for the review");
+    }
+
+    private List<Long> settle() {
+        return Objects.requireNonNull(transactions.execute(status -> reports.settle(Target.MEMBER, member)));
+    }
+
+    private void reopen(List<Long> settled) {
+        transactions.executeWithoutResult(status -> reports.reopen(settled));
+    }
+
+    private List<Long> waiting() {
+        return jdbc.sql("SELECT id FROM social_report WHERE reporter_id = ? AND reviewed_at IS NULL").param(reader)
+                .query((row, index) -> row.getLong("id")).list();
     }
 
     private void submit(Target kind, String reason, String detail) {
