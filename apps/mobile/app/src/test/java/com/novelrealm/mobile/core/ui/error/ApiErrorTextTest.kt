@@ -4,6 +4,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.loadorder.freshClasses
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -83,5 +84,21 @@ class ApiErrorTextTest {
         assertEquals(UiText.Raw(SERVER_MESSAGE),
             failure.copy(reason = "PASSWORD_TOO_SHORT", args = mapOf("min" to "eight")).toUiText())
         assertEquals(UiText.Raw(SERVER_MESSAGE), failure.copy(reason = "INVALID_PARAMETER").toUiText())
+    }
+
+    @Test
+    fun eachPartOfTheErrorsCanBeReadBeforeTheWholeList() {
+        val parts = mapOf("Account" to "getAccountErrors", "Community" to "getSocialErrors",
+            "Messaging" to "getMessagingErrors", "Platform" to "getPlatformErrors", "Reading" to "getCatalogErrors")
+
+        val read = parts.mapValues { (part, getter) ->
+            val file = Class.forName("com.novelrealm.mobile.core.ui.error.${part}ErrorTextKt", true, freshClasses())
+            (file.getMethod(getter).invoke(null) as Map<*, *>).keys
+        }
+
+        val expected = mapOf("Account" to accountErrors.keys, "Community" to socialErrors.keys,
+            "Messaging" to messagingErrors.keys, "Platform" to platformErrors.keys, "Reading" to catalogErrors.keys)
+
+        assertEquals(expected, read)
     }
 }

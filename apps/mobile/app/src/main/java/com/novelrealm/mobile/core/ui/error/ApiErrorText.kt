@@ -24,8 +24,11 @@ internal fun pluralText(@PluralsRes id: Int, vararg names: String): ErrorWording
     UiText.Plural(id, counts.last(), counts)
 }
 
-internal val apiErrors = platformErrors + accountErrors + catalogErrors + reviewErrors + discussionErrors +
-    passageErrors + notificationErrors + socialErrors + messagingErrors + syncErrors
+// Lazy: each of these maps words its errors with the functions above, so it needs this file loaded before it is built.
+internal val apiErrors by lazy {
+    platformErrors + accountErrors + catalogErrors + reviewErrors + discussionErrors + passageErrors +
+        notificationErrors + socialErrors + messagingErrors + syncErrors
+}
 
 internal fun ApiResult.Error.catalogueText(): UiText? =
     retryDelay()?.takeIf { reason == "TOO_MANY_REQUESTS" } ?: apiErrors[reason]?.invoke(args)

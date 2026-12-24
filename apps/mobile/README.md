@@ -41,7 +41,7 @@ The following table gives the checks of the app, run from the repository root:
 
 The limits of size and complexity are configured in `config/detekt/detekt.yml`, which the Weaver check `mobile-detekt` runs (rule `mobile-detekt-passes`); `config/detekt/baseline.xml` holds the debt that came before it. The guard `protected-files` keeps both files to the owner, and the reviewer rule `size-and-complexity` judges what detekt has no rule for.
 
-Unit tests live in `app/src/test/`, with the Konsist gates `ArchitectureGateTest`, `ScreenAnatomyGateTest` and `BackupRulesGateTest` at its root, and instrumented tests in `app/src/androidTest/`.
+Unit tests live in `app/src/test/`, with the Konsist gates `ArchitectureGateTest`, `ScreenAnatomyGateTest` and `BackupRulesGateTest` at its root, and instrumented tests in `app/src/androidTest/`. `LoadOrderGateTest`, in the package `loadorder`, reads the compiled classes instead, and fails when a value may be read before it is set.
 
 A release build runs from this folder with `./gradlew :app:assembleRelease`. Without a release key in `local.properties` it is signed with the debug key, which serves to measure a release on your own phone; [The Android app build](../../docs/operations/configuration.md#the-android-app-build) says how a distributed build is signed.
 
