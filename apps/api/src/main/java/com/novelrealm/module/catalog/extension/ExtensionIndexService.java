@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
@@ -55,6 +56,13 @@ public class ExtensionIndexService {
         }
 
         return Optional.ofNullable(sites.get(key)).map(KeptSite::site).orElseThrow(UnknownSourceException::new);
+    }
+
+    /** Every source of the index, in no order; none while the server has never read it. */
+    public List<ExtensionSiteResponse> sites() {
+        Map<String, KeptSite> sites = currentSites();
+
+        return sites == null ? List.of() : sites.values().stream().map(KeptSite::site).toList();
     }
 
     private @Nullable Map<String, KeptSite> currentSites() {
