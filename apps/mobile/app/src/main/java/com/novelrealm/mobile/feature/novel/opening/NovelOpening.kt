@@ -55,10 +55,15 @@ internal fun NovelPageRepository.openedNovel(novelId: Long, marks: ChapterMarkRe
  * The list of [novel]'s chapters as drawn, read once its rows, its settings, its swipes or its [downloads] changed. A
  * chapter the site removed is in it while it is downloaded.
  * While the site lists them, [hold] tells which rows are drawn: see [ListingHold].
+ *
+ * A novel opened outside the library has no chapter to start with until its list is complete, as on Mihon's page: the
+ * site gives the newest chapters first, and the oldest of those received so far is not the first of the novel. One
+ * added to the library meanwhile still waits, while one opened from the library starts at once.
  */
 internal fun NovelPageRepository.rows(novel: Flow<Novel>, novelId: Long, downloads: ChapterDownloads,
     hold: Flow<ListingHold> = flowOf(ListingHold.None)): Flow<NovelRows> = flow {
     val growth = ListGrowth()
+    val inLibrary = novel.first().favorite
     val listed = combine(chapters(novelId), hold) { rows, mode -> rows to mode }
 
     emitAll(combine(novel, listed, look(), downloads.downloadedOnly, downloads.changes) {
@@ -72,7 +77,10 @@ internal fun NovelPageRepository.rows(novel: Flow<Novel>, novelId: Long, downloa
             all.applyFilters(row, downloadedOnly) { states.states[it.id] == Download.State.DOWNLOADED }
         }
 
-        NovelRows(chapterListOf(row, shown, look.hideMissing, states), ChapterSwipes(look.swipeEnd, look.swipeStart))
+        val list = chapterListOf(row, shown, look.hideMissing, states)
+        val startable = inLibrary || row.chapterListCompleteAt != null
+
+        NovelRows(if (startable) list else list.copy(next = null), ChapterSwipes(look.swipeEnd, look.swipeStart))
     })
 }
 
