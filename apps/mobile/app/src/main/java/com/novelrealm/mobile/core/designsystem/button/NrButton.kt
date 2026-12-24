@@ -2,12 +2,6 @@
 package com.novelrealm.mobile.core.designsystem.button
 
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.text.style.TextAlign
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -103,13 +97,4 @@ private fun Modifier.busyDescription(state: NrButtonStatus): Modifier {
     val busy = stringResource(R.string.kit_button_busy_state)
 
     return if (state == NrButtonStatus.Loading) semantics { stateDescription = busy } else this
-}
-
-/** A single accessible action whose prompt and action verb have different emphasis. */
-@Composable
-fun NrPromptButton(label: androidx.compose.ui.text.AnnotatedString, onClick: () -> Unit,
-    modifier: Modifier = Modifier, enabled: Boolean = true) {
-    TextButton(onClick, modifier.heightIn(min = NrSize.touch), enabled = enabled) {
-        NrText(NrTextRole.Secondary, label, options = NrTextOptions(textAlign = TextAlign.Center))
-    }
 }
