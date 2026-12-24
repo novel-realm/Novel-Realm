@@ -1,6 +1,27 @@
 {
   "components": {
     "schemas": {
+      "ActionMailResponse": {
+        "properties": {
+          "sentAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sentAt",
+          "text",
+          "waiting"
+        ],
+        "type": "object"
+      },
       "AnnotationAnchorResponse": {
         "properties": {
           "annotationId": {
@@ -76,6 +97,83 @@
           "prevHash",
           "rangeHash",
           "textHash"
+        ],
+        "type": "object"
+      },
+      "AppVersionInsightResponse": {
+        "properties": {
+          "activeMembers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notificationsEnabled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AppVersionStatus"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "activeMembers",
+          "members",
+          "notificationsEnabled",
+          "status",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AppVersionStatus": {
+        "enum": [
+          "LATEST",
+          "ACCEPTED",
+          "BLOCKED"
+        ],
+        "type": "string"
+      },
+      "ApplicationInsightResponse": {
+        "properties": {
+          "latestVersion": {
+            "nullable": true,
+            "type": "string"
+          },
+          "minimumVersion": {
+            "nullable": true,
+            "type": "string"
+          },
+          "notificationsEnabled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "phones": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "upToDate": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AppVersionInsightResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "latestVersion",
+          "minimumVersion",
+          "notificationsEnabled",
+          "phones",
+          "upToDate",
+          "versions"
         ],
         "type": "object"
       },
@@ -348,6 +446,87 @@
         ],
         "type": "string"
       },
+      "CaseMemberResponse": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "messages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "sanctions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "suspension": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionResponse"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "joinedAt",
+          "messages",
+          "pseudo",
+          "sanctions",
+          "suspension"
+        ],
+        "type": "object"
+      },
+      "CaseReportResponse": {
+        "properties": {
+          "detail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "readUpTo": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "id",
+          "memberId",
+          "pseudo",
+          "readUpTo",
+          "reason",
+          "sentAt"
+        ],
+        "type": "object"
+      },
       "CaseResponse": {
         "properties": {
           "counts": {
@@ -549,6 +728,85 @@
           "replies",
           "updatedAt",
           "userId"
+        ],
+        "type": "object"
+      },
+      "ChapterInsightListResponse": {
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterInsightResponse"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          }
+        },
+        "required": [
+          "chapters",
+          "period"
+        ],
+        "type": "object"
+      },
+      "ChapterInsightResponse": {
+        "properties": {
+          "chapter": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "chapterComments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "chapterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelTitle": {
+            "type": "string"
+          },
+          "passageComments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quotes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reactions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spoilers": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chapter",
+          "chapterComments",
+          "chapterId",
+          "lastAt",
+          "members",
+          "novelId",
+          "novelTitle",
+          "passageComments",
+          "quotes",
+          "reactions",
+          "spoilers"
         ],
         "type": "object"
       },
@@ -1161,6 +1419,25 @@
         ],
         "type": "object"
       },
+      "CursorPageResponseModerationCaseResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ModerationCaseResponse"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "CursorPageResponseSharedShelfNovelResponse": {
         "properties": {
           "items": {
@@ -1642,6 +1919,157 @@
         ],
         "type": "object"
       },
+      "DiscussedNovelResponse": {
+        "properties": {
+          "chapterComments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "passageComments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviews": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chapterComments",
+          "comments",
+          "members",
+          "novelId",
+          "passageComments",
+          "reviews",
+          "title"
+        ],
+        "type": "object"
+      },
+      "DiscussionInsightResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/WritingMemberResponse"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricResponse"
+            },
+            "type": "array"
+          },
+          "novels": {
+            "items": {
+              "$ref": "#/components/schemas/DiscussedNovelResponse"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          }
+        },
+        "required": [
+          "members",
+          "metrics",
+          "novels",
+          "period"
+        ],
+        "type": "object"
+      },
+      "DuplicatedNovelListResponse": {
+        "properties": {
+          "novels": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicatedNovelResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "novels"
+        ],
+        "type": "object"
+      },
+      "DuplicatedNovelResponse": {
+        "properties": {
+          "sameAuthor": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicatedWorkResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sameAuthor",
+          "title",
+          "works"
+        ],
+        "type": "object"
+      },
+      "DuplicatedWorkResponse": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviews": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "comments",
+          "novelId",
+          "readers",
+          "reviews",
+          "sources",
+          "title"
+        ],
+        "type": "object"
+      },
       "EditRequest": {
         "properties": {
           "mentionedUserIds": {
@@ -1810,6 +2238,14 @@
                 "args": [],
                 "status": 401
               },
+              "ACCOUNT_SUSPENDED": {
+                "args": [],
+                "status": 403
+              },
+              "ACTION_NOT_UNDOABLE": {
+                "args": [],
+                "status": 409
+              },
               "ADDRESS_NOT_ON_SOURCE": {
                 "args": [],
                 "status": 422
@@ -1817,6 +2253,10 @@
               "ADMIN_ONLY": {
                 "args": [],
                 "status": 403
+              },
+              "ADMIN_PROTECTED": {
+                "args": [],
+                "status": 409
               },
               "ALREADY_REPORTED": {
                 "args": [],
@@ -1865,6 +2305,10 @@
               "CANNOT_REPORT_OWN_POST": {
                 "args": [],
                 "status": 400
+              },
+              "CASE_NOT_OPEN": {
+                "args": [],
+                "status": 404
               },
               "CATEGORY_NOT_EMPTY": {
                 "args": [],
@@ -2218,6 +2662,10 @@
                 "args": [],
                 "status": 409
               },
+              "MESSAGE_NOT_SHOWN": {
+                "args": [],
+                "status": 409
+              },
               "MESSAGE_PROJECTION_UNAVAILABLE": {
                 "args": [],
                 "status": 503
@@ -2248,6 +2696,10 @@
                 "args": [
                   "name"
                 ],
+                "status": 400
+              },
+              "MOVE_NOT_ALLOWED": {
+                "args": [],
                 "status": 400
               },
               "NEW_PASSWORD_REQUIRED": {
@@ -2805,6 +3257,14 @@
                 "args": [],
                 "status": 401
               },
+              "ACCOUNT_SUSPENDED": {
+                "args": [],
+                "status": 403
+              },
+              "ACTION_NOT_UNDOABLE": {
+                "args": [],
+                "status": 409
+              },
               "ADDRESS_NOT_ON_SOURCE": {
                 "args": [],
                 "status": 422
@@ -2812,6 +3272,10 @@
               "ADMIN_ONLY": {
                 "args": [],
                 "status": 403
+              },
+              "ADMIN_PROTECTED": {
+                "args": [],
+                "status": 409
               },
               "ALREADY_REPORTED": {
                 "args": [],
@@ -2860,6 +3324,10 @@
               "CANNOT_REPORT_OWN_POST": {
                 "args": [],
                 "status": 400
+              },
+              "CASE_NOT_OPEN": {
+                "args": [],
+                "status": 404
               },
               "CATEGORY_NOT_EMPTY": {
                 "args": [],
@@ -3213,6 +3681,10 @@
                 "args": [],
                 "status": 409
               },
+              "MESSAGE_NOT_SHOWN": {
+                "args": [],
+                "status": 409
+              },
               "MESSAGE_PROJECTION_UNAVAILABLE": {
                 "args": [],
                 "status": 503
@@ -3243,6 +3715,10 @@
                 "args": [
                   "name"
                 ],
+                "status": 400
+              },
+              "MOVE_NOT_ALLOWED": {
+                "args": [],
                 "status": 400
               },
               "NEW_PASSWORD_REQUIRED": {
@@ -3764,6 +4240,38 @@
         ],
         "type": "object"
       },
+      "FirstStepsResponse": {
+        "properties": {
+          "finished": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "joined": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keptNovel": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opened": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readTwoDays": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "finished",
+          "joined",
+          "keptNovel",
+          "opened",
+          "readTwoDays"
+        ],
+        "type": "object"
+      },
       "FollowRequestSummaryResponse": {
         "properties": {
           "faces": {
@@ -3785,6 +4293,42 @@
           "faces",
           "received",
           "sent"
+        ],
+        "type": "object"
+      },
+      "FoundMemberResponse": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pseudo"
+        ],
+        "type": "object"
+      },
+      "FoundNovelResponse": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "id",
+          "title"
         ],
         "type": "object"
       },
@@ -3960,12 +4504,105 @@
         ],
         "type": "object"
       },
+      "InsightGroupType": {
+        "enum": [
+          "ALL",
+          "MEMBERS",
+          "TEAM"
+        ],
+        "type": "string"
+      },
+      "InsightPeriodResponse": {
+        "properties": {
+          "days": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "InsightSearchResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/FoundMemberResponse"
+            },
+            "type": "array"
+          },
+          "novels": {
+            "items": {
+              "$ref": "#/components/schemas/FoundNovelResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "novels"
+        ],
+        "type": "object"
+      },
       "Kind": {
         "enum": [
           "CHAPTER",
           "PASSAGE"
         ],
         "type": "string"
+      },
+      "LanguageInsightResponse": {
+        "properties": {
+          "activeMembers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "finishedChapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
+          "messages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newMembers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activeMembers",
+          "finishedChapters",
+          "language",
+          "messages",
+          "newMembers",
+          "readers",
+          "readingTimeMs"
+        ],
+        "type": "object"
       },
       "LatestReleaseResponse": {
         "properties": {
@@ -4083,6 +4720,16 @@
           "MUTE",
           "UNMUTE",
           "REPORT"
+        ],
+        "type": "string"
+      },
+      "MemberActivityStatus": {
+        "enum": [
+          "SUSPENDED",
+          "NEW",
+          "ACTIVE",
+          "PAUSED",
+          "GONE"
         ],
         "type": "string"
       },
@@ -4272,6 +4919,230 @@
         },
         "required": [
           "relation"
+        ],
+        "type": "object"
+      },
+      "MemberInsightDetailResponse": {
+        "properties": {
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberInsightResponse"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricResponse"
+            },
+            "type": "array"
+          },
+          "notificationsEnabled": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "novels": {
+            "items": {
+              "$ref": "#/components/schemas/MemberNovelInsightResponse"
+            },
+            "type": "array"
+          },
+          "passwordAccount": {
+            "type": "boolean"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "suspension": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionResponse"
+              }
+            ],
+            "nullable": true
+          },
+          "team": {
+            "type": "boolean"
+          },
+          "writtenMessages": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "language",
+          "member",
+          "metrics",
+          "notificationsEnabled",
+          "novels",
+          "passwordAccount",
+          "period",
+          "sources",
+          "suspension",
+          "team",
+          "writtenMessages"
+        ],
+        "type": "object"
+      },
+      "MemberInsightListResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberInsightResponse"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          }
+        },
+        "required": [
+          "members",
+          "period"
+        ],
+        "type": "object"
+      },
+      "MemberInsightResponse": {
+        "properties": {
+          "appVersion": {
+            "nullable": true,
+            "type": "string"
+          },
+          "finishedChapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastNovelTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastSource": {
+            "nullable": true,
+            "type": "string"
+          },
+          "libraryNovels": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "messages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opened": {
+            "type": "boolean"
+          },
+          "privateProfile": {
+            "type": "boolean"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "readingDays": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recentDays": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MemberActivityStatus"
+          }
+        },
+        "required": [
+          "appVersion",
+          "finishedChapters",
+          "id",
+          "joinedAt",
+          "lastNovelTitle",
+          "lastSeenAt",
+          "lastSource",
+          "libraryNovels",
+          "messages",
+          "opened",
+          "privateProfile",
+          "pseudo",
+          "readingDays",
+          "readingTimeMs",
+          "recentDays",
+          "status"
+        ],
+        "type": "object"
+      },
+      "MemberNovelInsightResponse": {
+        "properties": {
+          "chapter": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "chapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kept": {
+            "type": "boolean"
+          },
+          "lastReadAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "novelId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "readingDays": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "chapter",
+          "chapters",
+          "kept",
+          "lastReadAt",
+          "novelId",
+          "readingDays",
+          "readingTimeMs",
+          "source",
+          "title"
         ],
         "type": "object"
       },
@@ -4899,6 +5770,336 @@
         ],
         "type": "object"
       },
+      "MetricKind": {
+        "enum": [
+          "READERS",
+          "READING_TIME",
+          "FINISHED_CHAPTERS",
+          "NOVELS_READ",
+          "READING_DAYS",
+          "TIME_PER_READER",
+          "TIME_PER_READING_DAY",
+          "NEW_MEMBERS",
+          "MESSAGES",
+          "WRITERS",
+          "PASSAGE_COMMENTS",
+          "CHAPTER_COMMENTS",
+          "REVIEWS",
+          "FEED_MESSAGES",
+          "REACTIONS",
+          "QUOTES"
+        ],
+        "type": "string"
+      },
+      "MetricResponse": {
+        "properties": {
+          "daily": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MetricKind"
+          },
+          "previousDaily": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "previousTotal": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trackedSince": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "daily",
+          "kind",
+          "previousDaily",
+          "previousTotal",
+          "total",
+          "trackedSince"
+        ],
+        "type": "object"
+      },
+      "ModerationActionKind": {
+        "enum": [
+          "DISMISSED",
+          "MARKED_SPOILER",
+          "HID_MESSAGE",
+          "HID_UNTIL_CHAPTER",
+          "CLEARED_PROFILE",
+          "WARNED",
+          "SUSPENDED",
+          "LIFTED_SUSPENSION",
+          "RENAMED",
+          "RESET_PASSWORD"
+        ],
+        "type": "string"
+      },
+      "ModerationActionPageResponse": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ModerationActionResponse"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actions",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ModerationActionResponse": {
+        "properties": {
+          "admin": {
+            "nullable": true,
+            "type": "string"
+          },
+          "detail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "doneAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModerationActionKind"
+          },
+          "mail": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActionMailResponse"
+              }
+            ],
+            "nullable": true
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportReason"
+              }
+            ],
+            "nullable": true
+          },
+          "suspension": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionLengthType"
+              }
+            ],
+            "nullable": true
+          },
+          "undoable": {
+            "type": "boolean"
+          },
+          "undoneAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "admin",
+          "detail",
+          "doneAt",
+          "id",
+          "kind",
+          "mail",
+          "memberId",
+          "pseudo",
+          "reason",
+          "suspension",
+          "undoable",
+          "undoneAt"
+        ],
+        "type": "object"
+      },
+      "ModerationCaseDetailResponse": {
+        "properties": {
+          "chapter": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "chapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "images": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "member": {
+            "$ref": "#/components/schemas/CaseMemberResponse"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/ModerationMoveKind"
+            },
+            "type": "array"
+          },
+          "novelId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "novelTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/CaseReportResponse"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ModerationCaseResponse"
+          },
+          "thread": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadLineResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "chapter",
+          "chapters",
+          "images",
+          "member",
+          "moves",
+          "novelId",
+          "novelTitle",
+          "reports",
+          "summary",
+          "thread"
+        ],
+        "type": "object"
+      },
+      "ModerationCaseResponse": {
+        "properties": {
+          "excerpt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "reportedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "excerpt",
+          "id",
+          "kind",
+          "memberId",
+          "pseudo",
+          "reason",
+          "reportedAt",
+          "reports"
+        ],
+        "type": "object"
+      },
+      "ModerationDecisionRequest": {
+        "properties": {
+          "chapter": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "move": {
+            "$ref": "#/components/schemas/ModerationMoveKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "suspension": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionLengthType"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "move",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ModerationMoveKind": {
+        "enum": [
+          "DISMISS",
+          "WARN",
+          "MARK_SPOILER",
+          "HIDE",
+          "HIDE_UNTIL_CHAPTER",
+          "CLEAR_PROFILE"
+        ],
+        "type": "string"
+      },
       "MyCommentResponse": {
         "properties": {
           "blockIndex": {
@@ -5011,6 +6212,47 @@
           "reply",
           "spoiler",
           "textHash"
+        ],
+        "type": "object"
+      },
+      "NewMemberResponse": {
+        "properties": {
+          "finishedChapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "firstNovelTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "firstSource": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "finishedChapters",
+          "firstNovelTitle",
+          "firstSource",
+          "id",
+          "joinedAt",
+          "pseudo",
+          "readingTimeMs"
         ],
         "type": "object"
       },
@@ -5219,6 +6461,185 @@
         ],
         "type": "object"
       },
+      "NovelInsightDetailResponse": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "chapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "commentedChapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterInsightResponse"
+            },
+            "type": "array"
+          },
+          "libraryMembers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricResponse"
+            },
+            "type": "array"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openedMembers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          },
+          "rating": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "readers": {
+            "items": {
+              "$ref": "#/components/schemas/NovelReaderResponse"
+            },
+            "type": "array"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/NovelReviewResponse"
+            },
+            "type": "array"
+          },
+          "sheets": {
+            "items": {
+              "$ref": "#/components/schemas/NovelSheetResponse"
+            },
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingStepResponse"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "chapters",
+          "commentedChapters",
+          "libraryMembers",
+          "metrics",
+          "novelId",
+          "openedMembers",
+          "period",
+          "rating",
+          "readers",
+          "reviews",
+          "sheets",
+          "steps",
+          "title"
+        ],
+        "type": "object"
+      },
+      "NovelInsightListResponse": {
+        "properties": {
+          "novels": {
+            "items": {
+              "$ref": "#/components/schemas/NovelInsightResponse"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          },
+          "readers": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "novels",
+          "period",
+          "readers"
+        ],
+        "type": "object"
+      },
+      "NovelInsightResponse": {
+        "properties": {
+          "author": {
+            "nullable": true,
+            "type": "string"
+          },
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "duplicated": {
+            "type": "boolean"
+          },
+          "finishedChapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "libraryMembers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "previousReaders": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "reactions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "comments",
+          "duplicated",
+          "finishedChapters",
+          "libraryMembers",
+          "novelId",
+          "previousReaders",
+          "reactions",
+          "readers",
+          "readingTimeMs",
+          "sources",
+          "title"
+        ],
+        "type": "object"
+      },
       "NovelQuoteCountResponse": {
         "properties": {
           "count": {
@@ -5246,6 +6667,56 @@
           "novelId",
           "novelRef",
           "novelTitle"
+        ],
+        "type": "object"
+      },
+      "NovelReaderResponse": {
+        "properties": {
+          "chapter": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kept": {
+            "type": "boolean"
+          },
+          "lastReadAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "readingDays": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chapter",
+          "comments",
+          "kept",
+          "lastReadAt",
+          "memberId",
+          "pseudo",
+          "readingDays",
+          "readingTimeMs",
+          "source"
         ],
         "type": "object"
       },
@@ -5284,6 +6755,149 @@
           "novelId",
           "source",
           "title"
+        ],
+        "type": "object"
+      },
+      "NovelReviewResponse": {
+        "properties": {
+          "body": {
+            "nullable": true,
+            "type": "string"
+          },
+          "chapter": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "rating": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reviewId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "writtenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "chapter",
+          "memberId",
+          "pseudo",
+          "rating",
+          "reviewId",
+          "writtenAt"
+        ],
+        "type": "object"
+      },
+      "NovelSheetResponse": {
+        "properties": {
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": "string"
+          },
+          "novelId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviews": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "comments",
+          "current",
+          "language",
+          "novelId",
+          "readers",
+          "reviews",
+          "source"
+        ],
+        "type": "object"
+      },
+      "OverviewResponse": {
+        "properties": {
+          "firstSteps": {
+            "$ref": "#/components/schemas/FirstStepsResponse"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageInsightResponse"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricResponse"
+            },
+            "type": "array"
+          },
+          "newestMembers": {
+            "items": {
+              "$ref": "#/components/schemas/NewMemberResponse"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          },
+          "todo": {
+            "$ref": "#/components/schemas/OverviewTodoResponse"
+          }
+        },
+        "required": [
+          "firstSteps",
+          "languages",
+          "metrics",
+          "newestMembers",
+          "period",
+          "todo"
+        ],
+        "type": "object"
+      },
+      "OverviewTodoResponse": {
+        "properties": {
+          "duplicatedNovels": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unopenedMembers": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duplicatedNovels",
+          "reports",
+          "unopenedMembers"
         ],
         "type": "object"
       },
@@ -6377,6 +7991,38 @@
         ],
         "type": "object"
       },
+      "ReadingStepResponse": {
+        "properties": {
+          "fromChapter": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stillReading": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stopped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "toChapter": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fromChapter",
+          "members",
+          "stillReading",
+          "stopped",
+          "toChapter"
+        ],
+        "type": "object"
+      },
       "ReceiptRequest": {
         "properties": {
           "messageId": {
@@ -6413,6 +8059,18 @@
         "required": [
           "email",
           "password",
+          "pseudo"
+        ],
+        "type": "object"
+      },
+      "RenameMemberRequest": {
+        "properties": {
+          "pseudo": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
           "pseudo"
         ],
         "type": "object"
@@ -6481,6 +8139,150 @@
           "chapterNumber",
           "id",
           "sourceNumber"
+        ],
+        "type": "object"
+      },
+      "RetentionGroupResponse": {
+        "properties": {
+          "finishedShare": {
+            "format": "double",
+            "type": "number"
+          },
+          "keptShare": {
+            "format": "double",
+            "type": "number"
+          },
+          "label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionMarkResponse"
+            },
+            "type": "array"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "finishedShare",
+          "keptShare",
+          "label",
+          "marks",
+          "members"
+        ],
+        "type": "object"
+      },
+      "RetentionInsightResponse": {
+        "properties": {
+          "curve": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "firstNovels": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionGroupResponse"
+            },
+            "type": "array"
+          },
+          "firstSources": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionGroupResponse"
+            },
+            "type": "array"
+          },
+          "firstSteps": {
+            "$ref": "#/components/schemas/FirstStepsResponse"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionGroupResponse"
+            },
+            "type": "array"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionMarkResponse"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          },
+          "unopened": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionWeekResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "curve",
+          "firstNovels",
+          "firstSources",
+          "firstSteps",
+          "languages",
+          "marks",
+          "period",
+          "unopened",
+          "weeks"
+        ],
+        "type": "object"
+      },
+      "RetentionMarkResponse": {
+        "properties": {
+          "day": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "share": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "members",
+          "share"
+        ],
+        "type": "object"
+      },
+      "RetentionWeekResponse": {
+        "properties": {
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionMarkResponse"
+            },
+            "type": "array"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "marks",
+          "members",
+          "weekStart"
         ],
         "type": "object"
       },
@@ -7381,6 +9183,87 @@
         },
         "type": "object"
       },
+      "SourceInsightListResponse": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/InsightPeriodResponse"
+          },
+          "readers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceInsightResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "readers",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "SourceInsightResponse": {
+        "properties": {
+          "addedLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "catalogueNovels": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "finishedChapters": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "lastAddedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "libraryNovels": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelsRead": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readers": {
+            "$ref": "#/components/schemas/MetricResponse"
+          },
+          "readingTimeMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "addedLastWeek",
+          "catalogueNovels",
+          "finishedChapters",
+          "languages",
+          "lastAddedAt",
+          "libraryNovels",
+          "novelsRead",
+          "readers",
+          "readingTimeMs",
+          "source"
+        ],
+        "type": "object"
+      },
       "SourceKind": {
         "enum": [
           "CHAPTER_COMMENT",
@@ -7708,6 +9591,63 @@
           "kind",
           "novelCount",
           "novels"
+        ],
+        "type": "object"
+      },
+      "SuspendMemberRequest": {
+        "properties": {
+          "length": {
+            "$ref": "#/components/schemas/SuspensionLengthType"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          }
+        },
+        "required": [
+          "length",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SuspensionLengthType": {
+        "enum": [
+          "ONE_DAY",
+          "SEVEN_DAYS",
+          "THIRTY_DAYS",
+          "FINAL"
+        ],
+        "type": "string"
+      },
+      "SuspensionResponse": {
+        "properties": {
+          "endsAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endsAt",
+          "id",
+          "reason",
+          "startedAt"
         ],
         "type": "object"
       },
@@ -8741,6 +10681,53 @@
         ],
         "type": "string"
       },
+      "TeamMembershipRequest": {
+        "properties": {
+          "team": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "team"
+        ],
+        "type": "object"
+      },
+      "TemporaryPasswordResponse": {
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
+      "ThreadLineResponse": {
+        "properties": {
+          "body": {
+            "nullable": true,
+            "type": "string"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "reported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body",
+          "memberId",
+          "pseudo",
+          "reported"
+        ],
+        "type": "object"
+      },
       "TypingRequest": {
         "properties": {
           "typing": {
@@ -8962,6 +10949,14 @@
                 "args": [],
                 "status": 401
               },
+              "ACCOUNT_SUSPENDED": {
+                "args": [],
+                "status": 403
+              },
+              "ACTION_NOT_UNDOABLE": {
+                "args": [],
+                "status": 409
+              },
               "ADDRESS_NOT_ON_SOURCE": {
                 "args": [],
                 "status": 422
@@ -8969,6 +10964,10 @@
               "ADMIN_ONLY": {
                 "args": [],
                 "status": 403
+              },
+              "ADMIN_PROTECTED": {
+                "args": [],
+                "status": 409
               },
               "ALREADY_REPORTED": {
                 "args": [],
@@ -9017,6 +11016,10 @@
               "CANNOT_REPORT_OWN_POST": {
                 "args": [],
                 "status": 400
+              },
+              "CASE_NOT_OPEN": {
+                "args": [],
+                "status": 404
               },
               "CATEGORY_NOT_EMPTY": {
                 "args": [],
@@ -9370,6 +11373,10 @@
                 "args": [],
                 "status": 409
               },
+              "MESSAGE_NOT_SHOWN": {
+                "args": [],
+                "status": 409
+              },
               "MESSAGE_PROJECTION_UNAVAILABLE": {
                 "args": [],
                 "status": 503
@@ -9400,6 +11407,10 @@
                 "args": [
                   "name"
                 ],
+                "status": 400
+              },
+              "MOVE_NOT_ALLOWED": {
+                "args": [],
                 "status": 400
               },
               "NEW_PASSWORD_REQUIRED": {
@@ -10009,6 +12020,147 @@
           "mergedBy"
         ],
         "type": "object"
+      },
+      "WritingMemberResponse": {
+        "properties": {
+          "chapterComments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "feedMessages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "messages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "passageComments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "reviews": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chapterComments",
+          "feedMessages",
+          "lastAt",
+          "memberId",
+          "messages",
+          "passageComments",
+          "pseudo",
+          "reviews"
+        ],
+        "type": "object"
+      },
+      "WrittenMessageKind": {
+        "enum": [
+          "PASSAGE_COMMENT",
+          "CHAPTER_COMMENT",
+          "REVIEW",
+          "POST",
+          "REPLY"
+        ],
+        "type": "string"
+      },
+      "WrittenMessagePageResponse": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenMessageResponse"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages",
+          "total"
+        ],
+        "type": "object"
+      },
+      "WrittenMessageResponse": {
+        "properties": {
+          "body": {
+            "nullable": true,
+            "type": "string"
+          },
+          "chapter": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WrittenMessageKind"
+          },
+          "memberId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "novelId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "novelTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "rating": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "spoiler": {
+            "type": "boolean"
+          },
+          "writtenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "chapter",
+          "hidden",
+          "id",
+          "kind",
+          "memberId",
+          "novelId",
+          "novelTitle",
+          "pseudo",
+          "rating",
+          "spoiler",
+          "writtenAt"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -10030,6 +12182,1262 @@
   },
   "openapi": "3.0.1",
   "paths": {
+    "/api/admin/insight/application": {
+      "get": {
+        "operationId": "ApplicationInsight_application",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationInsightResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ApplicationInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/chapters": {
+      "get": {
+        "operationId": "ChapterInsight_chapters",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterInsightListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ChapterInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/discussions": {
+      "get": {
+        "operationId": "DiscussionInsight_discussions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionInsightResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "DiscussionInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/members": {
+      "get": {
+        "operationId": "MemberInsight_members",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberInsightListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/members/{id}": {
+      "get": {
+        "operationId": "MemberInsight_member",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberInsightDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/messages": {
+      "get": {
+        "operationId": "WrittenMessage_messages",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "memberId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 15,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenMessagePageResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "WrittenMessage"
+        ]
+      }
+    },
+    "/api/admin/insight/novels": {
+      "get": {
+        "operationId": "NovelInsight_novels",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NovelInsightListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "NovelInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/novels/{id}": {
+      "get": {
+        "operationId": "NovelInsight_novel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NovelInsightDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "NovelInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/overview": {
+      "get": {
+        "operationId": "Overview_overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Overview"
+        ]
+      }
+    },
+    "/api/admin/insight/retention": {
+      "get": {
+        "operationId": "RetentionInsight_retention",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionInsightResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "RetentionInsight"
+        ]
+      }
+    },
+    "/api/admin/insight/search": {
+      "get": {
+        "operationId": "InsightSearch_search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightSearchResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "InsightSearch"
+        ]
+      }
+    },
+    "/api/admin/insight/sources": {
+      "get": {
+        "operationId": "SourceInsight_sources",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InsightGroupType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceInsightListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SourceInsight"
+        ]
+      }
+    },
+    "/api/admin/moderation/actions": {
+      "get": {
+        "operationId": "ModerationAction_actions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "memberId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionPageResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ModerationAction"
+        ]
+      }
+    },
+    "/api/admin/moderation/actions/{id}/undo": {
+      "post": {
+        "operationId": "ModerationAction_undoAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ModerationAction"
+        ]
+      }
+    },
+    "/api/admin/moderation/cases": {
+      "get": {
+        "operationId": "ModerationCase_cases",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageResponseModerationCaseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ModerationCase"
+        ]
+      }
+    },
+    "/api/admin/moderation/cases/{id}": {
+      "get": {
+        "operationId": "ModerationCase_openCase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationCaseDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "ModerationCase"
+        ]
+      }
+    },
+    "/api/admin/moderation/cases/{id}/decision": {
+      "post": {
+        "operationId": "CaseDecision_decide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "CaseDecision"
+        ]
+      }
+    },
+    "/api/admin/moderation/members/{id}/pseudo": {
+      "put": {
+        "operationId": "MemberDecision_rename",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberDecision"
+        ]
+      }
+    },
+    "/api/admin/moderation/members/{id}/suspension": {
+      "delete": {
+        "operationId": "MemberDecision_lift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberDecision"
+        ]
+      },
+      "put": {
+        "operationId": "MemberDecision_suspend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberDecision"
+        ]
+      }
+    },
+    "/api/admin/moderation/members/{id}/team": {
+      "put": {
+        "operationId": "MemberDecision_setTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamMembershipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberDecision"
+        ]
+      }
+    },
+    "/api/admin/moderation/members/{id}/temporary-password": {
+      "post": {
+        "operationId": "MemberDecision_resetPassword",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryPasswordResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberDecision"
+        ]
+      }
+    },
+    "/api/admin/moderation/messages/{kind}/{id}/hide": {
+      "post": {
+        "operationId": "CaseDecision_hide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Target"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "CaseDecision"
+        ]
+      }
+    },
     "/api/admin/reports": {
       "get": {
         "operationId": "ReportQueue_cases",
@@ -10387,6 +13795,39 @@
         },
         "tags": [
           "PostModeration"
+        ]
+      }
+    },
+    "/api/admin/works/duplicates": {
+      "get": {
+        "operationId": "DuplicatedNovel_duplicates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicatedNovelListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "DuplicatedNovel"
         ]
       }
     },
