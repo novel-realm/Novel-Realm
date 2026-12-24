@@ -46,6 +46,7 @@ The feature guides follow one part of the product end to end, through the app, t
 | [Comments, reviews and quotes](features/community.md) | Comments under a chapter and on a passage, reactions, votes, mentions, GIFs, reviews, quotes and quote cards | Explanation |
 | [The feed and members](features/social.md) | Posts and the feed, replies, follows and suggestions, public profiles, media, the post outbox | Explanation |
 | [Direct messages](features/messaging.md) | Conversations and requests, sending and the outbox, sharing a post or a quote, the messaging stream, settings and reports | Explanation |
+| [Administration](features/administration.md) | The admin space of the web site: its pages and what they count, the reading kept by day, the cases, the decisions, their log and their mail, the duplicated works | Explanation |
 | [Notifications](features/notifications.md) | The bell, social notices, push notifications, live badges, the catch-up of the app, preferences | Explanation |
 | [Novel ingestion](features/ingestion.md) | How novels were mirrored from chikari.moe until the local-first rebuild removed it, and the source the app still reads | Explanation |
 | [Explore](features/explore.md) | The Sources, Extensions and Migrate tabs, the browse of a source and its filters, the global search, the page of a novel read on its site and its report to the server | Explanation |

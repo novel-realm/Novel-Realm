@@ -8,7 +8,7 @@ The following table lists the terms in alphabetical order:
 
 | Term | Interface label | In the code | Meaning |
 |---|---|---|---|
-| Administrator | none: no client shows the administration today | `app.admin-emails`, `ADMIN_EMAILS`, `AdminAccessService` of `account.admin`, the `admin` flag of the user | A member whose email is in the allow-list of the server. Administrators import novels and review the reports of members, posts and messages. |
+| Administrator | **Administration**, the admin space of the web site at `/admin` | `app.admin-emails`, `ADMIN_EMAILS`, `AdminAccessService` of `account.admin`, the `admin` flag of the user | A member whose email is in the allow-list of the server. Administrators follow the figures of the community, decide on the reports, suspend members and merge duplicated works, as [Administration](../features/administration.md) describes. |
 | Automatic library update | **Mises à jour automatiques** | `LibraryPreferences`, `LibraryUpdateScheduler` | A setting of the phone, off until the member turns it on, as in Mihon, which updates the library at the interval it sets. |
 | Bell | **Notifications** | `notification.bell`, the table `notification`, `feature/inbox` in the app | The list of the notifications of a member, with its count of unread lines, which the feature `inbox` of the app shows. |
 | Block | none | `blockIndex`, `ChapterTextService` of `catalog.chapter` | A non-blank line of the text of a chapter, which is a paragraph in practice. Passages, their comments and their reactions stand on blocks. |

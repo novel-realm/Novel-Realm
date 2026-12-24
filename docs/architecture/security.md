@@ -59,7 +59,7 @@ The server session exists only for that round trip, and the security chain never
 
 The application has no roles, and the token carries no authority. An administrator is a member whose email is listed in `app.admin-emails`, set by `ADMIN_EMAILS`, as a list separated by commas and compared without regard to case. `AdminAccessService` of `account.admin` checks the list on every admin endpoint and answers `403` to any other member. An empty list makes nobody an administrator, so the check fails closed. The profile a member reads of themselves carries an `admin` flag computed from the same list, which the clients use to show their administration links.
 
-The administrators merge two works that are the same book, review the reports of the members and take a post down, as [Reports and moderation](#reports-and-moderation) describes. The record [Grant admin rights by an email allow-list](../decisions/0008-grant-admin-rights-by-an-email-allow-list.md) weighs this list against a model of roles, and `AdminAccessServiceTest` and `EmailCaseGateTest` hold it.
+The administrators work in the admin space of the web site, which [Administration](../features/administration.md) describes: they read the figures of the community, decide on the reports of the members, suspend an account and merge two works that are the same book. No action of moderation applies to another administrator. The record [Grant admin rights by an email allow-list](../decisions/0008-grant-admin-rights-by-an-email-allow-list.md) weighs this list against a model of roles, and `AdminAccessServiceTest` and `EmailCaseGateTest` hold it.
 
 ## Sign-in limits
 
@@ -142,7 +142,9 @@ Apply `db/migrations/2026-12-21_34_community.sql` with the previous API stopped 
 
 `db/migrations/2026-12-21_35_repeat_reports.sql` follows in the same deployment and needs no step of its own. It limits the unique index `report_one_per_reader` to open reports and keeps its name. Every deployment replays the earlier migration, which creates an index of that name when none exists. Under another name, that replay would restore the unconditional index and fail once a reader has reported a target twice.
 
-The following table lists the endpoints of moderation, all checked by `AdminAccessService`:
+An administrator decides on a case in the admin space, as [Administration](../features/administration.md#moderation) explains: the decision settles its open reports, may hide the message or suspend its author, and stays in a log that undoes it. A suspended member still signs in and reads; `CommunityPolicyService`, which every action of the community goes through, refuses what they would publish with the code `ACCOUNT_SUSPENDED`.
+
+The following table lists the endpoints that read and review the reports one by one, all checked by `AdminAccessService`. Those of the admin space, under `/api/admin/moderation`, answer for a whole case:
 
 | Request | What it does |
 |---|---|

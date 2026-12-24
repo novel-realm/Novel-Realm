@@ -4,7 +4,7 @@ Novel Realm is a reader of light novels with a social layer: readers keep a libr
 
 ## Context
 
-Two kinds of people meet Novel Realm. A reader uses it through the Android app, which the web site offers to download, and an operator runs the server it lives on and publishes its releases. An administrator is a reader whose email the server lists, as [Security and privacy](security.md#administrators) explains. Around the system stand seven external systems, each with one job.
+Two kinds of people meet Novel Realm. A reader uses it through the Android app, which the web site offers to download, and an operator runs the server it lives on and publishes its releases. An administrator is a reader whose email the server lists, as [Security and privacy](security.md#administrators) explains, and who follows and moderates the community in the [admin space](../features/administration.md) of the web site. Around the system stand seven external systems, each with one job.
 
 The following diagram shows the system in its context:
 
