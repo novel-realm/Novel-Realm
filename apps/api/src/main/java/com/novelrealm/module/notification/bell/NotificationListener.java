@@ -63,6 +63,12 @@ class NotificationListener {
         signal(recipients);
     }
 
+    @EventListener
+    @Transactional
+    void onVisibilityChanged(MessageDeletedEvent.VisibilityChanged event) {
+        signal(notificationRepository.findRecipientsOf(event.kind().name(), event.messageId()));
+    }
+
     private void signal(List<Long> members) {
         members.forEach(member -> events.publishEvent(new NotificationReadEvent(member)));
     }

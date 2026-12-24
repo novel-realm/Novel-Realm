@@ -65,7 +65,7 @@ class MemberFollowService {
 
         find(incoming ? member : viewer, incoming ? viewer : member).ifPresent(follow -> {
             end(follow);
-            policy.record(viewer, CommunityPolicyService.Action.FOLLOW);
+            policy.recordWithdrawal(viewer, CommunityPolicyService.Action.FOLLOW);
         });
     }
 
@@ -84,6 +84,7 @@ class MemberFollowService {
             return;
         }
 
+        policy.requireNotSuspended(viewer);
         var accepted = jdbc.sql("""
                 UPDATE social_follow SET status = 'FOLLOWING'
                 WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED' AND NOT social_blocked(?, ?)

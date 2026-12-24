@@ -103,7 +103,7 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             WHERE n.user_id = :userId AND NOT n.is_read AND NOT n.reminder AND n.id IN (:ids)
                 AND notification_listed(n.id, n.user_id, n.actor_id, n.type, n.comment_kind, n.comment_id)
                 AND (n.type = 'REACTION' OR u.deleted_at IS NULL)
-            """, nativeQuery = true)
+                AND """ + NotificationService.COMMENT_NOT_HIDDEN, nativeQuery = true)
     List<Long> findUnreadIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
 
     @Modifying

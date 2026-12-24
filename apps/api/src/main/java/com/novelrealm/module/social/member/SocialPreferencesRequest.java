@@ -22,4 +22,16 @@ public record SocialPreferencesRequest(
         @Nullable Boolean showComments,
         @Nullable Boolean showStats,
         @Nullable @Pattern(regexp = "|none|crimson|ember|amber|emerald|azure|violet", message = "{UNKNOWN_ACCENT}") String accent,
-        @Nullable SpoilerMode spoilers) {}
+        @Nullable SpoilerMode spoilers) {
+
+    /** Whether others would read more of the profile than they do, or read it otherwise. Hiding a part shows nothing. */
+    boolean showsMoreThan(SocialPreferencesResponse current) {
+        return Boolean.FALSE.equals(privateProfile) && current.privateProfile()
+                || Boolean.TRUE.equals(shareLibrary) && !current.shareLibrary()
+                || Boolean.TRUE.equals(showComments) && !current.showComments()
+                || Boolean.TRUE.equals(showStats) && !current.showStats()
+                || sharedShelfIds != null && !current.sharedShelfIds().containsAll(sharedShelfIds)
+                || showcaseNovelIds != null && !current.showcaseNovelIds().containsAll(showcaseNovelIds)
+                || accent != null && !accent.isEmpty() && !accent.equals(current.accent());
+    }
+}

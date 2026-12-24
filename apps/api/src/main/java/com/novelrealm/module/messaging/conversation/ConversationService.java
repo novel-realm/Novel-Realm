@@ -185,6 +185,10 @@ public class ConversationService {
             throw MessagingAccessService.conflict(MessagingErrorKind.NO_PENDING_REQUEST);
         }
 
+        if (accept) {
+            policy.requireNotSuspended(viewer);
+        }
+
         jdbc.sql("UPDATE dm_member SET state = ? WHERE conversation_id = ? AND user_id = ?")
                 .params(accept ? "ACTIVE" : "DECLINED", conversation, viewer).update();
         if (accept) {
@@ -270,6 +274,11 @@ public class ConversationService {
     public void typing(long viewer, long conversation, boolean typing) {
         var context = access.lock(viewer, conversation);
         access.requireAccepted(context);
+
+        if (typing) {
+            policy.requireNotSuspended(viewer);
+        }
+
         stream.typing(context, typing);
     }
 

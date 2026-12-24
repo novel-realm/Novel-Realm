@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
@@ -32,13 +33,15 @@ public class QuoteCardService {
     private final PassageAnnotationRepository annotations;
     private final UserDirectoryService userDirectory;
     private final FileStorageService storage;
+    private final CommunityPolicyService policy;
 
     QuoteCardService(QuoteCardRepository cards, PassageAnnotationRepository annotations,
-            UserDirectoryService userDirectory, FileStorageService storage) {
+            UserDirectoryService userDirectory, FileStorageService storage, CommunityPolicyService policy) {
         this.cards = cards;
         this.annotations = annotations;
         this.userDirectory = userDirectory;
         this.storage = storage;
+        this.policy = policy;
     }
 
     /** Keeps the design; a card back on the cover deletes the photo it drew on. */
@@ -47,6 +50,7 @@ public class QuoteCardService {
         PassageAnnotationEntity quote = requireOwn(email, quoteId);
         QuoteCardValidator.check(design, quote.getQuotedText());
         userDirectory.lockWriter(quote.getUserId());
+        requireChangeable(quote.getUserId(), quoteId);
 
         QuoteCardEntity card = cards.findById(quoteId).orElseGet(() -> new QuoteCardEntity(quoteId));
         String dropped = card.redesign(QuoteCardResponse.JSON.writeValueAsString(design),
@@ -69,6 +73,7 @@ public class QuoteCardService {
     QuoteCardResponse savePhoto(String email, long quoteId, MultipartFile image) {
         long owner = requireOwn(email, quoteId).getUserId();
         userDirectory.lockWriter(owner);
+        requireChangeable(owner, quoteId);
         QuoteCardEntity card = cards.findById(quoteId)
                 .orElseThrow(() -> new ApiException(PassageErrorKind.QUOTE_CARD_PHOTO_FIRST));
 
@@ -81,6 +86,18 @@ public class QuoteCardService {
         }
 
         return Objects.requireNonNull(saved.response());
+    }
+
+    /**
+     * A published quote is read by others, so a suspended member leaves it as it is.
+     *
+     * @throws ApiException {@code ACCOUNT_SUSPENDED}
+     */
+    @Transactional(readOnly = true)
+    public void requireChangeable(long owner, long quoteId) {
+        if (cards.published(quoteId)) {
+            policy.requireNotSuspended(owner);
+        }
     }
 
     /** Deletes the photo of a quote about to go, once its deletion commits; its card goes with the quote, by cascade. */

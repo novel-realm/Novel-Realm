@@ -8,6 +8,7 @@ import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
+import com.novelrealm.module.social.takedown.PostTakedownService;
 
 @Service
 @Transactional
@@ -16,11 +17,14 @@ class PostModerationService {
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final CommunityReportService reports;
+    private final PostTakedownService takedowns;
 
-    PostModerationService(JdbcClient jdbc, SocialAccessService access, CommunityReportService reports) {
+    PostModerationService(JdbcClient jdbc, SocialAccessService access, CommunityReportService reports,
+            PostTakedownService takedowns) {
         this.jdbc = jdbc;
         this.access = access;
         this.reports = reports;
+        this.takedowns = takedowns;
     }
 
     /** A member hides any post they can read, their own aside; the post leaves their Fil and nothing else. */
@@ -48,29 +52,26 @@ class PostModerationService {
 
     /** A post taken down is read by its author only; its reports are settled with it. */
     void takeDown(long post, boolean down) {
-        int changed = jdbc.sql("UPDATE social_post SET hidden_at = CASE WHEN ? THEN coalesce(hidden_at, now()) END WHERE id = ?")
-                .params(down, post).update();
+        boolean exists = jdbc.sql("SELECT EXISTS (SELECT FROM social_post WHERE id = ?)").param(post)
+                .query(Boolean.class).single();
 
-        if (changed == 0) {
+        if (!exists) {
             throw SocialAccessService.unavailable();
         }
 
-        if (down) {
-            reports.settle(Target.POST, post);
+        if (!down) {
+            takedowns.restore(post);
+
+            return;
         }
+
+        takedowns.hide(post);
+        reports.settle(Target.POST, post);
     }
 
     /** « Ancrer au chapitre… »: a misplaced spoiler moves to a chapter of its novel rather than going away. */
     void anchor(long post, long chapter) {
-        int changed = jdbc.sql("""
-                UPDATE social_post p SET novel_id = c.novel_id, chapter_id = c.id FROM chapters c
-                WHERE p.id = ? AND c.id = ? AND p.kind <> 'QUOTE' AND (p.novel_id IS NULL OR p.novel_id = c.novel_id)
-                """).params(post, chapter).update();
-
-        if (changed == 0) {
-            throw SocialAccessService.invalid(SocialErrorKind.CHAPTER_NOT_IN_POST_NOVEL);
-        }
-
+        takedowns.anchorOn(post, chapter);
         reports.settle(Target.POST, post);
     }
 }

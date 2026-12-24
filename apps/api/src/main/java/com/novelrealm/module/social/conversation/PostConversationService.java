@@ -110,7 +110,7 @@ class PostConversationService {
 
     /**
      * Removes the reply for its author, for the author of the post when they can read the reply, and for an
-     * administrator, who settles its reports by removing someone else's.
+     * administrator, who settles its reports by removing someone else's. A suspended member removes their own alone.
      */
     void removeReply(Reader reader, long post, long reply) {
         long viewer = access.viewer(reader.email());
@@ -122,6 +122,10 @@ class PostConversationService {
                 FOR UPDATE OF r
                 """).param("reply", reply).param("post", post).param("viewer", viewer).param("admin", reader.admin())
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+
+        if (author != viewer) {
+            policy.requireNotSuspended(viewer);
+        }
 
         if (reader.admin() && author != viewer) {
             reports.settle(Target.REPLY, reply);

@@ -66,13 +66,14 @@ public class CommentReactionService {
         String emoji = requireEmoji(rawEmoji);
 
         userDirectory.lockWriter(userId);
-        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         List<CommentReactionEntity> same = reactionsOf(kind, messageId, userId, emoji);
 
         if (same.isEmpty()) {
+            policy.record(userId, CommunityPolicyService.Action.REACTION);
             reactionRepository.save(new CommentReactionEntity(kind, messageId, userId, emoji));
         } else {
+            policy.recordWithdrawal(userId, CommunityPolicyService.Action.REACTION);
             reactionRepository.deleteAll(same);
         }
 

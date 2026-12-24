@@ -115,6 +115,12 @@ class SocialNoticeListener {
     }
 
     @EventListener
+    void replyVisibilityChanged(PostActivityEvent.ReplyVisibilityChanged event) {
+        signal(jdbc.sql("SELECT user_id FROM social_notice WHERE reply_id = ?").param(event.replyId())
+                .query((row, index) -> row.getLong(1)).list());
+    }
+
+    @EventListener
     void postWithdrawn(PostActivityEvent.PostWithdrawn event) {
         withdraw(event.recipientId(), "kind = 'POST_LIKE' AND post_id = ?", event.postId());
     }

@@ -72,6 +72,10 @@ public class ChapterCommentEntity implements CommentProjection {
     @Column(name = "deleted_at")
     private @Nullable Instant deletedAt;
 
+    // Set by the team beside deletedAt, on a message it can bring back.
+    @Column(name = "hidden_at")
+    private @Nullable Instant hiddenAt;
+
     protected ChapterCommentEntity() {
     }
 
@@ -107,6 +111,7 @@ public class ChapterCommentEntity implements CommentProjection {
 
     public void softDelete() {
         this.deletedAt = Instant.now();
+        this.hiddenAt = null;
         this.body = "";
         this.gifUrl = null;
         this.gifPreviewUrl = null;
@@ -117,6 +122,11 @@ public class ChapterCommentEntity implements CommentProjection {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    /** The author can still withdraw a message the team hid, which nothing brings back then. */
+    public boolean isWithdrawable() {
+        return deletedAt == null || hiddenAt != null;
     }
 
     public boolean isRoot() {

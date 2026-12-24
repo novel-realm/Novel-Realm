@@ -2,6 +2,7 @@ package com.novelrealm.module.discussion.thread;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -59,7 +60,8 @@ class OwnChapterCommentService {
     @Transactional
     ChapterCommentResponse update(String email, Long commentId, UpdateChapterCommentRequest request) {
         Long authorId = userDirectory.requireIdByEmail(email);
-        ChapterCommentEntity comment = findOwned(authorId, commentId);
+        ChapterCommentEntity comment = findOwned(authorId, commentId, candidate -> !candidate.isDeleted());
+        policy.requireNotSuspended(authorId);
         String body = request.body().strip();
         boolean changed = !body.equals(comment.getBody());
         comment.setBody(body);
@@ -79,7 +81,8 @@ class OwnChapterCommentService {
     /** The root still anchors its replies. Flush first so concurrent feedback finishes before the cleanup. */
     @Transactional
     void delete(String email, Long commentId) {
-        ChapterCommentEntity comment = findOwned(userDirectory.requireIdByEmail(email), commentId);
+        ChapterCommentEntity comment = findOwned(userDirectory.requireIdByEmail(email), commentId,
+                ChapterCommentEntity::isWithdrawable);
         comment.softDelete();
         commentRepository.flush();
         discussion.forget(SourceKind.CHAPTER_COMMENT, List.of(commentId));
@@ -88,10 +91,10 @@ class OwnChapterCommentService {
         events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT));
     }
 
-    private ChapterCommentEntity findOwned(Long authorId, Long commentId) {
+    private ChapterCommentEntity findOwned(Long authorId, Long commentId, Predicate<ChapterCommentEntity> open) {
         userDirectory.lockWriter(authorId);
         ChapterCommentEntity comment = commentRepository.findById(commentId)
-                .filter(candidate -> !candidate.isDeleted())
+                .filter(open)
                 .orElseThrow(() -> new ApiException(DiscussionErrorKind.COMMENT_NOT_FOUND));
         if (!comment.getUserId().equals(authorId)) {
             throw new ApiException(DiscussionErrorKind.COMMENT_NOT_OWNED);
