@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -135,6 +137,17 @@ class AuthControllerTest {
                 .bodyJson().extractingPath("$.violations[0].code").isEqualTo("PASSWORD_TOO_LONG");
         assertThat(register("é".repeat(40))).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.violations[0].code").isEqualTo("PASSWORD_TOO_LONG");
+        verifyNoInteractions(registrationService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"plume-et-encre", " Plume-et-Encre "})
+    void registerRefusesThePasswordAsThePseudoEveryMemberReads(String pseudo) {
+        String body = "{\"pseudo\":\"%s\",\"email\":\"%s\",\"password\":\"plume-et-encre\"}".formatted(pseudo, EMAIL);
+
+        assertThat(mvc.post().uri("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson()
+                .isLenientlyEqualTo("{\"violations\":[{\"field\":\"pseudo\",\"code\":\"PSEUDO_IS_PASSWORD\"}]}");
         verifyNoInteractions(registrationService);
     }
 
