@@ -4,6 +4,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRoutes } from '@/app/router/routes/app.routes'
+import { settled } from '../../../../support/settled-router'
 import { stubApi } from '../../../../support/stub-api'
 
 const routers: ReturnType<typeof createMemoryRouter>[] = []
@@ -12,30 +13,6 @@ afterEach(() => {
   for (const router of routers.splice(0)) router.dispose()
   vi.unstubAllGlobals()
 })
-
-/**
- * Resolves once the router has loaded its first location and no navigation is pending. The first location imports
- * its lazy page modules, which a busy full suite can take more than a second to transform: the router says when it is
- * done, where a poll would give up at its own timeout.
- */
-function settled(router: ReturnType<typeof createMemoryRouter>) {
-  const isSettled = (state: typeof router.state) => state.initialized && state.navigation.state === 'idle'
-
-  return new Promise<void>((resolve) => {
-    if (isSettled(router.state)) {
-      resolve()
-
-      return
-    }
-
-    const unsubscribe = router.subscribe((state) => {
-      if (isSettled(state)) {
-        unsubscribe()
-        resolve()
-      }
-    })
-  })
-}
 
 async function routerAt(path: string) {
   const router = createMemoryRouter(createRoutes(), { initialEntries: [path] })
