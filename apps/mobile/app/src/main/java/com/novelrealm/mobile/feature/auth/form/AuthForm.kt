@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.auth.form
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -51,6 +52,7 @@ internal fun AuthForm(
     val passwordType = if (registering) ContentType.NewPassword else ContentType.Password
     val notice = state.authNotice()
     AuthFieldFocus(state, focus)
+    BackHandler { if (!state.isSubmitting) events.onBack() }
 
     val emailField: @Composable () -> Unit = {
         CredentialField(

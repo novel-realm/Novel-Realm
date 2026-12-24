@@ -24,6 +24,7 @@ internal data class AuthFormEvents(
     val onSubmit: (pseudo: String, email: String, password: String) -> Unit,
     val onEdit: (AuthField) -> Unit,
     val onSwitch: () -> Unit,
+    val onBack: () -> Unit,
 )
 
 internal val AuthFormMode.passwordLabel: Int

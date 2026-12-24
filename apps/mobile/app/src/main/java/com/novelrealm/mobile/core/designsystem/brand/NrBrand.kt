@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -25,13 +26,11 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 private val WORDMARK_TRACKING = (-0.03).em
 private val TAGLINE_TRACKING = 0.22.em
 
-val NrQuillSize: Dp = 64.dp
-
-private val LOCKUP_QUILL = 48.dp
+private val LOCKUP_QUILL = 96.dp
 
 /** The quill of the logo, in the accent of the theme: the launcher icon draws it in its own blue. */
 @Composable
-fun NrQuill(modifier: Modifier = Modifier, size: Dp = NrQuillSize) {
+fun NrQuill(size: Dp, modifier: Modifier = Modifier) {
     Icon(painterResource(R.drawable.ic_quill), contentDescription = null, modifier.size(size),
         tint = MaterialTheme.colorScheme.primary)
 }
@@ -43,11 +42,20 @@ fun NrBrandLockup(tagline: String, modifier: Modifier = Modifier) {
 
     Column(modifier.semantics(mergeDescendants = true) { heading() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-        NrQuill(size = LOCKUP_QUILL)
+        NrQuill(LOCKUP_QUILL)
         Text(stringResource(R.string.app_name), color = colors.onBackground, textAlign = TextAlign.Center,
-            style = type.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = WORDMARK_TRACKING))
+            style = type.displaySmall.wordmark())
         Text(tagline.uppercase(LocalConfiguration.current.locales[0]), color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
             style = type.labelMedium.copy(fontWeight = FontWeight.Medium, letterSpacing = TAGLINE_TRACKING))
     }
 }
+
+/** The title of a page reached from the brand, in the letters of its name. */
+@Composable
+fun NrBrandTitle(title: String, modifier: Modifier = Modifier) {
+    Text(title, modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onBackground,
+        style = MaterialTheme.typography.headlineLarge.wordmark())
+}
+
+private fun TextStyle.wordmark(): TextStyle = copy(fontWeight = FontWeight.Black, letterSpacing = WORDMARK_TRACKING)

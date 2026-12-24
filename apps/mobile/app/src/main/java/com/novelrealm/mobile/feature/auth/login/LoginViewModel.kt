@@ -73,7 +73,7 @@ class LoginViewModel(
                     state.clearError()
                 } else state
             }
-            LoginAction.OpenRegister -> mutableUiState.update { it.clearError() }
+            LoginAction.OpenRegister, LoginAction.Back -> mutableUiState.update { it.clearError() }
         }
     }
 

@@ -28,16 +28,20 @@ fun signInOnce() {
     device.executeShellCommand("am start -W -n $TARGET_PACKAGE/com.novelrealm.mobile.MainActivity")
     device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).depth(0)), CONTENT_TIMEOUT_MS)
 
-    val form = device.wait(Until.findObject(SIGN_IN_BUTTON), PROMPT_TIMEOUT_MS)
+    val opening = device.wait(Until.findObject(SIGN_IN_BUTTON), PROMPT_TIMEOUT_MS)
 
-    if (form != null) {
+    if (opening != null) {
+        opening.click()
+        device.await(TEXT_FIELD, "the sign-in form")
+
         val (email, password) = credentials()
         val fields = device.findObjects(TEXT_FIELD)
 
         check(fields.size >= 2) { "The sign-in form shows ${fields.size} text fields, not the email and the password" }
         fields[0].text = email
         fields[1].text = password
-        device.findObject(SIGN_IN_BUTTON).click()
+        // The title of the form reads as its button, which comes last.
+        device.findObjects(SIGN_IN_BUTTON).last().click()
     }
 
     device.wait(Until.findObject(NOTIFICATION_ALLOW), PROMPT_TIMEOUT_MS)?.click()

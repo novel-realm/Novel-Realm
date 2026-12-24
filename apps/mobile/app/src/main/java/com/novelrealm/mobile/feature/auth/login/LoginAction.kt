@@ -9,4 +9,6 @@ sealed interface LoginAction {
     data class Edit(val field: AuthField) : LoginAction
 
     data object OpenRegister : LoginAction
+
+    data object Back : LoginAction
 }
