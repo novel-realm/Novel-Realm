@@ -17,18 +17,38 @@ private const val MINIMUM_PASSWORD_LENGTH = 8
 // The API refuses a new password over the 72 bytes bcrypt hashes; the sign-in itself keeps no limit.
 private const val MAXIMUM_PASSWORD_BYTES = 72
 
-internal fun credentialError(email: String, password: String, pseudo: String? = null): AuthError? = when {
-    pseudo != null && pseudo.trim().length !in PSEUDO_LENGTH ->
-        AuthError(UiText.Resource(R.string.auth_username_hint), AuthField.Pseudo)
-    email.isBlank() -> AuthError(UiText.Resource(R.string.auth_email_hint), AuthField.Email)
-    !plausibleEmail(email.trim()) -> invalidEmail()
-    password.isBlank() -> AuthError(UiText.Resource(R.string.auth_password_hint), AuthField.Password)
-    pseudo != null && password.length < MINIMUM_PASSWORD_LENGTH ->
-        AuthError(UiText.Resource(R.string.auth_password_minimum_hint), AuthField.Password)
-    pseudo != null && pseudo.trim().equals(password.trim(), ignoreCase = true) ->
-        AuthError(UiText.Resource(R.string.error_api_pseudo_is_password), AuthField.Pseudo)
-    pseudo != null && password.encodeToByteArray().size > MAXIMUM_PASSWORD_BYTES ->
-        AuthError(UiText.Resource(R.string.auth_password_too_long_hint), AuthField.Password)
+/** What each field lacks, all of them at once, or null when the form can be sent: [pseudo] is null for a sign-in. */
+internal fun credentialError(email: String, password: String, pseudo: String? = null): AuthError? {
+    val issues = listOfNotNull(
+        pseudo?.let { pseudoIssue(it.trim(), password.trim()) }?.let { AuthField.Pseudo to it },
+        emailIssue(email.trim())?.let { AuthField.Email to it },
+        passwordIssue(password, registering = pseudo != null)?.let { AuthField.Password to it },
+    )
+
+    val first = issues.firstOrNull()?.first ?: return null
+
+    return AuthError(null, first, issues.associate { (field, hint) -> field to UiText.Resource(hint) })
+}
+
+@StringRes
+private fun pseudoIssue(pseudo: String, password: String): Int? = when {
+    pseudo.length !in PSEUDO_LENGTH -> R.string.auth_username_hint
+    pseudo.equals(password, ignoreCase = true) -> R.string.error_api_pseudo_is_password
+    else -> null
+}
+
+@StringRes
+private fun emailIssue(email: String): Int? = when {
+    email.isEmpty() -> R.string.auth_email_hint
+    !plausibleEmail(email) -> R.string.auth_email_invalid_hint
+    else -> null
+}
+
+@StringRes
+private fun passwordIssue(password: String, registering: Boolean): Int? = when {
+    registering && password.length < MINIMUM_PASSWORD_LENGTH -> R.string.auth_password_minimum_hint
+    password.isBlank() -> R.string.auth_password_hint
+    registering && password.encodeToByteArray().size > MAXIMUM_PASSWORD_BYTES -> R.string.auth_password_too_long_hint
     else -> null
 }
 
