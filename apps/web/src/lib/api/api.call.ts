@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '@/lib/config/api.constants'
 import { apiFetch } from './api.client'
 import type { ApiMethod, ApiPath, Operation } from './api.paths'
 import type { paths } from './schema'
@@ -79,4 +80,9 @@ export function call<M extends ApiMethod, P extends ApiPath<M>>(
     signal: options.signal,
     query: options.query,
   })
+}
+
+/** The address of a read the browser makes itself, such as the picture of an `<img>`: the cookie of the session goes with it. */
+export function addressOf<P extends ApiPath<'get'>>(path: P, params: PathParamsOf<Operation<P, 'get'>>): string {
+  return `${API_ORIGIN}${fillPath(path, params as Record<string, string | number>)}`
 }

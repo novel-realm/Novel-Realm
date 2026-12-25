@@ -6,6 +6,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -33,9 +34,12 @@ public class MemberReadingGateTest {
     private static final int PAGE = 50;
     private static final int OTHER_READERS = 30;
 
+    /** The page goes through 63 000 blocks with the index of read chapters, and through a million without it. */
+    private static final long MOST_BLOCKS = 100_000;
+
     // A page of the feed: the posts of the members the viewer follows, newest first, each through the gate.
     private static final String FEED_PAGE = """
-            EXPLAIN (ANALYZE, FORMAT JSON)
+            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
             SELECT p.id, spoiler_open(:viewer, p.author_id, p.chapter_id, p.is_spoiler) AS open
             FROM social_post p WHERE p.author_id = :author
             ORDER BY p.published_at DESC, p.id DESC LIMIT :page
@@ -62,7 +66,7 @@ public class MemberReadingGateTest {
         feedPlan(viewer, author);
         String plan = feedPlan(viewer, author);
 
-        assertThat(executionMillis(plan)).isLessThan(50.0);
+        assertThat(blocksRead(plan)).isLessThan(MOST_BLOCKS);
         assertThat(gatePlan(viewer, author)).contains("member_chapter_read");
     }
 
@@ -165,16 +169,15 @@ public class MemberReadingGateTest {
         }
     }
 
-    private static double executionMillis(String plan) {
-        String key = "\"Execution Time\": ";
-        int start = plan.indexOf(key) + key.length();
-        int end = start;
+    /** The blocks of 8 kB the whole page went through, in memory or on disk: the same on any machine, busy or not. */
+    private static long blocksRead(String plan) {
+        return firstNumber(plan, "Shared Hit Blocks") + firstNumber(plan, "Shared Read Blocks");
+    }
 
-        while (end < plan.length() && (Character.isDigit(plan.charAt(end)) || plan.charAt(end) == '.')) {
-            end++;
-        }
-
-        return Double.parseDouble(plan.substring(start, end));
+    /** The value of the outermost node of the plan, which comes first and counts those under it. */
+    private static long firstNumber(String plan, String key) {
+        return Pattern.compile("\"" + key + "\": (\\d+)").matcher(plan).results()
+                .map(match -> Long.parseLong(match.group(1))).findFirst().orElseThrow();
     }
 
     /**

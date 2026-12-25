@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.account.directory.CommunityPolicyService.Action;
+import com.novelrealm.module.account.failure.AccountErrorKind;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind.Platform;
 
@@ -58,6 +59,26 @@ class CommunityPolicyServiceIntegrationTest {
 
         policy.accept(reader);
         assertThat(policy.termsAccepted(reader)).isTrue();
+        transactions.executeWithoutResult(status -> policy.record(reader, Action.COMMENT));
+    }
+
+    @Test
+    void aSuspensionRefusesEveryActionButAReportUntilItIsLifted() {
+        policy.accept(reader);
+        jdbc.sql("INSERT INTO member_suspension(user_id, reason_code) VALUES (?, 'SPAM')").param(reader).update();
+
+        for (Action action : Action.values()) {
+            if (action == Action.REPORT) {
+                transactions.executeWithoutResult(status -> policy.record(reader, action));
+            } else {
+                assertThatThrownBy(() -> transactions.executeWithoutResult(status -> policy.record(reader, action)))
+                        .isInstanceOfSatisfying(ApiException.class,
+                                error -> assertThat(error.code()).isEqualTo(AccountErrorKind.ACCOUNT_SUSPENDED));
+            }
+        }
+
+        transactions.executeWithoutResult(status -> policy.recordWithdrawal(reader, Action.REACTION));
+        jdbc.sql("UPDATE member_suspension SET lifted_at = now() WHERE user_id = ?").param(reader).update();
         transactions.executeWithoutResult(status -> policy.record(reader, Action.COMMENT));
     }
 

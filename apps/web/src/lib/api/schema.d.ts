@@ -2,6 +2,358 @@
  * Generated from apps/api/openapi.json by scripts/generate-api-types.mjs: do not edit.
  */
 export interface paths {
+    "/api/admin/insight/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ApplicationInsight_application"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ChapterInsight_chapters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/discussions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DiscussionInsight_discussions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MemberInsight_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MemberInsight_member"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WrittenMessage_messages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/novels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NovelInsight_novels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/novels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NovelInsight_novel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Overview_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RetentionInsight_retention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InsightSearch_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/insight/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SourceInsight_sources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ModerationAction_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/actions/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ModerationAction_undoAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ModerationCase_cases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ModerationCase_openCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/cases/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CaseDecision_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/members/{id}/pseudo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MemberDecision_rename"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/members/{id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MemberDecision_suspend"];
+        post?: never;
+        delete: operations["MemberDecision_lift"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/members/{id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MemberDecision_setTeam"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/members/{id}/temporary-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MemberDecision_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/moderation/messages/{kind}/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CaseDecision_hide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reports": {
         parameters: {
             query?: never;
@@ -93,6 +445,22 @@ export interface paths {
         put: operations["PostModeration_takeDown"];
         post?: never;
         delete: operations["PostModeration_restore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/works/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DuplicatedNovel_duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2294,6 +2662,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActionMailResponse: {
+            /** Format: date-time */
+            sentAt: string | null;
+            text: string;
+            waiting: boolean;
+        };
         AnnotationAnchorResponse: {
             /** Format: int64 */
             annotationId: number;
@@ -2313,6 +2687,29 @@ export interface components {
             prevHash: string | null;
             rangeHash: string | null;
             textHash: string;
+        };
+        AppVersionInsightResponse: {
+            /** Format: int64 */
+            activeMembers: number;
+            /** Format: int64 */
+            members: number;
+            /** Format: int64 */
+            notificationsEnabled: number;
+            status: components["schemas"]["AppVersionStatus"];
+            version: string;
+        };
+        /** @enum {string} */
+        AppVersionStatus: "LATEST" | "ACCEPTED" | "BLOCKED";
+        ApplicationInsightResponse: {
+            latestVersion: string | null;
+            minimumVersion: string | null;
+            /** Format: int64 */
+            notificationsEnabled: number;
+            /** Format: int64 */
+            phones: number;
+            /** Format: int64 */
+            upToDate: number;
+            versions: components["schemas"]["AppVersionInsightResponse"][];
         };
         /** @enum {string} */
         AudienceChoice: "EVERYONE" | "FOLLOWING" | "NOBODY";
@@ -2378,6 +2775,31 @@ export interface components {
         CardTemplate: "VOILE" | "FENETRE" | "LUEUR" | "CONTREJOUR" | "PAGE";
         /** @enum {string} */
         CardTint: "AUTO" | "PAPER" | "NIGHT" | "PALETTE_1" | "PALETTE_2" | "PALETTE_3";
+        CaseMemberResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            joinedAt: string;
+            /** Format: int64 */
+            messages: number;
+            pseudo: string;
+            /** Format: int64 */
+            sanctions: number;
+            suspension: components["schemas"]["SuspensionResponse"] | null;
+        };
+        CaseReportResponse: {
+            detail: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            memberId: number;
+            pseudo: string;
+            /** Format: int64 */
+            readUpTo: number | null;
+            reason: components["schemas"]["ReportReason"];
+            /** Format: date-time */
+            sentAt: string;
+        };
         CaseResponse: {
             counts: string;
             /** Format: int64 */
@@ -2432,6 +2854,33 @@ export interface components {
             updatedAt: string;
             /** Format: int64 */
             userId: number | null;
+        };
+        ChapterInsightListResponse: {
+            chapters: components["schemas"]["ChapterInsightResponse"][];
+            period: components["schemas"]["InsightPeriodResponse"];
+        };
+        ChapterInsightResponse: {
+            /** Format: int64 */
+            chapter: number;
+            /** Format: int64 */
+            chapterComments: number;
+            /** Format: int64 */
+            chapterId: number;
+            /** Format: date-time */
+            lastAt: string;
+            /** Format: int64 */
+            members: number;
+            /** Format: int64 */
+            novelId: number;
+            novelTitle: string;
+            /** Format: int64 */
+            passageComments: number;
+            /** Format: int64 */
+            quotes: number;
+            /** Format: int64 */
+            reactions: number;
+            /** Format: int64 */
+            spoilers: number;
         };
         ChapterLiveResponse: {
             /** Format: int32 */
@@ -2581,6 +3030,10 @@ export interface components {
             items: components["schemas"]["MessagingCandidateResponse"][];
             nextCursor: string | null;
         };
+        CursorPageResponseModerationCaseResponse: {
+            items: components["schemas"]["ModerationCaseResponse"][];
+            nextCursor: string | null;
+        };
         CursorPageResponseSharedShelfNovelResponse: {
             items: components["schemas"]["SharedShelfNovelResponse"][];
             nextCursor: string | null;
@@ -2702,6 +3155,48 @@ export interface components {
         DirectReactionRequest: {
             emoji: string;
         };
+        DiscussedNovelResponse: {
+            /** Format: int64 */
+            chapterComments: number;
+            /** Format: int64 */
+            comments: number;
+            /** Format: int64 */
+            members: number;
+            /** Format: int64 */
+            novelId: number;
+            /** Format: int64 */
+            passageComments: number;
+            /** Format: int64 */
+            reviews: number;
+            title: string;
+        };
+        DiscussionInsightResponse: {
+            members: components["schemas"]["WritingMemberResponse"][];
+            metrics: components["schemas"]["MetricResponse"][];
+            novels: components["schemas"]["DiscussedNovelResponse"][];
+            period: components["schemas"]["InsightPeriodResponse"];
+        };
+        DuplicatedNovelListResponse: {
+            novels: components["schemas"]["DuplicatedNovelResponse"][];
+        };
+        DuplicatedNovelResponse: {
+            sameAuthor: boolean;
+            title: string;
+            works: components["schemas"]["DuplicatedWorkResponse"][];
+        };
+        DuplicatedWorkResponse: {
+            author: string;
+            /** Format: int64 */
+            comments: number;
+            /** Format: int64 */
+            novelId: number;
+            /** Format: int64 */
+            readers: number;
+            /** Format: int64 */
+            reviews: number;
+            sources: string[];
+            title: string;
+        };
         EditRequest: {
             mentionedUserIds?: number[] | null;
             text: string;
@@ -2762,12 +3257,35 @@ export interface components {
             field: string;
             message: string;
         };
+        FirstStepsResponse: {
+            /** Format: int64 */
+            finished: number;
+            /** Format: int64 */
+            joined: number;
+            /** Format: int64 */
+            keptNovel: number;
+            /** Format: int64 */
+            opened: number;
+            /** Format: int64 */
+            readTwoDays: number;
+        };
         FollowRequestSummaryResponse: {
             faces: components["schemas"]["MemberFaceResponse"][];
             /** Format: int64 */
             received: number;
             /** Format: int64 */
             sent: number;
+        };
+        FoundMemberResponse: {
+            /** Format: int64 */
+            id: number;
+            pseudo: string;
+        };
+        FoundNovelResponse: {
+            author: string;
+            /** Format: int64 */
+            id: number;
+            title: string;
         };
         FrequentReactionResponse: {
             emoji: string;
@@ -2816,7 +3334,36 @@ export interface components {
             width: number;
         };
         /** @enum {string} */
+        InsightGroupType: "ALL" | "MEMBERS" | "TEAM";
+        InsightPeriodResponse: {
+            /** Format: int32 */
+            days: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
+        InsightSearchResponse: {
+            members: components["schemas"]["FoundMemberResponse"][];
+            novels: components["schemas"]["FoundNovelResponse"][];
+        };
+        /** @enum {string} */
         Kind: "CHAPTER" | "PASSAGE";
+        LanguageInsightResponse: {
+            /** Format: int64 */
+            activeMembers: number;
+            /** Format: int64 */
+            finishedChapters: number;
+            language: string | null;
+            /** Format: int64 */
+            messages: number;
+            /** Format: int64 */
+            newMembers: number;
+            /** Format: int64 */
+            readers: number;
+            /** Format: int64 */
+            readingTimeMs: number;
+        };
         LatestReleaseResponse: {
             apkUrl: string | null;
             minimumVersion: string | null;
@@ -2845,6 +3392,8 @@ export interface components {
         };
         /** @enum {string} */
         MemberAction: "EDIT" | "SHARE" | "SETTINGS" | "FOLLOW" | "REQUEST_FOLLOW" | "CANCEL_REQUEST" | "UNFOLLOW" | "BLOCK" | "MUTE" | "UNMUTE" | "REPORT";
+        /** @enum {string} */
+        MemberActivityStatus: "SUSPENDED" | "NEW" | "ACTIVE" | "PAUSED" | "GONE";
         /** @enum {string} */
         MemberAudience: "OWNER" | "MEMBERS" | "FOLLOWERS" | "LIMITED";
         /** @enum {string} */
@@ -2893,6 +3442,67 @@ export interface components {
         };
         MemberFollowResponse: {
             relation: components["schemas"]["MemberRelationStatus"];
+        };
+        MemberInsightDetailResponse: {
+            language: string | null;
+            member: components["schemas"]["MemberInsightResponse"];
+            metrics: components["schemas"]["MetricResponse"][];
+            notificationsEnabled: boolean | null;
+            novels: components["schemas"]["MemberNovelInsightResponse"][];
+            passwordAccount: boolean;
+            period: components["schemas"]["InsightPeriodResponse"];
+            sources: string[];
+            suspension: components["schemas"]["SuspensionResponse"] | null;
+            team: boolean;
+            /** Format: int64 */
+            writtenMessages: number;
+        };
+        MemberInsightListResponse: {
+            members: components["schemas"]["MemberInsightResponse"][];
+            period: components["schemas"]["InsightPeriodResponse"];
+        };
+        MemberInsightResponse: {
+            appVersion: string | null;
+            /** Format: int64 */
+            finishedChapters: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            joinedAt: string;
+            lastNovelTitle: string | null;
+            /** Format: date-time */
+            lastSeenAt: string;
+            lastSource: string | null;
+            /** Format: int64 */
+            libraryNovels: number;
+            /** Format: int64 */
+            messages: number;
+            opened: boolean;
+            privateProfile: boolean;
+            pseudo: string;
+            /** Format: int64 */
+            readingDays: number;
+            /** Format: int64 */
+            readingTimeMs: number;
+            recentDays: number[];
+            status: components["schemas"]["MemberActivityStatus"];
+        };
+        MemberNovelInsightResponse: {
+            /** Format: int64 */
+            chapter: number;
+            /** Format: int64 */
+            chapters: number;
+            kept: boolean;
+            /** Format: date-time */
+            lastReadAt: string | null;
+            /** Format: int64 */
+            novelId: number | null;
+            /** Format: int64 */
+            readingDays: number;
+            /** Format: int64 */
+            readingTimeMs: number;
+            source: string;
+            title: string | null;
         };
         MemberProfileResponse: {
             accent: string | null;
@@ -3047,6 +3657,84 @@ export interface components {
             messageId: number | null;
             typing: boolean | null;
         };
+        /** @enum {string} */
+        MetricKind: "READERS" | "READING_TIME" | "FINISHED_CHAPTERS" | "NOVELS_READ" | "READING_DAYS" | "TIME_PER_READER" | "TIME_PER_READING_DAY" | "NEW_MEMBERS" | "MESSAGES" | "WRITERS" | "PASSAGE_COMMENTS" | "CHAPTER_COMMENTS" | "REVIEWS" | "FEED_MESSAGES" | "REACTIONS" | "QUOTES";
+        MetricResponse: {
+            daily: number[];
+            kind: components["schemas"]["MetricKind"];
+            previousDaily: number[];
+            /** Format: int64 */
+            previousTotal: number | null;
+            /** Format: int64 */
+            total: number;
+            /** Format: date */
+            trackedSince: string | null;
+        };
+        /** @enum {string} */
+        ModerationActionKind: "DISMISSED" | "MARKED_SPOILER" | "HID_MESSAGE" | "HID_UNTIL_CHAPTER" | "CLEARED_PROFILE" | "WARNED" | "SUSPENDED" | "LIFTED_SUSPENSION" | "RENAMED" | "RESET_PASSWORD";
+        ModerationActionPageResponse: {
+            actions: components["schemas"]["ModerationActionResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        ModerationActionResponse: {
+            admin: string | null;
+            detail: string | null;
+            /** Format: date-time */
+            doneAt: string;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["ModerationActionKind"];
+            mail: components["schemas"]["ActionMailResponse"] | null;
+            /** Format: int64 */
+            memberId: number;
+            pseudo: string;
+            reason: components["schemas"]["ReportReason"] | null;
+            suspension: components["schemas"]["SuspensionLengthType"] | null;
+            undoable: boolean;
+            /** Format: date-time */
+            undoneAt: string | null;
+        };
+        ModerationCaseDetailResponse: {
+            /** Format: int64 */
+            chapter: number | null;
+            /** Format: int64 */
+            chapters: number;
+            /** Format: int32 */
+            images: number;
+            member: components["schemas"]["CaseMemberResponse"];
+            moves: components["schemas"]["ModerationMoveKind"][];
+            /** Format: int64 */
+            novelId: number | null;
+            novelTitle: string | null;
+            reports: components["schemas"]["CaseReportResponse"][];
+            summary: components["schemas"]["ModerationCaseResponse"];
+            thread: components["schemas"]["ThreadLineResponse"][];
+        };
+        ModerationCaseResponse: {
+            excerpt: string | null;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["Target"];
+            /** Format: int64 */
+            memberId: number;
+            pseudo: string;
+            reason: components["schemas"]["ReportReason"];
+            /** Format: date-time */
+            reportedAt: string;
+            /** Format: int64 */
+            reports: number;
+        };
+        ModerationDecisionRequest: {
+            /** Format: int64 */
+            chapter?: number | null;
+            message?: string | null;
+            move: components["schemas"]["ModerationMoveKind"];
+            reason: components["schemas"]["ReportReason"];
+            suspension?: components["schemas"]["SuspensionLengthType"] | null;
+        };
+        /** @enum {string} */
+        ModerationMoveKind: "DISMISS" | "WARN" | "MARK_SPOILER" | "HIDE" | "HIDE_UNTIL_CHAPTER" | "CLEAR_PROFILE";
         MyCommentResponse: {
             /** Format: int32 */
             blockIndex: number | null;
@@ -3075,6 +3763,19 @@ export interface components {
             reply: boolean;
             spoiler: boolean;
             textHash: string | null;
+        };
+        NewMemberResponse: {
+            /** Format: int64 */
+            finishedChapters: number;
+            firstNovelTitle: string | null;
+            firstSource: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            joinedAt: string;
+            pseudo: string;
+            /** Format: int64 */
+            readingTimeMs: number;
         };
         NotificationReadResponse: {
             /** Format: int32 */
@@ -3132,6 +3833,55 @@ export interface components {
             novelRef: components["schemas"]["NovelRefResponse"] | null;
             title: string;
         };
+        NovelInsightDetailResponse: {
+            author: string;
+            /** Format: int64 */
+            chapters: number;
+            commentedChapters: components["schemas"]["ChapterInsightResponse"][];
+            /** Format: int64 */
+            libraryMembers: number;
+            metrics: components["schemas"]["MetricResponse"][];
+            /** Format: int64 */
+            novelId: number;
+            /** Format: int64 */
+            openedMembers: number;
+            period: components["schemas"]["InsightPeriodResponse"];
+            /** Format: double */
+            rating: number | null;
+            readers: components["schemas"]["NovelReaderResponse"][];
+            reviews: components["schemas"]["NovelReviewResponse"][];
+            sheets: components["schemas"]["NovelSheetResponse"][];
+            steps: components["schemas"]["ReadingStepResponse"][];
+            title: string;
+        };
+        NovelInsightListResponse: {
+            novels: components["schemas"]["NovelInsightResponse"][];
+            period: components["schemas"]["InsightPeriodResponse"];
+            /** Format: int64 */
+            readers: number;
+        };
+        NovelInsightResponse: {
+            author: string | null;
+            /** Format: int64 */
+            comments: number;
+            duplicated: boolean;
+            /** Format: int64 */
+            finishedChapters: number;
+            /** Format: int64 */
+            libraryMembers: number;
+            /** Format: int64 */
+            novelId: number | null;
+            /** Format: int64 */
+            previousReaders: number | null;
+            /** Format: int64 */
+            reactions: number;
+            /** Format: int64 */
+            readers: number;
+            /** Format: int64 */
+            readingTimeMs: number;
+            sources: string[];
+            title: string;
+        };
         NovelQuoteCountResponse: {
             /** Format: int64 */
             count: number;
@@ -3139,6 +3889,23 @@ export interface components {
             novelId: number;
             novelRef: components["schemas"]["NovelRefResponse"] | null;
             novelTitle: string;
+        };
+        NovelReaderResponse: {
+            /** Format: int64 */
+            chapter: number;
+            /** Format: int64 */
+            comments: number;
+            kept: boolean;
+            /** Format: date-time */
+            lastReadAt: string | null;
+            /** Format: int64 */
+            memberId: number;
+            pseudo: string;
+            /** Format: int64 */
+            readingDays: number;
+            /** Format: int64 */
+            readingTimeMs: number;
+            source: string;
         };
         NovelRefResponse: {
             address: string;
@@ -3150,6 +3917,49 @@ export interface components {
             novelId: number;
             source: string;
             title: string;
+        };
+        NovelReviewResponse: {
+            body: string | null;
+            /** Format: int64 */
+            chapter: number | null;
+            /** Format: int64 */
+            memberId: number;
+            pseudo: string;
+            /** Format: int32 */
+            rating: number;
+            /** Format: int64 */
+            reviewId: number;
+            /** Format: date-time */
+            writtenAt: string;
+        };
+        NovelSheetResponse: {
+            /** Format: int64 */
+            comments: number;
+            current: boolean;
+            language: string;
+            /** Format: int64 */
+            novelId: number;
+            /** Format: int64 */
+            readers: number;
+            /** Format: int64 */
+            reviews: number;
+            source: string;
+        };
+        OverviewResponse: {
+            firstSteps: components["schemas"]["FirstStepsResponse"];
+            languages: components["schemas"]["LanguageInsightResponse"][];
+            metrics: components["schemas"]["MetricResponse"][];
+            newestMembers: components["schemas"]["NewMemberResponse"][];
+            period: components["schemas"]["InsightPeriodResponse"];
+            todo: components["schemas"]["OverviewTodoResponse"];
+        };
+        OverviewTodoResponse: {
+            /** Format: int64 */
+            duplicatedNovels: number;
+            /** Format: int64 */
+            reports: number;
+            /** Format: int64 */
+            unopenedMembers: number;
         };
         PageResponseChapterCommentResponse: {
             content: components["schemas"]["ChapterCommentResponse"][];
@@ -3442,6 +4252,18 @@ export interface components {
             /** Format: int64 */
             userId: number;
         };
+        ReadingStepResponse: {
+            /** Format: int64 */
+            fromChapter: number;
+            /** Format: int64 */
+            members: number;
+            /** Format: int64 */
+            stillReading: number;
+            /** Format: int64 */
+            stopped: number;
+            /** Format: int64 */
+            toChapter: number;
+        };
         ReceiptRequest: {
             /** Format: int64 */
             messageId: number;
@@ -3450,6 +4272,9 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            pseudo: string;
+        };
+        RenameMemberRequest: {
             pseudo: string;
         };
         ReplyResponse: {
@@ -3470,6 +4295,43 @@ export interface components {
             /** Format: int64 */
             id: number;
             sourceNumber: number | null;
+        };
+        RetentionGroupResponse: {
+            /** Format: double */
+            finishedShare: number;
+            /** Format: double */
+            keptShare: number;
+            label: string | null;
+            marks: components["schemas"]["RetentionMarkResponse"][];
+            /** Format: int64 */
+            members: number;
+        };
+        RetentionInsightResponse: {
+            curve: number[];
+            firstNovels: components["schemas"]["RetentionGroupResponse"][];
+            firstSources: components["schemas"]["RetentionGroupResponse"][];
+            firstSteps: components["schemas"]["FirstStepsResponse"];
+            languages: components["schemas"]["RetentionGroupResponse"][];
+            marks: components["schemas"]["RetentionMarkResponse"][];
+            period: components["schemas"]["InsightPeriodResponse"];
+            /** Format: int64 */
+            unopened: number;
+            weeks: components["schemas"]["RetentionWeekResponse"][];
+        };
+        RetentionMarkResponse: {
+            /** Format: int32 */
+            day: number;
+            /** Format: int64 */
+            members: number;
+            /** Format: double */
+            share: number | null;
+        };
+        RetentionWeekResponse: {
+            marks: components["schemas"]["RetentionMarkResponse"][];
+            /** Format: int64 */
+            members: number;
+            /** Format: date */
+            weekStart: string;
         };
         ReviewResponse: {
             /** @default false */
@@ -3712,6 +4574,31 @@ export interface components {
             reason?: string | null;
             reasonCode?: components["schemas"]["ReportReason"] | null;
         };
+        SourceInsightListResponse: {
+            period: components["schemas"]["InsightPeriodResponse"];
+            /** Format: int64 */
+            readers: number;
+            sources: components["schemas"]["SourceInsightResponse"][];
+        };
+        SourceInsightResponse: {
+            /** Format: int64 */
+            addedLastWeek: number;
+            /** Format: int64 */
+            catalogueNovels: number;
+            /** Format: int64 */
+            finishedChapters: number;
+            languages: string[];
+            /** Format: date-time */
+            lastAddedAt: string | null;
+            /** Format: int64 */
+            libraryNovels: number;
+            /** Format: int64 */
+            novelsRead: number;
+            readers: components["schemas"]["MetricResponse"];
+            /** Format: int64 */
+            readingTimeMs: number;
+            source: string;
+        };
         /** @enum {string} */
         SourceKind: "CHAPTER_COMMENT" | "PASSAGE_COMMENT";
         /** @enum {string} */
@@ -3800,6 +4687,22 @@ export interface components {
             /** Format: int64 */
             novelCount: number;
             novels: components["schemas"]["NovelFaceResponse"][];
+        };
+        SuspendMemberRequest: {
+            length: components["schemas"]["SuspensionLengthType"];
+            message?: string | null;
+            reason: components["schemas"]["ReportReason"];
+        };
+        /** @enum {string} */
+        SuspensionLengthType: "ONE_DAY" | "SEVEN_DAYS" | "THIRTY_DAYS" | "FINAL";
+        SuspensionResponse: {
+            /** Format: date-time */
+            endsAt: string | null;
+            /** Format: int64 */
+            id: number;
+            reason: components["schemas"]["ReportReason"];
+            /** Format: date-time */
+            startedAt: string;
         };
         SyncCategoryMerge: {
             /** Format: uuid */
@@ -4039,6 +4942,19 @@ export interface components {
         };
         /** @enum {string} */
         Target: "MEMBER" | "POST" | "REPLY" | "CHAPTER_COMMENT" | "PASSAGE_COMMENT" | "REVIEW" | "MESSAGE" | "CONVERSATION";
+        TeamMembershipRequest: {
+            team: boolean;
+        };
+        TemporaryPasswordResponse: {
+            password: string;
+        };
+        ThreadLineResponse: {
+            body: string | null;
+            /** Format: int64 */
+            memberId: number;
+            pseudo: string;
+            reported: boolean;
+        };
         TypingRequest: {
             typing: boolean;
         };
@@ -4135,6 +5051,50 @@ export interface components {
             /** Format: int64 */
             mergedBy: number | null;
         };
+        WritingMemberResponse: {
+            /** Format: int64 */
+            chapterComments: number;
+            /** Format: int64 */
+            feedMessages: number;
+            /** Format: date-time */
+            lastAt: string;
+            /** Format: int64 */
+            memberId: number;
+            /** Format: int64 */
+            messages: number;
+            /** Format: int64 */
+            passageComments: number;
+            pseudo: string;
+            /** Format: int64 */
+            reviews: number;
+        };
+        /** @enum {string} */
+        WrittenMessageKind: "PASSAGE_COMMENT" | "CHAPTER_COMMENT" | "REVIEW" | "POST" | "REPLY";
+        WrittenMessagePageResponse: {
+            messages: components["schemas"]["WrittenMessageResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        WrittenMessageResponse: {
+            body: string | null;
+            /** Format: int64 */
+            chapter: number | null;
+            hidden: boolean;
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["WrittenMessageKind"];
+            /** Format: int64 */
+            memberId: number;
+            /** Format: int64 */
+            novelId: number | null;
+            novelTitle: string | null;
+            pseudo: string;
+            /** Format: int32 */
+            rating: number | null;
+            spoiler: boolean;
+            /** Format: date-time */
+            writtenAt: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4142,7 +5102,11 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type ActionMailResponse = components['schemas']['ActionMailResponse'];
 export type AnnotationAnchorResponse = components['schemas']['AnnotationAnchorResponse'];
+export type AppVersionInsightResponse = components['schemas']['AppVersionInsightResponse'];
+export type AppVersionStatus = components['schemas']['AppVersionStatus'];
+export type ApplicationInsightResponse = components['schemas']['ApplicationInsightResponse'];
 export type AudienceChoice = components['schemas']['AudienceChoice'];
 export type AuthProviderType = components['schemas']['AuthProviderType'];
 export type BlockActivityResponse = components['schemas']['BlockActivityResponse'];
@@ -4158,10 +5122,14 @@ export type CardRatio = components['schemas']['CardRatio'];
 export type CardSignature = components['schemas']['CardSignature'];
 export type CardTemplate = components['schemas']['CardTemplate'];
 export type CardTint = components['schemas']['CardTint'];
+export type CaseMemberResponse = components['schemas']['CaseMemberResponse'];
+export type CaseReportResponse = components['schemas']['CaseReportResponse'];
 export type CaseResponse = components['schemas']['CaseResponse'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type ChapterActivityResponse = components['schemas']['ChapterActivityResponse'];
 export type ChapterCommentResponse = components['schemas']['ChapterCommentResponse'];
+export type ChapterInsightListResponse = components['schemas']['ChapterInsightListResponse'];
+export type ChapterInsightResponse = components['schemas']['ChapterInsightResponse'];
 export type ChapterLiveResponse = components['schemas']['ChapterLiveResponse'];
 export type ChapterRefResponse = components['schemas']['ChapterRefResponse'];
 export type CommentCountResponse = components['schemas']['CommentCountResponse'];
@@ -4183,6 +5151,7 @@ export type CursorPageResponseMemberCommentResponse = components['schemas']['Cur
 export type CursorPageResponseMemberSuggestionResponse = components['schemas']['CursorPageResponseMemberSuggestionResponse'];
 export type CursorPageResponseMemberSummaryResponse = components['schemas']['CursorPageResponseMemberSummaryResponse'];
 export type CursorPageResponseMessagingCandidateResponse = components['schemas']['CursorPageResponseMessagingCandidateResponse'];
+export type CursorPageResponseModerationCaseResponse = components['schemas']['CursorPageResponseModerationCaseResponse'];
 export type CursorPageResponseSharedShelfNovelResponse = components['schemas']['CursorPageResponseSharedShelfNovelResponse'];
 export type CursorPageResponseSocialPostResponse = components['schemas']['CursorPageResponseSocialPostResponse'];
 export type CursorPageResponseSocialReplyResponse = components['schemas']['CursorPageResponseSocialReplyResponse'];
@@ -4197,6 +5166,11 @@ export type DirectMessagePageResponse = components['schemas']['DirectMessagePage
 export type DirectMessageRequest = components['schemas']['DirectMessageRequest'];
 export type DirectMessageResponse = components['schemas']['DirectMessageResponse'];
 export type DirectReactionRequest = components['schemas']['DirectReactionRequest'];
+export type DiscussedNovelResponse = components['schemas']['DiscussedNovelResponse'];
+export type DiscussionInsightResponse = components['schemas']['DiscussionInsightResponse'];
+export type DuplicatedNovelListResponse = components['schemas']['DuplicatedNovelListResponse'];
+export type DuplicatedNovelResponse = components['schemas']['DuplicatedNovelResponse'];
+export type DuplicatedWorkResponse = components['schemas']['DuplicatedWorkResponse'];
 export type EditRequest = components['schemas']['EditRequest'];
 export type EditionAfterRequest = components['schemas']['EditionAfterRequest'];
 export type EditionChapterResponse = components['schemas']['EditionChapterResponse'];
@@ -4207,7 +5181,10 @@ export type EmojiTallyResponse = components['schemas']['EmojiTallyResponse'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
 export type EventKind = components['schemas']['EventKind'];
 export type FieldViolation = components['schemas']['FieldViolation'];
+export type FirstStepsResponse = components['schemas']['FirstStepsResponse'];
 export type FollowRequestSummaryResponse = components['schemas']['FollowRequestSummaryResponse'];
+export type FoundMemberResponse = components['schemas']['FoundMemberResponse'];
+export type FoundNovelResponse = components['schemas']['FoundNovelResponse'];
 export type FrequentReactionResponse = components['schemas']['FrequentReactionResponse'];
 export type GifAvailabilityResponse = components['schemas']['GifAvailabilityResponse'];
 export type GifFavoriteImportRequest = components['schemas']['GifFavoriteImportRequest'];
@@ -4215,16 +5192,25 @@ export type GifFavoriteRequest = components['schemas']['GifFavoriteRequest'];
 export type GifFavoriteResponse = components['schemas']['GifFavoriteResponse'];
 export type GifPageResponse = components['schemas']['GifPageResponse'];
 export type GifResponse = components['schemas']['GifResponse'];
+export type InsightGroupType = components['schemas']['InsightGroupType'];
+export type InsightPeriodResponse = components['schemas']['InsightPeriodResponse'];
+export type InsightSearchResponse = components['schemas']['InsightSearchResponse'];
 export type Kind = components['schemas']['Kind'];
+export type LanguageInsightResponse = components['schemas']['LanguageInsightResponse'];
 export type LatestReleaseResponse = components['schemas']['LatestReleaseResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
 export type MemberAction = components['schemas']['MemberAction'];
+export type MemberActivityStatus = components['schemas']['MemberActivityStatus'];
 export type MemberAudience = components['schemas']['MemberAudience'];
 export type MemberCommentKind = components['schemas']['MemberCommentKind'];
 export type MemberCommentResponse = components['schemas']['MemberCommentResponse'];
 export type MemberFaceResponse = components['schemas']['MemberFaceResponse'];
 export type MemberFollowResponse = components['schemas']['MemberFollowResponse'];
+export type MemberInsightDetailResponse = components['schemas']['MemberInsightDetailResponse'];
+export type MemberInsightListResponse = components['schemas']['MemberInsightListResponse'];
+export type MemberInsightResponse = components['schemas']['MemberInsightResponse'];
+export type MemberNovelInsightResponse = components['schemas']['MemberNovelInsightResponse'];
 export type MemberProfileResponse = components['schemas']['MemberProfileResponse'];
 export type MemberRelationStatus = components['schemas']['MemberRelationStatus'];
 export type MemberSection = components['schemas']['MemberSection'];
@@ -4241,14 +5227,32 @@ export type MessagingReach = components['schemas']['MessagingReach'];
 export type MessagingSettingsRequest = components['schemas']['MessagingSettingsRequest'];
 export type MessagingSettingsResponse = components['schemas']['MessagingSettingsResponse'];
 export type MessagingStreamResponse = components['schemas']['MessagingStreamResponse'];
+export type MetricKind = components['schemas']['MetricKind'];
+export type MetricResponse = components['schemas']['MetricResponse'];
+export type ModerationActionKind = components['schemas']['ModerationActionKind'];
+export type ModerationActionPageResponse = components['schemas']['ModerationActionPageResponse'];
+export type ModerationActionResponse = components['schemas']['ModerationActionResponse'];
+export type ModerationCaseDetailResponse = components['schemas']['ModerationCaseDetailResponse'];
+export type ModerationCaseResponse = components['schemas']['ModerationCaseResponse'];
+export type ModerationDecisionRequest = components['schemas']['ModerationDecisionRequest'];
+export type ModerationMoveKind = components['schemas']['ModerationMoveKind'];
 export type MyCommentResponse = components['schemas']['MyCommentResponse'];
+export type NewMemberResponse = components['schemas']['NewMemberResponse'];
 export type NotificationReadResponse = components['schemas']['NotificationReadResponse'];
 export type NotificationResponse = components['schemas']['NotificationResponse'];
 export type NotificationStreamResponse = components['schemas']['NotificationStreamResponse'];
 export type NotificationType = components['schemas']['NotificationType'];
 export type NovelFaceResponse = components['schemas']['NovelFaceResponse'];
+export type NovelInsightDetailResponse = components['schemas']['NovelInsightDetailResponse'];
+export type NovelInsightListResponse = components['schemas']['NovelInsightListResponse'];
+export type NovelInsightResponse = components['schemas']['NovelInsightResponse'];
 export type NovelQuoteCountResponse = components['schemas']['NovelQuoteCountResponse'];
+export type NovelReaderResponse = components['schemas']['NovelReaderResponse'];
 export type NovelRefResponse = components['schemas']['NovelRefResponse'];
+export type NovelReviewResponse = components['schemas']['NovelReviewResponse'];
+export type NovelSheetResponse = components['schemas']['NovelSheetResponse'];
+export type OverviewResponse = components['schemas']['OverviewResponse'];
+export type OverviewTodoResponse = components['schemas']['OverviewTodoResponse'];
 export type PageResponseChapterCommentResponse = components['schemas']['PageResponseChapterCommentResponse'];
 export type PageResponseMyCommentResponse = components['schemas']['PageResponseMyCommentResponse'];
 export type PageResponseNotificationResponse = components['schemas']['PageResponseNotificationResponse'];
@@ -4279,11 +5283,17 @@ export type ReactToCommentRequest = components['schemas']['ReactToCommentRequest
 export type ReactToPassageRequest = components['schemas']['ReactToPassageRequest'];
 export type ReactionResponse = components['schemas']['ReactionResponse'];
 export type ReactorResponse = components['schemas']['ReactorResponse'];
+export type ReadingStepResponse = components['schemas']['ReadingStepResponse'];
 export type ReceiptRequest = components['schemas']['ReceiptRequest'];
 export type RegisterRequest = components['schemas']['RegisterRequest'];
+export type RenameMemberRequest = components['schemas']['RenameMemberRequest'];
 export type ReplyResponse = components['schemas']['ReplyResponse'];
 export type ReportReason = components['schemas']['ReportReason'];
 export type ReportedChapterResponse = components['schemas']['ReportedChapterResponse'];
+export type RetentionGroupResponse = components['schemas']['RetentionGroupResponse'];
+export type RetentionInsightResponse = components['schemas']['RetentionInsightResponse'];
+export type RetentionMarkResponse = components['schemas']['RetentionMarkResponse'];
+export type RetentionWeekResponse = components['schemas']['RetentionWeekResponse'];
 export type ReviewResponse = components['schemas']['ReviewResponse'];
 export type ReviewSummaryResponse = components['schemas']['ReviewSummaryResponse'];
 export type SharedShelfNovelResponse = components['schemas']['SharedShelfNovelResponse'];
@@ -4306,6 +5316,8 @@ export type SocialPreferencesResponse = components['schemas']['SocialPreferences
 export type SocialReplyRequest = components['schemas']['SocialReplyRequest'];
 export type SocialReplyResponse = components['schemas']['SocialReplyResponse'];
 export type SocialReportRequest = components['schemas']['SocialReportRequest'];
+export type SourceInsightListResponse = components['schemas']['SourceInsightListResponse'];
+export type SourceInsightResponse = components['schemas']['SourceInsightResponse'];
 export type SourceKind = components['schemas']['SourceKind'];
 export type SpoilerMode = components['schemas']['SpoilerMode'];
 export type StatsDayResponse = components['schemas']['StatsDayResponse'];
@@ -4318,6 +5330,9 @@ export type SuggestedNovel = components['schemas']['SuggestedNovel'];
 export type SuggestedQuote = components['schemas']['SuggestedQuote'];
 export type SuggestionKind = components['schemas']['SuggestionKind'];
 export type SuggestionReasonResponse = components['schemas']['SuggestionReasonResponse'];
+export type SuspendMemberRequest = components['schemas']['SuspendMemberRequest'];
+export type SuspensionLengthType = components['schemas']['SuspensionLengthType'];
+export type SuspensionResponse = components['schemas']['SuspensionResponse'];
 export type SyncCategoryMerge = components['schemas']['SyncCategoryMerge'];
 export type SyncCategoryPull = components['schemas']['SyncCategoryPull'];
 export type SyncCategoryPush = components['schemas']['SyncCategoryPush'];
@@ -4349,6 +5364,9 @@ export type SyncSnapshot = components['schemas']['SyncSnapshot'];
 export type SyncText = components['schemas']['SyncText'];
 export type SyncWorkMerge = components['schemas']['SyncWorkMerge'];
 export type Target = components['schemas']['Target'];
+export type TeamMembershipRequest = components['schemas']['TeamMembershipRequest'];
+export type TemporaryPasswordResponse = components['schemas']['TemporaryPasswordResponse'];
+export type ThreadLineResponse = components['schemas']['ThreadLineResponse'];
 export type TypingRequest = components['schemas']['TypingRequest'];
 export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
 export type UnreadResponse = components['schemas']['UnreadResponse'];
@@ -4361,8 +5379,956 @@ export type ValidationErrorResponse = components['schemas']['ValidationErrorResp
 export type VoteOnCommentRequest = components['schemas']['VoteOnCommentRequest'];
 export type WorkMergeRequest = components['schemas']['WorkMergeRequest'];
 export type WorkMergeResponse = components['schemas']['WorkMergeResponse'];
+export type WritingMemberResponse = components['schemas']['WritingMemberResponse'];
+export type WrittenMessageKind = components['schemas']['WrittenMessageKind'];
+export type WrittenMessagePageResponse = components['schemas']['WrittenMessagePageResponse'];
+export type WrittenMessageResponse = components['schemas']['WrittenMessageResponse'];
 export type $defs = Record<string, never>;
 export interface operations {
+    ApplicationInsight_application: {
+        parameters: {
+            query?: {
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationInsightResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ChapterInsight_chapters: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterInsightListResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    DiscussionInsight_discussions: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionInsightResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberInsight_members: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+                source?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberInsightListResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberInsight_member: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberInsightDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    WrittenMessage_messages: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+                memberId?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenMessagePageResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NovelInsight_novels: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+                source?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NovelInsightListResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    NovelInsight_novel: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NovelInsightDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Overview_overview: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RetentionInsight_retention: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionInsightResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    InsightSearch_search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightSearchResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SourceInsight_sources: {
+        parameters: {
+            query?: {
+                days?: number;
+                group?: components["schemas"]["InsightGroupType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceInsightListResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModerationAction_actions: {
+        parameters: {
+            query?: {
+                memberId?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionPageResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModerationAction_undoAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModerationCase_cases: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageResponseModerationCaseResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ModerationCase_openCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationCaseDetailResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CaseDecision_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberDecision_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberDecision_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberDecision_lift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberDecision_setTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMembershipRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberDecision_resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemporaryPasswordResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CaseDecision_hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["Target"];
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     ReportQueue_cases: {
         parameters: {
             query?: {
@@ -4623,6 +6589,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    DuplicatedNovel_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatedNovelListResponse"];
+                };
             };
             /** @description Not authenticated */
             401: {

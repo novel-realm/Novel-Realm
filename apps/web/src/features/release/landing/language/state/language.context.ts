@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { Language } from '../types/language.types'
+import type { Language } from '@/lib/i18n/language.helpers'
 
 interface LanguageChoice {
   language: Language

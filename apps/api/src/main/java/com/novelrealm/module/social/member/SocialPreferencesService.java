@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.member.SocialPreferencesResponse.SpoilerMode;
@@ -19,11 +20,14 @@ class SocialPreferencesService {
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
+    private final CommunityPolicyService policy;
     private final ApplicationEventPublisher events;
 
-    SocialPreferencesService(JdbcClient jdbc, SocialAccessService access, ApplicationEventPublisher events) {
+    SocialPreferencesService(JdbcClient jdbc, SocialAccessService access, CommunityPolicyService policy,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.access = access;
+        this.policy = policy;
         this.events = events;
     }
 
@@ -36,6 +40,11 @@ class SocialPreferencesService {
     SocialPreferencesResponse update(String email, SocialPreferencesRequest patch) {
         long owner = access.viewer(email);
         access.lockMembers(owner, owner);
+
+        if (patch.showsMoreThan(preferences(owner))) {
+            policy.requireNotSuspended(owner);
+        }
+
         // The casts give PostgreSQL the type of a null parameter, which IS NULL alone cannot infer.
         jdbc.sql("""
                 INSERT INTO social_preference(user_id, private_profile, share_library, show_comments, show_stats, accent,
@@ -75,6 +84,7 @@ class SocialPreferencesService {
     SocialPreferencesResponse pin(String email, long post) {
         long owner = access.viewer(email);
         access.lockMembers(owner, owner);
+        policy.requireNotSuspended(owner);
 
         boolean own = jdbc.sql("SELECT EXISTS (SELECT 1 FROM social_post WHERE id = ? AND author_id = ? AND kind = 'QUOTE')")
                 .params(post, owner).query(Boolean.class).single();

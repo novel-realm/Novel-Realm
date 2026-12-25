@@ -17,6 +17,7 @@ public enum AccountErrorKind implements ErrorKind {
     ADMIN_ONLY(HttpStatus.FORBIDDEN), LANGUAGE_INVALID(HttpStatus.BAD_REQUEST),
     COMMUNITY_TERMS_REQUIRED(HttpStatus.FORBIDDEN),
     ALREADY_REPORTED(HttpStatus.CONFLICT),
+    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN), ADMIN_PROTECTED(HttpStatus.CONFLICT),
     TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS);
 
     private final HttpStatus status;

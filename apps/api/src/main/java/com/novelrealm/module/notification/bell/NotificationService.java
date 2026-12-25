@@ -54,6 +54,16 @@ public class NotificationService {
             CASE WHEN n.type = 'REACTION' THEN (SELECT CAST(count(*) AS integer) FROM notification_reactors(n.id, n.user_id))
                 ELSE 1 END""";
 
+    /**
+     * A notification whose comment the team hid leaves the bell until the comment is back. Its columns are named alone:
+     * the restriction of {@link NotificationEntity} gives them their table.
+     */
+    public static final String COMMENT_NOT_HIDDEN = """
+            (NOT EXISTS (SELECT 1 FROM chapter_comment hidden WHERE comment_kind = 'CHAPTER_COMMENT'
+                AND hidden.id = comment_id AND hidden.hidden_at IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM passage_annotation hidden WHERE comment_kind = 'PASSAGE_COMMENT'
+                AND hidden.id = comment_id AND hidden.hidden_at IS NOT NULL))""";
+
     private static final int MIN_PAGE_SIZE = 1;
     private static final int MAX_PAGE_SIZE = 50;
 

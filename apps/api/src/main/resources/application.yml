@@ -5,8 +5,8 @@ spring:
   messages:
     basename: >-
       i18n/platform/messages, i18n/account/messages, i18n/activity/messages,
-      i18n/catalog/messages, i18n/discussion/messages, i18n/messaging/messages,
-      i18n/notification/messages, i18n/passage/messages, i18n/release/messages,
+      i18n/catalog/messages, i18n/discussion/messages, i18n/insight/messages, i18n/messaging/messages,
+      i18n/moderation/messages, i18n/notification/messages, i18n/passage/messages, i18n/release/messages,
       i18n/review/messages, i18n/social/messages, i18n/sync/messages
     fallback-to-system-locale: false
     always-use-message-format: true
@@ -66,6 +66,10 @@ spring:
           auth: true
           starttls:
             enable: true
+          # In milliseconds. A mail server that hangs would hold a thread of the scheduler forever, the default of JavaMail.
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
 
   security:
     oauth2:

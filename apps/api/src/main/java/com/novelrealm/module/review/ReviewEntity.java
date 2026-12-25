@@ -38,6 +38,13 @@ class ReviewEntity {
     @Column(columnDefinition = "TEXT")
     private @Nullable String body;
 
+    // The text the team hid, out of the body until it is brought back or written again.
+    @Column(name = "hidden_body", columnDefinition = "TEXT")
+    private @Nullable String hiddenBody;
+
+    @Column(name = "hidden_at")
+    private @Nullable Instant hiddenAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -70,9 +77,20 @@ class ReviewEntity {
         this.updatedAt = Instant.now();
     }
 
+    /**
+     * A new text replaces the one the team hid. No text, or the hidden one sent again by an editor that still holds it,
+     * changes the rating alone.
+     */
     void revise(short newRating, @Nullable String newBody) {
         this.rating = newRating;
+
+        if (hiddenBody != null && (newBody == null || newBody.equals(hiddenBody))) {
+            return;
+        }
+
         this.body = newBody;
+        this.hiddenBody = null;
+        this.hiddenAt = null;
     }
 
     Long getId() {

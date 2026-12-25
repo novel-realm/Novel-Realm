@@ -36,6 +36,7 @@ internal val discussionErrors = mapOf(
 
 internal val socialErrors = mapOf(
     "COMMUNITY_TERMS_REQUIRED" to stringText(R.string.error_api_community_terms_required),
+    "ACCOUNT_SUSPENDED" to stringText(R.string.error_api_account_suspended),
     "IMAGES_NOT_YET_ALLOWED" to stringText(R.string.error_api_images_not_yet_allowed),
     "SELF_TARGET" to stringText(R.string.error_api_self_target),
     "RESOURCE_UNAVAILABLE" to stringText(R.string.error_api_resource_unavailable),

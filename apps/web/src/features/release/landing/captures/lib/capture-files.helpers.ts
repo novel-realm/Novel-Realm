@@ -1,5 +1,5 @@
 import { InvariantError } from '@/lib/errors/invariant-error'
-import type { Language } from '../../language/types/language.types'
+import type { Language } from '@/lib/i18n/language.helpers'
 import type { CaptureName } from '../types/capture.types'
 
 const FILES = import.meta.glob<string>('/src/assets/landing/*.webp', { eager: true, query: '?url', import: 'default' })

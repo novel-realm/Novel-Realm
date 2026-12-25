@@ -68,12 +68,11 @@ public class CommentVoteService {
         VoteType type = requireType(value);
 
         userDirectory.lockWriter(userId);
-        policy.record(userId, CommunityPolicyService.Action.REACTION);
 
         voteRepository.findBySourceKindAndSourceIdAndUserId(kind, messageId, userId)
                 .ifPresentOrElse(
                         existing -> revote(existing, type),
-                        () -> voteRepository.save(new CommentVoteEntity(kind, messageId, userId, type.value())));
+                        () -> cast(new CommentVoteEntity(kind, messageId, userId, type.value())));
         voteRepository.flush();
 
         return current(kind, messageId, userId);
@@ -117,10 +116,17 @@ public class CommentVoteService {
         return VoteType.of(value).orElseThrow(() -> new ApiException(DiscussionErrorKind.INVALID_VOTE));
     }
 
+    private void cast(CommentVoteEntity vote) {
+        policy.record(vote.getUserId(), CommunityPolicyService.Action.REACTION);
+        voteRepository.save(vote);
+    }
+
     private void revote(CommentVoteEntity existing, VoteType type) {
         if (existing.getValue() == type.value()) {
+            policy.recordWithdrawal(existing.getUserId(), CommunityPolicyService.Action.REACTION);
             voteRepository.delete(existing);
         } else {
+            policy.record(existing.getUserId(), CommunityPolicyService.Action.REACTION);
             existing.setValue(type.value());
         }
     }

@@ -1,6 +1,6 @@
 # Novel Realm on the web
 
-The web site of Novel Realm, a React 19 application in TypeScript built by Vite. Today it is one page, which presents the app and offers the APK of its latest release, read from `GET /api/releases/latest`; the rest is a skeleton kept for a future web app, with its toolchain, its checks and its typed access to the API. The page is in French or English, after the language of the browser. [The web site](../../docs/architecture/web.md) describes its layers, its folders and how the API contract reaches its screens.
+The web site of Novel Realm, a React 19 application in TypeScript built by Vite. It holds the public page, which presents the app and offers the APK of its latest release, read from `GET /api/releases/latest`, and the admin space at `/admin`, which [Administration](../../docs/features/administration.md) explains. Both are in French and in English. [The web site](../../docs/architecture/web.md) describes its layers, its folders and how the API contract reaches its screens.
 
 ## Requirements
 
@@ -33,6 +33,7 @@ The following table gives the checks of the site, run from the repository root:
 | `mise web:build` | The API types against the contract, the build, then the bundle budget. |
 | `mise web:format` | Prettier on the sources and the tests; `--check` only lists the files it would change. |
 | `mise web:api-types` | Regenerates `src/lib/api/schema.d.ts` from `apps/api/openapi.json`; `--check` only tells whether it is current. |
+| `mise web:i18n` | Collects the texts of the admin space into `src/locales/`, where their French is written, as [The languages](../../docs/architecture/web.md#the-languages) explains. |
 | `mise web:e2e` | The Playwright tests, against the running stack. |
 
 Each task runs a script of `package.json`, which also runs alone from this folder: `npm run typecheck`, `npm run lint`, `npm run lint:rules`, `npm run lint:structure`, `npm run lint:deps`, `npm run lint:unused`, `npm run lint:duplication`, `npm test`, `npm run test:coverage`, `npm run api:check`, `npm run bundle:check` and `npm run e2e`.

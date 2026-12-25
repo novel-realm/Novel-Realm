@@ -75,13 +75,42 @@ public class CommunityPolicyService {
                 """).params(member, settings.limit(Action.IMAGE)).query(Boolean.class).single();
     }
 
+    /**
+     * For the writes others read that {@link #record} does not count. Reading, syncing, and taking back or deleting
+     * one's own content stay open to a suspended member.
+     *
+     * @throws ApiException {@code ACCOUNT_SUSPENDED} while a suspension is in force
+     */
+    public void requireNotSuspended(long member) {
+        boolean suspended = jdbc.sql("""
+                SELECT EXISTS (SELECT FROM member_suspension
+                    WHERE user_id = ? AND lifted_at IS NULL AND (ends_at IS NULL OR ends_at > now()))
+                """).param(member).query(Boolean.class).single();
+
+        if (suspended) {
+            throw new ApiException(AccountErrorKind.ACCOUNT_SUSPENDED);
+        }
+    }
+
     /** Call after identifying a replay. Rollback refunds the reservation if the write fails. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(long member, Action action) {
+        if (action != Action.REPORT) requireNotSuspended(member);
+
         if (action.terms && !termsAccepted(member)) {
             throw new ApiException(AccountErrorKind.COMMUNITY_TERMS_REQUIRED);
         }
 
+        count(member, action);
+    }
+
+    /** Counts a reaction or a follow the member takes back with those they give, whether or not they are suspended. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordWithdrawal(long member, Action action) {
+        count(member, action);
+    }
+
+    private void count(long member, Action action) {
         var usage = jdbc.sql("""
                 INSERT INTO community_usage AS u(user_id, action, resets_at, used)
                 VALUES (?, ?, clock_timestamp() + make_interval(secs => ?), 1)

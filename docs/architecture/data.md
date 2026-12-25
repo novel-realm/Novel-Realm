@@ -21,16 +21,18 @@ The following table gives the tables each module writes and the section of this 
 
 | Module | Tables it writes | Section |
 |---|---|---|
-| `account` | `users` | [Accounts and notifications](#accounts-and-notifications) |
+| `account` | `users`, `member_suspension` | [Accounts and notifications](#accounts-and-notifications) |
 | `activity` | none: it reads the comments of `discussion` and `passage` through their services | |
 | `catalog` | `novels`, `novel_editions`, `chapters`, `work_merge` | [Catalogue](#catalogue) |
 | `discussion` | `chapter_comment`, `comment_mention`, `comment_reaction`, `comment_vote`, `gif_favorite` | [Discussion and passages](#discussion-and-passages) |
+| `insight` | none: it counts from the tables of the others, through the views `insight_reading`, `insight_writing`, `insight_mark`, `insight_presence` and `duplicated_novel` | |
 | `messaging` | `dm_settings`, `dm_conversation`, `dm_member`, `dm_message`, `dm_hidden`, `dm_reaction`, `dm_mention` | [Messaging](#messaging) |
+| `moderation` | `moderation_action` | [Accounts and notifications](#accounts-and-notifications) |
 | `notification` | `notification`, `push_device`, `social_notice` | [Accounts and notifications](#accounts-and-notifications) |
 | `passage` | `passage_annotation`, `quote_card` | [Discussion and passages](#discussion-and-passages) |
 | `release` | none: it answers from its configuration with the release the server runs | |
 | `review` | `review` | [Catalogue](#catalogue) |
-| `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_chapter_finish`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
+| `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_chapter_finish`, `member_reading_day`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
 | `social` | `social_post`, `social_media`, `social_hidden_post`, `social_post_receipt`, `social_reaction`, `social_reply`, `social_report`, `report_attachment`, `report_image`, `community_usage`, `social_preference`, `social_shared_shelf`, `social_showcase`, `social_follow`, `social_retained_reader`, `social_restriction`, `social_suggestion_dismissal` | [Feed](#feed), [Members and follows](#members-and-follows) |
 
 The diagrams below show keys and the columns that give a table its shape, not every column. A table of another domain appears as an empty box, and almost every table also names a member in `users`, so a diagram leaves out the links to `users` that would add nothing to its shape. A solid line is a foreign key; a dotted line is a reference the schema does not enforce, which the text beside the diagram explains.
@@ -375,13 +377,14 @@ The sync keeps the copy of each member's library, reading, categories and settin
 ```mermaid
 erDiagram
   accTitle: Tables of the sync
-  accDescr: A member has a sync state, batches and devices. Their novels hold chapters, with each time they were finished, and memberships in categories; the clears of their history, their settings and the images of their covers stand beside them. A novel and a chapter may cache the edition and the chapter of the catalogue at their address.
+  accDescr: A member has a sync state, batches and devices. Their novels hold chapters, with each time they were finished, the days they were read and memberships in categories; the clears of their history, their settings and the images of their covers stand beside them. A novel and a chapter may cache the edition and the chapter of the catalogue at their address.
   users ||--o| member_sync_state : "syncs under"
   users ||--o{ sync_batch : "sent"
   users ||--o{ sync_device : "syncs from"
   users ||--o{ member_novel : "keeps"
   member_novel ||--o{ member_chapter : "holds"
   member_chapter ||--o{ member_chapter_finish : "was finished at"
+  member_novel ||--o{ member_reading_day : "was read on"
   member_novel ||--o{ member_novel_category : "is filed by"
   member_category ||--o{ member_novel_category : "files"
   users ||--o{ member_history_clear : "cleared"
@@ -424,6 +427,11 @@ erDiagram
     bigint member_chapter_id PK, FK
     timestamptz finished_at PK
   }
+  member_reading_day {
+    bigint member_novel_id PK, FK
+    date day PK
+    bigint read_duration_ms
+  }
   member_category {
     bigint id PK
     bigint user_id FK, UK
@@ -464,16 +472,21 @@ Closing an account keeps its distinct `users.id` as the author of shared content
 
 The bell reads two tables. `notification` holds replies, mentions and reactions, and groups the reactions to one message on one unread row, which `comment_reaction` and `comment_vote` name in their `notice_id`. `social_notice` holds new followers, follow requests and accepted requests, once per follow and kind. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts, and the id the sync knows the phone by, so that a change the phone pushed does not ring it back. [Notifications](../features/notifications.md) explains the bell and the push.
 
+`users.team` marks the accounts of the team, which the admin space counts apart, and gives no right. A row of `member_suspension` is in force while it is not lifted and its end, if it has one, is to come. `moderation_action` is the log of the administrators, and names its message by `target_kind` and `target_id`, without a foreign key, since the message belongs to another module. [Administration](../features/administration.md#moderation) explains both.
+
 ```mermaid
 erDiagram
   accTitle: Tables of the accounts and the notifications
-  accDescr: A member receives notifications about novels and chapters and social notices about follows. A member also registers push devices.
+  accDescr: A member receives notifications about novels and chapters and social notices about follows. A member also registers push devices, and may be suspended by an action of the moderation.
   users ||--o{ notification : "receives"
   novels |o--o{ notification : "is the subject of"
   chapters |o--o{ notification : "is the subject of"
   users ||--o{ social_notice : "receives"
   social_follow ||--o{ social_notice : "is announced by"
   users ||--o{ push_device : "registers"
+  users ||--o{ member_suspension : "is held by"
+  users ||--o{ moderation_action : "is the subject of"
+  member_suspension |o--o{ moderation_action : "comes from"
   users {
     bigint id PK
     varchar email UK "unique without regard to case"
@@ -506,5 +519,22 @@ erDiagram
     varchar token UK
     boolean notifications_enabled
     uuid sync_device_id
+  }
+  member_suspension {
+    bigint id PK
+    bigint user_id FK
+    varchar reason_code
+    timestamptz ends_at "null for a final one"
+    timestamptz lifted_at
+  }
+  moderation_action {
+    bigint id PK
+    varchar kind
+    bigint member_id FK
+    bigint admin_id FK
+    bigint suspension_id FK
+    jsonb before_state "what the undo puts back"
+    timestamptz undone_at
+    timestamptz mailed_at
   }
 ```

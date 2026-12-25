@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-// Shown to the user when the API answers with an error but no message: product copy, in French.
-const FALLBACK_MESSAGE = 'Erreur réseau'
+/** What an error without a message says. It stays out of the catalogs, which the public page does not load. */
+const fallbackMessage = () => (document.documentElement.lang === 'fr' ? 'Erreur réseau' : 'Network error')
 
 // ErrorResponse and ValidationErrorResponse of the contract, read leniently: a proxy or a crash may answer anything.
 const errorBodySchema = z.object({
@@ -30,7 +30,7 @@ export class ApiError extends Error {
 export function parseApiError(status: number, body: unknown): ApiError {
   const parsed = errorBodySchema.safeParse(body)
 
-  if (!parsed.success) return new ApiError(status, FALLBACK_MESSAGE)
+  if (!parsed.success) return new ApiError(status, fallbackMessage())
 
-  return new ApiError(status, parsed.data.message ?? FALLBACK_MESSAGE, parsed.data.errors ?? {}, parsed.data.code)
+  return new ApiError(status, parsed.data.message ?? fallbackMessage(), parsed.data.errors ?? {}, parsed.data.code)
 }

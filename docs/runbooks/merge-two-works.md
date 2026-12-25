@@ -1,6 +1,6 @@
 # Merge two works
 
-This guide shows you how to merge two works of the catalogue that are the same book, such as a title imported twice under two names, through the API. A merge keeps one work, the kept work, and moves into it the editions of the other, the absorbed work, with their chapters and what the members said of it. The absorbed id then leads to the kept work. No screen offers a merge and the API never suggests one: an administrator decides each merge and asks for it by hand. [The data model](../architecture/data.md#catalogue) explains works and editions.
+This guide shows you how to merge two works of the catalogue that are the same book, such as a title imported twice under two names, through the API. A merge keeps one work, the kept work, and moves into it the editions of the other, the absorbed work, with their chapters and what the members said of it. The absorbed id then leads to the kept work. The page **Doublons** of the admin space lists the works that carry the same title and merges them, as [Administration](../features/administration.md#duplicates) describes; this guide is for two works whose titles differ, which nothing suggests. [The data model](../architecture/data.md#catalogue) explains works and editions.
 
 ## Before you start
 

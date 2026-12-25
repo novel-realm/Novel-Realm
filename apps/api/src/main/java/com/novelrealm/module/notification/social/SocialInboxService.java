@@ -54,7 +54,9 @@ public class SocialInboxService {
                         AS event_count, NULL::bigint AS post_id, NULL::bigint AS conversation_id,
                        NULL::bigint AS reply_id, NULL::bigint AS message_id, n.reminder, n.id AS row_id, false AS social
                 FROM notification n WHERE n.user_id = :viewer
-                    AND notification_listed(n.id, n.user_id, n.actor_id, n.type, n.comment_kind, n.comment_id) %1$s)
+                    AND notification_listed(n.id, n.user_id, n.actor_id, n.type, n.comment_kind, n.comment_id)
+                    AND """ + NotificationService.COMMENT_NOT_HIDDEN + """
+                    %1$s)
                 UNION ALL
                 (SELECT 'social-' || id, seq, kind, is_read, created_at,
                        CASE WHEN kind = 'POST_LIKE' THEN
@@ -193,8 +195,9 @@ public class SocialInboxService {
                 UPDATE social_notice s SET is_read = ?, reminder = ? WHERE id = ? AND user_id = ? AND (? OR social_notice_visible(s))
                 """ : """
                 UPDATE notification SET is_read = ?, reminder = ? WHERE id = ? AND user_id = ?
-                    AND (? OR notification_listed(id, user_id, actor_id, type, comment_kind, comment_id))
-                """) + " RETURNING (old.is_read, old.reminder) <> (new.is_read, new.reminder)")
+                    AND (? OR (notification_listed(id, user_id, actor_id, type, comment_kind, comment_id) AND
+                """ + NotificationService.COMMENT_NOT_HIDDEN + "))")
+                + " RETURNING (old.is_read, old.reminder) <> (new.is_read, new.reminder)")
                 .params(read, !read, number(key), viewer, read).query(Boolean.class).optional()
                 .orElseThrow(() -> new ApiException(NotificationErrorKind.NOTIFICATION_UNAVAILABLE));
 
@@ -228,7 +231,8 @@ public class SocialInboxService {
             String lines = entry.getKey()
                     ? "UPDATE social_notice n SET %s WHERE user_id = :viewer AND %s AND id IN (:ids) AND social_notice_visible(n)"
                     : "UPDATE notification SET %s WHERE user_id = :viewer AND %s AND id IN (:ids)"
-                            + " AND notification_listed(id, user_id, actor_id, type, comment_kind, comment_id)";
+                            + " AND notification_listed(id, user_id, actor_id, type, comment_kind, comment_id) AND "
+                            + NotificationService.COMMENT_NOT_HIDDEN;
             changed += jdbc.sql(lines.formatted(state, differs)).param("viewer", viewer).param("ids", entry.getValue()).update();
         }
 

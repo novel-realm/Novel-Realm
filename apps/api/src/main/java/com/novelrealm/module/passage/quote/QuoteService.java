@@ -157,7 +157,9 @@ public class QuoteService {
     void markSpoiler(String email, Long quoteId, boolean spoiler) {
         long reader = userDirectory.requireIdByEmail(email);
         userDirectory.lockWriter(reader);
-        findOwn(reader, quoteId).markSpoiler(spoiler);
+        PassageAnnotationEntity quote = findOwn(reader, quoteId);
+        quoteCards.requireChangeable(reader, quoteId);
+        quote.markSpoiler(spoiler);
     }
 
     /**

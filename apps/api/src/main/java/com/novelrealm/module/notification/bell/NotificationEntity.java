@@ -26,7 +26,8 @@ import com.novelrealm.module.discussion.message.SourceKind;
  */
 @Entity
 @Table(name = "notification")
-@SQLRestriction("notification_listed(id, user_id, actor_id, type, comment_kind, comment_id)")
+@SQLRestriction("notification_listed(id, user_id, actor_id, type, comment_kind, comment_id) AND "
+        + NotificationService.COMMENT_NOT_HIDDEN)
 class NotificationEntity {
 
     static final int MAX_EXCERPT_LENGTH = 200;

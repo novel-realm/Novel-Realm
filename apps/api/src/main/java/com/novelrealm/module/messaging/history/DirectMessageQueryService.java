@@ -56,7 +56,7 @@ public class DirectMessageQueryService {
 
     private static final String SELECT = """
             SELECT m.*, reply.id AS reply_id, reply.kind AS reply_kind, reply.sender_id AS reply_sender,
-                left(reply.body, 160) AS reply_excerpt, reply.removed_at IS NOT NULL AS reply_removed,
+                CASE WHEN reply.removed_at IS NULL THEN left(reply.body, 160) END AS reply_excerpt, reply.removed_at IS NOT NULL AS reply_removed,
                 mark.marked AS share_marked,
                 CASE WHEN m.chapter_id IS NOT NULL THEN NOT spoiler_open(:viewer, m.sender_id, m.chapter_id, mark.marked)
                     ELSE false END AS share_hidden,
@@ -130,7 +130,10 @@ public class DirectMessageQueryService {
         var ids = rows.stream().map(Row::id).toList();
         var mentions = mentions(viewer, ids);
         var reactions = new HashMap<Long, List<ReactionResponse>>();
-        jdbc.sql("SELECT message_id, user_id, emoji FROM dm_reaction WHERE message_id IN (:ids) ORDER BY user_id")
+        jdbc.sql("""
+                SELECT r.message_id, r.user_id, r.emoji FROM dm_reaction r JOIN dm_message m ON m.id = r.message_id
+                WHERE m.id IN (:ids) AND m.removed_at IS NULL ORDER BY r.user_id
+                """)
                 .param("ids", ids).query((r, i) -> {
                     reactions.computeIfAbsent(r.getLong(1), key -> new ArrayList<>()).add(new ReactionResponse(r.getLong(2), r.getString(3)));
                     return r.getLong(1);
@@ -154,7 +157,10 @@ public class DirectMessageQueryService {
 
     private Map<Long, List<DirectMentionResponse>> mentions(long viewer, Collection<Long> ids) {
         record Mention(long messageId, long userId, String handle) {}
-        var rows = jdbc.sql("SELECT message_id, user_id, handle FROM dm_mention WHERE message_id IN (:ids) ORDER BY user_id")
+        var rows = jdbc.sql("""
+                SELECT n.message_id, n.user_id, n.handle FROM dm_mention n JOIN dm_message m ON m.id = n.message_id
+                WHERE m.id IN (:ids) AND m.removed_at IS NULL ORDER BY n.user_id
+                """)
                 .param("ids", ids).query((r, i) -> new Mention(r.getLong(1), r.getLong(2), r.getString(3))).list();
         var visible = directory.directMentionCards(rows.stream().map(Mention::userId).distinct().toList(), viewer, false);
         var mentions = new HashMap<Long, List<DirectMentionResponse>>();
@@ -187,7 +193,7 @@ public class DirectMessageQueryService {
                 MessageKind.valueOf(r.getString("kind")), r.getString("body"), gifOf(r), share,
                 r.getObject("post_id", Long.class), reply,
                 r.getTimestamp("created_at").toInstant(), edited == null ? null : edited.toInstant(), r.getTimestamp("removed_at") != null,
-                status == null ? null : DeliveryStatus.valueOf(status));
+                status == null ? null : DeliveryStatus.valueOf(status)).readable();
     }
 
     private static StoredGif gifOf(ResultSet r) throws SQLException {
@@ -197,9 +203,19 @@ public class DirectMessageQueryService {
 
     /** The columns of a GIF as stored, all null on a message without one; an older GIF has its URL alone. */
     private record StoredGif(@Nullable String url, @Nullable String previewUrl, @Nullable String id,
-            @Nullable Integer width, @Nullable Integer height) {}
+            @Nullable Integer width, @Nullable Integer height) {
+
+        static final StoredGif NONE = new StoredGif(null, null, null, null, null);
+    }
 
     private record Row(long id, long conversation, long sender, UUID client, MessageKind kind, @Nullable String text,
             StoredGif gif, @Nullable MessageShareResponse share, @Nullable Long post, @Nullable ReplyResponse reply, Instant created,
-            @Nullable Instant edited, boolean removed, @Nullable DeliveryStatus status) {}
+            @Nullable Instant edited, boolean removed, @Nullable DeliveryStatus status) {
+
+        /** What the team removes keeps its content for it to bring back: its readers find what a withdrawal leaves. */
+        Row readable() {
+            return removed ? new Row(id, conversation, sender, client, kind, null, StoredGif.NONE, null, null, null, created,
+                    null, true, status) : this;
+        }
+    }
 }

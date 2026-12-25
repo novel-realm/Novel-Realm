@@ -1,0 +1,1992 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-24 22:17+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: fr\n"
+
+#: src/features/admin/duplicates/merge/ui/merge-dialog.tsx:16
+msgid "{comments, plural, one {# comment} other {# comments}}"
+msgstr "{comments, plural, one {# commentaire} other {# commentaires}}"
+
+#: src/components/chart/ui/day-chart.tsx:53
+msgid "{date}, still going"
+msgstr "{date}, en cours"
+
+#: src/features/admin/retention/curve/ui/presence-curve.tsx:8
+msgid "{day, plural, one {# day} other {# days}} after sign-up"
+msgstr "{day, plural, one {# jour} other {# jours}} après l’inscription"
+
+#: src/features/admin/members/table/ui/member-table.tsx:21
+msgid "{days, plural, one {# day} other {# days}} of reading over {totalDays}"
+msgstr "{days, plural, one {# jour} other {# jours}} de lecture sur {totalDays}"
+
+#: src/features/admin/moderation/queue/lib/waiting.formatters.ts:25
+msgid "{days} d"
+msgstr "{days} j"
+
+#: src/lib/dates/dates.formatters.ts:60
+msgid "{days} days ago"
+msgstr "Il y a {days} jours"
+
+#: src/features/admin/metrics/ui/metric-chart.tsx:38
+msgid "{days} days before"
+msgstr "{days} jours d’avant"
+
+#: src/features/admin/actions/lib/action-text.formatters.ts:31
+msgid "{done}, suspended {length}"
+msgstr "{done}, suspendu {length}"
+
+#: src/features/admin/novels/readers/ui/step-table.tsx:30
+msgid "{from} to {to}"
+msgstr "{from} à {to}"
+
+#: src/components/data-table/ui/table-pager.tsx:28
+msgid "{from} to {to} of {all}"
+msgstr "{from} à {to} sur {all}"
+
+#: src/features/admin/moderation/queue/lib/waiting.formatters.ts:20
+msgid "{hours} h"
+msgstr "{hours} h"
+
+#: src/features/admin/retention/screen/ui/retention-screen.tsx:41
+msgid "{joined, plural, one {# sign-up} other {# sign-ups}}"
+msgstr "{joined, plural, one {# inscrit} other {# inscrits}}"
+
+#: src/features/admin/metrics/lib/metric-items.mappers.ts:11
+#: src/features/admin/novels/detail/lib/novel-metrics.mappers.ts:9
+msgid "{label} by day"
+msgstr "{label} par jour"
+
+#: src/components/select-menu/ui/select-menu.tsx:26
+msgid "{label}: {chosen}"
+msgstr "{label} : {chosen}"
+
+#: src/features/admin/actions/ui/action-mail.tsx:27
+msgid "{label}: read the mail to {pseudo}"
+msgstr "{label} : lire le mail à {pseudo}"
+
+#: src/features/admin/metrics/ui/metric-chart.tsx:60
+msgid "{legend}, over {days} days"
+msgstr "{legend}, sur {days} jours"
+
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:24
+msgid "{libraryMembers, plural, one {# member} other {# members}}"
+msgstr "{libraryMembers, plural, one {# membre} other {# membres}}"
+
+#: src/features/admin/moderation/queue/lib/waiting.formatters.ts:14
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:15
+msgid "{novelTitle}, ch. {number}"
+msgstr "{novelTitle}, ch. {number}"
+
+#: src/features/admin/discussions/messages/lib/place.formatters.ts:14
+msgid "{novelTitle}, chapter {chapterNumber}"
+msgstr "{novelTitle}, ch. {chapterNumber}"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:14
+msgid "{novelTitle}, chapter {number}"
+msgstr "{novelTitle}, chapitre {number}"
+
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:23
+msgid "{openedMembers, plural, one {# member} other {# members}}"
+msgstr "{openedMembers, plural, one {# membre} other {# membres}}"
+
+#: src/features/admin/members/supervision/hooks/member-decisions.mutations.ts:59
+msgid "{pseudo} counts with members"
+msgstr "{pseudo} compte avec les membres"
+
+#: src/features/admin/members/supervision/hooks/member-decisions.mutations.ts:59
+msgid "{pseudo} counts with us"
+msgstr "{pseudo} compte avec nous"
+
+#: src/features/admin/actions/hooks/use-run-action.ts:27
+msgid "{pseudo}: {done}"
+msgstr "{pseudo} : {done}"
+
+#: src/features/admin/discussions/messages/ui/message-cells.tsx:33
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:22
+msgid "{rating} out of 5"
+msgstr "{rating} sur 5"
+
+#: src/features/admin/duplicates/merge/ui/merge-dialog.tsx:15
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:16
+msgid "{readers, plural, one {# reader} other {# readers}}"
+msgstr "{readers, plural, one {# lecteur} other {# lecteurs}}"
+
+#: src/features/admin/moderation/queue/ui/case-list.tsx:42
+msgid "{reports, plural, one {# report} other {# reports}}"
+msgstr "{reports, plural, one {# signalement} other {# signalements}}"
+
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:37
+msgid "{sanctions} times"
+msgstr "{sanctions} fois"
+
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:28
+msgid "{sheetCount}, to merge"
+msgstr "{sheetCount}, à fusionner"
+
+#: src/features/admin/duplicates/merge/lib/merge-report.formatters.ts:25
+msgid "{title}: {count} entries merged"
+msgstr "{title} : {count} fiches fusionnées"
+
+#: src/features/admin/duplicates/merge/lib/merge-report.formatters.ts:34
+msgid "{title}: merge stopped. With {keptName}: {mergedNames}. Still apart: {apartNames}. {refusal}"
+msgstr "{title} : fusion arrêtée. Avec {keptName} : {mergedNames}. Encore à part : {apartNames}. {refusal}"
+
+#: src/features/admin/moderation/decision/lib/decision-words.formatters.ts:14
+msgid "{verb} and suspend {length}"
+msgstr "{verb} et suspendre {length}"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:15
+msgid "1 day"
+msgstr "1 jour"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:17
+msgid "30 days"
+msgstr "30 jours"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:16
+msgid "7 days"
+msgstr "7 jours"
+
+#: src/features/admin/shell/search/ui/search-palette.tsx:51
+#: src/features/admin/shell/search/ui/search-palette.tsx:55
+msgid "A member, a novel, a page"
+msgstr "Un membre, un roman, une page"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:15
+msgid "Accepted"
+msgstr "Acceptée"
+
+#: src/features/admin/shell/account/ui/account-menu.tsx:15
+msgid "Account"
+msgstr "Compte"
+
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:9
+msgid "Account created"
+msgstr "Compte créé"
+
+#: src/features/admin/members/history/ui/member-log.tsx:25
+msgid "Action"
+msgstr "Fait"
+
+#: src/features/admin/moderation/log/ui/log-table.tsx:36
+msgctxt "log"
+msgid "Action"
+msgstr "Action"
+
+#: src/features/admin/actions/hooks/actions.mutations.ts:15
+msgid "Action undone"
+msgstr "Action annulée"
+
+#: src/features/admin/members/table/constants/status-labels.constants.ts:8
+msgid "Active"
+msgstr "Actif"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:14
+msgctxt "member segment"
+msgid "Active"
+msgstr "Actifs"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:38
+msgid "Active 7 d"
+msgstr "Actifs 7 j"
+
+#: src/features/admin/overview/rankings/ui/language-table.tsx:28
+msgid "Active members"
+msgstr "Membres actifs"
+
+#: src/features/admin/sources/table/ui/source-table.tsx:95
+msgid "Added in 7 days"
+msgstr "Ajoutés 7 j"
+
+#: src/features/admin/sign-in/ui/sign-in-screen.tsx:38
+msgid "Administration"
+msgstr "Administration"
+
+#: src/features/admin/retention/cohorts/ui/group-table.tsx:26
+msgid "After {day, plural, one {# day} other {# days}}"
+msgstr "Après {day, plural, one {# jour} other {# jours}}"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:12
+#: src/features/admin/novels/list/lib/segments.helpers.ts:13
+#: src/features/admin/overview/latest/ui/latest-messages.tsx:17
+#: src/features/admin/overview/latest/ui/newest-members.tsx:58
+msgid "All"
+msgstr "Tous"
+
+#: src/lib/format/sources.formatters.ts:14
+msgid "All languages"
+msgstr "toutes"
+
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:9
+#: src/features/admin/scope/lib/scope-options.helpers.ts:12
+msgid "All members"
+msgstr "Tous les membres"
+
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:6
+msgid "All novels"
+msgstr "Tous les romans"
+
+#: src/features/admin/novels/list/ui/novels-screen.tsx:35
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:51
+msgid "All sources"
+msgstr "Toutes les sources"
+
+#: src/features/admin/application/screen/ui/application-screen.tsx:15
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:51
+msgid "Application"
+msgstr "Application"
+
+#: src/features/admin/novels/table/ui/chapter-table.tsx:72
+msgid "At the end of a chapter"
+msgstr "En fin de chapitre"
+
+#: src/features/admin/moderation/casefile/ui/case-pictures.tsx:24
+msgid "Attachment {rank} of {total}"
+msgstr "Pièce jointe {rank} sur {total}"
+
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:51
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:20
+#: src/features/admin/novels/table/ui/novel-table.tsx:36
+msgid "Author"
+msgstr "Auteur"
+
+#: src/features/admin/moderation/queue/ui/case-desk.tsx:76
+msgid "Back to the list"
+msgstr "Retour à la liste"
+
+#: src/features/admin/metrics/ui/metric-chart.tsx:11
+msgid "Bars"
+msgstr "Barres"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:16
+msgid "Blocked"
+msgstr "Bloquée"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:32
+msgid "Brought together on one entry"
+msgstr "Réunis sur une seule fiche"
+
+#: src/features/admin/moderation/log/ui/log-table.tsx:51
+msgid "By"
+msgstr "Par"
+
+#: src/features/admin/discussions/screen/ui/discussion-lists.tsx:31
+msgid "By chapter"
+msgstr "Par chapitre"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:12
+msgid "By first novel"
+msgstr "Par premier roman"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:14
+msgid "By language"
+msgstr "Par langue"
+
+#: src/features/admin/actions/ui/notice-field.tsx:28
+msgid "By mail in 2 min, unless you undo it."
+msgstr "Par mail dans 2 min, sauf si tu annules."
+
+#: src/features/admin/discussions/screen/ui/discussion-lists.tsx:33
+msgid "By member"
+msgstr "Par membre"
+
+#: src/features/admin/discussions/screen/ui/discussion-lists.tsx:32
+msgid "By novel"
+msgstr "Par roman"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:11
+msgid "By sign-up week"
+msgstr "Par semaine d’inscription"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:13
+msgid "By source"
+msgstr "Par source"
+
+#: src/components/form-dialog/ui/form-dialog.tsx:28
+msgid "Cancel"
+msgstr "Annuler"
+
+#: src/features/admin/moderation/queue/ui/case-desk.tsx:68
+msgid "Case"
+msgstr "Cas"
+
+#: src/features/admin/moderation/queue/ui/case-desk.tsx:65
+msgid "Cases to review"
+msgstr "Cas à traiter"
+
+#: src/features/admin/novels/readers/ui/review-table.tsx:69
+msgid "ch. {chapter}"
+msgstr "ch. {chapter}"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:43
+msgid "ch. {number}"
+msgstr "ch. {number}"
+
+#: src/features/admin/novels/table/ui/novel-table.tsx:67
+#: src/features/admin/sources/table/ui/source-table.tsx:48
+msgid "Change"
+msgstr "Évolution"
+
+#: src/features/admin/discussions/messages/constants/message-kinds.constants.ts:7
+#: src/features/admin/members/history/ui/member-novels.tsx:55
+#: src/features/admin/novels/readers/ui/reader-table.tsx:40
+#: src/features/admin/novels/table/ui/chapter-table.tsx:26
+msgid "Chapter"
+msgstr "Chapitre"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:9
+msgid "Chapter comment"
+msgstr "Commentaire de chapitre"
+
+#: src/features/admin/retention/cohorts/ui/group-table.tsx:69
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:11
+msgid "Chapter finished"
+msgstr "Un chapitre fini"
+
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:10
+msgid "Chapter opened"
+msgstr "Un chapitre ouvert"
+
+#: src/features/admin/moderation/decision/ui/decision-form.tsx:73
+msgid "Chapter to have read, of {chapters}"
+msgstr "Chapitre à avoir lu, sur {chapters}"
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:34
+#: src/features/admin/discussions/screen/ui/writers.tsx:43
+#: src/features/admin/members/table/ui/member-table.tsx:77
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:21
+#: src/features/admin/novels/readers/ui/step-table.tsx:25
+#: src/features/admin/overview/latest/ui/newest-members.tsx:49
+msgid "Chapters"
+msgstr "Chapitres"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:8
+#: src/features/admin/novels/table/ui/novel-table.tsx:90
+#: src/features/admin/overview/rankings/ui/language-table.tsx:71
+#: src/features/admin/sources/table/ui/source-table.tsx:63
+msgid "Chapters finished"
+msgstr "Chapitres finis"
+
+#: src/features/admin/actions/ui/action-mail.tsx:42
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:19
+msgid "Close"
+msgstr "Fermer"
+
+#: src/features/admin/shell/header/ui/shell-header.tsx:22
+#: src/features/admin/shell/navigation/ui/rail.tsx:28
+msgid "Close the menu"
+msgstr "Fermer le menu"
+
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:36
+#: src/features/admin/novels/table/ui/chapter-table.tsx:46
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:8
+msgid "Commented chapters"
+msgstr "Chapitres commentés"
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:17
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:62
+#: src/features/admin/novels/detail/lib/novel-metrics.mappers.ts:7
+#: src/features/admin/novels/readers/ui/reader-table.tsx:70
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:27
+#: src/features/admin/novels/table/ui/chapter-table.tsx:56
+#: src/features/admin/novels/table/ui/novel-table.tsx:98
+msgid "Comments"
+msgstr "Commentaires"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:30
+msgid "Comments and reviews concerned"
+msgstr "Commentaires et avis concernés"
+
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:39
+msgid "Community"
+msgstr "Communauté"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:18
+msgid "Copied"
+msgstr "Copié"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:18
+msgid "Copy"
+msgstr "Copier"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:21
+msgid "Copying failed: select it to copy it."
+msgstr "La copie n’a pas marché : sélectionne-le pour le copier."
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:42
+msgid "Count"
+msgstr "Nombre"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:43
+msgid "Create"
+msgstr "Créer"
+
+#: src/components/share-curve/ui/share-curve.tsx:55
+msgid "D{day}"
+msgstr "J{day}"
+
+#: src/features/admin/shell/header/ui/theme-button.tsx:10
+msgid "Dark theme"
+msgstr "Thème sombre"
+
+#: src/features/admin/retention/cohorts/ui/week-table.tsx:47
+msgid "Day {day}"
+msgstr "J{day}"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:10
+msgid "Days read"
+msgstr "Jours de lecture"
+
+#: src/features/admin/moderation/decision/ui/decision-form.tsx:64
+#: src/features/admin/moderation/queue/ui/case-desk.tsx:90
+msgid "Decision"
+msgstr "Décision"
+
+#: src/features/admin/moderation/log/ui/log-table.tsx:15
+msgid "Deleted account"
+msgstr "Compte supprimé"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:35
+msgid "Deleted post"
+msgstr "Post supprimé"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:28
+msgid "Details"
+msgstr "Précision"
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:54
+msgid "Discussed novels"
+msgstr "Romans commentés"
+
+#: src/features/admin/discussions/screen/ui/discussions-screen.tsx:18
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:8
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:43
+msgid "Discussions"
+msgstr "Discussions"
+
+#: src/features/admin/discussions/screen/ui/discussion-lists.tsx:28
+msgid "Discussions to see"
+msgstr "Discussions à voir"
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:11
+msgid "Duplicate novels"
+msgstr "Romans en double"
+
+#: src/features/admin/novels/list/lib/segments.helpers.ts:16
+msgid "Duplicated"
+msgstr "En double"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:20
+msgid "Duplicated novels"
+msgstr "Romans en double"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:45
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:50
+msgid "Duplicates"
+msgstr "Doublons"
+
+#: src/features/admin/sign-in/ui/sign-in-screen.tsx:39
+msgid "Email"
+msgstr "E-mail"
+
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:27
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:23
+msgid "Entries"
+msgstr "Fiches"
+
+#: src/features/admin/duplicates/merge/ui/merge-dialog.tsx:59
+msgid "Entry to keep"
+msgstr "Fiche à garder"
+
+#: src/features/admin/moderation/queue/ui/moderation-screen.tsx:20
+msgid "Everything is reviewed. New reports will appear here."
+msgstr "Tout est traité. Les prochains signalements arriveront ici."
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:21
+msgid "Extra entries"
+msgstr "Fiches en trop"
+
+#: src/features/admin/novels/list/lib/segments.helpers.ts:15
+msgid "Falling"
+msgstr "En baisse"
+
+#: src/features/admin/discussions/messages/constants/message-kinds.constants.ts:9
+#: src/features/admin/discussions/messages/lib/place.formatters.ts:8
+#: src/features/admin/discussions/screen/ui/writers.tsx:44
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:53
+msgid "Feed"
+msgstr "Fil"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:7
+msgid "Feed post"
+msgstr "Post dans le Fil"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:19
+msgid "Feed posts"
+msgstr "Messages du Fil"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:8
+msgid "Feed reply"
+msgstr "Réponse dans le Fil"
+
+#: src/features/admin/overview/latest/ui/newest-members.tsx:35
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:31
+msgid "First novel"
+msgstr "Premier roman"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:32
+msgid "First source"
+msgstr "Première source"
+
+#: src/features/admin/retention/screen/ui/retention-screen.tsx:40
+msgid "First steps"
+msgstr "Premiers pas"
+
+#: src/features/admin/actions/lib/action-text.formatters.ts:20
+msgid "for {days}"
+msgstr "{days}"
+
+#: src/features/admin/metrics/ui/metric-strip.tsx:25
+msgid "from {before}"
+msgstr "contre {before}"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:17
+msgid "Give it to {pseudo} now: it will no longer be shown."
+msgstr "Donne-le à {pseudo} maintenant : il ne s’affichera plus."
+
+#: src/features/admin/members/table/constants/status-labels.constants.ts:10
+msgid "Gone"
+msgstr "Parti"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:16
+msgctxt "member segment"
+msgid "Gone"
+msgstr "Partis"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:39
+#: src/features/admin/members/supervision/ui/team-select.tsx:14
+msgid "Group"
+msgstr "Groupe"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:7
+msgid "Harassment"
+msgstr "Harcèlement"
+
+#: src/features/admin/discussions/messages/ui/message-cells.tsx:18
+msgid "Hidden"
+msgstr "Masqué"
+
+#: src/features/admin/discussions/messages/lib/place.formatters.ts:8
+#: src/features/admin/members/history/ui/member-novels.tsx:46
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:53
+msgid "Hidden title"
+msgstr "Titre caché"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:26
+msgid "Hidden until a chapter"
+msgstr "Caché jusqu’à un chapitre"
+
+#: src/features/admin/actions/lib/action-text.formatters.ts:7
+msgid "Hidden until chapter {detail}"
+msgstr "Caché jusqu’au chapitre {detail}"
+
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:26
+msgid "Hidden:"
+msgstr "Masqué :"
+
+#: src/features/admin/discussions/messages/ui/hide-message-button.tsx:20
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:16
+msgid "Hide"
+msgstr "Masquer"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:17
+msgctxt "until a chapter"
+msgid "Hide"
+msgstr "Cacher"
+
+#: src/features/admin/discussions/messages/ui/hide-message-button.tsx:13
+msgid "Hide message from {pseudo}"
+msgstr "Masquer le message de {pseudo}"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:7
+msgid "Hide the message"
+msgstr "Masquer le message"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:8
+msgid "Hide until a chapter"
+msgstr "Cacher jusqu’à un chapitre"
+
+#: src/features/admin/moderation/decision/lib/decision-words.formatters.ts:17
+msgid "Hide until chapter {chapter}"
+msgstr "Cacher jusqu’au chapitre {chapter}"
+
+#: src/features/admin/members/history/ui/member-history.tsx:22
+msgid "History"
+msgstr "Historique"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:10
+msgid "Impersonation"
+msgstr "Usurpation"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:97
+#: src/features/admin/novels/readers/ui/reader-table.tsx:90
+msgid "Imported"
+msgstr "Importé"
+
+#: src/features/admin/sources/table/ui/source-table.tsx:87
+msgid "In catalogue"
+msgstr "Au catalogue"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:51
+#: src/features/admin/members/table/ui/member-table.tsx:85
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:24
+#: src/features/admin/novels/readers/ui/reader-table.tsx:78
+#: src/features/admin/novels/table/ui/novel-table.tsx:114
+#: src/features/admin/sources/table/ui/source-table.tsx:79
+msgid "In library"
+msgstr "En bibliothèque"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:8
+msgid "Inappropriate content"
+msgstr "Contenu inapproprié"
+
+#: src/features/admin/application/screen/ui/application-screen.tsx:20
+#: src/features/admin/application/versions/ui/version-table.tsx:80
+msgid "Installed versions"
+msgstr "Versions installées"
+
+#: src/features/admin/moderation/decision/ui/decision-panel.tsx:39
+msgid "Keyboard: M applies, R dismisses, J and K change cases."
+msgstr "Clavier : M applique, R classe, J et K changent de cas."
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:35
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:53
+#: src/features/admin/overview/rankings/ui/language-table.tsx:22
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:33
+#: src/features/admin/sources/table/ui/source-table.tsx:30
+msgid "Language"
+msgstr "Langue"
+
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:10
+#: src/features/admin/overview/rankings/ui/language-table.tsx:93
+msgid "Languages"
+msgstr "Langues"
+
+#: src/features/admin/discussions/screen/ui/writers.tsx:48
+msgid "Last"
+msgstr "Dernier"
+
+#: src/features/admin/members/table/ui/member-table.tsx:53
+#: src/features/admin/scope/lib/scope-options.helpers.ts:7
+msgid "Last 28 days"
+msgstr "28 derniers jours"
+
+#: src/features/admin/scope/lib/scope-options.helpers.ts:6
+msgid "Last 7 days"
+msgstr "7 derniers jours"
+
+#: src/features/admin/scope/lib/scope-options.helpers.ts:8
+msgid "Last 90 days"
+msgstr "90 derniers jours"
+
+#: src/features/admin/sources/table/ui/source-table.tsx:103
+msgid "Last added"
+msgstr "Dernier ajout"
+
+#: src/features/admin/members/table/ui/member-table.tsx:93
+msgid "Last novel"
+msgstr "Dernier roman"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:93
+#: src/features/admin/novels/readers/ui/reader-table.tsx:86
+msgid "Last read"
+msgstr "Dernière lecture"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:33
+#: src/features/admin/members/table/ui/member-table.tsx:46
+msgid "Last visit"
+msgstr "Dernière visite"
+
+#: src/features/admin/novels/table/ui/chapter-table.tsx:111
+msgid "Latest"
+msgstr "Dernier"
+
+#: src/features/admin/overview/latest/ui/latest-messages.tsx:16
+msgid "Latest messages"
+msgstr "Derniers messages"
+
+#: src/features/admin/overview/latest/ui/newest-members.tsx:56
+#: src/features/admin/overview/latest/ui/newest-members.tsx:62
+msgid "Latest sign-ups"
+msgstr "Derniers inscrits"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:19
+msgid "Latest version"
+msgstr "Dernière version"
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:15
+msgid "Leaves 2 to 3 minutes after the decision, unless you undo it."
+msgstr "Part 2 à 3 minutes après la décision, sauf si tu l’annules."
+
+#: src/features/admin/members/supervision/ui/suspension-dialog.tsx:44
+msgid "Length"
+msgstr "Durée"
+
+#: src/features/admin/members/supervision/ui/member-actions.tsx:67
+msgid "Lift suspension"
+msgstr "Lever la suspension"
+
+#: src/features/admin/shell/header/ui/theme-button.tsx:10
+msgid "Light theme"
+msgstr "Thème clair"
+
+#: src/features/admin/metrics/ui/metric-chart.tsx:12
+msgid "Line"
+msgstr "Courbe"
+
+#: src/features/admin/frame/ui/page-region.tsx:26
+msgid "Loading…"
+msgstr "Chargement…"
+
+#: src/features/admin/moderation/tabs/ui/moderation-tabs.tsx:25
+msgid "Log"
+msgstr "Journal"
+
+#: src/features/admin/members/history/ui/member-log.tsx:27
+#: src/features/admin/moderation/log/ui/log-table.tsx:50
+msgid "Mail"
+msgstr "Mail"
+
+#: src/features/admin/actions/ui/action-mail.tsx:36
+msgid "Mail to {pseudo}"
+msgstr "Mail à {pseudo}"
+
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:47
+msgid "Management"
+msgstr "Gestion"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:15
+msgid "Mark"
+msgstr "Marquer"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:6
+msgid "Mark as a spoiler"
+msgstr "Marquer comme spoiler"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:24
+msgid "Marked as a spoiler"
+msgstr "Marqué comme spoiler"
+
+#: src/features/admin/novels/table/ui/chapter-table.tsx:95
+msgid "Marked as spoiler"
+msgstr "Marqués spoiler"
+
+#: src/features/admin/discussions/messages/ui/message-table.tsx:14
+#: src/features/admin/discussions/screen/ui/writers.tsx:29
+#: src/features/admin/members/detail/ui/member-page.tsx:27
+#: src/features/admin/members/supervision/ui/team-select.tsx:22
+#: src/features/admin/members/table/ui/member-table.tsx:27
+#: src/features/admin/moderation/log/ui/log-table.tsx:29
+#: src/features/admin/novels/readers/ui/reader-table.tsx:30
+#: src/features/admin/novels/readers/ui/review-table.tsx:28
+#: src/features/admin/overview/latest/ui/newest-members.tsx:27
+#: src/features/admin/shell/search/lib/search-results.mappers.ts:26
+msgid "Member"
+msgstr "Membre"
+
+#: src/features/admin/discussions/messages/ui/member-messages.tsx:27
+msgid "Member messages"
+msgstr "Messages du membre"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:110
+msgid "Member novels"
+msgstr "Romans du membre"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:29
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:23
+#: src/features/admin/members/detail/ui/member-page.tsx:28
+#: src/features/admin/members/detail/ui/missing-member.tsx:9
+#: src/features/admin/members/list/ui/members-screen.tsx:15
+#: src/features/admin/members/table/ui/member-table.tsx:143
+#: src/features/admin/novels/table/ui/chapter-table.tsx:103
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:9
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:33
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:41
+msgid "Members"
+msgstr "Membres"
+
+#: src/features/admin/scope/ui/scope-filters.tsx:15
+msgid "Members counted"
+msgstr "Membres comptés"
+
+#: src/features/admin/members/list/ui/segmented-members.tsx:20
+msgid "Members to see"
+msgstr "Membres à voir"
+
+#: src/features/admin/discussions/screen/ui/writers.tsx:62
+msgid "Members who write"
+msgstr "Membres qui écrivent"
+
+#: src/features/admin/duplicates/merge/ui/merge-button.tsx:13
+#: src/features/admin/duplicates/merge/ui/merge-dialog.tsx:51
+msgid "Merge"
+msgstr "Fusionner"
+
+#: src/features/admin/duplicates/merge/ui/merge-button.tsx:12
+#: src/features/admin/duplicates/merge/ui/merge-dialog.tsx:49
+msgid "Merge {title}"
+msgstr "Fusionner {title}"
+
+#: src/features/admin/discussions/messages/ui/member-messages.tsx:14
+#: src/features/admin/discussions/messages/ui/message-table.tsx:19
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:22
+msgid "Message"
+msgstr "Message"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:25
+msgid "Message hidden"
+msgstr "Message masqué"
+
+#: src/features/admin/actions/ui/notice-field.tsx:17
+msgid "Message sent to {pseudo}"
+msgstr "Message envoyé à {pseudo}"
+
+#: src/features/admin/discussions/messages/ui/message-table.tsx:45
+#: src/features/admin/discussions/screen/ui/writers.tsx:35
+#: src/features/admin/members/table/ui/member-table.tsx:117
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:14
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:34
+#: src/features/admin/overview/rankings/ui/language-table.tsx:79
+msgid "Messages"
+msgstr "Messages"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:26
+msgid "Minimum version"
+msgstr "Version minimale"
+
+#: src/features/admin/members/history/ui/member-history.tsx:26
+#: src/features/admin/moderation/log/ui/moderation-log-screen.tsx:24
+#: src/features/admin/moderation/queue/ui/moderation-screen.tsx:14
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:49
+msgid "Moderation"
+msgstr "Modération"
+
+#: src/features/admin/members/history/ui/member-log.tsx:38
+msgid "Moderation actions"
+msgstr "Actions de modération"
+
+#: src/features/admin/moderation/log/ui/log-table.tsx:89
+msgid "Moderation log"
+msgstr "Journal de la modération"
+
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:37
+msgid "Never"
+msgstr "Jamais"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:17
+#: src/features/admin/members/table/ui/last-novel.tsx:7
+msgid "Never read"
+msgstr "Jamais lu"
+
+#: src/features/admin/members/table/constants/status-labels.constants.ts:7
+msgid "New"
+msgstr "Nouveau"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:13
+#: src/features/admin/overview/rankings/ui/language-table.tsx:40
+msgctxt "member segment"
+msgid "New"
+msgstr "Nouveaux"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:13
+msgid "New members"
+msgstr "Nouveaux membres"
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:14
+msgid "New members who opened nothing"
+msgstr "Nouveaux qui n’ont rien ouvert"
+
+#: src/features/admin/overview/screen/ui/overview-screen.tsx:41
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:24
+msgid "New members’ first steps"
+msgstr "Premiers pas des nouveaux"
+
+#: src/components/data-table/ui/table-pager.tsx:45
+msgid "Next page"
+msgstr "Page suivante"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:53
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:10
+#: src/features/admin/novels/readers/ui/reader-table.tsx:81
+msgid "No"
+msgstr "Non"
+
+#: src/features/admin/metrics/ui/metric-strip.tsx:30
+msgid "No data"
+msgstr "Aucune donnée"
+
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:48
+msgid "No duplicated novel."
+msgstr "Aucun roman en double."
+
+#: src/features/admin/members/history/ui/member-log.tsx:43
+msgid "No issues with this account."
+msgstr "Aucun souci avec ce compte."
+
+#: src/features/admin/application/versions/ui/version-table.tsx:84
+msgid "No known phone."
+msgstr "Aucun téléphone connu."
+
+#: src/features/admin/members/table/ui/member-table.tsx:150
+msgid "No members match these filters."
+msgstr "Aucun membre pour ces filtres."
+
+#: src/features/admin/discussions/messages/ui/message-table.tsx:51
+msgid "No messages."
+msgstr "Aucun message."
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:43
+msgid "No novel"
+msgstr "Sans roman"
+
+#: src/features/admin/novels/table/ui/novel-table.tsx:31
+msgid "No novel for these filters."
+msgstr "Aucun roman pour ces filtres."
+
+#: src/features/admin/members/history/ui/member-novels.tsx:116
+msgid "No novels opened."
+msgstr "Aucun roman ouvert."
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:59
+msgid "No one commented during this period."
+msgstr "Personne n’a commenté sur la période."
+
+#: src/features/admin/retention/cohorts/ui/group-table.tsx:85
+#: src/features/admin/retention/cohorts/ui/week-table.tsx:80
+msgid "No one has signed up yet."
+msgstr "Personne ne s’est encore inscrit."
+
+#: src/features/admin/overview/latest/ui/newest-members.tsx:69
+#: src/features/admin/overview/rankings/ui/language-table.tsx:97
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:39
+msgid "No one in this period."
+msgstr "Personne sur la période."
+
+#: src/features/admin/discussions/screen/ui/writers.tsx:67
+msgid "No one wrote during this period."
+msgstr "Personne n’a écrit sur la période."
+
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:54
+msgid "No other message."
+msgstr "Aucun autre message."
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:10
+msgid "No phone"
+msgstr "Aucun téléphone"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:68
+msgid "No report."
+msgstr "Aucun signalement."
+
+#: src/features/admin/novels/readers/ui/review-table.tsx:17
+msgid "No review yet."
+msgstr "Aucun avis pour l’instant."
+
+#: src/features/admin/duplicates/merge/lib/sheet-name.formatters.ts:7
+msgid "No source"
+msgstr "Sans source"
+
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:48
+msgid "No source offers this."
+msgstr "Aucune source ne le propose."
+
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:31
+#: src/features/admin/sources/table/ui/source-table.tsx:25
+msgid "No source."
+msgstr "Aucune source."
+
+#: src/features/admin/discussions/messages/ui/message-cells.tsx:20
+#: src/features/admin/moderation/casefile/ui/case-thread.tsx:25
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:27
+msgid "No text"
+msgstr "Sans texte"
+
+#: src/features/admin/novels/table/ui/chapter-table.tsx:51
+msgid "Nobody commented over the period."
+msgstr "Personne n’a commenté sur la période."
+
+#: src/features/admin/novels/readers/ui/reader-table.tsx:28
+msgid "Nobody has opened it yet, or their profile is private."
+msgstr "Personne ne l’a encore ouvert, ou leur profil est privé."
+
+#: src/features/admin/novels/readers/ui/step-table.tsx:21
+msgid "Nobody has opened it yet."
+msgstr "Personne ne l’a encore ouvert."
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:36
+msgid "None"
+msgstr "Aucune"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:31
+msgctxt "detail"
+msgid "None"
+msgstr "Aucune"
+
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:23
+msgctxt "sheet"
+msgid "None"
+msgstr "Aucun"
+
+#: src/features/admin/moderation/decision/lib/decision-options.helpers.ts:11
+msgctxt "suspension"
+msgid "None"
+msgstr "Aucune"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:28
+msgid "None is blocked"
+msgstr "Aucune n’est bloquée"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:21
+msgid "None on this server"
+msgstr "Aucune sur ce serveur"
+
+#: src/features/admin/members/detail/ui/missing-member.tsx:9
+#: src/features/admin/novels/detail/ui/missing-novel.tsx:9
+msgid "Not found"
+msgstr "Introuvable"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:39
+msgid "Not opened"
+msgstr "Pas ouvert"
+
+#: src/components/chart/ui/day-chart.tsx:54
+msgid "Not recorded"
+msgstr "Pas enregistré"
+
+#: src/components/chart/ui/day-chart.tsx:83
+msgid "Not recorded yet"
+msgstr "Pas encore enregistré"
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:18
+msgid "Not sent"
+msgstr "Pas envoyé"
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:22
+msgid "Not sent: the action was undone first."
+msgstr "Pas envoyé : l’action a été annulée avant."
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:21
+msgid "Not sent: the suspension was lifted first, or the mail server did not answer."
+msgstr "Pas envoyé : la suspension a été levée avant, ou le serveur de mail n’a pas répondu."
+
+#: src/features/admin/shell/search/ui/search-palette.tsx:85
+msgid "Nothing by that name."
+msgstr "Rien à ce nom."
+
+#: src/features/admin/overview/latest/ui/newest-members.tsx:21
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:17
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:19
+msgid "Nothing opened"
+msgstr "Rien ouvert"
+
+#: src/components/chart/ui/day-chart.tsx:83
+msgid "Nothing over the period"
+msgstr "Rien sur la période"
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:47
+msgid "Nothing to do."
+msgstr "Rien à faire."
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:23
+msgid "Nothing to report"
+msgstr "Rien à signaler"
+
+#: src/features/admin/discussions/messages/ui/member-messages.tsx:32
+msgid "Nothing written."
+msgstr "Rien d’écrit."
+
+#: src/features/admin/application/versions/ui/version-table.tsx:46
+#: src/features/admin/members/detail/ui/member-facts.tsx:37
+msgid "Notifications"
+msgstr "Notifications"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:30
+msgid "Notifications on"
+msgstr "Notifications activées"
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:14
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:50
+#: src/features/admin/members/history/ui/member-novels.tsx:43
+#: src/features/admin/novels/detail/ui/novel-page.tsx:26
+#: src/features/admin/novels/table/ui/chapter-table.tsx:16
+#: src/features/admin/novels/table/ui/novel-table.tsx:33
+msgid "Novel"
+msgstr "Roman"
+
+#: src/features/admin/retention/cohorts/ui/group-table.tsx:77
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:13
+msgid "Novel kept"
+msgstr "Un roman gardé"
+
+#: src/features/admin/members/history/ui/member-history.tsx:24
+#: src/features/admin/novels/detail/ui/missing-novel.tsx:9
+#: src/features/admin/novels/detail/ui/novel-page.tsx:27
+#: src/features/admin/novels/list/ui/novels-screen.tsx:28
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:6
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:34
+msgid "Novels"
+msgstr "Romans"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:9
+#: src/features/admin/novels/table/ui/novel-table.tsx:25
+#: src/features/admin/sources/table/ui/source-table.tsx:71
+msgid "Novels read"
+msgstr "Romans lus"
+
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:52
+msgid "Novels read on {name}"
+msgstr "Romans lus sur {name}"
+
+#: src/features/admin/novels/list/ui/novels-screen.tsx:48
+msgid "Novels to show"
+msgstr "Romans à voir"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:27
+msgid "of {chapters}"
+msgstr "sur {chapters}"
+
+#: src/features/admin/retention/figures/ui/retention-figures.tsx:30
+msgid "of {joined, plural, one {# sign-up} other {# sign-ups}}, last {days} days"
+msgstr "sur {joined, plural, one {# inscrit} other {# inscrits}}, {days} derniers jours"
+
+#: src/features/admin/retention/figures/ui/retention-figures.tsx:13
+msgid "of {members, plural, one {# sign-up} other {# sign-ups}}"
+msgstr "sur {members, plural, one {# inscrit} other {# inscrits}}"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:56
+msgid "of {members}"
+msgstr "sur {members}"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:12
+msgid "of {phones, plural, one {# known phone} other {# known phones}}"
+msgstr "sur {phones, plural, one {# téléphone connu} other {# téléphones connus}}"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:12
+msgid "Off"
+msgstr "Coupées"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:12
+msgid "On"
+msgstr "Activées"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:17
+msgid "On a chapter"
+msgstr "Sur un chapitre"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:16
+#: src/features/admin/novels/table/ui/chapter-table.tsx:64
+msgid "On a passage"
+msgstr "Sur un passage"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:21
+msgid "One entry per source"
+msgstr "Une fiche par source"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:18
+msgid "Only the reported message is shared. The rest of the conversation stays private."
+msgstr "Seul le message signalé est transmis. Le reste de la conversation reste privé."
+
+#: src/features/admin/scope/lib/scope-options.helpers.ts:14
+msgid "Only us"
+msgstr "Nous seulement"
+
+#: src/features/admin/shell/header/ui/shell-header.tsx:22
+msgid "Open the menu"
+msgstr "Ouvrir le menu"
+
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:23
+msgid "Opened by"
+msgstr "L’ont ouvert"
+
+#: src/features/admin/retention/figures/ui/retention-figures.tsx:28
+msgid "Opened nothing"
+msgstr "N’ont rien ouvert"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:11
+msgid "Other"
+msgstr "Autre"
+
+#: src/features/admin/moderation/casefile/ui/case-view.tsx:37
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:50
+msgid "Other messages by {pseudo}"
+msgstr "Autres messages de {pseudo}"
+
+#: src/features/admin/novels/readers/ui/review-table.tsx:39
+msgid "out of 5"
+msgstr "sur 5"
+
+#: src/features/admin/overview/screen/ui/overview-screen.tsx:24
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:30
+msgid "Overview"
+msgstr "Vue d’ensemble"
+
+#: src/features/admin/shell/search/lib/search-results.mappers.ts:19
+msgid "Page"
+msgstr "Page"
+
+#: src/components/data-table/ui/table-pager.tsx:29
+msgid "Page {rank} of {pages}"
+msgstr "Page {rank} sur {pages}"
+
+#: src/features/admin/shell/navigation/ui/rail.tsx:34
+msgid "Pages"
+msgstr "Pages"
+
+#: src/features/admin/discussions/messages/constants/message-kinds.constants.ts:6
+msgid "Passage"
+msgstr "Passage"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:10
+msgid "Passage comment"
+msgstr "Commentaire sur un passage"
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:26
+#: src/features/admin/discussions/screen/ui/writers.tsx:42
+msgid "Passages"
+msgstr "Passages"
+
+#: src/features/admin/members/supervision/ui/member-actions.tsx:45
+#: src/features/admin/sign-in/ui/sign-in-screen.tsx:51
+msgid "Password"
+msgstr "Mot de passe"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:32
+msgid "Password replaced"
+msgstr "Mot de passe remplacé"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:15
+#: src/features/admin/members/table/constants/status-labels.constants.ts:9
+msgid "Paused"
+msgstr "En pause"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:86
+msgid "Per day read"
+msgstr "Par jour lu"
+
+#: src/features/admin/novels/table/ui/novel-table.tsx:82
+#: src/features/admin/overview/rankings/ui/language-table.tsx:63
+msgid "Per reader"
+msgstr "Par lecteur"
+
+#: src/features/admin/scope/ui/scope-filters.tsx:9
+msgid "Period"
+msgstr "Période"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:18
+msgid "Permanent"
+msgstr "Définitive"
+
+#: src/features/admin/actions/lib/action-text.formatters.ts:16
+msgid "permanently"
+msgstr "définitivement"
+
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:12
+msgid "Permanently"
+msgstr "Définitivement"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:27
+msgid "Picture and bio removed"
+msgstr "Photo et bio effacées"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:39
+msgid "Post by {pseudo}"
+msgstr "Post de {pseudo}"
+
+#: src/components/data-table/ui/table-pager.tsx:33
+msgid "Previous page"
+msgstr "Page précédente"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:38
+msgid "Private"
+msgstr "Privé"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:13
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:27
+msgid "Private conversation"
+msgstr "Conversation privée"
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:12
+msgid "Private message"
+msgstr "Message privé"
+
+#: src/features/admin/members/table/ui/last-novel.tsx:9
+msgid "Private profile"
+msgstr "Profil privé"
+
+#: src/features/admin/members/history/ui/member-history.tsx:31
+msgid "Private profile: titles hidden"
+msgstr "Profil privé : titres cachés"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:38
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:6
+msgid "Profile"
+msgstr "Profil"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:59
+#: src/features/admin/novels/readers/ui/reader-table.tsx:48
+msgid "Progress"
+msgstr "Avancée"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:38
+msgid "Public"
+msgstr "Public"
+
+#: src/features/admin/members/history/ui/member-history.tsx:25
+msgid "Public messages"
+msgstr "Messages publics"
+
+#: src/features/admin/novels/table/ui/chapter-table.tsx:87
+msgid "Quotes"
+msgstr "Citations"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:21
+msgid "Quotes kept"
+msgstr "Citations gardées"
+
+#: src/features/admin/overview/rankings/ui/ranking-tabs.tsx:20
+msgid "Rankings"
+msgstr "Classements"
+
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:22
+#: src/features/admin/novels/readers/ui/review-table.tsx:34
+msgid "Rating"
+msgstr "Note"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:20
+#: src/features/admin/novels/table/ui/chapter-table.tsx:80
+#: src/features/admin/novels/table/ui/novel-table.tsx:106
+msgid "Reactions"
+msgstr "Réactions"
+
+#: src/features/admin/novels/table/ui/novel-table.tsx:44
+msgid "Read on"
+msgstr "Lu sur"
+
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:12
+msgid "Read on 2 days"
+msgstr "Lecture sur 2 jours"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:48
+#: src/features/admin/novels/readers/ui/review-table.tsx:60
+msgid "Read up to"
+msgstr "Lu jusqu’au"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:6
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:37
+#: src/features/admin/novels/readers/ui/reader-table.tsx:24
+#: src/features/admin/novels/readers/ui/step-table.tsx:36
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:59
+#: src/features/admin/novels/table/ui/novel-table.tsx:52
+#: src/features/admin/overview/rankings/ui/language-table.tsx:48
+#: src/features/admin/sources/table/ui/source-table.tsx:39
+msgid "Readers"
+msgstr "Lecteurs"
+
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:54
+msgid "Readers by source"
+msgstr "Lecteurs par source"
+
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:53
+msgid "Readers of {name}"
+msgstr "Lecteurs de {name}"
+
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:38
+msgid "Readers per day on {label}"
+msgstr "Lecteurs par jour sur {label}"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:24
+msgid "Readers set apart"
+msgstr "Lecteurs à l’écart"
+
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:32
+msgid "Reading"
+msgstr "Lecture"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:70
+#: src/features/admin/members/table/ui/member-table.tsx:62
+#: src/features/admin/novels/readers/ui/reader-table.tsx:62
+msgid "Reading days"
+msgstr "Jours lus"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:78
+#: src/features/admin/members/table/ui/member-table.tsx:70
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:7
+#: src/features/admin/novels/readers/ui/reader-table.tsx:55
+#: src/features/admin/novels/table/ui/novel-table.tsx:75
+#: src/features/admin/overview/latest/ui/newest-members.tsx:50
+#: src/features/admin/overview/rankings/ui/language-table.tsx:56
+#: src/features/admin/sources/table/ui/source-table.tsx:56
+msgid "Reading time"
+msgstr "Temps lu"
+
+#: src/features/admin/members/supervision/ui/suspension-dialog.tsx:53
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:25
+#: src/features/admin/moderation/decision/ui/decision-form.tsx:55
+#: src/features/admin/moderation/log/ui/log-table.tsx:46
+msgid "Reason"
+msgstr "Raison"
+
+#: src/features/admin/members/history/ui/member-log.tsx:26
+msgid "Reason or status"
+msgstr "Raison ou état"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:18
+msgid "Remove"
+msgstr "Effacer"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:9
+msgid "Remove the picture and the bio"
+msgstr "Effacer la photo et la bio"
+
+#: src/features/admin/members/supervision/ui/member-actions.tsx:35
+#: src/features/admin/members/supervision/ui/rename-dialog.tsx:37
+msgid "Rename"
+msgstr "Renommer"
+
+#: src/features/admin/members/supervision/ui/rename-dialog.tsx:35
+msgid "Rename {pseudo}"
+msgstr "Renommer {pseudo}"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:31
+msgid "Renamed"
+msgstr "Renommé"
+
+#: src/features/admin/discussions/messages/constants/message-kinds.constants.ts:10
+msgid "Reply"
+msgstr "Réponse"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:14
+msgid "Reported by"
+msgstr "Signalé par"
+
+#: src/features/admin/moderation/casefile/ui/case-reports.tsx:64
+#: src/features/admin/moderation/casefile/ui/case-view.tsx:33
+msgid "Reports"
+msgstr "Signalements"
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:10
+msgid "Reports to review"
+msgstr "Signalements à traiter"
+
+#: src/features/admin/shell/search/ui/search-palette.tsx:64
+msgid "Results"
+msgstr "Résultats"
+
+#: src/features/admin/overview/screen/ui/overview-screen.tsx:42
+#: src/features/admin/retention/screen/ui/retention-screen.tsx:20
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:42
+msgid "Retention"
+msgstr "Rétention"
+
+#: src/features/admin/discussions/messages/constants/message-kinds.constants.ts:8
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:11
+#: src/features/admin/novels/readers/ui/review-table.tsx:46
+msgid "Review"
+msgstr "Avis"
+
+#: src/features/admin/discussions/screen/ui/discussed-novels.tsx:42
+#: src/features/admin/discussions/screen/ui/writers.tsx:45
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:70
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:18
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:38
+#: src/features/admin/novels/readers/ui/review-table.tsx:14
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:28
+msgid "Reviews"
+msgstr "Avis"
+
+#: src/features/admin/novels/list/lib/segments.helpers.ts:14
+msgid "Rising"
+msgstr "En hausse"
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:20
+msgid "Same title on several sources"
+msgstr "Même titre sur plusieurs sources"
+
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:36
+msgid "Sanctioned before"
+msgstr "Déjà sanctionné"
+
+#: src/features/admin/shell/search/ui/search-palette.tsx:48
+msgid "Search"
+msgstr "Chercher"
+
+#: src/features/admin/shell/header/ui/shell-header.tsx:43
+msgid "Search a member, a novel, a page"
+msgstr "Chercher un membre, un roman, une page"
+
+#: src/features/admin/novels/list/ui/novels-screen.tsx:49
+msgid "Search a title or an author"
+msgstr "Chercher un titre, un auteur"
+
+#: src/features/admin/members/list/ui/segmented-members.tsx:21
+msgid "Search username"
+msgstr "Chercher un pseudo"
+
+#: src/features/admin/shell/search/ui/search-palette.tsx:85
+msgid "Searching…"
+msgstr "Recherche…"
+
+#: src/features/admin/novels/detail/ui/missing-novel.tsx:12
+msgid "See all novels"
+msgstr "Voir tous les romans"
+
+#: src/features/admin/moderation/queue/ui/settled-case.tsx:18
+msgid "See the next case"
+msgstr "Voir le suivant"
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:12
+msgid "Sent"
+msgstr "Envoyé"
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:12
+msgid "Sent on {moment}"
+msgstr "Envoyé le {moment}"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:31
+msgid "Sent to {pseudo}"
+msgstr "Envoyé à {pseudo}"
+
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:78
+msgid "Set apart"
+msgstr "À l’écart"
+
+#: src/features/admin/metrics/ui/metric-chart.tsx:42
+msgid "Shape of the chart"
+msgstr "Forme du graphique"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:35
+#: src/features/admin/discussions/screen/ui/writers.tsx:41
+#: src/features/admin/novels/readers/ui/step-table.tsx:42
+#: src/features/admin/novels/table/ui/novel-table.tsx:64
+#: src/features/admin/overview/rankings/ui/language-table.tsx:34
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:37
+#: src/features/admin/sources/table/ui/source-table.tsx:45
+msgid "Share"
+msgstr "Part"
+
+#: src/features/admin/retention/curve/ui/presence-curve.tsx:15
+msgid "Share of members still here, by day after sign-up"
+msgstr "Part des membres encore là, par jour après l’inscription"
+
+#: src/features/admin/retention/curve/ui/presence-curve.tsx:13
+msgid "Share of sign-ups still here"
+msgstr "Part des inscrits encore là"
+
+#: src/features/admin/novels/readers/ui/step-table.tsx:60
+msgid "Share stopped"
+msgstr "Part d’arrêts"
+
+#: src/features/admin/sign-in/ui/sign-in-screen.tsx:69
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: src/features/admin/shell/account/ui/account-menu.tsx:28
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+#: src/features/admin/retention/curve/ui/presence-curve.tsx:8
+msgid "Sign-up"
+msgstr "Inscription"
+
+#: src/features/admin/retention/cohorts/ui/group-table.tsx:61
+#: src/features/admin/retention/cohorts/ui/week-table.tsx:44
+msgid "Sign-ups"
+msgstr "Inscrits"
+
+#: src/features/admin/retention/cohorts/ui/week-table.tsx:37
+msgid "Sign-ups still here, by week"
+msgstr "Inscrits encore là, par semaine"
+
+#: src/features/admin/members/table/ui/member-table.tsx:39
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:32
+#: src/features/admin/overview/latest/ui/newest-members.tsx:32
+msgid "Signed up"
+msgstr "Inscrit"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:32
+msgid "Signed up on"
+msgstr "Inscrit le"
+
+#: src/features/admin/metrics/ui/metric-strip.tsx:34
+msgid "Since {day}"
+msgstr "Depuis le {day}"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:48
+#: src/features/admin/members/table/ui/member-table.tsx:105
+#: src/features/admin/novels/list/ui/novels-screen.tsx:32
+#: src/features/admin/novels/readers/ui/reader-table.tsx:33
+#: src/features/admin/novels/sheets/ui/sheet-table.tsx:50
+#: src/features/admin/overview/latest/ui/newest-members.tsx:43
+#: src/features/admin/sources/table/ui/source-table.tsx:27
+msgid "Source"
+msgstr "Source"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:36
+#: src/features/admin/novels/detail/ui/novel-facts.tsx:25
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:24
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:7
+#: src/features/admin/overview/rankings/constants/rankings.constants.ts:7
+#: src/features/admin/shell/navigation/constants/navigation.constants.ts:35
+#: src/features/admin/sources/screen/ui/sources-screen.tsx:18
+#: src/features/admin/sources/table/ui/source-table.tsx:21
+msgid "Sources"
+msgstr "Sources"
+
+#: src/features/admin/sources/screen/ui/source-comparison.tsx:49
+msgid "Sources, novels and readers"
+msgstr "Sources, romans et lecteurs"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:9
+msgid "Spam"
+msgstr "Spam"
+
+#: src/features/admin/discussions/messages/ui/message-cells.tsx:34
+msgctxt "message mark"
+msgid "spoiler"
+msgstr "spoiler"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:6
+msgid "Spoiler"
+msgstr "Spoiler"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:63
+msgid "State"
+msgstr "État"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:31
+#: src/features/admin/members/table/ui/member-table.tsx:33
+msgid "Status"
+msgstr "Statut"
+
+#: src/features/admin/retention/first-steps/ui/first-steps-table.tsx:29
+msgid "Step"
+msgstr "Étape"
+
+#: src/features/admin/retention/figures/ui/retention-figures.tsx:11
+msgid "Still here after {day, plural, one {# day} other {# days}}"
+msgstr "Encore là après {day, plural, one {# jour} other {# jours}}"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:28
+msgid "Still here: returned that day or later"
+msgstr "Encore là : revenus ce jour-là ou plus tard"
+
+#: src/features/admin/novels/readers/ui/step-table.tsx:45
+msgid "Still reading"
+msgstr "Lisent encore"
+
+#: src/features/admin/novels/readers/ui/step-table.tsx:53
+msgid "Stopped"
+msgstr "Arrêtés"
+
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:26
+msgid "Stopped: not opened for 14 days"
+msgstr "Arrêté : pas ouvert depuis 14 jours"
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:39
+msgid "Subject"
+msgstr "Sujet"
+
+#: src/features/admin/members/supervision/ui/member-actions.tsx:56
+#: src/features/admin/members/supervision/ui/suspension-dialog.tsx:35
+msgid "Suspend"
+msgstr "Suspendre"
+
+#: src/features/admin/members/supervision/ui/suspension-dialog.tsx:33
+msgid "Suspend {pseudo}"
+msgstr "Suspendre {pseudo}"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:29
+#: src/features/admin/members/table/constants/status-labels.constants.ts:6
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:33
+msgid "Suspended"
+msgstr "Suspendu"
+
+#: src/features/admin/members/list/lib/segments.helpers.ts:18
+msgctxt "member segment"
+msgid "Suspended"
+msgstr "Suspendus"
+
+#: src/features/admin/actions/lib/action-text.formatters.ts:31
+msgid "Suspended {length}"
+msgstr "Suspendu {length}"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:21
+msgid "Suspended permanently"
+msgstr "Suspendu définitivement"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:21
+msgid "Suspended until {endDate}"
+msgstr "Suspendu jusqu’au {endDate}"
+
+#: src/features/admin/moderation/decision/ui/decision-form.tsx:88
+msgid "Suspension"
+msgstr "Suspension"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:30
+msgid "Suspension lifted"
+msgstr "Suspension levée"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:8
+msgid "Temporary password"
+msgstr "Mot de passe temporaire"
+
+#: src/features/admin/duplicates/merge/ui/merge-dialog.tsx:50
+msgid "The {count} entries will then share the same comments and reviews. Each keeps its source and progress. This action cannot be undone."
+msgstr "Les {count} fiches partagent alors les mêmes commentaires et avis. Chacun garde sa source et son avancée. Cette action ne s’annule pas."
+
+#: src/features/admin/retention/curve/ui/presence-curve.tsx:17
+msgid "The curve starts after one week. The first days are in the table."
+msgstr "La courbe commence quand une semaine est passée. Les premiers jours sont dans le tableau."
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:51
+msgid "The entry with the most comments is kept"
+msgstr "La fiche avec le plus de commentaires est gardée"
+
+#: src/features/admin/members/supervision/ui/rename-dialog.tsx:36
+msgid "The new username replaces the old one everywhere, including in their messages."
+msgstr "Le nouveau pseudo remplace l’ancien partout, y compris dans ses messages."
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:28
+msgid "The oldest are blocked"
+msgstr "Les plus vieilles sont bloquées"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:21
+msgid "The one the server offers"
+msgstr "Celle que le serveur propose"
+
+#: src/features/admin/duplicates/merge/hooks/merge.mutations.ts:10
+#: src/features/admin/frame/ui/page-region.tsx:34
+#: src/modules/session/ui/admin-gate.tsx:26
+msgid "The server does not answer."
+msgstr "Le serveur ne répond pas."
+
+#: src/features/admin/moderation/log/ui/log-table.tsx:94
+msgid "The team has not done anything yet. Every decision will appear here."
+msgstr "L’équipe n’a encore rien fait. Chaque décision s’inscrira ici."
+
+#: src/features/admin/moderation/casefile/constants/case-labels.constants.ts:19
+msgid "The whole conversation is reported. Its messages stay private."
+msgstr "C’est toute la conversation qui est signalée. Ses messages restent privés."
+
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:26
+msgid "Their source does not show the discussion"
+msgstr "Leur source ne montre pas la discussion"
+
+#: src/features/admin/members/supervision/ui/suspension-dialog.tsx:34
+msgid "This account can still read, but cannot post."
+msgstr "Ce compte peut encore lire, mais ne publie plus."
+
+#: src/modules/session/lib/admin-session.service.ts:9
+msgid "This account has no access to the administration."
+msgstr "Ce compte n’a pas accès à l’administration."
+
+#: src/features/admin/members/detail/ui/missing-member.tsx:11
+msgid "This member does not exist, or their account was deleted."
+msgstr "Ce membre n’existe pas, ou son compte a été supprimé."
+
+#: src/features/admin/novels/detail/ui/missing-novel.tsx:11
+msgid "This novel does not exist, or its entry was merged with another."
+msgstr "Ce roman n’existe pas, ou sa fiche a été fusionnée avec une autre."
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:12
+msgid "Time per day read"
+msgstr "Temps par jour lu"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:11
+msgid "Time per reader"
+msgstr "Temps par lecteur"
+
+#: src/features/admin/overview/latest/ui/newest-members.tsx:21
+msgid "Title hidden"
+msgstr "Titre caché"
+
+#: src/features/admin/overview/todo/ui/todo-list.tsx:29
+#: src/features/admin/overview/todo/ui/todo-list.tsx:31
+msgid "To do"
+msgstr "À faire"
+
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:45
+#: src/features/admin/duplicates/screen/ui/duplicates-screen.tsx:50
+msgid "To merge"
+msgstr "À fusionner"
+
+#: src/features/admin/shell/navigation/ui/rail-link.tsx:39
+msgid "to review"
+msgstr "à traiter"
+
+#: src/features/admin/moderation/tabs/ui/moderation-tabs.tsx:21
+msgid "To review"
+msgstr "À traiter"
+
+#: src/lib/dates/dates.formatters.ts:56
+msgid "Today"
+msgstr "Aujourd’hui"
+
+#: src/features/admin/moderation/log/lib/done-at.formatters.ts:15
+msgid "Today, {hour}"
+msgstr "Aujourd’hui, {hour}"
+
+#: src/features/admin/retention/figures/ui/retention-figures.tsx:13
+msgid "Too early to know"
+msgstr "Trop tôt pour le savoir"
+
+#: src/components/async-region/ui/region-error.tsx:16
+msgid "Try again"
+msgstr "Réessayer"
+
+#: src/features/admin/duplicates/screen/ui/duplicate-table.tsx:31
+msgid "Two different names"
+msgstr "Deux noms différents"
+
+#: src/features/admin/discussions/messages/ui/member-messages.tsx:15
+#: src/features/admin/discussions/messages/ui/message-table.tsx:24
+msgid "Type"
+msgstr "Type"
+
+#: src/features/admin/actions/hooks/use-run-action.ts:30
+#: src/features/admin/moderation/log/ui/log-table.tsx:80
+msgid "Undo"
+msgstr "Annuler"
+
+#: src/features/admin/moderation/log/ui/log-table.tsx:73
+msgid "Undo for {pseudo}: {done}"
+msgstr "Annuler pour {pseudo} : {done}"
+
+#: src/features/admin/members/history/ui/member-log.tsx:14
+#: src/features/admin/moderation/log/ui/log-table.tsx:64
+msgid "Undone"
+msgstr "Annulé"
+
+#: src/features/admin/members/detail/ui/member-facts.tsx:34
+#: src/lib/format/sources.formatters.ts:25
+msgid "Unknown"
+msgstr "Inconnue"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:45
+msgid "Unknown novel"
+msgstr "Roman inconnu"
+
+#: src/features/admin/moderation/decision/ui/member-facts.tsx:16
+msgid "Until {date}"
+msgstr "Jusqu’au {date}"
+
+#: src/features/admin/application/figures/ui/application-figures.tsx:23
+#: src/features/admin/application/versions/ui/version-table.tsx:14
+msgid "Up to date"
+msgstr "À jour"
+
+#: src/features/admin/members/supervision/ui/team-select.tsx:23
+msgid "Us"
+msgstr "Nous"
+
+#: src/features/admin/members/supervision/ui/rename-dialog.tsx:43
+msgid "Username"
+msgstr "Pseudo"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:24
+msgid "Username, picture and bio"
+msgstr "Pseudo, photo et bio"
+
+#: src/features/admin/application/versions/ui/version-table.tsx:23
+#: src/features/admin/members/detail/ui/member-facts.tsx:34
+#: src/features/admin/members/table/ui/member-table.tsx:125
+msgid "Version"
+msgstr "Version"
+
+#: src/features/admin/members/detail/ui/missing-member.tsx:11
+msgid "View all members"
+msgstr "Voir tous les membres"
+
+#: src/features/admin/actions/lib/mail-state.formatters.ts:15
+msgid "Waiting"
+msgstr "Prévu"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:19
+msgid "Warn"
+msgstr "Avertir"
+
+#: src/features/admin/moderation/decision/constants/move-labels.constants.ts:10
+msgid "Warn the member"
+msgstr "Avertir le membre"
+
+#: src/features/admin/actions/constants/action-labels.constants.ts:28
+msgid "Warned"
+msgstr "Averti"
+
+#: src/features/admin/retention/cohorts/ui/week-table.tsx:41
+msgid "Week of"
+msgstr "Semaine du"
+
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:33
+msgid "What is known of its readers"
+msgstr "Ce que l’on sait de ses lecteurs"
+
+#: src/features/admin/discussions/messages/ui/member-messages.tsx:13
+#: src/features/admin/discussions/messages/ui/message-table.tsx:11
+#: src/features/admin/members/history/ui/member-log.tsx:22
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:16
+#: src/features/admin/moderation/log/ui/log-table.tsx:23
+#: src/features/admin/novels/readers/ui/review-table.tsx:21
+msgid "When"
+msgstr "Quand"
+
+#: src/features/admin/discussions/messages/ui/member-messages.tsx:16
+#: src/features/admin/discussions/messages/ui/message-table.tsx:25
+#: src/features/admin/moderation/casefile/ui/other-messages.tsx:33
+msgid "Where"
+msgstr "Où"
+
+#: src/features/admin/novels/detail/ui/novel-sections.tsx:35
+#: src/features/admin/novels/readers/ui/step-table.tsx:18
+msgid "Where they are"
+msgstr "Où ils en sont"
+
+#: src/features/admin/retention/cohorts/ui/cohort-tabs.tsx:27
+msgid "Who stays"
+msgstr "Qui reste"
+
+#: src/features/admin/moderation/casefile/lib/case-place.formatters.ts:31
+msgid "With {pseudo}"
+msgstr "Avec {pseudo}"
+
+#: src/features/admin/actions/ui/notice-field.tsx:28
+msgid "Without a text, no mail leaves."
+msgstr "Sans texte, aucun mail ne part."
+
+#: src/features/admin/scope/lib/scope-options.helpers.ts:13
+msgid "Without us"
+msgstr "Sans nous"
+
+#: src/features/admin/metrics/constants/metric-labels.constants.ts:15
+msgid "Writers"
+msgstr "Participants"
+
+#: src/features/admin/members/history/ui/member-novels.tsx:53
+#: src/features/admin/novels/readers/ui/reader-table.tsx:81
+msgid "Yes"
+msgstr "Oui"
+
+#: src/lib/dates/dates.formatters.ts:58
+msgid "Yesterday"
+msgstr "Hier"
+
+#: src/features/admin/members/supervision/ui/password-dialog.tsx:42
+msgid "You will see it once and give it to {pseudo}. Their devices will be signed out. First, make sure the request really came from them."
+msgstr "Tu le vois une seule fois et tu le donnes à {pseudo}. Ses appareils sont déconnectés. Vérifie d’abord que la demande vient bien de cette personne."

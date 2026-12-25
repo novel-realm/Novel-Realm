@@ -120,7 +120,7 @@ class PassageCommentService {
         Long userId = userDirectory.requireIdByEmail(email);
         userDirectory.lockWriter(userId);
         PassageAnnotationEntity annotation = annotationRepository.findByIdAndUserId(annotationId, userId)
-                .filter(found -> !found.isDeleted() && isDeletedByItsAuthor(found.getKind()))
+                .filter(found -> found.isWithdrawable() && isDeletedByItsAuthor(found.getKind()))
                 .orElseThrow(() -> new ApiException(PassageErrorKind.ANNOTATION_NOT_FOUND));
 
         if (annotation.getKind() == PassageAnnotationKind.REACTION) {

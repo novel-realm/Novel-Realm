@@ -2,6 +2,7 @@ package com.novelrealm.module.catalog.extension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -113,6 +114,19 @@ class ExtensionIndexServiceTest {
 
         assertThatThrownBy(() -> index.requireSite("chikari")).isInstanceOf(ApiException.class)
                 .extracting(refused -> ((ApiException) refused).code()).isEqualTo(ErrorKind.Platform.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    void listsItsSitesAndNoneWhileTheIndexWasNeverRead() throws IOException {
+        when(client.readIndex()).thenThrow(new IOException("offline"));
+
+        assertThat(index.sites()).isEmpty();
+
+        doReturn(new ExtensionIndexResponse(List.of(CHIKARI))).when(client).readIndex();
+        when(client.readSite(CHIKARI)).thenReturn(CHIKARI_SITE);
+        clock.advance(ExtensionIndexService.RETRY_AFTER_FAILURE);
+
+        assertThat(index.sites()).containsExactly(CHIKARI_SITE);
     }
 
     private void listed(IndexedSite site) throws IOException {

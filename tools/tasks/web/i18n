@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Collect the texts of the admin space into the catalogs of apps/web/src/locales, where their French translation is written"
+set -euo pipefail
+# shellcheck source=../_lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+
+require_web_tool lingui
+cd "$ROOT/apps/web"
+
+npm run --silent i18n:extract

@@ -16,3 +16,4 @@ apps/web/src/lib/api/schema.d.ts linguist-generated
 # The OpenAPI description of the API, written by OpenApiContractGateTest (mise api:openapi): its diff is the change of
 # the contract, reviewed by the owner.
 /apps/api/openapi.json text eol=lf linguist-generated
+/apps/web/src/locales/** linguist-generated

@@ -12,27 +12,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/releases")
 class ReleaseController {
 
-    private final ReleaseProperties properties;
+    private final ReleaseService releases;
 
-    ReleaseController(ReleaseProperties properties) {
-        this.properties = properties;
+    ReleaseController(ReleaseService releases) {
+        this.releases = releases;
     }
 
     @GetMapping("/latest")
     ResponseEntity<LatestReleaseResponse> latest() {
-        String version = (properties.appVersion().isBlank() ? properties.version() : properties.appVersion()).strip();
-
-        if (version.isEmpty()) {
-            return ResponseEntity.ok(new LatestReleaseResponse(null, null, null, null));
-        }
-
-        String releases = "https://github.com/" + properties.repository() + "/releases";
-        String minimumVersion = properties.minimumVersion().strip();
-
-        return ResponseEntity.ok(new LatestReleaseResponse(
-                version,
-                releases + "/download/v" + version + "/novel-realm-" + version + ".apk",
-                releases + "/tag/v" + version,
-                minimumVersion.isEmpty() ? null : minimumVersion));
+        return ResponseEntity.ok(releases.latest());
     }
 }

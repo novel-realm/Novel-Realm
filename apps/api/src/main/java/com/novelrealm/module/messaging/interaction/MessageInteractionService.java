@@ -88,7 +88,10 @@ public class MessageInteractionService {
             throw MessagingAccessService.unavailable();
         }
 
+        // The team may have removed it and kept its content: nothing brings back what its sender withdraws.
         if (message.removed()) {
+            erase(id);
+
             return;
         }
 
@@ -97,8 +100,15 @@ public class MessageInteractionService {
             throw MessagingAccessService.conflict(MessagingErrorKind.RECIPIENT_REFUSES_MESSAGES);
         }
 
+        erase(id);
+        events.publishEvent(new DirectActivityEvent.NoticesChanged(viewer, conversation));
+        stream.changed(context, id, EventKind.UPDATED, true);
+        stream.refreshPeerAlerts(context);
+    }
+
+    private void erase(long id) {
         jdbc.sql("""
-                UPDATE dm_message SET removed_at = clock_timestamp(), edited_at = NULL, body = NULL, gif_url = NULL,
+                UPDATE dm_message SET removed_at = coalesce(removed_at, clock_timestamp()), edited_at = NULL, body = NULL, gif_url = NULL,
                     gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
                     novel_id = NULL, chapter_id = NULL, quote_id = NULL, block_index = NULL, novel_title = NULL,
                     chapter_number = NULL, cover_url = NULL, quote_text = NULL, quote_spoiler = NULL,
@@ -106,9 +116,6 @@ public class MessageInteractionService {
                 """).param(id).update();
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();
         jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ?").param(id).update();
-        events.publishEvent(new DirectActivityEvent.NoticesChanged(viewer, conversation));
-        stream.changed(context, id, EventKind.UPDATED, true);
-        stream.refreshPeerAlerts(context);
     }
 
     public void hide(long viewer, long conversation, long id) {
@@ -148,7 +155,7 @@ public class MessageInteractionService {
         if (emoji == null) {
             int removed = jdbc.sql("DELETE FROM dm_reaction WHERE message_id = ? AND user_id = ?").params(id, viewer).update();
 
-            if (removed > 0) policy.record(viewer, CommunityPolicyService.Action.REACTION);
+            if (removed > 0) policy.recordWithdrawal(viewer, CommunityPolicyService.Action.REACTION);
 
             if (removed > 0 && message.senderId() != viewer) {
                 events.publishEvent(new DirectActivityEvent.ReactionRemoved(context.peer(), id));

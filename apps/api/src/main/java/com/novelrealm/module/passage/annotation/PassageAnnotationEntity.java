@@ -119,6 +119,10 @@ public class PassageAnnotationEntity implements CommentProjection {
     @Column(name = "deleted_at")
     private @Nullable Instant deletedAt;
 
+    // Set by the team beside deletedAt, on a message it can bring back.
+    @Column(name = "hidden_at")
+    private @Nullable Instant hiddenAt;
+
     protected PassageAnnotationEntity() {
     }
 
@@ -186,6 +190,7 @@ public class PassageAnnotationEntity implements CommentProjection {
     /** Keep the anchor and spoiler mark of the thread for its surviving replies. */
     public void softDelete() {
         this.deletedAt = Instant.now();
+        this.hiddenAt = null;
         this.body = "";
         this.gifUrl = null;
         this.gifPreviewUrl = null;
@@ -196,6 +201,11 @@ public class PassageAnnotationEntity implements CommentProjection {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    /** The author can still withdraw a message the team hid, which nothing brings back then. */
+    public boolean isWithdrawable() {
+        return deletedAt == null || hiddenAt != null;
     }
 
     @PrePersist

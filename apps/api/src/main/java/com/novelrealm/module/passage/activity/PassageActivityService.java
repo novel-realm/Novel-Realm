@@ -116,11 +116,11 @@ class PassageActivityService {
             return reactionsOf(anchor, userId);
         }
 
-        policy.record(userId, CommunityPolicyService.Action.REACTION);
-
         if (onThisBlock.isEmpty()) {
+            policy.record(userId, CommunityPolicyService.Action.REACTION);
             annotationRepository.save(PassageAnnotationEntity.reaction(userId, anchor, emoji));
         } else {
+            policy.recordWithdrawal(userId, CommunityPolicyService.Action.REACTION);
             annotationRepository.deleteAll(onThisBlock);
         }
 

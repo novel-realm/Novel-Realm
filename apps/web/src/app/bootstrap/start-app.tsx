@@ -14,7 +14,7 @@ async function mountQueryDevtools(client: QueryClient): Promise<void> {
   const container = document.createElement('div')
 
   document.body.append(container)
-  createRoot(container).render(<ReactQueryDevtools client={client} />)
+  createRoot(container).render(<ReactQueryDevtools buttonPosition='bottom-left' client={client} />)
 }
 
 export function startApp(container: HTMLElement): void {

@@ -8,7 +8,7 @@ The API is one Spring Boot application, built into one jar and backed by one dat
 
 A package is a module, or a library, when its `package-info.java` carries `@ApplicationModule`, since the application sets `spring.modulith.detection-strategy: explicitly-annotated`. The annotation lists in `allowedDependencies` the modules, named interfaces and libraries the package uses. The same file carries jSpecify `@NullMarked`, so that nothing in the package is nullable unless it says so. The check `api-packages` (rule `api-modules-and-libraries`), `ModularityGateTest` and the reviewer rules `backend-modules-and-libraries` and `backend-null-marked` hold this layout.
 
-The following table lists the eleven business modules and what each owns, as their sub-packages show it:
+The following table lists the thirteen business modules and what each owns, as their sub-packages show it:
 
 | Module | What it owns |
 |---|---|
@@ -16,7 +16,9 @@ The following table lists the eleven business modules and what each owns, as the
 | `activity` | The "my comments" page: everything a member wrote under chapters and on passages, in one list. |
 | `catalog` | The works, the editions that publish them and their chapters, which members' sheet reports alone add and nothing deletes, the chapter lists the app reads by edition, the locators that say where a work and a chapter stand at their source, the merge of two works and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the sheets and the index, [Sync](../features/sync.md) the chapter lists and the locators. |
 | `discussion` | Chapter comments and their threads, reactions, votes, mentions and their suggestions, the GIF search proxy and the favourite GIFs, and the live stream of a chapter. |
+| `insight` | The figures of the admin space: reading, novels, sources, members, retention, discussions and versions of the app, counted in SQL from the tables of the other modules. It writes nothing. [Administration](../features/administration.md) says what each figure means. |
 | `messaging` | Direct conversations, requests and their settings, sending and history, reactions and mentions, sharing a novel, a chapter, a quote or a post, reports, the stream of the messages and the push it hands over. |
+| `moderation` | The cases the reports of members open, the decisions of the administrators, the log that undoes them and the mail that tells the author. It changes a message or an account through the module that owns it. |
 | `notification` | The bell and its read state, post, follow and message notices, the push devices and the push through FCM, and the stream of the bell. |
 | `passage` | Passage annotations anchored on a block of a chapter: comments, reactions, quotes and quote cards. |
 | `release` | The release the server runs and the address of its APK, which the update prompt of the app reads. |
@@ -50,7 +52,9 @@ flowchart LR
     module_activity["activity"]
     module_catalog["catalog"]
     module_discussion["discussion"]
+    module_insight["insight"]
     module_messaging["messaging"]
+    module_moderation["moderation"]
     module_notification["notification"]
     module_passage["passage"]
     module_release["release"]
@@ -76,12 +80,22 @@ flowchart LR
   module_discussion -- "directory" --> module_account
   module_discussion -- "chapter, novel" --> module_catalog
   module_discussion --> platform_stream
+  module_insight -- "admin, supervision" --> module_account
+  module_insight -- "extension" --> module_catalog
+  module_insight --> module_release
   module_messaging -- "admin, directory" --> module_account
   module_messaging -- "chapter, locator, novel" --> module_catalog
   module_messaging -- "message" --> module_discussion
   module_messaging -- "quote, quotecard" --> module_passage
   module_messaging -- "feed" --> module_social
   module_messaging --> platform_stream
+  module_moderation -- "admin, directory, supervision" --> module_account
+  module_moderation -- "takedown" --> module_discussion
+  module_moderation -- "takedown" --> module_messaging
+  module_moderation -- "takedown" --> module_passage
+  module_moderation --> module_review
+  module_moderation -- "takedown" --> module_social
+  module_moderation --> platform_mail
   module_notification -- "directory" --> module_account
   module_notification -- "chapter, locator, merge, novel" --> module_catalog
   module_notification -- "message" --> module_discussion
@@ -142,15 +156,17 @@ The following table lists every event, who publishes it and when, who listens an
 | `SheetStoredEvent` | `catalog.sheet` | A sheet report created an edition or added chapters to one, with the source, the address and the id of each chapter it added. | `sync`, which writes those ids into the copies of the members that name the edition or its chapters by their address. | In the transaction |
 | `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, which rings the devices, and `notification.stream`. | After the commit |
 | `NotificationReadEvent` | `notification.bell` and `notification.social` | A bell changed without a new line: lines were read, or left the bell, or came back to it. | `notification.stream`, and `notification.push`, which sends the devices a silent message so that they read their badge and their shade again. | After the commit |
-| `DiscussionChangedEvent` | `discussion.thread`, `discussion.feedback`, `passage.comment` and `passage.activity` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes, or an emoji on a paragraph. | `discussion.live`, which tells the readers of the chapter. | After the commit |
+| `MessageDeletedEvent.VisibilityChanged` | `discussion.takedown` and `passage.takedown` | An administrator hides a comment or brings it back. | `notification.bell`, whose lines about it leave and return. | In the transaction |
+| `DiscussionChangedEvent` | `discussion.thread`, `discussion.feedback`, `discussion.takedown`, `passage.comment`, `passage.activity` and `passage.takedown` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes, or an emoji on a paragraph. | `discussion.live`, which tells the readers of the chapter. | After the commit |
 | `MemberFollowEvent` | `social.follow` | A member follows someone, asks to follow a private profile or has a request accepted. | `notification.social`, which writes a notice of the follow. | In the transaction |
 | `MemberFollowEvent.Superseded` | `social.follow` | Follows or requests end, or a request is answered. | `notification.social`, which removes their notices. | In the transaction |
 | `MemberRestrictionEvent` | `social.moderation` | A member sets or lifts a block or a mute. | `notification.social`, which tells the bells that read differently, and `notification.push`, which has the phones of both read their message alerts again after a block. | In the transaction, then after the commit |
 | `PostActivityEvent.ReplyWithdrawn` and `PostActivityEvent.PostWithdrawn` | `social.conversation`, `social.moderation` and `social.publication` | A reply is removed or reported by the author of the post, or a post is withdrawn. | `notification.social`, which removes the notice of the reply or of the likes. | In the transaction |
+| `PostActivityEvent.ReplyVisibilityChanged` | `social.takedown` | An administrator hides a reply or brings it back. | `notification.social`, whose notice of the reply leaves and returns. | In the transaction |
 | `ProfileOpenedEvent` | `social.member` | A member makes their profile public. | `social.follow`, which accepts the requests waiting for them. | In the transaction |
 | `DirectPushEvent` | `messaging.sending` | A direct message is sent. | `notification.push`, which rings the devices of the recipient with the payload of `messaging.delivery`. | After the commit |
 | `MessagingEvent` | `messaging.stream`, for the sending, the interactions and the conversations of `messaging` | A message is sent, changed or read, a member types, or a conversation changes. | `messaging.stream` itself, which writes to the streams of the members. | After the commit |
-| `AccountDeletedEvent` | `account.profile` | The account has been marked deleted and flushed. | `catalog`, `discussion`, `messaging`, `notification`, `passage`, `social` and `sync` remove private state and preserve shared content and access rules. | In the transaction |
+| `AccountDeletedEvent` | `account.profile` | The account has been marked deleted and flushed. | `catalog`, `discussion`, `messaging`, `moderation`, `notification`, `passage`, `social` and `sync` remove private state and preserve shared content and access rules. | In the transaction |
 | `AccountDeletedEvent` | `account.profile` | The deletion commits. | `notification.stream` and `messaging.stream` close the account's streams on this instance. | After the commit |
 
 `MessagePostedEvent` of `discussion.message` carries the message in reply, mention and reaction events. A listener writes an eligible recipient's notification in the same transaction. Push and stream delivery wait for the commit. [Notifications](../features/notifications.md) describes how the bell groups and orders its notifications.
@@ -183,6 +199,8 @@ Every response of the API leaves with the `no-store` that the security chain wri
 
 | Job | Where | When | What it does |
 |---|---|---|---|
+| Mails of the moderation | `moderation.notice`, `ModerationMailJob` | Every minute | Tells the authors of the decisions taken more than two minutes ago and not undone, once each. |
+| What the undo no longer needs | `moderation.action`, `FormerStateJob` | 04:10 every day | Forgets the former profiles cleared 30 days ago and the former pseudos replaced 7 days ago. |
 | Heartbeat of the streams | `platform.stream`, `EventStreamService` | Every 25 seconds | Sends `:ping` to every open stream, from the threads of the streams. |
 | Purge of push devices | `notification.device`, `PushDeviceJob` | 04:40 every day | Forgets the devices that have not opened the app for 60 days. |
 | Purge of orphan media | `social.media`, `MediaOrphanJob` | Minute 20 of every hour | Deletes the images no post carries a day after their upload, and their files once the deletion commits. |

@@ -12,6 +12,11 @@ import org.junit.Test
 
 private val adminCodes = setOf(
     "ADMIN_ONLY",
+    "ADMIN_PROTECTED",
+    "CASE_NOT_OPEN",
+    "MOVE_NOT_ALLOWED",
+    "MESSAGE_NOT_SHOWN",
+    "ACTION_NOT_UNDOABLE",
     "IMPORT_QUEUE_FULL",
     "IMPORT_QUEUED",
     "FULL_SYNC_STARTED",

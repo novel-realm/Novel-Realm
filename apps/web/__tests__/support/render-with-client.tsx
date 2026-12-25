@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 
 /** A cache of its own for one test, with the site's defaults: no retry. */
-function testQueryClient(): QueryClient {
+export function testQueryClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 }
 
