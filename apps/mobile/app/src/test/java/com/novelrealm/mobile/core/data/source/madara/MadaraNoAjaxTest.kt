@@ -84,7 +84,8 @@ class MadaraNoAjaxTest {
         filters.filterIsInstance<SortFilter>().single().state = 2
         source.getSearchNovel(1, "lantern", filters)
 
-        assertEquals("/?s=lantern&post_type=wp-manga&m_orderby=alphabet", stub.paths.last())
+        // The filters also fetch the genres of the site in the background, before or after the search.
+        assertEquals(listOf("/?s=lantern&post_type=wp-manga&m_orderby=alphabet"), stub.paths - "/manga/")
     }
 
     @Test
