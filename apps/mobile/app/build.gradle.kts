@@ -195,6 +195,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Gradle gives a test process 512 MB unless told: the suite, its screenshots included, fills it.
+            all { it.maxHeapSize = "1536m" }
             // Draws shadows and clipped shapes as a device does, rather than the software approximation.
             all { it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware" }
         }
