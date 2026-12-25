@@ -195,10 +195,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            // Gradle gives a test process 512 MB unless told: the suite, its screenshots included, fills it.
-            all { it.maxHeapSize = "1536m" }
-            // Draws shadows and clipped shapes as a device does, rather than the software approximation.
-            all { it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware" }
+            all {
+                // Gradle gives a test process 512 MB unless told: the suite, its screenshots included, fills it.
+                it.maxHeapSize = "1536m"
+                // Draws shadows and clipped shapes as a device does, rather than the software approximation.
+                it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
+                // Robolectric downloads the Android it runs by itself: through the mirror of settings.gradle.kts too.
+                it.systemProperties["robolectric.dependency.repo.url"] =
+                    "https://maven-central.storage-download.googleapis.com/maven2"
+            }
         }
     }
 }
