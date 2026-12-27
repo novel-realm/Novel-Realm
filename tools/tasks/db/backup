@@ -15,6 +15,16 @@ size_of() {
   echo "${line%%[[:space:]]*}"
 }
 
+# The uploads folder of the API as a compressed tar. `docker cp` reads the volume of a stopped container too, which a
+# deployment needs: it stops the API before its backup, so that nobody writes during it.
+archive_uploads() {
+  local container
+
+  container=$(compose ps --all --quiet api) || return 1
+  [[ -n $container ]] || return 1
+  docker cp "$container:/app/uploads" - | gzip
+}
+
 main() {
   local stamp dump archive size
 
@@ -31,13 +41,12 @@ main() {
   echo "Database: $dump ($size)"
 
   archive="$BACKUP_DIR/uploads_$stamp.tar.gz"
-
-  if compose exec -T api tar -czf - -C /app uploads > "$archive" 2> /dev/null && [[ -s $archive ]]; then
+  if archive_uploads > "$archive" 2> /dev/null; then
     size=$(size_of "$archive")
     echo "Uploads:  $archive ($size)"
   else
     rm -f -- "$archive"
-    echo "Uploads:  NOT backed up, the api container does not run (avatars and banners: run again with the API up)."
+    echo "Uploads:  NOT backed up, the stack has no api container (avatars and banners: run again once it has one)."
   fi
 }
 
