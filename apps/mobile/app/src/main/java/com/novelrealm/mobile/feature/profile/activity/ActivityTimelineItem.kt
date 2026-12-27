@@ -1,9 +1,9 @@
 package com.novelrealm.mobile.feature.profile.activity
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,19 +40,24 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostBody
+import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
 import com.novelrealm.mobile.core.ui.activity.PostModerationLabel
-import com.novelrealm.mobile.core.ui.activity.PostVeil
-import com.novelrealm.mobile.core.ui.activity.postVeil
+import com.novelrealm.mobile.core.ui.activity.editLabel
 import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
+import com.novelrealm.mobile.core.ui.postcaption.PostVeil
+import com.novelrealm.mobile.core.ui.postcaption.postVeil
+import com.novelrealm.mobile.core.ui.postmenu.AuthorOptions
+import com.novelrealm.mobile.core.ui.postmenu.AuthorPostSheet
 import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
+import com.novelrealm.mobile.feature.profile.paging.rememberProfileReveal
 
 /** What an item of the timeline does: open the publication, as revealed here, open its novel, reveal it. */
 internal data class TimelineEvents(val onOpen: (revealed: Boolean) -> Unit, val onNovel: () -> Unit,
-    val onReveal: () -> Unit, val onMedia: (Int) -> Unit)
+    val onReveal: () -> Unit, val onMedia: (Int) -> Unit, val onMember: (Long) -> Unit,
+    val author: AuthorOptions? = null, val menu: (() -> Unit)? = null)
 
 internal data class TimelinePlace(val span: RailSpan, val revealError: ApiResult.Error? = null)
 
@@ -60,26 +65,32 @@ internal data class TimelinePlace(val span: RailSpan, val revealError: ApiResult
 @Composable
 internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace, events: TimelineEvents,
     modifier: Modifier = Modifier) {
-    var revealed by rememberSaveable(post.id, post.spoiler) { mutableStateOf(false) }
+    var revealed by rememberProfileReveal(post.id, post.spoiler, post.updatedAt)
     val veil = post.postVeil(revealed)
     val reveal: () -> Unit = {
         revealed = true
 
-        if (post.spoilerHidden) events.onReveal()
+        if (veil == NrVeilReason.Beyond) events.onReveal()
     }
 
-    Box(modifier.fillMaxWidth().clickable { events.onOpen(revealed) }
+    var choosing by rememberSaveable(post.id) { mutableStateOf(false) }
+    val menu: (() -> Unit)? = if (events.author == null) null else ({ choosing = true })
+
+    if (choosing && events.author != null) AuthorPostSheet(post, events.author) { choosing = false }
+
+    Box(modifier.fillMaxWidth().combinedClickable(onLongClick = menu,
+        onLongClickLabel = stringResource(R.string.ui_post_actions_description), onClick = { events.onOpen(revealed) })
         .padding(start = NrSpace.sm, end = NrSpace.lg)) {
         Box(Modifier.matchParentSize()) { ActivityRail(post.kindIcon, place.span) }
         Column(Modifier.fillMaxWidth().padding(start = RailWidth + NrSpace.md, top = NrSpace.sm, bottom = NrSpace.xl),
             verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
             val publication = stringResource(post.kindLabel)
             val relativeTime = relativeTimeLabel(post.publishedAt).resolve()
-            Muted { NrText(NrTextRole.Meta, "$publication · $relativeTime") }
+            Muted { NrText(NrTextRole.Meta, "$publication · $relativeTime" + post.editLabel()) }
 
             PostModerationLabel(post)
-            TimelinePublication(post, veil, events.copy(onReveal = reveal), place.revealError)
-            PostBookCard(post, events.onNovel)
+            TimelinePublication(post, veil, events.copy(onReveal = reveal, menu = menu), place.revealError)
+            PostBookCard(post, veil, events.onNovel)
 
             if (veil == null) Reception(post)
         }
@@ -93,7 +104,7 @@ private fun TimelinePublication(post: SocialPostResponse, veil: NrVeilReason?, e
         PostVeil(veil, events.onReveal)
         ProfileRevealError(revealError)
     } else {
-        Column { PostBody(post, PostMediaActions(events.onMedia)) }
+        Column { PostBody(post, PostMediaActions(events.onMedia, menu = events.menu, member = events.onMember)) }
     }
 }
 

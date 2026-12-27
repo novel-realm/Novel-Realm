@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.postmenu.AuthorOptions
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.row.NrStickySection
@@ -78,6 +79,9 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
                 post.book?.let { onAction(ProfileActivityAction.OpenNovel(CommunityNovel(it.novelId, it.novelRef))) }
             },
             onReveal = { onAction(ProfileActivityAction.Reveal(post.id)) },
+            onMember = { onAction(ProfileActivityAction.OpenMember(it)) },
+            author = if (!post.mine || post.deleted) null else AuthorOptions(
+                { onAction(ProfileActivityAction.Edit(post)) }, { onAction(ProfileActivityAction.Delete(post)) }),
             onMedia = { onAction(ProfileActivityAction.Open(post, it)) },
         ))
     }
