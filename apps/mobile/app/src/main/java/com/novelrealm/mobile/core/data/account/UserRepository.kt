@@ -9,6 +9,7 @@ import com.novelrealm.client.model.UpdateProfileRequest
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.safeApiCall
@@ -53,9 +54,13 @@ class UserRepository(
     private val passageMentionApi: PassageMentionApi,
     private val ownBanner: OwnBannerStore? = null,
     private val ownAvatar: OwnAvatarStore? = null,
-) {
+) : SessionScoped {
 
     private val reading = AtomicReference<CompletableDeferred<ApiResult<UserResponse>>?>(null)
+
+    override fun onSessionEnded() {
+        reading.getAndSet(null)?.complete(ApiResult.Error(null, "Session ended"))
+    }
 
     /**
      * The account, as `GET /users/me` answers it. A read asked while another is under way waits for its answer instead
@@ -68,7 +73,11 @@ class UserRepository(
         if (running !== read) return awaitOrRetry(running, ::getMe)
 
         try {
-            return safeApiCall { profileApi.me() }.alsoOwnImages().also(read::complete)
+            val result = safeApiCall { profileApi.me() }
+
+            if (read.complete(result)) result.alsoOwnImages()
+
+            return read.await()
         } finally {
             reading.compareAndSet(read, null)
             read.cancel()

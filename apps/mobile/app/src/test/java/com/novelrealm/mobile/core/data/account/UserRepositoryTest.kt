@@ -2,8 +2,12 @@ package com.novelrealm.mobile.core.data.account
 
 import com.novelrealm.mobile.core.data.preferences.OwnAvatar
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
+import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import com.novelrealm.mobile.testing.InMemoryTokenVault
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -11,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.MultipartBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 private const val IMAGE_SIZE = 64
@@ -97,6 +102,34 @@ class UserRepositoryTest {
         repository.getMe()
 
         assertEquals(2, requests)
+    }
+
+    @Test
+    fun anAccountOpeningWhileThePreviousSelfReadIsInFlightGetsItsOwnEmailAndAvatar() = runTest {
+        val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
+        val avatars = OwnAvatarStore(InMemorySharedPreferences())
+        val mentions = FakeMentionApis()
+        val users = UserRepository(profileApi, mentions, mentions, ownAvatar = avatars).also(session::register)
+        val answer = CompletableDeferred<Unit>()
+        val next = user(2, "Mira", "mira@example.org")
+        profileApi.onMe = {
+            if (session.userId() == USER.id) USER.also { answer.await() } else next
+        }
+
+        session.onAuthenticated("first", USER.pseudo, USER.id)
+
+        val first = async { users.getMe() }
+        runCurrent()
+        session.onLoggedOut()
+        session.onAuthenticated("second", next.pseudo, next.id)
+
+        val second = async { users.getMe() }
+        runCurrent()
+        answer.complete(Unit)
+
+        assertEquals(next.email, second.await().dataOrNull()?.email)
+        assertNull(first.await().dataOrNull())
+        assertEquals(next.id, avatars.avatar.value.accountId)
     }
 
     @Test
