@@ -12,16 +12,11 @@
 // scanlator filter.
 package com.novelrealm.mobile.feature.novel.chapterfilter
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -30,9 +25,8 @@ import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.settingsitem.CheckboxItem
-import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialog
-import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogOptions
-import com.novelrealm.mobile.core.designsystem.sheet.TabbedDialogPaddings
+import com.novelrealm.mobile.core.ui.chapterfilter.ChapterTabOptions
+import com.novelrealm.mobile.core.ui.chapterfilter.ChapterTabs
 
 @Composable
 internal fun ChapterSettingsDialog(novel: Novel, downloadedOnly: Boolean, actions: ChapterSettingsActions) {
@@ -45,15 +39,8 @@ internal fun ChapterSettingsDialog(novel: Novel, downloadedOnly: Boolean, action
         NrMenuItemSpec(stringResource(R.string.common_reset), actions.onResetToDefault),
     )
 
-    TabbedDialog(actions.onDismissRequest, options = TabbedDialogOptions(overflow = overflow)) { page ->
-        Column(Modifier.padding(vertical = TabbedDialogPaddings.Vertical).verticalScroll(rememberScrollState())) {
-            when (page) {
-                0 -> FilterPage(novel, downloadedOnly, actions.onChange)
-                1 -> SortPage(novel, actions.onChange)
-                2 -> DisplayPage(novel, actions.onChange)
-            }
-        }
-    }
+    ChapterTabs(novel.chapterSettings, actions.onChange, actions.onDismissRequest,
+        ChapterTabOptions(downloadedOnly, overflow))
 }
 
 @Composable

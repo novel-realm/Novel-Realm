@@ -4,26 +4,10 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.download.listing.ChapterDownloads
 import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.ChapterFlags
+import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
-
-/** A change of one of the chapter list settings of a novel, as Mihon's chapter settings dialog makes them. */
-sealed interface ChapterFlagChange {
-    data class UnreadFilter(val flag: Long) : ChapterFlagChange
-    data class BookmarkFilter(val flag: Long) : ChapterFlagChange
-    data class DisplayMode(val flag: Long) : ChapterFlagChange
-    data class DownloadedFilter(val flag: Long) : ChapterFlagChange
-
-    /** A sort, ascending; the same sort again flips its direction. */
-    data class Sorting(val flag: Long) : ChapterFlagChange
-
-    /** Every filter off, in one write. */
-    data object ClearFilters : ChapterFlagChange
-}
-
-private const val FILTER_MASK = Novel.CHAPTER_UNREAD_MASK or Novel.CHAPTER_DOWNLOADED_MASK or
-    Novel.CHAPTER_BOOKMARKED_MASK
 
 /**
  * The marks of a novel's chapters and the settings of its list, each one local write: a batch of read marks is one
@@ -55,18 +39,7 @@ class ChapterMarkRepository internal constructor(
     }
 
     suspend fun setFlag(novel: Novel, change: ChapterFlagChange) {
-        val flags = interactors.setNovelChapterFlags
-
-        when (change) {
-            is ChapterFlagChange.UnreadFilter -> flags.awaitSetUnreadFilter(novel, change.flag)
-            is ChapterFlagChange.BookmarkFilter -> flags.awaitSetBookmarkFilter(novel, change.flag)
-            is ChapterFlagChange.DisplayMode -> flags.awaitSetDisplayMode(novel, change.flag)
-            is ChapterFlagChange.DownloadedFilter -> flags.awaitSetDownloadedFilter(novel, change.flag)
-            is ChapterFlagChange.Sorting -> flags.awaitSetSortingModeOrFlipOrder(novel, change.flag)
-            ChapterFlagChange.ClearFilters -> interactors.updateNovel.await(NovelUpdate(novel.id) {
-                chapterFlags = novel.chapterFlags and FILTER_MASK.inv()
-            })
-        }
+        interactors.setNovelChapterFlags.await(novel, change)
     }
 
     /** Gives a novel outside the library the default settings, as Mihon does on opening its screen. */
@@ -81,12 +54,12 @@ class ChapterMarkRepository internal constructor(
     /** Mihon's "set as default": [novel]'s settings become those of new novels, and of the library if asked. */
     suspend fun saveAsDefault(novel: Novel, applyToLibrary: Boolean) {
         with(library) {
-            filterChapterByRead.set(novel.chapterFlags and Novel.CHAPTER_UNREAD_MASK)
-            filterChapterByDownloaded.set(novel.chapterFlags and Novel.CHAPTER_DOWNLOADED_MASK)
-            filterChapterByBookmarked.set(novel.chapterFlags and Novel.CHAPTER_BOOKMARKED_MASK)
+            filterChapterByRead.set(novel.chapterFlags and ChapterSettings.CHAPTER_UNREAD_MASK)
+            filterChapterByDownloaded.set(novel.chapterFlags and ChapterSettings.CHAPTER_DOWNLOADED_MASK)
+            filterChapterByBookmarked.set(novel.chapterFlags and ChapterSettings.CHAPTER_BOOKMARKED_MASK)
             sortChapterBySourceOrNumber.set(novel.sorting)
             displayChapterByNameOrNumber.set(novel.displayMode)
-            sortChapterByAscendingOrDescending.set(novel.chapterFlags and Novel.CHAPTER_SORT_DIR_MASK)
+            sortChapterByAscendingOrDescending.set(novel.chapterFlags and ChapterSettings.CHAPTER_SORT_DIR_MASK)
         }
 
         if (applyToLibrary) interactors.setNovelDefaultChapterFlags.awaitAll()

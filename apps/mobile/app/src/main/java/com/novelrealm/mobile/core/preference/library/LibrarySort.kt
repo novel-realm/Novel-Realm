@@ -12,6 +12,9 @@
 // by the category's own model.
 package com.novelrealm.mobile.core.preference.library
 
+import java.text.Collator
+import java.util.Locale
+
 private const val TYPE_MASK = 0b00111100L
 private const val DIRECTION_MASK = 0b01000000L
 private const val SEPARATOR = ","
@@ -106,3 +109,6 @@ data class LibrarySort(val type: Type, val direction: Direction) : FlagWithMask 
 
     fun serialize(): String = "${names.getValue(type)}$SEPARATOR${if (isAscending) ASCENDING else DESCENDING}"
 }
+
+/** The locale's title order, ignoring accents and case. Each worker gets its own collator. */
+internal fun titleCollator(): Collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }

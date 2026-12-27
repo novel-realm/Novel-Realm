@@ -38,7 +38,6 @@ import com.novelrealm.mobile.core.data.link.LinkRequests
 import com.novelrealm.mobile.core.data.link.LinkSession
 import com.novelrealm.mobile.core.data.link.NovelFigures
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
-import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.novelchange.SetNovelChapterFlags
 import com.novelrealm.mobile.core.data.novelchange.SetNovelDefaultChapterFlags
@@ -66,6 +65,7 @@ import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListPhase
@@ -576,7 +576,7 @@ internal class NovelViewModelTest : NovelViewModelTestBase() {
         val novel = page.harness.listedBefore(page.harness.fixture.novel(favorite = false))
 
         page.harness.fixture.chapters(novel.id, 10)
-        page.harness.preferences.sortChapterByAscendingOrDescending.set(Novel.CHAPTER_SORT_ASC)
+        page.harness.preferences.sortChapterByAscendingOrDescending.set(ChapterSettings.CHAPTER_SORT_ASC)
 
         val model = page.viewModel(novel.id)
         val lists = watch(model)

@@ -16,7 +16,6 @@ import androidx.compose.runtime.Immutable
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapterlookup.applyFilters
-import com.novelrealm.mobile.core.data.chapterlookup.chaptersFiltered
 import com.novelrealm.mobile.core.data.chapterlookup.nextUnread
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -82,7 +81,8 @@ internal fun chapterListOf(novel: Novel, rows: List<Chapter>, hideMissing: Boole
 
     val next = chapters.filter { it.removedAt == null }.nextUnread(novel)
 
-    return NovelChapterList(chapters, items, rows.size, missing, novel.chaptersFiltered(downloads.downloadedOnly),
+    return NovelChapterList(chapters, items, rows.size, missing,
+        novel.chapterSettings.chaptersFiltered(downloads.downloadedOnly),
         next, rows.any { it.read || it.position != ChapterPosition.START }, states, downloads.downloadedOnly)
 }
 

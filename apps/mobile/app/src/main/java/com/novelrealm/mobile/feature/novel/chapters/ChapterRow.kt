@@ -51,6 +51,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadIndicator
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
@@ -100,7 +101,7 @@ data class ChapterRowActions(
 
 /** The title a chapter shows under the novel's display mode: its name, or its number alone. */
 internal fun Novel.chapterTitle(chapter: Chapter): UiText {
-    val byNumber = displayMode == Novel.CHAPTER_DISPLAY_NUMBER && chapter.isRecognizedNumber
+    val byNumber = displayMode == ChapterSettings.CHAPTER_DISPLAY_NUMBER && chapter.isRecognizedNumber
 
     return chapterDisplayTitle(if (byNumber) "" else chapter.name, chapter.chapterNumber)
 }

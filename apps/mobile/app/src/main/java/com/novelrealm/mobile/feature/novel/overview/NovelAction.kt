@@ -1,8 +1,8 @@
 package com.novelrealm.mobile.feature.novel.overview
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
-import com.novelrealm.mobile.core.data.novelpage.ChapterFlagChange
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.download.ChapterDownloadTap
 import com.novelrealm.mobile.core.ui.download.DownloadAmount

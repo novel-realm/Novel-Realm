@@ -13,8 +13,8 @@
 package com.novelrealm.mobile.feature.novel.chapterfilter
 
 import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novelpage.ChapterFlagChange
 import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
+import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive

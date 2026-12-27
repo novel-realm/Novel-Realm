@@ -17,8 +17,7 @@ package com.novelrealm.mobile.feature.library.pipeline
 
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.preference.library.LibrarySort
-import java.text.Collator
-import java.util.Locale
+import com.novelrealm.mobile.core.preference.library.titleCollator
 import kotlin.random.Random
 
 val Category?.sort: LibrarySort
@@ -59,8 +58,7 @@ private fun sorted(sort: LibrarySort, ids: List<Long>, favoritesById: Map<Long, 
     return ids.mapNotNull { favoritesById[it] }.sortedWith(comparator).map { it.id }
 }
 
-// The collator ignores case already, and lowercasing at each comparison is slow on a large library
-private val collator: Collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
+private val collator = titleCollator()
 
 private val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { first, second ->
     collator.compare(first.libraryNovel.novel.title, second.libraryNovel.novel.title)

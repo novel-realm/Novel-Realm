@@ -10,65 +10,63 @@
 // Ported from mihonapp/mihon at 6770b88, the pages of app/src/main/java/eu/kanade/presentation/manga/
 // ChapterSettingsDialog.kt.
 // Modified for Novel Realm: the kit's rows, a tri-state filter told by the kit's FilterChoice.
-package com.novelrealm.mobile.feature.novel.chapterfilter
+package com.novelrealm.mobile.core.ui.chapterfilter
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.chapterlookup.bookmarkedFilter
-import com.novelrealm.mobile.core.data.chapterlookup.downloadedFilter
-import com.novelrealm.mobile.core.data.chapterlookup.unreadFilter
-import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novelpage.ChapterFlagChange
 import com.novelrealm.mobile.core.designsystem.settingsitem.FilterChoice
 import com.novelrealm.mobile.core.designsystem.settingsitem.RadioItem
 import com.novelrealm.mobile.core.designsystem.settingsitem.SortItem
 import com.novelrealm.mobile.core.designsystem.settingsitem.TriStateItem
+import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 
 /** Mihon's filters; the downloaded one is held at Include while the downloaded-only mode is on. */
 @Composable
-internal fun FilterPage(novel: Novel, downloadedOnly: Boolean, onChange: (ChapterFlagChange) -> Unit) {
+internal fun FilterPage(settings: ChapterSettings, downloadedOnly: Boolean, onChange: (ChapterFlagChange) -> Unit) {
     val downloaded: (FilterChoice) -> Unit = { next ->
-        onChange(ChapterFlagChange.DownloadedFilter(next.flag(Novel.CHAPTER_SHOW_DOWNLOADED,
-            Novel.CHAPTER_SHOW_NOT_DOWNLOADED)))
+        onChange(ChapterFlagChange.DownloadedFilter(next.flag(ChapterSettings.CHAPTER_SHOW_DOWNLOADED,
+            ChapterSettings.CHAPTER_SHOW_NOT_DOWNLOADED)))
     }
 
     TriStateItem(stringResource(R.string.novel_chapter_filter_downloaded_label),
-        novel.downloadedFilter(downloadedOnly).choice(), downloaded.takeUnless { downloadedOnly })
+        settings.downloadedFilter(downloadedOnly).choice(), downloaded.takeUnless { downloadedOnly })
 
-    TriStateItem(stringResource(R.string.novel_chapter_filter_unread_label), novel.unreadFilter.choice(), { next ->
-        onChange(ChapterFlagChange.UnreadFilter(next.flag(Novel.CHAPTER_SHOW_UNREAD, Novel.CHAPTER_SHOW_READ)))
+    TriStateItem(stringResource(R.string.novel_chapter_filter_unread_label), settings.unreadFilter.choice(), { next ->
+        onChange(ChapterFlagChange.UnreadFilter(next.flag(ChapterSettings.CHAPTER_SHOW_UNREAD,
+            ChapterSettings.CHAPTER_SHOW_READ)))
     })
 
-    TriStateItem(stringResource(R.string.novel_chapter_filter_bookmarked_label), novel.bookmarkedFilter.choice(),
+    TriStateItem(stringResource(R.string.novel_chapter_filter_bookmarked_label), settings.bookmarkedFilter.choice(),
         { next ->
-            onChange(ChapterFlagChange.BookmarkFilter(next.flag(Novel.CHAPTER_SHOW_BOOKMARKED,
-                Novel.CHAPTER_SHOW_NOT_BOOKMARKED)))
+            onChange(ChapterFlagChange.BookmarkFilter(next.flag(ChapterSettings.CHAPTER_SHOW_BOOKMARKED,
+                ChapterSettings.CHAPTER_SHOW_NOT_BOOKMARKED)))
         })
 }
 
 @Composable
-internal fun SortPage(novel: Novel, onChange: (ChapterFlagChange) -> Unit) {
+internal fun SortPage(settings: ChapterSettings, onChange: (ChapterFlagChange) -> Unit) {
     listOf(
-        R.string.novel_chapter_sort_source_label to Novel.CHAPTER_SORTING_SOURCE,
-        R.string.novel_chapter_sort_number_label to Novel.CHAPTER_SORTING_NUMBER,
-        R.string.novel_chapter_sort_upload_label to Novel.CHAPTER_SORTING_UPLOAD_DATE,
-        R.string.novel_chapter_sort_title_label to Novel.CHAPTER_SORTING_ALPHABET,
+        R.string.novel_chapter_sort_source_label to ChapterSettings.CHAPTER_SORTING_SOURCE,
+        R.string.novel_chapter_sort_number_label to ChapterSettings.CHAPTER_SORTING_NUMBER,
+        R.string.novel_chapter_sort_upload_label to ChapterSettings.CHAPTER_SORTING_UPLOAD_DATE,
+        R.string.novel_chapter_sort_title_label to ChapterSettings.CHAPTER_SORTING_ALPHABET,
     ).forEach { (label, mode) ->
-        SortItem(stringResource(label), novel.sortDescending().takeIf { novel.sorting == mode }) {
+        SortItem(stringResource(label), settings.sortDescending().takeIf { settings.sorting == mode }) {
             onChange(ChapterFlagChange.Sorting(mode))
         }
     }
 }
 
 @Composable
-internal fun DisplayPage(novel: Novel, onChange: (ChapterFlagChange) -> Unit) {
+internal fun DisplayPage(settings: ChapterSettings, onChange: (ChapterFlagChange) -> Unit) {
     listOf(
-        R.string.novel_chapter_display_title_label to Novel.CHAPTER_DISPLAY_NAME,
-        R.string.novel_chapter_display_number_label to Novel.CHAPTER_DISPLAY_NUMBER,
+        R.string.novel_chapter_display_title_label to ChapterSettings.CHAPTER_DISPLAY_NAME,
+        R.string.novel_chapter_display_number_label to ChapterSettings.CHAPTER_DISPLAY_NUMBER,
     ).forEach { (label, mode) ->
-        RadioItem(stringResource(label), novel.displayMode == mode) { onChange(ChapterFlagChange.DisplayMode(mode)) }
+        RadioItem(stringResource(label), settings.displayMode == mode) { onChange(ChapterFlagChange.DisplayMode(mode)) }
     }
 }
 
