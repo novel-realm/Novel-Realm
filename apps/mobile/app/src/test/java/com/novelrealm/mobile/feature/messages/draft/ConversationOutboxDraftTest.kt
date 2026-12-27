@@ -27,10 +27,7 @@ internal class ConversationOutboxDraftTest : ConversationOutboxTestBase() {
     @Test
     fun decliningTermsOnReconnectKeepsNewlyProtectedWordsOutOfTheSavedReply() = runTest {
         val root = message(Instant.EPOCH).copy(senderId = chat.member.id)
-        state = state.copy(messages = listOf(root))
-        outbox.compose(ConversationAction.Reply(root))
-        outbox.compose(ConversationAction.Text("My reply"))
-        outbox.send()
+        queueReply(root, "My reply")
         assertEquals(root.text, state.pending.single().draft.reply?.excerpt)
 
         state = state.copy(messages = listOf(root.copy(spoiler = true)))
@@ -185,6 +182,14 @@ internal class ConversationOutboxDraftTest : ConversationOutboxTestBase() {
         outbox.compose(ConversationAction.Text(state.draft.text.replace("@Reader1 ", "")))
         mention(MENTIONS + 1)
         assertEquals((2L..MENTIONS + 1).toList(), state.draft.mentions.map { it.id })
+    }
+
+    /** Leaves [text], written in answer to [root], waiting for a network. */
+    private suspend fun queueReply(root: DirectMessageResponse, text: String) {
+        state = state.copy(messages = listOf(root))
+        outbox.compose(ConversationAction.Reply(root))
+        outbox.compose(ConversationAction.Text(text))
+        outbox.send()
     }
 
     private fun mention(id: Long) {
