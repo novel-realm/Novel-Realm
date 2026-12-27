@@ -44,8 +44,9 @@ class BookBackdropTest {
         Canvas(picture).drawRect(0f, 0f, 256f, 768f, Paint())
         cover.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-        val rows = List(10) { async { loader.execute(backdropRequest(context, cover)) as SuccessResult } }.awaitAll()
-        val again = loader.execute(backdropRequest(context, cover)) as SuccessResult
+        val request = backdropRequest(context, cover, dark = false)
+        val rows = List(10) { async { loader.execute(request) as SuccessResult } }.awaitAll()
+        val again = loader.execute(request) as SuccessResult
         val bitmap = again.image.toBitmap()
 
         assertEquals(1, rows.count { it.dataSource != DataSource.MEMORY_CACHE })
@@ -53,6 +54,25 @@ class BookBackdropTest {
         assertSame(rows.first().image, again.image)
         assertTrue(bitmap.width < bitmap.height && bitmap.height <= 128)
         assertTrue(Color.red(bitmap.getPixel(bitmap.width / 2, 0)) in 1..254)
+        loader.shutdown()
+    }
+
+    @Test
+    fun anAlmostWhiteCoverIsSoftenedForTheDarkThemeAloneEvenWhenTheOtherOneIsStillInMemory() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val loader = ImageLoader.Builder(context).build()
+        val cover = folder.newFile("white.png")
+        cover.outputStream().use { file ->
+            createBitmap(64, 96).apply { eraseColor(Color.WHITE) }.compress(Bitmap.CompressFormat.PNG, 100, file)
+        }
+
+        val shades = listOf(false, true, false).map { dark ->
+            val drawn = loader.execute(backdropRequest(context, cover, dark)) as SuccessResult
+
+            Color.red(drawn.image.toBitmap().getPixel(0, 0))
+        }
+
+        assertEquals(listOf(255, 168, 255), shades)
         loader.shutdown()
     }
 }

@@ -26,6 +26,7 @@ import coil3.size.Scale
 import coil3.size.Size
 import coil3.transform.Transformation
 import com.novelrealm.mobile.core.ui.image.blurredCopy
+import com.novelrealm.mobile.core.ui.image.softenedIfLight
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
 import com.novelrealm.mobile.core.ui.novel.coverData
 
@@ -54,12 +55,13 @@ fun BookBackdrop(cover: Any?, surface: BookSurface, modifier: Modifier = Modifie
     val colors = MaterialTheme.colorScheme
     val base = if (surface == BookSurface.Composer) colors.surfaceContainerHighest else colors.background
     val model = coverData(cover)
-    val opacity = if (materialDark()) surface.opacity else BookSurface.Novel.opacity
+    val dark = materialDark()
+    val opacity = if (dark) surface.opacity else BookSurface.Novel.opacity
 
     Box(modifier.background(base)) {
         if (model != null) {
             val context = LocalContext.current.applicationContext
-            val request = remember(context, model) { backdropRequest(context, model) }
+            val request = remember(context, model, dark) { backdropRequest(context, model, dark) }
 
             AsyncImage(request, null, Modifier.matchParentSize().fade(surface, base),
                 contentScale = ContentScale.Crop, alpha = opacity)
@@ -81,12 +83,20 @@ private fun Modifier.fade(surface: BookSurface, color: Color) = clipToBounds().d
 }
 
 // Coil keys a transformation by the image and requested size. All surfaces use the same size, even on rotation.
-internal fun backdropRequest(context: Context, model: Any): ImageRequest =
+internal fun backdropRequest(context: Context, model: Any, dark: Boolean): ImageRequest =
     ImageRequest.Builder(context).data(model).size(THUMBNAIL_PIXELS).scale(Scale.FIT).precision(Precision.EXACT)
-        .allowHardware(false).transformations(CoverBlur).crossfade(false).build()
+        .allowHardware(false).transformations(if (dark) DarkCoverBlur else CoverBlur)
+        .crossfade(false).build()
 
 private object CoverBlur : Transformation() {
     override val cacheKey = "novelrealm.cover.blur"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap = input.blurredCopy()
+}
+
+/** A cover almost white would light the dark page up under the small pale words, such as the age of a post. */
+private object DarkCoverBlur : Transformation() {
+    override val cacheKey = "novelrealm.cover.blur.dark"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap = input.blurredCopy().softenedIfLight()
 }
