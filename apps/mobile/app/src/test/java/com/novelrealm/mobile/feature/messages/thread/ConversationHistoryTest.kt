@@ -12,7 +12,10 @@ import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.MessagingStreamResponse
+import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
+import com.novelrealm.mobile.core.data.messagecache.CachedInbox
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
@@ -59,15 +62,21 @@ class ConversationHistoryTest {
     private var page = listOf(hidden, ordinary)
     private val asked = mutableListOf<Long?>()
     private var offline = false
+    private var olderOffline = false
+    private var refused = false
+    private var pageRefused = false
     private val conversations = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
-        override suspend fun conversation(id: Long) = remote
+        override suspend fun conversation(id: Long) =
+            if (refused) throw refusal(404, "CONVERSATION_UNAVAILABLE") else remote
     }
 
     private val messages = object : DirectMessageApi by unusedApi<DirectMessageApi>() {
         override suspend fun messages(id: Long, before: Long?, after: Long?, limit: Int?): DirectMessagePageResponse {
             asked += before
 
-            if (offline) throw IOException("offline")
+            if (offline || (olderOffline && before != null)) throw IOException("offline")
+
+            if (pageRefused) throw refusal(404, "CONVERSATION_UNAVAILABLE")
 
             val rows = page.filter { before == null || it.id < before }.takeLast(PAGE)
 
@@ -77,6 +86,53 @@ class ConversationHistoryTest {
 
         override suspend fun message(id: Long, messageId: Long, reveal: Boolean?) =
             if (reveal == true) listOf(revealed, openPost).first { it.id == messageId } else hidden
+    }
+
+    @Test
+    fun revealingAMarkedMessageIsLocalAndAnEditCoversItAgain() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        val text = ordinary.copy(share = null, kind = MessageKind.TEXT, text = "Secret", spoiler = true)
+        state = ConversationUiState(chat = chat, messages = listOf(text))
+
+        history.reveal(text.id)
+        assertEquals(setOf(text.id), state.revealed)
+        assertEquals(text, state.messages.single())
+
+        page = listOf(text.copy(editedAt = "2026-12-01T13:14:00Z", text = "Another secret"))
+        history.refresh()
+
+        assertEquals(emptySet<Long>(), state.revealed)
+        assertEquals(page, state.messages)
+    }
+
+    @Test
+    fun aChangeDuringRevealRefreshesTheProtectedRowBeforeAnotherTap() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        state = ConversationUiState(chat = chat, messages = listOf(hidden.copy(spoiler = true)))
+
+        history.reveal(hidden.id)
+        assertEquals(hidden, state.messages.first())
+        assertTrue(state.revealed.isEmpty())
+
+        history.reveal(hidden.id)
+        assertEquals(revealed, state.messages.first())
+        assertEquals(hidden, cache.conversation(chat.id)?.messages?.first())
+    }
+
+    @Test
+    fun oneRevealOpensTheReadingGateAndTheMarkAndNeverChangesTheCache() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        history.refresh()
+
+        history.reveal(hidden.id)
+        history.reveal(hidden.id)
+
+        assertEquals(revealed, state.messages.first())
+        assertEquals(setOf(hidden.id), state.revealed)
+        assertEquals(hidden, cache.conversation(chat.id)?.messages?.first())
     }
 
     @Test
@@ -135,6 +191,118 @@ class ConversationHistoryTest {
         assertEquals(true, state.messages.first().share?.spoilerHidden)
         assertNull(state.messages.first().share?.quoteText)
         assertEquals(ordinary, state.messages.last())
+    }
+
+    @Test
+    fun aFreshHeaderProtectsAnOpenPageEvenIfTheConnectionBreaksBeforeItsMessages() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        val text = ordinary.copy(kind = MessageKind.TEXT, share = null, text = "Ending")
+        val hidden = text.copy(text = null, spoiler = true, spoilerHidden = true)
+        page = listOf(text)
+        remote = chat.copy(lastMessage = text)
+        history.refresh()
+
+        remote = chat.copy(lastMessage = hidden)
+        offline = true
+        history.refresh()
+
+        assertNotNull(state.error)
+        assertEquals(hidden, state.messages.single())
+        assertEquals(hidden, cache.conversation(chat.id)?.messages?.single())
+    }
+
+    @Test
+    fun aBlockAndAWithdrawalInTheSameHeaderProtectTheOpenPageBeforeItReloads() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        remote = chat.copy(lastMessage = ordinary)
+        history.refresh()
+
+        val withdrawn = ordinary.copy(removed = true, share = null)
+        remote = chat.copy(closed = true, lastMessage = withdrawn)
+        offline = true
+        history.refresh()
+
+        assertTrue(state.readOnly)
+        assertEquals(withdrawn, state.messages.last())
+        assertEquals(withdrawn, cache.conversation(chat.id)?.messages?.last())
+    }
+
+    @Test
+    fun aFailedOlderPageCannotUndoAWithdrawalFromThePageJustReceived() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        page = (1L..6L).map { ordinary.copy(id = it) }
+        remote = chat.copy(lastMessage = page.last())
+        history.refresh()
+        history.older()
+
+        page = page.map { if (it.id == 5L) it.copy(removed = true, share = null) else it }
+        olderOffline = true
+        history.refresh()
+
+        assertNotNull(state.error)
+        assertEquals(page.takeLast(4), state.messages)
+        assertEquals(page.takeLast(2), cache.conversation(chat.id)?.messages)
+        assertEquals(3L, state.before)
+    }
+
+    @Test
+    fun aNewlyProtectedReplyTargetLosesItsPreviousRevealEvenIfThePageFails() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        val excerpt = ReplyResponse(null, ordinary.id, ordinary.kind, false, ordinary.senderId)
+        val reply = openPost.copy(reply = excerpt)
+        remote = chat.copy(lastMessage = reply)
+        page = listOf(ordinary, reply)
+        history.refresh()
+        state = state.copy(revealed = setOf(ordinary.id))
+
+        remote = chat.copy(lastMessage = reply.copy(reply = excerpt.copy(spoilerHidden = true)))
+        offline = true
+        history.refresh()
+
+        assertTrue(state.messages.first().spoilerHidden)
+        assertNull(state.messages.first().share?.quoteText)
+        assertFalse(ordinary.id in state.revealed)
+    }
+
+    @Test
+    fun aBlockOnAnotherDeviceRemovesTheRefusedConversationFromTheNextColdStart() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        cache.saveInbox(CachedInbox(listOf(chat)))
+        history.refresh()
+
+        refused = true
+        history.refresh()
+        assertNull(state.chat)
+        assertNotNull(state.error)
+
+        state = ConversationUiState()
+        history(cache).cached()
+
+        assertNull(state.chat)
+        assertTrue(cache.inbox()!!.rows.isEmpty())
+    }
+
+    @Test
+    fun losingAccessBetweenTheHeaderAndThePageRemovesTheHistoryButANetworkErrorKeepsIt() = runTest {
+        val cache = MessagingCacheStore(folder.root, { 7L }, Json, StandardTestDispatcher(testScheduler))
+        val history = history(cache)
+        history.refresh()
+
+        offline = true
+        history.refresh()
+        assertNotNull(cache.conversation(chat.id))
+
+        offline = false
+        pageRefused = true
+        history.refresh()
+
+        assertNull(state.chat)
+        assertNull(cache.conversation(chat.id))
     }
 
     @Test
