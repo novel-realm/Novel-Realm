@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.grid
+package com.novelrealm.mobile.core.ui.gifpicker.grid
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,8 +15,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.paging.NextPageFooter
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 
 private const val GRID_COLUMNS = 2
 private const val LOADING_MORE_KEY = "loading-more"

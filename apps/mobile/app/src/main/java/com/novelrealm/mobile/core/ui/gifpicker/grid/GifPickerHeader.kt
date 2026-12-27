@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.grid
+package com.novelrealm.mobile.core.ui.gifpicker.grid
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
@@ -15,7 +15,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchSpec
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.feature.reader.gif.picker.GifShelf
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifShelf
 
 private const val PROVIDER_MARK = "KLIPY"
 

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.picker
+package com.novelrealm.mobile.core.ui.gifpicker.picker
 
 import androidx.compose.runtime.Immutable
 import com.novelrealm.client.model.GifResponse

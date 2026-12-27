@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.grid
+package com.novelrealm.mobile.core.ui.gifpicker.grid
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,7 +32,7 @@ import com.novelrealm.mobile.core.ui.gif.GifRatioCache
 import com.novelrealm.mobile.core.ui.gif.GifSource
 import com.novelrealm.mobile.core.ui.gif.favoriteLabel
 import com.novelrealm.mobile.core.ui.gif.shownGifRatio
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
 
 /** The corners of a tile, those of the approved mockup, which the kit has no token for. */
 private val TileShape = NrShape.medium

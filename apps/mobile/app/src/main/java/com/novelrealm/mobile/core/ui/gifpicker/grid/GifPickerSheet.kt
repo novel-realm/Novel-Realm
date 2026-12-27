@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.grid
+package com.novelrealm.mobile.core.ui.gifpicker.grid
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +33,10 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerContent
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
-import com.novelrealm.mobile.feature.reader.gif.picker.GifShelf
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerContent
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifShelf
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -51,7 +51,7 @@ internal fun GifPickerSheet(uiState: GifPickerUiState, onAction: (GifPickerActio
     modifier: Modifier = Modifier, owner: NrAppearance = materialAppearance()) {
     val lift = rememberNrLiftState()
     val events = remember(lift, onAction) { GifTileEvents(lift, onAction) }
-    // Made again when the query empties, on the shelf the view model is on by then.
+    // Made again when the query empties, on the shelf the picker is on by then.
     val pager = if (uiState.searching) null else rememberPagerState(uiState.shelf.ordinal) { GifShelf.entries.size }
     val scope = rememberCoroutineScope()
 
@@ -82,7 +82,7 @@ internal fun GifPickerSheet(uiState: GifPickerUiState, onAction: (GifPickerActio
 }
 
 /**
- * One page per shelf. The view model is asked for a shelf once the pager settles on it, so that a swipe, or a tap that
+ * One page per shelf. The picker is asked for a shelf once the pager settles on it, so that a swipe, or a tap that
  * passes over several pages, loads only the shelf it stops on; a page it passes over shows that shelf loading. A
  * lifted GIF holds the pages still, as its finger slides onto its menu.
  */
@@ -100,7 +100,7 @@ private fun NrAppearance.ShelfPages(pager: PagerState, uiState: GifPickerUiState
         }
     }
 
-    // The view model moves the shelf alone when the picker opens again, back on the trending GIFs.
+    // The picker moves the shelf alone when the picker opens again, back on the trending GIFs.
     LaunchedEffect(pager, uiState.selectedShelf) {
         val shelf = uiState.selectedShelf
 

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.picker
+package com.novelrealm.mobile.core.ui.gifpicker.picker
 
 import androidx.annotation.StringRes
 import com.novelrealm.mobile.R

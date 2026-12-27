@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.picker
+package com.novelrealm.mobile.core.ui.gifpicker.picker
 
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.designsystem.text.UiText

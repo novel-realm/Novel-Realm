@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.grid
+package com.novelrealm.mobile.core.ui.gifpicker.grid
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -21,9 +21,9 @@ import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
-import com.novelrealm.mobile.feature.reader.gif.picker.GifShelf
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifShelf
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals

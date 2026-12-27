@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.grid
+package com.novelrealm.mobile.core.ui.gifpicker.grid
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -17,8 +17,8 @@ import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.gif.favoriteLabel
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerAction
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerUiState
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 
 /**
  * The menu of the GIF a long press lifted, the one of the quotes of a profile: the GIF larger at its proportions, then
