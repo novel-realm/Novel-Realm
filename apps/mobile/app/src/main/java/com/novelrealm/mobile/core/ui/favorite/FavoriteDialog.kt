@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/browse/
 // BrowseSourceScreen.kt (the dialogs of the long press).
 // Modified for Novel Realm to share the confirmation with the library and the novel page.
-package com.novelrealm.mobile.feature.explore.favorite
+package com.novelrealm.mobile.core.ui.favorite
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,15 +23,16 @@ import com.novelrealm.mobile.core.ui.category.RemoveNovelDialog
 import com.novelrealm.mobile.core.ui.category.RemoveNovelPrompt
 
 @Composable
-fun FavoriteDialog(question: FavoriteQuestion, events: FavoriteEvents, modifier: Modifier = Modifier) {
+fun FavoriteDialog(question: FavoriteQuestion?, events: FavoriteEvents, modifier: Modifier = Modifier) {
     when (question) {
+        null -> Unit
         is FavoriteQuestion.Remove -> RemoveNovelDialog(RemoveNovelPrompt(),
             RemoveNovelActions(events.onDismiss) { _, _ -> events.onRemove() }, modifier)
         is FavoriteQuestion.Duplicates -> DuplicateNovelDialog(question.duplicates, DuplicateNovelActions(
             onDismissRequest = events.onDismiss,
             onConfirm = { events.onAddDuplicate(question) },
             onOpenNovel = events.onOpenNovel,
-            onMigrate = { events.onMigrate(it, question.novel.id) },
+            onMigrate = { events.onMigrate(it, question.novelId) },
         ), modifier)
         is FavoriteQuestion.Categories -> ChangeCategoryDialog(question.selection, ChangeCategoryActions(
             onDismissRequest = events.onDismiss,
