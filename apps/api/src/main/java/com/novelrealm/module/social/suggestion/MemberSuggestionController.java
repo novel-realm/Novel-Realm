@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.novelrealm.module.discussion.mention.MentionSuggestionResponse;
+import com.novelrealm.module.social.conversation.PostMentionService;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 @RestController
@@ -21,9 +23,16 @@ import com.novelrealm.platform.web.CursorPageResponse;
 class MemberSuggestionController {
 
     private final MemberSuggestionService suggestions;
+    private final PostMentionService mentions;
 
-    MemberSuggestionController(MemberSuggestionService suggestions) {
+    MemberSuggestionController(MemberSuggestionService suggestions, PostMentionService mentions) {
         this.suggestions = suggestions;
+        this.mentions = mentions;
+    }
+
+    @GetMapping("/social/mention-suggestions")
+    List<MentionSuggestionResponse> postMentionSuggestions(@RequestParam(defaultValue = "") String query, Authentication auth) {
+        return mentions.suggest(auth.getName(), query);
     }
 
     @GetMapping("/members/suggestions")

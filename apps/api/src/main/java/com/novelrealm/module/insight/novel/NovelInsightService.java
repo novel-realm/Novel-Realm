@@ -157,7 +157,7 @@ class NovelInsightService {
                 .collect(Collectors.toMap(NovelReaderResponse::memberId, NovelReaderResponse::chapter));
 
         return jdbc.sql("""
-                SELECT r.id, r.user_id, u.pseudo, r.rating, coalesce(r.body, r.hidden_body) AS body,
+                SELECT r.id, r.user_id, u.pseudo, r.rating, r.spoiler, coalesce(r.body, r.hidden_body) AS body,
                     r.created_at AT TIME ZONE 'UTC' AS written_at
                 FROM review r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
                 WHERE r.novel_id = :novel AND (CAST(:team AS boolean) IS NULL OR u.team = :team)
@@ -166,7 +166,7 @@ class NovelInsightService {
                 .query((row, index) -> new NovelReviewResponse(row.getLong("id"), row.getLong("user_id"),
                         row.getString("pseudo"), row.getInt("rating"), row.getString("body"),
                         chapters.get(row.getLong("user_id")),
-                        row.getObject("written_at", OffsetDateTime.class).toInstant())).list();
+                        row.getObject("written_at", OffsetDateTime.class).toInstant(), row.getBoolean("spoiler"))).list();
     }
 
     private List<NovelSheetResponse> sheets(InsightGroupType group, long novelId) {

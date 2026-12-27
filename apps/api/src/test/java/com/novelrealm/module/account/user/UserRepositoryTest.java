@@ -14,8 +14,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.PostgresFunctionCallsGateTest.FunctionCalls;
 
 @DataJpaTest
 @Import(PostgresContainerConfiguration.class)
@@ -118,6 +120,19 @@ class UserRepositoryTest {
 
         assertThat(pseudos(users.findMentionCandidates("ali", List.of(), requester, 8)))
                 .containsExactly("Alice", "ALINE", "jean-alix", "MaryAlison", "Zalicia");
+    }
+
+    @Test
+    void mentionLookupChecksRestrictionsOnceForAllMatchingNames(@Autowired JdbcClient jdbc) {
+        long requester = user("Requester");
+        jdbc.sql("""
+                INSERT INTO users (pseudo, email, created_at, updated_at)
+                SELECT 'Reader' || n, n || '@example.com', now(), now() FROM generate_series(1, 100) n
+                """).update();
+        var checks = new FunctionCalls(jdbc, "social_hidden");
+
+        assertThat(users.findMentionCandidates("read", List.of(), requester, 8)).hasSize(8);
+        assertThat(checks.count()).isLessThanOrEqualTo(1L);
     }
 
     @Test

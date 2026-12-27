@@ -1,5 +1,7 @@
 package com.novelrealm.module.catalog.merge;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -21,7 +23,12 @@ public class WorkMergeLogService {
     /** The work an id names now: the id itself, unless a merge absorbed it, past every later merge. */
     @Transactional(readOnly = true)
     public Long currentWorkOf(Long novelId) {
-        return mergeRepository.findCurrentWorkOf(novelId).orElse(novelId);
+        return currentWorksOf(List.of(novelId)).getFirst();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> currentWorksOf(Collection<Long> novelIds) {
+        return novelIds.isEmpty() ? List.of() : mergeRepository.findCurrentWorks(novelIds.toArray(Long[]::new));
     }
 
     /** The merge that absorbed this work, if one did. */

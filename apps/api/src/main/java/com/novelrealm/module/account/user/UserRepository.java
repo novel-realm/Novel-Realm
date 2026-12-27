@@ -99,7 +99,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     /** Clients highlight matches using the same canonical decomposition and combining-mark removal. */
     @Query(value = """
             SELECT u.* FROM users u
-            CROSS JOIN LATERAL (SELECT search_plain(u.pseudo) AS plain) p
+            CROSS JOIN LATERAL (SELECT search_plain(u.pseudo) AS plain OFFSET 0) p
             CROSS JOIN LATERAL (
                 SELECT lower(p.plain) AS name,
                        ' ' || lower(regexp_replace(regexp_replace(p.plain, '([a-z0-9])([A-Z])', '\\1 \\2', 'g'),
@@ -107,7 +107,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
                        search_fold(:pattern) AS query,
                        array_position(CAST(:closest AS bigint[]), u.id) AS closeness) f
             WHERE u.id <> :excludedId AND u.deleted_at IS NULL
-              AND NOT CASE WHEN :mentioning THEN social_hidden(:excludedId, u.id) ELSE social_blocked(:excludedId, u.id) END
+              AND u.id NOT IN (SELECT member_id FROM social_restrictions_for(:excludedId) WHERE :mentioning OR blocked)
               AND CASE WHEN f.query = '' THEN f.closeness IS NOT NULL
                        ELSE strpos(f.name, f.query) > 0 END
             ORDER BY CASE WHEN starts_with(f.name, f.query) THEN 0

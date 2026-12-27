@@ -96,10 +96,6 @@ public class EventStreamService {
         close("member:" + member);
     }
 
-    public static String bell(long member) {
-        return "notifications:" + member;
-    }
-
     SseEmitter open(String topic, int limit) {
         return open(topic, null, limit);
     }

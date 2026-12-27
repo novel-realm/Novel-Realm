@@ -32,9 +32,7 @@ public class NovelCatalogService {
      */
     @Transactional(readOnly = true)
     public NovelResponse requireNovel(Long novelId) {
-        return novelRepository.findById(novelId)
-                .map(NovelResponse::from)
-                .orElseThrow(() -> new NovelNotFoundException(novelId));
+        return NovelResponse.from(novelRepository.require(novelId));
     }
 
     /**
@@ -77,7 +75,7 @@ public class NovelCatalogService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean rewriteFields(Long novelId, String title, String author, @Nullable String coverUrl) {
-        return requireEntity(novelId).rewrite(title, author, coverUrl);
+        return novelRepository.require(novelId).rewrite(title, author, coverUrl);
     }
 
     /**
@@ -127,6 +125,12 @@ public class NovelCatalogService {
         return Optional.of(mergeLog.currentWorkOf(novelId)).filter(novelRepository::existsById);
     }
 
+    /** Resolve a whole filter in one lookup, retaining unknown ids so they still match nothing. */
+    @Transactional(readOnly = true)
+    public List<Long> currentWorkIds(Collection<Long> novelIds) {
+        return mergeLog.currentWorksOf(novelIds);
+    }
+
     @Transactional(readOnly = true)
     public boolean exists(Long novelId) {
         return novelRepository.existsById(novelId);
@@ -135,10 +139,6 @@ public class NovelCatalogService {
     /** Once the other modules moved what they held of the absorbed work, its row goes. */
     @Transactional
     public void absorb(Long absorbedNovelId) {
-        novelRepository.delete(requireEntity(absorbedNovelId));
-    }
-
-    private NovelEntity requireEntity(Long novelId) {
-        return novelRepository.findById(novelId).orElseThrow(() -> new NovelNotFoundException(novelId));
+        novelRepository.delete(novelRepository.require(absorbedNovelId));
     }
 }

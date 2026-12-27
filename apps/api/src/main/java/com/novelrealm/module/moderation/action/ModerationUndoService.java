@@ -92,7 +92,7 @@ class ModerationUndoService {
         }
 
         if (before.marked()) {
-            messages.markSpoiler(action.targetId(), false);
+            messages.markSpoiler(kind, action.targetId(), false);
         }
 
         if (before.anchor() != null) {

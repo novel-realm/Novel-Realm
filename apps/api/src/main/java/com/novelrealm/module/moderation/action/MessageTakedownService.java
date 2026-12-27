@@ -82,9 +82,15 @@ public class MessageTakedownService {
         }
     }
 
-    /** Marks the comment of a passage as a spoiler or not, and tells whether that changed it. */
-    public boolean markSpoiler(long passageComment, boolean spoiler) {
-        return passageComments.markSpoiler(passageComment, spoiler);
+    /** Undo only changes the team's mark. */
+    public boolean markSpoiler(Target kind, long id, boolean spoiler) {
+        return switch (kind) {
+            case CHAPTER_COMMENT -> chapterComments.markSpoiler(id, spoiler);
+            case REPLY -> replies.markSpoiler(id, spoiler);
+            case PASSAGE_COMMENT -> passageComments.markSpoiler(id, spoiler);
+            case REVIEW -> reviews.markSpoiler(id, spoiler);
+            case MEMBER, CONVERSATION, POST, MESSAGE -> throw notAllowed();
+        };
     }
 
     /** Keeps a post for those who read a chapter of its novel, and gives its former anchor. */

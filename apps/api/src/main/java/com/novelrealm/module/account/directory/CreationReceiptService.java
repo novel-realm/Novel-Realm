@@ -34,11 +34,18 @@ public class CreationReceiptService {
     }
 
     public enum Operation {
-        CHAPTER_COMMENT, PASSAGE_COMMENT, POST_REPLY
+        CHAPTER_COMMENT, PASSAGE_COMMENT, POST_REPLY, POST_COMMENT
     }
 
     /** The target id belongs to the request, so reusing a key in another discussion is a conflict. */
     public record Submission(long author, Operation operation, @Nullable String key, long target, Object request) {}
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean recorded(long author, Operation operation, String key) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT FROM creation_receipt WHERE author_id = ? AND operation = ? AND request_key = ?)
+                """).params(author, operation.name(), key).query(Boolean.class).single();
+    }
 
     /**
      * Called with the author's writer lock already held, in the same transaction as the insert. Only the result id

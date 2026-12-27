@@ -45,7 +45,6 @@ class MemberCommentPlaceService {
         var content = row.content();
         var place = row.place();
         var standing = row.standing();
-        var chapter = located.chapter(place.chapterId());
 
         return new MemberCommentResponse(row.id(), row.kind(), place.novelId(), place.novelTitle(), place.coverUrl(),
                 place.chapterId(), place.chapterNumber(), place.chapterTitle(), anchor.storedIndex(),
@@ -55,7 +54,7 @@ class MemberCommentPlaceService {
                 standing.reply(), standing.edited(), standing.likes(), standing.replyCount(), standing.createdAt(),
                 content == null, standing.spoiler(), anchor.hash(), anchor.prevHash(), anchor.nextHash(),
                 located.novel(place.novelId(), place.chapterId()),
-                content == null && chapter != null ? chapter.untitled() : chapter);
+                located.chapter(place.chapterId(), !place.chapterTitle().isEmpty()));
     }
 
     /** The mentions of the open comments of a kind, by comment: the ids of the two kinds overlap. */

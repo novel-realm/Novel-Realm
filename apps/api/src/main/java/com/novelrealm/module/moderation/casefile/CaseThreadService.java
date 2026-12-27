@@ -32,8 +32,11 @@ class CaseThreadService {
                 FROM social_post p LEFT JOIN review v ON v.id = p.review_id LEFT JOIN passage_annotation q ON q.id = p.quote_id
                 WHERE :kind IN ('POST', 'REPLY') AND p.id = :thread
                 UNION ALL
-                SELECT y.id, y.author_id, false, :kind = 'REPLY' AND y.id = :target, y.body
+                SELECT y.id, y.author_id, false, :kind = 'REPLY' AND y.id = :target, nullif(y.body, '')
                 FROM social_reply y WHERE :kind IN ('POST', 'REPLY') AND y.post_id = :thread
+                    AND (:kind = 'POST' OR NOT EXISTS (SELECT FROM social_reply WHERE id = :target)
+                        OR coalesce(y.parent_id, y.id) = (
+                            SELECT coalesce(parent_id, id) FROM social_reply WHERE id = :target))
                 UNION ALL
                 SELECT :target, :member, false, true, NULL
                 WHERE :kind = 'REPLY' AND NOT EXISTS (SELECT 1 FROM social_reply WHERE id = :target)

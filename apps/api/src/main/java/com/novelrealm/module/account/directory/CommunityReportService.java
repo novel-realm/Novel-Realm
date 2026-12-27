@@ -131,13 +131,16 @@ public class CommunityReportService {
         return switch (kind) {
             case CONVERSATION -> "SELECT :target AS conversation_id";
             case MESSAGE -> """
-                    SELECT kind, body, gif_url, novel_title, chapter_number, quote_text, quote_spoiler, post_id, cover_url,
+                    SELECT kind, body, is_spoiler, gif_url, novel_title, chapter_number, quote_text, quote_spoiler, post_id, cover_url,
                         created_at, removed_at FROM dm_message WHERE id = :target
                     """;
             case MEMBER -> "SELECT pseudo, bio, avatar_url, banner_url FROM users WHERE id = :target";
             case POST -> """
-                    SELECT p.body, p.kind, p.novel_id, p.chapter_id, p.published_at, q.quoted_text, c.design, c.photo_url,
-                        p.is_spoiler, q.is_spoiler AS quote_spoiler, (p.is_spoiler OR coalesce(q.is_spoiler, false)) AS marked,
+                    SELECT p.body, p.kind, p.novel_id, p.chapter_id, p.published_at, p.updated_at, p.gif_url,
+                        (SELECT jsonb_agg(jsonb_build_object('userId', mentioned_user_id, 'handle', handle) ORDER BY id)
+                            FROM comment_mention WHERE source_kind = 'POST' AND source_id = p.id) AS mentions,
+                        q.quoted_text, c.design, c.photo_url,
+                        p.is_spoiler, q.spoiler AS quote_spoiler, social_post_marked(p.is_spoiler, q.spoiler, r.spoiler) AS marked,
                         r.rating, r.body AS review, (SELECT jsonb_agg(jsonb_build_object('url', url, 'alt', alt) ORDER BY position)
                         FROM social_media WHERE post_id = p.id) AS images
                     FROM social_post p LEFT JOIN passage_annotation q ON q.id = p.quote_id
@@ -145,10 +148,12 @@ public class CommunityReportService {
                     WHERE p.id = :target AND p.deleted_at IS NULL
                     """;
             case REPLY -> """
-                    SELECT r.body, r.post_id, r.published_at, p.body AS parent_body FROM social_reply r
-                    JOIN social_post p ON p.id = r.post_id WHERE r.id = :target
+                    SELECT r.body, r.post_id, r.parent_id, r.published_at, r.gif_url, r.spoiler AS is_spoiler,
+                        CASE WHEN r.parent_id IS NULL THEN p.body ELSE root.body END AS parent_body
+                    FROM social_reply r LEFT JOIN social_reply root ON root.id = r.parent_id AND root.deleted_at IS NULL
+                    JOIN social_post p ON p.id = r.post_id WHERE r.id = :target AND r.deleted_at IS NULL
                     """;
-            case REVIEW -> "SELECT body, rating, novel_id, updated_at FROM review WHERE id = :target";
+            case REVIEW -> "SELECT body, rating, spoiler AS is_spoiler, novel_id, updated_at FROM review WHERE id = :target";
             case CHAPTER_COMMENT -> comment("chapter_comment", "");
             case PASSAGE_COMMENT -> comment("passage_annotation", ", c.block_index, c.text_hash");
         };
@@ -156,7 +161,7 @@ public class CommunityReportService {
 
     private static String comment(String table, String extra) {
         return """
-                SELECT c.body, c.gif_url, c.is_spoiler, c.chapter_id, c.created_at, c.parent_id, p.body AS parent_body %s
+                SELECT c.body, c.gif_url, c.spoiler AS is_spoiler, c.chapter_id, c.created_at, c.parent_id, p.body AS parent_body %s
                 FROM %s c LEFT JOIN %s p ON p.id = c.parent_id AND p.deleted_at IS NULL
                 WHERE c.id = :target AND c.deleted_at IS NULL
                 """.formatted(extra, table, table);

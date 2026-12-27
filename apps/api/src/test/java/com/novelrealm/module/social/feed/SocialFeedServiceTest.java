@@ -25,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.PostgresFunctionCallsGateTest.FunctionCalls;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.platform.web.CursorPageResponse;
@@ -120,15 +121,32 @@ class SocialFeedServiceTest {
         jdbc.sql("ANALYZE users, social_follow, social_post, social_hidden_post").update();
 
         Long calls = transactions.execute(status -> {
-            jdbc.sql("SET LOCAL track_functions = 'all'").update();
+            var checks = new FunctionCalls(jdbc, "social_can_read");
             feed.feed(viewerEmail, "following", null, 20);
 
-            return jdbc.sql("""
-                    SELECT coalesce(sum(calls), 0) FROM pg_stat_xact_user_functions WHERE funcname = 'social_can_read'
-                    """).query(Long.class).single();
+            return checks.count();
         });
 
         assertThat(calls).isLessThanOrEqualTo(10L);
+    }
+
+    @Test
+    void aLargeFollowingChecksVisibilityOnlyUntilThePageIsFull() {
+        jdbc.sql("""
+                INSERT INTO social_follow(follower_id, followed_id, status)
+                SELECT :viewer, id, 'FOLLOWING' FROM users WHERE id IN (:authors)
+                """).param("viewer", viewer).param("authors", users.subList(users.size() - STRANGERS, users.size())).update();
+        jdbc.sql("ANALYZE social_follow, social_post").update();
+
+        Long calls = transactions.execute(status -> {
+            var checks = new FunctionCalls(jdbc, "social_post_listed");
+            var page = feed.feed(viewerEmail, "following", null, 5);
+            assertThat(page.items()).hasSize(5);
+
+            return checks.count();
+        });
+
+        assertThat(calls).isLessThanOrEqualTo(6L);
     }
 
     private long member() {

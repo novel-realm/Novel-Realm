@@ -74,6 +74,12 @@ class MemberSafetyController {
         safety.reportContribution(auth.getName(), kind, id, request);
     }
 
+    @PostMapping("/community/POST_COMMENT/{id}/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reportPostComment(@PathVariable long id, @Valid @RequestBody SocialReportRequest request, Authentication auth) {
+        safety.reportContribution(auth.getName(), Target.REPLY, id, request);
+    }
+
     @PostMapping("/members/{id}/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void reportMember(@PathVariable long id, @Valid @RequestBody SocialReportRequest request, Authentication auth) {

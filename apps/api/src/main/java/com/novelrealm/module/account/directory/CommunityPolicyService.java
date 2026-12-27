@@ -82,14 +82,16 @@ public class CommunityPolicyService {
      * @throws ApiException {@code ACCOUNT_SUSPENDED} while a suspension is in force
      */
     public void requireNotSuspended(long member) {
-        boolean suspended = jdbc.sql("""
+        if (suspended(member)) {
+            throw new ApiException(AccountErrorKind.ACCOUNT_SUSPENDED);
+        }
+    }
+
+    public boolean suspended(long member) {
+        return jdbc.sql("""
                 SELECT EXISTS (SELECT FROM member_suspension
                     WHERE user_id = ? AND lifted_at IS NULL AND (ends_at IS NULL OR ends_at > now()))
                 """).param(member).query(Boolean.class).single();
-
-        if (suspended) {
-            throw new ApiException(AccountErrorKind.ACCOUNT_SUSPENDED);
-        }
     }
 
     /** Call after identifying a replay. Rollback refunds the reservation if the write fails. */

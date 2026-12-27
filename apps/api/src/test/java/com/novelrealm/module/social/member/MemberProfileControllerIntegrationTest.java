@@ -109,7 +109,7 @@ class MemberProfileControllerIntegrationTest {
         assertThat(get(owner, posts).get("items").size()).isEqualTo(3);
         assertThat(preview).isEqualTo(get(visitor, posts).get("items"));
         assertThat(preview.size()).isEqualTo(get(owner, owner.profile() + "?preview=true").get("postCount").asInt());
-        assertThat(preview.findValues("spoilerHidden").toString()).isEqualTo("[true, false]");
+        assertThat(preview.findValues("spoiler").toString()).isEqualTo("[true, false]");
         call(visitor, "GET", posts + "?preview=true", null, 404);
     }
 
@@ -124,6 +124,9 @@ class MemberProfileControllerIntegrationTest {
 
         assertThat(get(owner, spoiler).get("spoilerHidden").asBoolean()).isFalse();
         assertThat(get(owner, spoiler + "?preview=true")).isEqualTo(get(visitor, spoiler));
+        assertThat(get(visitor, spoiler).get("spoiler").asBoolean()).isTrue();
+        assertThat(get(visitor, spoiler).get("spoilerHidden").asBoolean()).isFalse();
+        call(visitor, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
         assertThat(get(visitor, spoiler).get("spoilerHidden").asBoolean()).isTrue();
         assertThat(get(owner, takenDown).get("takenDown").asBoolean()).isTrue();
         call(owner, "GET", takenDown + "?preview=true", null, 404);
