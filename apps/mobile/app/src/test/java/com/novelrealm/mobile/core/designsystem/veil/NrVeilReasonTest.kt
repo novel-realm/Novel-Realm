@@ -8,25 +8,29 @@ import org.junit.Test
 class NrVeilReasonTest {
     @Test
     fun whatTheServerWithheldIsBeyondTheReadingEvenWhenItIsMarked() {
-        assertEquals(NrVeilReason.Beyond, veilOf(withheld = true, marked = true))
-        assertEquals(R.string.kit_spoiler_beyond_label, veilOf(withheld = true, marked = false)?.label)
+        assertEquals(NrVeilReason.Beyond, NrVeilUiState(spoilerHidden = true, spoiler = true).reason)
+        assertEquals(R.string.kit_spoiler_beyond_label, NrVeilUiState(spoilerHidden = true).reason?.label)
     }
 
     @Test
     fun anOpenItemItsAuthorMarkedKeepsTheVeilOfASpoiler() {
-        assertEquals(NrVeilReason.Marked, veilOf(withheld = false, marked = true))
+        assertEquals(NrVeilReason.Marked, NrVeilUiState(spoiler = true).reason)
         assertEquals(R.string.common_spoiler_label, NrVeilReason.Marked.label)
     }
 
     @Test
     fun theViewersOwnItemsTheOnesTheyRevealedAndTheUnmarkedOnesShow() {
-        assertNull(veilOf(withheld = false, marked = true, mine = true))
-        assertNull(veilOf(withheld = false, marked = true, revealed = true))
-        assertNull(veilOf(withheld = false, marked = false))
+        assertNull(NrVeilUiState(spoiler = true, mine = true).reason)
+        assertNull(NrVeilUiState(spoiler = true, revealed = true).reason)
+        assertNull(NrVeilUiState().reason)
     }
 
     @Test
     fun aRevealKeepsTheVeilOfWhatTheServerStillWithholds() {
-        assertEquals(NrVeilReason.Beyond, veilOf(withheld = true, marked = true, revealed = true))
+        val both = NrVeilUiState(spoilerHidden = true, spoiler = true, revealed = true)
+
+        assertEquals(NrVeilReason.Beyond, both.reason)
+        assertNull(both.copy(spoilerHidden = false).reason)
+        assertNull(both.copy(mine = true, revealed = false).reason)
     }
 }

@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.button.NrToolButton
+import com.novelrealm.mobile.core.designsystem.button.NrToolSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -39,13 +41,8 @@ private const val SCRIM = 0.9f
  */
 @Composable
 fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyMedium) = NrSpoilerLine(stringResource(reason.label), onReveal,
-        modifier, style)
-
-/** The line of the veil with a [label] of its own, as a run of veiled posts names its count. */
-@Composable
-fun NrSpoilerLine(label: String, onReveal: () -> Unit, modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    val label = stringResource(reason.label)
     val colors = MaterialTheme.colorScheme
 
     // The line keeps the height of a line of text; the clip only rounds the press ripple.
@@ -57,7 +54,7 @@ fun NrSpoilerLine(label: String, onReveal: () -> Unit, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
+        Icon(Icons.Filled.VisibilityOff, null, Modifier.size(NrSize.iconMeta), tint = colors.onSurfaceVariant)
         // In a narrow tile the label wraps, and « · Afficher » keeps its room.
         Text(label, Modifier.weight(1f, fill = false), style = style.copy(fontStyle = FontStyle.Italic),
             color = colors.onSurfaceVariant)
@@ -83,11 +80,21 @@ fun NrSpoilerBlock(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifie
     }
 }
 
-/** The eye that marks what one writes as a spoiler, crossed while it is marked. */
-@Composable
-fun NrSpoilerToggle(spoiler: Boolean, onToggle: () -> Unit) {
-    val label = if (spoiler) R.string.kit_spoiler_remove_description else R.string.kit_spoiler_mark_description
-    val icon = if (spoiler) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility
+enum class NrSpoilerStyle { Icon, Labelled, Comment }
 
-    NrIconButton(NrIconButtonSpec(stringResource(label), icon, checked = spoiler), onToggle)
+@Composable
+fun NrSpoilerToggle(spoiler: Boolean, modifier: Modifier = Modifier, style: NrSpoilerStyle = NrSpoilerStyle.Icon,
+    onToggle: () -> Unit) {
+    val visible = style == NrSpoilerStyle.Comment && !spoiler
+    val icon = if (visible) Icons.Outlined.Visibility else Icons.Filled.VisibilityOff
+
+    if (style == NrSpoilerStyle.Labelled) {
+        NrToolButton(NrToolSpec(stringResource(R.string.common_spoiler_label), icon, checked = spoiler),
+            onToggle, modifier)
+    } else {
+        val label = if (spoiler) R.string.kit_spoiler_remove_description else R.string.kit_spoiler_mark_description
+
+        NrIconButton(NrIconButtonSpec(stringResource(label), icon, checked = spoiler, highlighted = spoiler),
+            onToggle, modifier)
+    }
 }

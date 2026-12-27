@@ -6,7 +6,7 @@ import okhttp3.Response
 
 /**
  * The calls of the community whose answer the server veils by the member's reading progress, checks against it or
- * counts from it: the feed and its posts, the notifications, the passage one of them opens, the reviews, the comments,
+ * counts from it: the feed and its posts, the notifications, the passage one of them opens, the comments,
  * posts and stats of a member. A chapter just finished then unveils what it should, the anchor of a post on it is
  * accepted, and the stats count it. The discussions of a chapter are not among them: inside the reader the server veils
  * nothing by progress, and a comment must not wait there.
@@ -15,7 +15,6 @@ private val GATED = listOf(
     Regex("^/api/passages/annotations/[^/]+/anchor$"),
     Regex("^/api/social/(feed|posts|composer)(/.*)?$"),
     Regex("^/api/notifications(/[0-9]+)?$"),
-    Regex("^/api/novels/[^/]+/reviews(/.*)?$"),
     Regex("^/api/members/[^/]+/(comments|posts|stats)(/.*)?$"),
 )
 

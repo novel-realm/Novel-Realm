@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.designsystem.veil
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import com.novelrealm.mobile.R
 
 /**
@@ -17,9 +18,17 @@ enum class NrVeilReason(@param:StringRes val label: Int) {
  * own item. [revealed] lifts only the mark: what the server withheld has no text to show until it sends it, so a tap
  * that both asks the server and marks the item [revealed] opens it at once when the text arrives.
  */
-fun veilOf(withheld: Boolean, marked: Boolean, mine: Boolean = false, revealed: Boolean = false): NrVeilReason? = when {
-    mine -> null
-    withheld -> NrVeilReason.Beyond
-    marked && !revealed -> NrVeilReason.Marked
-    else -> null
+@Immutable
+data class NrVeilUiState(
+    val spoilerHidden: Boolean = false,
+    val spoiler: Boolean = false,
+    val mine: Boolean = false,
+    val revealed: Boolean = false,
+) {
+    val reason: NrVeilReason? get() = when {
+        mine -> null
+        spoilerHidden -> NrVeilReason.Beyond
+        spoiler && !revealed -> NrVeilReason.Marked
+        else -> null
+    }
 }
