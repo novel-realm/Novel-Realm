@@ -71,17 +71,6 @@ spring:
           timeout: 10000
           writetimeout: 10000
 
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
-            scope:
-              - email
-              - profile
-
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   # Relative to the working directory of the API.
@@ -211,9 +200,8 @@ springdoc:
 server:
   port: 8080
   # Behind a proxy (the Cloudflare tunnel, or nginx for the web), a request reaches Spring at its internal address,
-  # http://api:8080/. Without this setting, every address the API builds itself starts from there, and the Google
-  # sign-in fails with redirect_uri_mismatch. `framework` trusts the X-Forwarded-* headers of the proxy to rebuild the
-  # public address.
+  # http://api:8080/. Without this setting, every address the API builds itself starts from there. `framework` trusts
+  # the X-Forwarded-* headers of the proxy to rebuild the public address.
   request:
     header:
       forwarded:

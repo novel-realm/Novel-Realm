@@ -39,9 +39,6 @@ class EmailCaseGateTest {
     private JdbcClient jdbc;
 
     @Autowired
-    private RegistrationService registration;
-
-    @Autowired
     private TokenService tokens;
 
     @AfterEach
@@ -81,11 +78,14 @@ class EmailCaseGateTest {
         assertThat(status(get("/api/users/me"), legacyToken("legacy@case.test"))).isEqualTo(200);
     }
 
+    /** Nobody takes it over by registering its address, whatever the case, and it has no password to sign in with. */
     @Test
-    void aGoogleSignInFindsTheLocalAccountOfTheSameEmailInAnotherCase() {
-        Long local = insertLegacyAccount("Gina@Case.Test");
+    void anAccountOfTheFormerGoogleSignInKeepsItsAddress() throws Exception {
+        Long gina = insertLegacyAccount("Gina@Case.Test");
+        jdbc.sql("UPDATE users SET password = NULL, provider = 'GOOGLE' WHERE id = ?").param(gina).update();
 
-        assertThat(registration.googleAccount("gina@case.test", "Gina", "https://picture").getId()).isEqualTo(local);
+        assertThat(register("Copycat", "gina@case.test", "copycat-password-1").getStatus()).isEqualTo(409);
+        assertThat(login("gina@case.test", "copycat-password-1").getStatus()).isEqualTo(401);
         assertThat(accountsOf("gina@case.test")).isEqualTo(1);
     }
 

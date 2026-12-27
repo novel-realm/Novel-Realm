@@ -49,7 +49,7 @@ class WelcomeMailService {
     }
 
     /**
-     * The pseudo is the member's own text, or the Google display name, and is escaped: in the HTML of the mail, a
+     * The pseudo is the member's own text, and is escaped: in the HTML of the mail, a
      * markup pseudo would put its links and images under the sender of the project.
      *
      * @throws org.springframework.mail.MailException when the message cannot be built or sent

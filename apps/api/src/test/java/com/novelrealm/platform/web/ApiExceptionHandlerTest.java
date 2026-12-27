@@ -32,7 +32,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -68,9 +67,6 @@ class ApiExceptionHandlerTest {
 
     @MockitoBean
     private TokenService tokenService;
-
-    @MockitoBean
-    private AuthenticationSuccessHandler googleSignIn;
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """

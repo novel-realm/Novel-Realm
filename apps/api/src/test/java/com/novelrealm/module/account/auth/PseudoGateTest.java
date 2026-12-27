@@ -51,7 +51,6 @@ class PseudoGateTest {
     @Autowired private JdbcClient jdbc;
     @Autowired private JdbcTemplate scripts;
     @Autowired private TransactionTemplate transactions;
-    @Autowired private RegistrationService registration;
 
     @AfterEach
     void deleteTheAccounts() {
@@ -101,18 +100,21 @@ class PseudoGateTest {
     void onlyOneOfSeveralProfilesEditedAtTheSameMomentTakesThePseudo() throws Exception {
         for (int member = 0; member < MEMBERS; member++) insert("Reader" + member, "reader" + member);
 
-        List<Integer> answers = atOnce(member -> mvc.perform(patch("/api/users/me").with(user(email("reader" + member)))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"pseudo\":\"Wanted\"}")).andReturn().getResponse().getStatus());
+        List<Integer> answers = atOnce(member -> rename("reader" + member, "Wanted"));
 
         assertThat(answers).containsExactlyInAnyOrder(200, 409, 409, 409, 409, 409);
         assertThat(pseudos()).containsOnlyOnce("Wanted");
     }
 
     @Test
-    void firstGoogleSignInsOfTheSameNameAtTheSameMomentEachTakeTheNextVariant() throws Exception {
-        atOnce(member -> registration.googleAccount(email("gina" + member), "Gina ", null).getPseudo());
+    void aRegistrationAndAProfileEditedAtTheSameMomentNeverShareThePseudo() throws Exception {
+        for (int member = 0; member < MEMBERS; member += 2) insert("Reader" + member, "reader" + member);
 
-        assertThat(pseudos()).containsExactlyInAnyOrder("Gina", "Gina-2", "Gina-3", "Gina-4", "Gina-5", "Gina-6");
+        List<Integer> answers = atOnce(member -> member % 2 == 0 ? rename("reader" + member, "Shared")
+                : register("Shared", "newcomer" + member).getStatus());
+
+        assertThat(answers).filteredOn(status -> status == 409).hasSize(MEMBERS - 1);
+        assertThat(pseudos()).containsOnlyOnce("Shared");
     }
 
     /** Every deployment plays the migration again, over what an older API may have stored since. */
@@ -195,6 +197,11 @@ class PseudoGateTest {
 
             return answers;
         }
+    }
+
+    private int rename(String name, String pseudo) throws Exception {
+        return mvc.perform(patch("/api/users/me").with(user(email(name))).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"pseudo\":\"" + pseudo + "\"}")).andReturn().getResponse().getStatus();
     }
 
     private MockHttpServletResponse register(String pseudo, String name) throws Exception {

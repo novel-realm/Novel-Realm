@@ -22,7 +22,7 @@ setup_file() {
   mkdir -p "$REPO/tools/ci/commits" "$REPO/apps/mobile"
   cp -R "$source_root/tools/tasks" "$REPO/tools/tasks"
   cp "$source_root/tools/ci/commits/install.sh" "$REPO/tools/ci/commits/"
-  printf 'JWT_SECRET=\nGOOGLE_CLIENT_ID=\nGOOGLE_CLIENT_SECRET=\n' > "$REPO/.env.example"
+  printf 'JWT_SECRET=\n' > "$REPO/.env.example"
   git -C "$REPO" init -q
 
   mkdir -p "$FAKE_HOME/.android/avd" "$SDK/platform-tools" "$SDK/emulator"
@@ -106,11 +106,13 @@ task() {
   grep -qF "sdk.dir=$SDK" "$REPO/apps/mobile/local.properties"
 }
 
-@test "dev:doctor fails on an empty Google client, and says why" {
+@test "dev:doctor fails on an empty JWT secret, and says why" {
+  cp "$REPO/.env.example" "$REPO/.env"
+
   run -1 task 60 dev/doctor
 
-  [[ $output == *'ok        JWT_SECRET'* ]]
-  [[ $output == *'The API stops at startup without them'* ]]
+  [[ $output == *'JWT_SECRET in .env'* ]]
+  [[ $output == *'the API signs its sessions with it'* ]]
 }
 
 # `java -version | grep -q` under pipefail failed when grep stopped reading before java finished writing (SC2337).

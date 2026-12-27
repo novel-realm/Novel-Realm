@@ -22,7 +22,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -57,9 +56,6 @@ class SecurityConfigTest {
 
     @MockitoBean
     private TokenService tokenService;
-
-    @MockitoBean
-    private AuthenticationSuccessHandler googleSignIn;
 
     @BeforeEach
     void signIn() {

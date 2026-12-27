@@ -52,7 +52,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
-	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+	// The signature and the check of the session tokens, with Nimbus.
+	implementation 'org.springframework.security:spring-security-oauth2-jose'
 	// The module annotations (@Modulithic, @ApplicationModule, @NamedInterface) of the package-info files.
 	implementation 'org.springframework.modulith:spring-modulith-api'
 	// The OpenAPI description of the controllers, served at /v3/api-docs in the dev profile and the tests only, and

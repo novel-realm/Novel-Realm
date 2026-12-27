@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +35,6 @@ class RegistrationServiceTest {
     private static final String EMAIL = "alice@example.com";
     private static final String PASSWORD = "correct horse";
     private static final String HASH = "hashed";
-    private static final String PICTURE = "https://picture";
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -184,50 +182,6 @@ class RegistrationServiceTest {
         assertThatThrownBy(() -> service.register(new RegisterRequest("Alice", EMAIL, PASSWORD), client))
                 .isSameAs(refused);
         verify(userRepository, never()).save(any());
-        verifyNoInteractions(welcomeMailService);
-    }
-
-    @Test
-    void aGoogleSignInUsesTheExistingAccountOfTheEmail() {
-        UserEntity existing = new UserEntity("Alice", EMAIL, HASH, AuthProviderType.LOCAL);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(existing));
-
-        assertThat(service.googleAccount(EMAIL, "Alice G", PICTURE)).isSameAs(existing);
-        verify(userRepository, never()).save(any());
-        verifyNoInteractions(welcomeMailService);
-    }
-
-    @Test
-    void aFirstGoogleSignInWhoseNameIsTakenGoesByTheFirstFreeVariantOfIt() {
-        when(userRepository.existsByPseudoIgnoreCase("Alice G")).thenReturn(true);
-        when(userRepository.existsByPseudoIgnoreCase("Alice G-2")).thenReturn(true);
-        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
-
-        assertThat(service.googleAccount(EMAIL, "Alice G", PICTURE).getPseudo()).isEqualTo("Alice G-3");
-    }
-
-    @Test
-    void aFirstGoogleSignInCreatesAPasswordlessAccountWithThePictureAsAvatar() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
-
-        UserEntity created = service.googleAccount(EMAIL, "Alice G", PICTURE);
-
-        assertThat(created.getProvider()).isEqualTo(AuthProviderType.GOOGLE);
-        assertThat(created.getPassword()).isNull();
-        assertThat(created.getLanguage()).isNull();
-        assertThat(created.getAvatarUrl()).isEqualTo(PICTURE);
-        verify(welcomeMailService).send(EMAIL, "Alice G", null);
-    }
-
-    @Test
-    void aGoogleSignInThatLosesARaceOnItsFirstVisitSignsInTheAccountTheOtherOneCreated() {
-        UserEntity winner = withId(new UserEntity("Alice G", EMAIL, null, AuthProviderType.GOOGLE));
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty())
-                .thenReturn(Optional.of(winner));
-        when(userRepository.save(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("users_email"));
-
-        assertThat(service.googleAccount(EMAIL, "Alice G", PICTURE)).isSameAs(winner);
         verifyNoInteractions(welcomeMailService);
     }
 

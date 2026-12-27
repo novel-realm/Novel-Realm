@@ -67,13 +67,6 @@ check_environment() {
   else
     lacks "JWT_SECRET in .env" "Any random string of 32 bytes or more: the API signs its sessions with it."
   fi
-
-  if filled GOOGLE_CLIENT_ID && filled GOOGLE_CLIENT_SECRET; then
-    ok "Google sign-in client"
-  else
-    lacks "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env" \
-      "The API stops at startup without them: .env.example says where to get them."
-  fi
 }
 
 # The tools mise.toml pins that are not installed yet, such as a version raised since the last `mise install`.

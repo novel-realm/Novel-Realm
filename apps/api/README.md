@@ -12,7 +12,7 @@ The API builds with the Gradle wrapper of this folder, which runs on the JDK 21 
 
 The container opens a debugger port, 5005, on `127.0.0.1` only. `mise api:debugger` waits until the API accepts a debugger on it, and the VS Code launch configuration "API: attach (stack)" starts the stack, waits that way and attaches.
 
-`./gradlew bootRun` from this folder also runs the API on the host, against the database of the stack on port 5433, which are the defaults of `application.yml`. Stop the API of the stack first, since both listen on port 8080, and export the variables of `.env`, since the Google client has no default. [Configuration](../../docs/operations/configuration.md) lists every variable.
+`./gradlew bootRun` from this folder also runs the API on the host, against the database of the stack on port 5433, which are the defaults of `application.yml`. Stop the API of the stack first, since both listen on port 8080, and export the variables of `.env`, since the mail account has no default. [Configuration](../../docs/operations/configuration.md) lists every variable.
 
 ## Check
 

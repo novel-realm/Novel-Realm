@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -58,9 +57,6 @@ class AuthControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
-
-    @MockitoBean
-    private AuthenticationSuccessHandler googleSignIn;
 
     @Test
     void registerCreatesTheAccount() {
@@ -167,7 +163,7 @@ class AuthControllerTest {
     void logoutNeedsNoAuthenticationAndRevokesTheToken() {
         assertThat(mvc.post().uri("/api/auth/logout")).hasStatus(HttpStatus.NO_CONTENT);
 
-        verify(tokenService).revoke(any(), any());
+        verify(tokenService).revoke(any());
     }
 
     private MvcTestResult register(String password) {

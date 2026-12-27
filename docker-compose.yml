@@ -58,8 +58,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-novelrealm}
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
       # The session cookie of the web client is Secure, sent over HTTPS only: the stack serves production, behind the
       # HTTPS of Cloudflare. The development override sets false. SameSite stays Lax: nginx serves the web client and

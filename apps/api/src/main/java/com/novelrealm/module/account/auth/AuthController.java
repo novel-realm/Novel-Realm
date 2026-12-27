@@ -53,7 +53,7 @@ class AuthController {
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void logout(HttpServletRequest request, HttpServletResponse response) {
-        tokenService.revoke(request, response);
+    void logout(HttpServletResponse response) {
+        tokenService.revoke(response);
     }
 }
