@@ -12,7 +12,6 @@ import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
-import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.outbox.OutboxPhase
 import com.novelrealm.mobile.core.data.paging.ListSlice
@@ -22,6 +21,7 @@ import com.novelrealm.mobile.core.data.paging.readAgain
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.review.REVIEWS_PER_PAGE
 import com.novelrealm.mobile.core.data.review.isMissingReview
+import com.novelrealm.mobile.core.data.review.ReviewDraft
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.review.ReviewSharing
 import com.novelrealm.mobile.core.network.ApiResult
@@ -29,7 +29,6 @@ import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,7 +47,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val FIRST_PAGE = 0
-private const val EDITOR_ROUTE = "review-editor-route"
 
 /**
  * The reviews of a novel and the member's own. What they write stays on the phone until it is saved, whatever closes
@@ -57,14 +55,13 @@ private const val EDITOR_ROUTE = "review-editor-route"
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReviewsViewModel(
-    private val novelId: Long,
+    handle: SavedStateHandle,
     private val reviewRepository: ReviewRepository,
     private val sharing: ReviewSharing,
     private val drafts: DraftFolder?,
-    chapterRepository: ChapterRepository,
-    savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val mutableUiState = MutableStateFlow(ReviewsUiState(editorRoute = savedState[EDITOR_ROUTE] ?: false))
+    private val novelId = requireNotNull(handle.get<Long>("novelId"))
+    private val mutableUiState = MutableStateFlow(ReviewsUiState(arrival = handle["reviewId"]))
     val uiState: StateFlow<ReviewsUiState> = mutableUiState.asStateFlow()
     private val deletions = DeferredCommits<Long>(viewModelScope) { pending ->
         mutableUiState.update { it.copy(deleting = pending) }
@@ -97,12 +94,6 @@ class ReviewsViewModel(
         }
 
         viewModelScope.launch {
-            chapterRepository.finishedEdition(novelId).collect { finished ->
-                mutableUiState.update { it.copy(finishedLocally = finished) }
-            }
-        }
-
-        viewModelScope.launch {
             reviewRepository.visibility().collect { withoutHidden ->
                 // The read in flight may still hold the reviews the member has just muted, blocked or reported.
                 request?.cancel()
@@ -121,8 +112,10 @@ class ReviewsViewModel(
             ReviewsAction.Retry, ReviewsAction.Returned -> load()
             ReviewsAction.ReloadCurrent -> load(replaceDraft = true)
             ReviewsAction.LoadMore -> loadMore()
-            is ReviewsAction.Rate -> write(ReviewDraft(current.myReview?.id, action.rating, current.myBody))
-            is ReviewsAction.ChangeBody -> write(ReviewDraft(current.myReview?.id, current.myRating, action.body))
+            ReviewsAction.Arrived -> mutableUiState.update { it.copy(arrival = null) }
+            is ReviewsAction.Rate -> write(current.currentDraft.copy(rating = action.rating))
+            is ReviewsAction.ChangeBody -> write(current.currentDraft.copy(body = action.body))
+            ReviewsAction.ToggleSpoiler -> write(current.currentDraft.copy(spoiler = !current.mySpoiler))
             ReviewsAction.Save -> saveMyReview()
             ReviewsAction.RetryPublication -> retryPublication(current)
             ReviewsAction.Delete -> deleteMyReview(current)
@@ -136,7 +129,8 @@ class ReviewsViewModel(
 
         if (!current.writable) return
 
-        val draft = edited.takeUnless { it.repeats(current.myReview) }
+        val mark = edited.spoiler?.takeUnless { it == (current.myReview?.spoiler ?: false) }
+        val draft = edited.copy(spoiler = mark).takeUnless { it.repeats(current.myReview) }
 
         drafts?.save(draftName, ReviewDraft.serializer(), draft)
         mutableUiState.update { it.copy(draft = draft, rejected = false, formError = null) }
@@ -198,8 +192,7 @@ class ReviewsViewModel(
 
         startWrite()
         viewModelScope.launch {
-            val body = current.myBody.trim().ifBlank { null }
-            val result = reviewRepository.upsertMyReview(novelId, current.myReview?.id, current.myRating, body)
+            val result = reviewRepository.upsertMyReview(novelId, current.currentDraft)
 
             when (result) {
                 is ApiResult.Error -> mutableUiState.update { it.refused(result) }
@@ -307,14 +300,10 @@ class ReviewsViewModel(
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val handle = createSavedStateHandle()
-                val route = handle.toRoute<ReviewsRoute>()
-                handle[EDITOR_ROUTE] = route.edit
-
                 val container = appContainer()
 
-                ReviewsViewModel(route.novelId, container.reviewRepository, ReviewSharing(container.composer.outbox),
-                    container.composer.localDrafts.open(), container.database.chapterRepository, handle)
+                ReviewsViewModel(createSavedStateHandle(), container.reviewRepository,
+                    ReviewSharing(container.composer.outbox), container.composer.localDrafts.open())
             }
         }
     }
