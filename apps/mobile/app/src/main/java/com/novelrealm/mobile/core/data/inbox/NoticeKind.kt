@@ -16,6 +16,12 @@ enum class NoticeKind {
     FOLLOW_REQUEST_ACCEPTED,
     POST_LIKE,
     POST_REPLY,
+    FOLLOWED_POST,
+    FOLLOWED_REPLY,
+    POST_MENTION,
+    POST_COMMENT_REPLY,
+    POST_COMMENT_MENTION,
+    POST_COMMENT_REACTION,
     DM_REACTION,
     DM_ACCEPTED,
     DM_REQUEST,
@@ -24,6 +30,14 @@ enum class NoticeKind {
 
     /** Whether the place of the notice is a comment, opened in the reader. */
     val onComment: Boolean get() = this == MENTION || this == REACTION || this == COMMENT_REPLY
+
+    val preference: NoticeKind get() = when (this) {
+        FOLLOWED_REPLY -> FOLLOWED_POST
+        POST_MENTION, POST_COMMENT_MENTION -> MENTION
+        POST_COMMENT_REPLY -> COMMENT_REPLY
+        POST_COMMENT_REACTION -> REACTION
+        else -> this
+    }
 
     companion object {
         fun of(word: String): NoticeKind = entries.firstOrNull { it.name == word } ?: UNKNOWN
