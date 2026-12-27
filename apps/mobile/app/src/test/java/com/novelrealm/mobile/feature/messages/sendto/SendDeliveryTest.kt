@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.messageoutbox.of
 import com.novelrealm.mobile.core.data.messageoutbox.stored
 import com.novelrealm.mobile.core.data.messageoutbox.write
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
+import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -49,7 +50,7 @@ class SendDeliveryTest {
     }
 
     private val model by lazy {
-        MessagePagingFixture().let { SendToViewModel(it.directory, it.conversations, outbox) }
+        MessagePagingFixture().let { SendToViewModel(ConversationServices(it.directory, it.conversations, outbox)) }
     }
 
     private val state get() = model.uiState.value
@@ -69,7 +70,7 @@ class SendDeliveryTest {
         server.open()
         outbox.online()
 
-        assertEquals(listOf("Avant", null, "Lisez-le"), server.texts)
+        assertEquals(listOf("Avant", "Lisez-le"), server.texts)
         assertEquals("Un brouillon", outbox.unsent.value.of(CHAT).draft.text)
         assertEquals(emptyList<PendingMessage>(), left)
     }
@@ -88,20 +89,27 @@ class SendDeliveryTest {
         model.onAction(SendToAction.Send)
 
         assertTrue(state.done)
-        assertEquals(listOf(MessageKind.NOVEL, MessageKind.TEXT), server.received.map { it.kind })
+        assertEquals(listOf(MessageKind.NOVEL), server.received.map { it.kind })
     }
 
     @Test
-    fun aNoteRefusedAfterItsItemGoesAgainAlone() {
-        server.answer = { if (it.kind == MessageKind.TEXT) throw refusal(HTTP_FORBIDDEN, "") else it.stored(1) }
-        send("Lisez-le")
-        assertEquals(listOf(margaux.id), state.failed.map { it.id })
+    fun aMarkedNoteAndItsBookReachEachRecipientOnceEvenOnDoubleTap() {
+        val gate = CompletableDeferred<Unit>()
+        server.answer = { gate.await(); it.stored(1) }
+        model.onAction(SendToAction.Open(book))
+        model.onAction(SendToAction.Toggle(margaux))
+        model.onAction(SendToAction.Toggle(Recipient(3, "Kenji", null, conversationId = 9)))
+        model.onAction(SendToAction.Note("Last page"))
+        model.onAction(SendToAction.ToggleSpoiler)
 
-        server.received.clear()
-        server.open()
         model.onAction(SendToAction.Send)
+        model.onAction(SendToAction.Send)
+        gate.complete(Unit)
 
-        assertEquals(listOf(MessageKind.TEXT), server.received.map { it.kind })
+        assertTrue(state.done)
+        assertEquals(2, server.received.size)
+        assertEquals(2, server.received.distinctBy { it.clientId }.size)
+        assertTrue(server.received.all { it.text == "Last page" && it.spoiler == true && it.objectId == 5L })
     }
 
     @Test
@@ -164,7 +172,7 @@ class SendDeliveryTest {
     }
 
     @Test
-    fun aRequestTakesTheItemAndTheNoteFollowsTheDraftOfItsConversation() {
+    fun aRequestIncludesTheNoteAndLeavesTheConversationDraftAlone() {
         server.open()
         outbox.change(CHAT) { it.copy(draft = MessageDraft("Bonjour")) }
 
@@ -172,7 +180,8 @@ class SendDeliveryTest {
 
         assertTrue(state.done)
         assertEquals(listOf(MessageKind.NOVEL), server.received.map { it.kind })
-        assertEquals(MessageDraft("Bonjour\nLisez-le"), outbox.unsent.value.of(CHAT).draft)
+        assertEquals("Lisez-le", server.received.single().text)
+        assertEquals(MessageDraft("Bonjour"), outbox.unsent.value.of(CHAT).draft)
     }
 
     @Test
@@ -190,7 +199,8 @@ class SendDeliveryTest {
         model.onAction(SendToAction.Send)
 
         assertTrue(state.done)
-        assertEquals("Bonjour\nLisez-le vite", outbox.unsent.value.of(CHAT).draft.text)
+        assertEquals("Lisez-le vite", server.received.last().text)
+        assertEquals("Bonjour", outbox.unsent.value.of(CHAT).draft.text)
     }
 
     @Test
@@ -203,7 +213,8 @@ class SendDeliveryTest {
         gate.complete(Unit)
 
         assertTrue(left.single().failed)
-        assertEquals("Lisez-le", outbox.unsent.value.of(CHAT).draft.text)
+        assertEquals("Lisez-le", left.single().draft.text)
+        assertTrue(outbox.unsent.value.of(CHAT).draft.blank)
     }
 
     @Test

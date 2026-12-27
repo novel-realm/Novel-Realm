@@ -16,6 +16,8 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
+import com.novelrealm.mobile.feature.messages.sharing.MessageCardNavigation
+import com.novelrealm.mobile.feature.messages.sharing.withLibrary
 
 /**
  * « Envoyer en message » from where the item is: the sheet while [item] is set, then what became of the item with
@@ -32,7 +34,7 @@ internal fun SendToScreen(item: SendItem?, navigation: SendToNavigation, modifie
     SideEffect(state.done) { if (state.done) close() }
 
     if (item != null && state.item == item && !state.done) {
-        SendToSheet(state, viewModel::onAction, navigation.onClose)
+        SendToSheet(state, navigation.cards.withLibrary(viewModel.library), viewModel::onAction, navigation.onClose)
     }
 
     val receipts = if (item == null) state.receipts else emptyList()
@@ -51,4 +53,4 @@ internal fun SendToScreen(item: SendItem?, navigation: SendToNavigation, modifie
 private fun SendReceipt.route(): Any = conversationId?.let { ConversationRoute(conversationId = it) } ?: MailboxRoute()
 
 /** [onClose] lets the item go once sent or dismissed; [onOpen] opens the route that « Voir » asks for. */
-data class SendToNavigation(val onClose: () -> Unit, val onOpen: (route: Any) -> Unit)
+data class SendToNavigation(val cards: MessageCardNavigation, val onClose: () -> Unit, val onOpen: (route: Any) -> Unit)

@@ -29,17 +29,10 @@ internal data class Recipient(val id: Long, val pseudo: String, val avatarUrl: S
 internal fun MessagingCandidateResponse.recipient() = Recipient(member.id, member.pseudo, member.avatarUrl,
     conversationId, reach)
 
-/**
- * Where the sending to one person stands. Once [itemTaken], the item is sent or waits in the conversation, and a retry
- * sends the note alone; [refused] names what the server refused, which [error] explains; [kept] is the note a request
- * left in the field of the conversation.
- */
 internal data class Delivery(
     val conversationId: Long? = null,
-    val itemTaken: Boolean = false,
     val waiting: Boolean = false,
-    val refused: List<String> = emptyList(),
-    val kept: String? = null,
+    val refused: String? = null,
     val error: UiText? = null,
 )
 
@@ -63,6 +56,7 @@ internal data class SendToUiState(
     val error: UiText? = null,
     val picked: List<Recipient> = emptyList(),
     val note: String = "",
+    val spoiler: Boolean = false,
     val deliveries: Map<Long, Delivery> = emptyMap(),
     /** The parcel on its way, which holds the sheet until each person has it. */
     val parcel: SendParcel? = null,
@@ -77,10 +71,10 @@ internal data class SendToUiState(
     /** The people who did not get everything at the last try. */
     val failed: List<Recipient> get() = picked.filter { deliveries[it.id]?.error != null }
 
-    val canSend: Boolean get() = !sending && picked.isNotEmpty() && noteFits
+    val canSend: Boolean get() = !sending && !done && picked.any { !sent(it) } && noteFits
 
     /** A note too long for a message is kept whole and waits to be shortened, as a post does. */
-    val noteFits: Boolean get() = note.length <= MESSAGE_LIMIT
+    val noteFits: Boolean get() = note.codePointCount(0, note.length) <= MESSAGE_LIMIT
 
     /** A person who got everything already, or will, is shown so and is not sent it again. */
     fun sent(person: Recipient): Boolean = deliveries[person.id]?.let { it.error == null } ?: false
@@ -100,6 +94,7 @@ internal sealed interface SendToAction {
     data object Retry : SendToAction
     data class Toggle(val person: Recipient) : SendToAction
     data class Note(val text: String) : SendToAction
+    data object ToggleSpoiler : SendToAction
     data object Send : SendToAction
 
     /** The snackbar of the receipt [id] went away. */
@@ -135,12 +130,6 @@ internal fun SendToUiState.reachLine(): UiText? {
         else -> UiText.Resource(R.string.messages_send_request_many, listOf(names(requests)))
     }
 }
-
-/** A request holds a single message: the people it goes to get the item, and the note stays in their conversation. */
-internal fun SendToUiState.noteLine(): UiText? =
-    if (note.isNotBlank() && picked.any { it.request && !sent(it) }) {
-        UiText.Resource(R.string.messages_send_request_note)
-    } else null
 
 internal fun SendToUiState.failureLine(): UiText? = failureOf(failed, deliveries)
 

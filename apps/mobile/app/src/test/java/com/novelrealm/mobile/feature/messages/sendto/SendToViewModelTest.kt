@@ -27,6 +27,7 @@ import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -85,7 +86,7 @@ class SendToViewModelTest {
     @Test
     fun aRecipientPageRetryKeepsPicksAndStopsAtTheFinalCursor() = runTest {
         val pages = MessagePagingFixture()
-        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        val model = SendToViewModel(ConversationServices(pages.directory, pages.conversations, outbox(unusedApi())))
         model.onAction(SendToAction.Open(SendItem.Share(book)))
         model.onAction(SendToAction.Toggle(model.uiState.value.people.single()))
         model.onAction(SendToAction.More)
@@ -112,7 +113,7 @@ class SendToViewModelTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun thePeopleFoundStayWhileTheMemberTypesAndNeverStandForThoseFollowed() = runTest {
         val pages = MessagePagingFixture()
-        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        val model = SendToViewModel(ConversationServices(pages.directory, pages.conversations, outbox(unusedApi())))
         model.onAction(SendToAction.Open(SendItem.Share(book)))
         model.onAction(SendToAction.Search("K"))
         advanceUntilIdle()
@@ -132,7 +133,7 @@ class SendToViewModelTest {
         pages.chats = listOf(DirectConversationResponse(archived = false, closed = true, id = 9, lastMessage = null,
             member = DirectMemberResponse(avatarUrl = null, id = 4, pseudo = "Zoé"), muted = false, pinned = false,
             status = ConversationStatus.ACTIVE, unreadCount = 0))
-        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        val model = SendToViewModel(ConversationServices(pages.directory, pages.conversations, outbox(unusedApi())))
 
         model.onAction(SendToAction.Open(SendItem.Share(book)))
 
@@ -160,7 +161,7 @@ class SendToViewModelTest {
     }
 
     @Test
-    fun theNoteFollowsTheItemForEachPersonAndTheReceiptCountsThem() = runTest {
+    fun theNoteTravelsWithTheItemForEachPersonAndTheReceiptCountsThem() = runTest {
         viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
         viewModel.onAction(SendToAction.Toggle(margaux))
         viewModel.onAction(SendToAction.Toggle(kenji))
@@ -169,7 +170,7 @@ class SendToViewModelTest {
         settled()
 
         val state = viewModel.uiState.value
-        assertEquals(setOf("send 8 NOVEL", "send 8 TEXT", "open 3", "send 103 NOVEL", "send 103 TEXT"),
+        assertEquals(setOf("send 8 NOVEL", "open 3", "send 103 NOVEL"),
             server.writes.toSet())
         assertEquals(UiText.Plural(R.plurals.messages_send_receipt_many, 2), state.receipts.single().message)
         assertNull(state.receipts.single().conversationId)
@@ -218,7 +219,7 @@ class SendToViewModelTest {
     @Test
     fun aPersonWhoseRequestWaitsForAnAnswerIsNotOfferedAndIsLetGoOnceTheListsKnow() = runTest {
         val pages = MessagePagingFixture()
-        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        val model = SendToViewModel(ConversationServices(pages.directory, pages.conversations, outbox(unusedApi())))
         val waiting = kenji.copy(reach = MessagingReach.PENDING)
 
         model.onAction(SendToAction.Open(SendItem.Share(book)))
@@ -237,7 +238,7 @@ class SendToViewModelTest {
         pages.chats = listOf(DirectConversationResponse(archived = false, id = 9, lastMessage = null,
             member = DirectMemberResponse(avatarUrl = null, id = 4, pseudo = "Zoé"), muted = false, pinned = false,
             status = ConversationStatus.OUTGOING_REQUEST, unreadCount = 0))
-        val model = SendToViewModel(pages.directory, pages.conversations, outbox(unusedApi()))
+        val model = SendToViewModel(ConversationServices(pages.directory, pages.conversations, outbox(unusedApi())))
 
         model.onAction(SendToAction.Open(SendItem.Share(book)))
 
@@ -252,7 +253,7 @@ class SendToViewModelTest {
     fun ourOwnRequestNowPendingKeepsThePersonItReachedAmongThePicks() {
         val stranger = kenji.copy(reach = MessagingReach.REQUEST)
         val sent = SendToUiState(people = listOf(kenji.copy(reach = MessagingReach.PENDING)), picked = listOf(stranger),
-            deliveries = mapOf(kenji.id to Delivery(itemTaken = true)))
+            deliveries = mapOf(kenji.id to Delivery(conversationId = 103)))
 
         assertEquals(listOf(stranger), sent.withFreshPicks().picked)
         assertEquals(listOf(stranger), sent.rows())
@@ -273,15 +274,13 @@ class SendToViewModelTest {
     }
 
     @Test
-    fun aRequestTakesTheItemWithoutTheNoteAndTheSheetSaysSo() = runTest {
+    fun aRequestWithANoteStillShowsTheRequestNotice() = runTest {
         val stranger = kenji.copy(reach = MessagingReach.REQUEST)
         viewModel.onAction(SendToAction.Open(SendItem.Share(book)))
         viewModel.onAction(SendToAction.Toggle(stranger))
         viewModel.onAction(SendToAction.Note("Lisez-le"))
 
         assertEquals(UiText.Resource(R.string.messages_send_request_one), viewModel.uiState.value.reachLine())
-        assertEquals(UiText.Resource(R.string.messages_send_request_note),
-            viewModel.uiState.value.noteLine())
 
         viewModel.onAction(SendToAction.Send)
         settled()
@@ -321,8 +320,10 @@ class SendToViewModelTest {
             follows, relationships, retrofit.create(ProfileApi::class.java), session, MemberRepository(
                 retrofit.create(MemberProfileApi::class.java), retrofit.create(SocialFeedApi::class.java)))
 
-        return SendToViewModel(directory, ConversationRepository(retrofit.create(DirectConversationApi::class.java)),
-            outbox(retrofit.create(DirectMessageApi::class.java)))
+        val conversations = ConversationRepository(retrofit.create(DirectConversationApi::class.java))
+
+        return SendToViewModel(ConversationServices(directory, conversations,
+            outbox(retrofit.create(DirectMessageApi::class.java))))
     }
 
     /** Its writes to the disk can end after the test, when [Dispatchers.Main] is no longer set. */

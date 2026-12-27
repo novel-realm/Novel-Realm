@@ -8,10 +8,8 @@ import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messagecache.readOnly
-import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
-import com.novelrealm.mobile.core.data.messages.ConversationRepository
+import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.Mailbox
-import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
@@ -36,12 +34,17 @@ private const val RECENT_COUNT = 8
  * The « Envoyer » sheet: the people the item may go to, the pick, and the sending to each of them, which a refusal
  * leaves open for a retry. It lives as long as the activity, so its snackbar outlives the sheet.
  */
-internal class SendToViewModel(private val directory: MessageDirectoryRepository,
-    private val conversationRepository: ConversationRepository, outbox: MessageOutboxRepository) : ViewModel() {
+internal class SendToViewModel(services: ConversationServices) : ViewModel() {
+    private val directory = services.directory
+    private val conversationRepository = services.conversations
+    private val outbox = services.outbox
     private val state = MutableStateFlow(SendToUiState())
     val uiState: StateFlow<SendToUiState> = state
     private val delivery = SendDelivery(conversationRepository, outbox)
     private var search: Job? = null
+    internal val library = services.library?.create(viewModelScope) { message ->
+        state.update { it.copy(receipts = it.receipts + SendReceipt(message, null, false)) }
+    }
 
     fun onAction(action: SendToAction) {
         when (action) {
@@ -52,12 +55,17 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
             SendToAction.RetryMore -> more(retry = true)
             SendToAction.Retry -> load(state.value.query)
             is SendToAction.Toggle -> toggle(action.person)
-            is SendToAction.Note -> state.update { it.copy(note = action.text) }
-            SendToAction.Send -> if (state.value.canSend) send()
+            is SendToAction.Note -> changeNote { it.copy(note = action.text) }
+            SendToAction.ToggleSpoiler -> changeNote { it.copy(spoiler = !it.spoiler) }
+            SendToAction.Send -> send()
             is SendToAction.Acknowledge -> state.update {
                 it.copy(receipts = it.receipts.filterNot { receipt -> receipt.id == action.id })
             }
         }
+    }
+
+    private fun changeNote(change: (SendToUiState) -> SendToUiState) {
+        state.update { if (it.sending || it.done) it else change(it) }
     }
 
     private fun open(item: SendItem) {
@@ -69,7 +77,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
     /** The conversations the device kept stand in for the recent ones until the server answers. */
     private fun loadRecents() = viewModelScope.launch {
         if (state.value.recents.isEmpty()) {
-            val kept = conversationRepository.cachedInbox()?.rows.orEmpty().recipients().take(RECENT_COUNT)
+            val kept = conversationRepository.currentCache?.inbox()?.rows.orEmpty().recipients().take(RECENT_COUNT)
 
             state.update { if (it.recents.isEmpty()) it.copy(recents = kept) else it }
         }
@@ -150,8 +158,9 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
     /** The parcel goes on once the sheet closed or opened on another item: each result says which parcel it is of. */
     private fun send() {
         val current = state.value
-        val item = current.item ?: return
-        val parcel = SendParcel(item, current.note.trim())
+        val item = current.item?.takeIf { current.canSend } ?: return
+        val draft = item.draft().copy(text = current.note.trim(), spoiler = current.spoiler)
+        val parcel = SendParcel(draft, outbox.account)
 
         state.update { it.copy(parcel = parcel, deliveries = it.deliveries - it.failed.map { row -> row.id }.toSet()) }
 
@@ -162,7 +171,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
                 }
             }.awaitAll().toMap()
 
-            finish(parcel, current.picked, current.deliveries + results)
+            if (parcel.account == outbox.account) finish(parcel, current.picked, current.deliveries + results)
         }
     }
 
@@ -181,9 +190,7 @@ internal class SendToViewModel(private val directory: MessageDirectoryRepository
 
     companion object {
         val Factory = viewModelFactory { initializer {
-            val container = appContainer()
-            SendToViewModel(container.messageDirectoryRepository, container.conversationRepository,
-                container.messageOutbox)
+            SendToViewModel(appContainer().conversationServices)
         } }
     }
 }
@@ -221,7 +228,7 @@ internal fun SendToUiState.withFreshPicks(): SendToUiState {
     val known = (recents + people).filter { it.reach != null }.associateBy { it.id }
 
     return copy(picked = picked.map { person ->
-        known[person.id]?.takeUnless { deliveries[person.id]?.itemTaken == true }
+        known[person.id]?.takeUnless { sent(person) || sending }
             ?.let { it.copy(conversationId = it.conversationId ?: person.conversationId) } ?: person
     }.filter { it.enabled })
 }
