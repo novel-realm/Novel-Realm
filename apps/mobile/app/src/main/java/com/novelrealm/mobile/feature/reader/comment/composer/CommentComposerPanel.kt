@@ -14,12 +14,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionComposerSheet
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionEvents
 import com.novelrealm.mobile.core.ui.composer.ConfirmSent
 import com.novelrealm.mobile.core.ui.discussion.CommentArrivals
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
 import com.novelrealm.mobile.feature.reader.comment.discussion.commentsKey
+import com.novelrealm.mobile.feature.reader.comment.discussion.dispatch
 import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.discussionShown
@@ -41,12 +44,14 @@ internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel:
 
     if (state.removals.isNotEmpty() || state.actionError != null) {
         NrSnackbarHost(removalNotices(state.removals, state.actionError,
-            { viewModel.onAction(ChapterCommentsAction.ActionErrorShown) }) { id, undo ->
-            viewModel.onAction(ChapterCommentsAction.FinishRemoval(id, undo))
+            { viewModel.dispatch(DiscussionAction.ActionErrorShown) }) { id, undo ->
+            viewModel.dispatch(DiscussionAction.FinishRemoval(id, undo))
         }, notice)
     } else if (state.arrivals.isNotEmpty() && !screen.chrome.pageCovered && visible) {
-        CommentArrivals(state.arrivals.size, { viewModel.onAction(ChapterCommentsAction.ShowArrivals) }, notice)
+        CommentArrivals(state.arrivals.size, { viewModel.dispatch(DiscussionAction.ShowArrivals) }, notice)
     }
 
-    if (state.composerOpen) ChapterComposerSheet(state, viewModel::onAction)
+    if (state.composerOpen) {
+        DiscussionComposerSheet(state, DiscussionEvents(screen.palette, viewModel::dispatch))
+    }
 }
