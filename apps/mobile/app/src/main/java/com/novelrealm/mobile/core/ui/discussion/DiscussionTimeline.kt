@@ -68,18 +68,6 @@ fun List<ThreadComment>.reusing(previous: List<ThreadComment>): List<ThreadComme
     return map { thread -> known[thread.id]?.takeIf { it == thread } ?: thread }
 }
 
-private class LastThreads(var value: List<ThreadComment> = emptyList())
-
-/** The threads of [sources], converted once per change of [sources], each unchanged thread keeping its instance. */
-@Composable
-fun <T> rememberThreads(sources: List<T>, convert: (T) -> ThreadComment): List<ThreadComment> {
-    val last = remember { LastThreads() }
-
-    return remember(sources) {
-        sources.map(convert).reusing(last.value).also { last.value = it }
-    }
-}
-
 /** [root] with the message [highlightedId] marked when the thread holds it, else [root] itself, so that it skips. */
 @Composable
 fun rememberHighlighted(root: ThreadComment, highlightedId: Long?): ThreadComment {

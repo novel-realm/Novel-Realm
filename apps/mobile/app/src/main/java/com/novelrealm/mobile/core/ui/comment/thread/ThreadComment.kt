@@ -1,16 +1,13 @@
 package com.novelrealm.mobile.core.ui.comment.thread
 
-import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MentionResponse
-import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
-import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
-import com.novelrealm.mobile.core.ui.gif.attachedGif
 
 /** An emoji reaction on a message: the emoji, how many readers set it, and whether the reader is one of them. */
 data class ThreadReaction(
@@ -38,6 +35,7 @@ data class ThreadComment(
     val deleted: Boolean = false,
     val spoiler: Boolean = false,
     val reactions: List<ThreadReaction> = emptyList(),
+    val myReactions: List<String> = emptyList(),
     val likeCount: Long = 0,
     val dislikeCount: Long = 0,
     /** The direction of the reader's own vote: +1, -1, or 0 when the reader has not voted. */
@@ -46,11 +44,12 @@ data class ThreadComment(
     val highlighted: Boolean = false,
     val sending: Boolean = false,
     val authorDeleted: Boolean = false,
-    val passage: Boolean = false,
+    val mayRemove: Boolean = mine,
 ) {
     val author: AvatarIdentity get() = AvatarIdentity.of(userId, pseudo, avatarUrl, authorDeleted)
 
-    fun veil(revealed: Boolean): NrVeilReason? = veilOf(withheld = false, marked = spoiler, mine, revealed)
+    fun veil(revealed: Boolean): NrVeilReason? =
+        NrVeilUiState(spoiler = spoiler, mine = mine, revealed = revealed).reason
 
     /**
      * The author a reply to this message mentions from the start, for the server tells only the author of the [root]
@@ -66,52 +65,6 @@ fun ThreadComment.highlighting(commentId: Long?): ThreadComment = when (commentI
     else -> copy(replies = replies.map { reply -> reply.copy(highlighted = reply.id == commentId) })
 }
 
-private fun deletedRoot(id: Long, createdAt: String, replies: List<ThreadComment>, spoiler: Boolean = false) =
-    ThreadComment(id, null, null, null, "", createdAt = createdAt, deleted = true, replies = replies, spoiler = spoiler)
-
-fun ChapterCommentResponse.toThreadComment(): ThreadComment =
-    if (deleted) deletedRoot(id, createdAt, replies.map { it.toThreadComment() })
-    else ThreadComment(
-        id = id,
-        userId = userId,
-        pseudo = pseudo,
-        avatarUrl = avatarUrl,
-        body = body.orEmpty(),
-        mentions = mentions,
-        gif = attachedGif(),
-        createdAt = createdAt,
-        mine = mine,
-        edited = edited,
-        authorDeleted = authorDeleted,
-        reactions = threadReactions(reactions, myReactions),
-        likeCount = likes,
-        dislikeCount = dislikes,
-        myVote = myVote,
-        replies = replies.map { it.toThreadComment() },
-    )
-
-fun PassageCommentResponse.toThreadComment(): ThreadComment =
-    if (deleted) deletedRoot(id, createdAt, replies.map { it.toThreadComment() }, spoiler)
-    else ThreadComment(
-        id = id,
-        userId = userId,
-        pseudo = pseudo,
-        avatarUrl = avatarUrl,
-        body = body,
-        mentions = mentions,
-        gif = attachedGif(),
-        createdAt = createdAt,
-        mine = mine,
-        passage = true,
-        spoiler = spoiler,
-        authorDeleted = authorDeleted,
-        reactions = threadReactions(reactions, myReactions),
-        likeCount = likes,
-        dislikeCount = dislikes,
-        myVote = myVote,
-        replies = replies.map { it.toThreadComment() },
-    )
-
 /**
  * The person a reply addresses, when it is not the author of the thread; null otherwise.
  *
@@ -123,7 +76,7 @@ internal fun replyTargetOf(reply: ThreadComment, root: ThreadComment): String? =
         ?.takeIf { mention -> mention.userId != root.userId && mention.userId != reply.userId }
         ?.pseudo?.takeIf { it.isNotBlank() }
 
-private fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<String>): List<ThreadReaction> {
+internal fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<String>): List<ThreadReaction> {
     val mine = myEmojis.toSet()
 
     return tallies.map { ThreadReaction(it.emoji, it.count, it.emoji in mine) }
@@ -150,12 +103,12 @@ fun ThreadComment.withVotes(updated: CommentVotesResponse): ThreadComment = upda
 
 /** The thread with the reactions [updated] copied onto the message they concern. */
 fun ThreadComment.withReactions(updated: CommentReactionsResponse): ThreadComment = updating(updated.commentId) {
-    it.copy(reactions = threadReactions(updated.reactions, updated.myReactions))
+    it.copy(reactions = threadReactions(updated.reactions, updated.myReactions), myReactions = updated.myReactions)
 }
 
 private fun ThreadComment.updating(commentId: Long, transform: (ThreadComment) -> ThreadComment): ThreadComment =
-    if (id == commentId) {
-        if (deleted) this else transform(this)
-    } else {
-        copy(replies = replies.map { reply -> if (reply.id == commentId) transform(reply) else reply })
+    when {
+        !containsComment(commentId) -> this
+        id == commentId -> transform(this)
+        else -> copy(replies = replies.map { if (it.id == commentId) transform(it) else it })
     }

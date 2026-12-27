@@ -14,11 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +31,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -79,13 +76,9 @@ internal data class ReplyPaging(val total: Int, val shown: Int) {
     }
 }
 
-/** Revealing a removed spoiler opens the first page of replies in the same tap. */
-private val ThreadComment.initialReplyCount: Int get() = if (deleted && spoiler) FIRST_PAGE else 0
-
 /**
  * The replies of a root, one level as on YouTube and TikTok, folded behind a toggle and hung from the root's avatar by
- * a rail. A reply being highlighted, sent or edited unfolds the replies down to it; the root highlighted unfolds their
- * first page, as the reader opened on it reads its answers.
+ * a rail. The discussion says how many are unfolded.
  */
 @Composable
 internal fun NrAppearance.ThreadReplies(
@@ -96,21 +89,15 @@ internal fun NrAppearance.ThreadReplies(
 ) {
     val appearance = this
 
-    var shown by rememberSaveable(root.id) { mutableIntStateOf(root.initialReplyCount) }
+    val shown = actions.replyCounts[root.id] ?: 0
     val paging = ReplyPaging(root.replies.size, shown.coerceAtMost(root.replies.size))
-    val focused = root.replies.indexOfLast { it.highlighted || it.sending || it.id == geometry.editor?.commentId }
     val reducedMotion = rememberReducedMotion(owner = appearance)
-
-    SideEffect(focused, root.highlighted) {
-        if (focused >= 0) shown = maxOf(shown, focused + 1)
-        else if (root.highlighted && shown == 0) shown = paging.next()
-    }
 
     Column {
         Column(
             modifier = Modifier
-                .padding(start = geometry.textColumn, end = geometry.contentInset)
-                .then(if (reducedMotion) Modifier else Modifier.animateContentSize()),
+                .then(if (reducedMotion) Modifier else Modifier.animateContentSize(appearance.motion.effect()))
+                .padding(start = geometry.textColumn, end = geometry.contentInset),
         ) {
             root.replies.take(paging.shown).forEachIndexed { index, reply ->
                 val last = index == paging.shown - 1 && paging.complete
@@ -129,7 +116,7 @@ internal fun NrAppearance.ThreadReplies(
 
         RepliesToggle(
             paging = paging,
-            onToggle = { shown = paging.next() },
+            onToggle = { actions.onShowReplies(root.id, paging.next()) },
             modifier = Modifier
                 .padding(start = geometry.textColumn, bottom = NrSpace.xs)
                 .then(if (paging.complete) Modifier else Modifier.railElbow(geometry, ToggleElbowY, last = true)),
@@ -161,6 +148,7 @@ private fun RepliesToggle(paging: ReplyPaging, onToggle: () -> Unit, modifier: M
     val accent = MaterialTheme.colorScheme.primary
     val chevronRotation by animateFloatAsState(
         targetValue = if (paging.complete) CHEVRON_EXPANDED_DEGREES else CHEVRON_COLLAPSED_DEGREES,
+        animationSpec = platformMotion().effect(),
         label = "repliesChevron",
     )
 

@@ -14,15 +14,13 @@ import com.novelrealm.client.model.VoteOnCommentRequest
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 
-private const val MOST_RECENT_FIRST = "recent"
-
 class CommentRepository(
     private val commentApi: ChapterCommentApi,
     private val feedbackApi: ChapterCommentFeedbackApi,
 ) {
 
-    suspend fun getComments(chapterId: Long, page: Int, size: Int): ApiResult<PageResponseChapterCommentResponse> =
-        safeApiCall { commentApi.list(chapterId, sort = MOST_RECENT_FIRST, page = page, size = size) }
+    suspend fun getComments(chapterId: Long, sort: String, page: Int, size: Int):
+        ApiResult<PageResponseChapterCommentResponse> = safeApiCall { commentApi.list(chapterId, sort, page, size) }
 
     suspend fun getCount(chapterId: Long): ApiResult<Long> = safeApiCall { commentApi.count(chapterId).count }
 
@@ -37,8 +35,8 @@ class CommentRepository(
         key: String): ApiResult<ChapterCommentResponse> =
         safeApiCall { commentApi.create(chapterId, request, key) }
 
-    suspend fun update(commentId: Long, body: String, mentionedUserIds: List<Long>): ApiResult<ChapterCommentResponse> =
-        safeApiCall { commentApi.update(commentId, UpdateChapterCommentRequest(body, mentionedUserIds)) }
+    suspend fun update(commentId: Long, request: UpdateChapterCommentRequest): ApiResult<ChapterCommentResponse> =
+        safeApiCall { commentApi.update(commentId, request) }
 
     /** Puts the emoji on the message, or takes it back when not [active]: sent twice, it counts once. */
     suspend fun react(commentId: Long, emoji: String, active: Boolean): ApiResult<CommentReactionsResponse> =

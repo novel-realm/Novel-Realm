@@ -8,6 +8,8 @@ import com.novelrealm.mobile.core.data.live.DiscussionChange
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.transform
 
@@ -22,6 +24,9 @@ internal class DiscussionUpdatesRepository(private val live: ChapterLiveReposito
     private val reported: Flow<Long> = emptyFlow()) {
     fun changes(chapterId: Long): Flow<DiscussionChange> = merge(live.changes(chapterId),
         merge(restrictions, reported).transform { DISCUSSION_CHANGED.forEach { change -> emit(change) } })
+
+    fun changes(chapterId: Long, kind: SourceKind): Flow<Int?> =
+        changes(chapterId).filter { it.kind == kind }.map { it.blockIndex }
 
     suspend fun markSeen(kind: SourceKind, id: Long) = notifications.markCommentRead(kind, id)
 }

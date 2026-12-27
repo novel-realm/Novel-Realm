@@ -22,6 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -92,7 +95,7 @@ internal fun NrAppearance.VoteButton(direction: VoteDirection, spec: CommentActi
         }
     }
 
-    CompactAction(onClick = vote) {
+    CompactAction(onClick = vote, modifier = Modifier.semantics { toggleableState = ToggleableState(active) }) {
         Box(contentAlignment = Alignment.Center) {
             NrIcon(NrIconSpec(if (active) direction.activeIcon else direction.icon,
                     stringResource(direction.description)), Modifier
