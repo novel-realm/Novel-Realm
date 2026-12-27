@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,11 +25,14 @@ public class CommunityReportService {
     private final JdbcClient jdbc;
     private final CommunityPolicyService policy;
     private final ReportMediaService media;
+    private final ApplicationEventPublisher events;
 
-    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media) {
+    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.policy = policy;
         this.media = media;
+        this.events = events;
     }
 
     /**
@@ -74,6 +78,7 @@ public class CommunityReportService {
                 .orElseThrow(() -> new ApiException(Platform.RESOURCE_NOT_FOUND));
         jdbc.sql("UPDATE social_report SET evidence = CAST(? AS jsonb) WHERE id = ?").params(snapshot, report).update();
         media.preserve(report, kind, target);
+        events.publishEvent(new ReportSubmittedEvent(report));
     }
 
     /**
