@@ -13,6 +13,8 @@
 --  fonctionnalité ou un audit en a besoin.
 -- =====================================================================
 
+-- Explicit casts on the older checks preserve the expression PostgreSQL stores after a dump and restore.
+
 -- ─────────────────────────── Utilisateurs ───────────────────────────
 CREATE TABLE IF NOT EXISTS users (
     id          BIGSERIAL PRIMARY KEY,
@@ -130,6 +132,11 @@ CREATE TABLE IF NOT EXISTS review (
     body        TEXT,                                    -- commentaire (facultatif)
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
+    hidden_at   timestamptz,
+    hidden_body text,
+    is_spoiler  BOOLEAN NOT NULL DEFAULT FALSE,
+    moderator_spoiler boolean NOT NULL DEFAULT false,
+    spoiler boolean GENERATED ALWAYS AS (is_spoiler OR moderator_spoiler) VIRTUAL,
     UNIQUE (user_id, novel_id)
 );
 
@@ -154,8 +161,6 @@ CREATE TABLE IF NOT EXISTS chapter_comment (
     user_id     BIGINT NOT NULL REFERENCES users(id)        ON DELETE CASCADE,
     parent_id   BIGINT          REFERENCES chapter_comment(id),
     body        TEXT NOT NULL,
-    -- Réservée à l'étape « anti-spoil » de #41 : la colonne est posée
-    -- maintenant pour s'épargner une migration, l'API ne l'expose pas encore.
     is_spoiler  BOOLEAN NOT NULL DEFAULT FALSE,
     -- GIF joint (issue #45, §5) : deux URL du fournisseur (animée + image figée),
     -- jamais un fichier chez nous. NULL = message texte ordinaire ; quand
@@ -167,7 +172,10 @@ CREATE TABLE IF NOT EXISTS chapter_comment (
     gif_height      INT CHECK (gif_height >= 0),
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
-    deleted_at  TIMESTAMP                                   -- NULL = message vivant
+    deleted_at  TIMESTAMP,
+    hidden_at   timestamptz,
+    moderator_spoiler boolean NOT NULL DEFAULT false,
+    spoiler boolean GENERATED ALWAYS AS (is_spoiler OR moderator_spoiler) VIRTUAL
 );
 
 -- Fils d'un chapitre, les plus récents d'abord (liste du lecteur).
@@ -220,7 +228,6 @@ CREATE TABLE IF NOT EXISTS passage_annotation (
     gif_height      INT CHECK (gif_height >= 0),
     -- One level of replies. A withdrawn root only holds the place of the discussion.
     parent_id     BIGINT REFERENCES passage_annotation(id),
-    deleted_at    TIMESTAMP,
     created_at    TIMESTAMP NOT NULL,
     -- Une citation peut couvrir plusieurs paragraphes : elle va de
     -- (block_index, start_offset) à (end_block_index, end_offset), et
@@ -235,6 +242,11 @@ CREATE TABLE IF NOT EXISTS passage_annotation (
     prev_hash        VARCHAR(32),
     next_hash        VARCHAR(32),
     excerpt          VARCHAR(150),
+    deleted_at       TIMESTAMP,
+    hidden_at        timestamptz,
+    moderator_spoiler boolean NOT NULL DEFAULT false,
+    spoiler boolean GENERATED ALWAYS AS (is_spoiler OR moderator_spoiler) VIRTUAL,
+    edited boolean NOT NULL DEFAULT false,
     -- The app sends the text of a quote, which the API and the database both cap at 500 characters.
     CONSTRAINT passage_annotation_quoted_text_length_check CHECK (length(quoted_text) <= 500),
     CONSTRAINT passage_annotation_quote_range_check CHECK (
@@ -304,15 +316,12 @@ CREATE TABLE IF NOT EXISTS quote_card (
 -- cette table fige QUI était visé (l'id) et SOUS QUEL NOM (handle).
 -- Un renommage ultérieur ne casse donc ni le lien ni la mise en évidence.
 --
--- source_kind + source_id : un commentaire vit dans deux tables selon son
--- emplacement (chapter_comment, passage_annotation) — pas de FK possible.
--- En contrepartie, PassageSocialService purge les mentions quand il
--- supprime un commentaire de passage (ceux de chapitre restent : pierre
--- tombale, jamais effacés).
+-- The key spans chapter comments, passage annotations and post comments.
+-- Deleting a message removes its mentions and feedback in the same transaction.
 CREATE TABLE IF NOT EXISTS comment_mention (
     id                 BIGSERIAL PRIMARY KEY,
     source_kind        VARCHAR(20) NOT NULL
-                       CHECK (source_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT')),
+                       CHECK (source_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT', 'POST_COMMENT', 'POST')),
     source_id          BIGINT NOT NULL,
     mentioned_user_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     handle             VARCHAR(255) NOT NULL,               -- pseudo tel que tapé
@@ -331,16 +340,13 @@ CREATE INDEX IF NOT EXISTS idx_comment_mention_user
 -- PASSAGES (passage_annotation.emoji). Plusieurs emojis par lecteur sont
 -- permis (façon Discord) ; poser deux fois le même n'en compte qu'un.
 --
--- Polymorphe comme comment_mention : source_kind + source_id désignent la
--- ligne (chapter_comment ou passage_annotation), pas de FK possible — les
--- services purgent les réactions des commentaires de passage supprimés.
 -- L'emoji est stocké tel quel : le bouton « + » ouvre le clavier complet,
 -- la validation est côté service, pas en base.
 -- Détail complet et rationale : db/migrations/2026-08-22_comment_reactions.sql
 CREATE TABLE IF NOT EXISTS comment_reaction (
     id           BIGSERIAL PRIMARY KEY,
     source_kind  VARCHAR(20) NOT NULL
-                 CHECK (source_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT')),
+                 CHECK (source_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT', 'POST_COMMENT')),
     source_id    BIGINT NOT NULL,
     user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     emoji        VARCHAR(16) NOT NULL,
@@ -365,7 +371,7 @@ CREATE INDEX IF NOT EXISTS idx_comment_reaction_user
 CREATE TABLE IF NOT EXISTS comment_vote (
     id           BIGSERIAL PRIMARY KEY,
     source_kind  VARCHAR(20) NOT NULL
-                 CHECK (source_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT')),
+                 CHECK (source_kind IN ('CHAPTER_COMMENT', 'PASSAGE_COMMENT', 'POST_COMMENT')),
     source_id    BIGINT NOT NULL,
     user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     value        SMALLINT NOT NULL CHECK (value IN (-1, 1)),
@@ -492,6 +498,8 @@ CREATE TABLE IF NOT EXISTS social_follow (
     follower_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     followed_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     status varchar(12) NOT NULL CHECK (status IN ('REQUESTED', 'FOLLOWING')),
+    alerts varchar(17) NOT NULL DEFAULT 'POSTS' CHECK (alerts IN ('POSTS', 'POSTS_AND_REPLIES', 'REVIEWS', 'OFF')),
+    alerts_since timestamptz NOT NULL DEFAULT clock_timestamp(),
     CHECK (follower_id <> followed_id),
     UNIQUE (follower_id, followed_id)
 );
@@ -527,7 +535,16 @@ CREATE TABLE IF NOT EXISTS social_post (
     hidden_at timestamptz,
     deleted_at timestamptz,
     removed_attachment varchar(16),
-    review_gate boolean NOT NULL DEFAULT false,
+    gif_url varchar(500),
+    gif_preview_url varchar(500),
+    gif_id varchar(100),
+    gif_width integer CHECK (gif_width >= 0),
+    gif_height integer CHECK (gif_height >= 0),
+    updated_at timestamptz,
+    moderator_anchored boolean NOT NULL DEFAULT false,
+    CONSTRAINT social_post_gif_check CHECK (
+        (gif_url IS NULL AND num_nonnulls(gif_preview_url, gif_id, gif_width, gif_height) = 0)
+        OR (gif_url IS NOT NULL AND gif_preview_url IS NOT NULL AND kind = 'NOTE' AND deleted_at IS NULL)),
     CONSTRAINT social_post_removed_check CHECK (
         (removed_attachment IS NULL OR (kind = 'NOTE' AND removed_attachment IN ('REVIEW', 'QUOTE')))
         AND (deleted_at IS NULL OR (kind = 'NOTE' AND body IS NULL AND rating IS NULL))),
@@ -610,9 +627,28 @@ CREATE TABLE IF NOT EXISTS social_reply (
     body varchar(2000) NOT NULL,
     published_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     -- Older writers omit this flag and must keep the original profile check.
-    legacy_private boolean NOT NULL DEFAULT true
+    legacy_private boolean NOT NULL DEFAULT true,
+    hidden_at timestamptz,
+    parent_id bigint REFERENCES social_reply,
+    gif_url varchar(500),
+    gif_preview_url varchar(500),
+    gif_id varchar(100),
+    gif_width integer CHECK (gif_width >= 0),
+    gif_height integer CHECK (gif_height >= 0),
+    is_spoiler boolean NOT NULL DEFAULT false,
+    moderator_spoiler boolean NOT NULL DEFAULT false,
+    spoiler boolean GENERATED ALWAYS AS (is_spoiler OR moderator_spoiler) VIRTUAL,
+    edited_at timestamptz,
+    deleted_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS social_reply_thread ON social_reply (post_id, id);
+CREATE INDEX IF NOT EXISTS social_reply_roots ON social_reply (post_id, published_at DESC, id DESC) WHERE parent_id IS NULL;
+CREATE INDEX IF NOT EXISTS social_reply_parent ON social_reply (parent_id, published_at, id) WHERE parent_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION social_post_marked(declared boolean, quote_mark boolean, review_mark boolean)
+RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+    SELECT declared OR coalesce(quote_mark, false) OR coalesce(review_mark, false)
+$$;
 
 -- The author id and spoiler gate still control access to a discussion after its first message is gone.
 -- Lock in the same order as a reply writer. A missing source only withdraws the attachment, not the caption.
@@ -627,20 +663,22 @@ BEGIN
         RETURN;
     END IF;
     keep_caption := detach AND nullif(btrim(original.body), '') IS NOT NULL;
-    IF NOT keep_caption AND NOT EXISTS (SELECT 1 FROM social_reply WHERE post_id = target) THEN
+    IF NOT keep_caption THEN
+        DELETE FROM comment_mention WHERE source_kind = 'POST' AND source_id = target;
+    END IF;
+    IF NOT keep_caption AND NOT EXISTS (SELECT 1 FROM social_reply WHERE post_id = target AND deleted_at IS NULL) THEN
+        DELETE FROM social_reply WHERE post_id = target;
         DELETE FROM social_post WHERE id = target;
         RETURN;
     END IF;
 
     UPDATE social_post SET
         kind = 'NOTE', removed_attachment = CASE WHEN detach THEN original.kind END,
-        review_gate = original.review_gate OR EXISTS (
-            SELECT 1 FROM review WHERE id = original.review_id AND (body IS NOT NULL OR original.body IS NOT NULL)
-        ),
-        is_spoiler = original.is_spoiler OR EXISTS (
-            SELECT 1 FROM passage_annotation WHERE id = original.quote_id AND is_spoiler
-        ),
+        is_spoiler = social_post_marked(original.is_spoiler,
+            (SELECT is_spoiler FROM passage_annotation WHERE id = original.quote_id),
+            (SELECT spoiler FROM review WHERE id = original.review_id)),
         quote_id = NULL, review_id = NULL, rating = NULL,
+        gif_url = NULL, gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
         body = CASE WHEN keep_caption THEN original.body END,
         deleted_at = CASE WHEN NOT keep_caption THEN now() END
     WHERE id = target;
@@ -703,8 +741,7 @@ CREATE TABLE IF NOT EXISTS social_notice (
     actor_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
     kind varchar(24) NOT NULL CHECK (kind IN ('NEW_FOLLOWER', 'FOLLOW_REQUEST', 'FOLLOW_REQUEST_ACCEPTED')),
     is_read boolean NOT NULL DEFAULT false,
-    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    UNIQUE (follow_id, kind)
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS social_notice_bell ON social_notice (user_id, seq DESC);
 
@@ -751,60 +788,6 @@ LANGUAGE sql STABLE AS $$
     SELECT EXISTS (SELECT 1 FROM social_restrictions_for(viewer) r WHERE r.member_id = member AND NOT r.blocked)
 $$;
 
--- The author of a live comment and the one of the thread it stands in: a discussion shows it to who sees them both.
-CREATE OR REPLACE FUNCTION comment_authors(source text, message bigint) RETURNS SETOF bigint
-LANGUAGE sql STABLE AS $$
-    SELECT unnest(ARRAY[c.user_id, root.user_id]) FROM chapter_comment c LEFT JOIN chapter_comment root ON root.id = c.parent_id
-    WHERE source = 'CHAPTER_COMMENT' AND c.id = message AND c.deleted_at IS NULL
-    UNION ALL
-    SELECT unnest(ARRAY[a.user_id, root.user_id]) FROM passage_annotation a LEFT JOIN passage_annotation root ON root.id = a.parent_id
-    WHERE source = 'PASSAGE_COMMENT' AND a.id = message AND a.deleted_at IS NULL AND a.kind = 'COMMENT'
-        AND NOT a.is_private
-$$;
-
--- A reported comment leaves the reader who reported it, as a reported post does, and takes the thread it opened along.
-CREATE OR REPLACE FUNCTION comment_reported(viewer bigint, source text, message bigint) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = viewer AND kind = source
-        AND target_id IN (message, CASE source
-            WHEN 'CHAPTER_COMMENT' THEN (SELECT parent_id FROM chapter_comment WHERE id = message)
-            WHEN 'PASSAGE_COMMENT' THEN (SELECT parent_id FROM passage_annotation WHERE id = message) END))
-$$;
-
--- What shows by itself leaves out blocks, the viewer's own mutes and what they reported; nothing for a comment that is
--- gone.
-CREATE OR REPLACE FUNCTION comment_can_read(viewer bigint, source text, message bigint) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT coalesce(bool_and(NOT social_hidden(viewer, author)), false) AND NOT comment_reported(viewer, source, message)
-    FROM comment_authors(source, message) author
-$$;
-
--- A deliberate gesture, such as a reply, a reaction or a report, stops at a block only: a mute limits nothing.
-CREATE OR REPLACE FUNCTION comment_can_visit(viewer bigint, source text, message bigint) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT coalesce(bool_and(NOT social_blocked(viewer, author)), false) FROM comment_authors(source, message) author
-$$;
-
--- The mark of the comment that opened a thread covers its replies, even once that comment is withdrawn.
-CREATE OR REPLACE FUNCTION comment_marked(source text, message bigint) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT coalesce(CASE source
-        WHEN 'CHAPTER_COMMENT' THEN (SELECT c.is_spoiler OR coalesce(root.is_spoiler, false)
-            FROM chapter_comment c LEFT JOIN chapter_comment root ON root.id = c.parent_id WHERE c.id = message)
-        WHEN 'PASSAGE_COMMENT' THEN (SELECT a.is_spoiler OR coalesce(root.is_spoiler, false)
-            FROM passage_annotation a LEFT JOIN passage_annotation root ON root.id = a.parent_id WHERE a.id = message)
-        END, false)
-$$;
-
--- The bell leaves out the members its owner hides, what they reported, and the whole threads these opened, as the
--- discussion does. A line whose comment is gone keeps the test on its actor alone.
-CREATE OR REPLACE FUNCTION notification_visible(recipient bigint, actor bigint, source text, message bigint) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT NOT social_hidden(recipient, actor)
-        AND NOT EXISTS (SELECT 1 FROM comment_authors(source, message) author WHERE social_hidden(recipient, author))
-        AND NOT comment_reported(recipient, source, message)
-$$;
-
 -- Approved readers retain access to a private author's posts after both sides of the follow have gone.
 CREATE TABLE IF NOT EXISTS social_retained_reader (
     author_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -835,14 +818,28 @@ LANGUAGE sql STABLE AS $$
     SELECT NOT social_hidden(viewer, member) AND social_in_audience(viewer, member)
 $$;
 
--- Check the post's audience first. New replies inherit it. Reporting is a deliberate gesture, which stops at a block and
--- not at a mute, and a retry can still find the reported reply.
+-- Limit the working set to ids and dates. For a single gesture only its target and root need checking.
+CREATE OR REPLACE FUNCTION social_discussion(viewer bigint, post bigint, focus bigint DEFAULT NULL, deliberate boolean DEFAULT false)
+RETURNS TABLE(id bigint, parent_id bigint, published_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    WITH allowed AS MATERIALIZED (
+        SELECT r.id, r.parent_id, r.published_at, r.deleted_at
+        FROM social_reply r
+        WHERE r.post_id = post
+            AND (focus IS NULL OR r.id IN (focus, (SELECT x.parent_id FROM social_reply x WHERE x.id = focus)))
+            AND r.author_id NOT IN (SELECT member_id FROM social_restrictions_for(viewer) WHERE NOT deliberate OR blocked)
+            AND (r.hidden_at IS NULL OR r.author_id = viewer)
+            AND (NOT r.legacy_private OR social_in_audience(viewer, r.author_id))
+            AND (deliberate OR r.id NOT IN (
+                SELECT reply_id FROM social_report WHERE reporter_id = viewer AND kind = 'REPLY' AND reply_id IS NOT NULL)))
+    SELECT a.id, a.parent_id, a.published_at FROM allowed a
+    WHERE a.deleted_at IS NULL AND (a.parent_id IS NULL OR a.parent_id IN (SELECT root.id FROM allowed root WHERE root.parent_id IS NULL))
+$$;
+
+-- A removed root anchors its replies, but its audience, blocks and reports still apply to the whole thread.
 CREATE OR REPLACE FUNCTION social_reply_visible(viewer bigint, entry social_reply, reporting boolean DEFAULT false)
 RETURNS boolean LANGUAGE sql STABLE AS $$
-    SELECT NOT CASE WHEN reporting THEN social_blocked(viewer, entry.author_id) ELSE social_hidden(viewer, entry.author_id) END
-        AND (NOT entry.legacy_private OR social_in_audience(viewer, entry.author_id))
-        AND (reporting OR NOT EXISTS (
-            SELECT 1 FROM social_report WHERE reporter_id = viewer AND reply_id = entry.id AND kind = 'REPLY'))
+    SELECT EXISTS (SELECT FROM social_discussion(viewer, entry.post_id, entry.id, reporting) r WHERE r.id = entry.id)
 $$;
 
 -- Within an author's audience, apply the same moderation and personal restrictions to a post and its replies. A reported
@@ -861,7 +858,82 @@ CREATE OR REPLACE FUNCTION social_post_listed(viewer bigint, entry social_post) 
 LANGUAGE sql STABLE AS $$
     SELECT social_post_allowed(viewer, entry)
         AND (entry.deleted_at IS NULL OR EXISTS (
-            SELECT 1 FROM social_reply r WHERE r.post_id = entry.id AND social_reply_visible(viewer, r)))
+            SELECT FROM social_discussion(viewer, entry.id)))
+$$;
+
+-- A direct visit can open a muted profile. Automatic surfaces also respect mutes of the post author.
+CREATE OR REPLACE FUNCTION social_post_access(viewer bigint, entry social_post, deliberate boolean)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT social_post_listed(viewer, entry)
+        AND CASE WHEN deliberate AND EXISTS (SELECT FROM users WHERE id = entry.author_id AND deleted_at IS NULL)
+            THEN social_can_visit(viewer, entry.author_id) ELSE social_can_read(viewer, entry.author_id) END
+$$;
+
+CREATE OR REPLACE FUNCTION social_comment_access(viewer bigint, message bigint, deliberate boolean)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT FROM social_reply r JOIN social_post p ON p.id = r.post_id
+        WHERE r.id = message AND social_post_access(viewer, p, deliberate) AND social_reply_visible(viewer, r, deliberate))
+$$;
+
+-- The author of a live comment and the one of the thread it stands in: a discussion shows it to who sees them both.
+CREATE OR REPLACE FUNCTION comment_authors(source text, message bigint) RETURNS SETOF bigint
+LANGUAGE sql STABLE AS $$
+    SELECT unnest(ARRAY[c.user_id, root.user_id]) FROM chapter_comment c LEFT JOIN chapter_comment root ON root.id = c.parent_id
+    WHERE source = 'CHAPTER_COMMENT' AND c.id = message AND c.deleted_at IS NULL
+    UNION ALL
+    SELECT unnest(ARRAY[a.user_id, root.user_id]) FROM passage_annotation a LEFT JOIN passage_annotation root ON root.id = a.parent_id
+    WHERE source = 'PASSAGE_COMMENT' AND a.id = message AND a.deleted_at IS NULL AND a.kind = 'COMMENT'
+        AND NOT a.is_private
+    UNION ALL
+    SELECT unnest(ARRAY[r.author_id, root.author_id]) FROM social_reply r LEFT JOIN social_reply root ON root.id = r.parent_id
+    WHERE source = 'POST_COMMENT' AND r.id = message AND r.deleted_at IS NULL
+$$;
+
+-- A reported comment leaves the reader who reported it, as a reported post does, and takes the thread it opened along.
+CREATE OR REPLACE FUNCTION comment_reported(viewer bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT 1 FROM social_report WHERE reporter_id = viewer AND kind = CASE WHEN source = 'POST_COMMENT' THEN 'REPLY' ELSE source END
+        AND target_id IN (message, CASE source
+            WHEN 'POST_COMMENT' THEN (SELECT parent_id FROM social_reply WHERE id = message)
+            WHEN 'CHAPTER_COMMENT' THEN (SELECT parent_id FROM chapter_comment WHERE id = message)
+            WHEN 'PASSAGE_COMMENT' THEN (SELECT parent_id FROM passage_annotation WHERE id = message) END))
+$$;
+
+-- What shows by itself leaves out blocks, the viewer's own mutes and what they reported; nothing for a comment that is
+-- gone.
+CREATE OR REPLACE FUNCTION comment_can_read(viewer bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN source = 'POST_COMMENT' THEN social_comment_access(viewer, message, false)
+        ELSE coalesce(bool_and(NOT social_hidden(viewer, author)), false) AND NOT comment_reported(viewer, source, message) END
+    FROM comment_authors(source, message) author
+$$;
+
+-- A deliberate gesture, such as a reply, a reaction or a report, stops at a block only: a mute limits nothing.
+CREATE OR REPLACE FUNCTION comment_can_visit(viewer bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN source = 'POST_COMMENT' THEN social_comment_access(viewer, message, true)
+        ELSE coalesce(bool_and(NOT social_blocked(viewer, author)), false) END
+    FROM comment_authors(source, message) author
+$$;
+
+-- An excerpt belongs to one message. The root never contributes words or a mark to a reply.
+CREATE OR REPLACE FUNCTION comment_marked(source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(CASE source
+        WHEN 'POST_COMMENT' THEN (SELECT spoiler FROM social_reply WHERE id = message)
+        WHEN 'CHAPTER_COMMENT' THEN (SELECT spoiler FROM chapter_comment WHERE id = message)
+        WHEN 'PASSAGE_COMMENT' THEN (SELECT spoiler FROM passage_annotation WHERE id = message)
+        END, false)
+$$;
+
+-- The bell leaves out the members its owner hides, what they reported, and the whole threads these opened, as the
+-- discussion does. A line whose comment is gone keeps the test on its actor alone.
+CREATE OR REPLACE FUNCTION notification_visible(recipient bigint, actor bigint, source text, message bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT NOT social_hidden(recipient, actor)
+        AND (source IS DISTINCT FROM 'POST_COMMENT' OR social_comment_access(recipient, message, false))
+        AND NOT EXISTS (SELECT 1 FROM comment_authors(source, message) author WHERE social_hidden(recipient, author))
+        AND NOT comment_reported(recipient, source, message)
 $$;
 
 CREATE TABLE IF NOT EXISTS dm_settings (
@@ -895,9 +967,9 @@ CREATE TABLE IF NOT EXISTS dm_member (
     pinned boolean NOT NULL DEFAULT false,
     archived boolean NOT NULL DEFAULT false,
     read_id bigint NOT NULL DEFAULT 0,
-    alert_after_id bigint NOT NULL DEFAULT 0,
     delivered_id bigint NOT NULL DEFAULT 0,
     seen_id bigint NOT NULL DEFAULT 0,
+    alert_after_id bigint NOT NULL DEFAULT 0,
     PRIMARY KEY (conversation_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS dm_member_inbox ON dm_member (user_id, state, archived, pinned, conversation_id);
@@ -911,6 +983,7 @@ CREATE TABLE IF NOT EXISTS dm_message (
     kind varchar(8) NOT NULL CONSTRAINT dm_message_kind_check
         CHECK (kind IN ('TEXT', 'GIF', 'NOVEL', 'CHAPTER', 'QUOTE', 'POST')),
     body varchar(2000),
+    is_spoiler boolean NOT NULL DEFAULT false,
     gif_url varchar(2048),
     gif_preview_url varchar(2048),
     gif_id varchar(100),
@@ -924,14 +997,14 @@ CREATE TABLE IF NOT EXISTS dm_message (
     chapter_number integer,
     cover_url text,
     quote_text text,
-    -- The last explicit spoiler mark of a withdrawn quote. Older messages may have lost their source before capture.
-    quote_spoiler boolean,
     -- A shared post keeps only its id: each reader of the message reads it live, with their own rights to it.
     post_id bigint,
     reply_to_id bigint,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     edited_at timestamptz,
     removed_at timestamptz,
+    -- The last explicit spoiler mark of a withdrawn quote. Older messages may have lost their source before capture.
+    quote_spoiler boolean,
     UNIQUE (sender_id, client_id),
     UNIQUE (conversation_id, id),
     FOREIGN KEY (conversation_id, sender_id) REFERENCES dm_member ON DELETE CASCADE,
@@ -946,6 +1019,7 @@ CREATE TABLE IF NOT EXISTS dm_message (
 );
 
 CREATE INDEX IF NOT EXISTS dm_message_quote ON dm_message (quote_id) WHERE quote_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS dm_message_post ON dm_message (post_id) WHERE post_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS dm_hidden (
     message_id bigint NOT NULL REFERENCES dm_message ON DELETE CASCADE,
@@ -1069,6 +1143,7 @@ CREATE TABLE IF NOT EXISTS member_chapter (
     position_changed_by  uuid,
     last_read_changed_by uuid,
     seq                  bigint NOT NULL,
+    chapter_ordinal      integer,
     CONSTRAINT member_chapter_address_uq UNIQUE (member_novel_id, address)
 );
 
@@ -1077,6 +1152,25 @@ CREATE INDEX IF NOT EXISTS member_chapter_read ON member_chapter (user_id, chapt
 CREATE INDEX IF NOT EXISTS member_chapter_chapter ON member_chapter (chapter_id) WHERE chapter_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS member_chapter_finished ON member_chapter (user_id, finished_at DESC)
     WHERE finished_at IS NOT NULL;
+
+-- The catalogue assigns an immutable ordinal within an edition. The device's own number may differ.
+CREATE OR REPLACE FUNCTION member_chapter_position() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.chapter_id IS NULL THEN
+        NEW.chapter_ordinal := NULL;
+    ELSIF TG_OP = 'INSERT' OR NEW.chapter_id IS DISTINCT FROM OLD.chapter_id THEN
+        NEW.chapter_ordinal := (SELECT chapter_number FROM chapters WHERE id = NEW.chapter_id);
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE OR REPLACE TRIGGER member_chapter_position BEFORE INSERT OR UPDATE OF chapter_id ON member_chapter
+    FOR EACH ROW EXECUTE FUNCTION member_chapter_position();
+
+CREATE INDEX IF NOT EXISTS member_chapter_read_position ON member_chapter (member_novel_id, chapter_ordinal DESC)
+    INCLUDE (chapter_id) WHERE read;
 
 -- Every finish of a member's chapters, which their reading days, streaks, calendar and hours count: member_chapter keeps
 -- the last one alone (2026-12-23_44_chapter_finishes).
@@ -1184,47 +1278,80 @@ CREATE TABLE IF NOT EXISTS member_cover (
 
 CREATE INDEX IF NOT EXISTS member_cover_created ON member_cover (created_at);
 
--- The one gate of what a member wrote about a chapter: posts, quotes, profile comments, shares and excerpts. It opens to
--- the author and to whoever read that chapter or a later one of its edition, as the viewer's synced marks name them by
--- the id of the catalogue's chapter. A later chapter is one the edition holds after it in the order of the site, which
--- the server's numbers follow, and whose number at the site, when both have one, is not lower: a chapter a report added
--- late, before chapters already there, opens nothing but itself. Otherwise an item its author marked as a spoiler stays
--- closed, and an unmarked one follows the viewer's mode: open on a novel they have not started in any edition of its
--- work (READING), never open (ALWAYS), always open (NEVER). An item about no chapter is always open.
-CREATE OR REPLACE FUNCTION spoiler_open(viewer bigint, author bigint, chapter bigint, marked boolean) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT chapter IS NULL OR viewer = author
-        OR EXISTS (SELECT 1 FROM chapters place JOIN chapters later ON later.edition_id = place.edition_id
-            AND later.chapter_number >= place.chapter_number
-            AND (later.id = place.id OR (NOT later.listed_late AND (later.source_number IS NULL
-                OR place.source_number IS NULL OR later.source_number >= place.source_number)))
-            JOIN member_chapter mark ON mark.user_id = viewer AND mark.chapter_id = later.id AND mark.read
-            WHERE place.id = chapter)
-        OR (NOT marked AND CASE coalesce((SELECT spoiler_mode FROM social_preference WHERE user_id = viewer), 'READING')
-            WHEN 'NEVER' THEN true
-            WHEN 'READING' THEN NOT EXISTS (SELECT 1 FROM chapters place
-                JOIN novel_editions edition ON edition.novel_id = place.novel_id
-                JOIN member_novel novel ON novel.edition_id = edition.id AND novel.user_id = viewer
-                JOIN member_chapter mark ON mark.member_novel_id = novel.id AND mark.read
-                WHERE place.id = chapter)
-            ELSE false END)
+-- Only a chapter can cause a refusal. Check the work across editions, then seek the read positions of this edition.
+CREATE OR REPLACE FUNCTION spoiler_open(viewer bigint, author bigint, chapter bigint) RETURNS boolean
+LANGUAGE plpgsql STABLE AS $$
+BEGIN
+    IF chapter IS NULL OR viewer = author THEN
+        RETURN true;
+    END IF;
+
+    RETURN (
+        SELECT CASE
+            WHEN pref.spoiler_mode = 'NEVER' THEN true
+            WHEN coalesce(pref.spoiler_mode, 'READING') = 'READING' AND NOT EXISTS (
+                SELECT 1 FROM novel_editions e JOIN member_novel n ON n.edition_id = e.id AND n.user_id = viewer
+                WHERE e.novel_id = place.novel_id AND (n.favorite_at IS NOT NULL OR (
+                    SELECT true FROM member_chapter m WHERE m.member_novel_id = n.id AND m.read
+                    ORDER BY m.chapter_ordinal DESC LIMIT 1
+                ))
+            ) THEN true
+            ELSE EXISTS (
+                SELECT 1 FROM member_novel n
+                CROSS JOIN LATERAL (
+                    SELECT 1 FROM member_chapter m
+                    WHERE m.member_novel_id = n.id AND m.read AND m.chapter_ordinal >= place.chapter_number
+                        AND (m.chapter_id = place.id OR (
+                            SELECT later.edition_id = place.edition_id AND NOT later.listed_late
+                                AND (later.source_number IS NULL OR place.source_number IS NULL
+                                    OR later.source_number >= place.source_number)
+                            FROM chapters later WHERE later.id = m.chapter_id
+                        ))
+                    ORDER BY m.chapter_ordinal DESC LIMIT 1
+                ) progress
+                WHERE n.edition_id = place.edition_id AND n.user_id = viewer
+            )
+        END
+        FROM (VALUES (viewer, chapter)) AS target(reader_id, chapter_id)
+        LEFT JOIN chapters place ON place.id = target.chapter_id
+        LEFT JOIN social_preference pref ON pref.user_id = target.reader_id
+    );
+END
 $$;
 
--- A review concerns the whole work. Reading separate parts in different editions never completes an edition.
-CREATE OR REPLACE FUNCTION social_review_open(viewer bigint, work_id bigint, marked boolean) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-    SELECT (NOT marked AND EXISTS (
-        SELECT 1 FROM social_preference WHERE user_id = viewer AND spoiler_mode = 'NEVER'
-    )) OR EXISTS (
-        SELECT 1 FROM novel_editions edition
-        JOIN member_novel mn ON mn.edition_id = edition.id AND mn.user_id = viewer
-        JOIN chapters ch ON ch.edition_id = edition.id
-        LEFT JOIN member_chapter mc ON mc.chapter_id = ch.id AND mc.member_novel_id = mn.id
-            AND mc.user_id = viewer AND mc.read
-        WHERE edition.novel_id = work_id
-        GROUP BY edition.id HAVING bool_and(mc.id IS NOT NULL)
-    )
+-- A preview has no reveal action. Even a reader past the chapter may only see their own marked words.
+CREATE OR REPLACE FUNCTION spoiler_excerpt_open(viewer bigint, author bigint, chapter bigint, marked boolean)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT viewer = author OR (NOT marked AND spoiler_open(viewer, author, chapter))
 $$;
+
+-- A withdrawn quote keeps its last mark. Older snapshots with no known mark stay protected.
+CREATE OR REPLACE FUNCTION dm_marked(entry dm_message) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT entry.is_spoiler OR (entry.quote_id IS NOT NULL AND coalesce(
+        (SELECT q.spoiler FROM passage_annotation q WHERE q.id = entry.quote_id AND q.kind = 'QUOTE'),
+        entry.quote_spoiler, true))
+$$;
+
+-- Reply excerpts, search and alerts have no reveal action. Check a post against its current audience and attachments.
+CREATE OR REPLACE FUNCTION dm_preview_open(viewer bigint, entry dm_message) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT CASE
+        WHEN entry.removed_at IS NOT NULL THEN false
+        WHEN entry.sender_id = viewer THEN true
+        WHEN dm_marked(entry) THEN false
+        WHEN entry.kind = 'POST' THEN EXISTS (
+            SELECT 1 FROM social_post p
+            LEFT JOIN passage_annotation q ON q.id = p.quote_id
+            LEFT JOIN review r ON r.id = p.review_id
+            WHERE p.id = entry.post_id AND p.deleted_at IS NULL AND p.hidden_at IS NULL
+                AND social_post_access(viewer, p, true)
+                AND spoiler_excerpt_open(viewer, p.author_id, p.chapter_id,
+                    social_post_marked(p.is_spoiler, q.spoiler, r.spoiler)))
+        ELSE spoiler_open(viewer, entry.sender_id, entry.chapter_id)
+    END
+$$;
+
 ALTER TABLE push_device ADD COLUMN IF NOT EXISTS direct_enabled boolean NOT NULL DEFAULT true;
 ALTER TABLE push_device ADD COLUMN IF NOT EXISTS disabled_kinds varchar(512);
 
@@ -1237,11 +1364,18 @@ ALTER TABLE social_notice
     ADD COLUMN IF NOT EXISTS reply_id bigint REFERENCES social_reply ON DELETE CASCADE,
     ADD COLUMN IF NOT EXISTS conversation_id bigint REFERENCES dm_conversation ON DELETE CASCADE,
     ADD COLUMN IF NOT EXISTS message_id bigint REFERENCES dm_message ON DELETE CASCADE,
-    ADD COLUMN IF NOT EXISTS reminder boolean NOT NULL DEFAULT false;
+    ADD COLUMN IF NOT EXISTS reminder boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS review_id bigint REFERENCES review ON DELETE CASCADE;
 
 ALTER TABLE social_notice ADD CONSTRAINT social_notice_kind_check CHECK (
     CASE kind
+        WHEN 'FOLLOWED_POST' THEN follow_id IS NOT NULL AND num_nonnulls(post_id, review_id) = 1 AND reply_id IS NULL
+        WHEN 'FOLLOWED_REPLY' THEN follow_id IS NOT NULL AND post_id IS NOT NULL AND reply_id IS NOT NULL
+        WHEN 'POST_MENTION' THEN post_id IS NOT NULL AND num_nonnulls(follow_id, review_id, reply_id) = 0
         WHEN 'POST_REPLY' THEN post_id IS NOT NULL AND reply_id IS NOT NULL
+        WHEN 'POST_COMMENT_REPLY' THEN post_id IS NOT NULL AND reply_id IS NOT NULL
+        WHEN 'POST_COMMENT_MENTION' THEN post_id IS NOT NULL AND reply_id IS NOT NULL
+        WHEN 'POST_COMMENT_REACTION' THEN post_id IS NOT NULL AND reply_id IS NOT NULL
         WHEN 'POST_LIKE' THEN post_id IS NOT NULL
         WHEN 'DM_REACTION' THEN conversation_id IS NOT NULL AND message_id IS NOT NULL
         WHEN 'DM_ACCEPTED' THEN conversation_id IS NOT NULL
@@ -1252,7 +1386,13 @@ ALTER TABLE social_notice ADD CONSTRAINT social_notice_kind_check CHECK (
 CREATE INDEX IF NOT EXISTS social_notice_unread ON social_notice (user_id, seq) WHERE NOT is_read;
 CREATE INDEX IF NOT EXISTS social_notice_post ON social_notice (post_id) WHERE post_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS social_notice_conversation ON social_notice (conversation_id) WHERE conversation_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS social_notice_reply ON social_notice (reply_id) WHERE reply_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS social_notice_follow ON social_notice (follow_id, kind)
+    WHERE kind IN ('NEW_FOLLOWER', 'FOLLOW_REQUEST', 'FOLLOW_REQUEST_ACCEPTED');
+CREATE INDEX IF NOT EXISTS social_notice_subscription ON social_notice (follow_id) WHERE follow_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS social_notice_recipient_reply ON social_notice (reply_id, user_id) WHERE reply_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS social_notice_publication ON social_notice (post_id, user_id)
+    WHERE kind IN ('FOLLOWED_POST', 'POST_MENTION');
+CREATE UNIQUE INDEX IF NOT EXISTS social_notice_review ON social_notice (review_id, user_id) WHERE review_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS social_notice_message ON social_notice (message_id) WHERE message_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS social_notice_like ON social_notice (post_id) WHERE kind = 'POST_LIKE' AND NOT is_read AND NOT reminder;
 
@@ -1284,9 +1424,70 @@ LANGUAGE sql STABLE AS $$
     WHERE r.notice_id = n.id AND u.deleted_at IS NULL AND NOT social_hidden(n.user_id, r.user_id)
 $$;
 
+-- Publication notices use the same audience at insertion, in the inbox and on a retry.
+CREATE OR REPLACE FUNCTION social_publication_visible(viewer bigint, actor bigint, post bigint, reply bigint, book_review bigint)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT viewer <> actor AND social_can_read(viewer, actor) AND NOT social_muted(actor, viewer)
+        AND EXISTS (SELECT FROM users WHERE id = actor AND deleted_at IS NULL)
+        AND CASE WHEN post IS NULL THEN
+            EXISTS (SELECT FROM review v WHERE v.id = book_review AND v.user_id = actor
+                AND NOT EXISTS (SELECT FROM social_report WHERE reporter_id = viewer AND kind = 'REVIEW' AND target_id = v.id))
+        ELSE
+            EXISTS (SELECT FROM social_post p JOIN users u ON u.id = p.author_id
+                WHERE p.id = post AND u.deleted_at IS NULL AND p.deleted_at IS NULL AND p.author_id <> viewer
+                    AND social_post_allowed(viewer, p)
+                    AND (p.author_id = actor OR (social_can_read(viewer, p.author_id) AND NOT social_muted(p.author_id, viewer))))
+            AND (reply IS NULL OR EXISTS (SELECT FROM social_reply r WHERE r.id = reply AND r.post_id = post
+                AND r.author_id = actor AND social_reply_visible(viewer, r)))
+        END
+$$;
+
+-- A reply shares the chapter of its post. Only the writer and mark of the quoted message count.
+-- Null withholds the words. A readable post without a caption answers an empty text.
+CREATE OR REPLACE FUNCTION social_notice_excerpt(n social_notice) RETURNS text
+LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN length(words) > 200 THEN left(words, 199) || '…' ELSE words END
+    FROM social_post p
+    LEFT JOIN social_reply r ON r.id = n.reply_id AND r.post_id = p.id
+    LEFT JOIN passage_annotation q ON q.id = p.quote_id
+    LEFT JOIN review v ON v.id = p.review_id
+    CROSS JOIN LATERAL (SELECT CASE WHEN n.reply_id IS NULL THEN coalesce(p.body, '') ELSE coalesce(nullif(r.body, ''), 'GIF') END AS words) excerpt
+    WHERE p.id = n.post_id AND (r.id IS NOT NULL OR n.kind IN ('FOLLOWED_POST', 'POST_MENTION'))
+        AND spoiler_excerpt_open(n.user_id, coalesce(r.author_id, p.author_id), p.chapter_id,
+            CASE WHEN r.id IS NULL THEN social_post_marked(p.is_spoiler, q.spoiler, v.spoiler) ELSE r.spoiler END)
+$$;
+
+-- A member contributes once even with several emoji and a positive vote on the same comment.
+CREATE OR REPLACE FUNCTION social_comment_contributors(n social_notice) RETURNS SETOF bigint
+LANGUAGE sql STABLE AS $$
+    SELECT u.id FROM users u JOIN (
+        SELECT user_id FROM comment_reaction WHERE source_kind = 'POST_COMMENT' AND source_id = n.reply_id
+        UNION SELECT user_id FROM comment_vote WHERE source_kind = 'POST_COMMENT' AND source_id = n.reply_id AND value > 0
+    ) actors ON actors.user_id = u.id
+    WHERE u.deleted_at IS NULL AND u.id <> n.user_id
+$$;
+
+CREATE OR REPLACE FUNCTION social_comment_reactors(n social_notice) RETURNS SETOF bigint
+LANGUAGE sql STABLE AS $$
+    SELECT actor FROM social_comment_contributors(n) actor WHERE NOT social_hidden(n.user_id, actor)
+$$;
+
 CREATE OR REPLACE FUNCTION social_notice_visible(n social_notice) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT CASE
+        WHEN n.reply_id IS NOT NULL AND EXISTS (
+            SELECT FROM social_reply r JOIN social_reply root ON root.id = r.parent_id
+            WHERE r.id = n.reply_id AND root.hidden_at IS NOT NULL) THEN false
+        WHEN n.kind IN ('FOLLOWED_POST', 'FOLLOWED_REPLY', 'POST_MENTION') THEN
+            social_publication_visible(n.user_id, n.actor_id, n.post_id, n.reply_id, n.review_id)
+        WHEN n.reply_id IS NOT NULL THEN
+            social_comment_access(n.user_id, n.reply_id, false)
+            AND EXISTS (SELECT FROM social_reply r JOIN social_post p ON p.id = r.post_id
+                WHERE r.id = n.reply_id AND p.id = n.post_id AND p.hidden_at IS NULL AND r.hidden_at IS NULL)
+            AND CASE WHEN n.kind = 'POST_COMMENT_REACTION' THEN EXISTS (SELECT FROM social_comment_reactors(n))
+                     ELSE NOT social_hidden(n.user_id, n.actor_id) END
+            AND (n.kind <> 'POST_COMMENT_MENTION' OR EXISTS (
+                SELECT FROM comment_mention WHERE source_kind = 'POST_COMMENT' AND source_id = n.reply_id AND mentioned_user_id = n.user_id))
         WHEN n.conversation_id IS NOT NULL THEN NOT social_blocked(n.user_id, n.actor_id)
             AND EXISTS (SELECT 1 FROM dm_member d WHERE d.user_id = n.user_id AND d.conversation_id = n.conversation_id
                         AND d.state = 'ACTIVE' AND NOT d.muted)
@@ -1297,8 +1498,6 @@ LANGUAGE sql STABLE AS $$
                    ELSE NOT social_hidden(n.user_id, n.actor_id) END)
             AND (n.post_id IS NULL OR EXISTS (SELECT 1 FROM social_post p WHERE p.id = n.post_id
                 AND social_post_listed(n.user_id, p) AND (n.kind <> 'POST_LIKE' OR p.deleted_at IS NULL)))
-            AND (n.reply_id IS NULL OR EXISTS (SELECT 1 FROM social_reply r WHERE r.id = n.reply_id
-                AND social_reply_visible(n.user_id, r)))
         END
 $$;
 
@@ -1435,27 +1634,6 @@ CREATE TABLE IF NOT EXISTS member_suspension (
 );
 CREATE INDEX IF NOT EXISTS member_suspension_user_idx ON member_suspension (user_id) WHERE lifted_at IS NULL;
 
--- Set beside deleted_at on a comment a moderator hides: readers find it withdrawn, and the team can bring it back, unlike
--- one its author withdrew.
-ALTER TABLE chapter_comment ADD COLUMN IF NOT EXISTS hidden_at timestamptz;
-ALTER TABLE passage_annotation ADD COLUMN IF NOT EXISTS hidden_at timestamptz;
-
--- A review a moderator hides keeps its rating: its text moves here, out of every reading of the review.
-ALTER TABLE review ADD COLUMN IF NOT EXISTS hidden_at timestamptz;
-ALTER TABLE review ADD COLUMN IF NOT EXISTS hidden_body text;
-
--- A hidden reply is read by its author alone, as a hidden post is.
-ALTER TABLE social_reply ADD COLUMN IF NOT EXISTS hidden_at timestamptz;
-
-CREATE OR REPLACE FUNCTION social_reply_visible(viewer bigint, entry social_reply, reporting boolean DEFAULT false)
-RETURNS boolean LANGUAGE sql STABLE AS $$
-    SELECT NOT CASE WHEN reporting THEN social_blocked(viewer, entry.author_id) ELSE social_hidden(viewer, entry.author_id) END
-        AND (entry.hidden_at IS NULL OR entry.author_id = viewer)
-        AND (NOT entry.legacy_private OR social_in_audience(viewer, entry.author_id))
-        AND (reporting OR NOT EXISTS (
-            SELECT 1 FROM social_report WHERE reporter_id = viewer AND reply_id = entry.id AND kind = 'REPLY'))
-$$;
-
 -- What the team did, for its log, for the author it tells and to undo it. before_state holds what the action replaced.
 CREATE TABLE IF NOT EXISTS moderation_action (
     id            bigserial PRIMARY KEY,
@@ -1505,26 +1683,28 @@ CREATE OR REPLACE VIEW insight_writing AS
 SELECT said.*, u.pseudo, u.team, said.written_at::date AS day, n.title AS novel_title
 FROM (
     SELECT 'PASSAGE_COMMENT' AS kind, a.id, a.user_id, a.created_at AS written_at, c.novel_id, a.chapter_id,
-        c.chapter_number, a.body, a.is_spoiler AS spoiler, NULL::smallint AS rating, a.hidden_at IS NOT NULL AS hidden
+        c.chapter_number, a.body, a.spoiler, NULL::smallint AS rating, a.hidden_at IS NOT NULL AS hidden
     FROM passage_annotation a JOIN chapters c ON c.id = a.chapter_id
     WHERE a.kind = 'COMMENT' AND NOT a.is_private AND (a.deleted_at IS NULL OR a.hidden_at IS NOT NULL)
     UNION ALL
     SELECT 'CHAPTER_COMMENT', m.id, m.user_id, m.created_at, c.novel_id, m.chapter_id, c.chapter_number, m.body,
-        m.is_spoiler, NULL, m.hidden_at IS NOT NULL
+        m.spoiler, NULL, m.hidden_at IS NOT NULL
     FROM chapter_comment m JOIN chapters c ON c.id = m.chapter_id
     WHERE m.deleted_at IS NULL OR m.hidden_at IS NOT NULL
     UNION ALL
-    SELECT 'REVIEW', r.id, r.user_id, r.created_at, r.novel_id, NULL, NULL, coalesce(r.body, r.hidden_body), false,
+    SELECT 'REVIEW', r.id, r.user_id, r.created_at, r.novel_id, NULL, NULL, coalesce(r.body, r.hidden_body), r.spoiler,
         r.rating, r.body IS NULL AND r.hidden_at IS NOT NULL
     FROM review r WHERE coalesce(r.body, r.hidden_body) IS NOT NULL
     UNION ALL
     SELECT 'POST', p.id, p.author_id, p.published_at AT TIME ZONE 'UTC', p.novel_id, p.chapter_id, c.chapter_number,
-        p.body, p.is_spoiler, p.rating, p.hidden_at IS NOT NULL
-    FROM social_post p LEFT JOIN chapters c ON c.id = p.chapter_id WHERE p.deleted_at IS NULL
+        p.body, social_post_marked(p.is_spoiler, q.is_spoiler, r.spoiler), coalesce(r.rating, p.rating), p.hidden_at IS NOT NULL
+    FROM social_post p LEFT JOIN chapters c ON c.id = p.chapter_id
+    LEFT JOIN passage_annotation q ON q.id = p.quote_id LEFT JOIN review r ON r.id = p.review_id
+    WHERE p.deleted_at IS NULL
     UNION ALL
-    SELECT 'REPLY', y.id, y.author_id, y.published_at AT TIME ZONE 'UTC', NULL, NULL, NULL, y.body, false, NULL,
+    SELECT 'REPLY', y.id, y.author_id, y.published_at AT TIME ZONE 'UTC', NULL, NULL, NULL, y.body, y.spoiler, NULL,
         y.hidden_at IS NOT NULL
-    FROM social_reply y
+    FROM social_reply y WHERE y.deleted_at IS NULL
 ) said
 JOIN users u ON u.id = said.user_id AND u.deleted_at IS NULL
 LEFT JOIN novels n ON n.id = said.novel_id;
@@ -1557,3 +1737,40 @@ SELECT keyed.novel_id, keyed.title_key FROM (
     SELECT id AS novel_id, novel_title_key(title) AS title_key, count(*) OVER (PARTITION BY novel_title_key(title)) AS sheets
     FROM novels
 ) keyed WHERE keyed.sheets > 1 AND keyed.title_key <> '';
+
+CREATE TABLE IF NOT EXISTS schema_migration (
+    name text PRIMARY KEY,
+    applied_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO schema_migration (name) VALUES
+    ('2026-12-16_26_local_first.sql'),
+    ('2026-12-19_27_deleted_authors.sql'),
+    ('2026-12-19_28_retained_replies.sql'),
+    ('2026-12-19_29_creation_receipts.sql'),
+    ('2026-12-19_30_review_spoilers.sql'),
+    ('2026-12-19_31_direct_alerts.sql'),
+    ('2026-12-19_32_social_visibility.sql'),
+    ('2026-12-21_33_inbox_delivery.sql'),
+    ('2026-12-21_34_community.sql'),
+    ('2026-12-21_35_repeat_reports.sql'),
+    ('2026-12-22_36_comment_visibility.sql'),
+    ('2026-12-22_37_shown_novels.sql'),
+    ('2026-12-22_38_comment_reactors.sql'),
+    ('2026-12-22_39_member_read_at.sql'),
+    ('2026-12-22_40_direct_mention_handle.sql'),
+    ('2026-12-22_41_unique_pseudo.sql'),
+    ('2026-12-22_42_report_rules.sql'),
+    ('2026-12-22_43_longer_addresses.sql'),
+    ('2026-12-23_44_chapter_finishes.sql'),
+    ('2026-12-23_45_reported_contributions.sql'),
+    ('2026-12-24_46_reading_days.sql'),
+    ('2026-12-24_47_member_supervision.sql'),
+    ('2026-12-24_48_moderation.sql'),
+    ('2026-12-24_49_insight_views.sql'),
+    ('2026-12-27_50_spoiler_gate.sql'),
+    ('2026-12-27_51_follow_alerts.sql'),
+    ('2026-12-27_52_post_edits.sql'),
+    ('2026-12-27_53_post_comments.sql'),
+    ('2026-12-27_54_message_spoilers.sql')
+ON CONFLICT (name) DO NOTHING;
