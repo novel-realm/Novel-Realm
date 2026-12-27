@@ -1,7 +1,6 @@
 package com.novelrealm.module.notification.push;
 
 import java.io.IOException;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -23,6 +21,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.MissingNode;
+
+import com.novelrealm.platform.web.OutboundClient;
 
 /**
  * Sends a message through the HTTP v1 API of FCM: one POST per device, with the OAuth token of the service account,
@@ -50,11 +50,7 @@ class FcmPushAdapter implements PushPort {
     private final String projectId;
 
     FcmPushAdapter(String endpoint, GoogleCredentials credentials, String projectId) {
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
-        requestFactory.setReadTimeout(READ_TIMEOUT);
-
-        this.restClient = RestClient.builder().baseUrl(endpoint).requestFactory(requestFactory).build();
+        this.restClient = OutboundClient.within(CONNECT_TIMEOUT, READ_TIMEOUT).baseUrl(endpoint).build();
         this.credentials = credentials;
         this.projectId = projectId;
     }

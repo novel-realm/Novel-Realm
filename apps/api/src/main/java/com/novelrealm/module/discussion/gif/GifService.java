@@ -1,7 +1,6 @@
 package com.novelrealm.module.discussion.gif;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,8 +10,6 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -21,6 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.OutboundClient;
 
 /**
  * The GIF search, proxied to KLIPY so that the API key never leaves the server. Without a key the feature is off: the
@@ -54,21 +52,8 @@ class GifService {
     GifService(
             @Value("${app.klipy.api-key}") String apiKey,
             @Value("${app.klipy.base-url}") String baseUrl) {
-        this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(timeBoundedRequestFactory())
-                .build();
+        this.restClient = OutboundClient.within(CONNECT_TIMEOUT, READ_TIMEOUT).baseUrl(baseUrl).build();
         this.apiKey = apiKey == null ? "" : apiKey.strip();
-    }
-
-    // Built here rather than injected: Spring Boot 4 declares the RestClient.Builder bean in spring-boot-restclient,
-    // which the web starter does not bring, and asking for it stopped the whole API from starting.
-    private static ClientHttpRequestFactory timeBoundedRequestFactory() {
-        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
-        factory.setReadTimeout(READ_TIMEOUT);
-
-        return factory;
     }
 
     boolean isAvailable() {
