@@ -6,4 +6,5 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 # shellcheck source=../_lib/android.sh
 source "$ROOT/tools/tasks/_lib/android.sh"
 
-cd "$ROOT/apps/mobile" && sh gradlew :app:testDebugUnitTest :app:lintDebug --console=plain
+cd "$ROOT/apps/mobile"
+sh gradlew :app:testDebugUnitTest :app:lintDebug ${GRADLE_MEMORY[@]+"${GRADLE_MEMORY[@]}"} --console=plain

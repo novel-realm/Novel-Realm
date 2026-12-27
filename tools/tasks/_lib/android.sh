@@ -26,6 +26,15 @@ readonly ADB=$ANDROID_HOME/platform-tools/adb
 readonly AVD=${AVD:-NovelRealm}
 readonly APP_ID=com.novelrealm.mobile
 
+# What the checks of the app add to the command line of Gradle. They fill the 2 GB that gradle.properties allows, a
+# limit that spares the machine of a developer. A CI runner has the memory: Gradle takes 4 GB there, and the Kotlin
+# compiler, which follows Gradle unless told, keeps its 2 GB.
+if [[ -n ${CI:-} ]]; then
+  readonly GRADLE_MEMORY=('-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx2g)
+else
+  readonly GRADLE_MEMORY=()
+fi
+
 # In step with compileSdk in apps/mobile/app/build.gradle.kts.
 readonly SDK_PACKAGES=('platform-tools' 'platforms;android-37.1' 'build-tools;36.0.0')
 

@@ -57,7 +57,7 @@ The following table gives each job of `ci.yml`, when it runs, the commands it ru
 | Commits | pull requests | `mise run tools:pr-description` on the description, then `mise run tools:commits --base <base> --head <head>` into the job summary and one comment | a description that names the agent which wrote the change; the commits that would fail the per-commit checks are only listed |
 | CI result | always | reads the results of every job above | a failed or cancelled gate; a gate skipped because its part did not change passes |
 
-The shared files are `mise.toml`, `ci.yml` and the `setup-mise` action, whose change runs every gate. The range of a change is the pull request's base and its merge commit, or the commit before the push and the commit pushed. On a pull request, a new push cancels the run in progress; on `main`, runs are never cancelled, and only those runs write the Gradle, npm and mise caches that later pull requests read. Every task the workflows call exists in `tools/tasks/`, and `mise tasks` lists them.
+The shared files are `mise.toml`, `ci.yml` and the `setup-mise` action, whose change runs every gate. The range of a change is the pull request's base and its merge commit, or the commit before the push and the commit pushed. On a pull request, a new push cancels the run in progress; on `main`, runs are never cancelled, and only those runs write the Gradle, npm and mise caches that later pull requests read. Every task the workflows call exists in `tools/tasks/`, and `mise tasks` lists them. On a runner, where `CI` is set, `app:lint` and `app:test` give Gradle 4 GB rather than the 2 GB of `apps/mobile/gradle.properties`, which the checks of the app fill.
 
 ## Conventions
 
