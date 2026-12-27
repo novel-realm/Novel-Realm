@@ -6,6 +6,8 @@ import com.novelrealm.client.model.SourceKind
 import com.novelrealm.mobile.core.data.account.Restriction
 import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.comments.discussion.LIVE_QUIET_PERIOD
+import com.novelrealm.mobile.core.data.comments.discussion.LIVE_STOP_DELAY_MILLIS
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -22,8 +24,8 @@ import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.live.discussionEvent
 import com.novelrealm.mobile.core.data.live.openedConnection
 import com.novelrealm.mobile.core.data.notification.notificationRepository
-import com.novelrealm.mobile.feature.reader.live.LIVE_QUIET_PERIOD
-import com.novelrealm.mobile.feature.reader.live.LIVE_STOP_DELAY_MILLIS
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -89,10 +91,10 @@ class ChapterCommentsViewModelLiveTest {
         runCurrent()
 
         assertEquals(listOf(0, 0), requestedPages)
-        assertEquals(listOf(NewRoot, FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(NewRoot, FirstRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertEquals(2L, viewModel.uiState.value.total)
         assertEquals(setOf(NewRoot.id), viewModel.uiState.value.arrivals)
-        viewModel.onAction(ChapterCommentsAction.ShowArrivals)
+        viewModel.dispatch(DiscussionAction.ShowArrivals)
         assertEquals(emptySet<Long>(), viewModel.uiState.value.arrivals)
     }
 
@@ -102,14 +104,15 @@ class ChapterCommentsViewModelLiveTest {
 
         val viewModel = viewModel()
         show(viewModel)
-        viewModel.onAction(ChapterCommentsAction.LoadMore)
+        viewModel.dispatch(DiscussionAction.LoadMore)
         pages = listOf(listOf(NewRoot), listOf(FirstRoot, SecondRoot))
 
         server.emit(discussionEvent(SourceKind.CHAPTER_COMMENT))
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
         assertEquals(listOf(0, 1, 0, 1), requestedPages)
-        assertEquals(listOf(NewRoot, FirstRoot, SecondRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(NewRoot, FirstRoot, SecondRoot).map { it.toThreadComment() },
+            viewModel.uiState.value.threads)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -124,9 +127,10 @@ class ChapterCommentsViewModelLiveTest {
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
         val state = model.uiState.value
-        assertEquals(listOf(SecondRoot, FirstRoot), state.threads.filterNot { it.id in state.arrivals })
-        model.onAction(ChapterCommentsAction.LoadMore)
-        assertEquals(listOf(NewRoot, SecondRoot, FirstRoot), model.uiState.value.threads)
+        assertEquals(listOf(SecondRoot, FirstRoot).map { it.toThreadComment() },
+            state.threads.filterNot { it.id in state.arrivals })
+        model.dispatch(DiscussionAction.LoadMore)
+        assertEquals(listOf(NewRoot, SecondRoot, FirstRoot).map { it.toThreadComment() }, model.uiState.value.threads)
     }
 
     @Test
@@ -151,7 +155,7 @@ class ChapterCommentsViewModelLiveTest {
             restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Mute, active = muted))
             advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
-            assertEquals(readable, viewModel.uiState.value.threads)
+            assertEquals(readable.map { it.toThreadComment() }, viewModel.uiState.value.threads)
             assertEquals(readable.size.toLong(), viewModel.uiState.value.total)
         }
     }
@@ -166,7 +170,7 @@ class ChapterCommentsViewModelLiveTest {
         reported.emit(SecondRoot.id)
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
-        assertEquals(listOf(FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(FirstRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertEquals(1L, viewModel.uiState.value.total)
     }
 
@@ -180,7 +184,7 @@ class ChapterCommentsViewModelLiveTest {
         restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Block, active = true))
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
-        assertEquals(listOf(NewestRoot, NewRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(NewestRoot, NewRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertFalse(viewModel.uiState.value.endReached)
     }
 
@@ -195,7 +199,7 @@ class ChapterCommentsViewModelLiveTest {
         restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Mute, active = true))
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
-        assertEquals(listOf(NewestRoot, SecondRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(NewestRoot, SecondRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
     }
 
     @Test
@@ -208,7 +212,7 @@ class ChapterCommentsViewModelLiveTest {
         restrictions.emit(RestrictionChange(AUTHOR_ID, Restriction.Block, active = true))
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
-        assertEquals(listOf(NewRoot, FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(NewRoot, FirstRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertEquals(emptySet<Long>(), viewModel.uiState.value.arrivals)
     }
 
@@ -239,7 +243,7 @@ class ChapterCommentsViewModelLiveTest {
 
         show(viewModel)
 
-        assertEquals(listOf(NewRoot, FirstRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(NewRoot, FirstRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertEquals(2, liveApi.connections)
     }
 

@@ -1,10 +1,9 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.ConversationRole
 import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.MentionPlace
@@ -26,6 +25,10 @@ import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.ComposerTarget
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
@@ -40,7 +43,7 @@ import org.junit.Test
 
 private const val CHAPTER_ID = 7L
 
-private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole")
+private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 10, pseudo = "Moi", mine = true)
 private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, pseudo = "Moi", mine = true)
 private val AnsweredRoot =
     chapterComment(id = 2, body = "Racine").copy(userId = 20, pseudo = "Bob", replies = listOf(Reply))
@@ -87,8 +90,8 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun replyingToAReplyOpensTheDraftOnAMentionOfItsAuthor() = runTest {
-        viewModel.onAction(
-            ChapterCommentsAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole", mention = true),
+        viewModel.dispatch(
+            DiscussionAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole", mention = true),
         )
 
         val opened = viewModel.uiState.value
@@ -99,8 +102,8 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun replyingToTheRootOpensAnEmptyDraft() = runTest {
-        viewModel.onAction(
-            ChapterCommentsAction.StartReply(rootId = 2, toUserId = 20, toPseudo = "Bob", mention = false),
+        viewModel.dispatch(
+            DiscussionAction.StartReply(rootId = 2, toUserId = 20, toPseudo = "Bob", mention = false),
         )
 
         assertEquals("", viewModel.uiState.value.draft)
@@ -108,23 +111,23 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun editingOpensTheDraftOnTheMessage() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartEdit(Reply, rootId = 2))
+        viewModel.dispatch(DiscussionAction.StartEdit(Reply.toThreadComment(), rootId = 2))
 
         val opened = viewModel.uiState.value
         assertEquals("Réponse", opened.draft)
-        assertEquals(ComposerTarget.Edit(Reply, rootId = 2), opened.target)
+        assertEquals(ComposerTarget.Edit(Reply.toThreadComment(), rootId = 2), opened.target)
     }
 
     @Test
     fun aBareAtOffersThePeopleOfTheChapterAndPickingOneCompletesTheDraft() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Salut @"))
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Salut @"))
 
         val suggestions = viewModel.uiState.value.mentions.suggestions
         assertEquals(listOf(20L, 30L), suggestions.map { it.id })
         assertEquals(listOf(MentionQuery(MentionPlace.Chapter(CHAPTER_ID), "")), mentionApis.queries)
 
-        viewModel.onAction(ChapterCommentsAction.PickMention(suggestions.first()))
+        viewModel.dispatch(DiscussionAction.PickMention(suggestions.first()))
 
         val picked = viewModel.uiState.value
         assertEquals("Salut @Bob ", picked.draft)
@@ -133,21 +136,21 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun aReplyAsksTheMentionsOfTheMessageItAnswers() = runTest {
-        viewModel.onAction(
-            ChapterCommentsAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole", mention = false, 21),
+        viewModel.dispatch(
+            DiscussionAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole", mention = false, 21),
         )
 
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("@"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@"))
 
         assertEquals(MentionPlace.Chapter(CHAPTER_ID, replyTo = 21), mentionApis.queries.single().place)
     }
 
     @Test
     fun dismissingTheMentionsClosesThemAndKeepsTheDraft() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Salut @"))
-        viewModel.onAction(ChapterCommentsAction.DismissMentions)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Salut @B"))
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Salut @"))
+        viewModel.dispatch(DiscussionAction.DismissMentions)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Salut @B"))
 
         assertEquals("Salut @B", viewModel.uiState.value.draft)
         assertFalse(viewModel.uiState.value.mentions.isOpen)
@@ -155,35 +158,35 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun typingClearsThePreviousSendError() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo"))
-        viewModel.onAction(ChapterCommentsAction.Send)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Bravo"))
+        viewModel.dispatch(DiscussionAction.Send)
         assertEquals(UiText.Resource(R.string.error_network_unreachable_message), viewModel.uiState.value.sendError)
 
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo !"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Bravo !"))
 
         assertNull(viewModel.uiState.value.sendError)
     }
 
     @Test
     fun attachingAGifClosesThePickerAndClosingTheComposerKeepsTheGifForTheNextOpening() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.OpenGifPicker)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.OpenGifPicker)
         assertTrue(viewModel.uiState.value.gifPickerOpen)
 
-        viewModel.onAction(ChapterCommentsAction.AttachGif(Gif))
+        viewModel.dispatch(DiscussionAction.AttachGif(Gif))
 
         val attached = viewModel.uiState.value
         assertFalse(attached.gifPickerOpen)
         assertEquals(Gif, attached.attachedGif)
 
-        viewModel.onAction(ChapterCommentsAction.CloseComposer)
+        viewModel.dispatch(DiscussionAction.CloseComposer)
 
         val closed = viewModel.uiState.value
         assertEquals(Gif, closed.attachedGif)
         assertFalse(closed.composerOpen)
 
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
 
         val reopened = viewModel.uiState.value
         assertTrue(reopened.composerOpen)
@@ -192,14 +195,14 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun editingStartsOnTheMessageAndClosingTheEditBringsBackTheCommentKept() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Brouillon"))
-        viewModel.onAction(ChapterCommentsAction.CloseComposer)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Brouillon"))
+        viewModel.dispatch(DiscussionAction.CloseComposer)
 
-        viewModel.onAction(ChapterCommentsAction.StartEdit(Reply, rootId = 2))
+        viewModel.dispatch(DiscussionAction.StartEdit(Reply.toThreadComment(), rootId = 2))
         assertEquals("Réponse", viewModel.uiState.value.draft)
 
-        viewModel.onAction(ChapterCommentsAction.CloseComposer)
+        viewModel.dispatch(DiscussionAction.CloseComposer)
 
         val closed = viewModel.uiState.value
         assertEquals("Brouillon", closed.draft)
@@ -209,18 +212,18 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun switchingBetweenAReplyAndTheChapterRestoresEachDraftAndCaret() = runTest {
-        val reply = ChapterCommentsAction.StartReply(2, 10, "Alice", false)
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Chapitre", 2))
-        viewModel.onAction(ChapterCommentsAction.AttachGif(Gif))
-        viewModel.onAction(reply)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Réponse", 3))
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
+        val reply = DiscussionAction.StartReply(2, 10, "Alice", false)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Chapitre", 2))
+        viewModel.dispatch(DiscussionAction.AttachGif(Gif))
+        viewModel.dispatch(reply)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Réponse", 3))
+        viewModel.dispatch(DiscussionAction.StartNewThread)
 
         assertEquals("Chapitre", viewModel.uiState.value.draft)
         assertEquals(2, viewModel.uiState.value.caret)
         assertEquals(Gif, viewModel.uiState.value.attachedGif)
-        viewModel.onAction(reply)
+        viewModel.dispatch(reply)
         assertEquals("Réponse", viewModel.uiState.value.draft)
         assertEquals(3, viewModel.uiState.value.caret)
         assertNull(viewModel.uiState.value.attachedGif)
@@ -228,9 +231,9 @@ class ChapterCommentsViewModelComposerTest {
 
     @Test
     fun aRemovedGifLeavesTheDraftOpen() = runTest {
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.AttachGif(Gif))
-        viewModel.onAction(ChapterCommentsAction.RemoveGif)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.AttachGif(Gif))
+        viewModel.dispatch(DiscussionAction.RemoveGif)
 
         val afterRemoval = viewModel.uiState.value
         assertNull(afterRemoval.attachedGif)
@@ -252,19 +255,19 @@ class ChapterCommentsViewModelComposerTest {
         assertFalse(viewModel.uiState.value.gifAvailable)
 
         gifApi.onAvailability = { GifAvailabilityResponse(true) }
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
 
         assertTrue(viewModel.uiState.value.gifAvailable)
     }
 
     @Test
     fun theHeartOfAGifInAMessageKeepsItAmongTheFavouritesAtOnce() = runTest {
-        viewModel.onAction(ChapterCommentsAction.ToggleGifFavorite(Gif))
+        viewModel.dispatch(DiscussionAction.ToggleGifFavorite(Gif))
 
         assertTrue(Gif in viewModel.uiState.value.gifFavorites)
         assertTrue("add g" in favoriteApi.calls)
 
-        viewModel.onAction(ChapterCommentsAction.ToggleGifFavorite(Gif))
+        viewModel.dispatch(DiscussionAction.ToggleGifFavorite(Gif))
 
         assertFalse(Gif in viewModel.uiState.value.gifFavorites)
         assertTrue("remove g" in favoriteApi.calls)

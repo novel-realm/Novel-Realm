@@ -1,15 +1,14 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentCountResponse
 import com.novelrealm.client.model.CreateChapterCommentRequest
-import com.novelrealm.mobile.core.data.anchor.refusal
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.MentionQuery
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -24,6 +23,10 @@ import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.ComposerTarget
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.core.ui.mentionpicker.MENTION_SEARCH_DEBOUNCE_MILLIS
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -36,8 +39,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +54,7 @@ private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, 
 private val AnsweredRoot =
     chapterComment(id = 2, body = "Racine").copy(userId = 20, pseudo = "Bob", replies = listOf(Reply))
 
-private val ReplyToCarole = ChapterCommentsAction.StartReply(rootId = 2, toUserId = 30,
+private val ReplyToCarole = DiscussionAction.StartReply(rootId = 2, toUserId = 30,
     toPseudo = "Carole", mention = true, toCommentId = Reply.id)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,7 +79,8 @@ class ChapterCommentsViewModelSendingTest {
         onCreate = { body ->
             failure?.let { throw it }
             createRequests += body
-            chapterComment(id = CREATED_ID + createRequests.size - 1, body = body.body).copy(mine = true)
+            chapterComment(id = CREATED_ID + createRequests.size - 1, body = body.body).copy(
+                mine = true, spoiler = body.spoiler == true)
         }
 
         onUpdate = { commentId, body ->
@@ -96,14 +100,14 @@ class ChapterCommentsViewModelSendingTest {
         commentApi.onCreate = { finish.await(); throw IOException() }
 
         val model = viewModel()
-        model.onAction(ReplyToCarole)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Merci @Carole", 6))
+        model.dispatch(ReplyToCarole)
+        model.dispatch(DiscussionAction.ChangeDraft("Merci @Carole", 6))
 
         val attachment = gif(id = "wave", url = "https://example.test/wave.gif")
-        model.onAction(ChapterCommentsAction.AttachGif(attachment))
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.AttachGif(attachment))
+        model.dispatch(DiscussionAction.Send)
         assertEquals(true, model.uiState.value.isSending)
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.Send)
         finish.complete(Unit)
         runCurrent()
 
@@ -120,15 +124,15 @@ class ChapterCommentsViewModelSendingTest {
     @Test
     fun aRetryKeepsItsKeyButAnotherMessageWithTheSameWordsGetsANewOne() = runTest {
         val model = viewModel()
-        model.onAction(ChapterCommentsAction.StartNewThread)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        model.dispatch(DiscussionAction.StartNewThread)
+        model.dispatch(DiscussionAction.ChangeDraft("Hello"))
         failure = IOException()
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.Send)
         failure = null
-        model.onAction(ChapterCommentsAction.Send)
-        model.onAction(ChapterCommentsAction.StartNewThread)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.Send)
+        model.dispatch(DiscussionAction.StartNewThread)
+        model.dispatch(DiscussionAction.ChangeDraft("Hello"))
+        model.dispatch(DiscussionAction.Send)
 
         val keys = commentApi.submissionKeys
         assertEquals(3, keys.size)
@@ -141,16 +145,16 @@ class ChapterCommentsViewModelSendingTest {
         pages = listOf(listOf(AnsweredRoot))
 
         val model = viewModel()
-        model.onAction(ReplyToCarole)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        model.dispatch(ReplyToCarole)
+        model.dispatch(DiscussionAction.ChangeDraft("Hello"))
         failure = IOException()
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.Send)
         failure = null
-        model.onAction(ChapterCommentsAction.StartNewThread)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Another"))
-        model.onAction(ChapterCommentsAction.Send)
-        model.onAction(ReplyToCarole)
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.StartNewThread)
+        model.dispatch(DiscussionAction.ChangeDraft("Another"))
+        model.dispatch(DiscussionAction.Send)
+        model.dispatch(ReplyToCarole)
+        model.dispatch(DiscussionAction.Send)
 
         val keys = commentApi.submissionKeys
         assertEquals(3, keys.size)
@@ -161,15 +165,15 @@ class ChapterCommentsViewModelSendingTest {
     @Test
     fun aDeletedMessageRequiresANewTapAndDoesNotReuseItsSpentKey() = runTest {
         val model = viewModel()
-        model.onAction(ChapterCommentsAction.StartNewThread)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Hello"))
+        model.dispatch(DiscussionAction.StartNewThread)
+        model.dispatch(DiscussionAction.ChangeDraft("Hello"))
         failure = refusal(HTTP_GONE, "RESOURCE_GONE")
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.Send)
         assertEquals("Hello", model.uiState.value.draft)
         assertEquals(1, commentApi.submissionKeys.size)
 
         failure = null
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.Send)
 
         val keys = commentApi.submissionKeys
         assertNotEquals(keys.first(), keys.last())
@@ -184,9 +188,9 @@ class ChapterCommentsViewModelSendingTest {
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ChapterCommentsAction.StartNewThread)
-            viewModel.onAction(ChapterCommentsAction.ChangeDraft("  Bravo  "))
-            viewModel.onAction(ChapterCommentsAction.Send)
+            viewModel.dispatch(DiscussionAction.StartNewThread)
+            viewModel.dispatch(DiscussionAction.ChangeDraft("  Bravo  "))
+            viewModel.dispatch(DiscussionAction.Send)
 
             val state = expectMostRecentItem()
             val expected = CreateChapterCommentRequest(body = "Bravo", mentionedUserIds = emptyList())
@@ -205,12 +209,12 @@ class ChapterCommentsViewModelSendingTest {
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ReplyToCarole)
-            viewModel.onAction(ChapterCommentsAction.ChangeDraft("@Carole merci"))
-            viewModel.onAction(ChapterCommentsAction.Send)
-            viewModel.onAction(ReplyToCarole)
-            viewModel.onAction(ChapterCommentsAction.ChangeDraft("merci"))
-            viewModel.onAction(ChapterCommentsAction.Send)
+            viewModel.dispatch(ReplyToCarole)
+            viewModel.dispatch(DiscussionAction.ChangeDraft("@Carole merci"))
+            viewModel.dispatch(DiscussionAction.Send)
+            viewModel.dispatch(ReplyToCarole)
+            viewModel.dispatch(DiscussionAction.ChangeDraft("merci"))
+            viewModel.dispatch(DiscussionAction.Send)
 
             val requests = createRequests
             assertEquals(listOf(30L), requests[0].mentionedUserIds)
@@ -222,13 +226,13 @@ class ChapterCommentsViewModelSendingTest {
 
     @Test
     fun replyingBelowADeletedRootAddressesTheLiveReplyAndKeepsTheThread() = runTest {
-        pages = listOf(listOf(AnsweredRoot).withoutComment(AnsweredRoot.id, null))
+        pages = listOf(listOf(AnsweredRoot.copy(deleted = true)))
         count = 1
 
         val model = viewModel()
-        model.onAction(ReplyToCarole)
-        model.onAction(ChapterCommentsAction.ChangeDraft("Thanks"))
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(ReplyToCarole)
+        model.dispatch(DiscussionAction.ChangeDraft("Thanks"))
+        model.dispatch(DiscussionAction.Send)
 
         val root = model.uiState.value.threads.single()
         assertEquals(Reply.id, createRequests.single().parentId)
@@ -238,15 +242,43 @@ class ChapterCommentsViewModelSendingTest {
     }
 
     @Test
+    fun aChapterSpoilerCanBeKeptAndRemovedWhileEditing() = runTest {
+        val marks = mutableListOf<Boolean?>()
+        commentApi.onUpdate = { id, request ->
+            marks += request.spoiler
+            MyRoot.copy(id = id, body = request.body, spoiler = request.spoiler == true, edited = true)
+        }
+
+        val model = viewModel()
+        model.dispatch(DiscussionAction.ChangeDraft("The reveal"))
+        model.dispatch(DiscussionAction.ToggleSpoiler)
+        model.dispatch(DiscussionAction.Send)
+        assertEquals(true, createRequests.single().spoiler)
+
+        val marked = model.uiState.value.threads.single()
+        model.dispatch(DiscussionAction.StartEdit(marked, null))
+        assertTrue(model.uiState.value.spoiler)
+        model.dispatch(DiscussionAction.ChangeDraft("The ending"))
+        model.dispatch(DiscussionAction.Send)
+
+        model.dispatch(DiscussionAction.StartEdit(model.uiState.value.threads.single(), null))
+        model.dispatch(DiscussionAction.ToggleSpoiler)
+        model.dispatch(DiscussionAction.Send)
+        assertEquals(listOf(true, false), marks)
+        assertFalse(model.uiState.value.threads.single().spoiler)
+    }
+
+    @Test
     fun anEditReplacesTheMessageInItsThread() = runTest {
-        pages = listOf(listOf(AnsweredRoot))
+        val mine = Reply.copy(userId = 10, pseudo = "Moi", mine = true)
+        pages = listOf(listOf(AnsweredRoot.copy(replies = listOf(mine))))
 
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ChapterCommentsAction.StartEdit(Reply, rootId = 2))
-            viewModel.onAction(ChapterCommentsAction.ChangeDraft("Réponse corrigée"))
-            viewModel.onAction(ChapterCommentsAction.Send)
+            viewModel.dispatch(DiscussionAction.StartEdit(mine.toThreadComment(), rootId = 2))
+            viewModel.dispatch(DiscussionAction.ChangeDraft("Réponse corrigée"))
+            viewModel.dispatch(DiscussionAction.Send)
 
             val state = expectMostRecentItem()
             assertEquals(listOf(21L to "Réponse corrigée"), updates)
@@ -260,10 +292,10 @@ class ChapterCommentsViewModelSendingTest {
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ChapterCommentsAction.StartNewThread)
-            viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo"))
+            viewModel.dispatch(DiscussionAction.StartNewThread)
+            viewModel.dispatch(DiscussionAction.ChangeDraft("Bravo"))
             failure = IOException("offline")
-            viewModel.onAction(ChapterCommentsAction.Send)
+            viewModel.dispatch(DiscussionAction.Send)
 
             val state = expectMostRecentItem()
             assertTrue(state.composerOpen)
@@ -276,10 +308,10 @@ class ChapterCommentsViewModelSendingTest {
     @Test
     fun aSentMessageDropsTheMentionSearchStillWaiting() = runTest {
         val viewModel = viewModel()
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
 
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Merci @Car"))
-        viewModel.onAction(ChapterCommentsAction.Send)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Merci @Car"))
+        viewModel.dispatch(DiscussionAction.Send)
         advanceTimeBy(MENTION_SEARCH_DEBOUNCE_MILLIS * 2)
 
         assertEquals(emptyList<MentionQuery>(), mentionApis.queries)
@@ -289,13 +321,13 @@ class ChapterCommentsViewModelSendingTest {
     @Test
     fun aPublishedMessageIsHighlightedUntilTheThreadHasShownIt() = runTest {
         val viewModel = viewModel()
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("Bravo"))
+        viewModel.dispatch(DiscussionAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Bravo"))
 
-        viewModel.onAction(ChapterCommentsAction.Send)
+        viewModel.dispatch(DiscussionAction.Send)
         assertEquals(CREATED_ID, viewModel.uiState.value.highlightedCommentId)
 
-        viewModel.onAction(ChapterCommentsAction.HighlightShown)
+        viewModel.dispatch(DiscussionAction.HighlightShown)
         assertEquals(null, viewModel.uiState.value.highlightedCommentId)
     }
 
@@ -304,13 +336,13 @@ class ChapterCommentsViewModelSendingTest {
         pages = listOf(listOf(AnsweredRoot))
 
         val viewModel = viewModel()
-        viewModel.onAction(ReplyToCarole)
-        viewModel.onAction(ChapterCommentsAction.ChangeDraft("@Carole merci"))
-        viewModel.onAction(ChapterCommentsAction.CloseComposer)
+        viewModel.dispatch(ReplyToCarole)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Carole merci"))
+        viewModel.dispatch(DiscussionAction.CloseComposer)
 
-        viewModel.onAction(ReplyToCarole)
+        viewModel.dispatch(ReplyToCarole)
         assertEquals("@Carole merci", viewModel.uiState.value.draft)
-        viewModel.onAction(ChapterCommentsAction.Send)
+        viewModel.dispatch(DiscussionAction.Send)
 
         assertEquals(listOf(30L), createRequests.single().mentionedUserIds)
     }
