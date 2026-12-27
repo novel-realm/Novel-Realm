@@ -18,15 +18,11 @@ import androidx.compose.ui.semantics.contentDescription
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
-/**
- * Posts on their way, drawn in the anatomy of a post so that nothing moves when they come: the avatar, the name and
- * the age, two lines of words, a picture every third post, and the room of the actions. The blocks pulse, as the kit's
- * skeletons do.
- */
 @Composable
 fun PostSkeleton(modifier: Modifier = Modifier, rows: Int = ROWS) {
     val loading = stringResource(R.string.kit_loading_state)
@@ -40,25 +36,26 @@ fun PostSkeleton(modifier: Modifier = Modifier, rows: Int = ROWS) {
 private fun SkeletonRow(withMedia: Boolean) {
     val bar = Modifier.height(BAR).clip(NrShape.tiny)
 
-    Row(Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.lg, top = NrSpace.md, bottom = NrSpace.xs),
-        horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-        NrSkeletonBlock(Modifier.size(AVATAR).clip(NrShape.circle))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TEXT_GAP)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg).padding(top = NrLayout.resultPadding),
+        verticalArrangement = Arrangement.spacedBy(TEXT_GAP)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+            NrSkeletonBlock(Modifier.size(NrSocialGeometry.avatar).clip(NrShape.circle))
+
+            Column(verticalArrangement = Arrangement.spacedBy(TEXT_GAP)) {
                 NrSkeletonBlock(bar.size(NAME, BAR))
                 NrSkeletonBlock(bar.size(TIME, BAR))
             }
-
-            NrSkeletonBlock(bar.fillMaxWidth())
-            NrSkeletonBlock(bar.fillMaxWidth(SHORT_LINE))
-
-            if (withMedia) {
-                NrSkeletonBlock(Modifier.padding(top = NrSpace.xs).fillMaxWidth().aspectRatio(MEDIA_RATIO)
-                    .clip(NrShape.medium))
-            }
-
-            Spacer(Modifier.height(NrSize.iconState))
         }
+
+        NrSkeletonBlock(bar.fillMaxWidth())
+        NrSkeletonBlock(bar.fillMaxWidth(SHORT_LINE))
+
+        if (withMedia) {
+            NrSkeletonBlock(Modifier.padding(top = NrSpace.xs).fillMaxWidth().aspectRatio(MEDIA_RATIO)
+                .clip(NrShape.medium))
+        }
+
+        Spacer(Modifier.height(NrSize.touch))
     }
 }
 
