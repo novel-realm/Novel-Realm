@@ -65,6 +65,7 @@ class BrowseRowsFixture(val fixture: DatabaseFixture, coverFolder: File) {
         SetNovelDefaultChapterFlags(preferences, SetNovelChapterFlags(novels), library),
         sources,
         coverCache,
+        GetNovel(novels),
     )
 
     val updateNovelFromRemote = UpdateNovelFromRemote(novels, SyncChaptersWithSource(novels,

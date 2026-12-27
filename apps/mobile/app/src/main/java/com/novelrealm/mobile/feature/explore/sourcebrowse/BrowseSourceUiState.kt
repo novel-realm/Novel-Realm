@@ -17,7 +17,7 @@ import androidx.paging.PagingData
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.browse.SourceListing
 import com.novelrealm.mobile.core.data.source.filter.FilterList
-import com.novelrealm.mobile.feature.explore.favorite.FavoritePrompt
+import com.novelrealm.mobile.core.ui.favorite.FavoritePrompt
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.feature.explore.novelgrid.GridColumns
 import kotlinx.coroutines.flow.Flow

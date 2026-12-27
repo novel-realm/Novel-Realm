@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.explore.sourcebrowse
 
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.filter.FilterList
-import com.novelrealm.mobile.feature.explore.favorite.FavoriteQuestion
+import com.novelrealm.mobile.core.ui.favorite.FavoriteQuestion
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 
 sealed interface BrowseSourceAction {

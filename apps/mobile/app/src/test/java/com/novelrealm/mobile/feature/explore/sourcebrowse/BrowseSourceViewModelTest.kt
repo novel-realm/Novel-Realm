@@ -23,7 +23,7 @@ import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.plusAssign
-import com.novelrealm.mobile.feature.explore.favorite.FavoriteQuestion
+import com.novelrealm.mobile.core.ui.favorite.FavoriteQuestion
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -240,7 +240,7 @@ class BrowseSourceViewModelTest {
         advanceUntilIdle()
 
         assertTrue(added.favorite)
-        assertEquals(FavoriteQuestion.Remove(added), model.uiState.value.favorite.question)
+        assertEquals(FavoriteQuestion.Remove(added.id), model.uiState.value.favorite.question)
 
         model.onAction(BrowseSourceAction.DismissDialog)
         model.onAction(BrowseSourceAction.ConfirmRemoval)
@@ -273,6 +273,7 @@ class BrowseSourceViewModelTest {
         assertEquals(listOf(kept.id), question.duplicates.map { it.id })
         assertFalse(rows.novels.getNovelById(listed.id).favorite)
 
+        model.onAction(BrowseSourceAction.DismissDialog)
         model.onAction(BrowseSourceAction.AddDuplicate(question))
         advanceUntilIdle()
 
