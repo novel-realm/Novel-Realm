@@ -94,7 +94,7 @@ The `api` container is limited to `API_MEMORY_LIMIT`, 4 GB by default, and the p
 Compose reads `.env` at the repository root, which git ignores, and substitutes its values in the Compose files. `.env.example` is the template: `mise dev:setup` copies it to `.env` with a random `JWT_SECRET`, `tools/server/setup.sh` does the same on a server, and `mise dev:doctor` reports what is still missing.
 
 > [!IMPORTANT]
-> The base Compose file passes `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the API as they are in `.env`, without a default. A value missing from `.env` reaches Spring as an empty string, which wins over the default of `application.yml`. That is why the API does not start in the stack without `JWT_SECRET` and the Google client.
+> The base Compose file passes `JWT_SECRET`, `MAIL_USERNAME` and `MAIL_PASSWORD` to the API as they are in `.env`, without a default. A value missing from `.env` reaches Spring as an empty string, which wins over the default of `application.yml`. That is why the API does not start in the stack without `JWT_SECRET`.
 
 ### Set in `.env`
 
@@ -103,10 +103,10 @@ The following table lists the variables that `.env` sets, uncommented or comment
 | Variable | Default | Read by | What it does |
 |---|---|---|---|
 | `JWT_SECRET` | none | API (`app.jwt.secret`) | Key that signs the session tokens (HMAC SHA-256), 32 bytes or more. `openssl rand -base64 48` generates one. Required. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | API (`spring.security.oauth2.client.registration.google`) | The OAuth client of the Google sign-in of the API, which no client offers today, created in the Google Cloud console with the scopes `email` and `profile`. Its authorised redirect URI is Spring's default, `<API address>/login/oauth2/code/google`. Required: the API stops at startup without them. |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | empty | API (`spring.mail`) | The SMTP account (Gmail, `smtp.gmail.com:587` with STARTTLS) that sends the welcome email at registration. Optional: when sending fails, the registration still succeeds. |
 | `KLIPY_API_KEY` | empty | API (`app.klipy.api-key`) | Key of the KLIPY API, which the API proxies to offer GIFs in comments, so the key never leaves the server. Empty turns the feature off, and the clients hide the GIF button. A free key comes from partner.klipy.com. |
-| `FRONTEND_URL` | `http://localhost:5173` | API (`app.frontend-url`) | The public address of the web site, without a trailing slash: the links of the emails point to it, and the Google sign-in redirects to its `/profil` page, which the site leads to its public page. |
+| `MODERATION_DISCORD_WEBHOOK` | empty | API (`app.moderation.discord-webhook`) | The address of the webhook of a private Discord channel, which [hears of each new report](../architecture/security.md#reports-and-moderation). In Discord, open Edit channel, Integrations, Webhooks, create one and copy its URL. Whoever has the address can write in the channel, so it is a secret, and no log of the API holds it. Empty, the reports wait in the admin space and nobody is told; a value that is not an address does the same, with an error in the log. |
+| `FRONTEND_URL` | `http://localhost:5173` | API (`app.frontend-url`) | The public address of the web site, without a trailing slash: the links of the emails and of the alerts of the moderation point to it. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | empty | `cloudflared` | Token of the Cloudflare tunnel; see [The Cloudflare tunnel](#the-cloudflare-tunnel). |
 | `JWT_COOKIE_SECURE`, `JWT_COOKIE_SAMESITE`, `JWT_COOKIE_NAME`, `JWT_EXPIRATION_SECONDS` | see [Set by Compose or left to their defaults](#set-by-compose-or-left-to-their-defaults) | API (`app.jwt`) | The session cookie of the web site and the lifetime of a token, commented out in `.env.example`. |
 | `ADMIN_EMAILS` | empty | API (`app.admin-emails`) | Comma-separated emails allowed on the admin endpoints, such as the merge of two works. Empty means nobody. [Security and privacy](../architecture/security.md#administrators) explains the allow-list. |
@@ -169,14 +169,14 @@ The following table lists the variables that the tasks of `tools/tasks/` read:
 | `app.images.migrate` | `false` | `true` converts the profile pictures stored before they were re-encoded when the instance starts, as [Security and privacy](../architecture/security.md#uploads) explains. |
 | `spring.task.scheduling.pool.size` | `2` | The scheduler that the jobs of every module share, so that one slow job never holds back the heartbeat of the streams; [The API and its modules](../architecture/api.md#scheduled-work) lists the jobs. |
 | `springdoc.api-docs.enabled` | `false`, `true` in the `dev` profile and the tests | Production serves no description of its API. The other `springdoc` settings keep the committed `apps/api/openapi.json` stable: OpenAPI 3.0, keys sorted and pretty-printed, the records of query parameters flattened, `application/json` as the default media type. There is no Swagger UI. |
-| `server.request.header.forwarded.strategy` | `framework` | Behind the tunnel or nginx, requests reach Spring at `http://api:8080`. This setting trusts the `X-Forwarded-*` headers of the proxy to rebuild the public address, without which the Google sign-in fails with `redirect_uri_mismatch`. |
+| `server.request.header.forwarded.strategy` | `framework` | Behind the tunnel or nginx, requests reach Spring at `http://api:8080`. This setting trusts the `X-Forwarded-*` headers of the proxy to rebuild the public address in the addresses the API builds itself. |
 | `server.compression` | JSON responses of 1 KB or more | JSON shrinks to about a fifth; the streams of server-sent events stay out, since a compressed event would wait for the next ones. |
 | `server.port` | `8080` | The port of the API in its container. |
 | `app.klipy.base-url`, `spring.mail.host` | `https://api.klipy.com/api/v1`, `smtp.gmail.com` | Fixed in the file, not variables. |
 
 The environment of the `api` container changes any of these settings without a new image, under the name of the setting in upper case with an underscore for each dot and dash: `APP_COMMUNITY_LIMITS_COMMENT=60` lowers the limit of the comments. `SPRING_APPLICATION_JSON` changes several at once, such as `{"app":{"community":{"terms-version":2,"limits":{"comment":60}}}}`. Compose gives the container only the variables that its `api` service lists, so a variable written in `.env` alone changes nothing: the service has to list it too, with a line such as `SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}`.
 
-The security chain leaves `/api/auth/**`, `GET /api/releases/latest`, the OAuth endpoints, `/uploads/**` and, where it is served, `/v3/api-docs/**` public, and CORS accepts `http://localhost:5173` with credentials for the web site of the development stack. [Security and privacy](../architecture/security.md) explains the sessions, the public endpoints and CORS.
+The security chain leaves `/api/auth/**`, `GET /api/releases/latest`, `/uploads/**` and, where it is served, `/v3/api-docs/**` public, and CORS accepts `http://localhost:5173` with credentials for the web site of the development stack. [Security and privacy](../architecture/security.md) explains the sessions, the public endpoints and CORS.
 
 ## Extensions index settings
 
@@ -194,9 +194,9 @@ The API reads the index at the first report, keeps it for an hour, and keeps its
 
 1. The Gradle property `-Pnovelrealm.baseUrl=<url>`, which describes one build; `mise app:run` passes it, and `mise app:run --api <url>` changes it.
 2. `novelrealm.baseUrl` in `local.properties`, which describes a habit of the machine.
-3. The default, `https://novel-api.iap.software/`, the production API behind the Cloudflare tunnel.
+3. The default of the build type: `http://localhost:8080/`, the local stack, for a debug, benchmark or profile build, and `https://novel-api.iap.software/`, the production API behind the Cloudflare tunnel, for a release build.
 
-The property wins over the file so that a forgotten local address never ships in a release build. The default is production because an installed app leaves the home network, where a local address would give an app that connects to nothing; a build from Android Studio without either setting therefore talks to production. The build refuses an address without `http://` or `https://`, and adds the trailing slash Retrofit requires. The following table gives the usual addresses in development:
+The property wins over the file so that a forgotten local address never ships in a release build. A release build defaults to production because an installed app leaves the home network, where a local address would give an app that connects to nothing. Every other build defaults to the local stack, so that a test run from Android Studio never writes among the members. The build refuses an address without `http://` or `https://`, and adds the trailing slash Retrofit requires. The following table gives the usual addresses in development:
 
 | Device | Address |
 |---|---|

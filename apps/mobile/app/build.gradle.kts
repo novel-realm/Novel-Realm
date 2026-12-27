@@ -15,9 +15,10 @@ plugins {
 }
 
 // The base URL of the API, set without editing this file. Precedence: -Pnovelrealm.baseUrl, then local.properties
-// (never committed), then production. The flag wins over the file because it describes one build, while the file
-// describes a habit of the machine: the other way round, a forgotten local address would ship in a release APK.
-// Production is the default so that an installed APK works away from the home network:
+// (never committed), then the default of the build type. The flag wins over the file because it describes one build,
+// while the file describes a habit of the machine: the other way round, a forgotten local address would ship in a
+// release APK. The release alone defaults to production, for an installed APK to work away from the home network. Every
+// other build defaults to the local stack: one started without a word on its server must not write among the members.
 //   emulator         http://10.0.2.2:8080/
 //   phone over USB   http://localhost:8080/ with `adb reverse tcp:8080 tcp:8080`
 //   phone over Wi-Fi http://<LAN-IP-of-the-machine>:8080/
@@ -27,10 +28,13 @@ val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
-val apiBaseUrl: String = run {
+val productionApi = "https://novel-api.iap.software/"
+val localApi = "http://localhost:8080/"
+
+fun apiBaseUrl(default: String): String {
     val raw = (project.findProperty("novelrealm.baseUrl") as String?)
         ?: localProperties.getProperty("novelrealm.baseUrl")
-        ?: "https://novel-api.iap.software/"
+        ?: default
 
     val trimmed = raw.trim()
 
@@ -45,7 +49,7 @@ val apiBaseUrl: String = run {
     }
 
     // Retrofit refuses a base URL that does not end with a slash.
-    if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+    return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
 }
 
 // The Firebase app of Novel Realm, which push notifications reach the phone through. The values are public by nature,
@@ -103,7 +107,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "BASE_URL", "\"${apiBaseUrl(localApi)}\"")
         // The index of the extensions (site and theme files) the app downloads silently, from the repository
         // novel-realm/extensions, which this one pins as the submodule extensions/.
         buildConfigField(
@@ -144,6 +148,7 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("String", "BASE_URL", "\"${apiBaseUrl(productionApi)}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -172,6 +177,7 @@ android {
         listOf("benchmarkRelease", "nonMinifiedRelease").forEach { name ->
             create(name) {
                 initWith(getByName("release"))
+                buildConfigField("String", "BASE_URL", "\"${apiBaseUrl(localApi)}\"")
                 applicationIdSuffix = ".benchmark"
                 signingConfig = signingConfigs.getByName("debug")
                 matchingFallbacks += "release"
