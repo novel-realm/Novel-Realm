@@ -20,7 +20,9 @@ import kotlin.math.roundToInt
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun rememberKeyboardOpening(): () -> Float {
+fun rememberKeyboardOpening(held: Boolean = false): () -> Float {
+    if (held) return { 1f }
+
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val source = WindowInsets.imeAnimationSource

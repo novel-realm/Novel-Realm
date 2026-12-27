@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,8 @@ import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
+import com.novelrealm.mobile.core.designsystem.theme.materialDark
 
 /**
  * A filled pill with a loupe and the field, a cross once something is typed, the search of a bar, a picker or a sheet.
@@ -81,6 +84,7 @@ data class NrPillSearchSpec(
     val onSearch: (String) -> Unit = {},
     val focusWhenEmpty: Boolean = false,
     val onFocus: () -> Unit = {},
+    val inSheet: Boolean = false,
 )
 
 /** The text of the pill, how to clear it, and its field, given its modifier, its style and its keyboard actions. */
@@ -101,8 +105,7 @@ private fun PillFrame(spec: NrPillSearchSpec, input: PillInput, modifier: Modifi
         keyboard?.hide()
     })
 
-    Row(modifier.fillMaxWidth().heightIn(min = NrSize.touch - NrSpace.xs).clip(NrShape.pill)
-        .background(colors.surfaceVariant).padding(start = NrSpace.md + NrSpace.hair),
+    Row(modifier.fillMaxWidth().pillSurface(spec.inSheet).padding(start = NrSpace.md + NrSpace.hair),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.sm + NrSpace.hair),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Search, null, Modifier.size(NrSize.iconInline), colors.onSurfaceVariant)
@@ -135,10 +138,23 @@ private fun PillFrame(spec: NrPillSearchSpec, input: PillInput, modifier: Modifi
 private fun Placeholder(text: String, placeholder: String, style: TextStyle, inner: @Composable () -> Unit) {
     Box(contentAlignment = Alignment.CenterStart) {
         if (text.isEmpty()) {
-            Text(placeholder, style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
+            Text(placeholder, Modifier.clearAndSetSemantics {}, style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         inner()
     }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun Modifier.pillSurface(inSheet: Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+
+    if (!inSheet) return heightIn(min = NrSize.touch - NrSpace.xs).clip(NrShape.pill).background(colors.surfaceVariant)
+
+    val fill = if (materialDark()) colors.surfaceContainerHighest
+        else colors.onSurface.copy(alpha = NrSharedTokens.Opacity.hover)
+
+    return heightIn(min = NrSize.touch).clip(NrShape.medium).background(fill)
 }
