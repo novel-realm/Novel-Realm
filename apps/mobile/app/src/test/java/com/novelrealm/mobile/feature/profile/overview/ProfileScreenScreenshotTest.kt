@@ -1,6 +1,11 @@
 package com.novelrealm.mobile.feature.profile.overview
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
@@ -24,6 +29,8 @@ import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
 import com.novelrealm.mobile.testing.unusedApi
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +65,28 @@ class ProfileScreenScreenshotTest {
         socialPost(1, "2024-10-20T09:00:00Z", text = "Quelqu’un a un conseil de lecture pour l’hiver ?")
             .copy(author = author, mine = true),
     )
+
+    @Test
+    fun theAvatarReturnsWithTheHeaderWhenTheProfileGoesPrivateWhileScrolled() {
+        val visitor = profile.copy(audience = MemberAudience.MEMBERS, tabs = listOf(ProfileTabKind.ACTIVITY),
+            member = member.copy(relation = MemberRelationStatus.NONE), actions = listOf(MemberAction.FOLLOW))
+        val shown = mutableStateOf(visitor)
+        screenshots.provide(ProfileActivityViewModel::class.java, activity(),
+            ProfileTabKey.viewModelKey("activity", ProfileTabMember(MEMBER, "Mira", owner = false, preview = false)))
+
+        screenshots.show {
+            ProfileContent(ProfileUiState(shown.value, loading = false), ProfileNavigation({}, {}, {}, {}, {}), {})
+        }
+
+        val avatar = screenshots.compose.onNodeWithText("M", useUnmergedTree = true)
+        val size = avatar.fetchSemanticsNode().boundsInRoot.width
+        screenshots.compose.onRoot().performTouchInput { swipeUp() }
+        assertTrue(avatar.fetchSemanticsNode().boundsInRoot.width < size)
+
+        shown.value = visitor.copy(audience = MemberAudience.LIMITED, tabs = emptyList(), privateProfile = true)
+
+        assertEquals(size, avatar.fetchSemanticsNode().boundsInRoot.width, 0.1f)
+    }
 
     @Test
     fun theOwnersProfileShowsItsHeaderAndItsActivity() {
