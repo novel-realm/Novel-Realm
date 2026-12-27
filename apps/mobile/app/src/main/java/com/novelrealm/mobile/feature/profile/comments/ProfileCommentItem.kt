@@ -89,8 +89,8 @@ internal data class CommentEvents(
 internal fun ProfileCommentItem(row: CommentRow, mine: Boolean, events: CommentEvents,
     modifier: Modifier = Modifier) {
     val comment = row.comment
-    var unveiled by rememberProfileReveal(comment.rowId, comment.spoiler, comment.edited)
-    val veil = NrVeilUiState(comment.spoilerHidden, comment.spoiler, mine, unveiled).reason
+    var unveiled by rememberProfileReveal(comment.rowId, comment.spoiler, comment.words)
+    val veil = NrVeilUiState(comment.spoilerHidden, comment.spoiler, mine, unveiled || row.opened).reason
 
     Column(modifier.fillMaxWidth()) {
         CommentSeparator(row)

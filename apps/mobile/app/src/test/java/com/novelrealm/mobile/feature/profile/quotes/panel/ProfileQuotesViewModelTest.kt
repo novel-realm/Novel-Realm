@@ -48,6 +48,9 @@ class ProfileQuotesViewModelTest {
 
     private val words = socialPost(42, kind = SocialPostKind.QUOTE, text = "The ending")
     private var listed: SocialPostResponse? = null
+
+    /** What the server answers to a reveal. */
+    private var served = words
     private var offline = false
     private val veiledFeed = object : SocialFeedApi by unusedApi() {
         override suspend fun memberPosts(id: Long, cursor: String?, limit: Int?, kind: List<SocialPostKind>?,
@@ -56,7 +59,7 @@ class ProfileQuotesViewModelTest {
         override suspend fun post(id: Long, preview: Boolean?) = words.copy(spoilerHidden = true, content = null)
 
         override suspend fun reveal(id: Long): SocialPostResponse =
-            if (offline) throw IOException("offline") else words
+            if (offline) throw IOException("offline") else served
     }
 
     private fun quotes(preview: Boolean) =
@@ -106,13 +109,14 @@ class ProfileQuotesViewModelTest {
     }
 
     @Test
-    fun aQuoteEditedSinceTheListLoadedOpensOnItsNewWords() {
+    fun aQuoteEditedAndMarkedSinceTheListLoadedOpensOnItsNewWordsAtTheFirstTap() {
         listed = words.copy(spoilerHidden = true, content = null, updatedAt = "2026-12-01T12:00:00Z")
+        served = words.copy(spoiler = true)
 
         val model = visited(veiledFeed, ProfileTabKey(MEMBER, owner = false, preview = false, pseudo = "Lectrice"))
         model.onAction(ProfileQuotesAction.Reveal(model.uiState.value.tiles.single()))
 
-        assertEquals(QuoteTile.of(words), model.uiState.value.tiles.single())
+        assertEquals(QuoteTile.of(served), model.uiState.value.tiles.single())
         assertNull(model.uiState.value.onlyVeil)
     }
 

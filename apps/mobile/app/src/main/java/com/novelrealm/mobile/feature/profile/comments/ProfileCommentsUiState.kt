@@ -10,10 +10,10 @@ import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 
 /**
  * One comment of the list; [context] is false when the comment above is in the same chapter, which it then omits.
- * [revealError] is why its last reveal failed.
+ * [opened] is true once the server opened it as it is, and [revealError] is why its last reveal failed.
  */
 data class CommentRow(val comment: MemberCommentResponse, val context: Boolean, val first: Boolean = false,
-    val revealError: ApiResult.Error? = null)
+    val opened: Boolean = false, val revealError: ApiResult.Error? = null)
 
 data class ProfileCommentsUiState(
     val owner: Boolean = false,
@@ -25,7 +25,11 @@ data class ProfileCommentsUiState(
         val removed = removals.mapTo(mutableSetOf()) { it.key.rowId }
 
         return commentRows(page.items.filterNot { it.rowId in removed })
-            .map { it.copy(revealError = page.revealErrors[it.comment.rowId]) }
+            .map {
+                val id = it.comment.rowId
+
+                it.copy(opened = page.opened[id]?.sameWords(it.comment) == true, revealError = page.revealErrors[id])
+            }
     }
 }
 
@@ -54,10 +58,17 @@ internal val MemberCommentResponse.rowId: Long get() = id * 2 + if (kind == Memb
 
 internal val MemberCommentResponse.rowKey: String get() = "${kind.value}/$id"
 
-internal fun MemberCommentResponse.withRevealedContent(open: MemberCommentResponse): MemberCommentResponse {
-    val changed = spoiler != open.spoiler || edited != open.edited
+/** What a member asked to see. Being edited says nothing of the edits that follow the first one: the words do. */
+internal val MemberCommentResponse.words: List<Any?> get() = listOf(edited, body, gifUrl, passageExcerpt)
 
-    if (!spoilerHidden || open.spoilerHidden || changed) return this
+private fun MemberCommentResponse.sameWords(other: MemberCommentResponse): Boolean =
+    spoiler == other.spoiler && words == other.words
+
+private fun MemberCommentResponse.sameMarks(other: MemberCommentResponse): Boolean =
+    spoiler == other.spoiler && edited == other.edited
+
+internal fun MemberCommentResponse.withRevealedContent(open: MemberCommentResponse): MemberCommentResponse {
+    if (!spoilerHidden || open.spoilerHidden || !sameMarks(open)) return this
 
     return copy(spoilerHidden = false, chapterTitle = open.chapterTitle, chapterRef = open.chapterRef,
         passageExcerpt = open.passageExcerpt, body = open.body, gifUrl = open.gifUrl,

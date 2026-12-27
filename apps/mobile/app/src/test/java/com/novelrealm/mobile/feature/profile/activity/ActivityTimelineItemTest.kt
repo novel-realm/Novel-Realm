@@ -33,7 +33,7 @@ class ActivityTimelineItemTest {
     private val marked = socialPost(7, text = "The ending").copy(spoiler = true)
     private val current = mutableStateOf(marked)
     private var requests = 0
-    private var opened: Int? = null
+    private var image: Int? = null
     private val pages = mutableListOf<Boolean>()
 
     @Test
@@ -111,7 +111,7 @@ class ActivityTimelineItemTest {
         compose.onNodeWithContentDescription("Right").assertDoesNotExist()
         reveal()
         compose.onNodeWithContentDescription("Right", useUnmergedTree = true).assertIsDisplayed().performClick()
-        assertEquals(1, opened)
+        assertEquals(1, image)
     }
 
     @Test
@@ -148,10 +148,18 @@ class ActivityTimelineItemTest {
         assertEquals(listOf(false, true), pages)
     }
 
-    private fun show() {
-        val place = TimelinePlace(RailSpan(above = false, below = false))
+    @Test
+    fun aMarkedPostTheServerOpenedForTheMemberNeedsNoOtherTap() {
+        show(opened = true)
+        compose.onNodeWithText("The ending").assertIsDisplayed().performClick()
 
-        val events = TimelineEvents({ pages += it }, {}, { requests++ }, { opened = it }, {})
+        assertEquals(listOf(true), pages)
+    }
+
+    private fun show(opened: Boolean = false) {
+        val place = TimelinePlace(RailSpan(above = false, below = false), opened)
+
+        val events = TimelineEvents({ pages += it }, {}, { requests++ }, { image = it }, {})
         screen.show { ActivityTimelineItem(current.value, place, events) }
     }
 

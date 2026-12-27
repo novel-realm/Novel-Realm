@@ -136,9 +136,15 @@ internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiSta
     return copy(pinned = null, cards = cards + (cardKey(home, pinned = false) to print))
 }
 
-/** The pinned card, which no page of the grid holds, becomes [open] unless it changed since the member [asked]. */
-internal fun ProfileQuotesUiState.revealed(asked: QuoteTile, open: QuoteTile): ProfileQuotesUiState =
-    if (pinned == null) this else copy(pinned = if (pinned == asked) open else pinned.withRevealedContent(open))
+/**
+ * The words of [open] show without another tap, even when their author edited them since the member [asked]. The pinned
+ * card, which no page of the grid holds, becomes [open] unless it changed in between.
+ */
+internal fun ProfileQuotesUiState.revealed(asked: QuoteTile, open: QuoteTile): ProfileQuotesUiState {
+    val card = if (pinned == asked) open else pinned?.withRevealedContent(open)
+
+    return copy(pinned = card, unveiled = unveiled + open.revealKey)
+}
 
 /** A saved quote and its published tile leave the grid together during the undo window. */
 private val QuoteTile.removalId: Long get() = quoteId ?: postId ?: id

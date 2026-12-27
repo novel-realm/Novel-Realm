@@ -18,7 +18,9 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 /**
  * [refreshing] is true while the first page loads again over what the list already shows: the list keeps its rows, and
- * the first answer replaces them. [refreshError] says why rows that stay could not be read again.
+ * the first answer replaces them. [refreshError] says why rows that stay could not be read again. [opened] holds the
+ * rows as the server opened them for the member, who asked for their words: a mark their author added since the list
+ * loaded does not veil them again.
  */
 data class ProfilePage<T>(
     val items: List<T> = emptyList(),
@@ -27,6 +29,7 @@ data class ProfilePage<T>(
     val error: ApiResult.Error? = null,
     val revealing: Set<Long> = emptySet(),
     val revealErrors: Map<Long, ApiResult.Error> = emptyMap(),
+    val opened: Map<Long, T> = emptyMap(),
     val refreshing: Boolean = false,
     val refreshError: ApiResult.Error? = null,
 ) {
@@ -205,7 +208,8 @@ private fun <T> ProfilePage<T>.restarted(): ProfilePage<T> {
 
 private fun <T> ProfilePage<T>.withReveal(id: Long, result: ApiResult<T>, key: (T) -> Long,
     merge: (T, T) -> T) = when (result) {
-    is ApiResult.Success -> copy(items = items.map { if (key(it) == id) merge(it, result.data) else it })
+    is ApiResult.Success -> copy(items = items.map { if (key(it) == id) merge(it, result.data) else it },
+        opened = opened + (id to result.data))
     is ApiResult.Error -> if (result.code in accessDenied) {
         copy(items = items.filterNot { key(it) == id }, error = result)
     } else copy(revealErrors = revealErrors + (id to result))

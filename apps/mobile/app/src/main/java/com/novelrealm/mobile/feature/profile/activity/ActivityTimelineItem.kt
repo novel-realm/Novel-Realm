@@ -59,16 +59,19 @@ internal data class TimelineEvents(val onOpen: (revealed: Boolean) -> Unit, val 
     val onReveal: () -> Unit, val onMedia: (Int) -> Unit, val onMember: (Long) -> Unit,
     val author: AuthorOptions? = null, val menu: (() -> Unit)? = null)
 
-internal data class TimelinePlace(val span: RailSpan, val revealError: ApiResult.Error? = null)
+/** Where an item stands on the rail; [opened] when the server opened it as it is, [revealError] when it could not. */
+internal data class TimelinePlace(val span: RailSpan, val opened: Boolean = false,
+    val revealError: ApiResult.Error? = null)
 
 /** A review or a reading recap on the timeline of a profile. */
 @Composable
 internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace, events: TimelineEvents,
     modifier: Modifier = Modifier) {
-    var revealed by rememberProfileReveal(post.id, post.spoiler, post.updatedAt)
+    var unveiled by rememberProfileReveal(post.id, post.spoiler, post.updatedAt)
+    val revealed = unveiled || place.opened
     val veil = post.postVeil(revealed)
     val reveal: () -> Unit = {
-        revealed = true
+        unveiled = true
 
         if (veil == NrVeilReason.Beyond) events.onReveal()
     }
