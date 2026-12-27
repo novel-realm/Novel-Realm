@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.preview
 
+import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
@@ -24,14 +25,63 @@ class MessagePreviewTest {
         MessageShareResponse(null, 3, 12, null, null, 5, null, "Le Nom du vent", null, null, false, false)
 
     @Test
-    fun aSharedPostNamesItsAuthorOrSaysItIsGone() {
+    fun aSharedPostDistinguishesADeletedAuthorFromAnUnavailablePost() {
         val post = MessagePostResponse(postId = 9, available = true, author = peer, excerpt = "Relu",
             thumbnailUrl = null, bookTitle = null, spoilerHidden = false, spoiler = false)
-        val shared = text.copy(kind = MessageKind.POST, post = post)
+        val shared = text.copy(text = null, kind = MessageKind.POST, post = post)
 
         assertEquals(UiText.Resource(R.string.messages_preview_post_by, listOf("Margaux")), shared.preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_post_by,
+            listOf(UiText.Resource(R.string.common_deleted_account_label))),
+            shared.copy(post = post.copy(author = peer.copy(deleted = true))).preview())
         assertEquals(UiText.Resource(R.string.messages_share_post_unavailable_message),
             shared.copy(post = post.copy(available = false)).preview())
+    }
+
+    @Test
+    fun markedSharesAndPostsHaveNoMailboxPreviewForTheRecipient() {
+        val hidden = UiText.Resource(R.string.ui_preview_spoiler_hidden)
+        val marked = text.copy(text = null, kind = MessageKind.QUOTE, share = book.copy(spoiler = true))
+        val shared = MessagePostResponse(postId = 9, available = true, author = peer, excerpt = "The secret",
+            thumbnailUrl = null, bookTitle = null, spoilerHidden = false, spoiler = true)
+        val post = text.copy(text = null, kind = MessageKind.POST, post = shared)
+
+        assertEquals(listOf(hidden), chat.copy(lastMessage = marked).previewLine())
+        assertNull(chat.copy(lastMessage = marked).sharedTitle())
+        assertEquals("Le Nom du vent", chat.copy(lastMessage = marked.copy(senderId = 1)).sharedTitle())
+        assertEquals(listOf(hidden), chat.copy(lastMessage = post).previewLine())
+        assertEquals(hidden, post.copy(post = shared.copy(spoiler = false, spoilerHidden = true)).preview())
+    }
+
+    @Test
+    fun markedTextGifsAndAttachmentsHideTheirNotesAndMentionLinks() {
+        val hidden = UiText.Resource(R.string.ui_preview_spoiler_hidden)
+        val chapter = text.copy(kind = MessageKind.CHAPTER, share = book)
+        val marked = chapter.copy(spoiler = true)
+
+        assertEquals(UiText.Raw(text.text.orEmpty()), chapter.preview())
+        assertNull(chat.copy(lastMessage = chapter).sharedTitle())
+        assertEquals(listOf(hidden), chat.copy(lastMessage = marked).previewLine())
+        assertEquals(hidden, text.copy(spoiler = true).preview())
+        assertEquals(hidden, text.copy(kind = MessageKind.GIF, spoiler = true).preview())
+        assertEquals(hidden, text.copy(kind = MessageKind.POST, spoilerHidden = true).preview())
+    }
+
+    @Test
+    fun aChapterIsAnnouncedWithItsCurrentSourceNumberEvenWhenItsPositionDiffers() {
+        val ref = ChapterRefResponse("/chapter", 3, "3.50".toBigDecimal(), 12, "Interlude")
+        val share = book.copy(chapterRef = ref)
+        val message = text.copy(text = null, kind = MessageKind.CHAPTER, share = share)
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("3", "5"))
+        val label = UiText.Resource(R.string.ui_chapter_title_label, listOf(
+            UiText.Resource(R.string.common_chapter_number, listOf(decimal)), book.novelTitle))
+        val unnumbered = UiText.Resource(R.string.ui_chapter_title_label, listOf(
+            UiText.Resource(R.string.common_chapter_label), book.novelTitle))
+
+        assertEquals(label, message.preview())
+        assertEquals(listOf(label), chat.copy(lastMessage = message).previewLine())
+        assertEquals(unnumbered, message.copy(share = share.copy(chapterRef = ref.copy(number = null))).preview())
+        assertEquals(unnumbered, message.copy(share = book.copy(chapterUnnumbered = true)).preview())
     }
 
     @Test
@@ -39,15 +89,17 @@ class MessagePreviewTest {
         assertEquals(UiText.Raw("Tu as lu\n\nle  dernier ?"), text.preview())
         assertEquals("Tu as lu le dernier ?", text.text.orEmpty().messageExcerpt())
         assertEquals(UiText.Resource(R.string.messages_bubble_removed_message), text.copy(removed = true).preview())
-        assertEquals(UiText.Resource(R.string.messages_preview_gif_label), text.copy(kind = MessageKind.GIF).preview())
+        assertEquals(UiText.Resource(R.string.messages_preview_gif_label),
+            text.copy(text = null, kind = MessageKind.GIF).preview())
         assertEquals(UiText.Resource(R.string.messages_preview_novel_title, listOf("Le Nom du vent")),
-            text.copy(kind = MessageKind.NOVEL, share = book).preview())
-        assertEquals(UiText.Resource(R.string.messages_preview_numbered_chapter_title,
-            listOf(12, "Le Nom du vent")), text.copy(kind = MessageKind.CHAPTER, share = book).preview())
+            text.copy(text = null, kind = MessageKind.NOVEL, share = book).preview())
+        assertEquals(UiText.Resource(R.string.ui_chapter_title_label, listOf(
+            UiText.Resource(R.string.common_chapter_number, listOf("12")), "Le Nom du vent")),
+            text.copy(text = null, kind = MessageKind.CHAPTER, share = book).preview())
         assertEquals(UiText.Resource(R.string.messages_preview_quote_title, listOf("Le Nom du vent")),
-            text.copy(kind = MessageKind.QUOTE, share = book).preview())
-        assertEquals(UiText.Resource(R.string.messages_preview_spoiler_hidden), text.copy(kind = MessageKind.QUOTE,
-            share = book.copy(spoilerHidden = true)).preview())
+            text.copy(text = null, kind = MessageKind.QUOTE, share = book).preview())
+        assertEquals(UiText.Resource(R.string.ui_preview_spoiler_hidden),
+            text.copy(text = null, kind = MessageKind.QUOTE, share = book.copy(spoilerHidden = true)).preview())
     }
 
     @Test
@@ -76,7 +128,7 @@ class MessagePreviewTest {
 
     @Test
     fun aSharedNovelIsNamedByItsTitleUnlessItIsHidden() {
-        val shared = text.copy(kind = MessageKind.CHAPTER, share = book)
+        val shared = text.copy(text = null, kind = MessageKind.CHAPTER, share = book)
 
         assertEquals("Le Nom du vent", chat.copy(lastMessage = shared).sharedTitle())
         assertEquals(UiText.Resource(R.string.messages_preview_own_prefix),
