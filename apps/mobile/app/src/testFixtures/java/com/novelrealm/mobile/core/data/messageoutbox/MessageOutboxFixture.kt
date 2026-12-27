@@ -12,8 +12,6 @@ import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
@@ -60,8 +58,10 @@ internal class MessageOutboxFixture(private val scope: CoroutineScope, root: Fil
     val drafts = LocalDraftStore(scope, { root }) { account }
     val work = RecordingMessageWork()
 
-    fun outbox(signedIn: Flow<Boolean> = emptyFlow()) = MessageOutboxRepository(scope,
-        MessageOutboxStore(drafts) { account }, MessageRepository(server, unusedApi()), work, signedIn)
+    fun store() = MessageOutboxStore(drafts) { account }
+
+    fun outbox(store: MessageOutboxStore = store()) =
+        MessageOutboxRepository(scope, store, MessageRepository(server, unusedApi()), work)
 }
 
 /** In the background of the test, which would otherwise never end while a message still waits. */
