@@ -21,13 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.button.NrIconButton
-import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
-import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
-import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.designsystem.appbar.NrCoverBar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionAppBar
 import com.novelrealm.mobile.core.designsystem.appbar.SelectionScopeActions
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.ui.download.DownloadAmount
 
 /** What the bar of a novel's page does; [webUrl] is the page the share sends, when the source tells it. */
@@ -71,7 +72,7 @@ internal fun NovelTopBar(facts: NovelBarFacts, actions: NovelBarActions, selecti
         return
     }
 
-    NovelPageBar(facts.novel.title, facts.list, actions.onBack) {
+    NrCoverBar(facts.novel.title, facts.list, actions.onBack) {
         if (facts.downloadable) DownloadMenu(onRequest = onDownload)
 
         NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList,

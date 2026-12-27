@@ -1,7 +1,6 @@
 package com.novelrealm.module.discussion.gif;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,18 +8,20 @@ import java.util.Locale;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.OutboundClient;
 
 /**
  * The GIF search, proxied to KLIPY so that the API key never leaves the server. Without a key the feature is off: the
@@ -29,6 +30,8 @@ import com.novelrealm.platform.web.ApiException;
  */
 @Service
 class GifService {
+
+    private static final Logger log = LoggerFactory.getLogger(GifService.class);
 
     /** KLIPY accepts 8 to 50 results per page. */
     private static final int MIN_PAGE_SIZE = 8;
@@ -54,21 +57,8 @@ class GifService {
     GifService(
             @Value("${app.klipy.api-key}") String apiKey,
             @Value("${app.klipy.base-url}") String baseUrl) {
-        this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(timeBoundedRequestFactory())
-                .build();
+        this.restClient = OutboundClient.within(CONNECT_TIMEOUT, READ_TIMEOUT).baseUrl(baseUrl).build();
         this.apiKey = apiKey == null ? "" : apiKey.strip();
-    }
-
-    // Built here rather than injected: Spring Boot 4 declares the RestClient.Builder bean in spring-boot-restclient,
-    // which the web starter does not bring, and asking for it stopped the whole API from starting.
-    private static ClientHttpRequestFactory timeBoundedRequestFactory() {
-        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
-        factory.setReadTimeout(READ_TIMEOUT);
-
-        return factory;
     }
 
     boolean isAvailable() {
@@ -111,11 +101,20 @@ class GifService {
                     .uri(builder -> request.toUri(builder, apiKey))
                     .retrieve()
                     .body(JsonNode.class);
+        } catch (RestClientResponseException refused) {
+            log.warn("KLIPY refused a search: {}", refused.getStatusCode());
+
+            throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         } catch (RestClientException unreachable) {
+            // Its message holds the address of the request, and the address holds the API key.
+            log.warn("KLIPY did not answer a search: {}", unreachable.getClass().getSimpleName());
+
             throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         }
 
         if (root == null || !root.path("result").asBoolean(false)) {
+            log.warn("KLIPY answered a search without a result");
+
             throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         }
 

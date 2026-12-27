@@ -78,7 +78,7 @@ internal fun ProfileHeader(state: ProfileUiState, actions: ProfileHeaderActions,
     val badge: (@Composable BoxScope.() -> Unit)? =
         if (edits) ({ AvatarEditBadge(tint, actions.navigation.onCustomize) }) else null
     val style = ProfileHeroStyle(profile.accent, motion.topInset, motion.scrolled, onAvatar = { viewing = true },
-        avatarBadge = badge, actions = { ProfileButtons(state, actions, tinted) })
+        avatarBadge = badge, actions = { ProfileButtons(state, actions) })
 
     ProfileHero(HeroPictures(member.pseudo, profile.bannerUrl, member.avatarUrl), style) {
         NrText(NrTextRole.Subhead, member.pseudo, Modifier.padding(horizontal = NrSpace.lg).semantics { heading() },

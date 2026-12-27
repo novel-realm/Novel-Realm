@@ -5,6 +5,7 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -13,7 +14,9 @@ import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
+import com.novelrealm.module.social.follow.MemberRestrictionEvent;
 import com.novelrealm.platform.stream.EventStreamService;
+import com.novelrealm.platform.stream.InboxClient;
 
 @Service
 public class MessagingStreamService {
@@ -34,8 +37,11 @@ public class MessagingStreamService {
      * never evicts the user's other devices, as a limit by count did once the streams it left behind added up. The
      * stream of a device also carries the discussion of the chapters it follows (module discussion, live).
      */
-    public SseEmitter open(long user, @Nullable String device) {
-        return streams.openMember(user, device, "messaging:" + user, EventStreamService.bell(user));
+    @Transactional(readOnly = true)
+    public SseEmitter open(String email, @Nullable String device, InboxClient client) {
+        long user = access.viewer(email);
+
+        return streams.openMember(user, device, "messaging:" + user, client.topic(user));
     }
 
     public void changed(ConversationAccessProjection context, @Nullable Long message, EventKind kind, boolean peer) {
@@ -65,11 +71,23 @@ public class MessagingStreamService {
         var expiresAt = Boolean.TRUE.equals(event.typing()) ? Instant.now().plusSeconds(5) : null;
         streams.publish("messaging:" + event.recipient(), "messaging", () -> {
             if (!access.visible(event.recipient(), event.conversationId())) {
-                return new MessagingEvent.MessagingStreamResponse(null, null, EventKind.REFRESH, null, null);
+                return refresh();
             }
 
             return new MessagingEvent.MessagingStreamResponse(event.conversationId(), event.messageId(), event.kind(), event.typing(), expiresAt);
         });
+    }
+
+    @TransactionalEventListener
+    void restricted(MemberRestrictionEvent event) {
+        if (event.block()) {
+            streams.publish("messaging:" + event.viewer(), "messaging", MessagingStreamService::refresh);
+            streams.publish("messaging:" + event.member(), "messaging", MessagingStreamService::refresh);
+        }
+    }
+
+    private static MessagingEvent.MessagingStreamResponse refresh() {
+        return new MessagingEvent.MessagingStreamResponse(null, null, EventKind.REFRESH, null, null);
     }
 
     @TransactionalEventListener

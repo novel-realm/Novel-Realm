@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Feed
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Notifications
@@ -89,9 +90,13 @@ private fun BoxScope.KindBadge(kind: NoticeKind, ring: Color) {
 }
 
 private fun badgeOf(kind: NoticeKind): Pair<ImageVector, Color> = when (kind) {
-    NoticeKind.COMMENT_REPLY, NoticeKind.POST_REPLY -> Icons.Filled.ChatBubble to Accents.violet.base
-    NoticeKind.MENTION -> Icons.Filled.AlternateEmail to Accents.violet.base
-    NoticeKind.REACTION, NoticeKind.POST_LIKE, NoticeKind.DM_REACTION -> Icons.Filled.Favorite to Accents.crimson.base
+    NoticeKind.FOLLOWED_POST -> Icons.Filled.Feed to Accents.azure.base
+    NoticeKind.COMMENT_REPLY, NoticeKind.POST_REPLY, NoticeKind.POST_COMMENT_REPLY, NoticeKind.FOLLOWED_REPLY ->
+        Icons.Filled.ChatBubble to Accents.violet.base
+    NoticeKind.MENTION, NoticeKind.POST_MENTION, NoticeKind.POST_COMMENT_MENTION ->
+        Icons.Filled.AlternateEmail to Accents.violet.base
+    NoticeKind.REACTION, NoticeKind.POST_LIKE, NoticeKind.DM_REACTION, NoticeKind.POST_COMMENT_REACTION ->
+        Icons.Filled.Favorite to Accents.crimson.base
     NoticeKind.NEW_FOLLOWER, NoticeKind.FOLLOW_REQUEST -> Icons.Filled.PersonAdd to Accents.azure.base
     NoticeKind.FOLLOW_REQUEST_ACCEPTED -> Icons.Filled.HowToReg to Accents.azure.base
     NoticeKind.DM_ACCEPTED, NoticeKind.DM_REQUEST, NoticeKind.DIRECT_MESSAGE ->

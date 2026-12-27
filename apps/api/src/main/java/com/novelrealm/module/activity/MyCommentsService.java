@@ -20,7 +20,6 @@ import com.novelrealm.platform.web.PageResponse;
 @Service
 class MyCommentsService {
 
-    private static final int MAX_PAGE_SIZE = 50;
     private static final Comparator<AuthoredCommentProjection> NEWEST_FIRST =
             Comparator.comparing(AuthoredCommentProjection::createdAt).reversed();
 
@@ -43,21 +42,21 @@ class MyCommentsService {
     @Transactional(readOnly = true)
     PageResponse<MyCommentResponse> list(String email, int page, int size) {
         Long userId = userDirectory.requireIdByEmail(email);
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+        var request = PageResponse.boundedRequest(page, size);
+        int safeSize = request.getPageSize();
+        int rowsNeeded = Math.toIntExact(request.getOffset() + safeSize);
 
-        int rowsNeeded = (safePage + 1) * safeSize;
         List<AuthoredCommentProjection> slice = Stream.concat(
                         chapterComments.latest(userId, rowsNeeded).stream().map(AuthoredCommentProjection::of),
                         passageComments.latest(userId, rowsNeeded).stream().map(AuthoredCommentProjection::of))
                 .sorted(NEWEST_FIRST)
-                .skip((long) safePage * safeSize)
+                .skip(request.getOffset())
                 .limit(safeSize)
                 .toList();
 
         long total = chapterComments.count(userId) + passageComments.count(userId);
         int totalPages = (int) Math.ceil((double) total / safeSize);
 
-        return new PageResponse<>(responses.describe(slice), safePage, safeSize, total, totalPages);
+        return new PageResponse<>(responses.describe(slice), request.getPageNumber(), safeSize, total, totalPages);
     }
 }

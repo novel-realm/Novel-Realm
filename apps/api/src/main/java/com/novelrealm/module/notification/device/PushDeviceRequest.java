@@ -5,6 +5,7 @@ import java.util.UUID;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,6 +36,7 @@ record PushDeviceRequest(
 
         @Nullable UUID syncDeviceId,
         @Nullable Boolean directEnabled,
+        @Schema(description = "Comma-separated disabled kinds. FOLLOWED_POST covers followed posts and replies. MENTION covers posts and comments.")
         @Size(max = 512) @Nullable String disabledKinds
 ) {
 

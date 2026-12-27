@@ -1,23 +1,25 @@
 # The data model
 
-The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each of its 48 tables and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
+The API keeps everything it knows in one PostgreSQL 18 database, whose schema is written by hand in SQL under `db/`. This page describes how that schema is built and changed, which module of the API writes each application table and the tables of each domain with their keys. The modules themselves are explained in [The API and its modules](api.md), and the reasons for a hand-written schema in [decision record 0006](../decisions/0006-write-the-schema-by-hand-with-replayable-migrations.md).
 
 ## Schema and migrations
 
 `db/init/01_init.sql` creates the whole schema: the tables, their indexes and constraints, the sequence `notification_seq` and the SQL functions described below. Compose mounts `db/init/` as the init folder of the `postgres` service, so PostgreSQL plays its files once, in alphabetical order, when it creates an empty data volume, and never again on an existing database. Hibernate creates and alters nothing: `spring.jpa.hibernate.ddl-auto` is `none` in `apps/api/src/main/resources/application.yml`, a setting the reviewer rule `backend-sql-reviewed` holds.
 
-A database already in service changes through `db/migrations/`, one dated file per change. The local-first rebuild squashed every earlier migration into one, `2026-12-16_26_local_first.sql`, which takes a database migrated before it to the schema of `01_init.sql`, its data copied to the tables of the sync on the way, and the changes after it add their own dated files. Every migration can be played again on a database that already has it, so `mise db:migrate` plays all of them each time, in the order of their names, after the backup that `mise db:backup` takes, and only the missing ones take effect. The deployment plays them the same way: `tools/server/deploy.sh` runs the migrations of a release before it starts its images, and [Releases and deployment](../operations/deployment.md) says what a rollback does with them. The reviewer rules `backend-migrations-idempotent` and `backend-sql-semantics` judge a new migration.
+A database in service changes through dated SQL files in `db/migrations/`. The local-first rebuild combined the earlier migrations into `2026-12-16_26_local_first.sql`. After a backup, `mise db:migrate` opens one PostgreSQL session, takes an advisory lock and runs the files in name order, skipping every name already in `schema_migration`. A second run waits for the lock before checking the table. The deployment uses the same task before starting the new images.
 
-A structural change therefore appears twice, as a new migration and in `db/init/01_init.sql`. `mise db:check-schema` builds one throwaway database from the init alone and another from the init followed by every migration, then compares their columns, indexes and constraints through the readable fingerprint that `db/schema_snapshot.sql` prints. It is a task you run by hand: no Weaver check and no CI job runs it. The Weaver check `change-scan` refuses an edit to a migration that existed before the task (rule `applied-migrations-frozen`) and lists every change of the schema for the owner (rule `schema-changes-flagged`).
+The database tasks own `schema_migration`. Its primary key `name` is the full filename without the directory, and `applied_at` records when the name was inserted. A database at migration 49 has no table yet. The task creates it and runs the directory once more, recording each file after it succeeds. A failure stops the run. A file interrupted before its name is recorded runs again from the beginning, even if some statements committed. [Record 0017](../decisions/0017-record-each-migration-once.md) explains why retries still need idempotent SQL.
+
+To add a migration, write the dated SQL file and mirror its effect in `db/init/01_init.sql`. Include its filename in the insert at the end of the init so a fresh database skips it on the first deployment. The Weaver check `change-scan` applies `applied-migrations-frozen` and `schema-changes-flagged`.
+
+Run `mise db:check-schema` by hand. It builds two throwaway databases from the init, drops the history table in the second and runs the migration task there. The fingerprint in `db/schema_snapshot.sql` compares columns, indexes, constraints, selected functions and triggers, and the exact migration names. A missing or extra name appears in the diff. Both paths start from the init, so also test the upgrade on a backup of the previous release.
 
 > [!IMPORTANT]
 > During the rollout of `2026-12-19_27_deleted_authors.sql`, keep `DELETE /api/users/me` unavailable. Apply the migration, then deploy the updated API to every instance. Verify that no instance still deletes the `users` row before reopening the endpoint and releasing the clients. An older API can cascade deletes through conversations and replies. The migration cannot recover rows already removed.
 
 ## Tables by module
 
-Each table is written by one module of the API, as the reviewer rule `backend-modules-and-libraries` asks. Another module may read a table in a query, as `social` reads `member_chapter` and `member_chapter_finish` for the statistics of a member, and refers to its rows by id, but it never writes them. The ownership below was read from the entities of each module (`@Table`) and from its native `INSERT`, `UPDATE` and `DELETE` statements.
-
-The following table gives the tables each module writes and the section of this page that draws them:
+The table below maps each application table to its writer using the entities (`@Table`) and native writes of each module. For example, `sync` writes `member_chapter` and `member_chapter_finish`, while `social` reads them for profile statistics. The reviewer rule `backend-modules-and-libraries` covers table ownership.
 
 | Module | Tables it writes | Section |
 |---|---|---|
@@ -89,6 +91,8 @@ erDiagram
     bigint user_id FK
     bigint novel_id FK
     smallint rating "1 to 5"
+    boolean is_spoiler
+    boolean moderator_spoiler
   }
   work_merge {
     bigint id PK
@@ -103,16 +107,16 @@ erDiagram
 
 Apply `2026-12-19_28_retained_replies.sql` before rolling out the API. A self-reference on each comment table protects replies against physical deletion of the parent. Deletion clears the message and sets `deleted_at`. Only live comments count, and a deleted root appears only to readers with visible replies.
 
-Members write about a chapter in two places. `chapter_comment` holds the threads under a chapter, where `parent_id` names the comment answered. `passage_annotation` holds what is anchored to a passage of the text: reactions, comments and their replies, and quotes, distinguished by `kind`. A passage is found by the index of its block, a hash of the block's text and offsets within it, and a quote may run to `end_block_index`. The hashes of the blocks before and after it, `prev_hash` and `next_hash`, tell identical blocks apart, and a comment keeps the start of its block in `excerpt`. [Reading](../features/reading.md) explains how an anchor survives a new ingestion of the chapter, and [decision record 0003](../decisions/0003-anchor-passages-by-block-index-and-text-hash.md) why it works that way. A quote can carry the card a member designed for it in `quote_card`.
+Members write about a chapter in two places. `chapter_comment` holds the threads under a chapter, where `parent_id` names the root of the thread. `passage_annotation` holds what is anchored to a passage of the text: reactions, comments and their replies, and quotes, distinguished by `kind`. A passage is found by the index of its block, a hash of the block's text and offsets within it, and a quote may run to `end_block_index`. The hashes of the blocks before and after it, `prev_hash` and `next_hash`, tell identical blocks apart, and a comment keeps the start of its block in `excerpt`. [Reading](../features/reading.md) explains how an anchor survives a new ingestion of the chapter, and [decision record 0003](../decisions/0003-anchor-passages-by-block-index-and-text-hash.md) why it works that way. A quote can carry the card a member designed for it in `quote_card`.
 
-Mentions, reactions and votes serve both kinds of comment. Their rows name the comment by `source_kind` (`CHAPTER_COMMENT` or `PASSAGE_COMMENT`) and `source_id`, without a foreign key, which the dotted lines show; a unique constraint keeps one reaction per emoji, one vote and one mention per member and comment. `gif_favorite` holds the GIFs a member keeps, by the identifier of the GIF provider.
+Mentions, reactions and votes serve chapter, passage and post comments. Their rows identify a message by `source_kind` (`CHAPTER_COMMENT`, `PASSAGE_COMMENT` or `POST_COMMENT`) and `source_id`. A unique constraint keeps one reaction per emoji, one vote and one mention per member and message. As there is no foreign key across the three sources, deletion explicitly clears that message's feedback. `comment_mention` also accepts `POST` as its source. The handle preserves what the author typed across a rename. `gif_favorite` holds the GIFs a member keeps by provider id.
 
-The SQL function `spoiler_open(viewer, author, chapter, marked)` reads the chapters the viewer's devices synced as read, `member_chapter` by the catalogue's `chapter_id` it caches, and the viewer's `spoiler_mode` to decide whether a viewer may see what a member wrote about a chapter; [The spoiler gate](../features/reading.md#the-spoiler-gate) explains where it applies and how. `member_read_at(reading)` gives the time a member read a chapter, from a row of `member_chapter`, to the stats of a profile, the suggestions of readers and the novels in common of a conversation.
+[The spoiler gate](../features/reading.md#the-spoiler-gate) uses `spoiler_open(viewer, author, chapter)`. The trigger `member_chapter_position` copies the catalogue ordinal into `member_chapter.chapter_ordinal` whenever a reading is linked to a chapter and clears it when unlinked. The partial index `member_chapter_read_position` lets the gate seek a read chapter at or beyond that ordinal within an edition. `member_read_at(reading)` gives the time a member read a chapter, from a row of `member_chapter`, to the stats of a profile, the suggestions of readers and the novels in common of a conversation.
 
 ```mermaid
 erDiagram
   accTitle: Tables of the discussion and the passages
-  accDescr: Chapter comments and passage annotations belong to a chapter and answer each other. Mentions, reactions and votes name either kind of comment. A quote may have a card.
+  accDescr: Chapter comments and passage annotations belong to a chapter and answer each other. These comments and post comments share mentions, reactions and votes. A quote may have a card.
   chapters ||--o{ chapter_comment : "is discussed in"
   chapter_comment |o--o{ chapter_comment : "is answered by"
   chapters ||--o{ passage_annotation : "is annotated in"
@@ -120,10 +124,13 @@ erDiagram
   passage_annotation ||--o| quote_card : "is printed as"
   chapter_comment ||..o{ comment_reaction : "source"
   passage_annotation ||..o{ comment_reaction : "source"
+  social_reply ||..o{ comment_reaction : "source"
   chapter_comment ||..o{ comment_vote : "source"
   passage_annotation ||..o{ comment_vote : "source"
+  social_reply ||..o{ comment_vote : "source"
   chapter_comment ||..o{ comment_mention : "source"
   passage_annotation ||..o{ comment_mention : "source"
+  social_reply ||..o{ comment_mention : "source"
   users ||--o{ gif_favorite : "keeps"
   chapter_comment {
     bigint id PK
@@ -131,6 +138,7 @@ erDiagram
     bigint user_id FK
     bigint parent_id FK
     boolean is_spoiler
+    boolean moderator_spoiler
     timestamp deleted_at
   }
   passage_annotation {
@@ -140,8 +148,11 @@ erDiagram
     varchar kind "REACTION, COMMENT, HIGHLIGHT or QUOTE"
     int block_index
     varchar text_hash
+    boolean edited "passage comment changed by its author"
     int end_block_index "last block of a quote"
     bigint parent_id FK
+    boolean is_spoiler
+    boolean moderator_spoiler
     timestamp deleted_at
   }
   quote_card {
@@ -173,13 +184,19 @@ erDiagram
 
 ## Feed
 
-Before a review or quote is deleted, including during a work merge, `social_detach_source` calls `social_withdraw_post` in the same transaction. The function converts the post to a note and keeps the attachment kind in `removed_attachment`. Without a separate caption it applies the same rule as withdrawing a post directly. A post with replies keeps its id, author key and spoiler gate for access control, and `deleted_at` marks the cleared contents. The service removes that row when the final reply is deleted. A foreign key prevents accidental removal of a post that still has replies.
+`social_post_marked` combines the mark of the post with that of its attachment. Before a review or quote is deleted, including during a work merge, `social_detach_source` calls `social_withdraw_post` in the same transaction. The function converts the post to a note and keeps the attachment kind in `removed_attachment`. Without a separate caption it applies the same rule as withdrawing a post directly. A post with replies keeps its id, author key, chapter and effective spoiler mark for access control, and `deleted_at` marks the cleared contents. The service removes that row when the final reply is deleted. A foreign key prevents accidental removal of a post that still has replies.
 
 A post of the feed is a note, a quote or a review, its `kind`, and a check constraint ties each kind to its anchor: a quote post names its `passage_annotation` and chapter, a review post its `review`, and every post but a note names its novel. A quote or a review is posted once, which two partial unique indexes hold. Moderation hides a post by setting `hidden_at`, and a member hides a post from their own feed with `social_hidden_post`. The images of a post are uploaded before it exists, so `social_media.post_id` stays null until the post is published, and an hourly job purges the media nobody posted. `social_post_receipt` records the key of each publishing request, so that the app's outbox can send a post again without creating it twice. [The feed and members](../features/social.md) explains the feed itself.
 
 Migration `2026-12-19_32_social_visibility.sql` marks existing replies with `social_reply.legacy_private` when their author's profile is private at migration time, including closed private accounts. Those replies keep the additional check against the reply author's audience. The column defaults to true for writes from an older API during rollout or rollback. The current API writes false so new replies inherit the post's audience. Replaying the migration preserves these choices.
 
-Within the post's audience, `social_post_allowed` checks moderation, personal hides and reports of the post. `social_reply_visible` filters replies and their counts for each reader. `social_post_listed` keeps a withdrawn thread visible only while that reader can see a reply. A retry of a report on the last visible reply can still reach that exact reply under the same audience and member restrictions.
+A note can store one GIF in `gif_url`, `gif_preview_url`, `gif_id`, `gif_width` and `gif_height`. Withdrawing the post clears the GIF and its `comment_mention` rows. A surviving caption keeps its mentions. The publication fingerprint excludes absent GIF and mention fields so a retry from app 1.13 still finds its receipt.
+
+An edit locks the writer and the live post before reading its attachment and changing its caption, book, spoiler choice and mentions. `moderator_anchored` protects a chapter set by the team. `updated_at` records an actual edit and stays null until then. `published_at` remains the feed cursor. Reports retain the words, links, GIF URL and location recorded at submission.
+
+Migration `2026-12-27_53_post_comments.sql` keeps each existing `social_reply` as a root with its original id, `published_at` and audience. The self-reference `parent_id` points to the root even for an answer to another reply. The first resolved mention identifies the person addressed within the thread. Rows can carry a GIF and its preview, provider id and dimensions. The effective `spoiler` combines `is_spoiler` and `moderator_spoiler`. A null `edited_at` means the author has never revised the comment. Deleting clears the content and sets `deleted_at`, retaining the root for any surviving replies.
+
+Within the post's audience, `social_post_allowed` checks moderation, personal hides and reports of the post. `social_discussion` selects visible live ids and their roots in one pass for counts, paging and location. The page query ranks roots and joins the full messages for the selected page. `social_reply_visible` limits the same checks to one comment and its root. `social_comment_access` also verifies access to the parent post through `social_post_access`, the check used when opening a post or suggesting readers to mention. `social_post_listed` keeps a withdrawn thread visible only while that reader can see a reply. A retry of a report on the last visible reply can still reach that exact reply under the same audience and member restrictions.
 
 ```mermaid
 erDiagram
@@ -190,9 +207,11 @@ erDiagram
   chapters |o--o{ social_post : "anchors"
   passage_annotation |o--o| social_post : "is posted as"
   review |o--o| social_post : "is posted as"
+  social_post ||..o{ comment_mention : "source"
   social_post |o--o{ social_media : "shows"
   social_post ||--o{ social_reaction : "receives"
   social_post ||--o{ social_reply : "receives"
+  social_reply |o--o{ social_reply : "anchors"
   social_post ||--o{ social_hidden_post : "is hidden by"
   social_post |o--o{ social_post_receipt : "answers"
   social_post |o--o{ social_report : "is reported in"
@@ -205,6 +224,10 @@ erDiagram
     bigint chapter_id FK
     bigint quote_id FK, UK
     bigint review_id FK, UK
+    varchar gif_url
+    boolean moderator_anchored
+    timestamptz published_at
+    timestamptz updated_at
     timestamptz hidden_at "set by moderation"
     timestamptz deleted_at
     varchar removed_attachment
@@ -228,7 +251,13 @@ erDiagram
     bigint id PK
     bigint post_id FK
     bigint author_id FK
+    bigint parent_id FK
     boolean legacy_private "also check the reply author's audience"
+    boolean is_spoiler
+    boolean moderator_spoiler
+    timestamptz published_at
+    timestamptz edited_at
+    timestamptz deleted_at
   }
   social_hidden_post {
     bigint owner_id PK, FK
@@ -248,13 +277,13 @@ erDiagram
 
 ## Members and follows
 
-What a member shows of themselves lives in `social_preference`: a private profile, a shared library, the comments and statistics shown, the accent, the pinned post and the `spoiler_mode` the spoiler gate reads. A member shares chosen categories of their synced library through `social_shared_shelf`, whose composite foreign key to `member_category (user_id, id)` limits it to their own, and which loses a category its member deletes or merges into another, and shows up to three novels in `social_showcase`. A follow is `REQUESTED` while a private member has not accepted it and `FOLLOWING` after. `social_restriction` holds the blocks and mutes, and `social_suggestion_dismissal` the members a member no longer wants suggested.
+What a member shows of themselves lives in `social_preference`: a private profile, a shared library, the comments and statistics shown, the accent, the pinned post and the `spoiler_mode` the spoiler gate reads. A member shares chosen categories of their synced library through `social_shared_shelf`, whose composite foreign key to `member_category (user_id, id)` limits it to their own, and which loses a category its member deletes or merges into another, and shows up to three novels in `social_showcase`. A follow is `REQUESTED` while a private member has not accepted it and `FOLLOWING` after. The follower chooses `alerts` on that row. Its `alerts_since` dates acceptance or the last change of level so a delayed publication cannot reach a later subscription. `social_restriction` holds the blocks and mutes, and `social_suggestion_dismissal` the members a member no longer wants suggested.
 
 `social_restrictions_for` gathers blocks in either direction and the viewer's own mutes. `social_blocked` checks blocks alone and `social_hidden` checks both restrictions. Member reports stay in `social_report` for moderation.
 
 `social_in_audience` checks profile privacy, including access to [retained publications](security.md#privacy-and-blocking). `social_can_visit` adds the block check for deliberate visits. `social_can_read` also excludes muted authors from feeds and keeps the previous API's filter for posts and replies during a rollback.
 
-Five functions hold the rules of the chapter and passage comments, for a `source` and an id. `comment_reported` tells whether the viewer reported the comment or the one that opened its thread, which `comment_can_read` and `notification_visible` leave out. `comment_can_read` and `comment_can_visit` ask the two questions above of the comment's author and of the one who opened its thread, as [Privacy and blocking](security.md#privacy-and-blocking) explains. `comment_marked` tells whether the comment or the one that opened its thread carries a spoiler mark. `notification_visible` decides whether a member still hears of a comment, and `notification_listed` which lines of [the bell](../features/notifications.md#the-bell) show.
+SQL functions hold the rules of the chapter and passage comments, for a `source` and an id. `comment_reported` tells whether the viewer reported the comment or the one that opened its thread, which `comment_can_read` and `notification_visible` leave out. `comment_can_read` and `comment_can_visit` ask the two questions above of the comment's author and of the one who opened its thread, as [Privacy and blocking](security.md#privacy-and-blocking) explains. `comment_marked` reads the effective mark on that comment alone. Comments and reviews expose `spoiler` as the logical OR of `is_spoiler` and `moderator_spoiler`. `notification_visible` decides whether a member still hears of a comment, and `notification_listed` which lines of [the bell](../features/notifications.md#the-bell) show.
 
 The view `social_shown_novels` lists the novels a member shows anyone who may read their profile, through a shared shelf, a favourite, a review, a chapter comment or a post. [Public profiles](../features/social.md#public-profiles) tells what reads it.
 
@@ -297,6 +326,8 @@ erDiagram
     bigint follower_id FK, UK
     bigint followed_id FK, UK
     varchar status "REQUESTED or FOLLOWING"
+    varchar alerts "POSTS by default"
+    timestamptz alerts_since
   }
   social_retained_reader {
     bigint author_id PK, FK
@@ -421,6 +452,7 @@ erDiagram
     varchar address UK
     bigint read_duration_ms
     bigint chapter_id FK
+    int chapter_ordinal
     bigint seq
   }
   member_chapter_finish {
@@ -466,23 +498,26 @@ erDiagram
 
 ## Accounts and notifications
 
-`users.deleted_at` is null for an active account. The unique index on `lower(email)` makes addresses unique regardless of case, and `users_pseudo_lower_key` does the same for the pseudos of active accounts. A pseudo is measured, compared and stored without the spaces around it, with one plain space for any run of spaces inside it, and without the characters that show nothing, so that two names never differ only by what nobody sees. The joiners and variation selectors stay where they draw something: in an emoji and in the scripts that use them. Letters of two alphabets that look alike, such as the Latin and the Cyrillic `a`, stay two different names. A pseudo stored before that rule stays as it is. `provider` identifies password or Google sign-in. `sessions_valid_from` changes when a member resets their password. Administrator access comes from `app.admin-emails`. [Security and privacy](security.md) describes the checks.
+`users.deleted_at` is null for an active account. The unique index on `lower(email)` makes addresses unique regardless of case, and `users_pseudo_lower_key` does the same for the pseudos of active accounts. A pseudo is measured, compared and stored without the spaces around it, with one plain space for any run of spaces inside it, and without the characters that show nothing, so that two names never differ only by what nobody sees. The joiners and variation selectors stay where they draw something: in an emoji and in the scripts that use them. Letters of two alphabets that look alike, such as the Latin and the Cyrillic `a`, stay two different names. A pseudo stored before that rule stays as it is. `provider` is `LOCAL` for an account with a password, and `GOOGLE` for one that the former Google sign-in created without one. `sessions_valid_from` changes when a member resets their password. Administrator access comes from `app.admin-emails`. [Security and privacy](security.md) describes the checks.
 
 Closing an account keeps its distinct `users.id` as the author of shared content. This preserves the foreign keys of discussions, reviews and conversations. For a former author, `users_account_check` requires the label `Deleted account` and null values for the email, password, provider, bio, avatar, banner and language. A new registration with the same address gets its own id.
 
-The bell reads two tables. `notification` holds replies, mentions and reactions, and groups the reactions to one message on one unread row, which `comment_reaction` and `comment_vote` name in their `notice_id`. `social_notice` holds new followers, follow requests and accepted requests, once per follow and kind. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts, and the id the sync knows the phone by, so that a change the phone pushed does not ring it back. [Notifications](../features/notifications.md) explains the bell and the push.
+The bell reads two tables. `notification` holds chapter and passage replies, mentions and reactions, and groups the reactions to one message on one unread row, which `comment_reaction` and `comment_vote` name in their `notice_id`. `social_notice` holds new followers, requests and acceptances once per follow and kind, as well as likes, replies, post mentions, direct message events and publications by followed members. Post comment notices share the unique key on `(reply_id, user_id)` with follower notices. The inbox derives the contributors to a reaction notice from live votes and emoji for that comment. A single unique index covers `POST_MENTION` and `FOLLOWED_POST` for a post and recipient, so a delayed follower alert cannot duplicate a mention. A publication references the follow and has a unique recipient per post, reply or standalone review. Sharing that review moves its receipt to the post without advancing its sequence. Both draw their `seq` from the sequence `notification_seq`, which orders the two in one list and lets a client ask for what came after the last number it saw. `push_device` holds the push token of each phone with the kinds of notification it accepts, and the id the sync knows the phone by, so that a change the phone pushed does not ring it back. [Notifications](../features/notifications.md) explains the bell and the push.
 
 `users.team` marks the accounts of the team, which the admin space counts apart, and gives no right. A row of `member_suspension` is in force while it is not lifted and its end, if it has one, is to come. `moderation_action` is the log of the administrators, and names its message by `target_kind` and `target_id`, without a foreign key, since the message belongs to another module. [Administration](../features/administration.md#moderation) explains both.
 
 ```mermaid
 erDiagram
   accTitle: Tables of the accounts and the notifications
-  accDescr: A member receives notifications about novels and chapters and social notices about follows. A member also registers push devices, and may be suspended by an action of the moderation.
+  accDescr: A member receives comment alerts and social notices about follows, publications and messages. A member also registers push devices, and may be suspended by an action of the moderation.
   users ||--o{ notification : "receives"
   novels |o--o{ notification : "is the subject of"
   chapters |o--o{ notification : "is the subject of"
   users ||--o{ social_notice : "receives"
-  social_follow ||--o{ social_notice : "is announced by"
+  social_follow |o--o{ social_notice : "provides"
+  social_post |o--o{ social_notice : "appears in"
+  social_reply |o--o{ social_notice : "appears in"
+  review |o--o{ social_notice : "appears in"
   users ||--o{ push_device : "registers"
   users ||--o{ member_suspension : "is held by"
   users ||--o{ moderation_action : "is the subject of"
@@ -510,7 +545,13 @@ erDiagram
     bigint seq "from notification_seq"
     bigint follow_id FK
     bigint user_id FK
-    varchar kind "NEW_FOLLOWER, FOLLOW_REQUEST or FOLLOW_REQUEST_ACCEPTED"
+    bigint actor_id FK
+    bigint post_id FK
+    bigint reply_id FK
+    bigint review_id FK
+    bigint conversation_id FK
+    bigint message_id FK
+    varchar kind
     boolean is_read
   }
   push_device {
@@ -518,6 +559,7 @@ erDiagram
     bigint user_id FK
     varchar token UK
     boolean notifications_enabled
+    varchar disabled_kinds
     uuid sync_device_id
   }
   member_suspension {

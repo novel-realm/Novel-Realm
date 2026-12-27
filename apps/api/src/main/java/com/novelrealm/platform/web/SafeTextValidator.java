@@ -3,6 +3,8 @@ package com.novelrealm.platform.web;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
@@ -14,9 +16,20 @@ import tools.jackson.databind.exc.MismatchedInputException;
  * surrogate pair, which its driver silently stores as "?". {@link WebConfig} applies the rule to every JSON string
  * and every request parameter before a module reads them, so that no module checks it again.
  */
-final class SafeTextValidator {
+public final class SafeTextValidator {
 
     private SafeTextValidator() {
+    }
+
+    /** Java's strip leaves nonbreaking spaces in place. Keep them in a sentence, but never count them as words. */
+    public static @Nullable String words(@Nullable String raw) {
+        if (raw == null) {
+            return null;
+        }
+
+        String text = raw.strip();
+
+        return text.codePoints().anyMatch(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c)) ? text : null;
     }
 
     static boolean isSafe(String text) {

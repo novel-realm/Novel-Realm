@@ -84,7 +84,7 @@ class ChapterCommentDiscussionServiceTest {
         var selected = List.of(MENTIONED_ID, 7L);
         when(mentions.revise(message, selected)).thenReturn(selected);
 
-        service.edited(message, selected);
+        service.reviseMentions(message, selected);
 
         InOrder inOrder = inOrder(events);
         inOrder.verify(events).publishEvent(new MentionPostedEvent(7L, message));

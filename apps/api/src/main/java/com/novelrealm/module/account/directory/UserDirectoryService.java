@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.user.UserEntity;
 import com.novelrealm.module.account.user.UserNotFoundException;
 import com.novelrealm.module.account.user.UserRepository;
@@ -22,6 +23,9 @@ import com.novelrealm.module.account.user.UserRepository;
  */
 @Service
 public class UserDirectoryService {
+
+    /** Nothing has this id: it stands in an empty list, which a {@code not in} of JPQL cannot take. */
+    private static final long NOTHING = 0L;
 
     private final UserRepository userRepository;
 
@@ -133,6 +137,17 @@ public class UserDirectoryService {
         }
 
         return new HiddenMembersProjection(Set.copyOf(userRepository.hiddenFrom(viewerId)));
+    }
+
+    /**
+     * What {@code reader} reported of a kind: it leaves everything they read, reviewed or not, as a reported post does.
+     * Never empty, to bind to a {@code not in}; an anonymous reader reported nothing.
+     */
+    @Transactional(readOnly = true)
+    public Collection<Long> reportedBy(@Nullable Long reader, Target kind) {
+        List<Long> reported = reader == null ? List.of() : userRepository.reportedBy(reader, kind.name());
+
+        return reported.isEmpty() ? List.of(NOTHING) : reported;
     }
 
     private static UserCardProjection toCard(UserEntity user) {

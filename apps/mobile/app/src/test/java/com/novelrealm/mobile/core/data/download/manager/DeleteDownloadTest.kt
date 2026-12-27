@@ -57,12 +57,12 @@ class DeleteDownloadTest {
         val shelf = shelf()
         val (first) = shelf.chapters
 
-        shelf.bed.unreadByAnother += first.url
+        shelf.bed.heldByAnother += first.url
         shelf.markRead(shelf.chapters)
 
         assertEquals(setOf(first.id), shelf.downloaded)
 
-        shelf.bed.unreadByAnother -= first.url
+        shelf.bed.heldByAnother -= first.url
         shelf.markRead(shelf.chapters)
 
         assertEquals(emptySet<Long>(), shelf.downloaded)
@@ -76,7 +76,7 @@ class DeleteDownloadTest {
         shelf.bed.manager.deleteChapters(listOf(first), shelf.novel)
         shelf.bed.source.answer = { awaitCancellation() }
         shelf.bed.manager.downloadChapters(shelf.novel, listOf(first), autoStart = false)
-        shelf.bed.unreadByAnother += first.url
+        shelf.bed.heldByAnother += first.url
         shelf.markRead(listOf(first))
 
         assertEquals(emptyList<Long>(), shelf.bed.manager.queueState.value.map { it.chapter.id })
@@ -87,7 +87,7 @@ class DeleteDownloadTest {
         val shelf = shelf()
         val (first, second) = shelf.chapters
 
-        shelf.bed.unreadByAnother += first.url
+        shelf.bed.heldByAnother += first.url
         shelf.bed.deleteDownload.enqueue(listOf(first, second), shelf.novel)
         shelf.bed.deleteDownload.deletePending()
 

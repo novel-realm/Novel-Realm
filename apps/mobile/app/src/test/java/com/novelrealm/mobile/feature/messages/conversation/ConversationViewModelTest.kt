@@ -12,6 +12,7 @@ import com.novelrealm.client.model.DirectMessagePageResponse
 import com.novelrealm.client.model.DirectMessageRequest
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.DirectReactionRequest
+import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.R
@@ -24,6 +25,8 @@ import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
+import com.novelrealm.mobile.core.data.live.LiveSignal
+import com.novelrealm.mobile.core.data.live.ServerSentEvent
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
@@ -33,14 +36,19 @@ import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,6 +76,8 @@ class ConversationViewModelTest {
     private var remote = open
     private var reach = MessagingReach.OPEN
     private var reads = 0
+    private val gifs = FakeGifApi()
+    private val connection = MutableSharedFlow<LiveSignal>()
     private var beforeCandidate: suspend () -> Unit = {}
     private val outbox by lazy {
         MessageOutboxFixture(CoroutineScope(main.dispatcher), folder.root, messages).outbox()
@@ -168,6 +178,28 @@ class ConversationViewModelTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun theFieldFollowsAnAudienceChangeWhileTheWriterKeepsTheDraft() = runTest(main.dispatcher) {
+        val model = opened()
+        model.onAction(ConversationAction.Start)
+
+        reach = MessagingReach.CLOSED
+        connection.emit(LiveSignal.Received(ServerSentEvent("messaging",
+            """{"conversationId":8,"expiresAt":null,"kind":"CONVERSATION","messageId":null,"typing":null}""")))
+        advanceTimeBy(1.seconds)
+        assertFalse(model.uiState.value.canWrite)
+        assertEquals(draft, model.uiState.value.draft)
+
+        reach = MessagingReach.OPEN
+        connection.emit(LiveSignal.Opened)
+        advanceTimeBy(1.seconds)
+        model.onAction(ConversationAction.Stop)
+
+        assertTrue(model.uiState.value.canWrite)
+        assertEquals(draft, model.uiState.value.draft)
+    }
+
+    @Test
     fun aMemberWhoStoppedTakingMessagesClosesTheFieldAsSoonAsTheConversationShowsAgain() {
         val model = opened()
         assertTrue(model.uiState.value.canWrite)
@@ -187,6 +219,19 @@ class ConversationViewModelTest {
         model.onAction(ConversationAction.Start)
 
         assertTrue(model.uiState.value.canWrite)
+    }
+
+    @Test
+    fun theAttachmentDrawerOffersGifsAfterOpeningTheConversationOffline() {
+        gifs.onAvailability = { throw IOException("offline") }
+
+        val model = opened()
+        assertFalse(model.uiState.value.gifAvailable)
+
+        gifs.onAvailability = { GifAvailabilityResponse(available = true) }
+        model.onAction(ConversationAction.Refresh)
+
+        assertTrue(model.uiState.value.gifAvailable)
     }
 
     @Test
@@ -267,12 +312,13 @@ class ConversationViewModelTest {
 
         val directory = MessageDirectoryRepository(candidates, unusedApi(), members.relationships, profiles, session,
             members.members)
-        val composer = DiscussionComposerStore(userRepository(), GifRepository(FakeGifApi()), scope,
+        val composer = DiscussionComposerStore(userRepository(), GifRepository(gifs), scope,
             signedInGifFavorites())
-        val live = MessagingLiveRepository(unusedApi(), emptyFlow(), Json, scope)
+        val live = MessagingLiveRepository(unusedApi(), connection, Json, scope)
 
-        return ConversationViewModel(ConversationRepository(conversations), live,
-            outbox, directory, composer, saved)
+        val services = ConversationServices(directory, ConversationRepository(conversations), outbox)
+
+        return ConversationViewModel(services, live, composer, saved)
             .also { it.onAction(ConversationAction.Refresh) }
     }
 }

@@ -1,18 +1,19 @@
 package com.novelrealm.mobile.core.data.composer
 
 import com.novelrealm.client.model.CreateSocialPostRequest
+import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PostMediaRequest
 import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.ui.attachment.line.PhotoAttachment
+import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
+import com.novelrealm.mobile.core.ui.novel.attachmentChapterLine
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
-/**
- * The one post a member is writing: their words, at most one attachment (a card or up to [MAX_IMAGES] images), an
- * optional book, and whether they declare it a [spoiler]; or the review [reviewId] they share, which brings its own
- * book and shows in the composer as [review]: whatever else the draft carried waits behind it. [key] is born with the
- * draft and identifies its publication, so that a retry never posts twice.
- */
+/** A shared review or quote can cover other attachments. Only the visible post goes to the outbox. */
 @Serializable
 data class PostDraft(
     val key: String = UUID.randomUUID().toString(),
@@ -25,28 +26,39 @@ data class PostDraft(
     val removedSincePublished: Boolean = false,
     val reviewId: Long? = null,
     val review: DraftReview? = null,
+    val gif: GifResponse? = null,
+    val mentions: Map<Long, String> = emptyMap(),
 ) {
     internal fun keepUnsentEdits() = underNewKey().copy(earlierVersionPublished = true)
 
     /** The server published this post and removed it since: its key never publishes again. A review leaves as it is. */
     internal fun keepRemoved() = underNewKey().copy(removedSincePublished = reviewId == null)
 
-    /** What « Publier » sends: beside a review, the words and the mark alone. */
-    internal fun leaving() = if (reviewId == null) this else copy(card = null, images = emptyList(), book = null)
+    internal fun leaving(): PostDraft = when {
+        reviewId != null -> copy(card = null, images = emptyList(), gif = null, book = null)
+        card != null -> copy(images = emptyList(), gif = null, book = null)
+        else -> this
+    }
 
-    /** What the composer keeps once the post left: the attachment that waited behind its review, if any. */
-    internal fun staying() =
-        PostDraft(card = card, images = images, book = book).takeUnless { reviewId == null || it.isEmpty }
+    internal fun staying(): PostDraft? {
+        if (reviewId == null && card == null) return null
+
+        return PostDraft(card = card.takeIf { reviewId != null }, images = images, gif = gif,
+            book = book?.takeUnless { it.locked }).takeUnless { it.isEmpty }
+    }
 
     internal fun withoutUploads() = copy(images = images.map { it.copy(mediaId = null) })
 
     /** The old key and uploaded media belong to the accepted post. Only a new, explicit send may reuse the files. */
     private fun underNewKey() = withoutUploads().copy(key = UUID.randomUUID().toString())
 
-    /** Nothing worth keeping: no words and no attachment. A book alone is not a post. */
-    val isEmpty: Boolean get() = text.isBlank() && card == null && images.isEmpty() && reviewId == null
+    private val media get() = card != null || images.isNotEmpty() || reviewId != null || gif != null
 
-    val canPublish: Boolean get() = !isEmpty && text.length <= MAX_TEXT
+    val attached get() = media || book != null
+
+    val isEmpty: Boolean get() = text.isBlank() && !attached
+
+    val canPublish: Boolean get() = (text.isNotBlank() || media) && text.length <= MAX_TEXT
 
     /**
      * What the server receives: a card carries its own book, so the book goes only with words or images, by the
@@ -55,6 +67,12 @@ data class PostDraft(
      */
     fun request(link: LinkedBook? = null): CreateSocialPostRequest = CreateSocialPostRequest(
         chapterId = link?.serverChapterId?.takeUnless { card != null || book?.wholeNovel != false },
+        gifUrl = gif?.url,
+        gifPreviewUrl = gif?.previewUrl,
+        gifId = gif?.id?.takeIf(String::isNotBlank),
+        gifWidth = gif?.width,
+        gifHeight = gif?.height,
+        mentionedUserIds = mentions.keys.toList().ifEmpty { null },
         media = images.mapNotNull { image -> image.mediaId?.let { PostMediaRequest(it, image.alt.ifBlank { null }) } }
             .ifEmpty { null },
         novelId = link?.serverNovelId?.takeUnless { card != null },
@@ -74,9 +92,7 @@ data class PostDraft(
 /**
  * The book of a post: a novel of the phone, [localNovelId], and its chapter [localChapterId], which the post names by
  * the server's ids only when it leaves, or a quote's book, known by the server's [serverNovelId] alone, which a card
- * locks to its quote's chapter. [chapterNumber] and [chapterTitle] are those of the chapter it names, the last the
- * member read until they pick another, as far as they are known; [wholeNovel] alone widens the post to the novel,
- * which veils nobody.
+ * locks to its quote's chapter. A novel is linked whole until the member selects a chapter.
  */
 @Serializable
 data class DraftBook(
@@ -85,10 +101,12 @@ data class DraftBook(
     val localNovelId: Long = 0,
     val localChapterId: Long? = null,
     val serverNovelId: Long? = null,
+    val serverChapterId: Long? = null,
     val chapterNumber: Double? = null,
     val wholeNovel: Boolean = false,
     val locked: Boolean = false,
     val chapterTitle: String? = null,
+    val author: String? = null,
 ) {
     /** The chapter of the phone the post hangs on, which veils it from the readers behind; null for the whole novel. */
     val veilingChapterId: Long? get() = localChapterId.takeUnless { wholeNovel }
@@ -96,7 +114,12 @@ data class DraftBook(
 
 /** A quote of the member, attached as its card: La Forge prints it, the server reads its text. */
 @Serializable
-data class DraftCard(val quoteId: Long, val passage: CardPassage)
+data class DraftCard(val quoteId: Long, val passage: CardPassage, val design: QuoteCard? = null,
+    val photoUrl: String? = null) {
+    constructor(quoteId: Long, source: CardSource) : this(quoteId, source.passage, source.design, source.photoUrl)
+
+    val source get() = CardSource(passage, quoteId, design = design, photoUrl = photoUrl)
+}
 
 /**
  * A review of the member as the composer shows it, attached to the post that shares it: its stars and its words as they
@@ -104,7 +127,7 @@ data class DraftCard(val quoteId: Long, val passage: CardPassage)
  */
 @Serializable
 data class DraftReview(val serverNovelId: Long, val rating: Int, val body: String? = null, val title: String? = null,
-    val cover: String? = null)
+    val cover: String? = null, val author: String? = null)
 
 /**
  * A picture of the gallery, re-encoded on this device into [path], and the words a screen reader says for it. [mediaId]
@@ -113,3 +136,14 @@ data class DraftReview(val serverNovelId: Long, val rating: Int, val body: Strin
 @Serializable
 data class DraftImage(val path: String, val width: Int, val height: Int, val alt: String = "",
     val mediaId: Long? = null)
+
+fun DraftBook.heading(): HeadingBook {
+    val chapter = if (wholeNovel) null else attachmentChapterLine(chapterTitle.orEmpty(), chapterNumber, short = true)
+
+    return HeadingBook(title, cover, author, chapter)
+}
+
+fun DraftReview.heading(titleFallback: String) =
+    HeadingBook(title ?: titleFallback, cover, author, rating = rating)
+
+fun DraftImage.attachment() = PhotoAttachment(path, alt)

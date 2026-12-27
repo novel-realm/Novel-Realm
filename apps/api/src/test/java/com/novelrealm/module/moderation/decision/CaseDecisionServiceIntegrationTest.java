@@ -181,7 +181,7 @@ class CaseDecisionServiceIntegrationTest {
         assertRefused(ModerationErrorKind.MOVE_NOT_ALLOWED, () -> service.decide(CaseRows.ADMIN, report,
                 request(ModerationMoveKind.CLEAR_PROFILE, null, null, null)));
         assertRefused(ModerationErrorKind.MOVE_NOT_ALLOWED, () -> service.decide(CaseRows.ADMIN, report,
-                request(ModerationMoveKind.MARK_SPOILER, null, null, null)));
+                request(ModerationMoveKind.HIDE_UNTIL_CHAPTER, 2L, null, null)));
         assertRefused(ModerationErrorKind.MOVE_NOT_ALLOWED, () -> service.decide(CaseRows.ADMIN, report,
                 request(ModerationMoveKind.DISMISS, null, SuspensionLengthType.FINAL, null)));
 

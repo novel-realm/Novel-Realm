@@ -26,12 +26,16 @@ import com.novelrealm.platform.web.CursorPageResponse;
 @Service
 public class MessagingCandidateService {
 
+    private static final String FOLLOWING = """
+            EXISTS (SELECT 1 FROM social_follow fg WHERE fg.follower_id = :viewer AND fg.followed_id = u.id
+                AND fg.status = 'FOLLOWING')
+            """;
     private static final String COLUMNS = """
             SELECT u.id, u.pseudo, u.avatar_url, CASE WHEN rights.readable THEN u.bio END AS bio,
                 EXISTS (SELECT 1 FROM social_follow fy WHERE fy.follower_id = u.id AND fy.followed_id = :viewer
                     AND fy.status = 'FOLLOWING') AS follows_you,
-                EXISTS (SELECT 1 FROM social_follow fg WHERE fg.follower_id = :viewer AND fg.followed_id = u.id
-                    AND fg.status = 'FOLLOWING') AS viewer_follows,
+            """ + FOLLOWING + """
+                AS viewer_follows,
             """ + MessagingSettingsService.effectiveAudience("s.audience", "u.id") + """
                  AS audience, rights.readable,
                 CASE WHEN c.first_sender IS NULL THEN 'NEW'
@@ -47,6 +51,19 @@ public class MessagingCandidateService {
                 AND c.direct_high = greatest(:viewer, u.id)
             """;
     private static final String ELIGIBLE = " u.id <> :viewer AND u.deleted_at IS NULL AND NOT social_blocked(:viewer, u.id) ";
+    // Only the selected page needs audience, message settings and the state of its conversations.
+    private static final String SEARCH = COLUMNS + """
+            FROM (SELECT u.id, u.pseudo, u.avatar_url, u.bio, starts_with(n.name, n.wanted) AS prefix,
+                """ + FOLLOWING + """
+                 AS following
+                FROM users u
+                CROSS JOIN LATERAL (SELECT search_fold(u.pseudo) AS name, search_fold(:query) AS wanted OFFSET 0) n
+                WHERE u.id <> :viewer AND u.deleted_at IS NULL AND strpos(n.name, n.wanted) > 0
+                    AND u.id NOT IN (SELECT member_id FROM social_restrictions_for(:viewer) WHERE blocked)
+                ORDER BY following DESC, prefix DESC, lower(u.pseudo), u.id OFFSET :offset LIMIT :limit
+            ) u
+            """ + JOINS + " ORDER BY u.following DESC, u.prefix DESC, lower(u.pseudo), u.id";
+
     /** The novels the viewer reads that the member shows in public, as the suggestions of readers count them. */
     private static final String COMMON_NOVELS = """
             WITH mine AS (
@@ -90,11 +107,7 @@ public class MessagingCandidateService {
         }
 
         int offset = CursorPageResponse.offset(cursor);
-        var rows = jdbc.sql(COLUMNS + " FROM users u " + JOINS + " WHERE" + ELIGIBLE + """
-                 AND strpos(search_fold(u.pseudo), search_fold(:query)) > 0
-                ORDER BY viewer_follows DESC, starts_with(search_fold(u.pseudo), search_fold(:query)) DESC,
-                         lower(u.pseudo), u.id OFFSET :offset LIMIT :limit
-                """)
+        var rows = jdbc.sql(SEARCH)
                 .param("viewer", viewer).param("query", needle).param("offset", offset).param("limit", limit + 1)
                 .query((r, i) -> candidate(r)).list();
 

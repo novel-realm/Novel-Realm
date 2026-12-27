@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.EventKind
-import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
@@ -14,6 +13,7 @@ import com.novelrealm.mobile.core.data.messageoutbox.of
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
+import com.novelrealm.mobile.core.data.messages.MessagingUpdate
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -59,8 +59,7 @@ internal sealed interface MessageSessionAction {
     data object Start : MessageSessionAction
     data object Stop : MessageSessionAction
 
-    /** The app opens with a network, or finds it again. */
-    data object Online : MessageSessionAction
+    data class Network(val available: Boolean) : MessageSessionAction
     data class Remove(val removal: ConversationRemoval) : MessageSessionAction
     data class Resolve(val id: String, val result: NrNoticeResult) : MessageSessionAction
 
@@ -97,13 +96,17 @@ internal class MessageSessionViewModel(
     fun onAction(action: MessageSessionAction) {
         when (action) {
             MessageSessionAction.Start -> if (job?.isActive != true) job = viewModelScope.launch {
-                // A block takes a conversation away, and its unread messages with it, without a word of the stream
+                // A local block changes the count even if the messaging stream is disconnected.
                 launch { relationships.restrictionChanges.collect { refreshUnread(changed = true) } }
                 refreshUnread()
-                liveRepository.bursts.collect(::receive)
+                liveRepository.sessionBursts.collect(::receive)
             }
             MessageSessionAction.Stop -> job?.cancel()
-            MessageSessionAction.Online -> outbox.online()
+            is MessageSessionAction.Network -> {
+                liveRepository.networkChanged(action.available)
+
+                if (action.available) outbox.online()
+            }
             is MessageSessionAction.Remove -> remove(action.removal)
             is MessageSessionAction.Resolve -> {
                 removals.resolve(action.id, action.result == NrNoticeResult.Performed)
@@ -155,10 +158,12 @@ internal class MessageSessionViewModel(
     }
 
     /** The last message of a conversation acknowledges those before it: a burst asks for one receipt each. */
-    private suspend fun receive(burst: Set<MessagingStreamResponse>) {
+    private suspend fun receive(burst: Set<MessagingUpdate>) {
         refreshUnread()
 
-        for (id in burst.filter { it.kind == EventKind.MESSAGE }.mapNotNull { it.conversationId }.distinct()) {
+        val messages = burst.filter { it.event.kind == EventKind.MESSAGE }
+
+        for (id in messages.mapNotNull { it.event.conversationId }.distinct()) {
             val chat = conversationRepository.get(id).dataOrNull() ?: continue
 
             chat.lastMessage?.takeIf { it.senderId == chat.member.id }?.let {
@@ -166,7 +171,7 @@ internal class MessageSessionViewModel(
             }
         }
 
-        if (burst.any { it.kind == EventKind.REFRESH } && state.value.unread.unreadCount > 0) catchUpDelivery()
+        if (burst.any { it.opened } && state.value.unread.unreadCount > 0) catchUpDelivery()
     }
 
     private suspend fun catchUpDelivery() {

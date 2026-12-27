@@ -13,15 +13,17 @@ object NrSocialGeometry {
     val emptyPanelHeight = 240.dp
     val replyInset = 10.dp
     val quoteRule = 3.dp
-    val composerHeight = 96.dp
-    val attachmentHeight = 220.dp
     val cover = 40.dp
+    val messageCardWidth = 280.dp
     val smallCover = 36.dp
     val inlineCover = 32.dp
     val sharedCover = DpSize(28.dp, 40.dp)
     val coverOverlap = 10.dp
     val showcaseCover = 72.dp
     val favoriteCoverLimit = 136.dp
+    val draftTextLimit = 136.dp
+    const val LARGE_TEXT = 1.5f
+    const val QUOTE_RATIO = 4f / 5f
     val quoteTile = 140.dp
     val pinnedQuoteTile = 160.dp
     val suggestionsWidth = 104.dp
@@ -32,6 +34,7 @@ object NrSocialGeometry {
     val cardHeight = 208.dp
     val previewWidth = 340.dp
     val focusedWidth = 560.dp
+    val countGap = 7.dp
     val nameWidth = 96.dp
     val bannerHeight = 190.dp
     val profileAvatar = 88.dp

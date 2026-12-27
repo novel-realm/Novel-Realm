@@ -6,15 +6,18 @@ import com.novelrealm.mobile.core.data.notification.FakePushDeviceApi
 import com.novelrealm.mobile.core.data.notification.FakePushTokenSource
 import com.novelrealm.mobile.core.data.notification.PushDeviceRepository
 import com.novelrealm.mobile.core.data.notification.PushStore
+import com.novelrealm.mobile.core.data.notification.PushTokenSource
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 private const val TOKEN = "header.payload.signature"
@@ -46,6 +49,31 @@ class PushSessionTest {
 
         assertEquals(listOf(0, 1, 2), registeredBeforePreparation)
         assertEquals(3, api.registered.size)
+    }
+
+    @Test
+    fun aSlowTokenDoesNotLeaveTheFirstMembersNotificationsUpAfterSignOut() = runTest {
+        val waiting = CompletableDeferred<String>()
+        val source = object : PushTokenSource by tokens {
+            override suspend fun token() = waiting.await()
+        }
+
+        val store = PushStore(InMemorySharedPreferences())
+        val devices = PushDeviceRepository(api, source, store, appVersion = "dev")
+        val delayed = PushSession(session, devices, { channels }, { sessionChanges += it }) {}
+        store.recordSeq(42)
+        session.onAuthenticated(TOKEN, "Alice", userId = 7)
+        start(this, delayed)
+
+        session.onLoggedOut()
+        assertEquals(listOf(true, false), sessionChanges)
+        assertNull(store.highestSeq.value)
+
+        session.onAuthenticated(TOKEN, "Bob", userId = 8)
+        waiting.complete("token-2")
+
+        assertEquals(listOf(true, false, true), sessionChanges)
+        assertEquals(1, api.registered.size)
     }
 
     @Test

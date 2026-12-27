@@ -37,6 +37,16 @@ class ProfileCommentsTabTest {
         spoilerHidden = true, textHash = null, prevHash = null, nextHash = null, chapterRef = null, novelRef = null)
 
     @Test
+    fun aCommentUsesTheSourceNumberWithAndWithoutTheVeil() {
+        val chapter = chapterRefResponse(10, 377, "Chapter 374.5").copy(number = "374.5".toBigDecimal())
+        val row = comment.copy(chapterRef = chapter, chapterNumber = 377, chapterTitle = chapter.title)
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("374", "5"))
+
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(decimal)), row.chapterLine(true))
+        assertEquals(UiText.Raw(chapter.title), row.chapterLine(false))
+    }
+
+    @Test
     fun aCommentThatCouldNotBeRevealedSaysWhyUnderItsVeilWhichStillAsks() {
         val compose = screen.compose
         val page = ProfilePage(listOf(comment), loading = false)
@@ -64,8 +74,44 @@ class ProfileCommentsTabTest {
             chapterRef = chapterRefResponse(comment.chapterId, ordinal = 4, title = "").copy(number = null))
         val open = interlude.copy(chapterTitle = "The gulls", body = "Words", spoilerHidden = false)
 
-        assertEquals(UiText.Resource(R.string.ui_chapter_unread_label), interlude.chapterLine())
-        assertEquals(UiText.Raw("The gulls"), open.chapterLine())
-        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf("10")), comment.chapterLine())
+        assertEquals(UiText.Resource(R.string.ui_chapter_unread_label), interlude.chapterLine(true))
+        assertEquals(UiText.Raw("The gulls"), open.chapterLine(false))
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf("10")), comment.chapterLine(true))
+    }
+
+    @Test
+    fun aNewSpoilerMarkClosesACommentPreviouslyOpenedBeyondTheReadersProgress() {
+        val compose = screen.compose
+        val current = mutableStateOf(comment)
+        val reveal = compose.activity.getString(R.string.kit_spoiler_reveal_label)
+
+        screen.show {
+            val row = CommentRow(current.value, context = true)
+            ProfileCommentItem(row, false, CommentEvents({}, {}, {}) {
+                current.value = comment.copy(spoilerHidden = false, body = "First ending")
+            })
+        }
+
+        compose.onNodeWithText(reveal).performClick()
+        compose.onNodeWithText("First ending").assertIsDisplayed()
+
+        current.value = current.value.copy(spoiler = true, edited = true, body = "New ending")
+        compose.onNodeWithText("New ending").assertDoesNotExist()
+        compose.onNodeWithText(reveal).performClick()
+        compose.onNodeWithText("New ending").assertIsDisplayed()
+    }
+
+    @Test
+    fun aMarkedCommentKeepsItsChapterTitleBehindTheSameVeilAsItsBody() {
+        val compose = screen.compose
+        val marked = comment.copy(spoilerHidden = false, spoiler = true, chapterTitle = "The gulls", body = "Words")
+
+        screen.show {
+            ProfileCommentItem(CommentRow(marked, context = true), false, CommentEvents({}, {}, {}, {}))
+        }
+
+        compose.onNodeWithText("The gulls", substring = true).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.kit_spoiler_reveal_label)).performClick()
+        compose.onNodeWithText("The gulls", substring = true).assertIsDisplayed()
     }
 }

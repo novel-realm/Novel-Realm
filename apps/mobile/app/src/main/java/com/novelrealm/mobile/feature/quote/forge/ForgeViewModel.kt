@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.CreateQuoteRequest
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.carddesign.CardDesignRepository
 import com.novelrealm.mobile.core.data.cardprint.artwork.CardArtwork
 import com.novelrealm.mobile.core.data.cardprint.drafting.CardEdit
@@ -17,6 +18,7 @@ import com.novelrealm.mobile.core.data.cardprint.drafting.apply
 import com.novelrealm.mobile.core.data.cardprint.drafting.settledRewrite
 import com.novelrealm.mobile.core.data.cardprint.export.CardExporter
 import com.novelrealm.mobile.core.data.cardprint.export.INSTAGRAM
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.quotecard.CardArchive
@@ -26,9 +28,8 @@ import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.backstack.toRoute
@@ -72,7 +73,7 @@ internal class ForgeViewModel(
     private val route = saved.toRoute<ForgeRoute>()
     private val store = mediaRepository.cards(sessionStore.userId()?.let { "id/$it" }
         ?: "reader/${sessionStore.pseudo.value.orEmpty()}")
-    private val state = MutableStateFlow(ForgeUiState(Json.decodeFromString<CardPassage>(route.passage),
+    private val state = MutableStateFlow(ForgeUiState(bookRefJson.decodeFromString<CardPassage>(route.passage),
         QuoteLink.of(route)))
     val uiState: StateFlow<ForgeUiState> = state.asStateFlow()
     private val history = CardHistory()

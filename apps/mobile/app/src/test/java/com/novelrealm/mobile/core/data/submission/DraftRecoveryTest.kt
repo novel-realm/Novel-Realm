@@ -2,20 +2,28 @@ package com.novelrealm.mobile.core.data.submission
 
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.network.ApiResult
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private const val SLOT = "new"
+
+@Serializable
+private data class TextDraft(val text: String) : UnsentDraft {
+    override val isEmpty: Boolean get() = text.isBlank()
+}
 
 /** The same draft shown by two screens, the first of which still waits for the answer of the server. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,6 +60,34 @@ class DraftRecoveryTest {
 
             assertEquals(since.ifEmpty { null }, saved(drafts))
         }
+    }
+
+    @Test
+    fun aFailedKeyWriteCannotLeaveARetryableCommentThatAlreadyReachedTheServer() = runTest {
+        val first = screen(drafts())
+        val draft = TextDraft("My reply")
+        val accepted = mutableSetOf<String>()
+        val lost: suspend (String) -> ApiResult<Unit> = { key ->
+            accepted += key
+            ApiResult.Error(null, "Lost answer")
+        }
+
+        first.keep(SLOT, draft)
+        runCurrent()
+
+        val original = folder.root.walk().single(File::isFile)
+        val blocked = File(original.path + ".tmp")
+        assertTrue(blocked.mkdir())
+        assertNull(first.send(SLOT, draft.text, draft, lost))
+        assertTrue(accepted.isEmpty())
+        assertTrue(blocked.delete())
+
+        val restarted = screen(drafts())
+        restarted.resume(SLOT) { assertEquals(draft, it) }
+        runCurrent()
+        restarted.send(SLOT, draft.text, draft, lost)
+
+        assertEquals(1, accepted.size)
     }
 
     @Test

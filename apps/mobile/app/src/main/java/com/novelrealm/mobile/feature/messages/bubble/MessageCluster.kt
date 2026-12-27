@@ -11,7 +11,6 @@ import java.time.ZoneId
 
 private const val CLUSTER_MINUTES = 5L
 private const val DIVIDER_HOURS = 1L
-private const val EDIT_MINUTES = 15L
 private const val LARGEST_EMOJI_RUN = 3
 
 /** Whether a time divider goes before [message], the one before it being [previous]. */
@@ -21,11 +20,13 @@ internal fun needsDivider(previous: DirectMessageResponse?, message: DirectMessa
             before.atZone(zone).toLocalDate() != at.atZone(zone).toLocalDate()
     } == true
 
-/** Whether [message] continues the cluster of [previous]: same sender, within 5 minutes, same day, not a reply. */
+/** Text from the same sender joins for five minutes. An attachment, a reply or midnight breaks the run. */
 internal fun continuesCluster(previous: DirectMessageResponse?, message: DirectMessageResponse, zone: ZoneId): Boolean {
     if (previous == null || previous.senderId != message.senderId || message.reply != null) return false
 
-    return !needsDivider(previous, message, zone) && sentTimes(previous, message)?.let { (before, at) ->
+    val text = previous.kind == MessageKind.TEXT && message.kind == MessageKind.TEXT
+
+    return text && !needsDivider(previous, message, zone) && sentTimes(previous, message)?.let { (before, at) ->
         Duration.between(before, at) < Duration.ofMinutes(CLUSTER_MINUTES)
     } == true
 }
@@ -52,9 +53,6 @@ internal fun clusterPositions(chronological: List<DirectMessageResponse>, zone: 
             else -> NrClusterPosition.Single
         }
     }
-
-internal fun DirectMessageResponse.editable(now: Instant): Boolean = !removed && kind == MessageKind.TEXT &&
-    id > 0 && parseInstant(createdAt)?.let { now < it.plus(Duration.ofMinutes(EDIT_MINUTES)) } == true
 
 /** One to three emoji and nothing else, which a chat draws large and without a bubble. */
 internal fun isEmojiOnly(text: String?): Boolean {

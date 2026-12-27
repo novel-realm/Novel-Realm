@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,14 @@ class PassageCommentResponseService {
                 .toList();
     }
 
+    PassageCommentResponse edited(PassageAnnotationEntity comment, List<PassageAnnotationEntity> replies,
+            HiddenMembersProjection hidden) {
+        var thread = Stream.concat(Stream.of(comment), replies.stream()).toList();
+        var feedback = summaries.load(SourceKind.PASSAGE_COMMENT, thread, comment.getUserId(), hidden);
+
+        return toResponse(comment, replies, feedback);
+    }
+
     /** A comment just posted by {@code author}, which carries no reaction nor vote yet. */
     static PassageCommentResponse posted(
             PassageAnnotationEntity comment, UserCardProjection author, List<MentionResponse> kept) {
@@ -64,8 +73,8 @@ class PassageCommentResponseService {
 
         if (comment.isDeleted()) {
             return new PassageCommentResponse(
-                    id, 0L, null, null, "", comment.isSpoiler(), false, comment.getCreatedAt(), List.of(),
-                    null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replyResponses, false, true);
+                    id, 0L, null, null, "", false, false, comment.getCreatedAt(), List.of(),
+                    null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replyResponses, false, true, false);
         }
 
         var summary = feedback.of(comment);
@@ -91,6 +100,6 @@ class PassageCommentResponseService {
                 summary.votes().dislikes(),
                 summary.votes().myVote(),
                 replyResponses,
-                summary.deletedAuthor(), false);
+                summary.deletedAuthor(), false, comment.isEdited());
     }
 }

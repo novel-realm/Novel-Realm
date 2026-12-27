@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import io.swagger.v3.core.converter.AnnotatedType;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -68,7 +69,7 @@ class OpenApiSchemaConfigTest {
     @Test
     void aPropertyLeftOutWhenNullIsNotRequiredAndLosesItsMark() {
         Schema<?> marked = new IntegerSchema().nullable(true);
-        marked.addExtension(OpenApiSchemaConfig.OMITTED_WHEN_NULL, true);
+        marked.addExtension(OpenApiSchemaConfig.OPTIONAL_PROPERTY, true);
         OpenAPI openApi = api(Map.of("PageResponseNoteResponse", new ObjectSchema()
                 .addProperty("page", new IntegerSchema())
                 .addProperty("total", marked)));
@@ -81,16 +82,49 @@ class OpenApiSchemaConfigTest {
     }
 
     @Test
-    void onlyAPropertyJacksonLeavesOutWhenNullIsMarked() throws NoSuchFieldException {
-        PropertyCustomizer customizer = new OpenApiSchemaConfig().omittedWhenNull();
+    void anOptionalListDoesNotPublishItsInternalMarkOnTheItems() {
+        var id = new IntegerSchema();
+        id.addExtension(OpenApiSchemaConfig.OPTIONAL_PROPERTY, true);
+        id.addExtension("x-unit", "member");
+        var ids = new ArraySchema().items(id).nullable(true);
+        ids.addExtension(OpenApiSchemaConfig.OPTIONAL_PROPERTY, true);
+        var openApi = api(Map.of("AddNoteRequest", new ObjectSchema()
+                .addProperty("text", new StringSchema()).addProperty("mentionedUserIds", ids)));
+
+        OpenApiSchemaConfig.requireProperties(openApi);
+
+        assertThat(schema(openApi, "AddNoteRequest").getRequired()).containsExactly("text");
+        assertThat(ids.getExtensions()).isNull();
+        assertThat(id.getExtensions()).containsOnlyKeys("x-unit");
+    }
+
+    @Test
+    void aPropertyLeftOutByJacksonIsMarked() throws NoSuchFieldException {
+        PropertyCustomizer customizer = new OpenApiSchemaConfig().optionalProperty();
         Annotation[] omitted = Counted.class.getDeclaredField("total").getAnnotations();
         Annotation[] written = Counted.class.getDeclaredField("page").getAnnotations();
 
         Schema<?> total = customizer.customize(new IntegerSchema(), new AnnotatedType().ctxAnnotations(omitted));
         Schema<?> page = customizer.customize(new IntegerSchema(), new AnnotatedType().ctxAnnotations(written));
 
-        assertThat(total.getExtensions()).containsEntry(OpenApiSchemaConfig.OMITTED_WHEN_NULL, true);
+        assertThat(total.getExtensions()).containsEntry(OpenApiSchemaConfig.OPTIONAL_PROPERTY, true);
         assertThat(page.getExtensions()).isNull();
+    }
+
+    @Test
+    void anOmittedNestedRecordKeepsItsReferenceWithoutBecomingRequired() throws NoSuchFieldException {
+        Annotation[] omitted = Counted.class.getDeclaredField("total").getAnnotations();
+        var reference = reference("NoteResponse").nullable(true);
+        var nested = new OpenApiSchemaConfig().optionalProperty().customize(reference, new AnnotatedType().ctxAnnotations(omitted));
+        var api = api(Map.of("PageResponseNoteResponse", new ObjectSchema()
+                .addProperty("page", new IntegerSchema()).addProperty("note", nested)));
+
+        OpenApiSchemaConfig.requireProperties(api);
+
+        assertThat(schema(api, "PageResponseNoteResponse").getRequired()).containsExactly("page");
+        assertThat(nested.getAllOf()).containsExactly(reference);
+        assertThat(nested.getNullable()).isTrue();
+        assertThat(nested.getExtensions()).isNull();
     }
 
     @Test
@@ -107,7 +141,20 @@ class OpenApiSchemaConfigTest {
         assertThat(schema(openApi, "AddNoteRequest").getRequired()).containsExactly("novelId");
     }
 
-    private record Counted(int page, @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Long total) {
+    @Test
+    void anExplicitlyOptionalFieldMayBeAbsentOnAnOlderServer() throws NoSuchFieldException {
+        var field = Counted.class.getDeclaredField("next");
+        Schema<?> property = new OpenApiSchemaConfig().optionalProperty().customize(reference("Count"),
+                new AnnotatedType().ctxAnnotations(field.getAnnotations()));
+
+        assertThat(property.getNullable()).isTrue();
+        assertThat(property.getAllOf()).singleElement().satisfies(schema -> assertThat(schema.get$ref()).endsWith("/Count"));
+        assertThat(property.getExtensions()).containsEntry(OpenApiSchemaConfig.OPTIONAL_PROPERTY, true);
+    }
+
+    private record Counted(int page, @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Long total,
+            @io.swagger.v3.oas.annotations.media.Schema(requiredMode = RequiredMode.NOT_REQUIRED)
+            @Nullable Long next) {
     }
 
     private static OpenAPI api(Map<String, Schema> schemas) {

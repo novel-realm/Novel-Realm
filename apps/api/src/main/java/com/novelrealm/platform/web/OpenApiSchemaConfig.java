@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -37,7 +38,7 @@ class OpenApiSchemaConfig {
     static final String SCHEMA_REFERENCE = "#/components/schemas/";
 
     /** Set on a property while the description is built, read and removed by {@link #requireProperties}. */
-    static final String OMITTED_WHEN_NULL = "x-omitted-when-null";
+    static final String OPTIONAL_PROPERTY = "x-optional-property";
 
     private static final List<Class<?>> ERROR_BODIES = List.of(ErrorResponse.class, ValidationErrorResponse.class);
 
@@ -53,16 +54,23 @@ class OpenApiSchemaConfig {
         };
     }
 
-    /** Marks the properties Jackson leaves out when they are null: no client can count on them. */
+    /** An explicit opt-out also lets a client read a response from a server predating the property. */
     @Bean
-    PropertyCustomizer omittedWhenNull() {
+    PropertyCustomizer optionalProperty() {
         return (property, type) -> {
-            boolean omitted = type.getCtxAnnotations() != null && Stream.of(type.getCtxAnnotations())
-                    .anyMatch(annotation -> annotation instanceof JsonInclude include
-                            && include.value() == JsonInclude.Include.NON_NULL);
+            boolean optional = type.getCtxAnnotations() != null && Stream.of(type.getCtxAnnotations())
+                    .anyMatch(annotation -> (annotation instanceof JsonInclude include
+                            && include.value() == JsonInclude.Include.NON_NULL)
+                            || (annotation instanceof io.swagger.v3.oas.annotations.media.Schema schema
+                            && schema.requiredMode() == RequiredMode.NOT_REQUIRED));
 
-            if (property != null && omitted) {
-                property.addExtension(OMITTED_WHEN_NULL, true);
+            if (property != null && optional) {
+                // A nullable reference needs a wrapper to keep the property's own metadata.
+                if (property.get$ref() != null) {
+                    property = new Schema<>().addAllOfItem(property).nullable(true);
+                }
+
+                property.addExtension(OPTIONAL_PROPERTY, true);
             }
 
             return property;
@@ -83,7 +91,7 @@ class OpenApiSchemaConfig {
 
     /**
      * A property is required when the client can count on it. Every property of a body the API answers is: Jackson
-     * writes the null ones too, unless the property says it leaves them out. A body only the client sends requires its
+     * writes nulls too, unless the property allows omission. A body only the client sends requires its
      * properties that are not nullable.
      */
     static void requireProperties(OpenAPI openApi) {
@@ -100,27 +108,32 @@ class OpenApiSchemaConfig {
 
             List<String> alreadyRequired = Objects.requireNonNullElse(schema.getRequired(), List.of());
             List<String> required = properties.entrySet().stream()
-                    .filter(property -> !omittedWhenNull(property.getValue()))
+                    .filter(property -> !optionalProperty(property.getValue()))
                     .filter(property -> answered.contains(name)
                             || alreadyRequired.contains(property.getKey())
                             || !Boolean.TRUE.equals(property.getValue().getNullable()))
                     .map(Map.Entry::getKey)
                     .toList();
             schema.setRequired(required.isEmpty() ? null : new ArrayList<>(required));
-            properties.values().forEach(OpenApiSchemaConfig::forgetOmission);
+            properties.values().forEach(OpenApiSchemaConfig::forgetOptionalMark);
         });
     }
 
-    private static boolean omittedWhenNull(Schema<?> property) {
-        return property.getExtensions() != null && property.getExtensions().containsKey(OMITTED_WHEN_NULL);
+    private static boolean optionalProperty(Schema<?> property) {
+        return property.getExtensions() != null && property.getExtensions().containsKey(OPTIONAL_PROPERTY);
     }
 
-    private static void forgetOmission(Schema<?> property) {
-        if (!omittedWhenNull(property)) {
+    private static void forgetOptionalMark(Schema<?> property) {
+        // Springdoc also applies the collection field's annotations to its items.
+        if (property.getItems() != null) {
+            forgetOptionalMark(property.getItems());
+        }
+
+        if (!optionalProperty(property)) {
             return;
         }
 
-        property.getExtensions().remove(OMITTED_WHEN_NULL);
+        property.getExtensions().remove(OPTIONAL_PROPERTY);
 
         if (property.getExtensions().isEmpty()) {
             property.setExtensions(null);

@@ -22,6 +22,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
@@ -30,6 +32,7 @@ import com.novelrealm.module.account.failure.AccountErrorKind;
 import com.novelrealm.platform.web.ApiException;
 
 @SpringBootTest
+@RecordApplicationEvents
 @Import(PostgresContainerConfiguration.class)
 class CommunityReportServiceIntegrationTest {
 
@@ -79,6 +82,15 @@ class CommunityReportServiceIntegrationTest {
 
         assertThat(jdbc.sql("SELECT used FROM community_usage WHERE user_id = ? AND action = 'REPORT'")
                 .param(reader).query(Integer.class).single()).isOne();
+    }
+
+    @Test
+    void onlyAReportThatJoinsTheQueueIsAnnounced(ApplicationEvents events) {
+        submit(Target.MEMBER, "SPAM", "First");
+        submit(Target.MEMBER, "SPAM", "First");
+
+        assertThat(events.stream(ReportSubmittedEvent.class).map(ReportSubmittedEvent::reportId))
+                .isEqualTo(waiting());
     }
 
     @Test

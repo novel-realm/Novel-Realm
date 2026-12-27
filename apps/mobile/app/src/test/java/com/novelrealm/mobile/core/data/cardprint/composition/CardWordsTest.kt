@@ -1,20 +1,32 @@
 package com.novelrealm.mobile.core.data.cardprint.composition
 
+import com.novelrealm.client.model.ChapterRefResponse
+import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.CardLook
 import com.novelrealm.mobile.core.data.quotecard.CardRange
 import com.novelrealm.mobile.core.data.quotecard.CardSignature
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val ORIGINAL = "La mer monte. Le phare s’allume."
 
+internal val testWording = CardWording { it.printed() }
+
+private fun UiText.printed(): String = when (this) {
+    is UiText.Raw -> text
+    is UiText.Resource -> (listOf(id) + args.map { if (it is UiText) it.printed() else it }).joinToString("|")
+    is UiText.Plural -> error("Unexpected plural")
+}
+
 class CardWordsTest {
-    private val wording = CardWording { id, args -> (listOf(id) + args).joinToString("|") }
+    private val wording = testWording
     private val chapter = wording.text(R.string.common_chapter_number, 1)
     private val passage = CardPassage(ORIGINAL, 7, "Les Marées d’Ardent", null, 1, "Le départ", "Iris Vey")
     private val card = QuoteCard(CardLook(CardTemplateId.VOILE))
@@ -53,6 +65,23 @@ class CardWordsTest {
         )
 
         assertEquals(chapter, wording.words(passage.copy(chapterTitle = ""), signed, null).details.lines().first())
+    }
+
+    @Test
+    fun aSavedQuotePrintsTheSourceNumberAndKeepsItsPositionForDrafts() {
+        val ref = ChapterRefResponse("/chapter", 18, "3.50".toBigDecimal(), 2, "Interlude")
+        val quote = QuoteResponse(null, 18, 2, ref, ref.title, "2026-12-20", 12, null, null, 7, null,
+            passage.novel, null, ORIGINAL, false)
+        val saved = bookRefJson.decodeFromString<CardPassage>(bookRefJson.encodeToString(CardPassage.from(quote)))
+        val unnumbered = CardPassage.from(quote.copy(chapterRef = ref.copy(number = null)))
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("3", "5"))
+
+        assertEquals(2, saved.chapter)
+        assertEquals(3.5, saved.messageShare(quote.id).chapterRef?.number?.toDouble())
+        assertEquals(wording.text(R.string.common_chapter_number, decimal), wording.words(saved, card, null).details)
+        assertEquals(wording.text(R.string.common_chapter_label), wording.words(unnumbered, card, null).details)
+        assertEquals("Interlude", wording.words(unnumbered, card.copy(signature = CardSignature(chapterTitle = true)),
+            null).details)
     }
 
     @Test

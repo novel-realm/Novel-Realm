@@ -16,9 +16,12 @@ import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
+import com.novelrealm.mobile.core.ui.postcaption.postVeil
 import com.novelrealm.mobile.feature.messages.info.ReportStep
 import java.util.UUID
 
@@ -46,12 +49,12 @@ internal data class ConversationUiState(
     val olderFailed: Boolean = false,
     val error: UiText? = null,
     val draft: MessageDraft = MessageDraft(),
-    val stash: MessageDraft? = null,
     val author: DirectMemberResponse? = null,
     val profile: MemberProfileResponse? = null,
     val reach: MessagingReach? = null,
     val common: CommonNovelsResponse? = null,
     val typing: Boolean = false,
+    val picker: GifPickerUiState = GifPickerUiState(),
     val gifAvailable: Boolean = false,
     /** The reader's favourite GIFs, for the heart on each GIF of the conversation. */
     val gifFavorites: GifFavoriteSet = GifFavoriteSet(),
@@ -81,12 +84,14 @@ internal data class ConversationUiState(
     /** A member who was blocked cannot erase what the other may still report; a deleted account reports nothing. */
     val canUnsend get() = !readOnly || chat?.member?.deleted == true
     val canWrite get() = !readOnly && !closedToYou &&
-        chat?.status in setOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE)
+        (chat?.status in setOf(ConversationStatus.DRAFT, ConversationStatus.ACTIVE) ||
+            outgoing && draft.editingId != null)
 
     /** A member who takes no more messages still takes the reactions of a conversation they accepted. */
     val canReact get() = !readOnly && chat?.status == ConversationStatus.ACTIVE
     val incoming get() = chat?.status == ConversationStatus.INCOMING_REQUEST
     val outgoing get() = chat?.status == ConversationStatus.OUTGOING_REQUEST
+    val canEditRequest get() = outgoing && !readOnly && !closedToYou
     val firstRequest get() = reach == MessagingReach.REQUEST && chat?.status == ConversationStatus.DRAFT
 
     /** The one message of the first request waits for the network, leaves, or has left without the screen saying so. */
@@ -111,7 +116,17 @@ internal data class ConversationUiState(
     }
 }
 
-internal val DirectMessageResponse.withheld: Boolean? get() = post?.spoilerHidden ?: share?.spoilerHidden
+internal val DirectMessageResponse.withheld: Boolean
+    get() = spoilerHidden || post?.spoilerHidden == true || share?.spoilerHidden == true
+
+internal fun DirectMessageResponse.messageVeil(mine: Boolean, revealed: Boolean = false) =
+    // A plain message has no chapter. Its mailbox preview withholds the words solely because of the mark.
+    NrVeilUiState(withheld && !(spoiler && share == null && post == null),
+        spoiler || share?.spoiler == true || post?.spoiler == true, mine, revealed && !withheld).reason
+
+/** A sender can see their own note even when the original post is still veiled. */
+internal fun DirectMessageResponse.cardVeil(mine: Boolean, revealed: Boolean = false) =
+    messageVeil(mine, revealed) ?: post?.post?.postVeil(revealed)
 
 internal fun DirectMessageResponse.withdrawn() = copy(removed = true, text = null, share = null, post = null,
     gifUrl = null, reply = null, reactions = emptyList(), mentions = emptyList())

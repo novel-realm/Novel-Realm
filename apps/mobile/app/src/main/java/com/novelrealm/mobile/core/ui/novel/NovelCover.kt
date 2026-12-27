@@ -58,6 +58,12 @@ private val bindings = listOf(Accents.emerald, Accents.azure, Accents.crimson, A
 
 internal fun coverTone(key: String) = bindings[Math.floorMod(key.hashCode(), bindings.size)].inkLight
 
+internal fun coverData(cover: Any?): Any? = when {
+    cover !is String? -> cover
+    cover?.startsWith("android.resource://") == true -> cover
+    else -> resolveImageUrl(cover)
+}
+
 /**
  * The cover [cover]: the address of an image, or what an image fetcher of the app takes, such as a novel of the
  * phone's database, whose cover is fetched as Mihon's are.
@@ -75,12 +81,7 @@ fun NovelCover(cover: Any?, contentDescription: String?, modifier: Modifier = Mo
 @Composable
 internal fun NovelArtwork(cover: Any?, contentDescription: String?, modifier: Modifier = Modifier,
     frame: CoverFrame = CoverFrame()) {
-    val url = when {
-        cover !is String? -> cover
-        cover?.startsWith("android.resource://") == true -> cover
-        else -> resolveImageUrl(cover)
-    }
-
+    val url = coverData(cover)
     val brokenImage = rememberVectorPainter(Icons.Filled.BrokenImage)
     val missing = remember(brokenImage) { MissingCoverPainter(brokenImage) }
 

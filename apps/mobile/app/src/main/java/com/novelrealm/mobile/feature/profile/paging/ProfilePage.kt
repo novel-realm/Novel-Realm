@@ -18,7 +18,9 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 
 /**
  * [refreshing] is true while the first page loads again over what the list already shows: the list keeps its rows, and
- * the first answer replaces them. [refreshError] says why rows that stay could not be read again.
+ * the first answer replaces them. [refreshError] says why rows that stay could not be read again. [opened] holds the
+ * rows as the server opened them for the member, who asked for their words: a mark their author added since the list
+ * loaded does not veil them again.
  */
 data class ProfilePage<T>(
     val items: List<T> = emptyList(),
@@ -27,6 +29,7 @@ data class ProfilePage<T>(
     val error: ApiResult.Error? = null,
     val revealing: Set<Long> = emptySet(),
     val revealErrors: Map<Long, ApiResult.Error> = emptyMap(),
+    val opened: Map<Long, T> = emptyMap(),
     val refreshing: Boolean = false,
     val refreshError: ApiResult.Error? = null,
 ) {
@@ -53,7 +56,7 @@ internal class ProfilePager<T>(
     private var rereading: Job? = null
     private var revision = 0L
     private val hidden = mutableSetOf<Long>()
-    private val revealed = mutableSetOf<Long>()
+    private val revealed = mutableMapOf<Long, (T, T) -> T>()
     private val changesDuringRead = mutableListOf<(List<T>) -> List<T>>()
 
     fun isHidden(id: Long) = id in hidden
@@ -130,8 +133,13 @@ internal class ProfilePager<T>(
             val rows = result.data.over(ListSlice(items, cursor), key) { count -> following(count, numbered) }
             val open = items.filter { key(it) in revealed }.associateBy(key)
 
-            copy(items = rows.items.upToDate().map { open[key(it)] ?: it }, cursor = rows.cursor, error = null,
-                refreshError = null)
+            val fresh = rows.items.upToDate().map { row ->
+                val id = key(row)
+
+                open[id]?.let { revealed.getValue(id)(row, it) } ?: row
+            }
+
+            copy(items = fresh, cursor = rows.cursor, error = null, refreshError = null)
         }
         is ApiResult.Error -> if (result.code in accessDenied) ProfilePage(loading = false, error = result)
             else copy(cursor = following(items.size, numbered), refreshError = result)
@@ -160,19 +168,26 @@ internal class ProfilePager<T>(
         current.update { it.copy(items = transform(it.items)) }
     }
 
-    fun reveal(id: Long, fetchItem: suspend () -> ApiResult<T>) {
+    /**
+     * Opens the row [id] with the answer of [fetchItem]. A row still as the member asked for it takes the answer, which
+     * is newer even when the author edited it since; one that changed in between is left to [merge].
+     */
+    fun reveal(id: Long, merge: (T, T) -> T = { _, open -> open }, fetchItem: suspend () -> ApiResult<T>) {
         if (id in current.value.revealing) return
 
         val generation = revision
+        val asked = current.value.items.find { key(it) == id }
+        val open: (T, T) -> T = { row, answer -> if (row == asked) answer else merge(row, answer) }
+
         current.update { it.copy(revealing = it.revealing + id, revealErrors = it.revealErrors - id) }
         scope.launch {
             val result = fetchItem()
 
             if (generation != revision) return@launch
 
-            if (result is ApiResult.Success) revealed += id
+            if (result is ApiResult.Success) revealed[id] = merge
 
-            current.update { it.copy(revealing = it.revealing - id).withReveal(id, result, key) }
+            current.update { it.copy(revealing = it.revealing - id).withReveal(id, result, key, open) }
         }
     }
 }
@@ -191,8 +206,10 @@ private fun <T> ProfilePage<T>.restarted(): ProfilePage<T> {
     return if (shown) ProfilePage(items, cursor, refreshing = true) else ProfilePage()
 }
 
-private fun <T> ProfilePage<T>.withReveal(id: Long, result: ApiResult<T>, key: (T) -> Long) = when (result) {
-    is ApiResult.Success -> copy(items = items.map { if (key(it) == id) result.data else it })
+private fun <T> ProfilePage<T>.withReveal(id: Long, result: ApiResult<T>, key: (T) -> Long,
+    merge: (T, T) -> T) = when (result) {
+    is ApiResult.Success -> copy(items = items.map { if (key(it) == id) merge(it, result.data) else it },
+        opened = opened + (id to result.data))
     is ApiResult.Error -> if (result.code in accessDenied) {
         copy(items = items.filterNot { key(it) == id }, error = result)
     } else copy(revealErrors = revealErrors + (id to result))

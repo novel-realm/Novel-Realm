@@ -34,13 +34,12 @@ public class MemberReadingGateTest {
     private static final int PAGE = 50;
     private static final int OTHER_READERS = 30;
 
-    /** The page goes through 63 000 blocks with the index of read chapters, and through a million without it. */
-    private static final long MOST_BLOCKS = 100_000;
+    private static final long MOST_BLOCKS = 5_000;
 
     // A page of the feed: the posts of the members the viewer follows, newest first, each through the gate.
     private static final String FEED_PAGE = """
             EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
-            SELECT p.id, spoiler_open(:viewer, p.author_id, p.chapter_id, p.is_spoiler) AS open
+            SELECT p.id, spoiler_open(:viewer, p.author_id, p.chapter_id) AS open
             FROM social_post p WHERE p.author_id = :author
             ORDER BY p.published_at DESC, p.id DESC LIMIT :page
             """;
@@ -67,7 +66,7 @@ public class MemberReadingGateTest {
         String plan = feedPlan(viewer, author);
 
         assertThat(blocksRead(plan)).isLessThan(MOST_BLOCKS);
-        assertThat(gatePlan(viewer, author)).contains("member_chapter_read");
+        assertThat(gatePlan(viewer, author)).contains("member_chapter_read_position");
     }
 
     /** The viewer's library: Chikari's long edition read to its middle, and 299 novels read to their end. */
@@ -130,15 +129,15 @@ public class MemberReadingGateTest {
                 """).update();
     }
 
-    /** A page of posts about the long edition, every one past the viewer's place, half of them marked spoilers. */
+    /** A page spanning the viewer's last read chapter, half of the posts marked as spoilers. */
     private void posts(long author, long novel) {
         jdbc.sql("""
                 INSERT INTO social_post (author_id, kind, novel_id, chapter_id, body, is_spoiler, published_at)
                 SELECT :author, 'NOTE', :novel, c.id, 'Post', c.chapter_number % 2 = 0,
                        now() - make_interval(mins => c.chapter_number)
-                FROM chapters c WHERE c.novel_id = :novel AND c.chapter_number > :read
+                FROM chapters c WHERE c.novel_id = :novel AND (c.chapter_number <= :early OR c.chapter_number > :read)
                 ORDER BY c.chapter_number LIMIT :page
-                """).param("author", author).param("novel", novel).param("read", CHIKARI_READ - 10)
+                """).param("author", author).param("novel", novel).param("read", CHIKARI_READ).param("early", PAGE / 2)
                 .param("page", PAGE).update();
     }
 
@@ -148,21 +147,24 @@ public class MemberReadingGateTest {
     }
 
     /**
-     * The plan of the gate itself for one post, which the plan of the page cannot show: a SQL function holding
-     * subqueries is planned on its own, once for any arguments, as a generic prepared statement is.
+     * The plan of the gate itself for one post, which the plan of the page cannot show: the function plans its query
+     * separately and can reuse it for any arguments, as a generic prepared statement does.
      */
     private String gatePlan(long viewer, long author) {
-        String body = jdbc.sql("SELECT prosrc FROM pg_proc WHERE proname = 'spoiler_open'").query(String.class).single()
+        String body = jdbc.sql("""
+                SELECT split_part(split_part(prosrc, 'RETURN (', 2), ');', 1)
+                FROM pg_proc WHERE proname = 'spoiler_open'
+                """).query(String.class).single()
                 .replaceAll("\\bviewer\\b", "\\$1").replaceAll("\\bauthor\\b", "\\$2")
-                .replaceAll("\\bchapter\\b", "\\$3").replaceAll("\\bmarked\\b", "\\$4");
+                .replaceAll("\\bchapter\\b", "\\$3");
         long chapter = jdbc.sql("SELECT chapter_id FROM social_post WHERE author_id = ? ORDER BY id LIMIT 1")
                 .param(author).query(Long.class).single();
 
         jdbc.sql("SET LOCAL plan_cache_mode = force_generic_plan").update();
-        jdbc.sql("PREPARE gate (bigint, bigint, bigint, boolean) AS " + body).update();
+        jdbc.sql("PREPARE gate (bigint, bigint, bigint) AS " + body).update();
 
         try {
-            return jdbc.sql("EXPLAIN (FORMAT JSON) EXECUTE gate (%d, %d, %d, true)".formatted(viewer, author, chapter))
+            return jdbc.sql("EXPLAIN (FORMAT JSON) EXECUTE gate (%d, %d, %d)".formatted(viewer, author, chapter))
                     .query(String.class).single();
         } finally {
             jdbc.sql("DEALLOCATE gate").update();

@@ -13,7 +13,7 @@ import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.feature.reader.comment.discussion.commentsTitle
+import com.novelrealm.mobile.core.ui.comment.discussion.commentsTitle
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 
 /** The count of the thread, and the quote of its passage when the text still holds it ([quotable]). */

@@ -95,19 +95,32 @@ class NoticeHeadlineTest {
     }
 
     @Test
-    fun aReplyToAPostShowsHowItBeginsAndIsNeverHiddenAsASpoiler() {
+    fun repliesUnderAPostRespectTheIndividualSpoilerMark() {
         val reply = inboxNotice("social-6", "POST_REPLY").copy(postId = 9, novelId = null, chapterId = null)
 
         assertEquals(NoticePreview.Text(UiText.Raw("Un passage")), reply.preview())
-        assertEquals(NoticePreview.None, reply.copy(excerpt = null).preview())
+        assertEquals(NoticePreview.Text(UiText.Resource(R.string.ui_preview_spoiler_hidden)),
+            reply.copy(excerpt = null).preview())
         assertEquals(NoticePreview.None, reply.copy(kind = "POST_LIKE").preview())
+    }
+
+    @Test
+    fun publicationLinesUseOnlyTheCurrentExcerptOrTheNovelOfAStandaloneRating() {
+        val post = inboxNotice("social-6", "FOLLOWED_POST").copy(postId = 9, excerpt = null)
+        val review = post.copy(postId = null, reviewId = 81, novelTitle = "Dracula")
+        val name = UiText.Raw("Bob")
+
+        assertEquals(headline(R.string.notification_followed_post_title, name), single(post).headline())
+        assertEquals(NoticePreview.Text(UiText.Resource(R.string.ui_preview_spoiler_hidden)), post.preview())
+        assertEquals(headline(R.string.notification_followed_review_title, name), single(review).headline())
+        assertEquals(NoticePreview.Text(UiText.Raw("Dracula")), review.preview())
     }
 
     @Test
     fun theMetaLineKeepsItsChapterAndTimePartsInOrder() {
         val time = UiText.Raw("relative-time")
 
-        assertEquals(listOf(UiText.Raw("Dune"), UiText.Resource(R.string.inbox_notice_chapter_short, listOf(5)),
+        assertEquals(listOf(UiText.Raw("Dune"), UiText.Resource(R.string.common_chapter_number_short, listOf("5")),
             time), inboxNotice("bell-6").metaLine("relative-time"))
         assertEquals(listOf(time), inboxNotice("social-5", "NEW_FOLLOWER").metaLine("relative-time"))
     }
@@ -117,11 +130,12 @@ class NoticeHeadlineTest {
         val interlude = chapterRefResponse(70, ordinal = 4, title = "").copy(number = null)
         val veiled = inboxNotice("bell-7").copy(excerpt = null, chapterRef = interlude)
         val marked = veiled.copy(chapterRef = interlude.copy(title = "The gulls"))
-        val numbered = veiled.copy(chapterRef = interlude.copy(number = 5.toBigDecimal()))
+        val numbered = veiled.copy(chapterRef = interlude.copy(number = "3.50".toBigDecimal()))
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("3", "5"))
 
         assertEquals(UiText.Resource(R.string.ui_chapter_unread_label), veiled.metaLine("")[1])
         assertEquals(UiText.Raw("The gulls"), marked.metaLine("")[1])
-        assertEquals(UiText.Resource(R.string.inbox_notice_chapter_short, listOf(5)), numbered.metaLine("")[1])
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(decimal)), numbered.metaLine("")[1])
     }
 
     private fun single(notice: SocialNoticeResponse) = NoticeGroup(listOf(notice))

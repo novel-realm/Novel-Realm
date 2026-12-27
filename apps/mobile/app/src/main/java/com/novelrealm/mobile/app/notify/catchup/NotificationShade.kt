@@ -35,19 +35,35 @@ class NotificationShade(
 
         dismiss(read)
 
-        return reconcilePeople(alerts.filter { it.people > 0 && it.id !in read })
+        val visible = alerts.filter { it.id !in read && (it.people > 0 || it.publication) }
+
+        return visible.isEmpty() || reconcileContent(visible)
     }
 
-    /** A reaction taken back or a blocked member leaves the line of the others, which must not keep their name. */
-    private suspend fun reconcilePeople(shared: List<PostedAlert>): Boolean {
-        if (shared.isEmpty()) return true
+    private suspend fun reconcileContent(visible: List<PostedAlert>): Boolean {
+        val unread = notifications.newest(SHADE_SIZE, unreadOnly = true).dataOrNull() ?: return false
+        val lines = unread.associateBy { it.id }
+        var complete = true
 
-        val lines = notifications.newest(SHADE_SIZE, unreadOnly = true).dataOrNull()?.associateBy { it.id }
+        for (alert in visible) {
+            val row = lines[alert.id]
 
-        shared.forEach { alert ->
-            lines?.get(alert.id)?.takeIf { it.actorId != alert.actorId || it.eventCount != alert.people }?.let(renew)
+            if (row == null) {
+                if (alert.publication && !refreshOlder(alert.id)) complete = false
+            } else if (alert.publication || row.actorId != alert.actorId || row.eventCount != alert.people) {
+                renew(row)
+            }
         }
 
-        return lines != null
+        return complete
+    }
+
+    /** Muted Android channels can push an older, still visible excerpt off the first page of the inbox. */
+    private suspend fun refreshOlder(id: String): Boolean {
+        val row = notifications.target(id).dataOrNull() ?: return false
+
+        if (row.read) dismiss(setOf(id)) else renew(row)
+
+        return true
     }
 }

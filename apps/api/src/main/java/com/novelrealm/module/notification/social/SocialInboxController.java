@@ -2,6 +2,7 @@ package com.novelrealm.module.notification.social;
 
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Size;
 
 import org.jspecify.annotations.Nullable;
@@ -22,71 +23,75 @@ import com.novelrealm.module.notification.bell.UnreadCountResponse;
 class SocialInboxController {
 
     private final SocialInboxService inbox;
+    private final SocialReceiptService receipts;
+    private final HttpServletRequest request;
 
-    SocialInboxController(SocialInboxService inbox) {
+    SocialInboxController(SocialInboxService inbox, SocialReceiptService receipts, HttpServletRequest request) {
         this.inbox = inbox;
+        this.receipts = receipts;
+        this.request = request;
     }
 
     @GetMapping
     SocialInboxResponse notifications(@RequestParam(defaultValue = "false") boolean unreadOnly, @RequestParam(required = false) @Nullable String cursor,
             @RequestParam(defaultValue = "20") int limit, Authentication auth) {
-        return inbox.list(auth.getName(), unreadOnly, cursor, limit);
+        return inbox.list(InboxRequest.from(auth, request), unreadOnly, cursor, limit);
     }
 
     @GetMapping("/alerts")
     List<SocialInboxResponse.SocialNoticeResponse> alerts(@RequestParam long after,
             @RequestParam(defaultValue = "20") int limit, Authentication auth) {
-        return inbox.alerts(auth.getName(), after, limit);
+        return inbox.alerts(InboxRequest.from(auth, request), after, limit);
     }
 
     @GetMapping("/active")
     List<String> activeAlerts(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
-        return inbox.active(auth.getName(), keys);
+        return inbox.active(InboxRequest.from(auth, request), keys);
     }
 
     @GetMapping("/{id}")
     SocialInboxResponse.SocialNoticeResponse noticeTarget(@PathVariable String id, Authentication auth) {
-        return inbox.target(auth.getName(), id);
+        return inbox.target(InboxRequest.from(auth, request), id);
     }
 
     @GetMapping("/unread-count")
     UnreadCountResponse inboxUnreadCount(Authentication auth) {
-        return inbox.unread(auth.getName());
+        return inbox.unread(InboxRequest.from(auth, request));
     }
 
     @PutMapping("/{id}/unread")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markUnread(@PathVariable String id, Authentication auth) {
-        inbox.read(auth.getName(), id, false);
+        receipts.read(InboxRequest.from(auth, request), id, false);
     }
 
     @PutMapping("/targets/{kind}/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void readTarget(@PathVariable String kind, @PathVariable long id, Authentication auth) {
-        inbox.readTarget(auth.getName(), kind, id);
+        receipts.readTarget(InboxRequest.from(auth, request), kind, id);
     }
 
     @PutMapping("/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void readGroup(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
-        inbox.readGroup(auth.getName(), keys);
+        receipts.readGroup(InboxRequest.from(auth, request), keys);
     }
 
     @PutMapping("/unread")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unreadGroup(@RequestParam @Size(min = 1, max = 100) List<String> keys, Authentication auth) {
-        inbox.unreadGroup(auth.getName(), keys);
+        receipts.unreadGroup(InboxRequest.from(auth, request), keys);
     }
 
     @PutMapping("/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markRead(@PathVariable String id, Authentication auth) {
-        inbox.read(auth.getName(), id, true);
+        receipts.read(InboxRequest.from(auth, request), id, true);
     }
 
     @PutMapping("/read-all")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markAllRead(Authentication auth) {
-        inbox.readAll(auth.getName());
+        receipts.readAll(InboxRequest.from(auth, request));
     }
 }

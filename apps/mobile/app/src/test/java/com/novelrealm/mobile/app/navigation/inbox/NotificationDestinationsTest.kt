@@ -14,6 +14,7 @@ import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
+import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -66,6 +67,23 @@ class NotificationDestinationsTest {
             destinationOf(PushTarget(31, notice = reaction)))
         assertEquals(PostRoute(9),
             destinationOf(PushTarget(32, notice = reply.copy(kind = "POST_LIKE", replyId = null))))
+    }
+
+    @Test
+    fun aPublicationTargetsThePostItsCommentOrTheOriginalRating() {
+        val post = inboxNotice("social-50", "FOLLOWED_POST").copy(postId = 9, replyId = null)
+        val review = post.copy(postId = null, reviewId = 12)
+
+        assertEquals(ReviewsRoute(7, reviewId = 12, novelTitle = "Dune"),
+            destinationOf(PushTarget(1, notice = review)))
+        assertEquals(PostRoute(9), destinationOf(PushTarget(1, notice = post)))
+        assertEquals(PostRoute(9), destinationOf(PushTarget(1, notice = post.copy(kind = "POST_MENTION"))))
+
+        listOf("POST_COMMENT_REPLY", "POST_COMMENT_MENTION", "POST_COMMENT_REACTION", "FOLLOWED_REPLY").forEach {
+            val comment = post.copy(kind = it, replyId = 15)
+
+            assertEquals(PostRoute(9, replyId = 15), destinationOf(PushTarget(1, notice = comment)))
+        }
     }
 
     @Test

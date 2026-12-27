@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.notify.direct
 
+import com.novelrealm.client.model.PreviewResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
@@ -50,6 +51,19 @@ class DirectPushTest {
     fun hiddenAndUnrecognizedKindsDiscardEvenNonemptyText() {
         assertNull(requireNotNull(DirectPush.parse(payload + ("previewKind" to "HIDDEN"), 128)).preview)
         assertNull(requireNotNull(DirectPush.parse(payload + ("previewKind" to "FUTURE"), 128)).preview)
+    }
+
+    @Test
+    fun pushAndAlertUseTheSpoilerLabelOnlyForProtectedPreviews() {
+        val data = payload + mapOf("previewKind" to "HIDDEN", "spoilerHidden" to "true")
+        val label = UiText.Resource(R.string.ui_preview_spoiler_hidden)
+        val alert = PreviewResponse(1, "Private", "HIDDEN", 2, spoilerHidden = true)
+
+        assertEquals(label, DirectPush.parse(data, 128)?.preview)
+        assertEquals(label, alert.directPreview())
+        assertNull(alert.copy(spoilerHidden = false).directPreview())
+        assertEquals(UiText.Resource(R.string.notification_dm_request_title),
+            alert.copy(previewKind = "REQUEST").directPreview())
     }
 
     @Test

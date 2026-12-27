@@ -13,11 +13,9 @@ import jakarta.persistence.Table;
 
 import org.jspecify.annotations.Nullable;
 
-import com.novelrealm.module.discussion.message.SourceKind;
-
 /**
  * A mention resolved when its message was posted: who was meant and under which pseudo, so that a later rename keeps
- * both the link to the profile and the highlight in the body. A message lives in one of two tables, so no foreign key
+ * both the link to the profile and the highlight in the body. The source can be a comment or a post, so no foreign key
  * ties the row to it: the module deleting a message deletes its mentions.
  */
 @Entity
@@ -30,7 +28,7 @@ class CommentMentionEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "source_kind", nullable = false, length = 20)
-    private SourceKind sourceKind;
+    private MentionKind sourceKind;
 
     @Column(name = "source_id", nullable = false)
     private Long sourceId;
@@ -47,7 +45,7 @@ class CommentMentionEntity {
     protected CommentMentionEntity() {
     }
 
-    CommentMentionEntity(SourceKind sourceKind, Long sourceId, Long mentionedUserId, String handle) {
+    CommentMentionEntity(MentionKind sourceKind, Long sourceId, Long mentionedUserId, String handle) {
         this.sourceKind = sourceKind;
         this.sourceId = sourceId;
         this.mentionedUserId = mentionedUserId;

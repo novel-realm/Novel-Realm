@@ -42,8 +42,11 @@ class ReviewRepository(
     suspend fun getMyReview(novelId: Long): ApiResult<ReviewResponse> = safeApiCall { reviewApi.myReview(novelId) }
 
     /** Zero requests creation only. Omitting the id would let an old screen overwrite a replacement. */
-    suspend fun upsertMyReview(novelId: Long, reviewId: Long?, rating: Int, body: String?) = safeApiCall {
-        reviewApi.upsert(novelId, UpsertReviewRequest(rating = rating, body = body, expectedReviewId = reviewId ?: 0L))
+    suspend fun upsertMyReview(novelId: Long, draft: ReviewDraft) = safeApiCall {
+        val request = UpsertReviewRequest(rating = draft.rating, body = draft.body.trim().ifBlank { null },
+            expectedReviewId = draft.reviewId ?: 0L, spoiler = draft.spoiler)
+
+        reviewApi.upsert(novelId, request)
     }
 
     /** Reconcile a lost acknowledgement with the current review, which may already be a replacement. */

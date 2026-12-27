@@ -208,7 +208,7 @@ public class LocatorServiceTest {
      */
     public static final class FixedLocators {
 
-        private final Map<Long, NovelRefResponse> novels = new HashMap<>();
+        private final Map<Long, LocatorProjection.NovelPlace> novels = new HashMap<>();
         private final Map<Long, LocatorProjection.ChapterPlace> chapters = new HashMap<>();
         private int lookups;
 
@@ -216,7 +216,7 @@ public class LocatorServiceTest {
                 new LocatorRepository(JdbcClient.create(new SimpleDriverDataSource())) {
 
                     @Override
-                    Map<Long, NovelRefResponse> novels(Collection<Long> novelIds) {
+                    Map<Long, LocatorProjection.NovelPlace> novels(Collection<Long> novelIds) {
                         lookups++;
 
                         return pick(novels, novelIds);
@@ -237,7 +237,7 @@ public class LocatorServiceTest {
         /** The default edition of the work, which the service answers for it. */
         public NovelRefResponse novel(long novelId, long editionId) {
             NovelRefResponse novel = edition(novelId, editionId);
-            novels.put(novelId, novel);
+            novels.put(novelId, new LocatorProjection.NovelPlace(novel, "Writer"));
 
             return novel;
         }
@@ -246,14 +246,15 @@ public class LocatorServiceTest {
         public ChapterRefResponse chapter(long chapterId, long novelId, long editionId) {
             ChapterRefResponse chapter = new ChapterRefResponse(chapterId, "/chapter/" + chapterId,
                     BigDecimal.valueOf(chapterId), (int) chapterId, "Chapter " + chapterId);
-            chapters.put(chapterId, new LocatorProjection.ChapterPlace(edition(novelId, editionId), chapter));
+            var book = new LocatorProjection.NovelPlace(edition(novelId, editionId), "Writer");
+            chapters.put(chapterId, new LocatorProjection.ChapterPlace(book, chapter));
 
             return chapter;
         }
 
         /** The edition the service answers for the chapter. */
         public NovelRefResponse editionOf(long chapterId) {
-            return Objects.requireNonNull(chapters.get(chapterId)).novel();
+            return Objects.requireNonNull(chapters.get(chapterId)).book().novel();
         }
 
         /** How many lookups the service made, one per kind of a batch. */

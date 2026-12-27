@@ -19,8 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +51,8 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
-import com.novelrealm.mobile.core.designsystem.veil.veilOf
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
+import com.novelrealm.mobile.core.ui.bookcard.displayChapterNumber
 import com.novelrealm.mobile.core.ui.count.compactCount
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.gif.CommentGif
@@ -67,6 +66,7 @@ import com.novelrealm.mobile.core.ui.novel.NovelCover
 import com.novelrealm.mobile.core.ui.novel.chapterLine
 import com.novelrealm.mobile.core.ui.novel.veiledChapterLine
 import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
+import com.novelrealm.mobile.feature.profile.paging.rememberProfileReveal
 
 private val ContextCoverWidth = NrSocialGeometry.inlineCover
 private val PassageBarWidth = NrSocialGeometry.quoteRule
@@ -89,18 +89,18 @@ internal data class CommentEvents(
 internal fun ProfileCommentItem(row: CommentRow, mine: Boolean, events: CommentEvents,
     modifier: Modifier = Modifier) {
     val comment = row.comment
-    var unveiled by rememberSaveable(comment.rowKey) { mutableStateOf(false) }
-    val veil = veilOf(comment.spoilerHidden, comment.spoiler, mine, unveiled)
+    var unveiled by rememberProfileReveal(comment.rowId, comment.spoiler, comment.words)
+    val veil = NrVeilUiState(comment.spoilerHidden, comment.spoiler, mine, unveiled || row.opened).reason
 
     Column(modifier.fillMaxWidth()) {
         CommentSeparator(row)
 
-        if (row.context) CommentContext(comment, events.onNovel)
+        if (row.context) CommentContext(comment, veil != null, events.onNovel)
 
         CommentText(row, veil, events) {
             unveiled = true
 
-            if (comment.spoilerHidden) events.onReveal()
+            if (veil == NrVeilReason.Beyond) events.onReveal()
         }
     }
 }
@@ -144,7 +144,7 @@ private fun CommentSeparator(row: CommentRow) {
 
 /** The cover, the novel and the chapter of a comment, and when it was written. */
 @Composable
-private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) {
+private fun CommentContext(comment: MemberCommentResponse, veiled: Boolean, onNovel: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         NovelCover(comment.novelCoverUrl, comment.novelTitle,
@@ -153,7 +153,7 @@ private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) 
         Column(Modifier.weight(1f)) {
             NrText(NrTextRole.Item, comment.novelTitle,
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
-            Muted { NrText(NrTextRole.Meta, comment.chapterLine().resolve(),
+            Muted { NrText(NrTextRole.Meta, comment.chapterLine(veiled).resolve(),
                 options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis)) }
         }
 
@@ -162,10 +162,10 @@ private fun CommentContext(comment: MemberCommentResponse, onNovel: () -> Unit) 
 }
 
 /** The chapter of a comment, whose title stays behind the veil with its words. */
-internal fun MemberCommentResponse.chapterLine(): UiText {
-    val number = chapterNumber.takeUnless { chapterRef != null && chapterRef.number == null }
+internal fun MemberCommentResponse.chapterLine(veiled: Boolean): UiText {
+    val number = displayChapterNumber(chapterRef, chapterNumber)
 
-    return if (spoilerHidden) veiledChapterLine(number, short = true)
+    return if (veiled) veiledChapterLine(number, short = true)
         else chapterLine(chapterTitle, number, short = true)
 }
 

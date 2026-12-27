@@ -27,13 +27,13 @@ class PostModerationService {
         this.takedowns = takedowns;
     }
 
-    /** A member hides any post they can read, their own aside; the post leaves their Fil and nothing else. */
+    /** A member hides any post they can read, their own aside; the post leaves their feed and bell. */
     void hide(String email, long post, boolean hidden) {
         long viewer = access.viewer(email);
         access.lockMembers(viewer, viewer);
 
         if (!hidden) {
-            jdbc.sql("DELETE FROM social_hidden_post WHERE owner_id = ? AND post_id = ?").params(viewer, post).update();
+            takedowns.hideFor(viewer, post, false);
 
             return;
         }
@@ -46,8 +46,7 @@ class PostModerationService {
         }
 
         access.requireReadable(viewer, author);
-        jdbc.sql("INSERT INTO social_hidden_post(owner_id, post_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
-                .params(viewer, post).update();
+        takedowns.hideFor(viewer, post, true);
     }
 
     /** A post taken down is read by its author only; its reports are settled with it. */

@@ -3,6 +3,7 @@ package com.novelrealm.mobile.app.navigation.reader
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.app.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
@@ -24,17 +25,20 @@ internal fun EntryProviderScope<NavKey>.readerDestinations(
     sendTo: (MessageShareResponse) -> Unit,
 ) {
     screen<ReaderRoute>(stack) { nav ->
-        ReaderScreen(
-            appearance = appearance(),
-            navigation = ReaderNavigation(
-                onBack = nav.back,
-                onOpenUser = { nav.navigate(PublicProfileRoute(it)) },
-                onCreateCard = { nav.navigate(ForgeRoute.from(it)) },
-                onSendTo = sendTo,
-                onOpenNovel = { nav.move { openNovelRead(it) } },
-                onOpenWebView = { nav.navigate(WebViewRoute(it)) },
-            ),
-        )
+        ReactionPalettePanel { palette ->
+            ReaderScreen(
+                appearance = appearance(),
+                navigation = ReaderNavigation(
+                    palette = palette,
+                    onBack = nav.back,
+                    onOpenUser = { nav.navigate(PublicProfileRoute(it)) },
+                    onCreateCard = { nav.navigate(ForgeRoute.from(it)) },
+                    onSendTo = sendTo,
+                    onOpenNovel = { nav.move { openNovelRead(it) } },
+                    onOpenWebView = { nav.navigate(WebViewRoute(it)) },
+                ),
+            )
+        }
     }
 }
 

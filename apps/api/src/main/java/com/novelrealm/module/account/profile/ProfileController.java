@@ -1,6 +1,5 @@
 package com.novelrealm.module.account.profile;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
@@ -63,12 +62,9 @@ class ProfileController {
     /** Deletes the account, then signs the client out so that it needs no further call. */
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteMe(
-            Authentication authentication,
-            HttpServletRequest request,
-            HttpServletResponse response) {
+    void deleteMe(Authentication authentication, HttpServletResponse response) {
         profileService.deleteAccount(authentication.getName());
-        tokenService.revoke(request, response);
+        tokenService.revoke(response);
     }
 
     @PostMapping("/avatar")

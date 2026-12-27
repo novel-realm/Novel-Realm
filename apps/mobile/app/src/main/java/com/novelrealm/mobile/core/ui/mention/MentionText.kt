@@ -45,12 +45,20 @@ data class MentionStyle(val text: TextStyle, val accent: Color = Color.Unspecifi
 @Composable
 fun MentionText(text: MentionedText, style: MentionStyle, modifier: Modifier = Modifier,
     gestures: MentionGestures? = null) {
-    val onOpen = gestures?.onOpen
-    val accent = style.accent.takeOrElse { MaterialTheme.colorScheme.primary }
-    val annotated = remember(text, accent, onOpen) { annotateMentions(text, accent, onOpen) }
+    val annotated = text.linked(gestures, style.accent)
 
     NrText(NrTextRole.Inherit, annotated, modifier.holdOverLinks(gestures?.onHold),
         NrTextOptions(style = style.text))
+}
+
+@Composable
+internal fun MentionedText.linked(gestures: MentionGestures?, color: Color = Color.Unspecified): CharSequence {
+    if (mentions.isEmpty()) return body
+
+    val onOpen = gestures?.onOpen
+    val accent = color.takeOrElse { MaterialTheme.colorScheme.primary }
+
+    return remember(this, accent, onOpen) { annotateMentions(this, accent, onOpen) }
 }
 
 /**
@@ -58,7 +66,7 @@ fun MentionText(text: MentionedText, style: MentionStyle, modifier: Modifier = M
  * enough, [onHold] runs and the link never sees the finger rise.
  */
 @Composable
-private fun Modifier.holdOverLinks(onHold: (() -> Unit)?): Modifier {
+internal fun Modifier.holdOverLinks(onHold: (() -> Unit)?): Modifier {
     val hold by rememberUpdatedState(onHold)
 
     return if (onHold == null) this else pointerInput(Unit) {

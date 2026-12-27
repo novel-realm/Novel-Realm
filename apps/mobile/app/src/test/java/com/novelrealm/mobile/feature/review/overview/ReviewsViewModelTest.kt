@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.review.overview
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.SocialPostKind
@@ -7,11 +8,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.client.model.UpsertReviewRequest
 import com.novelrealm.mobile.core.data.account.Restriction
 import com.novelrealm.mobile.core.data.account.RestrictionChange
-import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
-import com.novelrealm.mobile.core.data.link.LinkRepository
-import com.novelrealm.mobile.core.data.novel.NovelRepository
-import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
@@ -20,10 +17,6 @@ import com.novelrealm.mobile.core.data.review.reviewOutbox
 import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
-import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.core.database.SEED_TIME
-import com.novelrealm.mobile.core.database.chapters
-import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -44,21 +37,24 @@ import retrofit2.HttpException
 import retrofit2.Response
 
 private const val NOVEL_ID = 1L
-private const val USER_ID = 7L
-private const val RATING = 4
 
 private val FirstPage = (1L..2L).map { reviewResponse(id = it, userId = it + 100) }
 private val SecondPage = listOf(reviewResponse(id = 3L, userId = 103L))
 
-class ReviewsViewModelTest {
+internal open class ReviewsViewModelTestBase {
+    protected companion object {
+        const val USER_ID = 7L
+        const val RATING = 4
+    }
+
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     @get:Rule
     val folder = TemporaryFolder()
 
-    private var mine: ReviewResponse? = null
-    private var upserted: UpsertReviewRequest? = null
+    protected var mine: ReviewResponse? = null
+    protected var upserted: UpsertReviewRequest? = null
     private val drafts by lazy {
         LocalDraftStore(CoroutineScope(mainDispatcherRule.dispatcher), { folder.root }) { USER_ID }.open()
     }
@@ -67,10 +63,10 @@ class ReviewsViewModelTest {
         ReviewSharing(reviewOutbox(folder.root, mainDispatcherRule.dispatcher) { _, _ -> error("Unexpected post") })
     }
 
-    private val requestedPages = mutableListOf<Int>()
+    protected val requestedPages = mutableListOf<Int>()
 
     /** Two pages of reviews, and the user's own review once there is one. */
-    private val reviewApi = FakeReviewApi().apply {
+    protected val reviewApi = FakeReviewApi().apply {
         onList = { page ->
             requestedPages += page
             reviewPage(reviews = if (page == 0) FirstPage else SecondPage, number = page, pages = 2)
@@ -80,15 +76,18 @@ class ReviewsViewModelTest {
         onMyReview = { mine ?: throw HttpException(Response.error<Any>(HTTP_NOT_FOUND, "".toResponseBody())) }
         onUpsert = { body ->
             upserted = body
-            reviewResponse(id = 9L, userId = USER_ID, rating = body.rating, body = body.body).also { mine = it }
+            reviewResponse(id = 9L, userId = USER_ID, rating = body.rating, body = body.body)
+                .copy(spoiler = body.spoiler ?: mine?.spoiler ?: false).also { mine = it }
         }
 
         onDeleteMine = { mine = null }
     }
 
-    private suspend fun viewModel(repository: ReviewRepository = ReviewRepository(reviewApi)) =
-        ReviewsViewModel(NOVEL_ID, repository, sharing, drafts, ChapterRepository(DatabaseFixture.open().handler))
+    protected fun viewModel(repository: ReviewRepository = ReviewRepository(reviewApi)) =
+        ReviewsViewModel(SavedStateHandle(mapOf("novelId" to NOVEL_ID)), repository, sharing, drafts)
+}
 
+internal class ReviewsViewModelTest : ReviewsViewModelTestBase() {
     @Test
     fun aMuteSetOrLiftedOverTheListReadsTheReviewsAgain() = runTest {
         val restrictions = MutableSharedFlow<RestrictionChange>()
@@ -125,35 +124,15 @@ class ReviewsViewModelTest {
     }
 
     @Test
-    fun anOlderReviewsSummaryKeepsTheTextVeiled() = runTest {
+    fun anOlderReviewsSummaryLeavesEachReviewItsOwnMark() = runTest {
+        val marked = FirstPage.first().copy(spoiler = true)
+        reviewApi.onList = { reviewPage(reviews = listOf(marked), number = 0, pages = 1) }
         reviewApi.onSummary = { Json.decodeFromString("""{"average":4.0,"count":3,"distribution":{}}""") }
 
         val state = viewModel().uiState.value
 
         assertEquals(3L, state.summary?.count)
-        assertFalse(state.showReviewText)
-    }
-
-    @Test
-    fun aFinishedEditionOnThisPhoneOrAnotherDeviceRevealsTheReviews() = runTest {
-        val fixture = DatabaseFixture.open()
-        val novel = fixture.novel()
-        val chapters = fixture.chapters(novel.id, 2).map { it.id }
-        val marks = ChapterRepository(fixture.handler)
-        LinkRepository(fixture.handler).setNovelIds(novel.id, NOVEL_ID, 70)
-        NovelRepository(fixture.handler).update(NovelUpdate(novel.id) { chapterListCompleteAt = SEED_TIME })
-
-        val model = ReviewsViewModel(NOVEL_ID, ReviewRepository(reviewApi), sharing, drafts, marks)
-
-        assertFalse(model.uiState.value.showReviewText)
-        marks.setRead(chapters, true)
-        assertTrue(model.uiState.value.showReviewText)
-        marks.setRead(chapters, false)
-        assertFalse(model.uiState.value.showReviewText)
-
-        reviewApi.onSummary = { reviewSummaryResponse(count = 3).copy(reviewTextVisible = true) }
-        model.onAction(ReviewsAction.Returned)
-        assertTrue(model.uiState.value.showReviewText)
+        assertTrue(state.reviews.single().spoiler)
     }
 
     @Test
@@ -164,18 +143,12 @@ class ReviewsViewModelTest {
             assertFalse(loaded.isLoading)
             assertEquals(FirstPage, loaded.reviews)
             assertNull(loaded.myReview)
-            assertEquals(MyReviewForm(rating = 0, body = "", published = false, canSave = false), loaded.myReviewForm)
+            assertEquals(0, loaded.myRating)
+            assertEquals("", loaded.myBody)
+            assertFalse(loaded.mySpoiler)
+            assertFalse(loaded.canSave)
             assertFalse(loaded.endReached)
         }
-    }
-
-    @Test
-    fun theUserReviewFillsTheForm() = runTest {
-        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Superbe")
-
-        val form = viewModel().uiState.value.myReviewForm
-
-        assertEquals(MyReviewForm(rating = RATING, body = "Superbe", published = true, canSave = true), form)
     }
 
     @Test
@@ -207,27 +180,6 @@ class ReviewsViewModelTest {
         assertEquals(listOf(0, 1, 0, 1, 0, 1), requestedPages)
     }
 
-    @Test
-    fun savingSendsTheTrimmedCommentAndPublishesTheReview() = runTest {
-        val viewModel = viewModel()
-
-        viewModel.onAction(ReviewsAction.Rate(RATING))
-        viewModel.onAction(ReviewsAction.ChangeBody("   "))
-        viewModel.onAction(ReviewsAction.Save)
-
-        assertEquals(UpsertReviewRequest(rating = RATING, body = null, expectedReviewId = 0L), upserted)
-        assertTrue(viewModel.uiState.value.myReviewForm.published)
-    }
-
-    @Test
-    fun noRatingSavesNothing() = runTest {
-        val viewModel = viewModel()
-
-        viewModel.onAction(ReviewsAction.Save)
-
-        assertNull(upserted)
-    }
-
     private fun ReviewsViewModel.resolveDeletion(undo: Boolean) {
         onAction(ReviewsAction.FinishDeletion(uiState.value.deleting.single().notice.id, undo))
     }
@@ -244,8 +196,12 @@ class ReviewsViewModelTest {
         assertTrue(detached.isEmpty())
         viewModel.resolveDeletion(undo = false)
 
-        val draft = MyReviewForm(rating = RATING, body = "Superbe", published = false, canSave = true)
-        assertEquals(draft, viewModel.uiState.value.myReviewForm)
+        val draft = viewModel.uiState.value
+
+        assertEquals(RATING, draft.myRating)
+        assertEquals("Superbe", draft.myBody)
+        assertNull(draft.myReview)
+        assertTrue(draft.canSave)
         assertEquals(listOf(PostChange.Detached(SocialPostKind.REVIEW, 9L)), detached)
     }
 
@@ -320,35 +276,6 @@ class ReviewsViewModelTest {
     }
 
     @Test
-    fun whatWasWrittenSurvivesTheEditorAndTheAppUntilItIsSaved() = runTest {
-        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
-
-        viewModel().onAction(ReviewsAction.ChangeBody("Brouillon"))
-
-        val reopened = viewModel()
-        assertEquals("Brouillon", reopened.uiState.value.myBody)
-        assertEquals("Original", reopened.uiState.value.myReview?.body)
-        assertEquals(mine, reopened.uiState.value.shareable)
-
-        reopened.onAction(ReviewsAction.Save)
-
-        assertEquals("Brouillon", mine?.body)
-        assertFalse(viewModel().uiState.value.dirty)
-    }
-
-    @Test
-    fun aDraftBackToThePublishedReviewLeavesNothingToKeep() = runTest {
-        mine = reviewResponse(id = 9L, userId = USER_ID, rating = RATING, body = "Original")
-
-        val model = viewModel()
-        model.onAction(ReviewsAction.ChangeBody("Original, repris"))
-        model.onAction(ReviewsAction.ChangeBody("Original"))
-
-        assertFalse(model.uiState.value.dirty)
-        assertFalse(viewModel().uiState.value.dirty)
-    }
-
-    @Test
     fun theAverageReadHereReachesThePageOfTheNovel() = runTest {
         val rated = mutableListOf<Pair<Long, Long>>()
         val repository = ReviewRepository(reviewApi, rated = { novel, summary ->
@@ -384,27 +311,5 @@ class ReviewsViewModelTest {
         assertEquals(8, requestedPages.last())
         assertEquals(90, model.uiState.value.reviews.size)
         assertTrue(model.uiState.value.endReached)
-    }
-
-    @Test
-    fun aDraftTheServerAlreadyHasAfterALostAnswerIsForgotten() = runTest {
-        val model = viewModel()
-        val save = reviewApi.onUpsert
-        reviewApi.onUpsert = { body ->
-            save(body)
-
-            throw java.io.IOException("lost answer")
-        }
-
-        model.onAction(ReviewsAction.Rate(RATING))
-        model.onAction(ReviewsAction.ChangeBody("Enregistré "))
-        model.onAction(ReviewsAction.Save)
-        assertEquals("Enregistré ", model.uiState.value.myBody)
-
-        model.onAction(ReviewsAction.Returned)
-
-        assertFalse(model.uiState.value.dirty)
-        assertFalse(model.uiState.value.draftConflict)
-        assertFalse(viewModel().uiState.value.dirty)
     }
 }

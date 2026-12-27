@@ -89,7 +89,7 @@ class SheetSpoilerGateTest {
     }
 
     private boolean open(long chapter) {
-        return jdbc.sql("SELECT spoiler_open(?, ?, ?, true)").params(viewer, author, chapter)
+        return jdbc.sql("SELECT spoiler_open(?, ?, ?)").params(viewer, author, chapter)
                 .query(Boolean.class).single();
     }
 

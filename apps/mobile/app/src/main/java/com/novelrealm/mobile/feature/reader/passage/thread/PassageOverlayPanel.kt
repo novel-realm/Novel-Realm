@@ -18,6 +18,7 @@ import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.core.ui.composer.ConfirmSent
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
@@ -52,7 +53,7 @@ internal fun BoxScope.PassageOverlayPanel(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ConfirmSent(uiState.isSending, uiState.highlightedCommentId)
+    ConfirmSent(uiState.discussion.isSending, uiState.discussion.highlightedCommentId)
 
     ThreadOpeningEffect(overlay.thread) {
         viewModel.onAction(it)
@@ -72,21 +73,18 @@ internal fun BoxScope.PassageOverlayPanel(
     CoverPageEffect(covering = threadOpen, chrome = screen.chrome)
 
     if (threadOpen) {
-        PassageThreadSheet(
-            uiState = uiState,
-            onAction = { action ->
-                when (action) {
-                    PassageSocialAction.QuoteThreadBlock -> {
-                        val block = uiState.threadBlock?.let(screen::quotedBlock)
+        PassageThreadSheet(uiState, screen.palette) { action ->
+            val comment = (action as? PassageSocialAction.Comment)?.action
 
-                        if (block != null) onAction(ReaderAction.Quote(block))
-                        viewModel.onAction(PassageSocialAction.CloseThread)
-                    }
-                    is PassageSocialAction.OpenUser -> onAction(ReaderAction.OpenUser(action.userId))
-                    else -> viewModel.onAction(action)
+            when {
+                action == PassageSocialAction.QuoteThreadBlock -> {
+                    uiState.threadBlock?.let(screen::quotedBlock)?.let { onAction(ReaderAction.Quote(it)) }
+                    viewModel.onAction(PassageSocialAction.CloseThread)
                 }
-            },
-        )
+                comment is DiscussionAction.OpenUser -> onAction(ReaderAction.OpenUser(comment.userId))
+                else -> viewModel.onAction(action)
+            }
+        }
     }
 
     // The celebration acknowledges a reaction whose panel just closed. It catches no gesture: taps go through it.

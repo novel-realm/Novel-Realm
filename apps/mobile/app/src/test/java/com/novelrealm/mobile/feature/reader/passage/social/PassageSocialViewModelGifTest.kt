@@ -1,11 +1,11 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.client.model.GifAvailabilityResponse
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -20,8 +20,9 @@ import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
+import com.novelrealm.mobile.feature.reader.comment.discussion.dispatch
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -46,9 +47,9 @@ class PassageSocialViewModelGifTest {
     fun theGifButtonShowsOnlyWhenTheServerOffersGifs() = runTest {
         listOf(true, false).forEach { available ->
             val viewModel = viewModel(gifsAvailable = available)
-            viewModel.onAction(PassageSocialAction.SetEditing(true))
+            viewModel.dispatch(DiscussionAction.OpenComposer)
 
-            assertEquals(available, viewModel.uiState.value.gifAvailable)
+            assertEquals(available, viewModel.uiState.value.discussion.gifAvailable)
         }
     }
 
@@ -56,15 +57,15 @@ class PassageSocialViewModelGifTest {
     fun attachingAGifClosesThePickerAndRemovingItDetachesIt() = runTest {
         val viewModel = viewModel(gifsAvailable = true)
 
-        viewModel.onAction(PassageSocialAction.OpenGifPicker)
-        assertTrue(viewModel.uiState.value.gifPickerOpen)
+        viewModel.dispatch(DiscussionAction.OpenGifPicker)
+        assertTrue(viewModel.uiState.value.discussion.gifPickerOpen)
 
-        viewModel.onAction(PassageSocialAction.AttachGif(Gif))
-        assertEquals(Gif, viewModel.uiState.value.attachedGif)
-        assertFalse(viewModel.uiState.value.gifPickerOpen)
+        viewModel.dispatch(DiscussionAction.AttachGif(Gif))
+        assertEquals(Gif, viewModel.uiState.value.discussion.attachedGif)
+        assertFalse(viewModel.uiState.value.discussion.gifPickerOpen)
 
-        viewModel.onAction(PassageSocialAction.RemoveGif)
-        assertNull(viewModel.uiState.value.attachedGif)
+        viewModel.dispatch(DiscussionAction.RemoveGif)
+        assertNull(viewModel.uiState.value.discussion.attachedGif)
     }
 
     @Test
@@ -99,23 +100,23 @@ class PassageSocialViewModelGifTest {
         gate.complete(Unit)
         assertEquals(1, reads)
 
-        assertEquals(me.pseudo, passage(updates, identity).uiState.value.myPseudo)
+        assertEquals(me.pseudo, passage(updates, identity).uiState.value.discussion.myPseudo)
         assertEquals(1, reads)
 
         val chapterState = chapter.uiState.value
         val passageState = passage.uiState.value
         val expected = Triple(me.id, me.avatarUrl, me.pseudo)
         assertEquals(expected, Triple(chapterState.myUserId, chapterState.myAvatarUrl, chapterState.myPseudo))
-        assertEquals(expected, Triple(passageState.myUserId, passageState.myAvatarUrl, passageState.myPseudo))
+        assertEquals(expected, passageState.discussion.run { Triple(myUserId, myAvatarUrl, myPseudo) })
         assertFalse(chapterState.gifAvailable)
 
         available = true
-        chapter.onAction(ChapterCommentsAction.StartNewThread)
+        chapter.dispatch(DiscussionAction.StartNewThread)
         assertTrue(chapter.uiState.value.gifAvailable)
-        assertFalse(passage.uiState.value.gifAvailable)
+        assertFalse(passage.uiState.value.discussion.gifAvailable)
 
-        passage.onAction(PassageSocialAction.SetEditing(true))
-        assertTrue(passage.uiState.value.gifAvailable)
+        passage.dispatch(DiscussionAction.OpenComposer)
+        assertTrue(passage.uiState.value.discussion.gifAvailable)
     }
 
     @Test
@@ -141,11 +142,11 @@ class PassageSocialViewModelGifTest {
         val newPassage = passage(updates, DiscussionComposerStore(nextUsers, gifs, scope, signedInGifFavorites()))
         gate.complete(Unit)
 
-        assertNull(oldPassage.uiState.value.myUserId)
+        assertNull(oldPassage.uiState.value.discussion.myUserId)
 
         val state = newPassage.uiState.value
         assertEquals(Triple(current.id, current.avatarUrl, current.pseudo),
-            Triple(state.myUserId, state.myAvatarUrl, state.myPseudo))
+            Triple(state.discussion.myUserId, state.discussion.myAvatarUrl, state.discussion.myPseudo))
     }
 
     private fun passage(

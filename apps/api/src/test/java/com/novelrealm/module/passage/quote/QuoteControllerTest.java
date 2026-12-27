@@ -18,7 +18,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -59,9 +58,6 @@ class QuoteControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
-
-    @MockitoBean
-    private AuthenticationSuccessHandler googleSignIn;
 
     @Test
     @WithMockUser(EMAIL)
@@ -157,12 +153,13 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void listsTheCollectionWithItsFilters() {
-        QuoteListRequest request = new QuoteListRequest(7L, "blade", "oldest", 30, 1, 5);
+        QuoteListRequest request = new QuoteListRequest(7L, "blade", "oldest", 30, 1, 5, List.of(8L, 9L));
         when(collectionService.list(EMAIL, request))
                 .thenReturn(new PageImpl<>(List.of(QUOTE), PageRequest.of(1, 5), 6));
 
         assertThat(mvc.get().uri("/api/me/quotes")
-                        .param("novelId", "7").param("q", "blade").param("sort", "oldest")
+                        .param("novelId", "7").param("novelIds", "8", "9")
+                        .param("q", "blade").param("sort", "oldest")
                         .param("days", "30").param("page", "1").param("size", "5"))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("{\"content\": [" + QUOTE_JSON + "],"
@@ -172,7 +169,7 @@ class QuoteControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void listsTheWholeCollectionWithTheDefaults() {
-        when(collectionService.list(EMAIL, new QuoteListRequest(null, null, null, 0, 0, 20)))
+        when(collectionService.list(EMAIL, new QuoteListRequest(null, null, null, 0, 0, 20, null)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         assertThat(mvc.get().uri("/api/me/quotes"))

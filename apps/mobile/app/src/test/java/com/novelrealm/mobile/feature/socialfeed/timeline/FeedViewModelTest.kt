@@ -6,6 +6,7 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.outbox.OutboxPost
+import com.novelrealm.mobile.core.data.publication.PostViewer
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.publication.withoutPublication
@@ -48,6 +49,24 @@ class FeedViewModelTest {
 
         model.onAction(FeedAction.Reveal(post))
 
+        assertEquals(post, model.uiState.value.revealed[post.id])
+        assertEquals(emptyList<Long>(), testbed.reveals)
+    }
+
+    @Test
+    fun twoTapsAskTheServerOnceAndLiftBothTheGateAndTheMark() {
+        val post = socialPost(2, text = "Ending").copy(spoiler = true)
+        val gate = post.copy(content = null, spoilerHidden = true)
+        val model = testbed.loaded(gate)
+
+        repeat(2) { model.onAction(FeedAction.Reveal(gate)) }
+
+        assertEquals(listOf(gate), model.uiState.value.visible)
+        assertEquals(listOf(2L), testbed.reveals)
+
+        testbed.answer.complete(post)
+
+        assertEquals(listOf(post), model.uiState.value.visible)
         assertEquals(post, model.uiState.value.revealed[post.id])
     }
 
@@ -158,7 +177,7 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun aPostTakenWithAnUnreadableAnswerReloadsTheTabAndLeadsToIt() {
+    fun aPostTakenWithAnUnreadableAnswerReloadsTheFeedAndLeadsToIt() {
         val online = socialPost(6).copy(mine = true)
         val model = testbed.loaded(online)
         testbed.publishing = SerializationException("newer contract")
@@ -174,8 +193,10 @@ class FeedViewModelTest {
     }
 }
 
-/** A tab of the Fil over the answers a test gives it: its pages, its withdrawals and what the server says of a post. */
 internal class FeedTestbed(private val dispatcher: CoroutineDispatcher, private val root: File) {
+    val scopes = mutableListOf<SocialFeedApi.ScopeFeed?>()
+    val reveals = mutableListOf<Long>()
+    val answer = CompletableDeferred<SocialPostResponse>()
     val withdrawn = mutableListOf<Long>()
     var remaining: SocialPostResponse? = null
     var withdrawal: Exception? = null
@@ -190,7 +211,14 @@ internal class FeedTestbed(private val dispatcher: CoroutineDispatcher, private 
 
     fun model(page: suspend (String?) -> CursorPageResponseSocialPostResponse): FeedViewModel {
         val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
-            override suspend fun feed(scope: SocialFeedApi.ScopeFeed?, cursor: String?, limit: Int?) = page(cursor)
+            override suspend fun feed(scope: SocialFeedApi.ScopeFeed?, cursor: String?, limit: Int?) =
+                page(cursor).also { scopes += scope }
+
+            override suspend fun reveal(id: Long): SocialPostResponse {
+                reveals += id
+
+                return answer.await()
+            }
 
             override suspend fun post(id: Long, preview: Boolean?): SocialPostResponse =
                 remaining ?: throw IOException("offline")
@@ -212,11 +240,11 @@ internal class FeedTestbed(private val dispatcher: CoroutineDispatcher, private 
         }
 
         publications = SocialPublicationRepository(feed, conversation, publication, unusedApi(), unusedApi())
-        outbox = PostOutboxRepository(scope, PostDraftStore(root, { null }, "outbox"),
+        outbox = PostOutboxRepository(scope, PostDraftStore(root, { "7" }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
         val members = MemberApiFixture()
 
-        return FeedViewModel(SocialFeedRepository(feed, community = false), publications, members.relationships,
-            members.members, outbox)
+        return FeedViewModel(SocialFeedRepository(feed), publications,
+            PostViewer(members.relationships, members.members), outbox)
     }
 }

@@ -34,9 +34,19 @@ fake_deployment() {
 
   fake_program "$DEPLOYMENT/tools/tasks/db/backup" << 'EOF'
 echo "backup" >> "$LOG"
+[ -z "$BACKUP_FAILS" ] || exit 1
+mkdir -p "$NOVELREALM_HOME/db/backups"
+touch "$NOVELREALM_HOME/db/backups/novelrealm_2026-01-01_120000.dump"
+EOF
+  fake_program "$DEPLOYMENT/tools/tasks/db/restore" << 'EOF'
+read -r word
+echo "$word ${1##*/}" >> "$LOG"
+[ -z "$RESTORE_FAILS" ]
 EOF
   fake_program "$DEPLOYMENT/tools/tasks/db/migrate" << 'EOF'
 echo "migrate" >> "$LOG"
+[ -z "$INTERRUPTED" ] || kill -TERM "$PPID"
+[ -z "$MIGRATE_FAILS" ]
 EOF
   fake_program "$DEPLOYMENT/tools/tasks/db/upgrade" << 'EOF'
 echo "upgrade" >> "$LOG"
@@ -44,12 +54,13 @@ echo "upgrade" >> "$LOG"
 EOF
 }
 
-# docker: a running database; `up`, `run` and `pull` logged with the version of the release, `run` failing when
-# HAND_OVER_FAILS is set; the site on port 80.
+# docker: a stack whose services all run, each container named after its service; `stop`, `up`, `run` and `pull`
+# logged, the last three with the version of the release, `run` failing when HAND_OVER_FAILS is set.
 fake_docker() {
   fake_program "$BIN/docker" << 'EOF'
 case $1 in
-  ps) echo 0123456789ab ;;
+  ps) for last; do :; done; echo "${last##*=}" ;;
+  stop) echo "stop $2" >> "$LOG" ;;
   pull) echo "pull $3" >> "$LOG"; [ "$3" != "$MISSING_IMAGE" ] ;;
   image)
     case "$5" in
@@ -62,7 +73,12 @@ case $1 in
     case " $* " in
       *" version "*) ;;
       *" port web 80 "*) echo '0.0.0.0:80' ;;
-      *" up "*) for last; do :; done; echo "up $NOVELREALM_VERSION $last" >> "$LOG" ;;
+      *" port api 8080 "*) echo '127.0.0.1:8080' ;;
+      *" up "*)
+        for last; do :; done
+        echo "up $NOVELREALM_VERSION $last" >> "$LOG"
+        echo "$NOVELREALM_VERSION" > "$LOG.running"
+        ;;
       *" run "*) for last; do :; done; echo "run $NOVELREALM_VERSION $last" >> "$LOG"; [ -z "$HAND_OVER_FAILS" ] ;;
       *) ;;
     esac
@@ -72,19 +88,30 @@ esac
 EOF
 }
 
-# git logs the checkouts; curl finds the site, and the API answers 401 unless API_STATUS says otherwise.
+# git logs the checkouts, and reaches no remote when OFFLINE is set; the API answers 401 on the port of each service,
+# unless the release that runs is SILENT_RELEASE, or the port SILENT_PORT for that release. The home page of the web
+# site answers, unless the release that runs is HOMELESS_RELEASE.
 fake_git_and_curl() {
   fake_program "$BIN/git" << 'EOF'
 case $3 in
+  fetch) [ -z "$OFFLINE" ] ;;
   checkout) echo "checkout $6" >> "$LOG" ;;
   *) ;;
 esac
 EOF
   fake_program "$BIN/curl" << 'EOF'
 case " $* " in
-  *"/api/users/me "*) printf '%s' "${API_STATUS:-401}" ;;
-  *) ;;
+  *"/api/users/me "*) ;;
+  *) [ "$(cat "$LOG.running")" != "$HOMELESS_RELEASE" ]; exit ;;
 esac
+status=401
+if [ "$(cat "$LOG.running")" = "$SILENT_RELEASE" ]; then
+  case " $* " in
+    *":$SILENT_PORT"*"/api/users/me "*) status=502 ;;
+    *) ;;
+  esac
+fi
+printf '%s' "$status"
 EOF
 }
 
@@ -132,65 +159,106 @@ EOF
   [[ $output == *'mise server:install'* ]]
 }
 
-@test "deploy.sh backs up, pulls, checks out, upgrades, migrates, hands the uploads over, then starts the release" {
+@test "deploy.sh closes the site before its backup, and opens it once the API of the release answers" {
   touch "$DEPLOYMENT/.env"
 
   run -0 deploy v1.3.0
 
   run -0 cat "$LOG"
-  [[ $output == "backup
-pull ghcr.io/novel-realm/novel-realm-api:1.3.0
+  [[ $output == "pull ghcr.io/novel-realm/novel-realm-api:1.3.0
 pull ghcr.io/novel-realm/novel-realm-web:1.3.0
 checkout v1.3.0
+stop cloudflared
+stop web
+stop api
+backup
 upgrade
 up 1.3.0 postgres
 migrate
 run 1.3.0 /app/uploads
+up 1.3.0 api
+up 1.3.0 web
 up 1.3.0 --no-build" ]]
   [[ $(< "$DEPLOYMENT/.deployed") == v1.3.0 ]]
 }
 
-@test "deploy.sh starts the previous release again, and not the new API, when the uploads cannot be handed over" {
+@test "deploy.sh puts the backup back before the previous release starts, whatever fails after the migrations started" {
   touch "$DEPLOYMENT/.env"
-  echo v1.2.0 > "$DEPLOYMENT/.deployed"
 
-  HAND_OVER_FAILS=1 run -1 deploy v1.3.0
+  local failure
 
-  [[ $output == *'Starting v1.2.0 again.'* ]]
-  run -0 tail -n 4 "$LOG"
-  [[ $output == "migrate
-run 1.3.0 /app/uploads
+  for failure in MIGRATE_FAILS=1 HAND_OVER_FAILS=1 SILENT_RELEASE=1.3.0 'SILENT_RELEASE=1.3.0 SILENT_PORT=80' \
+    HOMELESS_RELEASE=1.3.0 INTERRUPTED=1; do
+    echo v1.2.0 > "$DEPLOYMENT/.deployed"
+
+    # shellcheck disable=SC2086 # the failures that take two variables are split on purpose.
+    PROBE_SECONDS=0 run -1 env $failure bash "$DEPLOYMENT/tools/server/deploy.sh" v1.3.0
+
+    [[ $output == *'Starting v1.2.0 again.'* ]]
+    run -0 tail -n 6 "$LOG"
+    [[ $output == "stop cloudflared
+stop web
+stop api
+restore novelrealm_2026-01-01_120000.dump
 checkout v1.2.0
 up 1.2.0 --no-build" ]]
-  [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
+    [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
+  done
 }
 
-@test "deploy.sh starts the previous release again when the new one does not answer, and fails" {
+@test "deploy.sh leaves the site closed when the backup cannot be put back, and says what to run" {
   touch "$DEPLOYMENT/.env"
   echo v1.2.0 > "$DEPLOYMENT/.deployed"
 
-  API_STATUS=502 PROBE_SECONDS=0 run -1 deploy v1.3.0
+  MIGRATE_FAILS=1 RESTORE_FAILS=1 run -1 deploy v1.3.0
 
-  [[ $output == *'Starting v1.2.0 again.'* ]]
-  run -0 tail -n 2 "$LOG"
-  [[ $output == "checkout v1.2.0
-up 1.2.0 --no-build" ]]
-  [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
-}
-
-@test "deploy.sh starts the previous release again, and not the new one, when the database cannot move" {
-  touch "$DEPLOYMENT/.env"
-  echo v1.2.0 > "$DEPLOYMENT/.deployed"
-
-  UPGRADE_FAILS=1 run -1 deploy v1.3.0
-
-  [[ $output == *'nothing was deployed, the former release runs'* ]]
+  [[ $output == *'the site stays closed'*'restore-a-backup.md#after-a-failed-deployment'* ]]
   run -0 tail -n 4 "$LOG"
-  [[ $output == "checkout v1.3.0
-upgrade
-checkout v1.2.0
+  [[ $output == "restore novelrealm_2026-01-01_120000.dump
+stop cloudflared
+stop web
+stop api" ]]
+}
+
+@test "deploy.sh starts the previous release again on the database it left when no migration ran" {
+  touch "$DEPLOYMENT/.env"
+
+  local failure
+
+  for failure in BACKUP_FAILS=1 UPGRADE_FAILS=1; do
+    echo v1.2.0 > "$DEPLOYMENT/.deployed"
+
+    run -1 env "$failure" bash "$DEPLOYMENT/tools/server/deploy.sh" v1.3.0
+
+    [[ $output == *'nothing was deployed'* ]]
+    run -0 tail -n 2 "$LOG"
+    [[ $output == "checkout v1.2.0
 up 1.2.0 --no-build" ]]
-  [[ $(< "$DEPLOYMENT/.deployed") == v1.2.0 ]]
+    run ! grep -q restore "$LOG"
+  done
+}
+
+@test "deploy.sh starts the previous release again when it cannot keep the log of the one that failed" {
+  touch "$DEPLOYMENT/.env"
+  echo v1.2.0 > "$DEPLOYMENT/.deployed"
+  mkdir -p "$DEPLOYMENT/db"
+  touch "$DEPLOYMENT/db/backups"
+
+  BACKUP_FAILS=1 run -1 deploy v1.3.0
+
+  [[ $output == *'The log of the API could not be kept'*'Starting v1.2.0 again.'* ]]
+  run -0 tail -n 1 "$LOG"
+  [[ $output == 'up 1.2.0 --no-build' ]]
+}
+
+@test "deploy.sh goes back to a release the clone already holds while GitHub does not answer" {
+  touch "$DEPLOYMENT/.env"
+  echo v1.2.0 > "$DEPLOYMENT/.deployed"
+
+  OFFLINE=1 MIGRATE_FAILS=1 run -1 deploy v1.3.0
+
+  run -0 tail -n 1 "$LOG"
+  [[ $output == 'up 1.2.0 --no-build' ]]
 }
 
 @test "deploy.sh leaves the clone where it is when an image of the release is missing" {

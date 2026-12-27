@@ -31,7 +31,7 @@ class QuoteRepositoryTest {
 
     private static final String EVERY_TEXT = "%";
     private static final PageRequest NEWEST_FIRST =
-            PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+            PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "created_at", "id"));
     private static final Instant LAST_WEEK = Instant.parse("2026-11-26T00:00:00Z");
 
     @Autowired
@@ -41,13 +41,14 @@ class QuoteRepositoryTest {
     private QuoteRepository quotes;
 
     private long reader;
+    private long novel;
     private long chapter;
     private long otherChapter;
 
     @BeforeEach
     void seed() {
         reader = user("reader");
-        long novel = novel("novel");
+        novel = novel("novel");
         chapter = chapter(novel, 1);
         otherChapter = chapter(novel("other"), 1);
     }
@@ -77,15 +78,32 @@ class QuoteRepositoryTest {
     }
 
     @Test
-    void keepsTheQuotesOfTheGivenChaptersOnly() {
+    void keepsTheQuotesOfTheGivenNovelsOnly() {
         long kept = quote(reader, chapter, "Kept", "2026-12-01T00:00:00Z");
         quote(reader, otherChapter, "Left out", "2026-12-01T00:00:00Z");
 
-        Page<PassageAnnotationEntity> page = quotes.findQuotesInChapters(
-                search(List.of(chapter), EVERY_TEXT, Instant.EPOCH), NEWEST_FIRST);
+        Page<PassageAnnotationEntity> page = quotes.findQuotes(
+                search(List.of(novel), EVERY_TEXT, Instant.EPOCH), NEWEST_FIRST);
 
         assertThat(page.getContent()).extracting(PassageAnnotationEntity::getId).containsExactly(kept);
         assertThat(page.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void searchesTitlesAndWordsAcrossSelectedNovelsBeforeCountingAndPaging() {
+        long second = novel("second");
+        long firstQuote = quote(reader, chapter, "Opening", "2026-12-01T00:00:00Z");
+        long secondQuote = quote(reader, chapter(second, 1), "Novel ending", "2026-12-01T00:00:00Z");
+        quote(reader, otherChapter, "Novel elsewhere", "2026-12-02T00:00:00Z");
+        quote(user("another"), chapter, "Private", "2026-12-03T00:00:00Z");
+
+        QuoteSearch query = search(List.of(novel, second), "%novel%", Instant.EPOCH);
+        Page<PassageAnnotationEntity> page = quotes.findQuotes(query, PageRequest.of(0, 1, NEWEST_FIRST.getSort()));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting(PassageAnnotationEntity::getId).containsExactly(secondQuote);
+        assertThat(quotes.findQuotes(query, page.nextPageable()).getContent())
+                .extracting(PassageAnnotationEntity::getId).containsExactly(firstQuote);
     }
 
     @Test
@@ -103,8 +121,8 @@ class QuoteRepositoryTest {
                         tuple(otherChapter, 1L));
     }
 
-    private QuoteSearch search(List<Long> chapterIds, String pattern, Instant since) {
-        return new QuoteSearch(reader, chapterIds, pattern, since);
+    private QuoteSearch search(List<Long> novelIds, String pattern, Instant since) {
+        return new QuoteSearch(reader, novelIds, pattern, since);
     }
 
     @Test

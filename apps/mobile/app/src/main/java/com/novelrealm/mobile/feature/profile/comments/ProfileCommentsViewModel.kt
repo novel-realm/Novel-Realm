@@ -76,7 +76,9 @@ class ProfileCommentsViewModel(
     }
 
     private fun reveal(comment: MemberCommentResponse) {
-        pager.reveal(comment.rowId) { content.revealComment(member.memberId, comment.kind, comment.id) }
+        pager.reveal(comment.rowId, MemberCommentResponse::withRevealedContent) {
+            content.revealComment(member.memberId, comment.kind, comment.id)
+        }
     }
 
     private suspend fun delete(comment: MemberCommentResponse) {

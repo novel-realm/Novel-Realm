@@ -8,9 +8,9 @@ import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.mobile.core.network.hasReason
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
 import com.novelrealm.mobile.core.data.messagecache.readOnly
-import com.novelrealm.mobile.core.data.messagecache.withoutProfile
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.core.data.messages.conversationUnavailable
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.feature.messages.chrome.wording
@@ -33,6 +33,7 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
     private val chats: ConversationRepository, private val messages: MessageRepository,
     private val address: ConversationAddress) {
     private val reads = Mutex()
+    private val cache = chats.currentCache
 
     /** Whether the last reading did not end: what it was to bring is still missing, and the next one reads it all. */
     private var behind = false
@@ -41,7 +42,7 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
     suspend fun cached() {
         if (address.id <= 0 || updates.snapshot().chat != null) return
 
-        val page = chats.cachedConversation(address.id) ?: return
+        val page = cache?.conversation(address.id) ?: return
         updates.submit {
             if (it.chat != null) it else it.copy(chat = page.chat, messages = page.initialMessages(),
                 before = page.before, loading = false)
@@ -68,9 +69,8 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
     private suspend fun reload(chat: DirectConversationResponse, changes: Set<MessagingStreamResponse>) {
         if (chat.readOnly) {
             updates.submit { current ->
-                current.copy(chat = chat, profile = null, common = null, reach = null, typing = false,
-                    focusField = false,
-                    messages = current.messages.map { it.withoutProfile(chat.member) })
+                current.protectedBy(chat).copy(profile = null, common = null, reach = null, typing = false,
+                    focusField = false)
             }
         }
 
@@ -78,9 +78,12 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
         val rows = mutableListOf<DirectMessageResponse>()
         var before: Long? = null
 
+        fun received() = CachedConversation(chat, rows.toList(), before, quoteMarksChecked = true,
+            postAccessChecked = true)
+
         do {
             when (val page = messages.page(chat.id, before)) {
-                is ApiResult.Error -> { fail(page); return }
+                is ApiResult.Error -> { pageFailed(received(), page); return }
                 is ApiResult.Success -> {
                     rows.addAll(0, page.data.items)
                     before = page.data.beforeCursor
@@ -93,30 +96,70 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
         val older = shown.messages.takeIf { before != null && shown.goesOnFrom(rows, changes) }.orEmpty()
             .takeWhile { it.id < rows.first().id }
 
-        show(CachedConversation(chat, rows.toList(), before, quoteMarksChecked = true), older)
+        show(received(), older)
     }
 
     /** Shows the newest [read] over the [older] messages that stay, and keeps it on the device. */
     private suspend fun show(read: CachedConversation, older: List<DirectMessageResponse>) {
         val chat = read.chat
-        val revealed = updates.snapshot().revealed
+        val current = updates.snapshot()
+        val previous = current.messages.filter { it.id in current.revealed }.associateBy { it.id }
+        val revealed = previous.keys.toMutableSet()
         val visible = older + read.messages.map { row ->
-            if (row.id in revealed && row.withheld == true) {
-                messages.get(chat.id, row.id, true).dataOrNull() ?: row
+            val prior = previous[row.id] ?: return@map row
+            val open = if (row.sameRevision(prior) && row.withheld) {
+                messages.get(chat.id, row.id, true).dataOrNull()?.takeIf { it.sameRevision(row) } ?: row
             } else row
+
+            if (open.withheld || !open.sameRevision(prior)) revealed.remove(row.id)
+
+            open
         }
 
         // A conversation the server just opened is no longer the one it refused to open.
         updates.submit { it.copy(chat = chat, messages = visible, loading = false, error = null,
             before = if (older.isEmpty()) read.before else it.before,
             reach = it.reach.takeIf { _ -> it.chat != null },
-            revealed = revealed.intersect(visible.filter { row -> row.withheld == false }
-                .map { row -> row.id }.toSet())) }
+            revealed = revealed.intersect(visible.map { row -> row.id }.toSet())) }
 
         behind = false
 
         // A reveal belongs to this open conversation only. The next opening starts from the server's original page.
-        chats.cacheConversation(read)
+        cache?.saveConversation(read)
+    }
+
+    suspend fun reveal(messageId: Long) = reads.withLock {
+        val snapshot = updates.snapshot()
+        val chat = snapshot.chat ?: return@withLock
+        val message = snapshot.messages.find { it.id == messageId } ?: return@withLock
+
+        if (message.removed || messageId in snapshot.revealed) return@withLock
+
+        if (!message.withheld) {
+            updates.submit { it.copy(revealed = it.revealed + messageId) }
+
+            return@withLock
+        }
+
+        when (val result = messages.get(chat.id, messageId, true)) {
+            is ApiResult.Error -> updates.notify(ConversationNotice(result.wording()))
+            is ApiResult.Success -> showRevealed(chat, message, result.data)
+        }
+    }
+
+    private suspend fun showRevealed(chat: DirectConversationResponse, before: DirectMessageResponse,
+        opened: DirectMessageResponse) {
+        if (!opened.sameRevision(before) || opened.withheld) {
+            reload(chat, changeTo(chat.id, before.id))
+
+            return
+        }
+
+        updates.submit { current ->
+            val rows = current.messages.map { if (it.id == opened.id) opened else it }
+
+            current.copy(messages = rows, revealed = current.revealed + opened.id)
+        }
     }
 
     suspend fun older(): Boolean = reads.withLock {
@@ -135,7 +178,8 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
                 true
             }
             is ApiResult.Error -> {
-                updates.submit { it.copy(loadingOlder = false, olderFailed = true) }
+                if (page.conversationUnavailable) pageFailed(CachedConversation(chat, emptyList()), page)
+                else updates.submit { it.copy(loadingOlder = false, olderFailed = true) }
 
                 false
             }
@@ -153,6 +197,18 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
         else updates.notify(ConversationNotice(UiText.Resource(R.string.messages_thread_too_old_message)))
     }
 
+    private suspend fun pageFailed(read: CachedConversation, error: ApiResult.Error) {
+        if (error.conversationUnavailable) chats.leave(read.chat.id, cache)
+        else {
+            val received = read.messages.associateBy { it.id }
+            updates.submit { if (it.chat == null) it else it.protectedBy(read.chat, received) }
+
+            if (received.isNotEmpty()) cache?.saveConversation(read)
+        }
+
+        fail(error)
+    }
+
     private fun fail(error: ApiResult.Error) = updates.submit {
         when {
             error.hasReason("RECIPIENT_REFUSES_MESSAGES", HTTP_FORBIDDEN) && it.chat == null && address.id <= 0 ->
@@ -162,6 +218,17 @@ internal class ConversationHistory(private val updates: ConversationUpdates,
             else -> it.copy(loading = false, loadingOlder = false, error = error.wording())
         }
     }
+}
+
+// Keep the scroll position on a partial refresh, applying every withdrawal and veil we already received.
+private fun ConversationUiState.protectedBy(latest: DirectConversationResponse,
+    received: Map<Long, DirectMessageResponse> = emptyMap()): ConversationUiState {
+    val kept = CachedConversation(chat ?: latest, messages).refreshed(latest).messages
+    val rows = kept.map { received[it.id] ?: it }
+    val previous = messages.filter { it.id in revealed }.associateBy { it.id }
+    val open = rows.filter { row -> !row.withheld && previous[row.id]?.let { row.sameRevision(it) } == true }
+
+    return copy(chat = latest, messages = rows, revealed = open.mapTo(mutableSetOf()) { it.id })
 }
 
 /** What the member changed themself in [message], told as the stream tells the changes of the other member. */
@@ -182,3 +249,8 @@ private fun ConversationUiState.goesOnFrom(rows: List<DirectMessageResponse>,
     // A message just sent shows before those that came ahead of it: the rows join only where the oldest one read shows.
     return changes.isNotEmpty() && held && messages.any { it.id == first }
 }
+
+private fun DirectMessageResponse.sameRevision(other: DirectMessageResponse): Boolean =
+    !removed && id == other.id && editedAt == other.editedAt && spoiler == other.spoiler &&
+        share?.spoiler == other.share?.spoiler && post?.spoiler == other.post?.spoiler &&
+        post?.available == other.post?.available && post?.post?.updatedAt == other.post?.post?.updatedAt

@@ -1,11 +1,11 @@
 package com.novelrealm.mobile.feature.messages.bubble
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,28 +24,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
-import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.shape.nrBubbleShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
-import com.novelrealm.mobile.core.designsystem.veil.veilOf
 import com.novelrealm.mobile.core.ui.gif.AnimatedGif
 import com.novelrealm.mobile.core.ui.gif.GifHeartButton
 import com.novelrealm.mobile.core.ui.gif.GifRatioCache
@@ -57,41 +57,78 @@ import com.novelrealm.mobile.core.ui.mention.MentionStyle
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.mention.asWritten
+import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
-import com.novelrealm.mobile.feature.messages.conversation.withheld
+import com.novelrealm.mobile.feature.messages.conversation.cardVeil
+import com.novelrealm.mobile.feature.messages.conversation.messageVeil
+import com.novelrealm.mobile.feature.messages.sharing.CardDisplay
+import com.novelrealm.mobile.feature.messages.sharing.MessageAttachment
 
-/** What a message shows: a bubble of text, or, without one, an emoji run, a GIF or a shared card. */
 @Composable
 internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, controls: BubbleControls) {
     val msg = item.message
-    val share = msg.share
-    val post = msg.post
-    val veil = item.veil
+    val card = msg.share?.let(SendItem::Share) ?: msg.post?.let(SendItem::Post)
+    val show = item.veil == null
 
     when {
         msg.removed -> RemovedBubble(item)
-        post != null -> PostShareCard(post, Modifier.width(ShareWidth), veil, controls.reveal)
-        share != null && veil != null -> HiddenShareCard(share, veil, controls.reveal)
-        share != null && msg.kind == MessageKind.QUOTE && !share.quoteText.isNullOrBlank() ->
-            events.nav.quoteCard(share, Modifier.width(NrSize.gridMin * 2).clip(MaterialTheme.shapes.large))
-        share != null -> ShareCard(share, Modifier.shareGestures(item, events, controls.hold))
-        msg.gifUrl != null -> MessageGif(msg, item, events)
+        card != null -> AttachedBubble(item, events, controls, card)
+        !show -> BubbleFrame(item) { BubbleWords(item, events, controls) }
+        msg.gifUrl != null && msg.text.isNullOrBlank() -> MessageGif(msg, item, events)
+        msg.gifUrl != null -> BubbleFrame(item, Modifier.width(NrSocialGeometry.messageCardWidth)) {
+            Box(Modifier.fillMaxWidth().padding(NrSpace.xs), Alignment.Center) { MessageGif(msg, item, events) }
+            BubbleWords(item, events, controls)
+        }
         isEmojiOnly(msg.text) -> NrText(NrTextRole.Display, msg.text.orEmpty().trim())
-        else -> TextBubble(item, events, controls.hold)
+        else -> BubbleFrame(item) { BubbleWords(item, events, controls) }
     }
 }
 
 @Composable
-private fun TextBubble(item: BubbleItem, events: BubbleEvents, hold: () -> Unit) {
-    val msg = item.message
-    val gestures = MentionGestures(events.nav.onMember, hold.takeIf { item.hasMenu })
+private fun AttachedBubble(item: BubbleItem, events: BubbleEvents, controls: BubbleControls, card: SendItem) {
+    val withWords = !item.message.text.isNullOrBlank()
+    val reason = item.message.cardVeil(item.mine, item.revealed)
+    val inside = !withWords || item.veil == null
+    val signature = if (item.mine) null else item.peer.pseudo.takeUnless { item.peer.deleted }
+    val display = CardDisplay(events.nav.cards, item.mine, signature, reason, controls.reveal.takeIf { inside })
+    val width = Modifier.width(NrSocialGeometry.messageCardWidth)
+    val gestures = if (reason == null && item.message.id > 0) {
+        val keyboard = LocalSoftwareKeyboardController.current
+
+        Modifier.combinedClickable(onLongClick = controls.hold) {
+            if (item.message.post?.available != false) keyboard?.hide()
+
+            tapMessage(item, events)
+        }
+    } else Modifier
+
+    if (withWords) {
+        BubbleFrame(item, width) {
+            MessageAttachment(card, display, Modifier.padding(start = NrSpace.xs, top = NrSpace.xs,
+                end = NrSpace.xs).then(gestures))
+            BubbleWords(item, events, controls)
+        }
+    } else MessageAttachment(card, display, width.then(gestures))
+}
+
+@Composable
+private fun BubbleFrame(item: BubbleItem, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val fill = if (item.mine) colors.primary else colors.surfaceVariant
-    val ink = if (item.mine) colors.onPrimary else colors.onSurface
 
-    Column(Modifier.clip(nrBubbleShape(item.position, item.mine)).background(fill)
-        .heightIn(min = NrSize.touch - NrSpace.sm).padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        CompositionLocalProvider(LocalContentColor provides ink) { MessageText(msg, item.mine, gestures) }
+    Column(modifier.clip(nrBubbleShape(item.position, item.mine)).background(fill)) { content() }
+}
+
+@Composable
+private fun BubbleWords(item: BubbleItem, events: BubbleEvents, controls: BubbleControls) {
+    val gestures = MentionGestures(events.nav.onMember, controls.hold.takeIf { item.hasMenu })
+    val colors = MaterialTheme.colorScheme
+    val ink = if (item.mine) colors.onPrimary else colors.onSurface
+    val veil = item.veil
+
+    Box(Modifier.heightIn(min = NrSize.touch - NrSpace.sm).padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
+        if (veil != null) NrSpoilerLine(veil, controls.reveal)
+        else CompositionLocalProvider(LocalContentColor provides ink) { MessageText(item.message, item.mine, gestures) }
     }
 }
 
@@ -155,26 +192,7 @@ private fun MessageGif(msg: DirectMessageResponse, item: BubbleItem, events: Bub
 
 /** The veil of the card a message shares, a post or a book, or null while it shows. */
 internal val BubbleItem.veil: NrVeilReason?
-    get() = message.withheld?.let { withheld ->
-        veilOf(withheld, (message.post?.spoiler ?: message.share?.spoiler) == true, mine, revealed)
-    }
-
-/** One tap lifts the local mark and requests any text the server withheld. */
-internal fun BubbleItem.reveal(events: BubbleEvents, liftMark: () -> Unit) {
-    liftMark()
-
-    if (veil == NrVeilReason.Beyond) events.send(ConversationAction.Reveal(message.id))
-}
-
-/**
- * A shared book opens on the tap itself: its card waits for no second tap, which would heart the message, and a long
- * press still holds the message.
- */
-@OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.shareGestures(item: BubbleItem, events: BubbleEvents, hold: () -> Unit) = combinedClickable(
-    onLongClick = { if (item.message.id > 0) hold() },
-    onClick = { if (item.message.id > 0) tapMessage(item, events) },
-)
+    get() = message.messageVeil(mine, revealed)
 
 internal fun tapMessage(item: BubbleItem, events: BubbleEvents) {
     val msg = item.message
@@ -184,19 +202,10 @@ internal fun tapMessage(item: BubbleItem, events: BubbleEvents) {
     when {
         post != null && !msg.removed -> tapPost(item, post, events)
         share == null || msg.removed -> events.send(ConversationAction.RevealTime(msg.id))
-        share.spoilerHidden -> events.send(ConversationAction.Reveal(msg.id))
+        item.veil != null -> events.send(ConversationAction.Reveal(msg.id))
         msg.kind == MessageKind.QUOTE -> events.send(ConversationAction.Anchor(msg.id))
-        else -> openShare(share, events)
+        else -> events.nav.onNovel(CommunityNovel(share.novelId, share.novelRef))
     }
-}
-
-/** A shared book opens its chapter, or its novel when the share names no chapter. */
-private fun openShare(share: MessageShareResponse, events: BubbleEvents) {
-    val novel = CommunityNovel(share.novelId, share.novelRef)
-    val chapterId = share.chapterId
-
-    if (chapterId == null) events.nav.onNovel(novel) else events.nav.onChapter(CommunityChapter(novel, chapterId,
-        share.chapterRef))
 }
 
 /**
@@ -205,6 +214,6 @@ private fun openShare(share: MessageShareResponse, events: BubbleEvents) {
  */
 private fun tapPost(item: BubbleItem, post: MessagePostResponse, events: BubbleEvents) = when {
     !post.available -> events.send(ConversationAction.RevealTime(item.message.id))
-    post.spoilerHidden -> events.send(ConversationAction.Reveal(item.message.id))
+    item.message.cardVeil(item.mine, item.revealed) != null -> events.send(ConversationAction.Reveal(item.message.id))
     else -> events.nav.onPost(post.postId, item.revealed)
 }

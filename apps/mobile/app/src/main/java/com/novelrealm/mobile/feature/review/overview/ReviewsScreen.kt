@@ -18,7 +18,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -54,7 +53,6 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.feature.review.list.ReviewList
-import com.novelrealm.mobile.feature.review.list.ReviewReading
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,13 +62,19 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
     ReloadEffect { viewModel.onAction(ReviewsAction.Returned) }
 
     val deleting = page.deleting.isNotEmpty()
-    val editorRoute = navigation.route?.edit ?: page.editorRoute
-    var editing by rememberSaveable { mutableStateOf(editorRoute) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val close = {
-        if (editing && !editorRoute) editing = false else navigation.onBack()
+        if (editing) editing = false else navigation.onBack()
     }
 
     val back = reviewEditorBack(page, editing, close, viewModel::onAction)
+
+    SideEffect(page.saved) {
+        if (page.saved) {
+            editing = false
+            viewModel.onAction(ReviewsAction.AcknowledgeSave)
+        }
+    }
 
     val list = rememberLazyListState()
     Column(modifier) {
@@ -88,7 +92,7 @@ fun ReviewsScreen(navigation: ReviewsNavigation, modifier: Modifier = Modifier,
             }
         }
 
-        page.shareable?.takeUnless { editing && page.dirty }?.let { review ->
+        page.shareable?.takeUnless { editing }?.let { review ->
             ReviewPublication(review, page, navigation, viewModel::onAction)
         }
     }
@@ -113,16 +117,12 @@ private fun ReviewsUiState.ReviewBody(editing: Boolean, navigation: ReviewsNavig
         !hasLoaded && error != null -> NrScreen(NrFrame.Detail(), feedback) {}
         deleting.isNotEmpty() -> {
             val visible = myReview?.let { withoutMyReview(it) } ?: this
-            ReviewList(visible, list, navigation.reading(this), onAction)
+            ReviewList(visible, list, navigation.openMember, onAction)
         }
         editing -> MyReviewCard(this, onAction, Modifier.verticalScroll(rememberScrollState()))
-        else -> ReviewList(this, list, navigation.reading(this), onAction)
+        else -> ReviewList(this, list, navigation.openMember, onAction)
     }
 }
-
-/** How the list shows each review: its text for a member who read that far, and its author's profile on a tap. */
-private fun ReviewsNavigation.reading(page: ReviewsUiState) =
-    ReviewReading(page.showReviewText || route?.caughtUp == true, openMember)
 
 @Composable
 @ReadOnlyComposable
@@ -149,13 +149,6 @@ private fun reviewEditorBack(page: ReviewsUiState, editing: Boolean, close: () -
     }
 
     BackHandler(enabled = editing, onBack = back)
-
-    val finish by rememberUpdatedState {
-        onAction(ReviewsAction.AcknowledgeSave)
-        close()
-    }
-
-    SideEffect(page.saved) { if (page.saved) finish() }
 
     return back
 }
@@ -200,7 +193,7 @@ private fun ReviewPublication(review: ReviewResponse, page: ReviewsUiState, navi
             when {
                 postId != null -> navigation.openPost(postId)
                 failure != null -> send(ReviewsAction.RetryPublication)
-                else -> navigation.share(review)
+                else -> navigation.share(review, page.summary?.novelAuthor)
             }
         }, Modifier.fillMaxWidth())
     }

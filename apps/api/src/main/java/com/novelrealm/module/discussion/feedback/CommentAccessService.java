@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import com.novelrealm.module.discussion.message.SourceKind;
 
 /**
- * Who reaches a comment, under a chapter or on a passage: the two questions the database answers for every caller. Both
+ * Who reaches a comment, wherever it was written: the two questions the database answers for every caller. Both
  * look at the author of the comment and at the one who opened its thread, and refuse a comment that is gone.
  */
 @Service

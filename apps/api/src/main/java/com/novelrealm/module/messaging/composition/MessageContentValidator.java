@@ -13,25 +13,22 @@ import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.SafeTextValidator;
 
 public record MessageContentValidator(MessageKind kind, @Nullable String text, @Nullable GifAttachment gif,
-        @Nullable Long object, @Nullable Long reply, List<Long> mentions) {
+        @Nullable Long object, @Nullable Long reply, List<Long> mentions, boolean spoiler) {
 
     public static MessageContentValidator from(DirectMessageRequest request) {
-        String text = request.text();
-        String gif = request.gifUrl();
         boolean isText = request.kind() == MessageKind.TEXT;
         boolean isGif = request.kind() == MessageKind.GIF;
         var mentions = mentions(request.mentionedUserIds());
 
-        if (isText != (text != null) || isGif != (gif != null) || (isText || isGif) == (request.objectId() != null)
-                || (!isText && !mentions.isEmpty())) {
+        if (isGif != (request.gifUrl() != null) || (isText || isGif) == (request.objectId() != null)) {
             throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
         }
 
-        return new MessageContentValidator(request.kind(), text == null ? null : text(text),
-                isGif ? gifOf(request) : null,
-                request.objectId(), request.replyToId(), mentions);
+        return new MessageContentValidator(request.kind(), text(request.kind(), request.text(), mentions),
+                isGif ? gifOf(request) : null, request.objectId(), request.replyToId(), mentions, Boolean.TRUE.equals(request.spoiler()));
     }
 
     private static GifAttachment gifOf(DirectMessageRequest request) {
@@ -40,11 +37,19 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
                 .orElseThrow(() -> MessagingAccessService.invalid(MessagingErrorKind.GIF_REQUIRED));
     }
 
-    public static String text(String raw) {
-        String text = raw.strip();
+    public static @Nullable String text(MessageKind kind, @Nullable String raw, List<Long> mentions) {
+        if (raw == null && kind == MessageKind.TEXT) {
+            throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
+        }
 
-        if (text.isEmpty() || raw.codePointCount(0, raw.length()) > 2000) {
+        String text = SafeTextValidator.words(raw);
+
+        if ((raw != null && raw.codePointCount(0, raw.length()) > 2000) || (kind == MessageKind.TEXT && text == null)) {
             throw new ApiException(MessagingErrorKind.MESSAGE_LENGTH, Map.of("min", 1, "max", 2000));
+        }
+
+        if (text == null && !mentions.isEmpty()) {
+            throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
         }
 
         return text;
@@ -67,6 +72,11 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
                 }
 
                 digest.update((byte) 0);
+            }
+
+            // Only a mark extends the fingerprint so an outstanding retry still matches.
+            if (spoiler) {
+                digest.update((byte) 1);
             }
 
             return HexFormat.of().formatHex(digest.digest());

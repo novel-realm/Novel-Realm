@@ -3,7 +3,7 @@
     {
       "name": "app.frontend-url",
       "type": "java.lang.String",
-      "description": "The address of the web client: where the Google sign-in returns, and the base of the links to the web client."
+      "description": "The address of the web client: the base of the links the mails and the alerts carry."
     },
     {
       "name": "app.upload-dir",
@@ -49,6 +49,11 @@
       "type": "java.lang.Integer",
       "description": "How many days the evidence of a report is kept while nobody reviews it.",
       "defaultValue": 180
+    },
+    {
+      "name": "app.moderation.discord-webhook",
+      "type": "java.lang.String",
+      "description": "The webhook of the Discord channel that hears of the new reports, a secret. Empty means nobody is told."
     },
     {
       "name": "app.live.max-devices",

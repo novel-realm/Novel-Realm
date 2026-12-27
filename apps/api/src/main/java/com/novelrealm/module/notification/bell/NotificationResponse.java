@@ -17,7 +17,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * @param seq the place of the notification in the bell of its user; {@code after} on the list reads from it
  * @param commentKind whether the discussion is under the chapter or on a passage
  * @param blockIndex the passage as displayed when the event happened; null under a chapter
- * @param excerpt the beginning of the message, frozen when the notification was created
+ * @param excerpt the beginning of the current message when its spoiler gate allows it
  * @param eventCount the people behind the line: those whose emoji or vote for it announces, the ones who left or whom
  *                   the user hides aside, else 1
  */
@@ -34,7 +34,7 @@ public record NotificationResponse(
         @Nullable Long chapterId,
         @Nullable Integer chapterNumber,
         @Nullable String chapterTitle,
-        @Nullable SourceKind commentKind,
+        @Schema(implementation = SourceKind.Chapter.class) @Nullable SourceKind commentKind,
         @Nullable Long commentId,
         @Nullable Integer blockIndex,
         @Nullable String excerpt,

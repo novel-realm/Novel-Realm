@@ -3,7 +3,10 @@ package com.novelrealm.mobile.core.ui.comment.message
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -35,16 +38,19 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
+import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.highlight.rememberArrivalFlash
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.commentBody
+import com.novelrealm.mobile.core.ui.comment.actions.ActionHeight
 import com.novelrealm.mobile.core.ui.comment.actions.ActionPadding
 import com.novelrealm.mobile.core.ui.comment.actions.CommentActionRow
 import com.novelrealm.mobile.core.ui.comment.actions.CommentActionRowSpec
@@ -91,11 +97,12 @@ internal data class CommentActions(
     val onToggleReaction: ((emoji: String) -> Unit)?,
     val onVote: ((value: Int) -> Unit)?,
     val onHighlightShown: () -> Unit = {},
-    val onRevealed: () -> Unit = {},
     val onSeen: (() -> Unit)? = null,
     val palette: ReactionPalette = ReactionPalette(),
     val onShowReactions: (() -> Unit)? = null,
     val gifHeart: GifHeart? = null,
+    val reportKind: ReportKind = ReportKind.CHAPTER_COMMENT,
+    val requester: BringIntoViewRequester? = null,
 )
 
 /** One message of a thread, or the tombstone of a deleted one whose replies still live. */
@@ -167,10 +174,7 @@ private fun NrAppearance.LiveComment(
             Spacer(Modifier.width(AvatarGap))
             Column(modifier = Modifier.weight(1f).onContentVisible(comment, onSeen)) {
                 CommentHeaderLine(comment, replyTo, appearance.foreground, author)
-                SpoilerGuard(veil, {
-                    revealed = true
-                    actions.onRevealed()
-                }, Modifier.padding(top = NrSpace.hair)) {
+                SpoilerGuard(veil, { revealed = true }, Modifier.padding(top = NrSpace.hair)) {
                     this@LiveComment.CommentContent(comment, appearance.foreground, author, actions.gifHeart)
                 }
 
@@ -180,10 +184,7 @@ private fun NrAppearance.LiveComment(
     }
 }
 
-/**
- * The single row of actions of the message, its reactions summed up at the trailing end, where they never push the
- * actions; the quick reactions float over the row when opened.
- */
+/** The summary moves below the actions when a narrow reply has no room for both. */
 @Composable
 private fun NrAppearance.CommentFeedback(comment: ThreadComment, foreground: Color, actions: CommentActions,
     menu: CommentDialogState) {
@@ -201,8 +202,10 @@ private fun NrAppearance.CommentFeedback(comment: ThreadComment, foreground: Col
 
     val openQuickBar = reactions?.let { { menu.reactionsOpen = true } }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(NrSize.touch - ActionHeight),
         modifier = Modifier.fillMaxWidth().padding(top = NrSpace.hair),
     ) {
         theme.CommentActionRow(
@@ -210,7 +213,6 @@ private fun NrAppearance.CommentFeedback(comment: ThreadComment, foreground: Col
                 likeBursts = menu.likeBursts),
         )
 
-        Spacer(Modifier.weight(1f))
         CommentReactionSummary(target.reactions, foreground, actions.onShowReactions ?: openQuickBar,
             Modifier.offset(x = ActionPadding))
     }

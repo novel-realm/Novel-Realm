@@ -12,13 +12,22 @@ import com.novelrealm.mobile.core.data.paging.ListSlice
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.after
+import com.novelrealm.mobile.core.data.publication.withRevealedContent
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.map
+import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
+import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.paging.ProfilePager
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -29,8 +38,16 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
         content.posts(member.memberId, KINDS, cursor, member.preview).map { ListSlice(it.items, it.nextCursor) }
     }
 
-    val uiState: StateFlow<ProfileActivityUiState> = pager.page.map { ProfileActivityUiState(it) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ProfileActivityUiState())
+    private val local = MutableStateFlow(ProfileActivityUiState())
+    private val removals = DeferredCommits<Long>(viewModelScope) { pending ->
+        local.update { it.copy(removals = pending) }
+    }
+
+    val uiState: StateFlow<ProfileActivityUiState> = combine(local, pager.page) { state, page ->
+        val hidden = state.removals.keys()
+
+        state.copy(page = if (hidden.isEmpty()) page else page.copy(items = page.items.filterNot { it.id in hidden }))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, local.value)
 
     init {
         pager.load(true)
@@ -39,6 +56,8 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
     }
 
     private fun follow(change: PostChange) {
+        if (member.preview && change.isAuthorUpdate) return
+
         when (change) {
             is PostChange.Visibility -> if (!member.owner && change.authorId == member.memberId &&
                 change.kind in KINDS) pager.visibility(change.id, change.hidden)
@@ -56,8 +75,26 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
         when (action) {
             is ProfileActivityAction.Load -> pager.load(action.first)
             ProfileActivityAction.Returned -> pager.refresh()
-            is ProfileActivityAction.Reveal -> pager.reveal(action.id) { content.revealPost(action.id) }
-            is ProfileActivityAction.Open, is ProfileActivityAction.OpenNovel -> Unit
+            is ProfileActivityAction.Reveal -> pager.reveal(action.id, SocialPostResponse::withRevealedContent) {
+                content.revealPost(action.id)
+            }
+            is ProfileActivityAction.Delete -> withdraw(action.post)
+            is ProfileActivityAction.Resolve -> removals.resolve(action.id, action.undo)
+            ProfileActivityAction.MessageShown -> local.update { it.copy(message = null) }
+            is ProfileActivityAction.Open, is ProfileActivityAction.OpenNovel, is ProfileActivityAction.Edit,
+            is ProfileActivityAction.OpenMember -> Unit
+        }
+    }
+
+    private fun withdraw(post: SocialPostResponse) {
+        if (!member.owner || member.preview || !post.mine) return
+
+        if (post.deleted) return
+
+        removals.stage(post.id, UiText.Resource(R.string.feed_post_deleted_message)) {
+            val result = content.withdraw(post.id)
+
+            if (result is ApiResult.Error) local.update { it.copy(message = result.toUiText()) }
         }
     }
 
@@ -72,3 +109,5 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
         }
     }
 }
+
+private val PostChange.isAuthorUpdate: Boolean get() = this is PostChange.Edited || this is PostChange.Published

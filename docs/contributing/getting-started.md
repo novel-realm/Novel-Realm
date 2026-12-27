@@ -11,8 +11,6 @@ You need a Linux or macOS machine with a few gigabytes of free disk space for th
 - [mise](https://mise.jdx.dev), which installs every other tool the repository pins.
 - On Linux, hardware virtualisation turned on and your user in the `kvm` group, so that the emulator starts; an Android phone with USB debugging on serves instead.
 
-The API also needs the OAuth client of a Google Cloud project, an ID and a secret, because the API offers a Google sign-in and refuses to start without them. [Configuration](../operations/configuration.md) says how to create one. If you do not need Google sign-in yet, any two non-empty values let the API start, and only the Google sign-in fails.
-
 ## Get the code and the tools
 
 1. Clone the repository and enter it:
@@ -28,11 +26,9 @@ The API also needs the OAuth client of a Google Cloud project, an ID and a secre
    mise trust && mise install
    ```
 
-3. Set the clone up with `mise dev:setup` and answer yes to each step. It creates `.env` with a random `JWT_SECRET`, turns on the commit hooks, installs the Android SDK and creates the virtual device `NovelRealm`. It ends with a report that still lacks the Google client, which the next step fills.
+3. Set the clone up with `mise dev:setup` and answer yes to each step. It creates `.env` with a random `JWT_SECRET`, turns on the commit hooks, installs the Android SDK and creates the virtual device `NovelRealm`. The API starts with this `.env` as it is, and [Configuration](../operations/configuration.md) says what each empty value turns on.
 
-4. Open `.env` in an editor and fill `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-
-5. Check the machine:
+4. Check the machine:
 
    ```bash
    mise dev:doctor

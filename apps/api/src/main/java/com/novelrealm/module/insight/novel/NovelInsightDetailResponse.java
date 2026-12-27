@@ -3,6 +3,7 @@ package com.novelrealm.module.insight.novel;
 import java.time.Instant;
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.insight.scope.InsightPeriodResponse;
@@ -35,7 +36,7 @@ record NovelInsightDetailResponse(InsightPeriodResponse period, long novelId, St
 
     /** {@code chapter} is the furthest one the reviewer has reached, null when they read none here or keep it private. */
     record NovelReviewResponse(long reviewId, long memberId, String pseudo, int rating, @Nullable String body,
-            @Nullable Long chapter, Instant writtenAt) {}
+            @Nullable Long chapter, Instant writtenAt, @Schema(defaultValue = "false") boolean spoiler) {}
 
     /**
      * {@code current} tells the sheets of this work from those of the works that double it. {@code reviews} are those of

@@ -160,7 +160,7 @@ class ChapterCommentServiceTest {
 
     @Test
     void acceptsAGifAloneShowingItsStillImageAsTheAnimatedOneWhenMissing() {
-        CreateChapterCommentRequest gifOnly = new CreateChapterCommentRequest("", null, null, GIF, null, null, null, null);
+        CreateChapterCommentRequest gifOnly = new CreateChapterCommentRequest("", null, null, GIF, null, null, null, null, null);
 
         ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, null, gifOnly);
 
@@ -170,7 +170,7 @@ class ChapterCommentServiceTest {
 
     @Test
     void keepsTheIdAndSizeTheGifCameWithSoThatOthersCanSaveIt() {
-        CreateChapterCommentRequest gif = new CreateChapterCommentRequest("", null, null, GIF, null, " cat ", 220, 165);
+        CreateChapterCommentRequest gif = new CreateChapterCommentRequest("", null, null, GIF, null, " cat ", 220, 165, null);
 
         ChapterCommentResponse response = service.create(EMAIL, CHAPTER_ID, null, gif);
 
@@ -203,7 +203,7 @@ class ChapterCommentServiceTest {
     }
 
     private static CreateChapterCommentRequest request(String body, @Nullable Long parentId) {
-        return new CreateChapterCommentRequest(body, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null, null, null, null);
+        return new CreateChapterCommentRequest(body, parentId, List.of(THREAD_AUTHOR_ID, MENTIONED_ID), null, null, null, null, null, null);
     }
 
     private static ChapterCommentEntity persisted(ChapterCommentEntity comment) {

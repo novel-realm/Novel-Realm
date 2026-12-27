@@ -21,10 +21,10 @@ class ProfileButtonsTest {
             followsYou = followsYou, knownFollowers = emptyList(), knownFollowerCount = 0, blocked = false)
 
     @Test
-    fun aMemberWhoFollowsTheVisitorIsFollowedBack() {
-        assertEquals(FollowRelation.FollowBack,
+    fun aMemberWhoFollowsTheVisitorHasTheSameShortProfileButton() {
+        assertEquals(FollowRelation.None,
             relation(profile(MemberAction.FOLLOW, followsYou = true), MemberCommand.Follow))
-        assertEquals(FollowRelation.FollowBack,
+        assertEquals(FollowRelation.Request,
             relation(profile(MemberAction.REQUEST_FOLLOW, followsYou = true), MemberCommand.Follow))
     }
 

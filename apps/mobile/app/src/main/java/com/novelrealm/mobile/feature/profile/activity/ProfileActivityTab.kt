@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.publication.samePublication
+import com.novelrealm.mobile.core.ui.postmenu.AuthorOptions
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.row.NrStickySection
@@ -70,7 +72,8 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
     items(posts, key = { it.id }) { post ->
         val span = RailSpan(above = !(context.firstMonth && post == posts.first()),
             below = post != context.last || context.closed || state.page.cursor != null)
-        val place = TimelinePlace(span, state.page.revealErrors[post.id])
+        val place = TimelinePlace(span, state.page.opened[post.id]?.samePublication(post) == true,
+            state.page.revealErrors[post.id])
 
         ActivityTimelineItem(post, place, TimelineEvents(
             onOpen = { revealed -> onAction(ProfileActivityAction.Open(post, revealed = revealed)) },
@@ -78,6 +81,9 @@ private fun LazyListScope.timeline(posts: List<SocialPostResponse>, state: Profi
                 post.book?.let { onAction(ProfileActivityAction.OpenNovel(CommunityNovel(it.novelId, it.novelRef))) }
             },
             onReveal = { onAction(ProfileActivityAction.Reveal(post.id)) },
+            onMember = { onAction(ProfileActivityAction.OpenMember(it)) },
+            author = if (!post.mine || post.deleted) null else AuthorOptions(
+                { onAction(ProfileActivityAction.Edit(post)) }, { onAction(ProfileActivityAction.Delete(post)) }),
             onMedia = { onAction(ProfileActivityAction.Open(post, it)) },
         ))
     }

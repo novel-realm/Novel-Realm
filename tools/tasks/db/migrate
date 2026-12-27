@@ -1,23 +1,10 @@
 #!/usr/bin/env bash
 #MISE description="Apply db/migrations/ to the database, after a backup"
 #MISE depends=["db:backup"]
-# Every migration is written with IF NOT EXISTS, so replaying one already applied does nothing: all of them are
-# applied every time, in the order of their dated names, and only the missing ones take effect. A new migration that
-# is not idempotent breaks the second run of this task.
 set -euo pipefail
 # shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/migrations.sh
+source "$ROOT/tools/tasks/_lib/migrations.sh"
 
-for migration in "$ROOT"/db/migrations/*.sql; do
-  printf '  %-42s ' "${migration##*/}"
-
-  if output=$(compose exec -T postgres psql -U novelrealm -d novelrealm -v ON_ERROR_STOP=1 -q < "$migration" 2>&1); then
-    echo "ok"
-  else
-    echo "FAILED"
-    echo "$output" | tail -5
-    exit 1
-  fi
-done
-
-echo "Database up to date."
+run_migrations novelrealm "$ROOT/db/migrations"

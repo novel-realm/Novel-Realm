@@ -1,8 +1,6 @@
 package com.novelrealm.module.passage.comment;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -20,8 +18,6 @@ import com.novelrealm.module.discussion.feedback.CommentAccessService;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
-import com.novelrealm.module.discussion.message.DiscussionErrorKind;
-import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
@@ -114,7 +110,7 @@ class PassageCommentService {
         return PassageCommentResponseService.posted(saved, author, mentions);
     }
 
-    /** Deletes a comment or a block reaction of the reader; a comment is never edited, being short. */
+    /** Deletes a comment or a block reaction of the reader. */
     @Transactional
     void delete(String email, Long annotationId) {
         Long userId = userDirectory.requireIdByEmail(email);
@@ -130,7 +126,6 @@ class PassageCommentService {
             return;
         }
 
-        // Take the row lock before clearing feedback so an earlier vote cannot arrive after cleanup.
         annotation.softDelete();
         annotationRepository.flush();
         discussion.forget(SourceKind.PASSAGE_COMMENT, List.of(annotationId));
@@ -158,35 +153,21 @@ class PassageCommentService {
     private PassageAnnotationEntity compose(
             Long authorId, Optional<PassageAnnotationEntity> thread, Anchor displayed,
             CreatePassageCommentRequest request) {
-        String body = Objects.requireNonNullElse(request.body(), "").strip();
-        Optional<GifAttachment> gif = GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
-                .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
-        requireReadable(body, gif.isPresent());
+        var content = request.content();
         policy.record(authorId, CommunityPolicyService.Action.COMMENT);
 
         // A reply takes the anchor of its thread: it belongs to the same passage and comes back in the same query.
         Anchor anchor = thread.map(PassageAnnotationEntity::anchor).orElse(displayed);
-        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(authorId, anchor, thread.orElse(null), body);
+        PassageAnnotationEntity comment = PassageAnnotationEntity.comment(authorId, anchor, thread.orElse(null), content.body());
 
         if (request.isSpoiler()) {
             comment.markSpoiler(true);
         }
 
-        gif.ifPresent(comment::attachGif);
+        content.gif().ifPresent(comment::attachGif);
 
         return comment;
     }
-
-    private static void requireReadable(String body, boolean withGif) {
-        if (body.isEmpty() && !withGif) {
-            throw new ApiException(DiscussionErrorKind.MESSAGE_EMPTY);
-        }
-
-        if (body.length() > PassageAnnotationEntity.MAX_BODY_LENGTH) {
-            throw new ApiException(DiscussionErrorKind.MESSAGE_TOO_LONG, Map.of("max", PassageAnnotationEntity.MAX_BODY_LENGTH));
-        }
-    }
-
 
     private static boolean isDeletedByItsAuthor(PassageAnnotationKind kind) {
         return switch (kind) {

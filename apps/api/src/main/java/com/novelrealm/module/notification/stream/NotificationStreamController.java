@@ -1,5 +1,7 @@
 package com.novelrealm.module.notification.stream;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import com.novelrealm.platform.stream.EventStreamService;
+import com.novelrealm.platform.stream.InboxClient;
 
 /**
  * The bell of the signed-in user as server-sent events, for the web site, whose tabs cannot receive a push: an event
@@ -36,7 +39,7 @@ class NotificationStreamController {
             content = @Content(
                     mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
                     schema = @Schema(implementation = NotificationStreamResponse.class)))
-    ResponseEntity<SseEmitter> stream(Authentication authentication) {
-        return EventStreamService.response(streamService.open(authentication.getName()));
+    ResponseEntity<SseEmitter> stream(Authentication authentication, HttpServletRequest request) {
+        return EventStreamService.response(streamService.open(authentication.getName(), InboxClient.from(request)));
     }
 }

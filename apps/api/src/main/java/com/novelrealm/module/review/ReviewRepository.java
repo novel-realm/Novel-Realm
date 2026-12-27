@@ -20,16 +20,6 @@ interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
     @Query(value = "SELECT id FROM social_post WHERE review_id = :review AND author_id = :author AND deleted_at IS NULL", nativeQuery = true)
     Optional<Long> publicationId(@Param("review") long review, @Param("author") long author);
 
-    @Query(value = "SELECT social_review_open(:viewer, :work, false)", nativeQuery = true)
-    boolean reviewTextVisible(@Param("viewer") long viewer, @Param("work") long work);
-
-    @Query("""
-            select coalesce(avg(r.rating), 0) as average, count(r) as count
-            from ReviewEntity r
-            where r.novelId = :novelId
-            """)
-    RatingSummary summarizeByNovelId(@Param("novelId") Long novelId);
-
     /** The number of reviews per rating; a rating nobody gave has no row. */
     @Query("""
             select r.rating as rating, count(r) as count
@@ -38,12 +28,6 @@ interface ReviewRepository extends JpaRepository<ReviewEntity, Long> {
             group by r.rating
             """)
     List<RatingBucket> countByRating(@Param("novelId") Long novelId);
-
-    interface RatingSummary {
-        double getAverage();
-
-        long getCount();
-    }
 
     interface RatingBucket {
         int getRating();

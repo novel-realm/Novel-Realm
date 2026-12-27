@@ -30,9 +30,10 @@ import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.activity.photos
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.conversation.cardVeil
 import com.novelrealm.mobile.feature.messages.thread.SendStatus
-import java.time.Instant
 import kotlin.math.abs
 
 /** The actions of a long press on a message, in their order, each only where it applies. */
@@ -55,11 +56,11 @@ internal fun bubbleCopy() = BubbleCopy(mapOf(
     R.string.common_delete to stringResource(R.string.common_delete),
 ))
 
-internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, now: Instant = Instant.now()):
+internal fun bubbleActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy):
     List<NrMenuItemSpec> = when {
     item.send != SendStatus.Sent -> unsentActions(item, events, copy)
     item.message.removed -> listOfNotNull(removeForMe(item, events, copy))
-    else -> sentActions(item, events, copy, now)
+    else -> sentActions(item, events, copy)
 }
 
 private fun removeForMe(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy) =
@@ -67,7 +68,7 @@ private fun removeForMe(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy
         { events.send(ConversationAction.Remove(item.message.id, false)) },
         Icons.Outlined.DeleteOutline, destructive = true).takeIf { item.canHide }
 
-private fun sentActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, now: Instant):
+private fun sentActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy):
     List<NrMenuItemSpec> {
     val msg = item.message
     val send = events.send
@@ -79,7 +80,7 @@ private fun sentActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy
         copyAction(item, events, copy),
         NrMenuItemSpec(copy[R.string.messages_bubble_edit_label], { send(ConversationAction.Edit(msg)) },
             Icons.Outlined.Edit)
-            .takeIf { item.mine && item.replyable && msg.editable(now) },
+            .takeIf { item.editable },
         NrMenuItemSpec(copy[R.string.messages_bubble_remove_for_everyone_label],
             { send(ConversationAction.Remove(msg.id, true)) },
             Icons.AutoMirrored.Outlined.Undo, destructive = true).takeIf { item.mine && item.canUnsend },
@@ -91,8 +92,24 @@ private fun sentActions(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy
 }
 
 private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy): NrMenuItemSpec? {
-    val text = item.message.text?.takeIf { it.isNotBlank() }
-        ?: item.message.share?.quoteText?.takeIf { it.isNotBlank() }
+    val message = item.message
+    val share = message.share
+    val attachment = when {
+        share?.quoteText != null -> share.quoteText
+        item.send == SendStatus.Sent -> null
+        share != null -> listOfNotNull(share.novelTitle, share.chapterTitle ?: share.chapterNumber).joinToString(" · ")
+        message.gifUrl != null -> message.gifUrl
+        message.cardVeil(item.mine, item.revealed) != null -> null
+        else -> message.post?.post?.let { post ->
+            val content = post.content
+
+            listOfNotNull(content?.text, content?.quotedText, content?.reviewText, post.book?.title, content?.gif?.url)
+                .plus(content?.photos.orEmpty().map { it.url }).joinToString("\n")
+        }
+    }
+
+    val text = listOfNotNull(attachment, message.text).filter { it.isNotBlank() }.joinToString("\n")
+        .ifBlank { null }
 
     return text?.takeIf { item.veil == null }?.let {
         NrMenuItemSpec(copy[R.string.messages_bubble_copy_label], { events.copy(it) }, Icons.Outlined.ContentCopy)

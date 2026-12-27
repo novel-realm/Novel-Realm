@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -56,8 +57,8 @@ class ChapterCommentsViewModelFeedbackTest {
 
         val viewModel = viewModel()
         repeat(2) {
-            viewModel.onAction(ChapterCommentsAction.React(commentId = 21, emoji = "🔥"))
-            viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = 1))
+            viewModel.dispatch(DiscussionAction.React(commentId = 21, emoji = "🔥"))
+            viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1))
         }
 
         assertEquals(listOf(true, false), emojis)

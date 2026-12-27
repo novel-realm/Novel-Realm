@@ -1,6 +1,6 @@
 /**
- * The HTTP conventions: error bodies, generic exception handler, page envelope, CORS, revalidation by ETag, and the
- * characters refused in the text of every request.
+ * The HTTP conventions: error bodies, generic exception handler, page envelope, CORS, revalidation by ETag, the
+ * characters refused in the text of every request, and the client of the calls to other services.
  */
 @ApplicationModule(displayName = "Web", allowedDependencies = {})
 @NullMarked

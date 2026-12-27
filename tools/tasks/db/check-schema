@@ -3,11 +3,13 @@
 # A new database gets its schema from db/init/01_init.sql, played once when its volume is created; a database in
 # service gets it from db/migrations/, which never replays the init. Two paths, and nothing but care keeps them at the
 # same place: this builds one throwaway database from the init, another from the init then every migration, and
-# compares their columns, indexes and constraints. What a migration adds, changes or drops shows; what the init has
+# compares their objects and migration names. What a migration adds, changes or drops shows; what the init has
 # and no migration makes does not, since both databases start from the init.
 set -euo pipefail
 # shellcheck source=../_lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
+# shellcheck source=../_lib/migrations.sh
+source "$ROOT/tools/tasks/_lib/migrations.sh"
 
 readonly DATABASES=(nr_check_init nr_check_migr)
 
@@ -36,7 +38,7 @@ cleanup() {
 
 # Builds both databases: the init alone, and the init then every migration.
 build_databases() {
-  local database migration
+  local database
 
   for database in "${DATABASES[@]}"; do
     echo "DROP DATABASE IF EXISTS $database;" | psql_in postgres > /dev/null
@@ -44,9 +46,9 @@ build_databases() {
     psql_in "$database" < "$ROOT/db/init/01_init.sql" > /dev/null
   done
 
-  for migration in "$ROOT"/db/migrations/*.sql; do
-    psql_in nr_check_migr < "$migration" > /dev/null
-  done
+  # Rebuild the history from the files independently of the names the init claims.
+  echo "DROP TABLE schema_migration;" | psql_in nr_check_migr
+  run_migrations nr_check_migr "$ROOT/db/migrations" > /dev/null
 }
 
 introspect() {

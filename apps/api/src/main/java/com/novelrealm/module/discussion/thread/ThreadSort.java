@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 enum ThreadSort {
     /** The newest threads first, the default. */
     RECENT,
-    /** The threads with the most live replies first, the oldest breaking ties. */
+    /** The threads with the most live replies first, the newest breaking ties. */
     DISCUSSED;
 
     private static final String DISCUSSED_PARAMETER = "discussed";

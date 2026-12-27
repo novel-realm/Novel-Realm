@@ -4,6 +4,7 @@ import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.passage.passageComment
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -48,6 +49,17 @@ class ThreadCommentTest {
         assertEquals(-1, thread.myVote)
         assertEquals(listOf(11L), thread.replies.map { it.id })
         assertEquals("Oui", thread.replies.single().body)
+    }
+
+    @Test
+    fun aChapterMarkVeilsTheCommentUntilRevealedAndNeverItsReplyOrItsAuthor() {
+        val root = chapterComment(id = 1).copy(mine = false, spoiler = true, replies = listOf(chapterComment(id = 2)))
+        val thread = root.toThreadComment()
+
+        assertEquals(NrVeilReason.Marked, thread.veil(revealed = false))
+        assertNull(thread.veil(revealed = true))
+        assertNull(thread.replies.single().veil(revealed = false))
+        assertNull(root.copy(mine = true).toThreadComment().veil(revealed = false))
     }
 
     @Test

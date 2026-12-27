@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
@@ -131,7 +132,9 @@ fun NrAppearance.NrSearchField(query: TextFieldValue, events: NrSearchEvents, mo
         },
         enabled = state.enabled, readOnly = state.readOnly, isError = state.error != null,
         supportingText = state.error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
-        placeholder = { Text(events.label, style = MaterialTheme.typography.bodyMedium) },
+        placeholder = {
+            Text(events.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)
+        },
         leadingIcon = { appearance.SearchLeading(events.onClose, state.enabled) },
         trailingIcon = if (query.text.isEmpty() || !state.editable) null else ({
             NrIconButton(

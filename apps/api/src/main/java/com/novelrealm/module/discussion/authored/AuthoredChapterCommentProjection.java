@@ -10,6 +10,7 @@ public record AuthoredChapterCommentProjection(
         String body,
         @Nullable String gifUrl,
         @Nullable String gifPreviewUrl,
+        boolean spoiler,
         boolean reply,
         Long chapterId,
         Instant createdAt

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.comment.thread
 
+import com.novelrealm.client.model.Target
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.message.commentMenuItems
@@ -96,6 +97,27 @@ class CommentThreadTest {
 
         assertNull(bound.onEdit)
         assertNull(bound.onDelete)
+    }
+
+    @Test
+    fun aPostOwnerCanRemoveAnotherMembersReplyWithoutEditingIt() {
+        val removed = mutableListOf<Long>()
+        val actions = CommentThreadActions(
+            onReply = { _, _ -> },
+            onDelete = { message, _ -> removed += message.id },
+            onOpenUser = {},
+            onEdit = { _, _ -> },
+            reportKind = Target.REPLY,
+        )
+
+        val other = root.copy(mayRemove = true)
+        val bound = actions.boundTo(other, root)
+        bound.onDelete?.invoke()
+
+        assertEquals(Target.REPLY, bound.reportKind)
+        assertEquals(listOf(other.id), removed)
+        assertNull(bound.onEdit)
+        assertNull(actions.boundTo(myReply.copy(mayRemove = false), root).onDelete)
     }
 
     @Test

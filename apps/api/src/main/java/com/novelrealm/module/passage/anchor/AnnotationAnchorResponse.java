@@ -35,14 +35,15 @@ record AnnotationAnchorResponse(
         @Nullable NovelRefResponse novelRef,
         @Nullable ChapterRefResponse chapterRef
 ) {
-    static AnnotationAnchorResponse of(PassageAnnotationEntity annotation, long novelId, LocatorProjection located) {
+    static AnnotationAnchorResponse of(PassageAnnotationEntity annotation, long novelId, LocatorProjection located,
+            boolean showExcerpt) {
         Anchor anchor = annotation.anchor();
         QuoteSpan span = annotation.getQuoteSpan();
         int blockCount = span == null ? 1 : span.endBlockIndex() - anchor.blockIndex() + 1;
 
         return new AnnotationAnchorResponse(annotation.getId(), annotation.getKind(), anchor.chapterId(), novelId,
                 anchor.blockIndex(), anchor.textHash(), anchor.prevHash(), anchor.nextHash(), blockCount,
-                span == null ? null : span.hash(), annotation.getExcerpt(), located.novel(novelId, anchor.chapterId()),
-                located.chapter(anchor.chapterId()));
+                span == null ? null : span.hash(), showExcerpt ? annotation.getExcerpt() : null,
+                located.novel(novelId, anchor.chapterId()), located.chapter(anchor.chapterId(), showExcerpt));
     }
 }

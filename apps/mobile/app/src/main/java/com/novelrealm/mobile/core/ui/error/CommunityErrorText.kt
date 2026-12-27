@@ -41,6 +41,7 @@ internal val socialErrors = mapOf(
     "SELF_TARGET" to stringText(R.string.error_api_self_target),
     "RESOURCE_UNAVAILABLE" to stringText(R.string.error_api_resource_unavailable),
     "POST_DISCUSSION_HIDDEN" to stringText(R.string.error_api_post_discussion_hidden),
+    "FOLLOW_ALERTS_REQUIRED" to stringText(R.string.error_api_follow_alerts_required),
     "REPLY_REQUIRED" to stringText(R.string.error_api_reply_required),
     "SOCIAL_TEXT_TOO_LONG" to stringText(R.string.error_api_social_text_too_long),
     "INVALID_POST_CURSOR" to stringText(R.string.error_api_invalid_post_cursor),

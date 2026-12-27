@@ -24,7 +24,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
@@ -46,9 +45,8 @@ class ReviewServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final WorkMergeLogService mergeLog = mock(WorkMergeLogService.class);
     private final CommunityPolicyService policy = org.mockito.Mockito.mock(CommunityPolicyService.class);
-    private final CommunityReportService reports = mock(CommunityReportService.class);
     private final ReviewService service = new ReviewService(policy, reviewRepository, userDirectory,
-            reports, novelCatalog, mergeLog, mock(ApplicationEventPublisher.class));
+            novelCatalog, mergeLog, mock(ApplicationEventPublisher.class));
 
     @Test
     void createsAReviewWithABlankTextAsNoText() {
@@ -107,7 +105,7 @@ class ReviewServiceTest {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
         when(userDirectory.hiddenFrom(AUTHOR.id())).thenReturn(new HiddenMembersProjection(Set.of(9L)));
         ReviewEntity review = stored(new ReviewEntity(AUTHOR.id(), NOVEL_ID, (short) 3, null));
-        when(reports.reportedBy(AUTHOR.id(), Target.REVIEW)).thenReturn(List.of(12L));
+        when(userDirectory.reportedBy(AUTHOR.id(), Target.REVIEW)).thenReturn(List.of(12L));
         when(reviewRepository.findByNovelIdAndUserIdNotInAndIdNotIn(NOVEL_ID, Set.of(9L), List.of(12L), bounded))
                 .thenReturn(new PageImpl<>(List.of(review), bounded, 1));
         when(userDirectory.cardsByIds(Set.of(AUTHOR.id()))).thenReturn(Map.of(AUTHOR.id(), AUTHOR));
@@ -123,17 +121,38 @@ class ReviewServiceTest {
     @Test
     void distributesTheRatingsOfTheWorkAMergeMovedTheNovelIntoOverTheFiveStarsFromTheHighest() {
         when(novelCatalog.requireCurrentNovel(3L)).thenReturn(novel(NOVEL_ID));
-        when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(AUTHOR.id());
-        when(reviewRepository.reviewTextVisible(AUTHOR.id(), NOVEL_ID)).thenReturn(true);
         when(reviewRepository.countByRating(NOVEL_ID)).thenReturn(List.of(bucket(5, 2), bucket(1, 1)));
-        when(reviewRepository.summarizeByNovelId(NOVEL_ID)).thenReturn(summary(11.0 / 3, 3));
 
-        ReviewSummaryResponse response = service.summarizeWithDistribution(EMAIL, 3L);
+        ReviewSummaryResponse response = service.summarizeWithDistribution(3L);
 
         assertThat(response.distribution()).containsExactly(
                 Map.entry(5, 2L), Map.entry(4, 0L), Map.entry(3, 0L), Map.entry(2, 0L), Map.entry(1, 1L));
         assertThat(response.count()).isEqualTo(3);
+        assertThat(response.average()).isEqualTo(11.0 / 3);
         assertThat(response.reviewTextVisible()).isTrue();
+    }
+
+    @Test
+    void aRatingChangedAfterTheDistributionWasReadCannotContradictItsAverage() {
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
+        when(reviewRepository.countByRating(NOVEL_ID)).thenReturn(List.of(bucket(5, 1))).thenReturn(List.of(bucket(1, 1)));
+
+        var response = service.summarizeWithDistribution(NOVEL_ID);
+
+        assertThat(response.distribution().get(5)).isOne();
+        assertThat(response.average()).isEqualTo(5.0);
+        verify(reviewRepository).countByRating(NOVEL_ID);
+    }
+
+    @Test
+    void aNovelWithoutRatingsHasAZeroAverageAndCount() {
+        when(novelCatalog.requireCurrentNovel(NOVEL_ID)).thenReturn(novel(NOVEL_ID));
+
+        var response = service.summarizeWithDistribution(NOVEL_ID);
+
+        assertThat(response.count()).isZero();
+        assertThat(response.average()).isZero();
+        assertThat(response.distribution().values()).containsExactly(0L, 0L, 0L, 0L, 0L);
     }
 
     private static NovelResponse novel(long id) {
@@ -159,19 +178,5 @@ class ReviewServiceTest {
         ReflectionTestUtils.setField(review, "id", REVIEW_ID);
 
         return review;
-    }
-
-    private static ReviewRepository.RatingSummary summary(double average, long count) {
-        return new ReviewRepository.RatingSummary() {
-            @Override
-            public double getAverage() {
-                return average;
-            }
-
-            @Override
-            public long getCount() {
-                return count;
-            }
-        };
     }
 }

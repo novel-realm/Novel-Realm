@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.networkNovel
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -44,11 +45,12 @@ class BrowseFavoriteRepositoryTest {
         val repository = repository()
         val novel = listed()
 
-        rows.preferences.sortChapterBySourceOrNumber.set(Novel.CHAPTER_SORTING_NUMBER)
+        rows.preferences.sortChapterBySourceOrNumber.set(ChapterSettings.CHAPTER_SORTING_NUMBER)
 
         assertEquals(FavoriteOutcome.Added, repository.toggle(novel))
         assertTrue(row(novel).favorite)
-        assertEquals(Novel.CHAPTER_SORTING_NUMBER, row(novel).chapterFlags and Novel.CHAPTER_SORTING_MASK)
+        assertEquals(ChapterSettings.CHAPTER_SORTING_NUMBER,
+            row(novel).chapterFlags and ChapterSettings.CHAPTER_SORTING_MASK)
     }
 
     @Test

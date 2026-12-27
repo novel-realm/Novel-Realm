@@ -33,7 +33,7 @@ internal fun MessageSessionScreen(modifier: Modifier = Modifier,
     val online = networkAvailable()
 
     LifecycleStartEffect(viewModel, online) {
-        if (online) viewModel.onAction(MessageSessionAction.Online)
+        viewModel.onAction(MessageSessionAction.Network(online))
         onStopOrDispose {}
     }
 

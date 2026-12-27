@@ -18,6 +18,5 @@ object NrNovelGeometry {
     val bookmarkMark = 14.dp
     val chapterLineGap = 6.dp
     val chapterSwipeThreshold = 56.dp
-    val backdropBlur = 4.dp
     val filterInset = 10.dp
 }

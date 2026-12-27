@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.library.favorite.ToggleFavorite
 import com.novelrealm.mobile.core.data.novel.DuplicateNovel
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelchange.SetNovelDefaultChapterFlags
+import com.novelrealm.mobile.core.data.novellookup.GetNovel
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.sourcedb.StoredSource
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
@@ -34,6 +35,7 @@ class FavoriteRows(
     val setNovelDefaultChapterFlags: SetNovelDefaultChapterFlags,
     val sourceRepository: SourceRepository,
     val coverCache: CoverCache,
+    val getNovel: GetNovel,
 )
 
 /** What a long press led to: each change is one local write, a question is left to the screen. */
@@ -50,6 +52,9 @@ sealed interface FavoriteOutcome {
 
 /** Mihon's long press of a cover in a browse: the novel joins the library, or leaves it. */
 class BrowseFavoriteRepository(private val rows: FavoriteRows, private val ioDispatcher: CoroutineDispatcher) {
+
+    /** The book may have joined or left the library while the dialog was open. */
+    suspend fun current(novelId: Long): Novel? = rows.getNovel.await(novelId)
 
     /** Takes [novel] out of the library, or adds it unless a duplicate or the choice of its categories is to ask. */
     suspend fun toggle(novel: Novel): FavoriteOutcome = outcome(novel, rows.toggleFavorite.await(novel))

@@ -1,10 +1,20 @@
 package com.novelrealm.mobile.feature.quote.gallery.viewer
 
+import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.PostBookResponse
+import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.SocialPostKind
+import com.novelrealm.mobile.core.data.carddesign.toDesign
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.publication.gifPost
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.data.quotecard.CardLook
+import com.novelrealm.mobile.core.data.quotecard.CardPicture
 import com.novelrealm.mobile.core.data.quotecard.CardRatio
+import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
+import com.novelrealm.mobile.core.data.quotecard.PictureSource
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.EDIT
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.NOVEL
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand.POST
@@ -20,7 +30,33 @@ class GalleryUiStateTest {
     private val passage = CardPassage("Le monde se tait.", 3, "Shadow Slave", null, 9, "Wishful Thinking")
     private val card = GalleryItem.Card(passage, quoteId = 5, postId = 8, signature = "Iris")
     private val image = GalleryItem.Image("/uploads/a.jpg", null, "Iris", "2026-12-06T10:00:00Z",
-        bookLabel = "Shadow Slave", chapterNumber = 12)
+        bookLabel = "Shadow Slave", chapterNumber = 12.0)
+
+    @Test
+    fun theSendSheetKeepsTheGalleryCardsDesignPhotoAndChapterNumber() {
+        val post = socialPost(8, kind = SocialPostKind.QUOTE, text = "Caption")
+        val ref = ChapterRefResponse("half", 12, "4.5".toBigDecimal(), 6, "Half")
+        val design = QuoteCard(CardLook(CardTemplateId.VOILE), ratio = CardRatio.SQUARE, rewrite = "At sea",
+            picture = CardPicture(PictureSource.PHOTO))
+        val saved = QuoteCardResponse(design.toDesign(), "sea.jpg", post.updatedAt)
+        val content = post.content?.copy(quotedText = passage.original, quoteId = 5, card = saved)
+        val published = post.copy(content = content,
+            book = PostBookResponse(author = null, chapterId = 12, chapterNumber = 6, chapterTitle = ref.title,
+                coverImageUrl = null, novelId = 3, title = passage.novel, chapterRef = ref, novelRef = null))
+
+        val route = requireNotNull(GalleryRoute.post(published, 0))
+        val opened = bookRefJson.decodeFromString(ITEMS, route.items).single() as GalleryItem.Card
+        val share = requireNotNull(opened.source().messageShare())
+
+        assertEquals(4.5, opened.passage.sourceNumber)
+        assertEquals(ref, share.chapterRef)
+        assertEquals(saved, share.card)
+    }
+
+    @Test
+    fun aGifPreviewIsNotAPhotoInTheGallery() {
+        assertNull(GalleryRoute.post(gifPost(), 0))
+    }
 
     @Test
     fun leavingKeepsTheQuoteInTheGalleryWithoutTheReadersSignature() {

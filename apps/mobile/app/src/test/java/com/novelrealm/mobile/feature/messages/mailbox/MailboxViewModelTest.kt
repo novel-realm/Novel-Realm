@@ -171,6 +171,31 @@ class MailboxViewModelTest {
         assertEquals(listOf(chat), model.uiState.value.rows)
     }
 
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aMailboxPageThatArrivesAfterAnAccountChangeCannotReplaceTheNewInbox() = runTest {
+        val pages = MessagePagingFixture()
+        var owner = 7L
+        val cache = MessagingCacheStore(folder.root, { owner }, Json, mainDispatcherRule.dispatcher)
+        val response = CompletableDeferred<CursorPageResponseDirectConversationResponse>()
+        val api = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
+            override suspend fun conversations(filter: DirectConversationApi.FilterConversations?, q: String?,
+                cursor: String?, limit: Int?) = response.await()
+        }
+
+        val model = MailboxViewModel(ConversationRepository(api, cache), live(), pages.messages, pages.directory,
+            SavedStateHandle())
+
+        model.onAction(MailboxAction.Retry)
+        runCurrent()
+
+        owner = 9L
+        response.complete(CursorPageResponseDirectConversationResponse(listOf(chat), null))
+        runCurrent()
+
+        assertNull(cache.inbox())
+    }
+
     private fun TestScope.live(): MessagingLiveRepository {
         val api = object : MessagingStreamApi by unusedApi<MessagingStreamApi>() {
             override suspend fun unread() = UnreadResponse(0, 0, 0, 0, 0)

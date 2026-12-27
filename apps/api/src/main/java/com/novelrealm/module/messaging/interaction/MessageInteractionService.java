@@ -1,6 +1,6 @@
 package com.novelrealm.module.messaging.interaction;
 
-import java.util.Map;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -10,16 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.discussion.message.EmojiValidator;
+import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.DirectMessageRequest.EditRequest;
 import com.novelrealm.module.messaging.composition.MessageContentValidator;
-import com.novelrealm.module.messaging.composition.MessageKind;
+import com.novelrealm.module.messaging.conversation.ConversationService;
+import com.novelrealm.module.messaging.history.DirectMessageQueryService;
+import com.novelrealm.module.messaging.history.DirectMessageResponse;
 import com.novelrealm.module.messaging.sending.MessageWriterService;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
 import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
-import com.novelrealm.platform.web.ApiException;
 
 @Service
 @Transactional
@@ -29,13 +31,17 @@ public class MessageInteractionService {
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final MessagingAccessService access;
+    private final ConversationService conversations;
+    private final DirectMessageQueryService messages;
     private final MessageWriterService writer;
     private final MessagingStreamService stream;
 
     MessageInteractionService(
             CommunityPolicyService policy,
             JdbcClient jdbc, MessagingAccessService access, MessageWriterService writer, MessagingStreamService stream,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, ConversationService conversations, DirectMessageQueryService messages) {
+        this.messages = messages;
+        this.conversations = conversations;
         this.policy = policy;
         this.events = events;
         this.jdbc = jdbc;
@@ -44,38 +50,43 @@ public class MessageInteractionService {
         this.stream = stream;
     }
 
-    public void edit(long viewer, long conversation, long id, EditRequest request) {
+    public DirectMessageResponse edit(String email, long conversation, long id, EditRequest request) {
+        long viewer = access.viewer(email);
         var context = access.lock(viewer, conversation);
-        access.requireContact(context);
+        conversations.requireWritable(context);
         var message = writer.requireMessage(viewer, conversation, id);
 
         if (message.senderId() != viewer) {
             throw MessagingAccessService.unavailable();
         }
 
-        if (message.kind() != MessageKind.TEXT || message.removed()) {
+        if (message.removed()) {
             throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_NOT_EDITABLE);
         }
 
-        String text = MessageContentValidator.text(request.text());
         var mentions = MessageContentValidator.mentions(request.mentionedUserIds());
-        boolean same = jdbc.sql("SELECT body = ? FROM dm_message WHERE id = ?").params(text, id)
-                .query(Boolean.class).single();
+        String text = MessageContentValidator.text(message.kind(), request.text(), mentions);
+        boolean spoiler = request.spoiler() == null ? message.spoiler() : request.spoiler();
+        boolean relinked = writer.linkMentions(id, viewer, text, mentions);
 
-        if (same && jdbc.sql("SELECT user_id FROM dm_mention WHERE message_id = ?")
-                .param(id).query(Long.class).list().containsAll(mentions)) return;
-
-        policy.record(viewer, CommunityPolicyService.Action.MESSAGE);
-        int changed = jdbc.sql("""
-                UPDATE dm_message SET body = ?, edited_at = clock_timestamp()
-                WHERE id = ? AND created_at + interval '15 minutes' > clock_timestamp()
-                """).params(text, id).update();
-
-        if (changed == 0) {
-            throw new ApiException(MessagingErrorKind.EDIT_WINDOW_OVER, Map.of("minutes", 15));
+        if (relinked || !Objects.equals(message.body(), text) || message.spoiler() != spoiler) {
+            revise(context, id, text, spoiler);
         }
 
-        writer.linkMentions(id, viewer, text, mentions);
+        return messages.one(viewer, conversation, id, false);
+    }
+
+    private void revise(ConversationAccessProjection context, long id, @Nullable String text, boolean spoiler) {
+        policy.record(context.viewer(), CommunityPolicyService.Action.MESSAGE);
+        int changed = jdbc.sql("""
+                UPDATE dm_message SET body = ?, is_spoiler = ?, edited_at = clock_timestamp()
+                WHERE id = ? AND removed_at IS NULL
+                """).param(1, text).param(2, spoiler).param(3, id).update();
+
+        if (changed == 0) {
+            throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_NOT_EDITABLE);
+        }
+
         stream.changed(context, id, EventKind.UPDATED, true);
         stream.refreshPeerAlerts(context);
     }
@@ -108,7 +119,8 @@ public class MessageInteractionService {
 
     private void erase(long id) {
         jdbc.sql("""
-                UPDATE dm_message SET removed_at = coalesce(removed_at, clock_timestamp()), edited_at = NULL, body = NULL, gif_url = NULL,
+                UPDATE dm_message SET removed_at = coalesce(removed_at, clock_timestamp()), edited_at = NULL,
+                    body = NULL, is_spoiler = false, gif_url = NULL,
                     gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
                     novel_id = NULL, chapter_id = NULL, quote_id = NULL, block_index = NULL, novel_title = NULL,
                     chapter_number = NULL, cover_url = NULL, quote_text = NULL, quote_spoiler = NULL,

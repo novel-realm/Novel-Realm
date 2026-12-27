@@ -12,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 
 interface NovelRepository extends JpaRepository<NovelEntity, Long> {
 
+    default NovelEntity require(Long novelId) {
+        return findById(novelId).orElseThrow(() -> new NovelNotFoundException(novelId));
+    }
+
     /** Writers on different accounts can share this lock. An administrative merge needs both works exclusively. */
     @Query(value = "SELECT id FROM novels WHERE id = :id FOR SHARE", nativeQuery = true)
     Optional<Long> lockForContribution(@Param("id") Long id);

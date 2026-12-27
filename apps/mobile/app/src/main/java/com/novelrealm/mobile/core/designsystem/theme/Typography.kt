@@ -27,14 +27,18 @@ val Typography.header: TextStyle
     @Composable @ReadOnlyComposable get() = bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.SemiBold)
 
-// A timeline row reads in one size, as X's does: its hierarchy comes from weight and colour, never from size.
 private val POST_SIZE = 15.sp
 private val POST_LINE = 20.sp
 private val FOCUS_SIZE = 17.sp
-private val FOCUS_LINE = 24.sp
-private val FOCUS_NAME_LINE = 22.sp
+private val FOCUS_LINE = 25.sp
+private val MESSAGE_HEADING_LINE = 22.sp
 
-/** The words, the time and « Afficher plus » of a post in a timeline. */
+val Typography.postWords: TextStyle
+    get() = bodyLarge.copy(lineHeight = 23.sp, letterSpacing = 0.sp)
+
+val Typography.postMeta: TextStyle
+    get() = bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
+
 val Typography.post: TextStyle
     get() = bodyLarge.copy(fontSize = POST_SIZE, lineHeight = POST_LINE, fontWeight = FontWeight.Normal,
         letterSpacing = 0.sp)
@@ -42,17 +46,18 @@ val Typography.post: TextStyle
 /** The name of a post's author in a timeline and on a reply. */
 val Typography.postName: TextStyle get() = post.copy(fontWeight = FontWeight.SemiBold)
 
-/** The words of the post a page is about, and the composer's field. */
 val Typography.postFocus: TextStyle
     get() = bodyLarge.copy(fontSize = FOCUS_SIZE, lineHeight = FOCUS_LINE, fontWeight = FontWeight.Normal,
         letterSpacing = 0.sp)
-
-/** The name of the author of the post a page is about. */
-val Typography.postFocusName: TextStyle
-    get() = postFocus.copy(lineHeight = FOCUS_NAME_LINE, fontWeight = FontWeight.SemiBold)
 
 val Typography.commentBody: TextStyle
     get() = bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp)
 
 val Typography.gifBadge: TextStyle
     get() = labelSmall.copy(fontSize = 9.sp)
+
+val Typography.bookHeading: TextStyle
+    get() = titleLarge.copy(fontSize = 21.sp, lineHeight = 27.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+
+val Typography.messageHeading: TextStyle
+    get() = postFocus.copy(lineHeight = MESSAGE_HEADING_LINE)

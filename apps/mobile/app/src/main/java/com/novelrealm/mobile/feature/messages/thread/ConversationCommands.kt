@@ -45,11 +45,6 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
             is ConversationAction.OpenReport -> updates.submit { it.copy(reportStep = ReportStep(action.messageId)) }
             ConversationAction.DismissReport -> updates.submit { it.copy(reportStep = null) }
             is ConversationAction.Report -> report(chat.id, action.reason)
-            is ConversationAction.Reveal -> complete(messages.get(chat.id, action.id, true)) { resolved ->
-                updates.submit { current -> current.copy(
-                    messages = current.messages.map { if (it.id == resolved.id) resolved else it },
-                    revealed = current.revealed + resolved.id) }
-            }
             is ConversationAction.Anchor -> anchor(chat.id, action.id)
             is ConversationAction.ResolveNotice ->
                 removals.resolve(action.id, action.result == NrNoticeResult.Performed)

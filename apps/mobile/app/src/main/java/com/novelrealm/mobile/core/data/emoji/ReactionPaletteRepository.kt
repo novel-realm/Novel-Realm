@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.emoji
 import com.novelrealm.client.api.ReactionFrequencyApi
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import com.novelrealm.mobile.core.ui.emoji.palette.DefaultReactions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -88,13 +89,9 @@ class ReactionPaletteRepository(
     }
 
     private fun ranked(catalog: EmojiCatalog, frequency: ReactionFrequency): List<String> =
-        (FrecencyScore.rank(frequency.entries, clock()) + DEFAULT_REACTIONS)
+        (FrecencyScore.rank(frequency.entries, clock()) + DefaultReactions)
             .mapNotNull { catalog.entryOf(it)?.emoji }
             .distinct()
             .take(FREQUENT_LIMIT)
 
-    companion object {
-        /** The quick bar of a reader who has not reacted yet, the API's `QUICK_EMOJIS`, in its order. */
-        val DEFAULT_REACTIONS = listOf("❤️", "😂", "🤯", "😭", "🔥", "😱")
-    }
 }

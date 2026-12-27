@@ -14,11 +14,31 @@ private fun text(row: com.novelrealm.client.model.SocialNoticeResponse) = pushTe
 class PushTextTest {
 
     @Test
+    fun aReplyNamesTheChapterAsTheReaderKnowsItEvenWhenTheTitleIsWithheld() {
+        val chapter = chapterRefResponse(70, 377, "").copy(number = "374.5".toBigDecimal())
+        val notice = REPLY.copy(chapterNumber = 377, chapterRef = chapter, excerpt = null)
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("374", "5"))
+
+        assertEquals(UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
+            UiText.Resource(R.string.common_chapter_number_short, listOf(decimal)))), text(notice).body)
+    }
+
+    @Test
     fun aReplySaysWhoAnsweredAndWhere() {
         assertEquals(PushText(UiText.Resource(R.string.inbox_notice_reply_headline, listOf(UiText.Raw("Bob"))),
             UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
-                UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw("3")))))),
+                UiText.Resource(R.string.common_chapter_number_short, listOf("3"))))),
             text(REPLY))
+    }
+
+    @Test
+    fun aRenumberedChapterUsesTheNumberSeenInTheReader() {
+        val ref = chapterRefResponse(70, 3).copy(number = "3.50".toBigDecimal())
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("3", "5"))
+        val chapter = UiText.Resource(R.string.common_chapter_number_short, listOf(decimal))
+
+        assertEquals(UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"), chapter)),
+            text(REPLY.copy(chapterRef = ref)).body)
     }
 
     @Test
@@ -70,12 +90,33 @@ class PushTextTest {
     }
 
     @Test
+    fun publicationPushesNameTheEventButNeverReplaceWithheldWordsWithAnotherExcerpt() {
+        val titles = mapOf(
+            "FOLLOWED_POST" to R.string.notification_followed_post_title,
+            "FOLLOWED_REPLY" to R.string.notification_followed_reply_title,
+            "POST_MENTION" to R.string.notification_post_mention_title,
+            "POST_COMMENT_REPLY" to R.string.inbox_notice_reply_headline,
+            "POST_COMMENT_MENTION" to R.string.notification_post_comment_mention_title,
+            "POST_COMMENT_REACTION" to R.string.inbox_notice_reaction_one_headline,
+        )
+
+        titles.forEach { (kind, title) ->
+            val notice = inboxNotice("social-21", kind).copy(postId = 14, excerpt = null)
+            val expected = PushText(UiText.Resource(title, listOf(UiText.Raw("Bob"))),
+                UiText.Resource(R.string.ui_preview_spoiler_hidden))
+
+            assertEquals(expected, text(notice))
+            assertEquals(UiText.Raw("Open"), text(notice.copy(excerpt = "Open")).body)
+        }
+    }
+
+    @Test
     fun aKindThisVersionDoesNotKnowGuessesNothing() {
         val unknown = REPLY.copy(kind = "FUTURE")
 
         assertEquals(PushText(UiText.Resource(R.string.inbox_notice_generic_headline),
             UiText.Resource(R.string.notification_place_message, listOf(UiText.Raw("Roman"),
-                UiText.Resource(R.string.notification_chapter_number_short, listOf(UiText.Raw("3")))))),
+                UiText.Resource(R.string.common_chapter_number_short, listOf("3"))))),
             text(unknown))
     }
 }

@@ -182,7 +182,7 @@ internal fun explorer(extensions: ExtensionsGraph, database: DatabaseGraph, inte
         interactors.getFavorites)
     val favorites = with(interactors) {
         FavoriteRows(toggleFavorite, getCategories, setNovelDefaultChapterFlags, database.sourceRepository,
-            database.coverCache)
+            database.coverCache, getNovel)
     }
 
     val candidates = CandidateRows(interactors.networkToLocalNovel, interactors.updateNovelFromRemote,

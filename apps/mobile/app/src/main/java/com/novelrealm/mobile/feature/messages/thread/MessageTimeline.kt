@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.thread
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,13 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.jumptolatest.NrJumpToLatest
+import com.novelrealm.mobile.core.designsystem.keyboard.revealedBy
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -57,10 +59,14 @@ internal fun MessageTimeline(state: ConversationUiState, events: BubbleEvents, s
     }
 
     var flashing by remember { mutableStateOf<Long?>(null) }
-    val fresh = freshCount(list, state)
-    val context = remember(state, events, day, flashing) { TimelineRowContext(state, events, day, flashing) }
+    val arrivals = timelineArrivals(list, state)
+    val context = remember(state, events, day, flashing, arrivals.liveId) {
+        TimelineRowContext(state, events, day, flashing, arrivals.liveId)
+    }
 
-    FollowLatest(list, items.firstOrNull { it is TimelineItem.Message }?.key, state)
+    val newest = items.firstOrNull { it is TimelineItem.Message }?.key
+    val arrival = followLatest(list, items, newest, state)
+
     VisibleReceipts(list, state, events.send)
     JumpToReply(list, items, state.jumpTo) { id ->
         flashing = id
@@ -76,31 +82,39 @@ internal fun MessageTimeline(state: ConversationUiState, events: BubbleEvents, s
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(vertical = NrSpace.sm), reverseLayout = true,
             verticalArrangement = Arrangement.Top) {
             items(items, key = { it.key }) { item ->
-                TimelineRow(item, context, slots, Modifier.animateItem())
+                TimelineRow(item, context, slots, arrival.takeIf { item.key == newest })
             }
         }
 
-        LatestButton(list, fresh, Modifier.align(Alignment.BottomCenter).padding(bottom = NrSpace.sm))
+        LatestButton(list, arrivals.count, Modifier.align(Alignment.BottomCenter).padding(bottom = NrSpace.sm))
     }
 }
 
+private val TimelineItem.Message.spacing get() =
+    if (newCluster) NrSpace.sm + NrSpace.hair else NrSpace.hair
+
 /** What every row of the timeline reads beside its item. */
 internal data class TimelineRowContext(val state: ConversationUiState, val events: BubbleEvents, val day: LocalDay,
-    val flashing: Long?)
+    val flashing: Long?, val liveId: Long?)
 
 @Composable
-private fun TimelineRow(item: TimelineItem, context: TimelineRowContext, slots: TimelineSlots,
-    modifier: Modifier = Modifier) {
+private fun LazyItemScope.TimelineRow(item: TimelineItem, context: TimelineRowContext, slots: TimelineSlots,
+    arrival: (() -> Float)?) {
     val state = context.state
     val chat = state.chat ?: return
+    val motion = materialAppearance().motion
+    val row = Modifier.animateItem(fadeInSpec = if (item is TimelineItem.Message) null else motion.effect(),
+        placementSpec = null, fadeOutSpec = motion.effect())
+    val modifier = if (arrival == null) row else row.revealedBy(arrival)
 
     when (item) {
         is TimelineItem.Message -> MessageBubble(BubbleItem(item.message, item.mine, item.position, chat.member,
-            state.canWrite, context.day, item.send, state.revealedTime == item.message.id,
+            state.canWrite && !state.outgoing, context.day, item.send, state.revealedTime == item.message.id,
             context.flashing == item.message.id, revealed = item.message.id in state.revealed,
             canUnsend = state.canUnsend, canHide = !state.incoming, canRetry = !state.readOnly,
-            canRework = state.canWrite && state.draft.blank, canReact = state.canReact), context.events,
-            modifier.padding(top = if (item.newCluster) NrSpace.md else NrSpace.hair))
+            canRework = state.canWrite && state.draft.blank, canReact = state.canReact,
+            outgoing = state.canEditRequest, live = context.liveId == item.message.id), context.events,
+            modifier.padding(top = item.spacing))
         is TimelineItem.Divider -> TimeDivider(item.at, context.day, modifier)
         is TimelineItem.Status -> {
             val status = if (state.readOnly && item.send == SendStatus.Failed)
@@ -129,43 +143,53 @@ private fun ConversationUiState.timelineInput(): TimelineInput {
     return TimelineInput(visibleMessages + bubbles, chat?.member?.id ?: 0, sends, typing, before != null)
 }
 
-/**
- * The other member's messages that arrived while the list was away from the newest end. The list is read through
- * [derivedStateOf], so a message scrolling past the top does not recompose the timeline and its bubbles.
- */
+private data class TimelineArrivals(val count: Int, val liveId: Long?)
+
+/** Away from the end the jump button announces the count. Returning to those messages must not announce them again. */
 @Composable
-private fun freshCount(list: LazyListState, state: ConversationUiState): Int {
-    val chat = state.chat ?: return 0
-    val latest = state.messages.lastOrNull()?.id ?: 0
+private fun timelineArrivals(list: LazyListState, state: ConversationUiState): TimelineArrivals {
+    val chat = state.chat ?: return TimelineArrivals(0, null)
+    val last = state.messages.lastOrNull()
+    val latest = last?.id ?: 0
     var reached by rememberSaveable(chat.id) { mutableLongStateOf(latest) }
-    val atEnd by remember(list) { derivedStateOf { list.firstVisibleItemIndex <= 1 } }
+    var newest by remember(chat.id) { mutableLongStateOf(latest) }
+    val atEnd = !list.canScrollBackward
+    val live = remember(chat.id, latest, atEnd, state.ready) {
+        latest.takeIf { state.ready && atEnd && it > newest && last?.senderId == chat.member.id }
+    }
 
-    SideEffect(atEnd, latest) { if (atEnd) reached = latest }
+    SideEffect(atEnd, latest) {
+        newest = maxOf(newest, latest)
 
-    return state.messages.count { it.id > reached && it.senderId == chat.member.id }
+        if (atEnd) reached = latest
+    }
+
+    val count = state.messages.count { it.id > reached && it.senderId == chat.member.id }
+
+    return TimelineArrivals(count, live)
 }
 
 @Composable
 private fun LatestButton(list: LazyListState, fresh: Int, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val motion = materialAppearance().motion
-    val away by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 1 } }
 
-    NrJumpToLatest(fresh, away, {
+    NrJumpToLatest(fresh, list.canScrollBackward, {
         scope.launch { if (motion == NrMotion.Full) list.animateScrollToItem(0) else list.scrollToItem(0) }
     }, modifier)
 }
 
 /** At the newest end the list follows what arrives; scrolled up it stays, and your own sends bring it back. */
 @Composable
-private fun FollowLatest(list: LazyListState, newest: String?, state: ConversationUiState) {
+private fun followLatest(list: LazyListState, items: List<TimelineItem>, newest: String?,
+    state: ConversationUiState): () -> Float {
     val peerId = state.chat?.member?.id
     val newestMine = state.visibleMessages.lastOrNull()?.senderId != peerId || state.pending.isNotEmpty()
     var previous by rememberSaveable { mutableStateOf(newest) }
     var following by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(list) {
-        snapshotFlow { (list.firstVisibleItemIndex <= 1) to list.isScrollInProgress }.collect { (atEnd, scrolling) ->
+        snapshotFlow { !list.canScrollBackward to list.isScrollInProgress }.collect { (atEnd, scrolling) ->
             if (atEnd || scrolling) following = atEnd
         }
     }
@@ -176,6 +200,26 @@ private fun FollowLatest(list: LazyListState, newest: String?, state: Conversati
         if (arrived || state.typing && following) list.scrollToItem(0)
         previous = newest
     }
+
+    return rememberArrival(items, newest, previous, following || newestMine)
+}
+
+/** Re-anchoring the reversed list resets placement animations. Grow the new row at its final width. */
+@Composable
+private fun rememberArrival(items: List<TimelineItem>, newest: String?, previous: String?,
+    visible: Boolean): () -> Float {
+    val motion = materialAppearance().motion
+    val reveal = remember(newest) {
+        val added = newest != previous && previous != null && items.any { it.key == previous }
+
+        Animatable(if (added && motion.decorated && visible) 0f else 1f)
+    }
+
+    LaunchedEffect(reveal, motion) {
+        if (reveal.value < 1f) reveal.animateTo(1f, motion.effect())
+    }
+
+    return remember(reveal) { { reveal.value } }
 }
 
 @Composable

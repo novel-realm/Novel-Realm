@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.messaging.composition.MessageKind;
@@ -15,9 +16,11 @@ public record DirectMessageResponse(long id, long conversationId, long senderId,
         @Nullable Integer gifWidth, @Nullable Integer gifHeight, @Nullable MessageShareResponse share, @Nullable MessagePostResponse post,
         @Nullable ReplyResponse reply,
         List<DirectMentionResponse> mentions, List<ReactionResponse> reactions, Instant createdAt, @Nullable Instant editedAt,
-        boolean removed, @Nullable DeliveryStatus status) {
+        boolean removed, @Nullable DeliveryStatus status,
+        @Schema(defaultValue = "false") boolean spoiler, @Schema(defaultValue = "false") boolean spoilerHidden) {
 
     public enum DeliveryStatus { SENT, DELIVERED, SEEN }
     public record ReactionResponse(long userId, String emoji) {}
-    public record ReplyResponse(long id, long senderId, MessageKind kind, @Nullable String excerpt, boolean removed) {}
+    public record ReplyResponse(long id, long senderId, MessageKind kind, @Nullable String excerpt, boolean removed,
+            @Schema(defaultValue = "false") boolean spoilerHidden) {}
 }

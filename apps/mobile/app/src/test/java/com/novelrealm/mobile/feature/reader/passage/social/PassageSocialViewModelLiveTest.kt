@@ -1,13 +1,15 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import com.novelrealm.client.model.ChapterActivityResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.SourceKind
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.Restriction
 import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.core.data.comments.discussion.LIVE_QUIET_PERIOD
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
@@ -25,10 +27,12 @@ import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.passageComment
-import com.novelrealm.mobile.feature.reader.live.LIVE_QUIET_PERIOD
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -88,11 +92,60 @@ class PassageSocialViewModelLiveTest {
 
         assertEquals(2, activityRequests)
         assertEquals(listOf(OPEN_BLOCK, OPEN_BLOCK), threadRequests)
-        assertEquals(listOf(newComment), viewModel.uiState.value.thread)
-        assertEquals(setOf(newComment.id), viewModel.uiState.value.arrivals)
-        viewModel.onAction(PassageSocialAction.ShowArrivals)
-        assertEquals(emptySet<Long>(), viewModel.uiState.value.arrivals)
+        assertEquals(listOf(newComment).map { it.toThreadComment() }, viewModel.uiState.value.discussion.threads)
+        assertEquals(setOf(newComment.id), viewModel.uiState.value.discussion.arrivals)
+        viewModel.dispatch(DiscussionAction.ShowArrivals)
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.discussion.arrivals)
         assertEquals(1L, viewModel.uiState.value.activity.getValue(OPEN_BLOCK).commentCount)
+    }
+
+    @Test
+    fun editingWhileTheChapterOpensKeepsTheOtherParagraphsMarks() = runTest {
+        val marks = CompletableDeferred<ChapterActivityResponse>()
+        val mine = passageComment(id = 5, body = "First").copy(mine = true)
+        thread = listOf(mine)
+        passageActivityApi.onActivity = { marks.await() }
+        passageCommentApi.onUpdate = { _, request -> mine.copy(body = request.body, edited = true) }
+
+        val model = shownViewModel()
+
+        model.dispatch(DiscussionAction.StartEdit(mine.toThreadComment(), mine.id))
+        model.dispatch(DiscussionAction.ChangeDraft("Corrected"))
+        model.dispatch(DiscussionAction.Send)
+
+        val other = blockActivity(OTHER_BLOCK, commentCount = 2)
+        marks.complete(chapterActivity(blocks = listOf(blockActivity(OPEN_BLOCK, commentCount = 1), other)))
+
+        val state = model.uiState.value
+        assertEquals("Corrected", state.discussion.threads.single().body)
+        assertEquals(other, state.activity[OTHER_BLOCK])
+        assertEquals(1L, state.threadCommentCount)
+    }
+
+    @Test
+    fun aLateReadCannotBringBackTheMarkOfADeletedComment() = runTest {
+        val initial = CompletableDeferred<ChapterActivityResponse>()
+        val mine = passageComment(id = 5, body = "First").copy(mine = true)
+        val other = blockActivity(OTHER_BLOCK, commentCount = 2)
+        thread = listOf(mine)
+        passageActivityApi.onActivity = {
+            if (thread.isNotEmpty()) initial.await() else chapterActivity(blocks = listOf(other))
+        }
+
+        passageCommentApi.onDelete = { thread = emptyList() }
+
+        val model = shownViewModel()
+
+        model.dispatch(DiscussionAction.Delete(mine.id))
+
+        val notice = model.uiState.value.discussion.removals.single().notice
+        model.dispatch(DiscussionAction.FinishRemoval(notice.id, undo = false))
+        initial.complete(chapterActivity(blocks = listOf(blockActivity(OPEN_BLOCK, commentCount = 1), other)))
+
+        val state = model.uiState.value
+        assertEquals(0L, state.discussion.total)
+        assertEquals(0L, state.threadCommentCount)
+        assertEquals(other, state.activity[OTHER_BLOCK])
     }
 
     @Test
@@ -115,8 +168,8 @@ class PassageSocialViewModelLiveTest {
 
         receive(discussionEvent(SourceKind.PASSAGE_COMMENT))
 
-        assertEquals(false, viewModel.uiState.value.threadLoading)
-        assertEquals(true, viewModel.uiState.value.threadLoadFailed)
+        assertEquals(false, viewModel.uiState.value.discussion.isLoading)
+        assertEquals(true, viewModel.uiState.value.discussion.error != null)
     }
 
     @Test
@@ -141,7 +194,7 @@ class PassageSocialViewModelLiveTest {
         restrictions.emit(RestrictionChange(1L, Restriction.Block, active = true))
         advanceTimeBy(LIVE_QUIET_PERIOD + 1.milliseconds)
 
-        assertEquals(listOf(kept), viewModel.uiState.value.thread)
+        assertEquals(listOf(kept).map { it.toThreadComment() }, viewModel.uiState.value.discussion.threads)
         assertEquals(1L, viewModel.uiState.value.activity.getValue(OPEN_BLOCK).commentCount)
     }
 

@@ -30,7 +30,8 @@ public class LocatorService {
      */
     @Transactional(readOnly = true)
     public Map<Long, NovelRefResponse> novels(Collection<Long> novelIds) {
-        return novelIds.isEmpty() ? Map.of() : locators.novels(novelIds);
+        return novelIds.isEmpty() ? Map.of() : locators.novels(novelIds).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().novel()));
     }
 
     /**

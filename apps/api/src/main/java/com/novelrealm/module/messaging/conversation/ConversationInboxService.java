@@ -30,18 +30,17 @@ public class ConversationInboxService {
     private static final String VISIBLE = " WHERE m.user_id = :viewer AND " + MessagingAccessService.readableBy("m", "p");
     private static final String UNREAD_MESSAGES = """
             FROM dm_message u WHERE u.conversation_id = c.id AND u.sender_id <> m.user_id
-                AND u.id > m.read_id AND u.removed_at IS NULL
-                AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = u.id AND h.user_id = m.user_id)
-            """;
+                AND u.id > m.read_id AND u.removed_at IS NULL AND NOT
+            """ + MessagingAccessService.hiddenFrom("u", "m.user_id");
     private static final String UNREAD = "SELECT count(*) " + UNREAD_MESSAGES;
     private static final String ROWS = """
             SELECT c.id, p.user_id AS peer, m.muted, m.pinned, m.archived, coalesce(last.id, 0) AS activity,
                 CASE WHEN c.first_sender IS NULL THEN 'DRAFT' WHEN m.state = 'REQUEST' THEN 'INCOMING_REQUEST'
                     WHEN p.state <> 'ACTIVE' THEN 'OUTGOING_REQUEST' ELSE 'ACTIVE' END AS status,
             """ + MessagingAccessService.closedTo("m", "p") + " AS closed, (" + UNREAD + ") AS unread " + PARTICIPANTS + """
-            LEFT JOIN LATERAL (SELECT msg.id FROM dm_message msg WHERE msg.conversation_id = c.id
-                AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = msg.id AND h.user_id = m.user_id)
-                ORDER BY msg.id DESC LIMIT 1) last ON true
+            LEFT JOIN LATERAL (SELECT msg.id FROM dm_message msg WHERE msg.conversation_id = c.id AND NOT
+            """ + MessagingAccessService.hiddenFrom("msg", "m.user_id") + """
+                 ORDER BY msg.id DESC LIMIT 1) last ON true
             """ + VISIBLE;
 
     private static final RowMapper<InboxRow> INBOX_ROWS = new SimplePropertyRowMapper<>(InboxRow.class);
@@ -67,8 +66,8 @@ public class ConversationInboxService {
                     count(*) FILTER (WHERE state = 'REQUEST' AND started AND shown) AS request_count,
                     count(*) FILTER (WHERE state = 'ACTIVE' AND archived AND shown) AS archived_count
                 """ + " FROM (SELECT m.state, m.archived, " + MessagingAccessService.heardBy("m") + " AS heard, c.first_sender IS NOT NULL AS started, EXISTS ("
-                + "SELECT 1 FROM dm_message v WHERE v.conversation_id = c.id AND NOT EXISTS ("
-                + "SELECT 1 FROM dm_hidden h WHERE h.message_id = v.id AND h.user_id = m.user_id)) AS shown, ("
+                + "SELECT 1 FROM dm_message v WHERE v.conversation_id = c.id AND NOT "
+                + MessagingAccessService.hiddenFrom("v", "m.user_id") + ") AS shown, ("
                 + UNREAD + ") AS n " + PARTICIPANTS + VISIBLE + ") counts")
                 .param("viewer", viewer).query(UnreadResponse.class).single();
     }
@@ -77,30 +76,35 @@ public class ConversationInboxService {
         var row = jdbc.sql(ROWS + " AND c.id = :id").param("viewer", viewer).param("id", conversation)
                 .query(INBOX_ROWS).optional().orElseThrow(MessagingAccessService::unavailable);
 
-        return response(row, directory.requireCard(row.peer()), messages.byIds(viewer, row.activity() == 0 ? List.of() : List.of(row.activity())));
+        return response(row, directory.requireCard(row.peer()), messages.previews(viewer, row.activity() == 0 ? List.of() : List.of(row.activity())));
     }
 
     public CursorPageResponse<DirectConversationResponse> list(long viewer, String filter, String query, @Nullable String cursor, int limit) {
         CursorPageResponse.limit(limit);
         String folder = switch (filter) {
             case "inbox" -> "m.state = 'ACTIVE' AND NOT m.archived";
-            case "unread" -> "m.state = 'ACTIVE' AND NOT m.archived AND EXISTS (SELECT 1 " + UNREAD_MESSAGES + ")";
+            case "unread" -> "m.state = 'ACTIVE' AND NOT m.archived AND EXISTS (SELECT 1 " + UNREAD_MESSAGES + " OFFSET 0)";
             case "requests" -> "m.state = 'REQUEST'";
             case "archived" -> "m.state = 'ACTIVE' AND m.archived";
             default -> throw MessagingAccessService.invalid(MessagingErrorKind.UNKNOWN_INBOX);
         };
 
         Cursor boundary = Cursor.parse(cursor);
+        // Only matching messages need the live spoiler and attachment checks.
         var rows = jdbc.sql(ROWS + " AND c.first_sender IS NOT NULL AND last.id IS NOT NULL AND " + folder + """
-                 AND EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id
-                     AND strpos(search_fold(u.pseudo), search_fold(:query)) > 0)
+                 AND (:query = '' OR (SELECT strpos(search_fold(u.pseudo), search_fold(:query)) > 0 FROM users u WHERE u.id = p.user_id)
+                     OR EXISTS (SELECT 1 FROM dm_message msg WHERE msg.conversation_id = c.id
+                         AND msg.removed_at IS NULL AND msg.body IS NOT NULL AND NOT
+                """ + MessagingAccessService.hiddenFrom("msg", "m.user_id") + """
+                         AND CASE WHEN strpos(search_fold(msg.body), (SELECT search_fold(:query))) > 0
+                             THEN dm_preview_open(m.user_id, msg) ELSE false END))
                  AND (m.pinned, coalesce(last.id, 0), c.id) < (:pin, :activity, :id)
                  ORDER BY m.pinned DESC, coalesce(last.id, 0) DESC, c.id DESC LIMIT :limit
                 """).param("viewer", viewer).param("query", query.strip()).param("pin", boundary.pinned())
                 .param("activity", boundary.activity()).param("id", boundary.id()).param("limit", limit + 1)
                 .query(INBOX_ROWS).list();
         var members = directory.cardsByIds(rows.stream().map(InboxRow::peer).toList());
-        var last = messages.byIds(viewer, rows.stream().limit(limit).map(InboxRow::activity).toList());
+        var last = messages.previews(viewer, rows.stream().limit(limit).map(InboxRow::activity).toList());
 
         return CursorPageResponse.from(rows, limit,
                 row -> response(row, Objects.requireNonNull(members.get(row.peer())), last), row -> row.cursor().encoded());

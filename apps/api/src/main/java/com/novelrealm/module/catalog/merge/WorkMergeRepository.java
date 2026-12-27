@@ -1,5 +1,6 @@
 package com.novelrealm.module.catalog.merge;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,17 +20,15 @@ interface WorkMergeRepository extends JpaRepository<WorkMergeEntity, Long> {
 
     Optional<WorkMergeEntity> findByAbsorbedNovelId(Long absorbedNovelId);
 
-    /**
-     * The work at the end of the merges an absorbed id went through, the kept work of one merge being absorbed by the
-     * next; none for an id no merge absorbed. A work absorbed cannot absorb, so the merges hold no loop.
-     */
+    // Keep unknown ids as leaves. Dropping the last one would turn a selection into an unrestricted search.
     @Query(value = """
-            WITH RECURSIVE chain(novel_id, depth) AS (
-                SELECT kept_novel_id, 1 FROM work_merge WHERE absorbed_novel_id = :novelId
-                UNION ALL
-                SELECT merge.kept_novel_id, chain.depth + 1
+            WITH RECURSIVE chain(novel_id) AS (
+                SELECT unnest(CAST(:novelIds AS bigint[]))
+                UNION
+                SELECT merge.kept_novel_id
                 FROM work_merge merge JOIN chain ON merge.absorbed_novel_id = chain.novel_id)
-            SELECT novel_id FROM chain ORDER BY depth DESC LIMIT 1
+            SELECT novel_id FROM chain
+            WHERE NOT EXISTS (SELECT FROM work_merge WHERE absorbed_novel_id = chain.novel_id)
             """, nativeQuery = true)
-    Optional<Long> findCurrentWorkOf(@Param("novelId") Long novelId);
+    List<Long> findCurrentWorks(@Param("novelIds") Long[] novelIds);
 }

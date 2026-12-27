@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 /**
  * The viewer of cards and images: the card shown and its neighbours are printed at the width of the screen, from the
@@ -30,7 +30,7 @@ internal class GalleryViewModel(handle: SavedStateHandle, media: CardMediaReposi
     private val route = handle.toRoute<GalleryRoute>()
     private val thumbnails = QuoteThumbnails.create(media, route.account)
     private val export = GalleryExport(media, thumbnails)
-    private val state = MutableStateFlow(GalleryUiState(Json.decodeFromString(ITEMS, route.items),
+    private val state = MutableStateFlow(GalleryUiState(bookRefJson.decodeFromString(ITEMS, route.items),
         route.index, route.account != null, route.origin))
     private val prints = mutableMapOf<Int, Job>()
 

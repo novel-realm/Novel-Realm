@@ -1,9 +1,6 @@
 package com.novelrealm.module.discussion.thread;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,7 +22,6 @@ import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
-import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
@@ -33,7 +29,6 @@ import com.novelrealm.platform.web.ErrorKind;
 
 @Service
 class ChapterCommentService {
-
 
     private final CommunityPolicyService policy;
     private final ChapterCommentRepository commentRepository;
@@ -66,7 +61,6 @@ class ChapterCommentService {
     /**
      * Posts a message, or a reply to a thread, with its mentions and notifications.
      *
-     * @throws ApiException when the author posted a message less than 15 seconds ago
      * @throws ApiException when the message has neither text nor GIF, or a GIF from elsewhere
      */
     @Transactional
@@ -106,16 +100,10 @@ class ChapterCommentService {
     private ChapterCommentEntity compose(
             Long authorId, Long chapterId, @Nullable ChapterCommentEntity repliedTo,
             CreateChapterCommentRequest request) {
-        String body = Objects.requireNonNullElse(request.body(), "").strip();
-        Optional<GifAttachment> gif = GifAttachment.attached(request.gifUrl(), request.gifPreviewUrl())
-                .map(attached -> attached.describedAs(request.gifId(), request.gifWidth(), request.gifHeight()));
-
-        if (body.isEmpty() && gif.isEmpty()) {
-            throw new ApiException(DiscussionErrorKind.MESSAGE_EMPTY);
-        }
-
-        ChapterCommentEntity comment = new ChapterCommentEntity(chapterId, authorId, threadRootOf(repliedTo), body);
-        gif.ifPresent(comment::attachGif);
+        var content = request.content();
+        ChapterCommentEntity comment = new ChapterCommentEntity(chapterId, authorId, threadRootOf(repliedTo), content.body());
+        comment.markSpoiler(request.spoiler());
+        content.gif().ifPresent(comment::attachGif);
 
         return comment;
     }

@@ -5,12 +5,15 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MemberCommentResponse
 import com.novelrealm.client.model.PassageCommentResponse
+import com.novelrealm.client.model.PostGifResponse
 
 fun ChapterCommentResponse.attachedGif(): GifResponse? =
     attachedGif(gifUrl, gifPreviewUrl, gifId, gifWidth to gifHeight)
 
 fun PassageCommentResponse.attachedGif(): GifResponse? =
     attachedGif(gifUrl, gifPreviewUrl, gifId, gifWidth to gifHeight)
+
+fun PostGifResponse.attachedGif(): GifResponse = checkNotNull(attachedGif(url, previewUrl, id, width to height))
 
 fun DirectMessageResponse.attachedGif(): GifResponse? =
     attachedGif(gifUrl, gifPreviewUrl, gifId, gifWidth to gifHeight)

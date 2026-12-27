@@ -187,7 +187,8 @@ class ModerationCaseServiceIntegrationTest {
         assertThat(detail.novelId()).isEqualTo(novel);
         assertThat(detail.chapter()).isEqualTo(2);
         assertThat(detail.chapters()).isEqualTo(5);
-        assertThat(detail.moves()).containsExactly(ModerationMoveKind.HIDE, ModerationMoveKind.WARN, ModerationMoveKind.DISMISS);
+        assertThat(detail.moves()).containsExactly(ModerationMoveKind.MARK_SPOILER, ModerationMoveKind.HIDE,
+                ModerationMoveKind.WARN, ModerationMoveKind.DISMISS);
     }
 
     @Test

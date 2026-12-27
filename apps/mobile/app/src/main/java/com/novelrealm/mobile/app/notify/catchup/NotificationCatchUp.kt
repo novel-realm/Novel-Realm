@@ -5,7 +5,9 @@ import com.novelrealm.mobile.app.notify.display.PushMessage
 import com.novelrealm.mobile.app.notify.display.pushMessageOf
 import com.novelrealm.mobile.core.data.notification.CATCH_UP_PAGE_SIZE
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.notification.PostReplyAlert
 import com.novelrealm.mobile.core.data.notification.PushStore
+import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.network.dataOrNull
 import kotlinx.coroutines.sync.Mutex
@@ -35,33 +37,36 @@ class NotificationCatchUp(
         if (store.highestSeq.value != null) return
 
         lock.withLock {
-            if (session.isAuthenticated.value && store.highestSeq.value == null) startFromNow(session.userId())
+            if (session.isAuthenticated.value && store.highestSeq.value == null) startFromNow(session.account.value)
         }
     }
 
     /** Resume only after the last processed row. */
     suspend fun run(after: Long? = null): Boolean = lock.withLock {
-        val account = session.userId()
+        val account = session.account.value
         val cursor = store.highestSeq.value ?: after
 
         if (!session.isAuthenticated.value) return@withLock true
 
         val caughtUp = if (cursor == null) startFromNow(account) else showAfter(cursor, account)
 
-        if (session.userId() == account) notifications.refresh()
+        if (current(account)) notifications.refresh()
 
         caughtUp
     }
 
-    private suspend fun startFromNow(account: Long?): Boolean {
+    // Signing back in as the same member starts a new inbox with its own cursor.
+    private fun current(account: AccountKey?) = session.isAuthenticated.value && session.account.value === account
+
+    private suspend fun startFromNow(account: AccountKey?): Boolean {
         val latest = notifications.newest(count = 1).dataOrNull()?.let { it.firstOrNull()?.seq ?: 0L }
 
-        if (session.isAuthenticated.value && account == session.userId()) latest?.let(store::startInbox)
+        if (current(account)) latest?.let(store::startInbox)
 
         return latest != null
     }
 
-    private suspend fun showAfter(start: Long, account: Long?): Boolean {
+    private suspend fun showAfter(start: Long, account: AccountKey?): Boolean {
         var cursor = start
         var pages = 0
         var page: List<SocialNoticeResponse>?
@@ -69,9 +74,10 @@ class NotificationCatchUp(
         do {
             page = notifications.unreadAfter(cursor).dataOrNull()
             page?.forEach { notification ->
-                if (session.userId() != account || !session.isAuthenticated.value) return true
+                deliver(notification, account)
 
-                if (!notification.actorDeleted) deliver(notification, account)
+                if (!current(account)) return true
+
                 store.recordSeq(notification.seq)
                 cursor = maxOf(cursor, notification.seq)
             }
@@ -83,8 +89,17 @@ class NotificationCatchUp(
     }
 
     /** What reaches the conversation on screen is read there, a reaction as a message: it rings nowhere. */
-    private suspend fun deliver(notification: SocialNoticeResponse, account: Long?) {
-        val message = pushMessageOf(notification, account)
+    private suspend fun deliver(notification: SocialNoticeResponse, account: AccountKey?) {
+        if (notification.actorDeleted || !current(account)) return
+
+        val post = notification.postId
+        val reply = notification.replyId
+
+        if (post != null && reply != null) notifications.postReplies.emit(PostReplyAlert(post, reply))
+
+        if (!current(account)) return
+
+        val message = pushMessageOf(notification, session.userId())
         val conversation = message.notice.conversationId
 
         if (conversation != null && conversation == conversationOnScreen())

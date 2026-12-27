@@ -9,6 +9,9 @@ import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.core.data.passage.passageReaction
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.comment.discussion.withReactions
+import com.novelrealm.mobile.core.ui.comment.discussion.withVotes
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -87,27 +90,28 @@ class PassageSocialUiStateUpdatesTest {
 
         val answer = CommentReactionsResponse(commentId = 3, reactions = tallies, myReactions = listOf(HEART))
 
-        val updated = thread.withReactions(answer)
+        val updated = thread.map { it.toThreadComment() }.withReactions(answer)
 
         val expected = listOf(
             comment(1, replies = listOf(comment(2), comment(3).copy(reactions = tallies, myReactions = listOf(HEART)))),
         )
 
-        assertEquals(expected, updated)
+        assertEquals(expected.map { it.toThreadComment() }, updated)
     }
 
     @Test
     fun votesReplaceThoseOfTheTargetedRoot() {
         val thread = listOf(comment(1), comment(5, replies = listOf(comment(6))))
 
-        val updated = thread.withVotes(CommentVotesResponse(commentId = 5, likes = 3, dislikes = 1, myVote = 1))
+        val updated = thread.map { it.toThreadComment() }
+            .withVotes(CommentVotesResponse(commentId = 5, likes = 3, dislikes = 1, myVote = 1))
 
         val expected = listOf(
             comment(1),
             comment(5, replies = listOf(comment(6))).copy(likes = 3, dislikes = 1, myVote = 1),
         )
 
-        assertEquals(expected, updated)
+        assertEquals(expected.map { it.toThreadComment() }, updated)
     }
 }
 

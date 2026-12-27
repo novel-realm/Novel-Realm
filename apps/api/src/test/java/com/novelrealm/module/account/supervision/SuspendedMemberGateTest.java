@@ -122,6 +122,9 @@ public class SuspendedMemberGateTest {
             POST   | /api/social/posts/{peerPost}/replies             | {"body": "Another"}
             PUT    | /api/social/posts/{peerPost}/reaction            |
             DELETE | /api/social/posts/{post}/replies/{peerReply}     |
+            POST   | /api/social/posts/{peerPost}/comments            | {"body": "Another"}
+            PATCH  | /api/social/comments/{reply}                     | {"body": "Edited"}
+            DELETE | /api/social/comments/{peerReply}                 |
             PUT    | /api/me/following/{requester}                    |
             PUT    | /api/me/follow-requests/{requester}/accept       |
             PUT    | /api/me/pinned-post                              | {"postId": {quotePost}}
@@ -163,6 +166,15 @@ public class SuspendedMemberGateTest {
         var answer = send(method, path, body);
 
         assertThat(answer.status()).as(answer.body()).isBetween(200, 204);
+    }
+
+    @Test
+    void onlyOnesOwnCommentsAreRemovable() throws Exception {
+        var own = api.get(member, filled("/api/social/comments/{reply}"));
+        var other = api.get(member, filled("/api/social/comments/{peerReply}"));
+
+        assertThat(own.at("/comment/removable").asBoolean()).isTrue();
+        assertThat(other.at("/comment/removable").asBoolean()).isFalse();
     }
 
     @Test

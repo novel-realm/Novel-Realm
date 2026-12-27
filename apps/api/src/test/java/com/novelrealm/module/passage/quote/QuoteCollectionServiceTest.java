@@ -4,14 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +55,7 @@ class QuoteCollectionServiceTest {
                 1L, new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", java.time.Instant.EPOCH),
                 2L, new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", "/c/1", java.time.Instant.EPOCH),
                 3L, new ChapterResponse(3L, OTHER_NOVEL_ID, OTHER_NOVEL_ID, 1, "Other", "/c/1", java.time.Instant.EPOCH)));
-        when(novelCatalog.currentWorkId(NOVEL_ID)).thenReturn(Optional.of(NOVEL_ID));
+        when(novelCatalog.currentWorkIds(anyCollection())).thenAnswer(call -> List.copyOf(call.getArgument(0)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(
                 NOVEL_ID, novel(NOVEL_ID, "Blades"), OTHER_NOVEL_ID, novel(OTHER_NOVEL_ID, "Seas")));
     }
@@ -72,11 +70,11 @@ class QuoteCollectionServiceTest {
                 .thenAnswer(call -> new PageImpl<>(List.of(quote), call.getArgument(1), 1));
 
         Page<QuoteResponse> page = service.list(
-                EMAIL, new QuoteListRequest(null, " 100%_! ", "OLDEST", 0, 0, QuoteListRequest.DEFAULT_PAGE_SIZE));
+                EMAIL, new QuoteListRequest(null, " 100%_! ", "OLDEST", 0, 0, QuoteListRequest.DEFAULT_PAGE_SIZE, null));
 
         assertThat(search.getValue().pattern()).isEqualTo("%100!%!_!!%");
         assertThat(search.getValue().since()).isEqualTo(Instant.EPOCH);
-        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "createdAt", "id"));
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "created_at", "id"));
         assertThat(pageable.getValue().getPageSize()).isEqualTo(QuoteListRequest.DEFAULT_PAGE_SIZE);
         assertThat(page.getContent()).singleElement().satisfies(response -> {
             assertThat(response.novelTitle()).isEqualTo("Blades");
@@ -93,7 +91,7 @@ class QuoteCollectionServiceTest {
         when(quoteRepository.findQuotes(any(), any()))
                 .thenAnswer(call -> new PageImpl<>(quotes, call.getArgument(1), quotes.size()));
 
-        Page<QuoteResponse> page = service.list(EMAIL, new QuoteListRequest(null, null, null, 0, 0, 20));
+        Page<QuoteResponse> page = service.list(EMAIL, new QuoteListRequest(null, null, null, 0, 0, 20, null));
 
         assertThat(page.getContent()).extracting(QuoteResponse::chapterRef).containsExactly(first, other, first);
         assertThat(page.getContent()).extracting(QuoteResponse::novelRef)
@@ -103,14 +101,12 @@ class QuoteCollectionServiceTest {
 
     @Test
     void keepsTheQuotesOfTheChaptersOfTheNovelAsked() {
-        when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
-                new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", java.time.Instant.EPOCH), new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", "/c/1", java.time.Instant.EPOCH)));
         ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
-        when(quoteRepository.findQuotesInChapters(search.capture(), any())).thenReturn(Page.empty());
+        when(quoteRepository.findQuotes(search.capture(), any())).thenReturn(Page.empty());
 
-        service.list(EMAIL, new QuoteListRequest(NOVEL_ID, null, null, 7, 0, 20));
+        service.list(EMAIL, new QuoteListRequest(NOVEL_ID, null, null, 7, 0, 20, null));
 
-        assertThat(search.getValue().chapterIds()).containsExactly(1L, 2L);
+        assertThat(search.getValue().novelIds()).containsExactly(NOVEL_ID);
         assertThat(search.getValue().pattern()).isEqualTo("%");
         assertThat(search.getValue().since()).isAfter(Instant.now().minusSeconds(8 * 24 * 3600));
     }
@@ -118,25 +114,23 @@ class QuoteCollectionServiceTest {
     @Test
     void keepsTheQuotesOfTheWorkAMergeMovedTheNovelInto() {
         long absorbedId = 9L;
-        when(novelCatalog.currentWorkId(absorbedId)).thenReturn(Optional.of(NOVEL_ID));
-        when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of(
-                new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", java.time.Instant.EPOCH)));
+        when(novelCatalog.currentWorkIds(Set.of(absorbedId))).thenReturn(List.of(NOVEL_ID));
         ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
-        when(quoteRepository.findQuotesInChapters(search.capture(), any())).thenReturn(Page.empty());
+        when(quoteRepository.findQuotes(search.capture(), any())).thenReturn(Page.empty());
 
-        service.list(EMAIL, new QuoteListRequest(absorbedId, null, null, 0, 0, 20));
+        service.list(EMAIL, new QuoteListRequest(absorbedId, null, null, 0, 0, 20, null));
 
-        assertThat(search.getValue().chapterIds()).containsExactly(1L);
+        assertThat(search.getValue().novelIds()).containsExactly(NOVEL_ID);
     }
 
     @Test
-    void answersAnEmptyPageForANovelWithoutChapters() {
-        when(chapterCatalog.chaptersOfNovel(NOVEL_ID)).thenReturn(List.of());
+    void combinesSelectedNovelsWithTheSingleWorkWithoutDuplicates() {
+        ArgumentCaptor<QuoteSearch> search = ArgumentCaptor.forClass(QuoteSearch.class);
+        when(quoteRepository.findQuotes(search.capture(), any())).thenReturn(Page.empty());
 
-        Page<QuoteResponse> page = service.list(EMAIL, new QuoteListRequest(NOVEL_ID, null, null, 0, 0, 20));
+        service.list(EMAIL, new QuoteListRequest(NOVEL_ID, null, null, 0, 0, 20, List.of(NOVEL_ID, OTHER_NOVEL_ID)));
 
-        assertThat(page.getTotalElements()).isZero();
-        verify(quoteRepository, never()).findQuotesInChapters(any(), any());
+        assertThat(search.getValue().novelIds()).containsExactly(NOVEL_ID, OTHER_NOVEL_ID);
     }
 
     @Test

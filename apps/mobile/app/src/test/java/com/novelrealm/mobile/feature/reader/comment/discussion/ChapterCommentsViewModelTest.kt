@@ -1,7 +1,5 @@
 package com.novelrealm.mobile.feature.reader.comment.discussion
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import app.cash.turbine.test
 import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.client.model.CommentCountResponse
@@ -11,6 +9,7 @@ import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.client.model.SourceKind
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
@@ -25,6 +24,11 @@ import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.discussion.withDeleted
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadReaction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -40,10 +44,10 @@ import org.junit.Test
 private const val CHAPTER_ID = 7L
 private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
-private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole")
+private val Reply = chapterComment(id = 21, body = "Réponse").copy(userId = 30, pseudo = "Carole", mine = true)
 private val MyRoot = chapterComment(id = 1, body = "Le mien").copy(userId = 10, pseudo = "Moi", mine = true)
 private val AnsweredRoot =
-    chapterComment(id = 2, body = "Racine").copy(userId = 20, pseudo = "Bob", replies = listOf(Reply))
+    chapterComment(id = 2, body = "Racine").copy(userId = 20, pseudo = "Bob", mine = true, replies = listOf(Reply))
 private val LaterRoot = chapterComment(id = 3, body = "Plus tard").copy(userId = 40, pseudo = "Dan")
 
 class ChapterCommentsViewModelTest {
@@ -63,7 +67,7 @@ class ChapterCommentsViewModelTest {
 
         val viewModel = viewModel()
         assertEquals(0, seen.size)
-        viewModel.onAction(ChapterCommentsAction.Seen(Reply.id))
+        viewModel.dispatch(DiscussionAction.Seen(Reply.id))
 
         assertEquals(listOf(SourceKind.CHAPTER_COMMENT to Reply.id), seen)
     }
@@ -108,7 +112,7 @@ class ChapterCommentsViewModelTest {
             val state = awaitItem()
 
             assertFalse(state.isLoading)
-            assertEquals(listOf(MyRoot, AnsweredRoot), state.threads)
+            assertEquals(listOf(MyRoot, AnsweredRoot).map { it.toThreadComment() }, state.threads)
             assertEquals(4L, state.total)
             assertFalse(state.endReached)
             assertTrue(state.gifAvailable)
@@ -182,11 +186,11 @@ class ChapterCommentsViewModelTest {
 
             failure = null
             pages = listOf(listOf(MyRoot))
-            viewModel.onAction(ChapterCommentsAction.Retry)
+            viewModel.dispatch(DiscussionAction.Retry)
 
             val reloaded = expectMostRecentItem()
             assertNull(reloaded.error)
-            assertEquals(listOf(MyRoot), reloaded.threads)
+            assertEquals(listOf(MyRoot).map { it.toThreadComment() }, reloaded.threads)
         }
     }
 
@@ -197,13 +201,13 @@ class ChapterCommentsViewModelTest {
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ChapterCommentsAction.LoadMore)
+            viewModel.dispatch(DiscussionAction.LoadMore)
 
             val state = expectMostRecentItem()
-            assertEquals(listOf(MyRoot, AnsweredRoot, LaterRoot), state.threads)
+            assertEquals(listOf(MyRoot, AnsweredRoot, LaterRoot).map { it.toThreadComment() }, state.threads)
             assertTrue(state.endReached)
 
-            viewModel.onAction(ChapterCommentsAction.LoadMore)
+            viewModel.dispatch(DiscussionAction.LoadMore)
             assertEquals(listOf(0, 1), requestedPages)
         }
     }
@@ -213,8 +217,8 @@ class ChapterCommentsViewModelTest {
         pages = listOf(listOf(MyRoot), listOf(AnsweredRoot), listOf(LaterRoot))
 
         val viewModel = viewModel()
-        viewModel.onAction(ChapterCommentsAction.Reveal(Reply.id))
-        viewModel.onAction(ChapterCommentsAction.Reveal(Reply.id))
+        viewModel.dispatch(DiscussionAction.Reveal(Reply.id))
+        viewModel.dispatch(DiscussionAction.Reveal(Reply.id))
 
         assertEquals(Reply.id, viewModel.uiState.value.highlightedCommentId)
         assertEquals(listOf(0, 1), requestedPages)
@@ -227,7 +231,7 @@ class ChapterCommentsViewModelTest {
         val viewModel = viewModel()
         assertFalse(viewModel.uiState.value.commentMissing)
 
-        viewModel.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
+        viewModel.dispatch(DiscussionAction.Reveal(AnsweredRoot.id))
 
         assertTrue(viewModel.uiState.value.commentMissing)
         assertNull(viewModel.uiState.value.highlightedCommentId)
@@ -239,7 +243,7 @@ class ChapterCommentsViewModelTest {
         failure = IOException("offline")
 
         val viewModel = viewModel()
-        viewModel.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
+        viewModel.dispatch(DiscussionAction.Reveal(AnsweredRoot.id))
 
         assertFalse(viewModel.uiState.value.commentMissing)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
@@ -247,12 +251,12 @@ class ChapterCommentsViewModelTest {
 
     @Test
     fun aLinkToARemovedRootDoesNotHighlightItOrSearchTheRemainingPages() = runTest {
-        val marker = listOf(AnsweredRoot).withoutComment(AnsweredRoot.id, null)
+        val marker = listOf(AnsweredRoot.copy(deleted = true))
         pages = listOf(marker, listOf(LaterRoot))
 
         val model = viewModel()
 
-        model.onAction(ChapterCommentsAction.Reveal(AnsweredRoot.id))
+        model.dispatch(DiscussionAction.Reveal(AnsweredRoot.id))
 
         assertNull(model.uiState.value.highlightedCommentId)
         assertFalse(model.uiState.value.commentMissing)
@@ -267,24 +271,24 @@ class ChapterCommentsViewModelTest {
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
+            viewModel.dispatch(DiscussionAction.Delete(AnsweredRoot.id))
             assertEquals(listOf(AnsweredRoot.id), viewModel.uiState.value.removals.map { it.key })
 
             val preview = viewModel.uiState.value.withPendingRemovals()
             assertTrue(preview.threads.single().deleted)
-            assertEquals(listOf(Reply), preview.threads.single().replies)
+            assertEquals(listOf(Reply).map { it.toThreadComment() }, preview.threads.single().replies)
             assertEquals(1L, preview.total)
 
             viewModel.finishRemoval(undo = true)
-            assertEquals(listOf(AnsweredRoot), viewModel.uiState.value.threads)
+            assertEquals(listOf(AnsweredRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
             assertEquals(2L, viewModel.uiState.value.total)
-            viewModel.onAction(ChapterCommentsAction.Delete(AnsweredRoot, rootId = null))
+            viewModel.dispatch(DiscussionAction.Delete(AnsweredRoot.id))
             viewModel.finishRemoval(undo = false)
 
             val state = expectMostRecentItem()
             assertEquals(preview.threads, state.threads)
             assertEquals(1L, state.total)
-            assertEquals(state, state.withDeleted(AnsweredRoot.id, null))
+            assertEquals(state, state.withDeleted(AnsweredRoot.id))
         }
     }
 
@@ -294,23 +298,23 @@ class ChapterCommentsViewModelTest {
         count = 2
 
         val viewModel = viewModel()
-        val delete = ChapterCommentsAction.Delete(Reply, rootId = AnsweredRoot.id)
+        val delete = DiscussionAction.Delete(Reply.id)
         failure = IOException("offline")
-        viewModel.onAction(delete)
+        viewModel.dispatch(delete)
         viewModel.finishRemoval(undo = false)
 
         val failed = viewModel.uiState.value
         assertTrue(failed.removals.isEmpty())
-        assertEquals(listOf(AnsweredRoot), failed.threads)
+        assertEquals(listOf(AnsweredRoot).map { it.toThreadComment() }, failed.threads)
         assertEquals(OFFLINE_MESSAGE, failed.actionError)
         assertEquals(2L, failed.total)
 
         failure = null
-        viewModel.onAction(delete)
+        viewModel.dispatch(delete)
         viewModel.finishRemoval(undo = false)
 
         val removed = viewModel.uiState.value
-        assertEquals(listOf(AnsweredRoot.copy(replies = emptyList())), removed.threads)
+        assertEquals(listOf(AnsweredRoot.copy(replies = emptyList())).map { it.toThreadComment() }, removed.threads)
         assertEquals(1L, removed.total)
     }
 
@@ -321,13 +325,13 @@ class ChapterCommentsViewModelTest {
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            viewModel.onAction(ChapterCommentsAction.React(commentId = 21, emoji = "🔥"))
-            viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = -1))
+            viewModel.dispatch(DiscussionAction.React(commentId = 21, emoji = "🔥"))
+            viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = -1))
 
             val root = expectMostRecentItem().threads.single()
-            assertEquals(listOf(EmojiTallyResponse(count = 1, emoji = "🔥")), root.replies.single().reactions)
+            assertEquals(listOf(ThreadReaction("🔥", 1, true)), root.replies.single().reactions)
             assertEquals(listOf("🔥"), root.replies.single().myReactions)
-            assertEquals(1L, root.dislikes)
+            assertEquals(1L, root.dislikeCount)
             assertEquals(-1, root.myVote)
         }
     }
@@ -340,11 +344,11 @@ class ChapterCommentsViewModelTest {
 
         viewModel.uiState.test {
             failure = IOException("offline")
-            viewModel.onAction(ChapterCommentsAction.React(commentId = 2, emoji = "🔥"))
+            viewModel.dispatch(DiscussionAction.React(commentId = 2, emoji = "🔥"))
 
             val state = expectMostRecentItem()
             assertEquals(OFFLINE_MESSAGE, state.actionError)
-            assertEquals(listOf(AnsweredRoot), state.threads)
+            assertEquals(listOf(AnsweredRoot).map { it.toThreadComment() }, state.threads)
         }
     }
 
@@ -361,13 +365,13 @@ class ChapterCommentsViewModelTest {
         }
 
         val viewModel = viewModel()
-        repeat(2) { viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = 1)) }
+        repeat(2) { viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1)) }
         assertEquals(1, viewModel.uiState.value.threads.single().myVote)
 
         refused.complete(Unit)
 
         assertEquals(1, sent)
-        assertEquals(listOf(AnsweredRoot), viewModel.uiState.value.threads)
+        assertEquals(listOf(AnsweredRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)
     }
 
@@ -381,12 +385,12 @@ class ChapterCommentsViewModelTest {
         }
 
         val viewModel = viewModel()
-        viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = 1))
+        viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1))
         failure = IOException("offline")
-        viewModel.onAction(ChapterCommentsAction.React(commentId = 2, emoji = "🔥"))
+        viewModel.dispatch(DiscussionAction.React(commentId = 2, emoji = "🔥"))
         accepted.complete(Unit)
 
-        assertEquals(1L, viewModel.uiState.value.threads.single().likes)
+        assertEquals(1L, viewModel.uiState.value.threads.single().likeCount)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)
     }
 
@@ -396,14 +400,14 @@ class ChapterCommentsViewModelTest {
 
         val viewModel = viewModel()
         failure = IOException("offline")
-        viewModel.onAction(ChapterCommentsAction.Vote(commentId = 2, value = 1))
+        viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1))
 
-        viewModel.onAction(ChapterCommentsAction.StartNewThread)
+        viewModel.dispatch(DiscussionAction.StartNewThread)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)
         assertNull(viewModel.uiState.value.sendError)
 
         failure = null
-        viewModel.onAction(ChapterCommentsAction.React(commentId = 2, emoji = "🔥"))
+        viewModel.dispatch(DiscussionAction.React(commentId = 2, emoji = "🔥"))
         assertNull(viewModel.uiState.value.actionError)
     }
 
@@ -431,4 +435,4 @@ class ChapterCommentsViewModelTest {
 
 /** Ends the notice of the only removal waiting, with « Annuler » when [undo]. */
 private fun ChapterCommentsViewModel.finishRemoval(undo: Boolean) =
-    onAction(ChapterCommentsAction.FinishRemoval(uiState.value.removals.single().notice.id, undo))
+    dispatch(DiscussionAction.FinishRemoval(uiState.value.removals.single().notice.id, undo))

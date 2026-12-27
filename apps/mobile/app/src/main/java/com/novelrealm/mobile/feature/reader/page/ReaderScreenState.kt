@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
@@ -153,6 +154,9 @@ class ReaderScreenState internal constructor(
     val swipe: ChapterSwipeState,
     val focus: PassageFocus,
 ) {
+    var palette by mutableStateOf(ReactionPalette())
+        internal set
+
     val blocks: List<String> get() = quote.blocks
 
     /** The id the comments and reactions of the chapter go by; [NO_CHAPTER_ID] while the server gives it none. */
@@ -254,24 +258,23 @@ internal fun progressFromScroll(previous: Int, current: Int, inDiscussion: Boole
         !inDiscussion }
 
 /**
- * The state of the page of the chapter [pageKey], which brings [focus] into view on opening; [focus] is kept per
- * chapter. Its community goes by [chapterId], which the chapter may receive later without its page moving.
+ * The page survives changes to the community id in [keys] and to the palette of the open picker.
  */
 @Composable
 fun rememberReaderScreenState(
-    pageKey: Long, quote: QuoteSelectionState, focus: PassageFocus = PassageFocus(), chapterId: Long = pageKey,
+    keys: ChapterKeys, quote: QuoteSelectionState, focus: PassageFocus, palette: ReactionPalette,
 ): ReaderScreenState {
     val chrome = rememberReaderChromeState()
     val swipe = rememberChapterSwipeState()
-    val page = key(pageKey) {
+    val page = key(keys.page) {
         rememberSaveable(quote.blocks, saver = ChapterList.saver(quote.blocks)) {
             ChapterList(LazyListState(), quote.blocks)
         }
     }
 
-    return remember(chapterId, pageKey, quote, chrome, page, swipe, focus) {
-        ReaderScreenState(ChapterKeys(pageKey, chapterId), quote, chrome, page, swipe, focus)
-    }
+    return remember(keys, quote, chrome, page, swipe, focus) {
+        ReaderScreenState(keys, quote, chrome, page, swipe, focus)
+    }.also { it.palette = palette }
 }
 
 /**

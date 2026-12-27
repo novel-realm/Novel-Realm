@@ -1,56 +1,40 @@
 package com.novelrealm.mobile.core.ui.activity
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.CardRatio
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.icon.NrIcon
-import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
-import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
-import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.designsystem.theme.post
-import com.novelrealm.mobile.core.designsystem.theme.postFocus
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.ui.attachment.quote.QuoteImage
+import com.novelrealm.mobile.core.ui.attachment.quote.QuotePrint
+import com.novelrealm.mobile.core.ui.attachment.quote.cardRatio
+import com.novelrealm.mobile.core.ui.attachment.quote.rememberQuotePrint
+import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
+import com.novelrealm.mobile.core.ui.bookcard.BookHeading
+import com.novelrealm.mobile.core.ui.bookcard.BookPlacement
+import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
+import com.novelrealm.mobile.core.ui.bookcard.heading
+import com.novelrealm.mobile.core.ui.gif.attachedGif
+import com.novelrealm.mobile.core.ui.mention.MentionGestures
+import com.novelrealm.mobile.core.ui.mention.MentionedText
+import com.novelrealm.mobile.core.ui.postcaption.Caption
+import com.novelrealm.mobile.core.ui.postcaption.PostText
 
 @Composable
 fun PostModerationLabel(post: SocialPostResponse, modifier: Modifier = Modifier) {
@@ -70,114 +54,92 @@ fun PostDeletionLabel(post: SocialPostResponse, modifier: Modifier = Modifier) {
     NrText(NrTextRole.Secondary, stringResource(label), modifier)
 }
 
-/**
- * The words of a post, then what it carries: the card of a quote, the text of a review, or its images. [focused] is the
- * post a page is about: its words in the larger size and never cut, its media across the page.
- */
 @Composable
-fun PostBody(post: SocialPostResponse, events: PostMediaActions, focused: Boolean = false) {
-    val content = post.content ?: return
-    val words = post.words()
-    val space = if (focused) NrSpace.md else NrSpace.sm
-    val media = if (words.isEmpty()) Modifier else Modifier.padding(top = space)
+internal fun SocialPostResponse.rememberArticleHeading(reason: NrVeilReason?): HeadingBook? {
+    val book = articleBook(reason) ?: return null
+    val rating = (content?.rating ?: veil?.rating).takeUnless { attachmentDeleted }
 
-    words.forEachIndexed { index, text ->
-        PostText(text, focused, if (index == 0) Modifier else Modifier.padding(top = NrSpace.sm))
+    return remember(book, reason, rating) { book.heading(reason, rating) }
+}
+
+@Composable
+fun PostBookCard(post: SocialPostResponse, veil: NrVeilReason?, open: () -> Unit, modifier: Modifier = Modifier) {
+    val heading = post.rememberArticleHeading(veil) ?: return
+
+    BookCardFrame(modifier.fillMaxWidth(), NrSpace.sm, open) {
+        BookHeading(heading, BookPlacement.Inline)
     }
+}
+
+@Composable
+fun PostBody(post: SocialPostResponse, events: PostMediaActions) {
+    if (post.deleted) return
+
+    PostWords(post, events, PostFormat.Activity)
+    PostAttachment(post, events, PostFormat.Activity)
+}
+
+@Composable
+internal fun PostAttachment(post: SocialPostResponse, events: PostMediaActions, format: PostFormat,
+    modifier: Modifier = Modifier) {
+    val content = post.content ?: return
+    val gap = when {
+        format != PostFormat.Activity && post.kind == SocialPostKind.REVIEW -> NrSpace.md
+        format != PostFormat.Activity -> NrLayout.resultPadding
+        content.text == null -> NrSpace.none
+        else -> NrSpace.sm
+    }
+
+    val inset = modifier.padding(top = gap)
 
     when {
-        post.attachmentDeleted -> PostDeletionLabel(post, media)
-        post.kind == SocialPostKind.QUOTE -> PostCard(post, events, focused, media)
-        content.media.isNotEmpty() -> PostImages(content.media, events, media)
-    }
-}
-
-private fun SocialPostResponse.words(): List<String> {
-    val review = content?.reviewText.takeIf { kind == SocialPostKind.REVIEW && !attachmentDeleted }
-
-    return listOfNotNull(content?.text, review)
-}
-
-/** At most eight lines in a timeline, then « Afficher plus » shows the rest in place; a page shows it whole. */
-@Composable
-private fun PostText(text: String, focused: Boolean, modifier: Modifier = Modifier) {
-    var expanded by rememberSaveable(text) { mutableStateOf(focused) }
-    var overflows by remember(text) { mutableStateOf(false) }
-    val type = MaterialTheme.typography
-    val colors = materialAppearance().colors
-
-    Column(modifier) {
-        NrText(NrTextRole.Inherit, text,
-            options = NrTextOptions(color = colors.ink, style = if (focused) type.postFocus else type.post,
-                maxLines = if (expanded) Int.MAX_VALUE else MAX_LINES, overflow = TextOverflow.Ellipsis,
-                onTextLayout = { overflows = it.hasVisualOverflow }))
-
-        if (overflows && !expanded) {
-            NrText(NrTextRole.Post, stringResource(R.string.ui_post_show_more_label),
-                Modifier.padding(top = NrSpace.hair).clip(NrShape.small)
-                    .clickable(onClickLabel = stringResource(R.string.ui_post_expand_description)) { expanded = true },
-                NrTextOptions(color = colors.accentInk))
+        post.attachmentDeleted -> PostDeletionLabel(post, inset)
+        post.kind == SocialPostKind.REVIEW -> content.reviewText?.let {
+            PostText(Caption(MentionedText(it, emptyList())), format, inset)
         }
+
+        post.kind == SocialPostKind.QUOTE -> PostCard(post, events, inset)
+        content.gif != null -> PostGif(content.gif.attachedGif(), inset)
+        content.photos.isNotEmpty() -> PostImages(content.photos, events, format, inset)
     }
 }
 
-/**
- * The card of a quote as La Forge prints it from its author's design, at the design's ratio, start-aligned and at most
- * [MAX_CARD] tall in a timeline, so that a card never takes more than half a screen, or [MAX_FOCUSED_CARD] on its page.
- * Its box has its size before it prints, so nothing moves: a skeleton while it prints, a broken image where it could
- * not. A tap opens it in the viewer.
- */
 @Composable
-private fun PostCard(post: SocialPostResponse, events: PostMediaActions, focused: Boolean,
+internal fun PostWords(post: SocialPostResponse, events: PostMediaActions, format: PostFormat,
     modifier: Modifier = Modifier) {
+    val content = post.content ?: return
+    val body = content.text ?: return
+
+    // A post in a message is one target: its mentions are coloured and open nothing by themselves.
+    val gestures = MentionGestures(events.member, events.menu).takeUnless { format == PostFormat.Message }
+    val caption = Caption(MentionedText(body, content.mentions), gestures,
+        selectable = !post.mine || events.menu == null)
+
+    PostText(caption, format, modifier)
+}
+
+@Composable
+private fun PostCard(post: SocialPostResponse, events: PostMediaActions, modifier: Modifier = Modifier) {
     val quoted = post.content?.quotedText.orEmpty()
-    val ratio = cardRatio(post.content?.card?.design?.ratio)
-    val colors = materialAppearance().colors
+    val ratio = post.content?.card?.design?.ratio
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val height = minOf(maxWidth / ratio, if (focused) MAX_FOCUSED_CARD else MAX_CARD)
-        val width = with(LocalDensity.current) { (height * ratio).roundToPx() }.coerceAtMost(MAX_CARD_PX)
-        val printed by key(post.author) {
-            produceState<CardPrint>(CardPrint.Printing, post.id, quoted, width, post.content?.card) {
-                value = events.card?.invoke(width)?.let { CardPrint.Printed(it.asImageBitmap()) } ?: CardPrint.Failed
-            }
-        }
-
-        val box = Modifier.height(height).aspectRatio(ratio).clip(NrShape.medium)
-            .border(NrLayout.hairline, colors.outline, NrShape.medium)
-            .mediaTap(stringResource(R.string.ui_card_open_description), events) { events.media(0) }
-
-        when (val print = printed) {
-            CardPrint.Printing -> NrSkeletonBlock(box)
-            CardPrint.Failed -> Box(box.background(colors.surfaceSubtle), Alignment.Center) {
-                NrIcon(NrIconSpec(Icons.Outlined.BrokenImage,
-                        stringResource(R.string.ui_card_unavailable_description)),
-                    Modifier.size(NrSize.iconAction))
-            }
-            is CardPrint.Printed -> Image(print.image, stringResource(R.string.ui_card_quote_description, quoted), box,
-                contentScale = ContentScale.Crop)
-        }
+    key(post.id, post.author, post.book, post.content) {
+        PrintedQuoteCard(quoted, ratio, events, modifier)
     }
 }
 
-private sealed interface CardPrint {
-    data object Printing : CardPrint
-    data object Failed : CardPrint
-    data class Printed(val image: ImageBitmap) : CardPrint
+@Composable
+internal fun PrintedQuoteCard(quoted: String, ratio: CardRatio?, events: PostMediaActions,
+    modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val width = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceAtMost(MAX_CARD_PX)
+        val print = rememberQuotePrint(width) { events.card?.invoke(it) }
+        val actual = (print as? QuotePrint.Printed)?.image?.let { it.width.toFloat() / it.height }
+        val box = Modifier.fillMaxWidth().aspectRatio(actual ?: cardRatio(ratio)).clip(NrShape.medium)
+            .mediaTap(stringResource(R.string.ui_card_open_description), events, 0)
+
+        QuoteImage(print, stringResource(R.string.ui_card_quote_description, quoted), box)
+    }
 }
 
-/** The ratio of a card's design, 4:5 when the post has none. */
-fun cardRatio(ratio: CardRatio?): Float = when (ratio) {
-    CardRatio.STORY -> STORY_RATIO
-    CardRatio.SQUARE -> 1f
-    else -> CARD_RATIO
-}
-
-private const val MAX_LINES = 8
 private const val MAX_CARD_PX = 1080
-private val MAX_CARD: Dp = NrSocialGeometry.previewWidth
-private val MAX_FOCUSED_CARD: Dp = NrSocialGeometry.focusedWidth
-
-/** The ratio of La Forge's default card, 4:5. */
-internal const val CARD_RATIO = 4f / 5f
-private const val STORY_RATIO = 9f / 16f

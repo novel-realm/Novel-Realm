@@ -76,7 +76,7 @@ class PassageCommentResponseServiceTest {
     }
 
     @Test
-    void aRemovedSpoilerKeepsTheThreadMarkedWithoutChangingTheReply() {
+    void aRemovedSpoilerLeavesItsReplyReadable() {
         PassageAnnotationEntity root = comment(10L, READER_ID, null);
         root.markSpoiler(true);
         root.attachGif(new GifAttachment("animated", "preview", "provider", 24, 32));
@@ -97,7 +97,7 @@ class PassageCommentResponseServiceTest {
         assertThat(thread.pseudo()).isNull();
         assertThat(thread.avatarUrl()).isNull();
         assertThat(thread.body()).isEmpty();
-        assertThat(thread.spoiler()).isTrue();
+        assertThat(thread.spoiler()).isFalse();
         assertThat(thread.replies()).singleElement().satisfies(kept -> {
             assertThat(kept.deleted()).isFalse();
             assertThat(kept.spoiler()).isFalse();

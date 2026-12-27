@@ -50,12 +50,14 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.bookcard.displayNumber
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
+import com.novelrealm.mobile.core.ui.novel.chapterReference
 import com.novelrealm.mobile.feature.profile.overview.accountFeedback
 
-private const val CARD_RATIO = 4f / 5f
 private const val QUOTE_LINES = 6
 private val TILE_MIN = NrSocialGeometry.pinnedQuoteTile
 
@@ -112,8 +114,8 @@ private fun NoneTile(chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
 @Composable
 private fun QuoteTile(quote: SocialPostResponse, chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
     val colors = materialColors()
-    val chapter = quote.book?.chapterNumber?.let {
-        " · ${stringResource(R.string.common_chapter_number_short, it.toString())}"
+    val chapter = quote.book?.displayNumber?.let {
+        " · ${chapterReference("", it).resolve()}"
     }.orEmpty()
 
     Box(Modifier.tile(chosen, enabled, choose).background(colors.surfaceRaised)) {
@@ -141,8 +143,8 @@ private fun Modifier.tile(chosen: Boolean, enabled: Boolean, choose: () -> Unit)
     val ring = if (chosen) Modifier.border(NrLayout.focusStroke, MaterialTheme.colorScheme.primary, NrShape.medium)
         else Modifier
 
-    return aspectRatio(CARD_RATIO).clip(NrShape.medium).then(ring).selectable(chosen, enabled, Role.RadioButton,
-        onClick = choose)
+    return aspectRatio(NrSocialGeometry.QUOTE_RATIO).clip(NrShape.medium).then(ring)
+        .selectable(chosen, enabled, Role.RadioButton, onClick = choose)
 }
 
 @Composable

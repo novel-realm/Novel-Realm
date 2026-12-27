@@ -152,20 +152,16 @@ private fun ForgeLane(context: StageContext, launchers: ForgeLaunchers, navigati
             ForgeTool.SIGNATURE -> SignatureLane(context)
             ForgeTool.DISPOSITION -> ArrangeLane(context)
             ForgeTool.PARTAGE -> ShareLane(context, ShareHooks(launchers.save, navigation.onOpenPost,
-                navigation.publisher(context.onAction)))
+                { context.onAction(ForgeAction.Publish) }))
         }
     }
 }
-
-/** “Publish” saves the card on screen first; the forge opened from the composer has none. */
-private fun ForgeNavigation.publisher(onAction: (ForgeAction) -> Unit): (() -> Unit)? =
-    onCompose?.let { { onAction(ForgeAction.Publish) } }
 
 /** Opens the composer on the kept quote's card, once the card on screen is saved. */
 @Composable
 private fun Composing(state: ForgeUiState, navigation: ForgeNavigation, onAction: (ForgeAction) -> Unit) {
     MoveWhenResumed(state.composing) {
-        state.savedQuote?.let { navigation.onCompose?.invoke(it, state.passage) }
+        state.savedQuote?.let { navigation.onCompose(it, state.passage) }
         onAction(ForgeAction.Consumed(ForgeEvent.COMPOSE))
     }
 }

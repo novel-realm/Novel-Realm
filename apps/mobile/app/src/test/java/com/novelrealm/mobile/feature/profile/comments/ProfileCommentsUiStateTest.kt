@@ -57,6 +57,19 @@ class ProfileCommentsUiStateTest {
         assertEquals(listOf(null, offline), state.rows.map { it.revealError })
     }
 
+    @Test
+    fun aCommentStaysOpenAsTheServerOpenedItUntilItsAuthorEditsIt() {
+        val served = comment(1, FIRST_CHAPTER).copy(spoiler = true, edited = true)
+        val opened = mapOf(served.rowId to served)
+
+        fun isOpened(shown: MemberCommentResponse): Boolean =
+            ProfileCommentsUiState(page = ProfilePage(listOf(shown), opened = opened)).rows.single().opened
+
+        assertEquals(true to false, isOpened(served.copy(likes = 3)) to isOpened(served.copy(edited = false)))
+        assertEquals(false to false,
+            isOpened(served.copy(body = "Autre texte")) to isOpened(served.copy(gifUrl = "https://gif.test/2.gif")))
+    }
+
     private fun comment(id: Long, chapter: Long, kind: MemberCommentKind = MemberCommentKind.CHAPTER) =
         MemberCommentResponse(
             blockIndex = null, body = "Texte", chapterId = chapter, chapterNumber = chapter.toInt(),

@@ -33,6 +33,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -107,7 +108,7 @@ class MessageSessionViewModelTest {
         server.received.clear()
         server.open()
 
-        session.onAction(MessageSessionAction.Online)
+        session.onAction(MessageSessionAction.Network(available = true))
 
         assertEquals(listOf("Je lis Roman Beta"), server.texts)
         assertTrue(outbox.unsent.value.isEmpty())
@@ -144,7 +145,7 @@ class MessageSessionViewModelTest {
         server.open()
 
         session.onAction(MessageSessionAction.Remove(ConversationRemoval(CHAT, refuse = false)))
-        session.onAction(MessageSessionAction.Online)
+        session.onAction(MessageSessionAction.Network(available = true))
         assertEquals(emptyList<String>(), server.texts)
 
         session.onAction(MessageSessionAction.Resolve(session.uiState.value.removals.single().notice.id,
@@ -197,6 +198,30 @@ class MessageSessionViewModelTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun aPhoneBackOnlineGetsMissedCountsWithoutWaitingForTheNextRetry() = runTest(main.dispatcher) {
+        offline = true
+
+        val model = sessionOf(flow {
+            if (offline) throw IOException("offline")
+            emit(LiveSignal.Opened)
+            awaitCancellation()
+        })
+
+        model.onAction(MessageSessionAction.Start)
+        model.onAction(MessageSessionAction.Network(available = false))
+        advanceTimeBy(20.seconds)
+
+        unread = CompletableDeferred(NO_UNREAD.copy(unreadConversationCount = 1, unreadCount = 1))
+        offline = false
+        model.onAction(MessageSessionAction.Network(available = true))
+        advanceTimeBy(1.seconds)
+        model.onAction(MessageSessionAction.Stop)
+
+        assertEquals(1L, model.uiState.value.unread.unreadConversationCount)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun aReconnectionLooksForUndeliveredMessagesWithoutReadingTheWholeInbox() = runTest(main.dispatcher) {
         val connection = flow {
             emit(LiveSignal.Opened)
@@ -213,6 +238,32 @@ class MessageSessionViewModelTest {
 
         assertEquals(listOf(FilterConversations.UNREAD, FilterConversations.REQUESTS, FilterConversations.ARCHIVED),
             folders)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aBlockRefreshesTheCountWithoutLookingForMissedDeliveriesInEveryFolder() = runTest(main.dispatcher) {
+        val connection = flow {
+            emit(LiveSignal.Opened)
+            delay(1.seconds)
+            emit(LiveSignal.Received(ServerSentEvent("messaging",
+                """{"conversationId":null,"expiresAt":null,"kind":"REFRESH","messageId":null,"typing":null}""")))
+            awaitCancellation()
+        }
+
+        val model = sessionOf(connection)
+        unread = CompletableDeferred(UnreadResponse(0, 0, 0, 2, 2))
+        model.onAction(MessageSessionAction.Start)
+        advanceTimeBy(1.seconds)
+        assertTrue(folders.isNotEmpty())
+        folders.clear()
+
+        unread = CompletableDeferred(UnreadResponse(0, 0, 0, 1, 1))
+        advanceTimeBy(1.seconds)
+        model.onAction(MessageSessionAction.Stop)
+
+        assertEquals(1L, model.uiState.value.unread.unreadConversationCount)
+        assertEquals(emptyList<FilterConversations>(), folders)
     }
 
     @Test

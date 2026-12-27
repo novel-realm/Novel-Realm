@@ -57,8 +57,8 @@ import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
-import com.novelrealm.mobile.feature.explore.favorite.FavoriteDialog
-import com.novelrealm.mobile.feature.explore.favorite.FavoriteEvents
+import com.novelrealm.mobile.core.ui.favorite.FavoriteDialog
+import com.novelrealm.mobile.core.ui.favorite.FavoriteEvents
 import com.novelrealm.mobile.feature.explore.novelgrid.DisplayMenu
 import com.novelrealm.mobile.feature.explore.novelgrid.NovelGridDisplay
 import com.novelrealm.mobile.feature.explore.novelgrid.SourceNovelGrid

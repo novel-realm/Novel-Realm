@@ -20,7 +20,7 @@ class SpoilerFlushTest {
         }
 
         assertFalse(isSpoilerGated("GET", "/api/novels/3/comment-counts"))
-        assertTrue(isSpoilerGated("GET", "/api/novels/3/reviews"))
+        assertFalse(isSpoilerGated("GET", "/api/novels/3/reviews"))
     }
 
     @Test

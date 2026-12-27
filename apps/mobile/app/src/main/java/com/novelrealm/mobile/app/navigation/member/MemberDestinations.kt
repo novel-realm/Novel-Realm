@@ -1,18 +1,19 @@
 package com.novelrealm.mobile.app.navigation.member
 
-import com.novelrealm.mobile.core.ui.report.reporting
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.cardprinter.printingCards
 import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
 import com.novelrealm.mobile.app.navigation.inbox.rememberReadAgain
+import com.novelrealm.mobile.app.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.app.sendto.openOrSend
 import com.novelrealm.mobile.app.shell.feedNavigation
 import com.novelrealm.mobile.app.shell.profileNavigation
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
+import com.novelrealm.mobile.core.ui.report.reporting
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.feature.member.lists.MemberListsNavigation
 import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
@@ -30,22 +31,26 @@ import com.novelrealm.mobile.feature.profile.showcase.ShowcaseScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileScreen
+import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostScreen
 
 internal fun EntryProviderScope<NavKey>.memberDestinations(stack: RouteStack, send: (SendItem) -> Unit,
-    books: (CommunityBook) -> Unit) {
+    books: (CommunityBook) -> Unit, compose: (BubbleNavigation.Entry) -> Unit) {
     screen<PostRoute>(stack) { nav ->
-        val open: (Any) -> Unit = { nav.openOrSend(it, send, books) }
+        val open: (Any) -> Unit = { nav.openOrSend(it, send, books, compose) }
         val feed = feedNavigation(open) { open(it) }.printingCards()
         val route = nav.route<PostRoute>()
 
-        PostScreen(route, PostNavigation(feed, nav.back, nav.rememberReadAgain(), nav.rememberArrival(route.replyId)))
+        ReactionPalettePanel { palette ->
+            PostScreen(route, PostNavigation(feed, nav.back, nav.rememberReadAgain(),
+                nav.rememberArrival(route.replyId), palette))
+        }
     }
 
     screen<PublicProfileRoute>(stack) { nav ->
-        val navigation = profileNavigation({ nav.openOrSend(it, send, books) }, nav.back)
+        val navigation = profileNavigation({ nav.openOrSend(it, send, books, compose) }, nav.back)
             .copy(readAgain = nav.rememberReadAgain())
 
         PublicProfileScreen(PublicProfileNavigation(navigation))
@@ -59,7 +64,7 @@ internal fun EntryProviderScope<NavKey>.memberDestinations(stack: RouteStack, se
     screen<MemberListsRoute>(stack) { nav ->
         MemberListsScreen(nav.route(), MemberListsNavigation(nav.back,
             { nav.navigate(PublicProfileRoute(it)) }, { nav.navigate(ConversationRoute(memberId = it)) },
-            reporting()::member, { nav.openOrSend(it, send, books) }, { nav.navigate(ReaderSearchRoute()) }))
+            reporting()::member, { nav.openOrSend(it, send, books, compose) }, { nav.navigate(ReaderSearchRoute()) }))
     }
 
     screen<ShowcaseRoute>(stack) { nav -> ShowcaseScreen(ShowcaseNavigation(nav.back)) }

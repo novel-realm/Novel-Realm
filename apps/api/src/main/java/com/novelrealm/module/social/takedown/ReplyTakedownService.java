@@ -22,15 +22,23 @@ public class ReplyTakedownService {
 
     /** Whether it was shown and is now hidden. */
     public boolean hide(long id) {
-        return change(id, "UPDATE social_reply SET hidden_at = now() WHERE id = ? AND hidden_at IS NULL");
+        return change(id, jdbc.sql("UPDATE social_reply SET hidden_at = now() WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL")
+                .param(id));
+    }
+
+    public boolean markSpoiler(long id, boolean spoiler) {
+        return change(id, jdbc.sql("""
+                UPDATE social_reply SET moderator_spoiler = ? WHERE id = ? AND deleted_at IS NULL AND moderator_spoiler <> ?
+                """).params(spoiler, id, spoiler));
     }
 
     public void restore(long id) {
-        change(id, "UPDATE social_reply SET hidden_at = NULL WHERE id = ? AND hidden_at IS NOT NULL");
+        change(id, jdbc.sql("UPDATE social_reply SET hidden_at = NULL WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NOT NULL")
+                .param(id));
     }
 
-    private boolean change(long id, String update) {
-        if (jdbc.sql(update).param(id).update() == 0) {
+    private boolean change(long id, JdbcClient.StatementSpec update) {
+        if (update.update() == 0) {
             return false;
         }
 

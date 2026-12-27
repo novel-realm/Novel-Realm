@@ -95,12 +95,16 @@ class WorkMergeGateTest {
         long kept = work("Kept");
         long absorbed = work("Absorbed");
         long readerId = users.getLast();
+        jdbc.sql("UPDATE novels SET author = 'Zogarth' WHERE id = ?").param(kept).update();
         jdbc.sql("INSERT INTO review (user_id, novel_id, rating, created_at, updated_at) VALUES (?, ?, 4, now(), now())")
                 .params(readerId, absorbed).update();
 
         merge(ADMIN, kept, absorbed, 200);
 
-        assertThat(read(get("/api/novels/" + absorbed + "/reviews/summary")).get("count").asLong()).isOne();
+        JsonNode summary = read(get("/api/novels/" + absorbed + "/reviews/summary"));
+
+        assertThat(summary.get("count").asLong()).isOne();
+        assertThat(summary.path("novelAuthor").asString()).isEqualTo("Zogarth");
         assertThat(read(get("/api/novels/" + absorbed + "/reviews/me")).get("rating").asInt()).isEqualTo(4);
         assertThat(read(get("/api/novels/" + absorbed + "/reviews")).get("content").size()).isOne();
         assertThat(read(get("/api/novels/" + absorbed + "/comment-counts")).isObject()).isTrue();

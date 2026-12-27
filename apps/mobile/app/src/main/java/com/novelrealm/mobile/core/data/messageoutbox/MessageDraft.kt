@@ -8,6 +8,7 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.data.messagecache.withoutProfile
 import com.novelrealm.mobile.core.ui.mention.asWritten
 import com.novelrealm.mobile.core.ui.mention.findMentionSpans
 import java.util.UUID
@@ -15,6 +16,9 @@ import kotlinx.serialization.Serializable
 
 internal const val MESSAGE_LIMIT = 2000
 internal const val MENTION_LIMIT = 5
+
+@Serializable
+internal data class DraftBook(val novelId: Long, val chapterId: Long?, val number: Double?)
 
 @Serializable
 internal data class MessageDraft(
@@ -26,6 +30,8 @@ internal data class MessageDraft(
     val reply: ReplyResponse? = null,
     val editingId: Long? = null,
     val mentions: List<DirectMentionResponse> = emptyList(),
+    val spoiler: Boolean = false,
+    val book: DraftBook? = null,
 ) {
     val valid get() = (kind != MessageKind.TEXT || text.isNotBlank()) && text.codePointCount(0,
         text.length) <= MESSAGE_LIMIT
@@ -36,20 +42,11 @@ internal data class MessageDraft(
     val mentionedIds get() = findMentionSpans(text, mentions.map { it.asWritten() })
         .map { it.userId }.distinct()
 
-    /** The messages this draft sends: an attachment with text goes as the card, then the text. */
-    fun split(): List<MessageDraft> {
-        if (!attached || text.isBlank()) return listOf(if (attached) copy(text = "", mentions = emptyList()) else this)
-
-        return listOf(copy(text = "", mentions = emptyList()), MessageDraft(text = text, mentions = mentions))
-    }
-
-    /** « × » drops the reply, then the attachment. */
-    fun cancelled(): MessageDraft = if (reply != null) copy(reply = null)
-        else MessageDraft(text = text, mentions = mentions)
+    fun withoutAttachment() = MessageDraft(text = text, mentions = mentions, spoiler = spoiler, reply = reply)
 
     fun withoutProfile(member: DirectMemberResponse): MessageDraft = copy(
         mentions = mentions.filterNot { it.id == member.id },
-        post = post?.let { if (it.author?.id == member.id) it.copy(author = member) else it },
+        post = post?.withoutProfile(member),
     )
 
     fun request(clientId: UUID): DirectMessageRequest {
@@ -63,7 +60,7 @@ internal data class MessageDraft(
 
         return DirectMessageRequest(clientId, kind, gifUrl = gif?.url, gifPreviewUrl = gif?.previewUrl,
             gifId = gif?.id?.takeIf { it.isNotBlank() }, gifWidth = gif?.width, gifHeight = gif?.height,
-            mentionedUserIds = mentionedIds.takeIf { kind == MessageKind.TEXT && it.isNotEmpty() },
-            objectId = objectId, replyToId = reply?.id, text = text.trim().takeIf { kind == MessageKind.TEXT })
+            mentionedUserIds = mentionedIds.takeIf { it.isNotEmpty() },
+            objectId = objectId, replyToId = reply?.id, text = text.trim().ifBlank { null }, spoiler = spoiler)
     }
 }

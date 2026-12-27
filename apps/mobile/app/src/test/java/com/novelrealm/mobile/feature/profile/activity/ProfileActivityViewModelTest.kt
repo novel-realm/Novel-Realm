@@ -25,7 +25,8 @@ class ProfileActivityViewModelTest {
     @get:Rule val main = MainDispatcherRule()
     private val review = socialPost(2, kind = SocialPostKind.REVIEW)
     private val note = socialPost(1)
-    private val posts = listOf(review, note)
+    private var posts = listOf(review, note)
+    private val open = socialPost(note.id, text = "First ending")
     private var waiting: CompletableDeferred<Unit>? = null
     private val previews = mutableListOf<Boolean>()
     private val feed = object : SocialFeedApi by unusedApi() {
@@ -38,6 +39,8 @@ class ProfileActivityViewModelTest {
         }
 
         override suspend fun post(id: Long, preview: Boolean?) = note.copy(replyCount = 3)
+
+        override suspend fun reveal(id: Long) = open
     }
 
     private val moderation = object : PostModerationApi by unusedApi() {
@@ -60,6 +63,34 @@ class ProfileActivityViewModelTest {
     }
 
     @Test
+    fun returningKeepsTheRevealedTextWithFreshCountsOnlyUntilTheAuthorEditsIt() = runTest {
+        val hidden = note.copy(spoilerHidden = true)
+        posts = listOf(hidden)
+
+        val timeline = visitor()
+        timeline.onAction(ProfileActivityAction.Reveal(note.id))
+        assertEquals(listOf(open), timeline.uiState.value.page.items)
+
+        posts = listOf(hidden.copy(replyCount = 4, reactionCount = 2))
+        timeline.onAction(ProfileActivityAction.Returned)
+        assertEquals(listOf(open.copy(replyCount = 4, reactionCount = 2)), timeline.uiState.value.page.items)
+
+        posts = listOf(hidden.copy(updatedAt = "2026-12-06T14:00:00Z", edited = true))
+        timeline.onAction(ProfileActivityAction.Returned)
+        assertEquals(posts, timeline.uiState.value.page.items)
+    }
+
+    @Test
+    fun aPostEditedSinceTheListLoadedOpensOnItsNewWords() = runTest {
+        posts = listOf(note.copy(spoilerHidden = true, updatedAt = "2026-12-01T12:00:00Z"))
+
+        val timeline = visitor()
+        timeline.onAction(ProfileActivityAction.Reveal(note.id))
+
+        assertEquals(listOf(open), timeline.uiState.value.page.items)
+    }
+
+    @Test
     fun anOpenProfileFollowsTheHideAndUndoFromTheFeed() = runTest {
         val timeline = visitor()
 
@@ -68,6 +99,40 @@ class ProfileActivityViewModelTest {
 
         publications.hidePost(note, false)
         assertEquals(posts, timeline.uiState.value.page.items)
+    }
+
+    @Test
+    fun aPostEditStaysInItsPlaceAndDoesNotRevealTheAuthorsCopyInVisitorPreview() = runTest {
+        val timeline = visitor()
+        val preview = visitor(preview = true)
+        val own = socialPost(4, text = "Before").copy(mine = true)
+        val latest = socialPost(5, text = "Latest").copy(mine = true)
+        val saved = own.copy(content = own.content?.copy(text = "After"), edited = true)
+
+        publications.announce(PostChange.Published(own))
+        publications.announce(PostChange.Published(latest))
+        publications.announce(PostChange.Edited(saved))
+
+        assertEquals(listOf(latest, saved, review, note), timeline.uiState.value.page.items)
+        assertEquals(posts, preview.uiState.value.page.items)
+    }
+
+    @Test
+    fun theAuthorCanUndoAWithdrawalFromActivity() = runTest {
+        val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi())
+        val owner = ProfileTabKey(note.author.id, true, false, note.author.pseudo)
+        val timeline = ProfileActivityViewModel(owner.savedIn(SavedStateHandle()), content)
+        val own = socialPost(4, text = "Hello").copy(mine = true)
+        publications.announce(PostChange.Published(own))
+
+        timeline.onAction(ProfileActivityAction.Delete(own))
+
+        val notice = timeline.uiState.value.removals.single().notice.id
+        assertEquals(posts, timeline.uiState.value.page.items)
+
+        timeline.onAction(ProfileActivityAction.Resolve(notice, undo = true))
+
+        assertEquals(listOf(own, review, note), timeline.uiState.value.page.items)
     }
 
     @Test

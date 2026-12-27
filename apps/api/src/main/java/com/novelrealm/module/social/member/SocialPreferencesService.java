@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
+import com.novelrealm.module.social.feed.PostActivityEvent;
 import com.novelrealm.module.social.member.SocialPreferencesResponse.SpoilerMode;
 
 @Service
@@ -41,7 +42,9 @@ class SocialPreferencesService {
         long owner = access.viewer(email);
         access.lockMembers(owner, owner);
 
-        if (patch.showsMoreThan(preferences(owner))) {
+        var previous = preferences(owner);
+
+        if (patch.showsMoreThan(previous)) {
             policy.requireNotSuspended(owner);
         }
 
@@ -66,6 +69,10 @@ class SocialPreferencesService {
 
         if (Boolean.FALSE.equals(patch.privateProfile())) {
             events.publishEvent(new ProfileOpenedEvent(owner));
+        }
+
+        if (patch.privateProfile() != null && patch.privateProfile() != previous.privateProfile()) {
+            events.publishEvent(new PostActivityEvent.AudienceChanged(owner));
         }
 
         if (patch.sharedShelfIds() != null) {

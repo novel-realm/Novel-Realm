@@ -35,9 +35,11 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
+import com.novelrealm.mobile.feature.reader.page.ChapterKeys
 import com.novelrealm.mobile.feature.reader.page.ChapterPage
 import com.novelrealm.mobile.feature.reader.page.ChapterPageContent
 import com.novelrealm.mobile.feature.reader.page.Community
@@ -84,6 +86,7 @@ fun ReaderScreen(
 
     appearance.ReaderContent(
         uiState = uiState,
+        palette = navigation.palette,
         onAction = { action ->
             when (action) {
                 ReaderAction.Back -> navigation.onBack()
@@ -109,6 +112,7 @@ internal fun NrAppearance.ReaderContent(
     uiState: ReaderUiState,
     onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
+    palette: ReactionPalette = ReactionPalette(),
 ) {
     val chapter = uiState.chapter
     val blocks = remember(chapter?.content) { chapter?.content?.let(::readerBlocks).orEmpty() }
@@ -125,7 +129,7 @@ internal fun NrAppearance.ReaderContent(
         else onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId,
             anchor = range.toRequest(uiState.anchors))))
     }) { quote ->
-        val screen = rememberReaderScreenState(pageKey, quote, focus, chapterId)
+        val screen = rememberReaderScreenState(ChapterKeys(pageKey, chapterId), quote, focus, palette)
         val scope = rememberCoroutineScope()
 
         ReaderSurface(uiState, screen, { action -> screen.act(action, scope, onAction) }, modifier)
@@ -295,14 +299,16 @@ private fun BoxScope.ReaderOverlayPanel(
 }
 
 /** The card a message carries for the chapter read; none while its community is not ready. */
-private fun ReaderUiState.chapterShare(): MessageShareResponse? {
+internal fun ReaderUiState.chapterShare(): MessageShareResponse? {
     val link = community.link.takeIf { community.community == Community.READY }
     val novelId = link?.serverNovelId ?: return null
+    val number = chapter?.chapterNumber?.takeIf { it >= 0 }
 
     return MessageShareResponse(blockIndex = null, chapterId = socialChapterId,
         chapterNumber = link.serverChapterNumber?.toInt() ?: 0, coverUrl = novel?.cover, novelId = novelId,
         novelTitle = novel?.title.orEmpty(), quoteId = null, quoteText = null, spoiler = false, spoilerHidden = false,
-        chapterRef = null, novelRef = null)
+        chapterRef = null, novelRef = null, chapterTitle = chapter?.title,
+        chapterUnnumbered = number == null, chapterSourceNumber = number?.toBigDecimal())
 }
 
 /** The number of the chapter read and its rank among its novel's chapters, as the bars show them. */

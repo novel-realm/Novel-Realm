@@ -34,6 +34,7 @@ private val samples = mapOf(
     NrTextRole.Header to "Publications",
     NrTextRole.Post to "Cette fin change tout. Quelle sera la suite ?",
     NrTextRole.PostName to "Camille",
-    NrTextRole.FocusName to "Alix",
+    NrTextRole.PostWords to "Enfin écrit mon avis.",
+    NrTextRole.PostMeta to "2 h",
     NrTextRole.Inherit to "Texte hérité du composant parent",
 )

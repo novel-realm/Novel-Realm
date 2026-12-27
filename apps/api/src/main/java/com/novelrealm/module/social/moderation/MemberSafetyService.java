@@ -85,6 +85,7 @@ class MemberSafetyService {
         }
 
         reports.submit(viewer, author, Target.POST, post, null, request.code(), detail);
+        events.publishEvent(new PostActivityEvent.PostVisibilityChanged(post, viewer));
     }
 
     /**
@@ -100,12 +101,14 @@ class MemberSafetyService {
         lockReportedAuthor(viewer, authors.replyAuthor());
         access.requireReadable(viewer, authors.postAuthor());
         // Take the post before the reply, in the same order as the last reply's deletion.
-        boolean postExists = jdbc.sql("SELECT id FROM social_post p WHERE p.id = ? AND social_post_allowed(?, p) FOR KEY SHARE")
+        boolean postExists = jdbc.sql("SELECT id FROM social_post p WHERE p.id = ? AND social_post_allowed(?, p) FOR SHARE")
                 .params(post, viewer).query(Long.class).optional().isPresent();
         // The exact reply can be retried after its report hides the last visible reply of a withdrawn thread.
         boolean replyExists = postExists && jdbc.sql("""
-                SELECT id FROM social_reply r WHERE r.id = ? AND r.post_id = ? AND social_reply_visible(?, r, true) FOR KEY SHARE
-                """).params(reply, post, viewer).query(Long.class).optional().isPresent();
+                SELECT id FROM social_reply r WHERE r.id = :reply AND r.post_id = :post AND social_reply_visible(:viewer, r, true)
+                    AND NOT EXISTS (SELECT FROM social_report WHERE reporter_id = :viewer AND kind = 'REPLY' AND reply_id = r.parent_id)
+                FOR UPDATE
+                """).param("reply", reply).param("post", post).param("viewer", viewer).query(Long.class).optional().isPresent();
 
         if (!replyExists) {
             throw SocialAccessService.unavailable();
@@ -117,6 +120,14 @@ class MemberSafetyService {
 
     /** Assign submission ids in commit order for this target, including concurrent reports by different readers. */
     void reportContribution(String email, Target kind, long target, SocialReportRequest request) {
+        if (kind == Target.REPLY) {
+            long post = jdbc.sql("SELECT post_id FROM social_reply WHERE id = ?").param(target)
+                    .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
+            reportReply(email, post, target, request);
+
+            return;
+        }
+
         long viewer = access.viewer(email);
         String query = switch (kind) {
             case REVIEW -> "SELECT user_id FROM review WHERE id = :id AND NOT social_blocked(:viewer, user_id) FOR UPDATE";
@@ -148,7 +159,7 @@ class MemberSafetyService {
         long viewer = access.viewer(email);
         int offset = CursorPageResponse.offset(cursor);
         var rows = jdbc.sql("""
-                SELECT u.id, u.pseudo, u.avatar_url, NULL AS bio, coalesce(f.status, 'NONE') AS relation,
+                SELECT u.id, u.pseudo, u.avatar_url, NULL AS bio, coalesce(f.status, 'NONE') AS relation, f.alerts,
                     EXISTS (SELECT 1 FROM social_follow WHERE follower_id = u.id AND followed_id = :viewer
                         AND status = 'FOLLOWING') AS follows_you,
                     coalesce(p.private_profile, false) AS private_profile, social_muted(:viewer, u.id) AS muted

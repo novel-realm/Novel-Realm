@@ -33,7 +33,7 @@ class ReviewControllerTest {
     private static final String WRITTEN_AT = "2026-01-02T03:04:05Z";
     private static final int MULTIPLE_CHOICES = 300;
     private static final ReviewResponse REVIEW = new ReviewResponse(
-            1L, 3L, "reader", null, 4, "Good", Instant.parse(WRITTEN_AT), Instant.parse(WRITTEN_AT), false, null);
+            1L, 3L, "reader", null, 4, "Good", Instant.parse(WRITTEN_AT), Instant.parse(WRITTEN_AT), false, null, false);
 
     @Autowired
     private MockMvcTester mvc;
@@ -52,7 +52,7 @@ class ReviewControllerTest {
                 .bodyJson().isStrictlyEqualTo("""
                         {"content": [{"id": 1, "userId": 3, "pseudo": "reader", "avatarUrl": null, "rating": 4,
                                       "body": "Good", "createdAt": "2026-01-02T03:04:05Z",
-                                      "updatedAt": "2026-01-02T03:04:05Z", "authorDeleted": false, "postId": null}],
+                                      "updatedAt": "2026-01-02T03:04:05Z", "authorDeleted": false, "spoiler": false, "postId": null}],
                          "page": 0, "size": 10, "totalElements": 1, "totalPages": 1}
                         """);
     }
@@ -70,8 +70,8 @@ class ReviewControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void summarizesTheRatingsOfANovel() {
-        when(reviewService.summarizeWithDistribution(EMAIL, 7L))
-                .thenReturn(new ReviewSummaryResponse(4.5, 2, Map.of(5, 1L, 4, 1L), true));
+        when(reviewService.summarizeWithDistribution(7L))
+                .thenReturn(new ReviewSummaryResponse(4.5, 2, Map.of(5, 1L, 4, 1L), true, "Author"));
 
         assertThat(mvc.get().uri("/api/novels/7/reviews/summary"))
                 .hasStatusOk()

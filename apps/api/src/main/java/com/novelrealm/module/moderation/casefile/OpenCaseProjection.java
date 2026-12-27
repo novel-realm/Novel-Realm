@@ -15,15 +15,12 @@ import com.novelrealm.module.account.directory.SocialReportRequest.ReportReason;
 /** A case and what a decision about it needs. {@code oldestReport} holds its place in the queue, and its pictures. */
 public record OpenCaseProjection(ModerationCaseResponse summary, long targetId, long oldestReport, CasePlaceProjection place) {
 
-    /**
-     * What can be decided, the advised move first: a spoiler is kept for those who read that far rather than hidden. The
-     * thread under a chapter shows no spoiler mark, so its comments can only be hidden.
-     */
+    /** The advised move comes first. */
     public List<ModerationMoveKind> moves() {
         List<ModerationMoveKind> own = switch (summary.kind()) {
-            case PASSAGE_COMMENT -> place.marked() ? List.of(HIDE) : spoilerOrHide(MARK_SPOILER);
+            case CHAPTER_COMMENT, PASSAGE_COMMENT, REPLY, REVIEW -> place.marked() ? List.of(HIDE) : spoilerOrHide(MARK_SPOILER);
             case POST -> place.novelId() == null || place.quotePost() ? List.of(HIDE) : spoilerOrHide(HIDE_UNTIL_CHAPTER);
-            case CHAPTER_COMMENT, REPLY, REVIEW, MESSAGE -> List.of(HIDE);
+            case MESSAGE -> List.of(HIDE);
             case MEMBER -> List.of(CLEAR_PROFILE);
             case CONVERSATION -> List.of();
         };

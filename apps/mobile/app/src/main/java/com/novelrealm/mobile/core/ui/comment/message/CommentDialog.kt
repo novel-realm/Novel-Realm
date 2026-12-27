@@ -1,9 +1,5 @@
 package com.novelrealm.mobile.core.ui.comment.message
 
-import com.novelrealm.mobile.core.ui.report.reporting
-import com.novelrealm.mobile.core.ui.report.ReportTarget
-import com.novelrealm.client.model.Target as ReportKind
-import androidx.compose.material.icons.outlined.Flag
 import android.content.ClipData
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,6 +9,7 @@ import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -53,6 +50,8 @@ import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import com.novelrealm.mobile.core.ui.emoji.picker.EmojiPickerSheet
+import com.novelrealm.mobile.core.ui.report.ReportTarget
+import com.novelrealm.mobile.core.ui.report.reporting
 import kotlinx.coroutines.launch
 
 internal enum class CommentDialogKind { ActionMenu, EmojiPicker }
@@ -102,8 +101,7 @@ internal fun NrAppearance.CommentDialog(menu: CommentDialogState, comment: Threa
         stringResource(R.string.common_report), {
         menu.current = null
 
-        val kind = if (comment.passage) ReportKind.PASSAGE_COMMENT else ReportKind.CHAPTER_COMMENT
-        reports.open(ReportTarget(kind, comment.id, author, comment.pseudo.orEmpty()))
+        reports.open(ReportTarget(actions.reportKind, comment.id, author, comment.pseudo.orEmpty()))
     }, Icons.Outlined.Flag)
 
     val target = comment.reactionTarget(actions.onToggleReaction)

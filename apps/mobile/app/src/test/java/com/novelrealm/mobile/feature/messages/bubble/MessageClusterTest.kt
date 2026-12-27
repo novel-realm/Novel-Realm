@@ -29,6 +29,13 @@ class MessageClusterTest {
     }
 
     @Test
+    fun aSharedItemAndItsNoteHaveTheirOwnCornersAndSpacing() {
+        val run = listOf(message, at(60).copy(kind = MessageKind.CHAPTER), at(120))
+
+        assertEquals(List(3) { NrClusterPosition.Single }, clusterPositions(run, ZoneOffset.UTC))
+    }
+
+    @Test
     fun aReplyStartsAClusterOfItsOwn() {
         val reply = at(10).copy(reply = ReplyResponse("Hi", 4, MessageKind.TEXT, false, 3))
 
@@ -54,16 +61,6 @@ class MessageClusterTest {
 
         assertEquals(listOf(NrClusterPosition.First, NrClusterPosition.Middle, NrClusterPosition.Last,
             NrClusterPosition.Single, NrClusterPosition.Single), clusterPositions(run, ZoneOffset.UTC))
-    }
-
-    @Test
-    fun editsExpireAtFifteenMinutesAndOnlyForSentText() {
-        assertTrue(message.editable(sent.plusSeconds(899)))
-        assertFalse(message.editable(sent.plusSeconds(900)))
-        assertFalse(message.copy(removed = true).editable(sent))
-        assertFalse(message.copy(id = 0).editable(sent))
-        assertFalse(message.copy(kind = MessageKind.GIF).editable(sent))
-        assertFalse(message.copy(createdAt = "invalid").editable(sent))
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.outbox.OutboxPhase
 import com.novelrealm.mobile.core.data.outbox.PostFailure
 import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.review.ReviewDraft
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.serialization.Serializable
 
 data class ReviewsUiState(
     val isLoading: Boolean = true,
@@ -37,14 +37,14 @@ data class ReviewsUiState(
     val hasLoaded: Boolean = false,
     val saved: Boolean = false,
     val connectionFailed: Boolean = false,
-    val editorRoute: Boolean = false,
     val totalReviews: Long = 0,
-    val finishedLocally: Boolean = false,
+    val arrival: Long? = null,
 ) {
-    val showReviewText get() = finishedLocally || summary?.reviewTextVisible == true
     val dirty get() = draft != null
     val myRating get() = draft?.rating ?: myReview?.rating ?: 0
     val myBody get() = draft?.body ?: myReview?.body.orEmpty()
+    val mySpoiler get() = draft?.spoiler ?: myReview?.spoiler ?: false
+    val currentDraft get() = draft ?: ReviewDraft(myReview?.id, myRating, myBody)
     val draftConflict get() = rejected || (draft != null && hasLoaded && draft.reviewId != myReview?.id)
     val busy get() = isSaving || deleting.isNotEmpty()
     val writable get() = hasLoaded && !isLoading && !busy && !draftConflict
@@ -62,8 +62,6 @@ data class ReviewsUiState(
         (failed.reason as? PostFailure.Request)?.error?.toUiText()
             ?: UiText.Resource(R.string.ui_post_interrupted_message)
     }
-
-    val myReviewForm get() = MyReviewForm(myRating, myBody, myReview != null, canSave)
 }
 
 internal fun ReviewsUiState.reloading(replaceDraft: Boolean) = copy(
@@ -111,7 +109,7 @@ internal fun ReviewsUiState.republished(shown: ReviewResponse?, fresh: ReviewRes
 
 internal fun ReviewsUiState.withoutMyReview(review: ReviewResponse, replacement: ReviewResponse? = null) = copy(
     myReview = replacement,
-    draft = if (replacement == null) ReviewDraft(null, review.rating, review.body.orEmpty()) else null,
+    draft = if (replacement == null) ReviewDraft(null, review.rating, review.body.orEmpty(), review.spoiler) else null,
     reviews = reviews.filterNot { it.id == review.id }, totalReviews = (totalReviews - 1).coerceAtLeast(0),
     summary = null,
 )
@@ -123,17 +121,4 @@ internal fun ReviewsUiState.refused(error: ApiResult.Error): ReviewsUiState {
 
     return copy(isSaving = false, rejected = conflict,
         formError = if (conflict) null else error.toUiText())
-}
-
-data class MyReviewForm(val rating: Int, val body: String, val published: Boolean, val canSave: Boolean)
-
-/** A merge can replace the original review. A new draft has no review to overwrite. */
-@Serializable
-data class ReviewDraft(val reviewId: Long?, val rating: Int, val body: String) {
-    /** True while the draft changes nothing of the [published] review, or holds nothing when there is none. */
-    internal fun repeats(published: ReviewResponse?): Boolean =
-        rating == (published?.rating ?: 0) && body == published?.body.orEmpty()
-
-    /** True when the server already has this draft, as after a save whose answer was lost. */
-    internal fun isPublished(published: ReviewResponse?): Boolean = copy(body = body.trim()).repeats(published)
 }

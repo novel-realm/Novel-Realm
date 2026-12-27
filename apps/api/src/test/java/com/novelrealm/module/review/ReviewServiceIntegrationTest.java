@@ -24,13 +24,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
@@ -54,9 +52,6 @@ class ReviewServiceIntegrationTest {
 
     @Autowired
     private ReviewService reviews;
-
-    @MockitoBean
-    private CommunityReportService reports;
 
     @Autowired
     private DataSource dataSource;
@@ -103,7 +98,7 @@ class ReviewServiceIntegrationTest {
     void anEditThatWaitsForAMergeReachesTheSameReviewUnderItsNewWork() throws Exception {
         ReviewResponse original = reviews.upsert(email, novelId, new UpsertReviewRequest(2, "Before"));
 
-        ReviewResponse saved = mergeWhileSaving(new UpsertReviewRequest(5, "After", original.id()));
+        ReviewResponse saved = mergeWhileSaving(new UpsertReviewRequest(5, "After", original.id(), null));
 
         assertThat(saved.id()).isEqualTo(original.id());
         assertThat(reviews.getOwn(email, log.currentWorkOf(novelId)).body()).isEqualTo("After");
@@ -112,7 +107,7 @@ class ReviewServiceIntegrationTest {
 
     @Test
     void aFirstSaveDuringAMergeCanBeRetriedButAnOldEditCannotRestoreADeletedReview() throws Exception {
-        var request = new UpsertReviewRequest(4, "First", 0L);
+        var request = new UpsertReviewRequest(4, "First", 0L, null);
 
         ReviewResponse created = mergeWhileSaving(request);
         long kept = log.currentWorkOf(novelId);
@@ -121,7 +116,7 @@ class ReviewServiceIntegrationTest {
         assertThat(reviews.getOwn(email, kept).id()).isEqualTo(created.id());
 
         reviews.deleteOwn(email, kept, created.id());
-        var edit = new UpsertReviewRequest(5, "Late edit", created.id());
+        var edit = new UpsertReviewRequest(5, "Late edit", created.id(), null);
 
         assertThatThrownBy(() -> reviews.upsert(email, novelId, edit))
                 .isInstanceOfSatisfying(ApiException.class,

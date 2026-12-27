@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,6 +54,22 @@ class DeferredCommitsTest {
         assertEquals(emptyList<Long>(), committed)
         assertEquals(emptyList<PendingCommit<Long>>(), pending)
         assertFalse(removals.resolve("unknown", undo = false))
+    }
+
+    @Test
+    fun closingTheScreenBeforeTheUndoResumesStillRestoresTheItem() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job())
+        val removals = DeferredCommits<Long>(scope) { pending = it }
+        val restored = mutableListOf<Long>()
+        removals.stage(5, UiText.Raw("Message supprimé"), restore = { restored += 5L }) { committed += 5L }
+
+        assertTrue(removals.resolve(pending.single().notice.id, undo = true))
+        scope.cancel()
+        runCurrent()
+
+        assertTrue(committed.isEmpty())
+        assertEquals(listOf(5L), restored)
+        assertTrue(pending.isEmpty())
     }
 
     @Test

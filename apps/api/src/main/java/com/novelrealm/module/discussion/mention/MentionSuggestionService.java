@@ -14,7 +14,7 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 @Service
 public class MentionSuggestionService {
 
-    static final int MAX_SUGGESTIONS = 8;
+    public static final int MAX_SUGGESTIONS = 8;
 
     static final int MAX_PARTICIPANTS = 50;
 

@@ -22,14 +22,16 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
 
     String QUOTES_OF_THE_READER = """
-            from PassageAnnotationEntity a
-            where a.userId = :#{#search.userId()}
-              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.QUOTE
-              and a.createdAt >= :#{#search.since()}
-              and lower(a.quotedText) like :#{#search.pattern()} escape '!'
+            from passage_annotation a
+            join chapters c on c.id = a.chapter_id
+            join novels n on n.id = c.novel_id
+            where a.user_id = :#{#search.userId()} and a.kind = 'QUOTE'
+              and a.created_at >= :#{#search.since()}
+              and (:#{#search.novelIds().isEmpty()} or n.id in (:#{#search.novelIds()}))
+              and (lower(a.quoted_text) like :#{#search.pattern()} escape '!'
+                   or lower(n.title) like :#{#search.pattern()} escape '!'
+                   or lower(c.title) like :#{#search.pattern()} escape '!')
             """;
-
-    String IN_THE_CHAPTERS = " and a.chapterId in :#{#search.chapterIds()}";
 
     @Modifying
     @Query(nativeQuery = true, value = """
@@ -50,12 +52,9 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
             """)
     void deletePrivateAnnotations(@Param("member") Long member);
 
-    @Query(value = "select a " + QUOTES_OF_THE_READER, countQuery = "select count(a) " + QUOTES_OF_THE_READER)
+    @Query(nativeQuery = true, value = "select a.* " + QUOTES_OF_THE_READER,
+            countQuery = "select count(*) " + QUOTES_OF_THE_READER)
     Page<PassageAnnotationEntity> findQuotes(@Param("search") QuoteSearch search, Pageable pageable);
-
-    @Query(value = "select a " + QUOTES_OF_THE_READER + IN_THE_CHAPTERS,
-            countQuery = "select count(a) " + QUOTES_OF_THE_READER + IN_THE_CHAPTERS)
-    Page<PassageAnnotationEntity> findQuotesInChapters(@Param("search") QuoteSearch search, Pageable pageable);
 
     @Query("""
             select a.chapterId as chapterId, count(a) as count
@@ -107,12 +106,7 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
     record QuotedRange(Long userId, Long chapterId, int blockIndex, int startOffset, int endOffset) {
     }
 
-    /**
-     * The quotes of a reader to list: written since {@code since}, whose text is {@code like} the lower-case
-     * {@code pattern} escaped with {@code !}, and, for {@link #findQuotesInChapters}, quoted from one of
-     * {@code chapterIds}. Neither the pattern nor the date is ever null: PostgreSQL cannot type a null parameter and
-     * takes it for {@code bytea}, on which {@code lower} fails.
-     */
-    record QuoteSearch(Long userId, Collection<Long> chapterIds, String pattern, Instant since) {
+    /** An empty selection searches every work in this reader's collection. */
+    record QuoteSearch(Long userId, Collection<Long> novelIds, String pattern, Instant since) {
     }
 }

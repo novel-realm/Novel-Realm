@@ -35,6 +35,20 @@ class AuthInterceptorTest {
     }
 
     @Test
+    fun everyAuthenticatedCallTellsTheServerItVeilsMarksAndKnowsTheNewNotices() {
+        session.token = TOKEN
+
+        val server = ServerStub()
+
+        listOf("social/notifications", "social/notifications/unread-count", "notifications/stream",
+            "messaging/stream?device=phone", "messaging/conversations/1/messages", "chapters/1/comments",
+            "novels/1/reviews").forEach { path ->
+            call("http://localhost/api/$path", server)
+            assertEquals("2", server.received?.header("X-Inbox"))
+        }
+    }
+
+    @Test
     fun callWithoutTokenGoesOutUnchanged() {
         val server = ServerStub()
 

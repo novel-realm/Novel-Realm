@@ -38,6 +38,20 @@ class NoticeGroupTest {
     }
 
     @Test
+    fun reactionsToAPostCommentGroupApartFromChapterReactionsAndFollowerLines() {
+        val reaction = reaction("social-3", 21, "Léa").copy(kind = "POST_COMMENT_REACTION", postId = 7, replyId = 12)
+        val another = reaction.copy(id = "social-2", actorId = 24, actorPseudo = "Ana")
+        val follower = another.copy(id = "social-1", kind = "FOLLOWED_REPLY")
+        val chapter = reaction("bell-1", 21, "Léa").copy(commentId = 12)
+
+        val groups = groupNotices(listOf(reaction, chapter, follower, another), UTC)
+
+        assertEquals(listOf(setOf("social-3", "social-2"), setOf("bell-1"), setOf("social-1")), groups.map { it.ids })
+        assertEquals(UiText.Resource(R.string.inbox_notice_reaction_two_headline,
+            listOf(UiText.Raw("Léa"), UiText.Raw("Ana"))), groups.first().headline().text)
+    }
+
+    @Test
     fun theSameCommentOnAnotherDayAndRepliesAreNeverMerged() {
         val today = reaction("bell-3", 21, "Léa")
         val yesterday = reaction("bell-2", 22, "Marc").copy(createdAt = "2026-12-04T08:00:00Z")

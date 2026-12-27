@@ -1,13 +1,17 @@
 package com.novelrealm.mobile.feature.profile.activity
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import com.novelrealm.client.model.PostMediaResponse
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import com.novelrealm.client.model.PostMediaResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -29,7 +33,7 @@ class ActivityTimelineItemTest {
     private val marked = socialPost(7, text = "The ending").copy(spoiler = true)
     private val current = mutableStateOf(marked)
     private var requests = 0
-    private var opened: Int? = null
+    private var image: Int? = null
     private val pages = mutableListOf<Boolean>()
 
     @Test
@@ -43,6 +47,34 @@ class ActivityTimelineItemTest {
         assertEquals(0, requests)
         current.value = marked.copy(id = 8)
         compose.onNodeWithText("The ending").assertDoesNotExist()
+    }
+
+    @Test
+    fun scrollingBackToAMarkedPostAfterAnEditRequiresAnotherTap() {
+        val others = (10L..45L).map { socialPost(it, text = "Post $it") }
+        screen.show {
+            val page = ProfilePage(listOf(current.value) + others, loading = false)
+            ProfileActivityTab(ProfileActivityUiState(page), {}, PaddingValues())
+        }
+
+        reveal()
+        compose.onNodeWithText("The ending").assertIsDisplayed()
+
+        val timeline = compose.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        compose.onNodeWithText("The ending").assertDoesNotExist()
+
+        current.value = marked.copy(reactionCount = 1)
+        timeline.performScrollToIndex(0)
+        compose.onNodeWithText("The ending").assertIsDisplayed()
+
+        timeline.performScrollToIndex(30)
+        current.value = marked.copy(updatedAt = "2026-12-06T14:00:00Z", edited = true,
+            content = marked.content?.copy(text = "New ending"))
+        timeline.performScrollToIndex(0)
+
+        compose.onNodeWithText("New ending").assertDoesNotExist()
+        reveal()
+        compose.onNodeWithText("New ending").assertIsDisplayed()
     }
 
     @Test
@@ -79,7 +111,19 @@ class ActivityTimelineItemTest {
         compose.onNodeWithContentDescription("Right").assertDoesNotExist()
         reveal()
         compose.onNodeWithContentDescription("Right", useUnmergedTree = true).assertIsDisplayed().performClick()
-        assertEquals(1, opened)
+        assertEquals(1, image)
+    }
+
+    @Test
+    fun theEditedLabelIsAddedBesideTheExistingActivityTime() {
+        current.value = marked.copy(mine = true)
+        show()
+
+        val edited = compose.activity.getString(R.string.ui_comment_edited_label)
+        compose.onNodeWithText(edited, substring = true).assertDoesNotExist()
+
+        current.value = current.value.copy(edited = true)
+        compose.onNodeWithText(edited, substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -104,10 +148,18 @@ class ActivityTimelineItemTest {
         assertEquals(listOf(false, true), pages)
     }
 
-    private fun show() {
-        val place = TimelinePlace(RailSpan(above = false, below = false))
+    @Test
+    fun aMarkedPostTheServerOpenedForTheMemberNeedsNoOtherTap() {
+        show(opened = true)
+        compose.onNodeWithText("The ending").assertIsDisplayed().performClick()
 
-        val events = TimelineEvents({ pages += it }, {}, { requests++ }, { opened = it })
+        assertEquals(listOf(true), pages)
+    }
+
+    private fun show(opened: Boolean = false) {
+        val place = TimelinePlace(RailSpan(above = false, below = false), opened)
+
+        val events = TimelineEvents({ pages += it }, {}, { requests++ }, { image = it }, {})
         screen.show { ActivityTimelineItem(current.value, place, events) }
     }
 

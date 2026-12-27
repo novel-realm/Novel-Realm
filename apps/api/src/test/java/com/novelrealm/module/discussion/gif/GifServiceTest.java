@@ -18,11 +18,15 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.platform.web.ApiException;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GifServiceTest {
 
     private static final String API_KEY = "secret-key";
@@ -118,6 +122,19 @@ class GifServiceTest {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
                     assertThat(error.args()).isEqualTo(Map.of());
                 });
+    }
+
+    @Test
+    void theLogsSayWhyASearchFailedWithoutTheKeyOfItsAddress(CapturedOutput logs) {
+        GifService service = service(API_KEY);
+        status = SERVER_ERROR;
+        assertThatThrownBy(() -> service.search("cat", 24, null)).isInstanceOf(ApiException.class);
+
+        server.stop(0);
+        assertThatThrownBy(() -> service.search("cat", 24, null)).isInstanceOf(ApiException.class);
+
+        assertThat(logs).contains("KLIPY refused a search: 500", "KLIPY did not answer a search: ")
+                .doesNotContain(API_KEY);
     }
 
     @Test

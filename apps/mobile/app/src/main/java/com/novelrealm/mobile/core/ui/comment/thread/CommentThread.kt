@@ -3,13 +3,10 @@ package com.novelrealm.mobile.core.ui.comment.thread
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -17,11 +14,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
+import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.ui.comment.message.CommentActions
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
 import com.novelrealm.mobile.core.ui.comment.message.CommentBody
@@ -49,7 +46,6 @@ data class CommentThreadActions(
     /** Null where the surface cannot delete, as a thread opened from the inbox. */
     val onDelete: ((comment: ThreadComment, root: ThreadComment) -> Unit)?,
     val onOpenUser: (Long) -> Unit,
-    /** Null where the surface cannot edit, as passage messages: the action then disappears instead of failing. */
     val onEdit: ((comment: ThreadComment, root: ThreadComment) -> Unit)? = null,
     /** Null disables reactions. The same call sets or removes an emoji: the server decides from its state. */
     val onToggleReaction: ((comment: ThreadComment, root: ThreadComment, emoji: String) -> Unit)? = null,
@@ -63,6 +59,10 @@ data class CommentThreadActions(
     val onShowReactions: ((commentId: Long) -> Unit)? = null,
     /** The hearts on the GIFs of the messages; null shows none. */
     val gifFavorites: GifFavoriteHearts? = null,
+    val reportKind: ReportKind = ReportKind.CHAPTER_COMMENT,
+    val replyCounts: Map<Long, Int> = emptyMap(),
+    val onShowReplies: (Long, Int) -> Unit = { _, _ -> },
+    val writingTo: AddressedComment? = null,
 )
 
 /**
@@ -75,6 +75,8 @@ data class CommentThreadStyle(
     val contentInset: Dp = DefaultContentInset,
     val editor: ThreadEditor? = null,
 )
+
+data class AddressedComment(val id: Long, val requester: BringIntoViewRequester)
 
 data class ThreadEditor(val commentId: Long, val replacing: Boolean, val content: @Composable () -> Unit)
 
@@ -98,9 +100,7 @@ fun NrAppearance.CommentThread(
 
     val foreground = style.foreground.takeOrElse { MaterialTheme.colorScheme.onSurface }
     val geometry = ThreadGeometry(style.contentInset, foreground.copy(alpha = RAIL_ALPHA), style.editor)
-    var revealed by rememberSaveable(root.id, root.spoiler, root.deleted) { mutableStateOf(false) }
-    val veil = root.veil(revealed)
-    val hasReplies = root.replies.isNotEmpty() && veil == null
+    val hasReplies = root.replies.isNotEmpty()
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = if (hasReplies) Modifier.railBelowRootAvatar(geometry) else Modifier) {
@@ -108,15 +108,12 @@ fun NrAppearance.CommentThread(
                 comment = root,
                 replyTo = null,
                 appearance = CommentAppearance(foreground, RootAvatarSize, style.contentInset, style.editor),
-                actions = actions.boundTo(root, root).copy(onRevealed = { revealed = true }),
+                actions = actions.boundTo(root, root),
             )
         }
 
         if (hasReplies) {
             appearance.ThreadReplies(root, actions, foreground, geometry)
-        } else if (veil != null && root.deleted && root.replies.isNotEmpty()) {
-            NrSpoilerLine(veil, { revealed = true },
-                Modifier.padding(start = geometry.textColumn, end = geometry.contentInset, bottom = NrSpace.sm))
         }
     }
 }
@@ -124,14 +121,14 @@ fun NrAppearance.CommentThread(
 private val NoCommentActions = CommentActions(onReply = {}, onOpenUser = {}, onDelete = null, onEdit = null,
     onToggleReaction = null, onVote = null)
 
-/** What one message lets the reader do, bound to that message and its root: only its author edits and deletes it. */
+/** What one message lets the reader do, bound to that message and its root. */
 internal fun CommentThreadActions.boundTo(comment: ThreadComment, root: ThreadComment): CommentActions =
     if (comment.deleted) NoCommentActions else actionsFor(comment, root)
 
 private fun CommentThreadActions.actionsFor(comment: ThreadComment, root: ThreadComment) = CommentActions(
     onReply = { onReply(comment, root) },
     onOpenUser = onOpenUser,
-    onDelete = onDelete?.takeIf { comment.mine }?.let { delete -> { delete(comment, root) } },
+    onDelete = onDelete?.takeIf { comment.mayRemove }?.let { delete -> { delete(comment, root) } },
     onEdit = onEdit?.takeIf { comment.mine }?.let { edit -> { edit(comment, root) } },
     onToggleReaction = onToggleReaction?.let { toggle -> { emoji -> toggle(comment, root, emoji) } },
     onVote = onVote?.let { vote -> { value -> vote(comment, root, value) } },
@@ -140,13 +137,17 @@ private fun CommentThreadActions.actionsFor(comment: ThreadComment, root: Thread
     palette = palette,
     onShowReactions = onShowReactions?.let { show -> { show(comment.id) } },
     gifHeart = gifFavorites?.heartOf(comment.gif),
+    reportKind = reportKind,
+    requester = writingTo?.takeIf { it.id == comment.id }?.requester,
 )
 
 @Composable
 internal fun NrAppearance.ThreadRow(comment: ThreadComment, replyTo: String?, appearance: CommentAppearance,
     actions: CommentActions) {
     val active = appearance.editor?.takeIf { it.commentId == comment.id && !comment.deleted }
-    Column {
+    val modifier = actions.requester?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier
+
+    Column(modifier) {
         if (active?.replacing != true) this@ThreadRow.CommentBody(comment, replyTo, appearance, actions)
         active?.content?.invoke()
     }

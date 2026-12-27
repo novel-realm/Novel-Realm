@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.discussion
 
+import com.novelrealm.mobile.core.data.gifpicker.GifPicker
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.account.MentionPlace
@@ -18,6 +20,14 @@ internal class DiscussionComposerStore(private val users: UserRepository, privat
 
     suspend fun mentionSuggestions(place: MentionPlace, query: String) = users.mentionSuggestions(place, query)
 
+    fun gifPicker(owner: CoroutineScope, show: (GifPickerUiState) -> Unit): GifPicker {
+        val picker = GifPicker(gifs, gifFavorites, owner)
+
+        owner.launch { picker.uiState.collect(show) }
+
+        return picker
+    }
+
     suspend fun gifsAvailable() = gifs.isAvailable()
 
     /** The reader's favourite GIFs, which the hearts on the GIFs of the messages show; synced once per member. */
@@ -33,13 +43,8 @@ internal class DiscussionComposerStore(private val users: UserRepository, privat
      * Adds [gif] to the reader's favourites or takes it out, at once; the request outlives the panel. A refusal, after
      * which nothing changed, reaches [onRefused].
      */
-    fun toggleGifFavorite(gif: GifResponse, onRefused: (ApiResult.Error) -> Unit) {
-        scope.launch {
-            val result = gifFavorites.toggle(gif)
-
-            if (result is ApiResult.Error) onRefused(result)
-        }
-    }
+    fun toggleGifFavorite(gif: GifResponse, onRefused: (ApiResult.Error) -> Unit) =
+        gifFavorites.toggleIn(scope, gif, onRefused)
 
     suspend fun currentUser(): ApiResult<UserResponse> {
         val request = synchronized(this) {

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.novelrealm.mobile.app.catalogbooks.CatalogBookDetail
 import com.novelrealm.mobile.app.catalogbooks.CatalogBooks
+import com.novelrealm.mobile.app.catalogbooks.HeadingFamily
 import com.novelrealm.mobile.app.catalogbooks.NovelFamily
 import com.novelrealm.mobile.app.catalogbooks.catalogCard
 import com.novelrealm.mobile.app.catalogcontrols.DetailFamily
@@ -66,7 +67,8 @@ internal val families = listOf(
     ThemeGallery, ReaderAppearanceGallery, LibraryGallery, DenseGallery, FilterGallery, SelectionGallery,
     ChapterGallery, PreferenceGallery, StatesGallery, ActionFamily, ColorFamily, TypeFamily, SurfaceFamily,
     GeometryFamily, MotionFamily, HapticFamily, NavigationFamily, FieldFamily, ChoiceFamily, PickerFamily,
-    MenuFamily, OverlayControlsFamily, GestureFamily, ListFamily, NovelFamily, MemberFamily, DetailFamily,
+    MenuFamily, OverlayControlsFamily, GestureFamily, ListFamily, NovelFamily, HeadingFamily,
+    MemberFamily, DetailFamily,
     FeedbackFamily, OverlayFamily,
 )
 

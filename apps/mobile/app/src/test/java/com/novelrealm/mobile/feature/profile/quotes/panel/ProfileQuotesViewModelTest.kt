@@ -47,15 +47,19 @@ class ProfileQuotesViewModelTest {
     }
 
     private val words = socialPost(42, kind = SocialPostKind.QUOTE, text = "The ending")
+    private var listed: SocialPostResponse? = null
+
+    /** What the server answers to a reveal. */
+    private var served = words
     private var offline = false
     private val veiledFeed = object : SocialFeedApi by unusedApi() {
         override suspend fun memberPosts(id: Long, cursor: String?, limit: Int?, kind: List<SocialPostKind>?,
-            preview: Boolean?) = CursorPageResponseSocialPostResponse(emptyList(), null)
+            preview: Boolean?) = CursorPageResponseSocialPostResponse(listOfNotNull(listed), null)
 
         override suspend fun post(id: Long, preview: Boolean?) = words.copy(spoilerHidden = true, content = null)
 
         override suspend fun reveal(id: Long): SocialPostResponse =
-            if (offline) throw IOException("offline") else words
+            if (offline) throw IOException("offline") else served
     }
 
     private fun quotes(preview: Boolean) =
@@ -79,6 +83,44 @@ class ProfileQuotesViewModelTest {
         assertNull(preview.pinned)
         assertEquals(TAKEN_DOWN, quotes(preview = false).pinned?.postId)
     }
+
+    @Test
+    fun addingASpoilerMarkClosesAPreviouslyRevealedQuoteOnReturn() {
+        listed = words.copy(spoilerHidden = true, content = null)
+
+        val model = visited(veiledFeed, ProfileTabKey(MEMBER, owner = false, preview = false, pseudo = "Lectrice"))
+        model.onAction(ProfileQuotesAction.Reveal(model.uiState.value.tiles.single()))
+        model.onAction(ProfileQuotesAction.Returned)
+
+        assertNull(model.uiState.value.onlyVeil)
+
+        listed = words.copy(spoiler = true, updatedAt = "2026-12-06T12:00:00Z")
+        model.onAction(ProfileQuotesAction.Returned)
+
+        assertEquals(NrVeilReason.Marked, model.uiState.value.onlyVeil)
+
+        model.onAction(ProfileQuotesAction.Reveal(model.uiState.value.tiles.single()))
+        assertNull(model.uiState.value.onlyVeil)
+
+        listed = words.copy(spoiler = true, updatedAt = "2026-12-07T12:00:00Z")
+        model.onAction(ProfileQuotesAction.Returned)
+
+        assertEquals(NrVeilReason.Marked, model.uiState.value.onlyVeil)
+    }
+
+    @Test
+    fun aQuoteEditedAndMarkedSinceTheListLoadedOpensOnItsNewWordsAtTheFirstTap() {
+        listed = words.copy(spoilerHidden = true, content = null, updatedAt = "2026-12-01T12:00:00Z")
+        served = words.copy(spoiler = true)
+
+        val model = visited(veiledFeed, ProfileTabKey(MEMBER, owner = false, preview = false, pseudo = "Lectrice"))
+        model.onAction(ProfileQuotesAction.Reveal(model.uiState.value.tiles.single()))
+
+        assertEquals(QuoteTile.of(served), model.uiState.value.tiles.single())
+        assertNull(model.uiState.value.onlyVeil)
+    }
+
+    private val ProfileQuotesUiState.onlyVeil get() = veil(tiles.single())
 
     @Test
     fun thePinnedQuoteKeepsItsVeilWithTheReasonThenOpensOnceTheServerAnswers() {

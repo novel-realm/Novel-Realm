@@ -50,6 +50,11 @@ public class MessagingAccessService {
         return "(NOT " + member + ".muted AND NOT " + member + ".archived)";
     }
 
+    /** The SQL condition, given the alias of a message and the id of a member, for the member to have deleted it for themselves. */
+    public static String hiddenFrom(String message, String member) {
+        return "EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = " + message + ".id AND h.user_id = " + member + ")";
+    }
+
     private static String blockedBy(String owner, String member) {
         return "EXISTS (SELECT 1 FROM social_restriction r WHERE r.kind = 'BLOCK' AND r.owner_id = " + owner
                 + ".user_id AND r.member_id = " + member + ".user_id)";

@@ -17,7 +17,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -41,13 +40,16 @@ class PassageCommentControllerTest {
     private static final String EMAIL = "reader@example.com";
     private static final PassageCommentResponse COMMENT = new PassageCommentResponse(
             10L, 3L, "reader", null, "Wow", true, true, Instant.parse("2026-12-01T00:00:00Z"), List.of(), null, null,
-            null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of(), false, false);
+            null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of(), false, false, false);
 
     @Autowired
     private MockMvcTester mvc;
 
     @MockitoBean
     private PassageThreadService threadService;
+
+    @MockitoBean
+    private OwnPassageCommentService edits;
 
     @MockitoBean
     private PassageCommentService commentService;
@@ -61,9 +63,6 @@ class PassageCommentControllerTest {
     @MockitoBean
     private JwtService jwtService;
 
-    @MockitoBean
-    private AuthenticationSuccessHandler googleSignIn;
-
     @Test
     @WithMockUser(EMAIL)
     void givesTheThreadOfABlock() {
@@ -73,7 +72,7 @@ class PassageCommentControllerTest {
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
                         [{"id": 10, "userId": 3, "pseudo": "reader", "avatarUrl": null, "body": "Wow",
-                          "spoiler": true, "mine": true, "authorDeleted": false, "deleted": false,
+                          "spoiler": true, "mine": true, "authorDeleted": false, "deleted": false, "edited": false,
                           "createdAt": "2026-12-01T00:00:00Z", "mentions": [],
                           "gifUrl": null, "gifPreviewUrl": null, "gifId": null, "gifWidth": null, "gifHeight": null,
                           "reactions": [], "myReactions": [],

@@ -42,4 +42,8 @@ SELECT 'trigger  ' || pg_get_triggerdef(t.oid)
   FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname = 'public' AND NOT t.tgisinternal AND t.tgname LIKE 'social\_%'
 
+UNION ALL
+
+SELECT 'migration ' || name FROM schema_migration
+
  ORDER BY 1;

@@ -23,7 +23,7 @@ import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.module.account.user.UserResponse;
 import com.novelrealm.platform.web.ApiException;
 
-/** Creates the accounts: a local one with a hashed password, or a Google one on its first sign-in. */
+/** Creates the accounts, each with a hashed password. */
 @Service
 class RegistrationService {
 
@@ -96,50 +96,6 @@ class RegistrationService {
         } catch (IllegalArgumentException malformedHeader) {
             return null;
         }
-    }
-
-    /**
-     * The account of this Google email, created on its first sign-in without a password, with the Google picture as
-     * its avatar. An existing account of the same email, local or Google and whatever its case, is the one signed in.
-     */
-    UserEntity googleAccount(String email, String pseudo, @Nullable String pictureUrl) {
-        return userRepository.findByEmail(email).orElseGet(() -> createGoogleAccount(email, pseudo, pictureUrl));
-    }
-
-    /**
-     * Two first sign-ins of the same address at once: the one that loses on the unique index signs in the other. A name
-     * another member took meanwhile leads to the next free variant of it.
-     */
-    private UserEntity createGoogleAccount(String email, String pseudo, @Nullable String pictureUrl) {
-        while (true) {
-            UserEntity user = new UserEntity(freePseudo(UserEntity.normalizePseudo(pseudo)), email, null, AuthProviderType.GOOGLE);
-            user.setAvatarUrl(pictureUrl);
-
-            try {
-                return createAccount(user);
-            } catch (DataIntegrityViolationException exception) {
-                var existing = userRepository.findByEmail(email);
-
-                if (existing.isPresent()) {
-                    return existing.get();
-                }
-
-                if (!UserRepository.pseudoTaken(exception)) {
-                    throw exception;
-                }
-            }
-        }
-    }
-
-    /** The Google name, or else the first of {@code name-2}, {@code name-3} and so on that no member goes by. */
-    private String freePseudo(String pseudo) {
-        String candidate = pseudo;
-
-        for (int suffix = 2; userRepository.existsByPseudoIgnoreCase(candidate); suffix++) {
-            candidate = pseudo + "-" + suffix;
-        }
-
-        return candidate;
     }
 
     /** A violation that leaves the address and the pseudo free, such as an address longer than its column, stays as it is. */

@@ -1,46 +1,43 @@
 package com.novelrealm.mobile.feature.socialfeed.interaction
 
-import com.novelrealm.client.model.ReportReason
-import com.novelrealm.client.model.SocialReplyResponse
-import com.novelrealm.mobile.core.data.account.FakeProfileApi
-import com.novelrealm.mobile.core.data.account.MemberCommand
-import com.novelrealm.mobile.core.data.account.userRepository
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.R
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import com.novelrealm.client.api.MemberProfileApi
-import com.novelrealm.client.api.MemberSafetyApi
+import com.novelrealm.client.api.PostCommentApi
 import com.novelrealm.client.api.PostConversationApi
 import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialPublicationApi
-import com.novelrealm.client.model.CursorPageResponseSocialReplyResponse
+import com.novelrealm.client.model.PageResponseChapterCommentResponse
 import com.novelrealm.client.model.PinnedPostRequest
 import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialPreferencesResponse
-import com.novelrealm.client.model.SocialReplyRequest
-import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.SpoilerMode
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
+import com.novelrealm.mobile.core.data.discussion.chapterComment
+import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.data.publication.PostViewer
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.publication.withoutPublication
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import org.junit.Rule
+import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import retrofit2.HttpException
 import retrofit2.Response
@@ -55,12 +52,12 @@ internal class PostViewModelTest : PostViewModelTestBase() {
         assertEquals(listOf(post.id), withdrawals)
         assertEquals(true, model.uiState.value.post?.deleted)
         assertEquals(null, model.uiState.value.removed)
-        assertEquals(null, model.uiState.value.revealedContent)
-        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertNull(model.uiState.value.post?.content)
+        assertEquals(listOf(reply.toThreadComment()), model.uiState.value.discussion.threads)
 
-        model.onAction(PostAction.RemoveReply(reply))
+        comment(DiscussionAction.Delete(reply.id))
 
-        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = false))
+        comment(DiscussionAction.FinishRemoval(removalNotice(), undo = false))
 
         assertEquals(PostModeration.Delete, model.uiState.value.removed)
     }
@@ -69,7 +66,7 @@ internal class PostViewModelTest : PostViewModelTestBase() {
     fun confirmingTheLastReplyRemovalClosesTheThreadEvenWhenStagedBeforeWithdrawalFinished() {
         withdrawWithLastReplyPending()
 
-        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = false))
+        comment(DiscussionAction.FinishRemoval(removalNotice(), undo = false))
 
         assertEquals(listOf(reply.id), removedReplies)
         assertEquals(PostModeration.Delete, model.uiState.value.removed)
@@ -85,9 +82,9 @@ internal class PostViewModelTest : PostViewModelTestBase() {
     private fun undoReplyRemoval(failRead: Boolean) {
         withdrawWithLastReplyPending(failRead)
 
-        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = true))
+        comment(DiscussionAction.FinishRemoval(removalNotice(), undo = true))
 
-        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertEquals(listOf(reply.toThreadComment()), model.uiState.value.discussion.threads)
         assertEquals(1L, model.uiState.value.post?.replyCount)
         assertEquals(emptyList<Long>(), removedReplies)
     }
@@ -95,14 +92,14 @@ internal class PostViewModelTest : PostViewModelTestBase() {
     private fun withdrawWithLastReplyPending(failRead: Boolean = false) {
         showTheStoredReply()
         model.onAction(PostAction.Withdraw(post))
-        model.onAction(PostAction.RemoveReply(reply))
+        comment(DiscussionAction.Delete(reply.id))
 
         offline = failRead
         confirmWithdrawal()
 
         assertEquals(true, model.uiState.value.post?.deleted)
-        assertEquals(0L, model.uiState.value.post?.replyCount)
-        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
+        assertEquals(0L, model.uiState.value.withPendingRemovals().post?.replyCount)
+        assertTrue(model.uiState.value.withPendingRemovals().discussion.threads.isEmpty())
         assertEquals(null, model.uiState.value.removed)
     }
 
@@ -113,7 +110,7 @@ internal class PostViewModelTest : PostViewModelTestBase() {
         model.onAction(PostAction.Withdraw(post))
         confirmWithdrawal()
 
-        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertEquals(listOf(reply.toThreadComment()), model.uiState.value.discussion.threads)
         assertEquals(true, model.uiState.value.post?.deleted)
         assertEquals(null, model.uiState.value.post?.content)
     }
@@ -124,76 +121,63 @@ internal class PostViewModelTest : PostViewModelTestBase() {
     }
 
     @Test
-    fun retriesRevealAndLaterRepliesWithTheirOriginalArguments() {
+    fun aRevealAppliesOnlyToTheSameVersionOfThePost() {
         val read = PostAction.Read(post.id, true)
         repeatAfterFailure(read)
         assertEquals(listOf(read, read), calls)
 
         val polled = post.copy(spoilerHidden = true, content = null, reactionCount = 2)
-        assertEquals(post.copy(reactionCount = 2), model.uiState.value.display(polled))
+        val revealed = model.uiState.value.updated(polled, reveal = false)
+        assertEquals(post.copy(reactionCount = 2), revealed.post)
 
-        laterPage = true
-        model.onAction(PostAction.Replies(post.id, true, null))
-        assertEquals("older", model.uiState.value.nextPage.cursor)
+        val changed = revealed.updated(polled.copy(updatedAt = "later"), reveal = false)
+        assertNull(changed.post?.content)
+        assertEquals(false, changed.open)
+    }
 
-        val page = PostAction.Replies(post.id, true, "older")
+    @Test
+    fun aWithdrawalWhileReadingClearsThePostAndComments() {
+        showTheStoredReply()
+        gone = true
+        model.onAction(PostAction.Poll)
+
+        val page = model.uiState.value
+        assertNull(page.post)
+        assertNull(page.failed)
+        assertTrue(page.discussion.threads.isEmpty())
+        assertEquals(UiText.Resource(R.string.error_api_resource_unavailable), page.error)
+    }
+
+    @Test
+    fun theTappedFeedRowIsAvailableOnceOfflineAndNeverAfterSignOut() {
+        viewer.preview(post)
+        model.onAction(PostAction.Read(post.id, false))
+
+        assertEquals(post, model.uiState.value.post)
+        assertEquals(post.replyCount, model.uiState.value.withPendingRemovals().discussion.total)
+        assertEquals(PostAction.Read(post.id, false), model.uiState.value.failed)
+        assertNull(viewer.takePreview(post.id))
+
+        viewer.preview(post)
+        viewer.onSessionEnded()
+        assertNull(viewer.takePreview(post.id))
+    }
+
+    @Test
+    fun aFailedRefreshLeavesThePostAndDiscussionInPlace() {
+        showTheStoredReply()
         offline = true
-        model.onAction(page)
-        assertTrue(model.uiState.value.nextPage.canStart(retry = true))
-        assertNull(model.uiState.value.error)
+        model.onAction(PostAction.Refresh)
 
-        offline = false
-        model.onAction(page)
-        assertEquals(listOf(page, page), calls.takeLast(2))
-        assertEquals(listOf(received, reply.copy(id = 9)), model.uiState.value.replies)
+        val page = model.uiState.value
+        assertEquals(post.copy(reacted = true), page.post)
+        assertEquals(listOf(reply.toThreadComment()), page.discussion.threads)
+        assertEquals(PostAction.Refresh, page.failed)
     }
 
-    @Test
-    fun theRepliesAreServedWhileTheAccountIsStillBeingRead() {
-        val account = FakeProfileApi().apply { onMe = { awaitCancellation() } }
-        val waiting = PostViewModel(posts, members.relationships, userRepository(account))
-        offline = false
-        stored = true
+    private fun removalNotice() = model.uiState.value.discussion.removals.single().notice.id
 
-        waiting.onAction(PostAction.Read(post.id, true))
-        assertEquals(false, waiting.uiState.value.busy)
-
-        waiting.onAction(PostAction.Replies(post.id, true, null))
-        assertEquals(listOf(reply), waiting.uiState.value.replies)
-    }
-
-    @Test
-    fun aRemovedReplyLeavesAtOnceComesBackOnAnnulerAndReachesTheServerOnceItsNoticeEnds() {
-        showTheStoredReply()
-
-        model.onAction(PostAction.RemoveReply(reply))
-        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
-        assertEquals(reply, model.uiState.value.removingReplies.single().key.value)
-
-        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = true))
-        assertEquals(listOf(reply), model.uiState.value.replies)
-        assertEquals(emptyList<Long>(), removedReplies)
-
-        model.onAction(PostAction.RemoveReply(reply))
-        model.onAction(PostAction.ReplyRemoval(removalNotice(), undo = false))
-        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
-        assertEquals(emptyList<Any>(), model.uiState.value.removingReplies)
-        assertEquals(listOf(reply.id), removedReplies)
-    }
-
-    private fun removalNotice() = model.uiState.value.removingReplies.single().notice.id
-
-    @Test
-    fun aReportedReplyLeavesThePageAndTheCountSilently() {
-        showTheStoredReply()
-
-        model.onAction(PostAction.ReportReply(post.id, reply, ReportReason.SPAM))
-
-        assertEquals(listOf(reply.id to ReportReason.SPAM), reportedReplies)
-        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
-        assertEquals(null, model.uiState.value.notice)
-        assertEquals(0L, model.uiState.value.post?.replyCount)
-    }
+    private fun comment(action: DiscussionAction) = model.onAction(PostAction.Comment(action))
 
     @Test
     fun mutingAMemberTakesTheirRepliesAwayAndKeepsTheirPostOpen() = runTest {
@@ -201,8 +185,8 @@ internal class PostViewModelTest : PostViewModelTestBase() {
 
         members.relationships.change(actor.id, MemberCommand.Mute)
 
-        assertEquals(emptyList<SocialReplyResponse>(), model.uiState.value.replies)
-        assertEquals(0L, model.uiState.value.post?.replyCount)
+        assertTrue(model.uiState.value.withPendingRemovals().discussion.threads.isEmpty())
+        assertEquals(0L, model.uiState.value.withPendingRemovals().post?.replyCount)
         assertEquals(null, model.uiState.value.removed)
     }
 
@@ -220,8 +204,7 @@ internal class PostViewModelTest : PostViewModelTestBase() {
         offline = false
         stored = true
         model.onAction(PostAction.Read(post.id, true))
-        model.onAction(PostAction.Replies(post.id, true, null))
-        assertEquals(listOf(reply), model.uiState.value.replies)
+        assertEquals(listOf(reply.toThreadComment()), model.uiState.value.discussion.threads)
     }
 
     @Test
@@ -288,19 +271,12 @@ internal open class PostViewModelTestBase {
 
     protected val actor = SocialActorResponse(avatarUrl = null, id = 1, pseudo = "Reader")
     protected val post = socialPost(7, text = "A chapter").copy(author = actor, replyCount = 1)
-    protected val reply = SocialReplyResponse(actor, "draft", 15, true, post.publishedAt, true)
-    protected val received = reply.copy(mine = false)
+    protected val reply = chapterComment(15, "draft").copy(mine = true, pseudo = actor.pseudo, userId = actor.id)
     protected val calls = mutableListOf<PostAction>()
     protected var offline = true
     protected var gone = false
-    protected var laterPage = false
-    protected var newest = emptyList<SocialReplyResponse>()
     protected var stored = false
-    protected var answer: CompletableDeferred<Unit>? = null
-    protected var olderReplies: CompletableDeferred<Unit>? = null
-    protected val submissionKeys = mutableListOf<String>()
     protected val removedReplies = mutableListOf<Long>()
-    protected val reportedReplies = mutableListOf<Pair<Long, ReportReason?>>()
 
     private val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
         override suspend fun post(id: Long, preview: Boolean?): SocialPostResponse {
@@ -327,43 +303,20 @@ internal open class PostViewModelTestBase {
 
             throw IOException("offline")
         }
-
-        override suspend fun replies(id: Long, reveal: Boolean?, cursor: String?, limit: Int?):
-            CursorPageResponseSocialReplyResponse {
-            calls += PostAction.Replies(id, reveal == true, cursor)
-            olderReplies?.await()
-
-            return when {
-                offline -> throw IOException("offline")
-                laterPage && cursor == null -> CursorPageResponseSocialReplyResponse(newest + received, "older")
-                laterPage -> CursorPageResponseSocialReplyResponse(listOf(reply.copy(id = 9)), null)
-                else -> CursorPageResponseSocialReplyResponse(if (stored) listOf(reply) else emptyList(), null)
-            }
-        }
-
-        override suspend fun removeReply(id: Long, replyId: Long) {
-            removedReplies += replyId
-        }
-
-        override suspend fun reply(id: Long, socialReplyRequest: SocialReplyRequest, reveal: Boolean?,
-            idempotencyKey: String?): SocialReplyResponse {
-            val key = requireNotNull(idempotencyKey)
-            val replay = key in submissionKeys
-            submissionKeys += key
-            answer?.await()
-
-            if (replay || answer != null) return this@PostViewModelTestBase.reply
-
-            calls += PostAction.Reply(id, reveal == true, socialReplyRequest.body)
-            stored = true
-
-            throw IOException("offline")
-        }
     }
 
-    private val safety = object : MemberSafetyApi by unusedApi<MemberSafetyApi>() {
-        override suspend fun reportReply(id: Long, replyId: Long, socialReportRequest: SocialReportRequest) {
-            reportedReplies += replyId to socialReportRequest.reasonCode
+    private val comments = object : PostCommentApi by unusedApi() {
+        override suspend fun list(id: Long, sort: String?, page: Int?, size: Int?, reveal: Boolean?):
+            PageResponseChapterCommentResponse {
+            if (offline) throw IOException("offline")
+
+            val shown = listOfNotNull(reply.takeIf { stored && removedReplies.isEmpty() })
+
+            return chapterCommentPage(shown, total = shown.size.toLong())
+        }
+
+        override suspend fun delete(id: Long) {
+            removedReplies += id
         }
     }
 
@@ -397,11 +350,11 @@ internal open class PostViewModelTestBase {
         }
     }
 
-    protected val posts = SocialPublicationRepository(feed, conversation, publication, safety, moderation)
+    protected val posts = SocialPublicationRepository(feed, conversation, publication, unusedApi(), moderation)
     protected val drafts by lazy {
         LocalDraftStore(CoroutineScope(dispatcher.dispatcher), { folder.root }) { 1L }.open()
     }
 
-    protected val model by lazy { PostViewModel(posts, members.relationships, drafts = drafts,
-        members = MemberRepository(profiles, unusedApi())) }
+    protected val viewer by lazy { PostViewer(members.relationships, MemberRepository(profiles, unusedApi())) }
+    protected val model by lazy { PostViewModel(posts, viewer, postDiscussion(comments, drafts)) }
 }

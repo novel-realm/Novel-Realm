@@ -1,17 +1,18 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.core.data.comments.discussion.DiscussionPage
+import com.novelrealm.mobile.core.data.comments.discussion.loaded
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
@@ -27,7 +28,11 @@ import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageComment
-import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.discussion.withDeleted
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
@@ -35,8 +40,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -122,8 +127,8 @@ class PassageSocialViewModelThreadTest {
 
         val state = viewModel.uiState.value
         assertEquals(BLOCK, state.threadBlock)
-        assertEquals(listOf(comment(1)), state.thread)
-        assertEquals(false, state.threadLoading)
+        assertEquals(listOf(comment(1)).map { it.toThreadComment() }, state.discussion.threads)
+        assertEquals(false, state.discussion.isLoading)
         assertEquals(listOf(BLOCK), threadRequests)
     }
 
@@ -134,12 +139,13 @@ class PassageSocialViewModelThreadTest {
         val viewModel = viewModel()
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK, highlight = 1))
-        assertEquals(false, viewModel.uiState.value.commentMissing)
+        assertEquals(false, viewModel.uiState.value.discussion.commentMissing)
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK, highlight = 2))
-        assertEquals(true, viewModel.uiState.value.commentMissing)
+        assertEquals(true, viewModel.uiState.value.discussion.commentMissing)
 
-        val readable = viewModel.uiState.value.afterLoad(ApiResult.Success(listOf(comment(1), comment(2))))
+        val fresh = listOf(comment(1), comment(2)).map { it.toThreadComment() }
+        val readable = viewModel.uiState.value.discussion.loaded(DiscussionPage(fresh, last = true))
         assertEquals(false, readable.commentMissing)
     }
 
@@ -151,18 +157,18 @@ class PassageSocialViewModelThreadTest {
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
-        assertEquals(false, viewModel.uiState.value.threadLoading)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.discussion.error)
+        assertEquals(false, viewModel.uiState.value.discussion.isLoading)
     }
 
     @Test
     fun sendingPlacesTheConfirmedCommentInTheThreadWithoutRefetching() = runTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("  Superbe passage \n"))
-        viewModel.onAction(PassageSocialAction.ToggleSpoiler)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("  Superbe passage \n"))
+        viewModel.dispatch(DiscussionAction.ToggleSpoiler)
 
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.Send)
 
         val request = CreatePassageCommentRequest(
             blockIndex = BLOCK,
@@ -174,25 +180,52 @@ class PassageSocialViewModelThreadTest {
         assertEquals(listOf(request), posted)
 
         val state = viewModel.uiState.value
-        assertEquals("", state.draft)
-        assertEquals(false, state.spoiler)
-        assertEquals(false, state.isSending)
+        assertEquals("", state.discussion.draft)
+        assertEquals(false, state.discussion.spoiler)
+        assertEquals(false, state.discussion.isSending)
         assertEquals(mapOf(BLOCK to blockActivity(BLOCK, commentCount = 1)), state.activity)
         assertEquals(listOf(BLOCK), threadRequests)
-        assertEquals("Superbe passage", state.thread.single().body)
+        assertEquals("Superbe passage", state.discussion.threads.single().body)
+    }
+
+    @Test
+    fun editingAPassageReplyUpdatesItsMarkAndKeepsTheThreadCount() = runTest {
+        val reply = comment(2).copy(mine = true, spoiler = true)
+        thread = listOf(comment(1, replies = listOf(reply)))
+        passageCommentApi.onUpdate = { id, request ->
+            assertEquals(reply.id, id)
+            assertEquals(false, request.spoiler)
+            reply.copy(body = request.body, spoiler = false, edited = true)
+        }
+
+        val model = viewModel()
+        model.onAction(PassageSocialAction.OpenThread(BLOCK))
+        model.dispatch(DiscussionAction.StartEdit(reply.toThreadComment(), 1))
+        assertEquals(true, model.uiState.value.discussion.spoiler)
+        model.dispatch(DiscussionAction.ToggleSpoiler)
+        model.dispatch(DiscussionAction.ChangeDraft("Corrected"))
+        model.dispatch(DiscussionAction.Send)
+
+        val state = model.uiState.value.discussion
+        val saved = state.threads.single().replies.single()
+        assertEquals("Corrected", saved.body)
+        assertEquals(true, saved.edited)
+        assertEquals(false, saved.spoiler)
+        assertEquals(2L, state.total)
+        assertEquals(reply.id, state.highlightedCommentId)
     }
 
     @Test
     fun theSentCommentIsHighlightedUntilTheThreadHasShownIt() = runTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
 
-        viewModel.onAction(PassageSocialAction.Send)
-        assertEquals(1L, viewModel.uiState.value.highlightedCommentId)
+        viewModel.dispatch(DiscussionAction.Send)
+        assertEquals(1L, viewModel.uiState.value.discussion.highlightedCommentId)
 
-        viewModel.onAction(PassageSocialAction.HighlightShown)
-        assertNull(viewModel.uiState.value.highlightedCommentId)
+        viewModel.dispatch(DiscussionAction.HighlightShown)
+        assertNull(viewModel.uiState.value.discussion.highlightedCommentId)
     }
 
     @Test
@@ -203,9 +236,9 @@ class PassageSocialViewModelThreadTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        viewModel.onAction(PassageSocialAction.StartReply(reply))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Alice tout à fait"))
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.replyTo(reply)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Alice tout à fait"))
+        viewModel.dispatch(DiscussionAction.Send)
 
         val request = posted.single()
         assertEquals(2L, request.parentId)
@@ -215,12 +248,12 @@ class PassageSocialViewModelThreadTest {
     @Test
     fun nothingIsSentWithoutAnOpenThreadOrContent() = runTest {
         val viewModel = viewModel()
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
 
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.Send)
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft(" "))
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.ChangeDraft(" "))
+        viewModel.dispatch(DiscussionAction.Send)
 
         assertEquals(emptyList<CreatePassageCommentRequest>(), posted)
     }
@@ -229,14 +262,14 @@ class PassageSocialViewModelThreadTest {
     fun anEditedPassageDraftGetsANewKeyAndRetriesKeepIt() = runTest {
         val model = viewModel()
         model.onAction(PassageSocialAction.OpenThread(BLOCK))
-        model.onAction(PassageSocialAction.ChangeDraft("First"))
+        model.dispatch(DiscussionAction.ChangeDraft("First"))
         failure = IOException()
-        model.onAction(PassageSocialAction.Send)
-        model.onAction(PassageSocialAction.ChangeDraft("Changed"))
-        model.onAction(PassageSocialAction.Send)
+        model.dispatch(DiscussionAction.Send)
+        model.dispatch(DiscussionAction.ChangeDraft("Changed"))
+        model.dispatch(DiscussionAction.Send)
         failure = null
         activity = chapterActivity(blocks = listOf(blockActivity(BLOCK, commentCount = 3)))
-        model.onAction(PassageSocialAction.Send)
+        model.dispatch(DiscussionAction.Send)
 
         assertEquals(3L, model.uiState.value.activity[BLOCK]?.commentCount)
 
@@ -250,15 +283,15 @@ class PassageSocialViewModelThreadTest {
     fun aFailedSendKeepsTheDraftAndShowsTheError() = runTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
         failure = IOException()
 
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.Send)
 
         val state = viewModel.uiState.value
-        assertEquals("Superbe", state.draft)
-        assertEquals(false, state.isSending)
-        assertEquals(OFFLINE_MESSAGE, state.error)
+        assertEquals("Superbe", state.discussion.draft)
+        assertEquals(false, state.discussion.isSending)
+        assertEquals(OFFLINE_MESSAGE, state.discussion.sendError)
     }
 
     @Test
@@ -272,35 +305,37 @@ class PassageSocialViewModelThreadTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        viewModel.onAction(PassageSocialAction.Delete(root))
+        viewModel.dispatch(DiscussionAction.Delete(root.id))
 
         val preview = viewModel.uiState.value.withPendingRemovals()
-        val marker = preview.thread.single()
+        val marker = preview.discussion.threads.single()
         assertEquals(true, marker.deleted)
         assertEquals(false, marker.mine)
-        assertEquals(0L, marker.userId)
+        assertEquals(null, marker.userId)
         assertNull(marker.pseudo)
         assertEquals("", marker.body)
         assertEquals(true, marker.spoiler)
-        assertEquals(listOf(reply), marker.replies)
+        assertEquals(listOf(reply.toThreadComment()), marker.replies)
         assertEquals(1L, preview.threadCommentCount)
 
-        viewModel.onAction(PassageSocialAction.FinishRemoval(preview.removals.single().notice.id, undo = true))
-        assertEquals(listOf(root), viewModel.uiState.value.thread)
+        viewModel.dispatch(DiscussionAction.FinishRemoval(preview.discussion.removals.single().notice.id, undo = true))
+        assertEquals(listOf(root).map { it.toThreadComment() }, viewModel.uiState.value.discussion.threads)
         assertEquals(2L, viewModel.uiState.value.threadCommentCount)
         assertEquals(emptyList<Long>(), deleted)
 
-        viewModel.onAction(PassageSocialAction.Delete(root))
-        thread = listOf(marker)
-        viewModel.onAction(PassageSocialAction.FinishRemoval(viewModel.uiState.value.removals.single().notice.id,
+        viewModel.dispatch(DiscussionAction.Delete(root.id))
+        thread = listOf(root.copy(deleted = true))
+        viewModel.dispatch(DiscussionAction.FinishRemoval(
+            viewModel.uiState.value.discussion.removals.single().notice.id,
             undo = false))
 
         assertEquals(listOf(1L), deleted)
-        assertEquals(preview.thread, viewModel.uiState.value.thread)
+        assertEquals(preview.discussion.threads, viewModel.uiState.value.discussion.threads)
         assertEquals(1L, viewModel.uiState.value.threadCommentCount)
 
-        val empty = viewModel.uiState.value.withDeleted(BLOCK, reply.id)
-        assertEquals(emptyList<PassageCommentResponse>(), empty.thread)
+        val shown = viewModel.uiState.value
+        val empty = shown.withCount(BLOCK, -1).copy(discussion = shown.discussion.withDeleted(reply.id))
+        assertEquals(emptyList<ThreadComment>(), empty.discussion.threads)
         assertEquals(0L, empty.threadCommentCount)
     }
 
@@ -308,39 +343,39 @@ class PassageSocialViewModelThreadTest {
     fun aFailedPassageDeletionRestoresBothTheCommentAndItsCount() = runTest {
         activity = chapterActivity(blocks = listOf(blockActivity(BLOCK, commentCount = 2)))
 
-        val root = comment(1, replies = listOf(comment(2)))
+        val root = comment(1, replies = listOf(comment(2))).copy(mine = true)
         thread = listOf(root)
 
         val model = viewModel()
         model.onAction(PassageSocialAction.OpenThread(BLOCK))
-        model.onAction(PassageSocialAction.Delete(root))
+        model.dispatch(DiscussionAction.Delete(root.id))
 
         failure = IOException()
 
-        val notice = model.uiState.value.removals.single().notice
-        model.onAction(PassageSocialAction.FinishRemoval(notice.id, undo = false))
+        val notice = model.uiState.value.discussion.removals.single().notice
+        model.dispatch(DiscussionAction.FinishRemoval(notice.id, undo = false))
 
         val restored = model.uiState.value.withPendingRemovals()
-        assertEquals(listOf(root), restored.thread)
+        assertEquals(listOf(root).map { it.toThreadComment() }, restored.discussion.threads)
         assertEquals(2L, restored.threadCommentCount)
-        assertEquals(OFFLINE_MESSAGE, restored.error)
+        assertEquals(OFFLINE_MESSAGE, restored.discussion.actionError)
     }
 
     @Test
     fun replyingBelowADeletedPassageRootAddressesTheSurvivingReply() = runTest {
         val reply = commentBy(12, userId = 11, pseudo = "Bob")
-        thread = listOf(comment(10, replies = listOf(reply)).tombstone())
+        thread = listOf(comment(10, replies = listOf(reply)).copy(deleted = true))
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        viewModel.onAction(PassageSocialAction.StartReply(reply))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob oui"))
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.replyTo(reply)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Bob oui"))
+        viewModel.dispatch(DiscussionAction.Send)
 
         assertEquals(12L, posted.single().parentId)
 
-        val root = viewModel.uiState.value.thread.single()
+        val root = viewModel.uiState.value.discussion.threads.single()
         assertEquals(true, root.deleted)
         assertEquals(listOf(12L, 1L), root.replies.map { it.id })
     }
@@ -351,18 +386,18 @@ class PassageSocialViewModelThreadTest {
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Brouillon"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Brouillon"))
 
         viewModel.onAction(PassageSocialAction.CloseThread)
 
         val state = viewModel.uiState.value
         assertNull(state.threadBlock)
-        assertEquals(emptyList<PassageCommentResponse>(), state.thread)
-        assertEquals("Brouillon", state.draft)
+        assertEquals(emptyList<ThreadComment>(), state.discussion.threads)
+        assertEquals("Brouillon", state.discussion.draft)
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        assertEquals("Brouillon", viewModel.uiState.value.draft)
+        assertEquals("Brouillon", viewModel.uiState.value.discussion.draft)
     }
 
     @Test
@@ -376,12 +411,12 @@ class PassageSocialViewModelThreadTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        viewModel.onAction(PassageSocialAction.ReactToComment(2, FIRE))
-        viewModel.onAction(PassageSocialAction.VoteComment(1, 1))
+        viewModel.dispatch(DiscussionAction.React(2, FIRE))
+        viewModel.dispatch(DiscussionAction.Vote(1, 1))
 
         val reply = comment(2).copy(reactions = tallies, myReactions = listOf(FIRE))
         val expected = listOf(comment(1, replies = listOf(reply)).copy(likes = 5, myVote = 1))
-        assertEquals(expected, viewModel.uiState.value.thread)
+        assertEquals(expected.map { it.toThreadComment() }, viewModel.uiState.value.discussion.threads)
     }
 
     @Test
@@ -389,11 +424,11 @@ class PassageSocialViewModelThreadTest {
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Merci @Bo"))
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Merci @Bo"))
+        viewModel.dispatch(DiscussionAction.Send)
         advanceTimeBy(MENTION_SEARCH_PAUSE_MILLIS * 2)
 
         assertEquals(emptyList<String>(), searches)
-        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.mentions)
+        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.discussion.mentions)
     }
 }

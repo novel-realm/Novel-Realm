@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageActivity
 import com.novelrealm.mobile.core.data.passage.passageReaction
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionUiState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -76,11 +77,11 @@ class BlockActivityMapTest {
     fun theThreadOfAPassageGoneIsMadeOfItsOwnAnchors() {
         val gone = StoredAnchor(7, "a1", "b2", "c3")
         val state = PassageSocialUiState(threadBlock = NO_BLOCK, moved = MovedPassage(listOf(gone), "Charlie."),
-            draft = "Bonjour")
+            discussion = DiscussionUiState(draft = "Bonjour", input = passageField(NO_BLOCK, null, {}) {}.input))
 
         assertEquals(listOf(gone), state.threadAnchors(NO_BLOCK, written))
-        assertEquals(false, state.canSend)
-        assertEquals(true, state.copy(threadBlock = 2, moved = null).canSend)
+        assertEquals(false, state.discussion.canSend)
+        assertEquals(true, state.discussion.copy(input = passageField(2, null, {}) {}.input).canSend)
     }
 
     @Test

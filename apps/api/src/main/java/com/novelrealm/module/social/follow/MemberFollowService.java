@@ -13,8 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
-import com.novelrealm.module.social.member.ProfileOpenedEvent;
+import com.novelrealm.module.social.member.MemberSummaryResponse.FollowAlerts;
 import com.novelrealm.module.social.member.MemberSummaryResponse.MemberRelationStatus;
+import com.novelrealm.module.social.member.ProfileOpenedEvent;
 
 @Service
 @Transactional
@@ -46,7 +47,7 @@ class MemberFollowService {
                 INSERT INTO social_follow(follower_id, followed_id, status)
                 SELECT ?, ?, CASE WHEN EXISTS (SELECT 1 FROM social_preference WHERE user_id = ? AND private_profile)
                               THEN 'REQUESTED' ELSE 'FOLLOWING' END
-                ON CONFLICT (follower_id, followed_id) DO NOTHING RETURNING id, status
+                ON CONFLICT (follower_id, followed_id) DO NOTHING RETURNING id, status, alerts
                 """).params(viewer, member, member).query(Follow.class).optional();
         Follow follow = added.orElseGet(() -> find(viewer, member).orElseThrow());
 
@@ -56,7 +57,26 @@ class MemberFollowService {
             events.publishEvent(new MemberFollowEvent(follow.id(), member, viewer, kind));
         }
 
-        return new MemberFollowResponse(follow.status());
+        return new MemberFollowResponse(follow.status(), follow.status() == MemberRelationStatus.FOLLOWING ? follow.alerts() : null);
+    }
+
+    MemberFollowResponse updateAlerts(String email, long member, FollowAlerts alerts) {
+        long viewer = access.viewer(email);
+        access.lockOther(viewer, member);
+        Follow previous = jdbc.sql("""
+                UPDATE social_follow SET alerts = :alerts,
+                    alerts_since = CASE WHEN alerts = :alerts THEN alerts_since ELSE clock_timestamp() END
+                WHERE follower_id = :viewer AND followed_id = :member AND status = 'FOLLOWING'
+                    AND NOT social_blocked(:viewer, :member)
+                RETURNING id, status, old.alerts
+                """).param("alerts", alerts.name()).param("viewer", viewer).param("member", member)
+                .query(Follow.class).optional().orElseThrow(SocialAccessService::unavailable);
+
+        if (previous.alerts() != alerts) {
+            events.publishEvent(new MemberFollowEvent.AlertsChanged(previous.id()));
+        }
+
+        return new MemberFollowResponse(MemberRelationStatus.FOLLOWING, alerts);
     }
 
     void remove(String email, long member, boolean incoming) {
@@ -86,7 +106,7 @@ class MemberFollowService {
 
         policy.requireNotSuspended(viewer);
         var accepted = jdbc.sql("""
-                UPDATE social_follow SET status = 'FOLLOWING'
+                UPDATE social_follow SET status = 'FOLLOWING', alerts = DEFAULT, alerts_since = DEFAULT
                 WHERE follower_id = ? AND followed_id = ? AND status = 'REQUESTED' AND NOT social_blocked(?, ?)
                 RETURNING id
                 """).params(requester, viewer, viewer, requester).query(Long.class).optional();
@@ -114,7 +134,7 @@ class MemberFollowService {
                       AND u.deleted_at IS NULL AND NOT social_blocked(:member, u.id)
                     ORDER BY u.id FOR KEY SHARE OF u
                 )
-                UPDATE social_follow f SET status = 'FOLLOWING'
+                UPDATE social_follow f SET status = 'FOLLOWING', alerts = DEFAULT, alerts_since = DEFAULT
                 FROM requests WHERE f.id = requests.id
                 RETURNING f.id, f.follower_id
                 """).param("member", member).query((row, index) -> new MemberFollowEvent(row.getLong(1), row.getLong(2), member,
@@ -129,9 +149,10 @@ class MemberFollowService {
     }
 
     private Optional<Follow> find(long follower, long followed) {
-        return jdbc.sql("SELECT id, status FROM social_follow WHERE follower_id = ? AND followed_id = ?")
+        // Wait for fan-out's key share before looking up the receipts to withdraw.
+        return jdbc.sql("SELECT id, status, alerts FROM social_follow WHERE follower_id = ? AND followed_id = ? FOR UPDATE")
                 .params(follower, followed).query(Follow.class).optional();
     }
 
-    private record Follow(long id, MemberRelationStatus status) {}
+    private record Follow(long id, MemberRelationStatus status, FollowAlerts alerts) {}
 }

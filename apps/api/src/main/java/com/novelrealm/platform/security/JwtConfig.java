@@ -20,8 +20,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
- * Signs and checks the tokens with Nimbus and a shared HMAC secret. Nimbus comes with the OAuth2 client already, where
- * the other JWT libraries would bring Jackson 2 beside the Jackson 3 of Spring Boot 4.
+ * Signs and checks the tokens with Nimbus and a shared HMAC secret. Nimbus comes with the JOSE module of Spring
+ * Security, where the other JWT libraries would bring Jackson 2 beside the Jackson 3 of Spring Boot 4.
  */
 @Configuration
 @EnableConfigurationProperties(JwtProperties.class)

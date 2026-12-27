@@ -1,19 +1,23 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import com.novelrealm.mobile.R
-import com.novelrealm.client.api.PostConversationApi
+import com.novelrealm.client.api.PostCommentApi
 import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
-import com.novelrealm.client.model.CursorPageResponseSocialReplyResponse
+import com.novelrealm.client.model.PageResponseChapterCommentResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.client.model.SocialReplyResponse
+import com.novelrealm.mobile.core.data.discussion.chapterComment
+import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
+import com.novelrealm.mobile.feature.socialfeed.interaction.postDiscussion
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
+import com.novelrealm.mobile.core.data.publication.PostViewer
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
@@ -48,7 +52,7 @@ class FeedModerationTest {
     private val kept = socialPost(1).copy(author = post.author.copy(id = 9))
     private val arrival = post.copy(id = 3)
     private var rows = listOf(post, kept)
-    private val reply = SocialReplyResponse(kept.author, "Reply", 15L, false, post.publishedAt, false)
+    private val reply = chapterComment(15, "Reply").copy(userId = kept.author.id)
     private var waiting: CompletableDeferred<Unit>? = null
     private var offline = false
     private var refusal: HttpException? = null
@@ -67,12 +71,13 @@ class FeedModerationTest {
         }
     }
 
-    private val conversation = object : PostConversationApi by unusedApi() {
-        override suspend fun replies(id: Long, reveal: Boolean?, cursor: String?, limit: Int?):
-            CursorPageResponseSocialReplyResponse {
-            waiting?.await()
+    private var commentsWaiting: CompletableDeferred<Unit>? = null
+    private val comments = object : PostCommentApi by unusedApi() {
+        override suspend fun list(id: Long, sort: String?, page: Int?, size: Int?, reveal: Boolean?):
+            PageResponseChapterCommentResponse {
+            commentsWaiting?.await()
 
-            return CursorPageResponseSocialReplyResponse(listOf(reply), null)
+            return chapterCommentPage(listOf(reply), total = 1)
         }
     }
 
@@ -88,203 +93,217 @@ class FeedModerationTest {
         override suspend fun unhide(id: Long) { hidden.remove(id) }
     }
 
-    private val publications = SocialPublicationRepository(feed, conversation, unusedApi(), unusedApi(), moderation)
-    private val detail by lazy { PostViewModel(publications, members.relationships) }
+    private val publications = SocialPublicationRepository(feed, unusedApi(), unusedApi(), unusedApi(), moderation)
+    private val detail by lazy {
+        PostViewModel(publications, PostViewer(members.relationships, members.members), postDiscussion(comments))
+    }
 
-    private fun loaded(community: Boolean): FeedViewModel {
+    private fun loaded(): FeedViewModel {
         val outbox = PostOutboxRepository(CoroutineScope(dispatcher.dispatcher),
             PostDraftStore(folder.root, { null }, "outbox"),
             OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications))
 
-        return FeedViewModel(SocialFeedRepository(feed, community), publications, members.relationships,
-            members.members, outbox).apply { onAction(FeedAction.Refresh) }
+        return FeedViewModel(SocialFeedRepository(feed), publications,
+            PostViewer(members.relationships, members.members), outbox).apply { onAction(FeedAction.Refresh) }
     }
 
     @Test
-    fun hidingFromThePostPageUpdatesBothTabsOnlyAfterSuccess() {
-        val following = loaded(false)
-        val community = loaded(true)
+    fun hidingFromThePostPageUpdatesTheFeedOnlyAfterSuccess() {
+        val timeline = loaded()
         val action = PostAction.Moderate(post, PostModeration.Hide)
         offline = true
         detail.onAction(action)
 
-        assertEquals(rows, following.uiState.value.visible)
-        assertEquals(rows, community.uiState.value.visible)
+        assertEquals(rows, timeline.uiState.value.visible)
 
         offline = false
         detail.onAction(action)
 
-        assertEquals(listOf(kept), following.uiState.value.visible)
-        assertEquals(listOf(kept), community.uiState.value.visible)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
     }
 
     @Test
     fun aHideTheServerDidNotTakeSaysWhyAndTriesAgainFromTheFil() {
-        val tab = loaded(false)
+        val timeline = loaded()
         offline = true
-        tab.onAction(FeedAction.Hide(post))
+        timeline.onAction(FeedAction.Hide(post))
 
-        val notice = tab.uiState.value.shownNotices.single()
+        val notice = timeline.uiState.value.shownNotices.single()
         assertEquals(UiText.Resource(R.string.error_network_unreachable_message), notice.message)
         assertEquals(UiText.Resource(R.string.common_retry), notice.actionLabel)
-        assertEquals(rows, tab.uiState.value.visible)
+        assertEquals(rows, timeline.uiState.value.visible)
 
         offline = false
-        tab.onAction(FeedAction.Noticed(notice.id, NrNoticeResult.Performed))
+        timeline.onAction(FeedAction.Noticed(notice.id, NrNoticeResult.Performed))
 
-        assertEquals(listOf(kept), tab.uiState.value.visible)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
     }
 
     @Test
     fun hidingAPostThatIsGoneOffersNoOtherTry() {
-        val tab = loaded(false)
+        val timeline = loaded()
         refusal = HttpException(Response.error<Unit>(HTTP_NOT_FOUND, "".toResponseBody()))
-        tab.onAction(FeedAction.Hide(post))
+        timeline.onAction(FeedAction.Hide(post))
 
-        val notice = tab.uiState.value.shownNotices.single()
+        val notice = timeline.uiState.value.shownNotices.single()
         assertEquals(UiText.Resource(R.string.error_api_resource_gone), notice.message)
         assertEquals(null, notice.actionLabel)
     }
 
     @Test
     fun undoRestoresAHiddenPostToTheFeed() {
-        val tab = loaded(false)
-        tab.onAction(FeedAction.Hide(post))
+        val timeline = loaded()
+        timeline.onAction(FeedAction.Hide(post))
 
         assertEquals(listOf(post.id), hidden)
-        assertEquals(listOf(kept), tab.uiState.value.visible)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
 
-        val notice = tab.uiState.value.shownNotices.single()
+        val notice = timeline.uiState.value.shownNotices.single()
 
         assertEquals(UiText.Resource(R.string.common_undo), notice.actionLabel)
-        tab.onAction(FeedAction.Noticed(notice.id, NrNoticeResult.Performed))
+        timeline.onAction(FeedAction.Noticed(notice.id, NrNoticeResult.Performed))
 
         assertEquals(emptyList<Long>(), hidden)
-        assertEquals(rows, tab.uiState.value.visible)
-        assertEquals(emptyList<Any>(), tab.uiState.value.shownNotices)
+        assertEquals(rows, timeline.uiState.value.visible)
+        assertEquals(emptyList<Any>(), timeline.uiState.value.shownNotices)
+    }
+
+    @Test
+    fun blockingAfterARevealDropsTheWordsAndAnOlderResponseCannotUnveilThem() = runTest {
+        val marked = post.copy(spoiler = true)
+        rows = listOf(marked, kept)
+
+        val timeline = loaded()
+
+        timeline.onAction(FeedAction.Reveal(marked))
+        assertEquals(marked, timeline.uiState.value.revealed[marked.id])
+
+        members.relationships.change(marked.author.id, MemberCommand.Block)
+        timeline.onAction(FeedAction.Reveal(marked))
+
+        assertTrue(timeline.uiState.value.revealed.isEmpty())
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
     }
 
     @Test
     fun mutingAnAuthorImmediatelyRemovesTheirPostsWithoutASuccessNotice() {
-        val tab = loaded(false)
-        tab.onAction(FeedAction.Mute(post))
+        val timeline = loaded()
+        timeline.onAction(FeedAction.Mute(post))
 
-        assertEquals(setOf(post.author.id), tab.uiState.value.silenced)
-        assertEquals(listOf(kept), tab.uiState.value.visible)
-        assertEquals(emptyList<Any>(), tab.uiState.value.shownNotices)
+        assertEquals(setOf(post.author.id), timeline.uiState.value.silenced)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
+        assertEquals(emptyList<Any>(), timeline.uiState.value.shownNotices)
     }
 
     @Test
     fun confirmingABlockRemovesTheAuthorsPostsWithoutAnotherNotice() {
         rows = listOf(arrival, kept, post)
 
-        val tab = loaded(false)
-        tab.onAction(FeedAction.AskBlock(arrival))
-        assertEquals(BlockPrompt(arrival.author.id, arrival.author.pseudo), tab.uiState.value.blocking)
+        val timeline = loaded()
+        timeline.onAction(FeedAction.AskBlock(arrival))
+        assertEquals(BlockPrompt(arrival.author.id, arrival.author.pseudo), timeline.uiState.value.blocking)
 
-        tab.onAction(FeedAction.Block)
+        timeline.onAction(FeedAction.Block)
 
-        assertEquals(null, tab.uiState.value.blocking)
-        assertEquals(listOf(kept), tab.uiState.value.visible)
-        assertEquals(emptyList<Any>(), tab.uiState.value.shownNotices)
+        assertEquals(null, timeline.uiState.value.blocking)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
+        assertEquals(emptyList<Any>(), timeline.uiState.value.shownNotices)
     }
 
     @Test
-    fun retryAfterLosingTheMuteResponseNotifiesEveryLoadedTab() {
-        val tab = loaded(false)
-        val community = loaded(true)
+    fun retryAfterLosingTheMuteResponseUpdatesTheFeed() {
+        val timeline = loaded()
         val mute = PostAction.Moderate(post, PostModeration.Mute)
         members.muteFailure = IOException("lost confirmation")
         detail.onAction(mute)
 
         assertTrue(members.muted)
-        assertEquals(rows, tab.uiState.value.visible)
+        assertEquals(rows, timeline.uiState.value.visible)
         members.muteFailure = null
         detail.onAction(mute)
 
-        assertEquals(listOf(kept), tab.uiState.value.visible)
-        assertEquals(listOf(kept), community.uiState.value.visible)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
     }
 
     @Test
     fun aRefusedBlockKeepsItsConfirmationOpenWithTheReasonUntilItIsCancelledOrGoesThrough() {
-        val tab = loaded(false)
+        val timeline = loaded()
         members.blockFailure = IOException("offline")
-        tab.onAction(FeedAction.AskBlock(post))
-        tab.onAction(FeedAction.Block)
+        timeline.onAction(FeedAction.AskBlock(post))
+        timeline.onAction(FeedAction.Block)
 
         val refused = BlockPrompt(post.author.id, post.author.pseudo,
             error = UiText.Resource(R.string.error_network_unreachable_message))
-        assertEquals(refused, tab.uiState.value.blocking)
-        assertEquals(rows, tab.uiState.value.visible)
-        assertTrue(tab.uiState.value.shownNotices.isEmpty())
+        assertEquals(refused, timeline.uiState.value.blocking)
+        assertEquals(rows, timeline.uiState.value.visible)
+        assertTrue(timeline.uiState.value.shownNotices.isEmpty())
 
         members.blockFailure = null
-        tab.onAction(FeedAction.Block)
+        timeline.onAction(FeedAction.Block)
 
-        assertEquals(null, tab.uiState.value.blocking)
-        assertEquals(listOf(kept), tab.uiState.value.visible)
+        assertEquals(null, timeline.uiState.value.blocking)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
     }
 
     @Test
     fun mutingDropsPendingPostsAndStaleResultsWhileUnmutingAllowsFreshData() = runTest {
-        val tab = loaded(true)
+        val timeline = loaded()
         rows = listOf(arrival, post, kept)
-        tab.onAction(FeedAction.Poll)
-        assertEquals(listOf(arrival), tab.uiState.value.pending)
+        timeline.onAction(FeedAction.Poll)
+        assertEquals(listOf(arrival), timeline.uiState.value.pending)
 
         waiting = CompletableDeferred()
-        tab.onAction(FeedAction.Refresh)
+        timeline.onAction(FeedAction.Refresh)
         detail.onAction(PostAction.Moderate(post, PostModeration.Mute))
-        assertTrue(tab.uiState.value.pending.isEmpty())
+        assertTrue(timeline.uiState.value.pending.isEmpty())
         waiting?.complete(Unit)
 
-        assertEquals(listOf(kept), tab.uiState.value.visible)
-        assertTrue(tab.uiState.value.pending.isEmpty())
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
+        assertTrue(timeline.uiState.value.pending.isEmpty())
 
         members.relationships.change(post.author.id, MemberCommand.Unmute)
-        tab.onAction(FeedAction.Refresh)
-        tab.onAction(FeedAction.ShowArrivals)
-        assertEquals(rows, tab.uiState.value.visible)
+        timeline.onAction(FeedAction.Refresh)
+        timeline.onAction(FeedAction.ShowArrivals)
+        assertEquals(rows, timeline.uiState.value.visible)
     }
 
     @Test
     fun aHiddenPostInALateResponseDoesNotCreateAnArrival() {
-        val tab = loaded(true)
+        val timeline = loaded()
         rows = listOf(arrival, post, kept)
         waiting = CompletableDeferred()
-        tab.onAction(FeedAction.Poll)
+        timeline.onAction(FeedAction.Poll)
         detail.onAction(PostAction.Moderate(arrival, PostModeration.Hide))
         waiting?.complete(Unit)
 
-        assertTrue(tab.uiState.value.pending.isEmpty())
-        assertEquals(listOf(post, kept), tab.uiState.value.visible)
+        assertTrue(timeline.uiState.value.pending.isEmpty())
+        assertEquals(listOf(post, kept), timeline.uiState.value.visible)
     }
 
     @Test
     fun aBlockDuringRefreshCannotBringTheAuthorBack() {
-        val tab = loaded(true)
+        val timeline = loaded()
         waiting = CompletableDeferred()
-        tab.onAction(FeedAction.Refresh)
+        timeline.onAction(FeedAction.Refresh)
         detail.onAction(PostAction.Moderate(post, PostModeration.Block))
         waiting?.complete(Unit)
 
-        assertEquals(listOf(kept), tab.uiState.value.visible)
-        assertTrue(tab.uiState.value.pending.isEmpty())
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
+        assertTrue(timeline.uiState.value.pending.isEmpty())
     }
 
     @Test
     fun blockingFromTheProfileClosesThePreviousPostEvenWithRepliesInFlight() = runTest {
-        detail.onAction(PostAction.Read(post.id, false))
         waiting = CompletableDeferred()
-        detail.onAction(PostAction.Replies(post.id, false, null))
+        commentsWaiting = waiting
+        detail.onAction(PostAction.Read(post.id, false))
 
         members.relationships.change(post.author.id, MemberCommand.Block)
         waiting?.complete(Unit)
 
         assertEquals(PostModeration.Block, detail.uiState.value.removed)
         assertEquals(null, detail.uiState.value.post)
-        assertTrue(detail.uiState.value.replies.isEmpty())
+        assertTrue(detail.uiState.value.discussion.threads.isEmpty())
     }
 
     @Test
@@ -301,29 +320,28 @@ class FeedModerationTest {
     @Test
     fun blockingTheAuthorOfAReplyLeavesThePostOpenWithoutTheirReply() = runTest {
         detail.onAction(PostAction.Read(post.id, false))
-        detail.onAction(PostAction.Replies(post.id, false, null))
-        assertEquals(listOf(reply), detail.uiState.value.replies)
+        assertEquals(listOf(reply.toThreadComment()), detail.uiState.value.discussion.threads)
 
-        members.relationships.change(reply.author.id, MemberCommand.Block)
+        members.relationships.change(requireNotNull(reply.userId), MemberCommand.Block)
 
         assertEquals(null, detail.uiState.value.removed)
         assertEquals(post, detail.uiState.value.post)
-        assertTrue(detail.uiState.value.replies.isEmpty())
+        assertTrue(detail.uiState.value.discussion.threads.isEmpty())
     }
 
     @Test
     fun hidingThePostDoesNotWaitForSlowReplies() {
-        val tab = loaded(true)
-        detail.onAction(PostAction.Read(post.id, false))
+        val timeline = loaded()
         waiting = CompletableDeferred()
-        detail.onAction(PostAction.Replies(post.id, false, null))
-        assertTrue(detail.uiState.value.nextPage.loading)
+        commentsWaiting = waiting
+        detail.onAction(PostAction.Read(post.id, false))
+        assertTrue(detail.uiState.value.discussion.isLoading)
 
         detail.onAction(PostAction.Moderate(post, PostModeration.Hide))
         assertEquals(PostModeration.Hide, detail.uiState.value.removed)
-        assertEquals(listOf(kept), tab.uiState.value.visible)
+        assertEquals(listOf(kept), timeline.uiState.value.visible)
 
         waiting?.complete(Unit)
-        assertTrue(detail.uiState.value.replies.isEmpty())
+        assertTrue(detail.uiState.value.discussion.threads.isEmpty())
     }
 }

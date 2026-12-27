@@ -45,12 +45,14 @@ fun QuoteCard.toDesign(): QuoteCardDesign = QuoteCardDesign(
     marks = marks.map { WireRange(start = it.start, end = it.end) },
     picture = WirePicture(source = WireSource.valueOf(picture.source.name), focusX = picture.focusX?.coerceIn(0f, 1f),
         focusY = picture.focusY?.coerceIn(0f, 1f), zoom = picture.zoom.coerceIn(1f, MAX_ZOOM)),
-    ratio = WireRatio.valueOf(ratio.name),
+    ratio = ratio.toWire(),
     rewrite = rewrite,
     schema = schema,
     signature = WireSignature(chapterTitle = signature.chapterTitle, author = signature.author,
         reader = signature.reader),
 )
+
+internal fun CardRatio.toWire(): WireRatio = WireRatio.valueOf(name)
 
 /** The card the server keeps, or null when a value is one this app does not know: the default card prints then. */
 fun QuoteCardDesign.toCard(): QuoteCard? {

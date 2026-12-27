@@ -43,12 +43,13 @@ public class OpenCaseService {
             SELECT n.id AS novel_id, n.title AS novel_title, c.chapter_number AS chapter,
                 coalesce((SELECT max(held) FROM (
                     SELECT count(*) AS held FROM chapters WHERE novel_id = n.id GROUP BY edition_id) edition), 0) AS chapters,
-                comment_marked(r.kind, r.target_id) AS marked,
+                coalesce(m.spoiler, a.spoiler, y.spoiler, v.spoiler, false) AS marked,
                 coalesce(p.kind = 'QUOTE', false) AS quote_post,
                 p.id IS NULL OR p.deleted_at IS NOT NULL AS withdrawn,
                 coalesce(m.parent_id, m.id, a.parent_id, a.id, p.id) AS thread_id
             FROM social_report r
             LEFT JOIN chapter_comment m ON r.kind = 'CHAPTER_COMMENT' AND m.id = r.target_id
+            LEFT JOIN social_reply y ON r.kind = 'REPLY' AND y.id = r.target_id
             LEFT JOIN passage_annotation a ON r.kind = 'PASSAGE_COMMENT' AND a.id = r.target_id
             LEFT JOIN social_post p ON p.id = CASE r.kind WHEN 'POST' THEN r.target_id WHEN 'REPLY' THEN r.post_id END
             LEFT JOIN review v ON r.kind = 'REVIEW' AND v.id = r.target_id

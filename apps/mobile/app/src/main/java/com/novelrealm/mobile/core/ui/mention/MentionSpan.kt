@@ -17,7 +17,10 @@ internal data class MentionSpan(val start: Int, val end: Int, val userId: Long) 
  * The handle is the name as written at publication. The current pseudo can change after the member renames it.
  */
 internal fun findMentionSpans(body: String, mentions: List<MentionResponse>): List<MentionSpan> =
-    findMentionSpans(body, mentions.filter { it.pseudo.isNotBlank() }.associate { it.userId to it.handle })
+    findMentionSpans(body, mentions.writtenHandles())
+
+internal fun List<MentionResponse>.writtenHandles(): Map<Long, String> =
+    filter { it.pseudo.isNotBlank() }.associate { it.userId to it.handle }
 
 /** Match the API's word boundaries. A multi-word handle claims its entire span before a shorter name can match. */
 internal fun findMentionSpans(body: String, handles: Map<Long, String>): List<MentionSpan> =

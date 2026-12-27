@@ -9,9 +9,6 @@ public record SocialPreferencesResponse(boolean privateProfile, boolean shareLib
         List<Long> showcaseNovelIds, boolean showComments, boolean showStats, @Nullable String accent,
         @Nullable Long pinnedPostId, SpoilerMode spoilers) {
 
-    /**
-     * « Selon ma lecture » veils what lies beyond the viewer's reading of a novel they started; « Toujours » also the
-     * novels not started; « Jamais » only what its author marked as a spoiler.
-     */
+    /** This setting affects unread chapters only. A spoiler mark applies in every mode. */
     public enum SpoilerMode { READING, ALWAYS, NEVER }
 }

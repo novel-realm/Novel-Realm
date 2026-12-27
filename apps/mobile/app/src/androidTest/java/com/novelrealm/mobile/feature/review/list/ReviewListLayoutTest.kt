@@ -23,7 +23,7 @@ class ReviewListLayoutTest {
         compose.setContent {
             NovelRealmTheme {
                 Box(Modifier.fillMaxSize().testTag("viewport")) {
-                    ReviewList(empty, rememberLazyListState(), ReviewReading(caughtUp = false) {}) {}
+                    ReviewList(empty, rememberLazyListState(), {}) {}
                 }
             }
         }

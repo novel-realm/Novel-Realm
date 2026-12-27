@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.notify.direct
 
+import com.novelrealm.client.model.PreviewResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
@@ -17,14 +18,21 @@ internal data class DirectPush(val conversationId: Long, val messageId: Long, va
             return if (conversation != null && message != null && sender != null) {
                 DirectPush(conversation, message, recipient, sender,
                     data["senderName"]?.takeIf(String::isNotBlank),
-                    directPreview(data["previewKind"], data["preview"]))
+                    directPreview(data["previewKind"], data["preview"], data["spoilerHidden"].toBoolean()))
             } else null
         }
     }
 }
 
-internal fun directPreview(kind: String?, text: String?): UiText? = when (kind) {
-    "REQUEST" -> UiText.Resource(R.string.notification_dm_request_title)
+internal fun PreviewResponse.directPreview() = directPreview(previewKind, preview, spoilerHidden)
+
+private fun directPreview(kind: String?, text: String?, hidden: Boolean): UiText? = when {
+    kind == "REQUEST" -> UiText.Resource(R.string.notification_dm_request_title)
+    hidden -> UiText.Resource(R.string.ui_preview_spoiler_hidden)
+    else -> directWords(kind, text)
+}
+
+private fun directWords(kind: String?, text: String?): UiText? = when (kind) {
     "TEXT" -> text?.takeIf(String::isNotBlank)?.let(UiText::Raw)
     "GIF" -> UiText.Resource(R.string.notification_direct_gif)
     "NOVEL" -> UiText.Resource(R.string.notification_direct_novel)

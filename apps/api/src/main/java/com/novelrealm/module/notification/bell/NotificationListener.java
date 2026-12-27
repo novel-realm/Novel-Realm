@@ -15,6 +15,7 @@ import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
 import com.novelrealm.module.discussion.message.ReplyPostedEvent;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 
 /**
@@ -45,7 +46,7 @@ class NotificationListener {
     void onAccountDeleted(AccountDeletedEvent event) {
         notificationRepository.lockBellOf(event.userId());
         notificationRepository.deleteBellOf(event.userId());
-        signal(notificationRepository.findMembersToldOf(event.userId()));
+        NotificationReadEvent.signal(events, notificationRepository.findMembersToldOf(event.userId()));
     }
 
     @EventListener
@@ -60,17 +61,23 @@ class NotificationListener {
 
         recipients.forEach(notificationRepository::lockBellOf);
         notificationRepository.deleteForComment(kind, event.messageId());
-        signal(recipients);
+        NotificationReadEvent.signal(events, recipients);
     }
 
     @EventListener
     @Transactional
     void onVisibilityChanged(MessageDeletedEvent.VisibilityChanged event) {
-        signal(notificationRepository.findRecipientsOf(event.kind().name(), event.messageId()));
+        NotificationReadEvent.signal(events, notificationRepository.findRecipientsOf(event.kind().name(), event.messageId()));
     }
 
-    private void signal(List<Long> members) {
-        members.forEach(member -> events.publishEvent(new NotificationReadEvent(member)));
+    @EventListener
+    @Transactional
+    void onEdit(MessagePostedEvent.Edited event) {
+        var message = event.message();
+        String kind = message.kind().name();
+
+        notificationRepository.reviseExcerpt(kind, message.messageId(), NotificationEntity.excerptOf(message.body()));
+        NotificationReadEvent.signal(events, notificationRepository.findRecipientsOf(kind, message.messageId()));
     }
 
     @EventListener
@@ -103,7 +110,8 @@ class NotificationListener {
         String kind = reactedTo.kind().name();
         Optional<Long> openGroup = notificationRepository.findOpenReactionGroup(recipientId, kind, reactedTo.messageId());
         openGroup.ifPresent(group -> notificationRepository.renewReactionGroup(group, event.reactorId()));
-        Long groupId = openGroup.orElseGet(() -> openReactionGroup(event.reactorId(), reactedTo));
+        Long groupId = openGroup.orElseGet(() -> notificationRepository.save(
+                NotificationEntity.reaction(event.reactorId(), novelOf(reactedTo), reactedTo)).getId());
 
         notificationRepository.linkReactions(groupId, kind, reactedTo.messageId(), event.reactorId());
         events.publishEvent(new NotificationCreatedEvent(groupId, recipientId, NotificationType.REACTION));
@@ -114,6 +122,11 @@ class NotificationListener {
     @Transactional
     void onReactionWithdrawn(ReactionPostedEvent.Withdrawn event) {
         MessagePostedEvent message = event.message();
+
+        if (message.kind() == SourceKind.POST_COMMENT) {
+            return;
+        }
+
         String kind = message.kind().name();
         notificationRepository.lockBellOf(message.authorId());
 
@@ -123,7 +136,7 @@ class NotificationListener {
 
         notificationRepository.unlinkVoteAgainst(kind, message.messageId(), event.reactorId());
         notificationRepository.deleteEmptyReactionGroups(kind, message.messageId());
-        signal(List.of(message.authorId()));
+        NotificationReadEvent.signal(events, List.of(message.authorId()));
     }
 
     private void notifyOf(NotificationType type, Long recipientId, MessagePostedEvent message) {
@@ -145,7 +158,7 @@ class NotificationListener {
 
     /** Take the user's key before the bell, in deletion order. A late reply cannot recreate an erased inbox. */
     private boolean lockActiveBell(Long recipientId, Long actorId, MessagePostedEvent about) {
-        if (recipientId.equals(actorId) || !notificationRepository.lockActiveRecipient(recipientId)) {
+        if (about.kind() == SourceKind.POST_COMMENT || recipientId.equals(actorId) || !notificationRepository.lockActiveRecipient(recipientId)) {
             return false;
         }
 
@@ -154,12 +167,7 @@ class NotificationListener {
         return notificationRepository.announces(recipientId, actorId, about.kind().name(), about.messageId());
     }
 
-    private Long openReactionGroup(Long reactorId, MessagePostedEvent reactedTo) {
-        return notificationRepository.save(NotificationEntity.reaction(reactorId, novelOf(reactedTo), reactedTo))
-                .getId();
-    }
-
     private Long novelOf(MessagePostedEvent message) {
-        return chapterLookup.requireChapter(message.chapterId()).novelId();
+        return chapterLookup.requireChapter(message.locationId()).novelId();
     }
 }

@@ -3,7 +3,6 @@ package com.novelrealm.mobile.feature.library.overview
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.work.StartLibraryUpdate
-import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.data.category.NewCategory
@@ -16,6 +15,7 @@ import com.novelrealm.mobile.core.database.FAVORITE_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
 import com.novelrealm.mobile.core.ui.download.DownloadAmount
 import com.novelrealm.mobile.feature.library.notice.LibraryNotice
@@ -256,7 +256,7 @@ class LibraryViewModelTest {
         ChapterRepository(testbed.fixture.handler).update(ChapterUpdate(chapters[1].id) { bookmark = true })
         testbed.basePreferences.downloadedOnly.set(false)
         NovelRepository(testbed.fixture.handler)
-            .update(NovelUpdate(river.id) { chapterFlags = Novel.CHAPTER_SHOW_BOOKMARKED })
+            .update(NovelUpdate(river.id) { chapterFlags = ChapterSettings.CHAPTER_SHOW_BOOKMARKED })
         runCurrent()
         viewModel.onAction(LibraryAction.ContinueReading(river.id))
         runCurrent()

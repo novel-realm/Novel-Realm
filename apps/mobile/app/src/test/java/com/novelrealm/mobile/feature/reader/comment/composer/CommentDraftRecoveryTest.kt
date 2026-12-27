@@ -2,6 +2,10 @@ package com.novelrealm.mobile.feature.reader.comment.composer
 
 import com.novelrealm.client.model.CreateChapterCommentRequest
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.comments.draft.CommentDraft
+import com.novelrealm.mobile.core.data.comments.draft.NEW_COMMENT
+import com.novelrealm.mobile.core.data.comments.draft.commentDrafts
+import com.novelrealm.mobile.core.data.comments.draft.slot
 import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
@@ -18,9 +22,11 @@ import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
+import com.novelrealm.mobile.core.ui.comment.discussion.ComposerTarget
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
-import com.novelrealm.mobile.feature.reader.comment.discussion.ComposerTarget
+import com.novelrealm.mobile.feature.reader.comment.discussion.dispatch
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -39,7 +45,7 @@ private const val CHAPTER_ID = 7L
 private val MyRoot = chapterComment(id = 1, body = "Original").copy(userId = 10, mine = true)
 private val Reply = chapterComment(id = 21, body = "Reply").copy(userId = 30, pseudo = "Carole")
 private val AnsweredRoot = chapterComment(id = 2, body = "Root").copy(replies = listOf(Reply))
-private val ReplyToCarole = ChapterCommentsAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole",
+private val ReplyToCarole = DiscussionAction.StartReply(rootId = 2, toUserId = 30, toPseudo = "Carole",
     mention = true, toCommentId = Reply.id)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,17 +79,17 @@ class CommentDraftRecoveryTest {
     @Test
     fun aLostAcknowledgementKeepsTheSameSubmissionAfterRestart() = runTest {
         val before = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
-        before.onAction(ChapterCommentsAction.StartNewThread)
-        before.onAction(ChapterCommentsAction.ChangeDraft("My comment"))
+        before.dispatch(DiscussionAction.StartNewThread)
+        before.dispatch(DiscussionAction.ChangeDraft("My comment"))
         failure = IOException()
-        before.onAction(ChapterCommentsAction.Send)
+        before.dispatch(DiscussionAction.Send)
         runCurrent()
 
         val after = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
-        after.onAction(ChapterCommentsAction.StartNewThread)
+        after.dispatch(DiscussionAction.StartNewThread)
         runCurrent()
         failure = null
-        after.onAction(ChapterCommentsAction.Send)
+        after.dispatch(DiscussionAction.Send)
         runCurrent()
 
         assertEquals(2, commentApi.submissionKeys.size)
@@ -102,12 +108,12 @@ class CommentDraftRecoveryTest {
 
         val model = chapter()
 
-        model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
-        model.onAction(ChapterCommentsAction.ChangeDraft("@"))
-        model.onAction(ChapterCommentsAction.PickMention(mentionSuggestion(20, "Bob")))
-        model.onAction(ChapterCommentsAction.ChangeDraft("Thanks @"))
-        model.onAction(ChapterCommentsAction.PickMention(mentionSuggestion(30, "Carole")))
-        model.onAction(ChapterCommentsAction.Send)
+        model.dispatch(DiscussionAction.StartEdit(MyRoot.toThreadComment(), null))
+        model.dispatch(DiscussionAction.ChangeDraft("@"))
+        model.dispatch(DiscussionAction.PickMention(mentionSuggestion(20, "Bob")))
+        model.dispatch(DiscussionAction.ChangeDraft("Thanks @"))
+        model.dispatch(DiscussionAction.PickMention(mentionSuggestion(30, "Carole")))
+        model.dispatch(DiscussionAction.Send)
 
         assertEquals(listOf(30L), received)
     }
@@ -117,10 +123,10 @@ class CommentDraftRecoveryTest {
         val model = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
 
         for ((written, kept) in listOf("Original, longer" to "Original, longer", "Original" to "Original")) {
-            model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
-            model.onAction(ChapterCommentsAction.ChangeDraft(written))
-            model.onAction(ChapterCommentsAction.CloseComposer)
-            model.onAction(ChapterCommentsAction.StartEdit(MyRoot, null))
+            model.dispatch(DiscussionAction.StartEdit(MyRoot.toThreadComment(), null))
+            model.dispatch(DiscussionAction.ChangeDraft(written))
+            model.dispatch(DiscussionAction.CloseComposer)
+            model.dispatch(DiscussionAction.StartEdit(MyRoot.toThreadComment(), null))
             runCurrent()
 
             assertEquals(kept, model.uiState.value.draft)
@@ -133,14 +139,14 @@ class CommentDraftRecoveryTest {
     fun anEditGivenUpWithAnnulerDoesNotComeBackAndAReplyDoes() = runTest {
         val model = chapter(LocalDraftStore(backgroundScope, { folder.root }) { 10L }.open())
 
-        for ((open, kept) in listOf(ChapterCommentsAction.StartEdit(MyRoot, null) to "Original",
+        for ((open, kept) in listOf(DiscussionAction.StartEdit(MyRoot.toThreadComment(), null) to "Original",
             ReplyToCarole to "Written")) {
-            model.onAction(open)
-            model.onAction(ChapterCommentsAction.ChangeDraft("Written"))
-            model.onAction(ChapterCommentsAction.CancelComposer)
+            model.dispatch(open)
+            model.dispatch(DiscussionAction.ChangeDraft("Written"))
+            model.dispatch(DiscussionAction.CancelComposer)
             assertFalse(model.uiState.value.composerOpen)
 
-            model.onAction(open)
+            model.dispatch(open)
             runCurrent()
             assertEquals(kept, model.uiState.value.draft)
         }
@@ -151,23 +157,23 @@ class CommentDraftRecoveryTest {
 
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
         val before = chapter(drafts.open())
-        before.onAction(ReplyToCarole)
-        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+        before.dispatch(ReplyToCarole)
+        before.dispatch(DiscussionAction.ChangeDraft("@Carole thanks"))
         runCurrent()
 
         val after = chapter(drafts.open())
-        after.onAction(ChapterCommentsAction.StartNewThread)
+        after.dispatch(DiscussionAction.StartNewThread)
         runCurrent()
         assertEquals("", after.uiState.value.draft)
-        after.onAction(ReplyToCarole)
+        after.dispatch(ReplyToCarole)
         runCurrent()
         assertEquals("@Carole thanks", after.uiState.value.draft)
-        after.onAction(ChapterCommentsAction.Send)
+        after.dispatch(DiscussionAction.Send)
         runCurrent()
         assertEquals(listOf(30L), createRequests.single().mentionedUserIds)
 
         val sent = chapter(drafts.open())
-        sent.onAction(ReplyToCarole)
+        sent.dispatch(ReplyToCarole)
         runCurrent()
         assertEquals("@Carole ", sent.uiState.value.draft)
     }
@@ -177,8 +183,8 @@ class CommentDraftRecoveryTest {
         var account = 10L
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { account }
         val before = chapter(drafts.open())
-        before.onAction(ChapterCommentsAction.StartNewThread)
-        before.onAction(ChapterCommentsAction.ChangeDraft("My comment"))
+        before.dispatch(DiscussionAction.StartNewThread)
+        before.dispatch(DiscussionAction.ChangeDraft("My comment"))
         runCurrent()
 
         val after = chapter(drafts.open())
@@ -198,10 +204,10 @@ class CommentDraftRecoveryTest {
     fun aReplyLeftUnsentIsInTheFieldWithThePersonItAnswersUntilTheCross() = runTest {
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
         val before = chapter(drafts.open())
-        before.onAction(ChapterCommentsAction.StartNewThread)
-        before.onAction(ChapterCommentsAction.ChangeDraft("For everyone"))
-        before.onAction(ReplyToCarole)
-        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+        before.dispatch(DiscussionAction.StartNewThread)
+        before.dispatch(DiscussionAction.ChangeDraft("For everyone"))
+        before.dispatch(ReplyToCarole)
+        before.dispatch(DiscussionAction.ChangeDraft("@Carole thanks"))
         runCurrent()
 
         val after = chapter(drafts.open())
@@ -209,12 +215,12 @@ class CommentDraftRecoveryTest {
         assertEquals("@Carole thanks", after.uiState.value.draft)
         assertEquals(ComposerTarget.Reply(2, "Carole", Reply.id), after.uiState.value.target)
 
-        after.onAction(ReplyToCarole)
-        after.onAction(ChapterCommentsAction.CancelComposer)
+        after.dispatch(ReplyToCarole)
+        after.dispatch(DiscussionAction.CancelComposer)
         runCurrent()
         assertEquals("For everyone", after.uiState.value.draft)
         assertEquals(ComposerTarget.NewThread, after.uiState.value.target)
-        after.onAction(ReplyToCarole)
+        after.dispatch(ReplyToCarole)
         runCurrent()
         assertEquals("@Carole thanks", after.uiState.value.draft)
     }
@@ -223,11 +229,11 @@ class CommentDraftRecoveryTest {
     fun aCommentSentOrErasedStaysAwayFromTheField() = runTest {
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
 
-        for (end in listOf(ChapterCommentsAction.Send, ChapterCommentsAction.ChangeDraft(""))) {
+        for (end in listOf(DiscussionAction.Send, DiscussionAction.ChangeDraft(""))) {
             val before = chapter(drafts.open())
-            before.onAction(ReplyToCarole)
-            before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
-            before.onAction(end)
+            before.dispatch(ReplyToCarole)
+            before.dispatch(DiscussionAction.ChangeDraft("@Carole thanks"))
+            before.dispatch(end)
             runCurrent()
 
             val after = chapter(drafts.open())
@@ -244,8 +250,8 @@ class CommentDraftRecoveryTest {
 
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
         val before = chapter(drafts.open())
-        before.onAction(ReplyToCarole)
-        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+        before.dispatch(ReplyToCarole)
+        before.dispatch(DiscussionAction.ChangeDraft("@Carole thanks"))
         runCurrent()
 
         for ((read, deleted) in listOf(2 to false, 1 to true)) {
@@ -264,15 +270,15 @@ class CommentDraftRecoveryTest {
         val (covered, front) = chapter(drafts.open()) to chapter(drafts.open())
         val shown = launch { covered.uiState.collect {} }
         runCurrent()
-        covered.onAction(ReplyToCarole)
-        covered.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
+        covered.dispatch(ReplyToCarole)
+        covered.dispatch(DiscussionAction.ChangeDraft("@Carole thanks"))
         shown.cancel()
         runCurrent()
-        front.onAction(ReplyToCarole)
+        front.dispatch(ReplyToCarole)
         runCurrent()
 
         for (longer in listOf("Longer", null)) {
-            front.onAction(longer?.let { ChapterCommentsAction.ChangeDraft(it) } ?: ChapterCommentsAction.Send)
+            front.dispatch(longer?.let { DiscussionAction.ChangeDraft(it) } ?: DiscussionAction.Send)
             runCurrent()
 
             val again = launch { covered.uiState.collect {} }
@@ -290,17 +296,17 @@ class CommentDraftRecoveryTest {
         val (covered, front) = chapter(drafts.open()) to chapter(drafts.open())
         val shown = launch { covered.uiState.collect {} }
         runCurrent()
-        covered.onAction(ReplyToCarole)
-        covered.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks", caret = 3))
+        covered.dispatch(ReplyToCarole)
+        covered.dispatch(DiscussionAction.ChangeDraft("@Carole thanks", caret = 3))
         runCurrent()
         shown.cancel()
         runCurrent()
-        front.onAction(ReplyToCarole)
+        front.dispatch(ReplyToCarole)
         runCurrent()
 
-        for (change in listOf(ChapterCommentsAction.AttachGif(gif("cat")), ChapterCommentsAction.AttachGif(gif("dog")),
-            ChapterCommentsAction.RemoveGif)) {
-            front.onAction(change)
+        for (change in listOf(DiscussionAction.AttachGif(gif("cat")), DiscussionAction.AttachGif(gif("dog")),
+            DiscussionAction.RemoveGif)) {
+            front.dispatch(change)
             runCurrent()
 
             val again = launch { covered.uiState.collect {} }
@@ -315,15 +321,16 @@ class CommentDraftRecoveryTest {
     @Test
     fun aReplySavedWithoutItsPersonNeverComesBackAsANewComment() = runTest {
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
-        val saved = commentDrafts(drafts.open(), CHAPTER_ID, backgroundScope, CreateChapterCommentRequest.serializer())
+        val saved = commentDrafts(drafts.open(), "chapter-$CHAPTER_ID", backgroundScope,
+            CreateChapterCommentRequest.serializer())
         val slot = ComposerTarget.Reply(2, "Carole", Reply.id).slot
         saved.keep(slot, CommentDraft("@Carole thanks", emptyMap(), null))
-        saved.lastWritten.set(CHAPTER_FIELD, slot)
+        saved.lastWritten.set(NEW_COMMENT, slot)
 
         val untouched = chapter(drafts.open())
         runCurrent()
         assertEquals("" to ComposerTarget.NewThread, untouched.uiState.value.run { draft to target })
-        untouched.onAction(ReplyToCarole)
+        untouched.dispatch(ReplyToCarole)
         runCurrent()
 
         val after = chapter(drafts.open())
@@ -339,9 +346,9 @@ class CommentDraftRecoveryTest {
         commentApi.onCreate = { request -> taken.await().let { chapterComment(id = 100, body = request.body) } }
 
         val before = chapter(drafts.open())
-        before.onAction(ReplyToCarole)
-        before.onAction(ChapterCommentsAction.ChangeDraft("@Carole thanks"))
-        before.onAction(ChapterCommentsAction.Send)
+        before.dispatch(ReplyToCarole)
+        before.dispatch(DiscussionAction.ChangeDraft("@Carole thanks"))
+        before.dispatch(DiscussionAction.Send)
         runCurrent()
 
         val back = chapter(drafts.open())

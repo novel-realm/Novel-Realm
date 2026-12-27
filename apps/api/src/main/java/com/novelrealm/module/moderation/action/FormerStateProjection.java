@@ -12,7 +12,7 @@ import com.novelrealm.module.social.takedown.PostAnchorProjection;
  *
  * @param reports      the reports it settled
  * @param hid          whether it hid the message, which its author may have withdrawn before
- * @param marked       whether it marked the comment of a passage as a spoiler
+ * @param marked       whether it marked the message as a spoiler
  * @param suspensionId the suspension that was in force
  */
 public record FormerStateProjection(List<Long> reports, boolean hid, boolean marked, @Nullable PostAnchorProjection anchor,

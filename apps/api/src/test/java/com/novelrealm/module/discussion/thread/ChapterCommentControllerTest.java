@@ -41,7 +41,7 @@ class ChapterCommentControllerTest {
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
     private static final ChapterCommentResponse COMMENT = new ChapterCommentResponse(
             10L, 3L, "reader", null, "Hello", false, true, false, WRITTEN_AT, WRITTEN_AT,
-            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of(), false);
+            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of(), false, false, true);
 
     @Autowired
     private MockMvcTester mvc;
@@ -126,7 +126,7 @@ class ChapterCommentControllerTest {
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isStrictlyEqualTo("""
                         {"content": [{"id": 10, "userId": 3, "pseudo": "reader", "avatarUrl": null, "body": "Hello",
-                                      "deleted": false, "mine": true, "edited": false, "authorDeleted": false,
+                                      "deleted": false, "mine": true, "edited": false, "authorDeleted": false, "spoiler": false, "removable": true,
                                       "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z",
                                       "mentions": [], "gifUrl": null, "gifPreviewUrl": null, "gifId": null,
                                       "gifWidth": null, "gifHeight": null, "reactions": [],
@@ -169,7 +169,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void postsAMessageUnderTheChapter() {
-        when(commentService.create(EMAIL, 4L, null, new CreateChapterCommentRequest("Hello", null, null, null, null, null, null, null)))
+        when(commentService.create(EMAIL, 4L, null, new CreateChapterCommentRequest("Hello", null, null, null, null, null, null, null, null)))
                 .thenReturn(COMMENT);
 
         assertThat(mvc.post().uri("/api/chapters/4/comments").with(csrf())
@@ -196,10 +196,10 @@ class ChapterCommentControllerTest {
 
     @Test
     @WithMockUser(EMAIL)
-    void refusesABlankEdit() {
+    void refusesAnEditWithoutABody() {
         assertThat(mvc.patch().uri("/api/comments/10").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"body\":\"  \"}"))
+                        .content("{}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
         verify(ownCommentService, never()).update(anyString(), any(), any());
@@ -208,7 +208,7 @@ class ChapterCommentControllerTest {
     @Test
     @WithMockUser(EMAIL)
     void forbidsEditingTheMessageOfAnotherUser() {
-        when(ownCommentService.update(EMAIL, 10L, new UpdateChapterCommentRequest("New", null)))
+        when(ownCommentService.update(EMAIL, 10L, new UpdateChapterCommentRequest("New", null, null)))
                 .thenThrow(new ApiException(DiscussionErrorKind.COMMENT_NOT_OWNED));
 
         assertThat(mvc.patch().uri("/api/comments/10").with(csrf())

@@ -16,7 +16,6 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -42,8 +41,7 @@ class ChapterCommentCountServiceTest {
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final ChapterCommentCountService service =
-            new ChapterCommentCountService(commentRepository, chapterCatalog, novelCatalog, userDirectory,
-                    mock(CommunityReportService.class));
+            new ChapterCommentCountService(commentRepository, chapterCatalog, novelCatalog, userDirectory);
 
     @BeforeEach
     void signIn() {

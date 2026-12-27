@@ -11,6 +11,7 @@ import com.novelrealm.client.model.PassageReactionResponse
 import com.novelrealm.client.model.ReactToCommentRequest
 import com.novelrealm.client.model.ReactToPassageRequest
 import com.novelrealm.client.model.ReactorResponse
+import com.novelrealm.client.model.UpdatePassageCommentRequest
 import com.novelrealm.client.model.VoteOnCommentRequest
 import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
@@ -109,6 +110,9 @@ class PassageRepository(
     /** Votes this way, or takes that vote back when not [active]: sent twice, it counts once. */
     suspend fun voteComment(annotationId: Long, value: Int, active: Boolean): ApiResult<CommentVotesResponse> =
         safeApiCall { passageCommentApi.voteOnComment(annotationId, VoteOnCommentRequest(value, active)) }
+
+    suspend fun update(id: Long, request: UpdatePassageCommentRequest): ApiResult<PassageCommentResponse> =
+        safeApiCall { passageCommentApi.updatePassageComment(id, request) }
 
     suspend fun delete(annotationId: Long): ApiResult<Unit> = safeApiCall { passageCommentApi.delete(annotationId) }
 

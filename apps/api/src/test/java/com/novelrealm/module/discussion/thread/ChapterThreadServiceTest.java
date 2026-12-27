@@ -20,7 +20,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -49,7 +48,7 @@ class ChapterThreadServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final CommentReactionService reactions = mock(CommentReactionService.class);
     private final ChapterThreadService service = new ChapterThreadService(
-            commentRepository, mock(ChapterLookupService.class), userDirectory, mock(CommunityReportService.class),
+            commentRepository, mock(ChapterLookupService.class), userDirectory,
             new ChapterCommentResponseService(new CommentSummaryService(
                     userDirectory, mock(MentionService.class), reactions, mock(CommentVoteService.class))));
 

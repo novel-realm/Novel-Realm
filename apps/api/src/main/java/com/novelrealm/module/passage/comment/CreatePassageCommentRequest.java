@@ -9,26 +9,16 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.module.discussion.message.CommentContentRequest;
 import com.novelrealm.module.passage.annotation.AnchorRequest;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 
-/**
- * A comment on a block of the chapter, or a reply when {@code parentId} names a comment of a thread. The client names
- * the block by its index and, optionally, by the hashes of the block and of its neighbours and the excerpt it shows of
- * the block; the server computes what it leaves out from the text of the block. The body may be empty when a GIF comes
- * with it, a rule across fields that the service holds. The id and size of the GIF are those the picker received, kept
- * so that other readers can add it to their favourites.
- *
- * <p>{@code spoiler} is an object on purpose: Jackson gives no default to a record component, so a client that leaves
- * out the field, as kotlinx.serialization does with a default value, would fail on a primitive. Missing means no
- * spoiler.
- */
 record CreatePassageCommentRequest(
         @NotNull(message = "{BLOCK_REQUIRED}")
         @Min(value = 0, message = "{BLOCK_INDEX_INVALID}")
         Integer blockIndex,
 
-        @Size(max = 1_000, message = "{MESSAGE_TOO_LONG}")
+        @Size(max = PassageAnnotationEntity.MAX_BODY_LENGTH, message = "{MESSAGE_TOO_LONG}")
         @Nullable String body,
 
         @Nullable Boolean spoiler,
@@ -63,7 +53,7 @@ record CreatePassageCommentRequest(
 
         @Size(max = PassageAnnotationEntity.MAX_EXCERPT_LENGTH, message = "{EXCERPT_TOO_LONG}")
         @Nullable String excerpt
-) {
+) implements CommentContentRequest {
     AnchorRequest anchor() {
         return new AnchorRequest(blockIndex, textHash, prevHash, nextHash);
     }

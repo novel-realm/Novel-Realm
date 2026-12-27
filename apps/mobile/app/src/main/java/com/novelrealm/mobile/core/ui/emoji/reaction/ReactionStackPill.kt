@@ -8,12 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -43,8 +45,13 @@ import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 
 private const val STACK_SIZE = 3
 private const val COUNT_ALPHA = 0.45f
-private val StackCircle = NrSpace.xl
 private val StackOverlap = -NrEmojiGeometry.overlap
+
+@Composable
+@ReadOnlyComposable
+internal fun reactionDiameter() = with(LocalDensity.current) {
+    maxOf(NrSpace.xl, NrEmojiType.stack.lineHeight.toDp() + NrSpace.xs)
+}
 
 /**
  * The look of a stack: the ink of the reader's page and its paper, on which the stacked emoji are cut out, and whether
@@ -101,6 +108,7 @@ fun topReactions(reactions: List<ReactionCount>): List<ReactionCount> =
 @Composable
 fun EmojiStack(reactions: List<ReactionCount>, paper: Color, modifier: Modifier = Modifier) {
     val cutOut = paper == Color.Unspecified
+    val diameter = reactionDiameter()
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(StackOverlap),
@@ -112,7 +120,7 @@ fun EmojiStack(reactions: List<ReactionCount>, paper: Color, modifier: Modifier 
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .zIndex((STACK_SIZE - index).toFloat())
-                    .size(StackCircle)
+                    .sizeIn(minWidth = diameter, minHeight = diameter)
                     .then(if (cutOut) Modifier.cutOutBelow() else Modifier.background(paper, CircleShape)),
             ) {
                 NrText(NrTextRole.Inherit, reaction.emoji, options = NrTextOptions(style = NrEmojiType.stack))

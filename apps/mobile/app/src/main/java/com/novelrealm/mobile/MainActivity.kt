@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
+import com.novelrealm.mobile.app.attachment.AttachmentOwner
+import com.novelrealm.mobile.app.attachment.AttachmentSources
 import com.novelrealm.mobile.app.cardprinter.CardPrinting
 import com.novelrealm.mobile.app.cardprinter.CardPrintingOwner
 import com.novelrealm.mobile.app.root.AppRootAction
@@ -24,7 +26,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
+class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner, AttachmentOwner {
 
     // The same instance as the root screen's: both ask the ViewModel store of the activity, under the default key.
     private val rootViewModel: AppRootViewModel by viewModels { AppRootViewModel.Factory }
@@ -117,6 +119,13 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner {
         super.onResume()
         app?.onAppVisible()
     }
+
+    override val attachmentSources: AttachmentSources
+        get() {
+            val container = checkNotNull(app).appContainer
+
+            return AttachmentSources(container.communityBooks.picks, container.novelPages, container.quoteRepository)
+        }
 
     // Built again for the next member: the printers read and write the cards of the one they were made for.
     override fun cardPrinting(): CardPrinting {

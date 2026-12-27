@@ -5,6 +5,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
@@ -57,7 +58,7 @@ internal data class CommentActionRowSpec(
 )
 
 /**
- * The actions of a message, in one compact row under its text, as YouTube, Threads and Bluesky lay them out: like and
+ * The actions of a message, in a compact row under its text, as YouTube, Threads and Bluesky lay them out: like and
  * its count, dislike, reply, react. Icons only, grouped on the left so the eye does not cross the screen, each glyph
  * 18 dp in a 48 dp target.
  */
@@ -66,8 +67,9 @@ internal fun NrAppearance.CommentActionRow(spec: CommentActionRowSpec, modifier:
     val appearance = this
     val ink = ActionInk(spec.foreground, MaterialTheme.colorScheme.primary)
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(NrSize.touch - ActionHeight),
         modifier = modifier.offset(x = -ActionPadding),
     ) {
         appearance.VoteButton(VoteDirection.Up, spec)

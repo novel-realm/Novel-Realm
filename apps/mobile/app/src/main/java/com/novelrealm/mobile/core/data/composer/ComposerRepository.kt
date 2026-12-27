@@ -4,10 +4,17 @@ import android.net.Uri
 import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialMediaApi
+import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.client.model.UserResponse
+import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.gifpicker.GifPicker
+import com.novelrealm.mobile.core.data.publication.PostEdits
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
+import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -40,6 +47,21 @@ class ComposerRepository(private val composer: ComposerApi, private val media: S
 
     private companion object {
         val JPEG = "image/jpeg".toMediaType()
+    }
+}
+
+internal class PostSources(
+    private val books: CommunityPickRepository,
+    val avatar: () -> AvatarIdentity,
+    val suggest: suspend (String) -> ApiResult<List<MentionSuggestionResponse>>,
+    val picker: (CoroutineScope, (GifPickerUiState) -> Unit) -> GifPicker,
+    val edits: PostEdits,
+) {
+    suspend fun reviewOf(review: DraftReview): DraftReview {
+        val novel = books.novelOfWork(review.serverNovelId) ?: return review
+
+        return review.copy(title = novel.title, cover = novel.cover ?: review.cover,
+            author = novel.author?.takeIf(String::isNotBlank) ?: review.author)
     }
 }
 

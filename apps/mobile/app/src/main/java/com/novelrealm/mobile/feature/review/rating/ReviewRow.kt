@@ -6,7 +6,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
 import com.novelrealm.mobile.core.ui.report.reporting
 import com.novelrealm.mobile.core.ui.report.ReportTarget
 import com.novelrealm.client.model.Target as ReportKind
@@ -20,6 +20,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +42,7 @@ import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
 import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
 
 @Composable
-internal fun ReviewRow(review: ReviewResponse, showBody: Boolean, onOpenMember: (Long) -> Unit,
+internal fun ReviewRow(review: ReviewResponse, mine: Boolean, onOpenMember: (Long) -> Unit,
     modifier: Modifier = Modifier) {
     val author = AvatarIdentity.of(review.userId, review.pseudo, review.avatarUrl, review.authorDeleted)
     val profile = Modifier.profileLink(author) { author.userId?.let(onOpenMember) }
@@ -61,7 +62,7 @@ internal fun ReviewRow(review: ReviewResponse, showBody: Boolean, onOpenMember: 
             ReviewReportButton(review)
         }
 
-        ReviewBody(review, showBody)
+        ReviewBody(review, mine)
     }
 }
 
@@ -78,16 +79,13 @@ private fun ReviewReportButton(review: ReviewResponse) {
 }
 
 @Composable
-private fun ReviewBody(review: ReviewResponse, showBody: Boolean) {
+private fun ReviewBody(review: ReviewResponse, mine: Boolean) {
     val body = review.body?.takeIf { it.isNotBlank() } ?: return
 
-    if (showBody) {
-        NrText(NrTextRole.Body, body)
+    key(review.id, review.updatedAt, review.spoiler) {
+        var revealed by rememberSaveable { mutableStateOf(false) }
+        val state = NrVeilUiState(spoiler = review.spoiler, mine = mine, revealed = revealed)
 
-        return
+        SpoilerGuard(state.reason, { revealed = true }) { NrText(NrTextRole.Body, body) }
     }
-
-    var revealed by rememberSaveable(review.id, review.updatedAt) { mutableStateOf(false) }
-
-    SpoilerGuard(NrVeilReason.Beyond.takeUnless { revealed }, { revealed = true }) { NrText(NrTextRole.Body, body) }
 }

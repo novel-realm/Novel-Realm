@@ -56,7 +56,8 @@ internal class PostSharing(
     }
 
     private fun textIntent(post: SocialPostResponse): Intent {
-        val words = post.content?.let { it.text ?: it.reviewText }.orEmpty()
+        val content = post.content
+        val words = listOfNotNull(content?.text ?: content?.reviewText, content?.gif?.url).joinToString("\n")
         val text = post.author.identity.pseudo?.let { signature ->
             UiText.Resource(R.string.feed_share_post_text, listOf(words, signature)).resolve(context)
         } ?: words

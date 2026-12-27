@@ -18,22 +18,18 @@ What members write about a chapter can reveal what happens in it. The planning c
 
 ## Decision outcome
 
-Chosen option: "one gate in the database", because the reading progress the API already stores says how far each viewer has read, which no mark or report can know.
-
-The SQL function `spoiler_open(viewer, author, chapter, marked)` decides for every place. It opens an item about no chapter, an item to its author and an item to a viewer who has read that chapter or a later one of its novel. Otherwise an item its author marked as a spoiler stays veiled, and an unmarked one follows the viewer's `spoiler_mode` in `social_preference`. `READING`, the default, opens it on a novel the viewer has not started; `ALWAYS` never opens it; `NEVER` always does. A viewer can still reveal a single item on demand, and the app offers the mode in its reader settings as **Masquer les spoilers** (hide spoilers).
+One gate in the database can compare each chapter with the progress and library the viewer has synced. A mark cannot answer that question. The client handles the independent mark when it can reveal an item, and the server protects excerpts. [The spoiler gate](../features/reading.md#the-spoiler-gate) defines the rules for both.
 
 ### Consequences
 
-- Good, because the feed, the profiles, the messages and the notifications veil the same items for the same reasons.
-- Good, because a member who has read past a chapter sees its discussion without veils, and one who has not started a novel can still discover it.
-- Good, because the rule of the canvas, nothing from an unread chapter, holds by default wherever the writing appears.
-- Bad, because the gate trusts `chapter_progress`: reading that has not reached the server yet leaves its items veiled.
-- Bad, because the rule lives in the schema, so changing it takes a migration, which is the owner's decision.
-- Bad, because each gated row runs subqueries on the viewer's progress, a cost every gated query carries.
+- The feed, profiles, messages and notifications can use the same chapter decision.
+- Changes on a device affect the decision only after sync.
+- Changing the function requires a migration. Migration 50 separates marks from the chapter decision and adds an index for the read positions.
+- A query that checks many chapters pays the cost of a lookup per item.
 
 ### Confirmation
 
-Integration tests run the gate on the PostgreSQL container of the tests, such as `SocialFeedControllerIntegrationTest`, `MemberCommentsControllerIntegrationTest` and `MessageShareServiceIntegrationTest`.
+`SpoilerRulesGateTest` runs the decision table against PostgreSQL. `SpoilerCatalogueGateTest` identifies new response types that carry words without declaring how they handle marks. Integration tests exercise the individual read paths.
 
 ## More information
 

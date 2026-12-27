@@ -5,8 +5,8 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../_lib/common.sh"
 
 # Compose passes an unset variable to the API as an empty string, which Spring does not replace by its default: without
-# a .env, the API stops at startup on an empty JWT secret and Google client id.
-[[ -f "$ROOT/.env" ]] || fail "No .env at the root: mise dev:setup writes it, then fill the Google values."
+# a .env, the API stops at startup on an empty JWT secret.
+[[ -f "$ROOT/.env" ]] || fail "No .env at the root: mise dev:setup writes it."
 
 # The web service first, on a fresh anonymous node_modules volume: kept across a rebuild, the volume would hide the
 # dependencies the new image installed. The API keeps its own, which hold its compiled classes.

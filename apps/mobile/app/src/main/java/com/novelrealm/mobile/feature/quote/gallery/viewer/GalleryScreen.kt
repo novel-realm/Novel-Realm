@@ -77,10 +77,8 @@ internal fun GalleryScreen(navigation: GalleryNavigation, modifier: Modifier = M
             command == GalleryCommand.SAVE -> save()
             command == GalleryCommand.NOVEL -> item?.novel()?.let(navigation.onOpenNovel)
             command == GalleryCommand.EDIT -> (item as? GalleryItem.Card)?.let { navigation.onEdit(it.source()) }
-            command == GalleryCommand.SEND -> (item as? GalleryItem.Card)?.let { card ->
-                card.quoteId?.let { navigation.onSendTo(card.passage.messageShare(it)) }
-            }
-
+            command == GalleryCommand.SEND -> (item as? GalleryItem.Card)?.source()?.messageShare()
+                ?.let(navigation.onSendTo)
             command == GalleryCommand.POST -> (item as? GalleryItem.Card)?.postId?.let(navigation.onOpenPost)
             else -> viewModel.onAction(action)
         }

@@ -102,6 +102,8 @@ private class OneAnswerServer(cacheControl: String, gzipped: Boolean = false) : 
 
     val url = "http://127.0.0.1:${socket.localPort}/api/chapters/7"
 
+    private val answering: Thread
+
     init {
         val body = if (gzipped) gzip(CHAPTER) else CHAPTER.toByteArray()
         val lines = listOfNotNull("HTTP/1.1 200 OK", "Cache-Control: $cacheControl", "ETag: W/\"7\"",
@@ -109,7 +111,7 @@ private class OneAnswerServer(cacheControl: String, gzipped: Boolean = false) : 
             "Content-Length: ${body.size}", "Connection: close")
         val head = lines.joinToString("") { "$it\r\n" } + "\r\n"
 
-        thread(isDaemon = true) {
+        answering = thread(isDaemon = true) {
             runCatching {
                 socket.accept().use { connection ->
                     val request = connection.getInputStream().bufferedReader()
@@ -122,7 +124,11 @@ private class OneAnswerServer(cacheControl: String, gzipped: Boolean = false) : 
         }
     }
 
-    override fun close() = socket.close()
+    /** The port still takes a connection until the thread that waits for one has let it go. */
+    override fun close() {
+        socket.close()
+        answering.join()
+    }
 }
 
 private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { bytes ->

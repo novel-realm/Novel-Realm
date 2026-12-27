@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeTop
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.notice.reportsTo
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
@@ -24,9 +26,12 @@ import com.novelrealm.mobile.feature.socialfeed.hidden.HiddenPostsScreen
 private val TabBarHeight = NrLayout.tabBarHeight
 
 /** Where a snackbar of the root sits: at the bottom, above the bar of the tabs or the keyboard when they show. */
-internal fun BoxScope.rootNoticePlace(stack: RouteStack): Modifier = Modifier.align(Alignment.BottomCenter)
+@Composable
+internal fun BoxScope.rootNoticePlace(stack: RouteStack, notices: NrNoticeTop): Modifier = Modifier
+    .align(Alignment.BottomCenter)
     .navigationBarsPadding().imePadding()
     .padding(bottom = if (stack.top is ShellRoute) TabBarHeight else NrSpace.none)
+    .reportsTo(notices)
 
 /** The notice a screen leaves behind as it closes, kept across a rotation until it showed. */
 @Composable
@@ -37,9 +42,10 @@ internal fun rememberRootNotice(): MutableState<String?> = rememberSaveable { mu
  * what the messages say, such as a conversation removed on the screen that just closed.
  */
 @Composable
-internal fun BoxScope.RootNoticeLayer(notice: String?, stack: RouteStack, onDismiss: () -> Unit) {
+internal fun BoxScope.RootNoticeLayer(notice: String?, stack: RouteStack, notices: NrNoticeTop,
+    onDismiss: () -> Unit) {
     NrSnackbarHost(NrNoticeQueue(listOfNotNull(notice?.let { NrNotice("root/$it", it) })) { _, _ -> onDismiss() },
-        rootNoticePlace(stack))
-    MessageSessionScreen(rootNoticePlace(stack))
-    HiddenPostsScreen(rootNoticePlace(stack))
+        rootNoticePlace(stack, notices))
+    MessageSessionScreen(rootNoticePlace(stack, notices))
+    HiddenPostsScreen(rootNoticePlace(stack, notices))
 }

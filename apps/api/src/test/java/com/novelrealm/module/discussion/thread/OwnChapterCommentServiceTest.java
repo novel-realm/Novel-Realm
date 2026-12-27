@@ -20,7 +20,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -53,9 +52,8 @@ class OwnChapterCommentServiceTest {
     private final OwnChapterCommentService service = new OwnChapterCommentService(mock(CommunityPolicyService.class),
             commentRepository,
             userDirectory,
-            mock(CommunityReportService.class),
             new ChapterCommentResponseService(new CommentSummaryService(userDirectory, mentions, reactions, votes)),
-            new CommentDiscussionService(mentions, reactions, votes, mock(ApplicationEventPublisher.class)),
+            new CommentDiscussionService(mentions, reactions, votes, events),
             events);
 
     @BeforeEach
@@ -72,7 +70,7 @@ class OwnChapterCommentServiceTest {
         when(commentRepository.findVisibleRepliesOf(List.of(10L), HiddenMembersProjection.none().asParameter(), List.of()))
                 .thenReturn(List.of(reply));
 
-        ChapterCommentResponse response = service.update(EMAIL, 10L, new UpdateChapterCommentRequest("  New text  ", null));
+        ChapterCommentResponse response = service.update(EMAIL, 10L, new UpdateChapterCommentRequest("  New text  ", null, null));
 
         assertThat(root.getBody()).isEqualTo("New text");
         assertThat(response.body()).isEqualTo("New text");
@@ -82,10 +80,18 @@ class OwnChapterCommentServiceTest {
     }
 
     @Test
+    void refusesToEraseTheLastWordsOfAMessageWithoutAGif() {
+        when(commentRepository.findById(10L)).thenReturn(Optional.of(comment(10L, AUTHOR_ID, null)));
+
+        assertThatThrownBy(() -> service.update(EMAIL, 10L, new UpdateChapterCommentRequest("  ", null, false)))
+                .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.code()).isEqualTo(DiscussionErrorKind.MESSAGE_EMPTY));
+    }
+
+    @Test
     void forbidsEditingTheMessageOfAnotherUser() {
         when(commentRepository.findById(10L)).thenReturn(Optional.of(comment(10L, 8L, null)));
 
-        assertThatThrownBy(() -> service.update(EMAIL, 10L, new UpdateChapterCommentRequest("Text", null)))
+        assertThatThrownBy(() -> service.update(EMAIL, 10L, new UpdateChapterCommentRequest("Text", null, null)))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(DiscussionErrorKind.COMMENT_NOT_OWNED);
                     assertThat(error.args()).isEqualTo(Map.of());

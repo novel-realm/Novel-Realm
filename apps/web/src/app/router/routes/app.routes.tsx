@@ -5,7 +5,7 @@ import { adminRoutes } from './admin.routes'
 
 /**
  * Any other path leads to the public page through a loader, before anything renders: the links of the former site
- * still land somewhere, among them `/profil`, where the Google sign-in of the API sends the browser back.
+ * still land somewhere.
  */
 export function createRoutes(): RouteObject[] {
   return [

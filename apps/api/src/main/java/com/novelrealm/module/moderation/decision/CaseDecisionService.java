@@ -121,7 +121,7 @@ class CaseDecisionService {
         return switch (request.move()) {
             case DISMISS, WARN -> before;
             case HIDE -> before.hiding(messages.hide(kind, target));
-            case MARK_SPOILER -> before.marking(messages.markSpoiler(target, true));
+            case MARK_SPOILER -> before.marking(messages.markSpoiler(kind, target, true));
             case HIDE_UNTIL_CHAPTER -> open.place().withdrawn() || request.chapter() == null ? before
                     : before.anchoredOn(messages.anchor(target, request.chapter()));
             case CLEAR_PROFILE -> before.clearing(members.clearProfile(target));

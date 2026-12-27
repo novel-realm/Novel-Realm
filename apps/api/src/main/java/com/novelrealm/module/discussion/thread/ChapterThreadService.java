@@ -9,13 +9,12 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -34,35 +33,30 @@ import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 @Service
 class ChapterThreadService {
 
-    private static final int MAX_PAGE_SIZE = 50;
-
     private final ChapterCommentRepository commentRepository;
     private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
     private final ChapterCommentResponseService responses;
 
     ChapterThreadService(
             ChapterCommentRepository commentRepository,
             ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
-            CommunityReportService reports,
             ChapterCommentResponseService responses) {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.responses = responses;
     }
 
     /** @param email the signed-in reader, or null for an anonymous one, whose messages are then never marked */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     ChapterCommentPageResponse listThreads(@Nullable String email, Long chapterId, ThreadPageRequest request) {
         chapterCatalog.requireChapter(chapterId);
-        Pageable pageable = PageRequest.of(Math.max(request.page(), 0), Math.clamp(request.size(), 1, MAX_PAGE_SIZE));
+        Pageable pageable = request.bounded();
         Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
         HiddenMembersProjection hidden = userDirectory.hiddenFrom(readerId);
-        Collection<Long> reported = reports.reportedBy(readerId, Target.CHAPTER_COMMENT);
+        Collection<Long> reported = userDirectory.reportedBy(readerId, Target.CHAPTER_COMMENT);
         Page<ChapterCommentEntity> roots = switch (request.order()) {
             case DISCUSSED -> commentRepository.findRootsDiscussed(chapterId, hidden.asParameter(), reported, pageable);
             case RECENT -> commentRepository.findRootsRecent(chapterId, hidden.asParameter(), reported, pageable);

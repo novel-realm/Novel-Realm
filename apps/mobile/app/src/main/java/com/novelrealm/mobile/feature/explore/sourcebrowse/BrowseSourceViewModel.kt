@@ -37,8 +37,8 @@ import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
-import com.novelrealm.mobile.feature.explore.favorite.FavoriteQuestion
-import com.novelrealm.mobile.feature.explore.favorite.FavoriteToggles
+import com.novelrealm.mobile.core.ui.favorite.FavoriteQuestion
+import com.novelrealm.mobile.core.data.library.toggle.FavoriteToggles
 import com.novelrealm.mobile.feature.explore.novelgrid.BrowseLayout
 import com.novelrealm.mobile.feature.explore.novelgrid.GridColumns
 import java.util.Locale
@@ -79,8 +79,8 @@ class BrowseSourceViewModel(
     val uiState: StateFlow<BrowseSourceUiState> =
         state.stateIn(viewModelScope + gate, gate.whileSubscribed(STOP_TIMEOUT), state.value)
     private var source: CatalogueSource? = null
-    private val favorites = FavoriteToggles(browseFavoriteRepository, viewModelScope) { change ->
-        state.update { it.copy(favorite = change(it.favorite)) }
+    private val favorites = FavoriteToggles(browseFavoriteRepository, viewModelScope) { prompt ->
+        state.update { it.copy(favorite = prompt) }
     }
 
     init {

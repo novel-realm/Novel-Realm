@@ -2,10 +2,14 @@ package com.novelrealm.module.messaging.conversation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -589,8 +593,10 @@ class DirectConversationControllerIntegrationTest {
         assertThat(get(alice, target).get("reactions").size()).isEqualTo(1);
         assertThat(get(alice, target).at("/reactions/0/emoji").asString()).isEqualTo("💙");
         call(bob, "DELETE", target + "/everyone", null, 404);
-        jdbc.sql("UPDATE dm_message SET created_at = now() - interval '16 minutes' WHERE id = ?").param(id).update();
-        call(alice, "PATCH", target, Map.of("text", "Tard"), 409);
+        jdbc.sql("UPDATE dm_message SET created_at = now() - interval '1 month' WHERE id = ?").param(id).update();
+        patch(alice, target, Map.of("text", "Revised"));
+        assertThat(get(bob, url + "/" + reply.get("id").asLong()).at("/reply/excerpt").asString()).isEqualTo("Revised");
+        assertThat(get(alice, target).get("reactions").size()).isOne();
         call(alice, "DELETE", target + "/everyone", null, 204);
         var tombstone = get(bob, target);
         assertThat(tombstone.get("removed").asBoolean()).isTrue();
@@ -733,6 +739,7 @@ class DirectConversationControllerIntegrationTest {
         call(outsider, "GET", url, null, 404);
         call(outsider, "POST", url, text("Autre"), 404);
         call(alice, "POST", url, text("a".repeat(2001)), 400);
+        call(alice, "POST", url, text("\u00a0 \u202f"), 400);
         call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "GIF", "gifUrl", "https://example.test/g.gif"), 400);
         var gif = call(alice, "POST", url, Map.of("clientId", UUID.randomUUID(), "kind", "GIF", "gifUrl", "https://media.klipy.com/g.gif"), 201);
         assertThat(gif.get("gifUrl").asString()).endsWith("/g.gif");
@@ -826,14 +833,77 @@ class DirectConversationControllerIntegrationTest {
     }
 
     @Test
-    void authenticatedStreamsBroadcastCommittedMessagesAndTypingWithoutStoringTyping() throws Exception {
+    void typingOnlyReachesAMemberWhoStillTakesMessagesFromTheWriter() throws Exception {
         long chat = active();
+        send(alice, chat, "Before");
+        String typing = CHATS + "/" + chat + "/typing";
+
+        patch(bob, SETTINGS, Map.of("whoCanWrite", "NOBODY"));
+        var denied = call(alice, "PUT", typing, Map.of("typing", true), 403);
+        assertThat(denied.get("code").asString()).isEqualTo("RECIPIENT_REFUSES_MESSAGES");
+
+        patch(bob, SETTINGS, Map.of("whoCanWrite", "FOLLOWING"));
+        put(alice, typing, Map.of("typing", true));
+    }
+
+    @Test
+    void theOtherMemberCanUpdateAnOpenChatWhenTheAudienceChanges() throws Exception {
+        long chat = active();
+        send(alice, chat, "Before");
+
+        try (var body = stream(alice)) {
+            var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+
+            patch(bob, SETTINGS, Map.of("whoCanWrite", "NOBODY"));
+            var closed = nextEvent(reader);
+            assertThat(closed.get("kind").asString()).isEqualTo("CONVERSATION");
+            assertThat(closed.get("conversationId").asLong()).isEqualTo(chat);
+
+            patch(bob, SETTINGS, Map.of("useProfileDefault", true));
+            assertThat(nextEvent(reader).get("conversationId").asLong()).isEqualTo(chat);
+
+            patch(bob, PRIVACY, Map.of("privateProfile", true));
+            assertThat(nextEvent(reader).get("conversationId").asLong()).isEqualTo(chat);
+        }
+    }
+
+    @Test
+    void blockingAndUnblockingRefreshTheOpenChatWithoutNamingTheBlocker() throws Exception {
+        long chat = active();
+        send(alice, chat, "Before");
+
+        try (var body = stream(bob); var secondPhone = stream(alice)) {
+            var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+            var otherDevice = new BufferedReader(new InputStreamReader(secondPhone, StandardCharsets.UTF_8));
+
+            put(alice, BLOCKS + bob.id(), null);
+
+            var blocked = nextEvent(reader);
+            assertThat(blocked.get("kind").asString()).isEqualTo("REFRESH");
+            assertThat(blocked.get("conversationId").isNull()).isTrue();
+            assertThat(nextEvent(otherDevice).get("kind").asString()).isEqualTo("REFRESH");
+
+            call(alice, "DELETE", BLOCKS + bob.id(), null, 204);
+            assertThat(nextEvent(reader).get("kind").asString()).isEqualTo("REFRESH");
+            assertThat(nextEvent(otherDevice).get("kind").asString()).isEqualTo("REFRESH");
+        }
+    }
+
+    private InputStream stream(Member member) throws Exception {
         var uri = URI.create("http://127.0.0.1:" + port + "/api/messaging/stream");
-        var request = HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + bob.token()).GET().build();
+        var request = HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + member.token()).GET().build();
         var connection = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
         assertThat(connection.statusCode()).isEqualTo(200);
 
-        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(connection.body(), java.nio.charset.StandardCharsets.UTF_8))) {
+        return connection.body();
+    }
+
+    @Test
+    void authenticatedStreamsBroadcastCommittedMessagesAndTypingWithoutStoringTyping() throws Exception {
+        long chat = active();
+
+        try (var body = stream(bob)) {
+            var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
             long message = send(alice, chat, "Premier");
             var received = nextEvent(reader);
             assertThat(received.get("messageId").asLong()).isEqualTo(message);
@@ -846,9 +916,10 @@ class DirectConversationControllerIntegrationTest {
         }
     }
 
-    private static JsonNode nextEvent(java.io.BufferedReader reader) throws Exception {
+    private static JsonNode nextEvent(BufferedReader reader) throws Exception {
         return java.util.concurrent.CompletableFuture.supplyAsync(() -> reader.lines().filter(line -> line.startsWith("data:"))
-                .map(line -> JSON.readTree(line.substring(5))).findFirst().orElseThrow()).get(8, java.util.concurrent.TimeUnit.SECONDS);
+                .map(line -> JSON.readTree(line.substring(5))).filter(event -> event.has("kind"))
+                .findFirst().orElseThrow()).get(8, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     private static Map<String, Object> share(String kind, long object) {

@@ -11,14 +11,14 @@ The following diagram shows the system in its context:
 ```mermaid
 flowchart LR
   accTitle: System context of Novel Realm
-  accDescr: A reader uses Novel Realm and an operator releases it through GitHub. Novel Realm reads novels from their sites through its extensions, offers a Google sign-in that no client shows today, sends pushes through Firebase Cloud Messaging, searches GIFs on KLIPY, sends mail through an SMTP server, holds a tunnel to Cloudflare and downloads its extensions and the updates of the app from GitHub.
+  accDescr: A reader uses Novel Realm and an operator releases it through GitHub. Novel Realm reads novels from their sites through its extensions, sends pushes through Firebase Cloud Messaging, searches GIFs on KLIPY, tells a Discord channel of new reports, sends mail through an SMTP server, holds a tunnel to Cloudflare and downloads its extensions and the updates of the app from GitHub.
   reader(["Reader<br>[Person]<br>Reads, discusses and follows"])
   operator(["Operator<br>[Person]<br>Runs the server"])
   system["Novel Realm<br>[Software system]<br>Library, reader, discussions, feed, messages"]
   source["Novel sites<br>[External systems]<br>Publish the novels"]
-  google["Google<br>[External system]<br>Sign-in, unused by the clients"]
   fcm["Firebase Cloud Messaging<br>[External system]<br>Push to Android devices"]
   klipy["KLIPY<br>[External system]<br>GIF search"]
+  discord["Discord<br>[External system]<br>Private channel of the team"]
   smtp["SMTP server<br>[External system]<br>Welcome mail"]
   cloudflare["Cloudflare<br>[External system]<br>Tunnel and HTTPS"]
   github["GitHub<br>[External system]<br>Actions, GHCR, Releases, extensions"]
@@ -28,21 +28,21 @@ flowchart LR
   system -- "Holds the tunnel open<br>[outbound connection]" --> cloudflare
   system -- "Reads novels through the extensions<br>[HTTPS]" --> source
   system -- "Downloads the extensions and the APK of an update<br>[HTTPS]" --> github
-  system -- "Completes the sign-in<br>[OAuth2]" --> google
   system -- "Sends pushes<br>[HTTPS]" --> fcm
   system -- "Searches GIFs<br>[HTTPS, JSON]" --> klipy
+  system -- "Tells of new reports<br>[HTTPS, webhook]" --> discord
   system -- "Sends mail<br>[SMTP]" --> smtp
   classDef person stroke-width:3px
   classDef container stroke-width:2px
   classDef external stroke-dasharray:6 4
   class reader,operator person
   class system container
-  class source,google,fcm,klipy,smtp,cloudflare,github external
+  class source,fcm,klipy,discord,smtp,cloudflare,github external
 ```
 
 The C4 diagrams of these guides share one key: a person has a thick stroke and rounded ends, a container or a system a plain stroke, an external system a dashed stroke and a store is a cylinder. Every arrow points from the element that acts, and its label says what it does, with the protocol in brackets.
 
-The novels come from the sites the app reads through its extensions, and members report them to the server, as [Sheet reports](../features/sheets.md) describes; the ingestion that mirrored [chikari.moe](https://chikari.moe) into the database is gone, as [Novel ingestion](../features/ingestion.md) recalls. The API still offers a Google sign-in through an OAuth2 round trip, which no client shows since the web site became a download page; the app signs in with an email and a password only. Firebase Cloud Messaging carries the pushes of the bell and of direct messages to Android devices, and the server sends none without a Firebase key. KLIPY answers the GIF search of the comments and messages, and the API stands between the app and KLIPY so that the key stays on the server. An SMTP server, Gmail's in `application.yml`, sends the welcome mail of an account.
+The novels come from the sites the app reads through its extensions, and members report them to the server, as [Sheet reports](../features/sheets.md) describes; the ingestion that mirrored [chikari.moe](https://chikari.moe) into the database is gone, as [Novel ingestion](../features/ingestion.md) recalls. The app signs in with an email and a password. Firebase Cloud Messaging carries the pushes of the bell and of direct messages to Android devices, and the server sends none without a Firebase key. KLIPY answers the GIF search of the comments and messages, and the API stands between the app and KLIPY so that the key stays on the server. A private Discord channel hears of the new reports when the server has the address of its webhook. An SMTP server, Gmail's in `application.yml`, sends the welcome mail of an account.
 
 Cloudflare brings the public HTTPS traffic in: `cloudflared` keeps an outbound connection to it, so the server opens no port on its router. GitHub plays four parts. Its Actions build a release when the operator starts one, GHCR keeps the images of the release and a self-hosted runner on the server deploys them. When the app changes, its APK is attached to the GitHub release, and the app downloads it from there when its update prompt offers a newer version, as [Releases and deployment](../operations/deployment.md#the-update-prompt-of-the-app) explains. Its repository [novel-realm/extensions](https://github.com/novel-realm/extensions) holds the extensions: the app downloads them to read the sites, and the API reads their index to check the sheets members report, as [Extensions](../features/extensions.md) explains.
 
@@ -55,7 +55,7 @@ The following diagram shows the containers and how they reach each other and the
 ```mermaid
 flowchart LR
   accTitle: Containers of Novel Realm
-  accDescr: The reader uses the Android app and downloads it from the web site. The app reads novels from their sites through its extensions and calls the API through Cloudflare and the cloudflared tunnel, the web site relays its requests to the API through nginx and the API stores its data in PostgreSQL and its images in the uploads volume. The API sends pushes through Firebase Cloud Messaging, which delivers them to the app, and completes the Google sign-in.
+  accDescr: The reader uses the Android app and downloads it from the web site. The app reads novels from their sites through its extensions and calls the API through Cloudflare and the cloudflared tunnel, the web site relays its requests to the API through nginx and the API stores its data in PostgreSQL and its images in the uploads volume. The API sends pushes through Firebase Cloud Messaging, which delivers them to the app.
   reader(["Reader<br>[Person]"])
   subgraph system["Novel Realm [Software system]"]
     app["Android app<br>[Container: Kotlin, Jetpack Compose]<br>Every feature of the product"]
@@ -68,7 +68,6 @@ flowchart LR
   cloudflare["Cloudflare<br>[External system]"]
   fcm["Firebase Cloud Messaging<br>[External system]"]
   source["Novel sites<br>[External systems]"]
-  google["Google<br>[External system]"]
   reader -- "Reads with" --> app
   reader -- "Downloads the app<br>[browser]" --> web
   app -- "Calls and listens<br>[HTTPS, JSON, SSE, bearer token]" --> cloudflare
@@ -80,20 +79,19 @@ flowchart LR
   api -- "Writes and serves<br>[files]" --> uploads
   api -- "Sends pushes<br>[HTTPS]" --> fcm
   fcm -- "Delivers pushes" --> app
-  api -- "Completes the sign-in<br>[OAuth2]" --> google
   classDef person stroke-width:3px
   classDef container stroke-width:2px
   classDef external stroke-dasharray:6 4
   class reader person
   class app,web,tunnel,api,db,uploads container
-  class cloudflare,fcm,source,google external
+  class cloudflare,fcm,source external
 ```
 
 The Android app runs on the reader's phone and holds every feature of the product. It sends its requests over HTTPS to the public address of the API, with its token in the `Authorization: Bearer` header. While it is on screen, it keeps streams of server-sent events open: one for the messages of the account, and one for the discussion of the chapter being read. Cloudflare passes those requests down the tunnel that `cloudflared` holds, and `cloudflared` forwards them to the API on the Compose network, at `api:8080`. Where each public hostname of the tunnel leads is set in the Cloudflare dashboard rather than in the repository, as [The Cloudflare tunnel](../operations/configuration.md#the-cloudflare-tunnel) explains. When the app is closed, the pushes of Firebase Cloud Messaging reach the phone instead.
 
 The web site is a React bundle that Vite builds and nginx serves from the `web` container, published on a port of the server. nginx also relays `/api/` and `/uploads/` to the API, so the browser and the API share one origin. The web site is one page today, which offers the APK of the latest release; it is the skeleton of a future web app, and every feature of the product is the app's. In development, the Vite dev server serves the site in nginx's place and the browser calls the API on its own port, which the CORS settings of the API allow, as [Configuration](../operations/configuration.md#compose-files) describes.
 
-The API is one Spring Boot application on Java 25, in the `api` container. It serves the OpenAPI contract both clients are generated from and runs the scheduled jobs. It is also the only container that reaches the database, the mail server and the services of Google, Firebase and KLIPY. PostgreSQL 18 holds every table in the volume `postgres18_data`, and the uploaded images live as files in the volume `uploads_data`, which the API serves under `/uploads/`. [The API and its modules](api.md) opens the API up, and [The data model](data.md) the database.
+The API is one Spring Boot application on Java 25, in the `api` container. It serves the OpenAPI contract both clients are generated from and runs the scheduled jobs. It is also the only container that reaches the database, the mail server, Firebase, KLIPY and Discord. PostgreSQL 18 holds every table in the volume `postgres18_data`, and the uploaded images live as files in the volume `uploads_data`, which the API serves under `/uploads/`. [The API and its modules](api.md) opens the API up, and [The data model](data.md) the database.
 
 ## Quality goals
 

@@ -15,8 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.mobile.core.designsystem.field.DraftFieldState
@@ -26,7 +24,6 @@ import com.novelrealm.mobile.core.designsystem.field.NrInlineField
 import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
 import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
-import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.keyboard.revealedBy
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -49,7 +46,7 @@ data class ComposerBarContent(
     val sending: Boolean = false,
     val quickEmoji: Boolean = true,
     /** The quick row comes and goes with the keyboard, growing and shrinking with it rather than at once. */
-    val quickEmojiWithKeyboard: Boolean = false,
+    val quickEmojiOpening: (() -> Float)? = null,
     val caret: Int = draft.length,
     /** The reader's emoji, whose most used fill the quick row. */
     val palette: ReactionPalette = ReactionPalette(),
@@ -57,9 +54,12 @@ data class ComposerBarContent(
     val mentionButton: Boolean = true,
     val sendLabel: String? = null,
     val editing: Boolean = false,
+    val privateMessage: Boolean = false,
 ) {
+    internal val length = if (privateMessage) draft.codePointCount(0, draft.length) else draft.length
+
     /** A draft past its limit is kept whole and waits to be shortened, as a post does. */
-    internal val sendable: Boolean get() = canSend && draft.length <= maxLength
+    internal val sendable: Boolean get() = canSend && length <= maxLength
 }
 
 @Immutable
@@ -104,7 +104,7 @@ fun ComposerBar(content: ComposerBarContent, actions: ComposerBarActions, focusR
         }
 
         ComposerTools(content, actions, insert)
-        LengthBudget(content.draft.length, content.maxLength, Modifier.align(Alignment.End))
+        LengthBudget(content.length, content.maxLength, Modifier.align(Alignment.End))
     }
 }
 
@@ -112,8 +112,7 @@ fun ComposerBar(content: ComposerBarContent, actions: ComposerBarActions, focusR
 @Composable
 private fun ComposerTools(content: ComposerBarContent, actions: ComposerBarActions, insert: (String) -> Unit) {
     val affordances = content.mentionButton || actions.onGif != null
-    val opening = rememberKeyboardOpening()
-    val reveal = if (content.quickEmojiWithKeyboard) Modifier.revealedBy(opening) else Modifier
+    val reveal = content.quickEmojiOpening?.let { Modifier.revealedBy(it) } ?: Modifier
 
     if (affordances || actions.accessory != null || content.quickEmoji) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -136,10 +135,9 @@ internal fun LengthBudget(length: Int, limit: Int, modifier: Modifier = Modifier
 private fun DraftField(content: ComposerBarContent, field: DraftFieldState, edit: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val kind = NrInlineKind.Message(content.maxLines, enabled = !content.sending)
+    val kind = NrInlineKind.Message(content.maxLines, enabled = !content.sending, compact = !content.privateMessage)
 
     NrInlineField(field.value, edit, NrInlineFieldSpec(content.placeholder, kind),
-        modifier.semantics { contentDescription = content.placeholder }
-            .background(colors.surface, NrShape.large).border(NrLayout.hairline, colors.outline, NrShape.large)
+        modifier.background(colors.surface, NrShape.large).border(NrLayout.hairline, colors.outline, NrShape.large)
             .heightIn(min = NrSize.touch).padding(horizontal = NrSpace.md, vertical = NrSpace.sm))
 }

@@ -37,6 +37,6 @@ class PublishedQuoteService {
             throw SocialAccessService.unavailable();
         }
 
-        return quotes.resolveAnchor(post.author().id(), content.quoteId());
+        return quotes.resolveAnchor(post.author().id(), content.quoteId(), reveal || post.mine() || !post.spoiler());
     }
 }

@@ -24,5 +24,6 @@ The following table lists the records:
 | [0014 Read the chapters on the device and keep the community on the server](0014-read-the-chapters-on-the-device-and-keep-the-community-on-the-server.md) | proposed | 2026-12-13 |
 | [0015 Publish a work in one edition per source and merge works by hand](0015-publish-a-work-in-one-edition-per-source-and-merge-works-by-hand.md) | proposed | 2026-12-14 |
 | [0016 Ship the extensions as JSON files of the repository](0016-ship-the-extensions-as-json-files-of-the-repository.md) | proposed | 2026-12-14 |
+| [0017 Record each migration once](0017-record-each-migration-once.md) | proposed | 2026-12-27 |
 
 The guides that these decisions shape are listed in [Novel Realm documentation](../README.md).

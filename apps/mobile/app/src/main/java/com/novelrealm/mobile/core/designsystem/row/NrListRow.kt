@@ -45,6 +45,9 @@ fun NrAppearance.NrListRow(
 ) {
     val colors = this.colors
     val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val title = if (row.prominent) type.titleMedium else type.bodyMedium
+    val supporting = if (row.prominent) type.bodyMedium else type.bodySmall
     val input = when {
         row.onClick == null -> Modifier.semantics(mergeDescendants = true) {}
         row.enabled && row.onLongClick != null -> Modifier.nrPress(
@@ -61,14 +64,16 @@ fun NrAppearance.NrListRow(
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            row.overline?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = colors.inkMuted) }
-            Text(row.title, style = MaterialTheme.typography.bodyMedium,
+            row.overline?.let { Text(it, style = type.labelMedium, color = colors.inkMuted) }
+            Text(row.title, style = title,
                 color = when {
                     !row.enabled || row.subdued -> colors.inkMuted
                     row.destructive -> scheme.error
                     else -> scheme.onSurface
                 })
-            row.supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.inkMuted) }
+            row.supporting?.let {
+                Text(it, style = supporting, color = colors.inkMuted)
+            }
         }
 
         trailing?.invoke()

@@ -22,6 +22,9 @@ Once it is deployed, an app older than the advertised APK shows the update dialo
 
 ## Deploy again or go back
 
+> [!WARNING]
+> Before manually deploying a tag that predates `schema_migration`, [restore its matching backup](restore-a-backup.md) with the newer restore task. That tag runs its own migration task, which replays every file. Going back across migration 50 requires the backup taken immediately before the upgrade.
+
 To deploy a release again, or an earlier one to go back, open Actions, then Deploy, then Run workflow, with the tag of the release, such as `v1.4.0`. The workflow checks out the deployment script from the requested tag. Use it when the server clone still runs a script that predates separate app versions. With the updated script, the following command also reads the app version from the tagged API image:
 
 ```bash
@@ -30,7 +33,7 @@ bash ~/novelrealm/tools/server/deploy.sh v1.4.0
 
 `~/novelrealm/.deployed` names the release that runs. Going back does not undo the migrations of the newer release; when the data has to go back too, [Restore a backup](restore-a-backup.md) restores the one the deployment took first. Going back across the move to PostgreSQL 18 starts the former release on the PostgreSQL 16 volume, as it was at the upgrade: [Upgrade PostgreSQL](upgrade-postgresql.md#go-back-to-postgresql-16) says what that leaves behind.
 
-When a deployment fails, the script starts the previous release again by itself. It cannot when no release was recorded yet, and it then says so; to start a release by hand, run the following from `~/novelrealm` on the server, with its tag, image version and the app version named in its release notes, and add `--profile tunnel` after `-p novelrealm` when the `.env` holds a tunnel token:
+When a deployment fails, the script puts the backup of the database back and starts the previous release again by itself. When it says that the site stays closed, follow [After a failed deployment](restore-a-backup.md#after-a-failed-deployment). It has nothing to go back to when no release was recorded yet, and it then says so; to start a release by hand, run the following from `~/novelrealm` on the server, with its tag, image version and the app version named in its release notes, and add `--profile tunnel` after `-p novelrealm` when the `.env` holds a tunnel token:
 
 ```bash
 git fetch --tags origin
@@ -38,7 +41,7 @@ git checkout --detach v1.4.0
 NOVELREALM_VERSION=1.4.0 NOVELREALM_APP_VERSION=1.4.0 docker compose -p novelrealm -f docker-compose.yml -f docker-compose.release.yml up -d --no-build
 ```
 
-`docker compose -p novelrealm logs api`, from the same folder, shows why the API did not answer.
+`docker compose -p novelrealm logs api`, from the same folder, shows what the API that runs says, and `db/backups/failed-deployment.log` why the release that failed did not answer.
 
 ## Raise the minimum app version
 

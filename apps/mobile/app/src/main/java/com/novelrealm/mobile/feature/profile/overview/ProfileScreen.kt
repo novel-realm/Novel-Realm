@@ -33,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.pager.NrCollapsingState
 import com.novelrealm.mobile.core.designsystem.pager.rememberNrCollapsingState
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.lifecycle.PollEffect
 import com.novelrealm.mobile.core.ui.lifecycle.ReadAgainEffect
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
@@ -54,6 +55,9 @@ fun ProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ReloadEffect { viewModel.onAction(ProfileAction.Refresh) }
+
+    if (state.profile != null && !state.preview) PollEffect { viewModel.onAction(ProfileAction.Poll) }
+
     ReportOpened(Opening.Profile, ready = state.profile != null)
     ProfileContent(state, navigation, viewModel::onAction, modifier)
 }
@@ -73,7 +77,8 @@ internal fun ProfileContent(
 ) {
     var consumed by remember { mutableStateOf(WindowInsets(0)) }
     val statusBar = WindowInsets.statusBars.exclude(consumed).asPaddingValues().calculateTopPadding()
-    val chrome = ProfileChrome(rememberNrCollapsingState(state.profile?.member?.id), statusBar)
+    val collapsing = rememberNrCollapsingState(state.profile?.member?.id, state.profile?.tabs?.isEmpty())
+    val chrome = ProfileChrome(collapsing, statusBar)
     val bar = NrTopBarSpec(state.profile?.member?.pseudo ?: stringResource(R.string.profile_title), navigation.onBack,
         heroMode(state, chrome)) { ProfileTopActions(state, navigation, onAction) }
 
@@ -100,8 +105,8 @@ internal fun ProfileContent(
 }
 
 @Composable
-private fun heroMode(state: ProfileUiState, chrome: ProfileChrome): NrBarMode? {
-    if (state.profile == null || state.unavailable) return null
+private fun heroMode(state: ProfileUiState, chrome: ProfileChrome): NrBarMode {
+    if (state.profile == null || state.unavailable) return NrBarMode.Fixed
 
     val density = LocalDensity.current
     val banner = profileBannerHeight(chrome.statusBar)
@@ -112,7 +117,7 @@ private fun heroMode(state: ProfileUiState, chrome: ProfileChrome): NrBarMode? {
         }
     }
 
-    return NrBarMode.Hero(if (overCover) banner else NrSize.bar)
+    return if (overCover) NrBarMode.OverCover else NrBarMode.PastCover
 }
 
 /**

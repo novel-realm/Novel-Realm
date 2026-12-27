@@ -65,6 +65,8 @@ interface PushDeviceRepository extends JpaRepository<PushDeviceEntity, Long> {
 
     List<PushDeviceEntity> findByUserId(Long userId);
 
+    List<PushDeviceEntity> findByUserIdIn(List<Long> userIds);
+
     /** Every device of the user but the one the sync names so, which holds the change already. */
     @Query("""
             select d.token from PushDeviceEntity d

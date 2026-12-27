@@ -13,12 +13,12 @@ class MessagingPushServiceTest {
 
     @ParameterizedTest
     @CsvSource({
-            "TEXT,TEXT,A reader’s message", "GIF,GIF,GIF", "NOVEL,NOVEL,Roman partagé",
+            "GIF,GIF,GIF", "NOVEL,NOVEL,Roman partagé",
             "CHAPTER,CHAPTER,Chapitre partagé", "QUOTE,QUOTE,Citation partagée", "POST,POST,Publication partagée"
     })
 
-    void visiblePreviewsSupplyTheKindAndTheLegacyText(MessageKind kind, String expectedKind, String expectedPreview) {
-        var row = new PushRow(1, kind, "  A reader’s   message  ", true);
+    void bareCardsKeepTheirKindAndLabel(MessageKind kind, String expectedKind, String expectedPreview) {
+        var row = new PushRow(1, kind, null, true, false, false);
 
         assertThat(row.previewKind()).isEqualTo(expectedKind);
         assertThat(row.preview()).isEqualTo(expectedPreview);
@@ -26,10 +26,20 @@ class MessagingPushServiceTest {
 
     @ParameterizedTest
     @EnumSource(MessageKind.class)
+    void wordsTakePrecedenceOverEveryAttachment(MessageKind kind) {
+        var row = new PushRow(1, kind, "  A reader’s   message  ", true, false, false);
+
+        assertThat(row.previewKind()).isEqualTo("TEXT");
+        assertThat(row.preview()).isEqualTo("A reader’s message");
+    }
+
+    @ParameterizedTest
+    @EnumSource(MessageKind.class)
     void disabledPreviewsHideBothTheContentAndItsKind(MessageKind kind) {
-        var row = new PushRow(1, kind, "Private text", false);
+        var row = new PushRow(1, kind, "Private text", false, false, true);
 
         assertThat(row.previewKind()).isEqualTo("HIDDEN");
         assertThat(row.preview()).isEqualTo("Nouveau message");
+        assertThat(row.spoilerHidden()).isFalse();
     }
 }

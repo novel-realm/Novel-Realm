@@ -1,7 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.core.designsystem.button
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,26 +99,25 @@ data class NrToolSpec(
     val icon: ImageVector,
     val enabled: Boolean = true,
     val checked: Boolean? = null,
+    val highlighted: Boolean = false,
 )
 
 @Composable
 fun NrToolButton(tool: NrToolSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = materialAppearance().colors
     val on = tool.checked == true
-    val tint = if (on) colors.accentInk else colors.ink
+    val tint = if (on || tool.highlighted) colors.accentInk else colors.inkMuted
     val action = if (tool.checked == null) {
         Modifier.clickable(enabled = tool.enabled, role = Role.Button, onClick = onClick)
     } else {
         Modifier.toggleable(on, enabled = tool.enabled, role = Role.Switch) { onClick() }
     }
 
-    val pressed = if (on) Modifier.background(colors.accentSoft) else Modifier
-
-    Column(modifier.heightIn(min = NrSize.field).widthIn(min = NrSize.field).clip(NrShape.medium).then(pressed)
-        .then(action).alpha(if (tool.enabled) 1f else Opacity.disabledInk).padding(horizontal = NrSpace.sm),
+    Column(modifier.heightIn(min = NrSize.field).widthIn(min = NrSize.touch).clip(NrShape.medium)
+        .then(action).alpha(if (tool.enabled) 1f else Opacity.disabledInk).padding(horizontal = NrSpace.xs),
         verticalArrangement = Arrangement.spacedBy(NrSpace.hair, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        NrIcon(NrIconSpec(tool.icon, null), Modifier.size(NrSize.iconInline), tint = tint)
+        NrIcon(NrIconSpec(tool.icon, null), Modifier.size(NrSize.iconAction), tint = tint)
         NrText(NrTextRole.Caption, tool.label, options = NrTextOptions(color = tint))
     }
 }

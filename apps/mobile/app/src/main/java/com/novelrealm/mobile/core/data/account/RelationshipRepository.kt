@@ -7,6 +7,7 @@ import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.MemberSuggestionApi
 import com.novelrealm.client.model.MemberRelationStatus
+import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
@@ -42,6 +43,8 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
 
     /** The comments the member has just reported: the server no longer gives them, nor the threads they opened. */
     val reportedComments = comments.asSharedFlow()
+    private val postComments = MutableSharedFlow<Long>(extraBufferCapacity = CHANGE_BUFFER)
+    val reportedPostComments = postComments.asSharedFlow()
     private val restricted = MutableSharedFlow<RestrictionChange>(extraBufferCapacity = CHANGE_BUFFER)
     val restrictionChanges = restricted.asSharedFlow()
     private val changes = MutableSharedFlow<RelationChange>(extraBufferCapacity = CHANGE_BUFFER)
@@ -77,6 +80,10 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
     suspend fun search(query: String, cursor: String?) = safeApiCall { follows.search(query, cursor) }
 
     suspend fun suggestions(cursor: String?) = safeApiCall { suggestionApi.suggestions(cursor) }
+
+    internal val postSuggestions: suspend (String) -> ApiResult<List<MentionSuggestionResponse>> = { query ->
+        safeApiCall { suggestionApi.postMentionSuggestions(query) }
+    }
 
     suspend fun similar(memberId: Long) = safeApiCall { suggestionApi.similar(memberId) }
 
@@ -131,6 +138,9 @@ class RelationshipRepository(private val follows: MemberFollowApi, private val s
         if (kind == ReportKind.MEMBER) {
             safety.reportMember(id, request)
             reports.emit(id)
+        } else if (kind == ReportKind.REPLY) {
+            safety.reportPostComment(id, request)
+            postComments.emit(id)
         } else {
             safety.reportContribution(kind, id, request)
 

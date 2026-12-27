@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.profile.overview
 
 import com.novelrealm.client.model.ReportReason
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.client.model.FollowAlerts
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberRelationStatus
@@ -12,6 +13,7 @@ import com.novelrealm.mobile.core.data.account.MemberCommand
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.profile.ProfileSources
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -51,8 +53,53 @@ class ProfileViewModelTest {
             }
         }
 
-        return ProfileViewModel(SavedStateHandle(mapOf(*arguments)), members, api.relationships,
-            userRepository(profileApi = account))
+        val sources = ProfileSources(members, userRepository(profileApi = account))
+
+        return ProfileViewModel(SavedStateHandle(mapOf(*arguments)), sources, api.relationships, api.memberAlerts)
+    }
+
+    @Test
+    fun bellAppearsForAnAcceptedFollowAndForgetsTheChoiceOnUnfollow() = runTest {
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        page.onAction(ProfileAction.Alerts(FollowAlerts.OFF))
+        assertNull(page.uiState.value.alerts)
+
+        page.onAction(ProfileAction.Change(MemberCommand.Follow))
+        assertEquals(FollowAlerts.POSTS, page.uiState.value.alerts)
+
+        page.onAction(ProfileAction.Alerts(FollowAlerts.REVIEWS))
+        assertEquals(FollowAlerts.REVIEWS, api.alerts)
+        page.onAction(ProfileAction.Refresh)
+        assertEquals(FollowAlerts.REVIEWS, page.uiState.value.alerts)
+
+        page.onAction(ProfileAction.Change(MemberCommand.Unfollow))
+        assertNull(page.uiState.value.alerts)
+    }
+
+    @Test
+    fun bellChangesImmediatelyAndRestoresTheLastConfirmedChoiceOnRefusal() = runTest {
+        val reply = CompletableDeferred<Unit>()
+        val writes = mutableListOf<Pair<Long, FollowAlerts>>()
+        api.relation = MemberRelationStatus.FOLLOWING
+        api.alerts = FollowAlerts.POSTS_AND_REPLIES
+        api.onAlerts = { id, level ->
+            writes += id to level
+            reply.await()
+        }
+
+        val page = profile("userId" to MEMBER_ID)
+        page.onAction(ProfileAction.Refresh)
+        page.onAction(ProfileAction.Alerts(FollowAlerts.OFF))
+        page.onAction(ProfileAction.Alerts(FollowAlerts.REVIEWS))
+        page.onAction(ProfileAction.Refresh)
+        assertEquals(FollowAlerts.OFF, page.uiState.value.alerts)
+        assertEquals(listOf(MEMBER_ID to FollowAlerts.OFF), writes)
+
+        reply.completeExceptionally(IOException("offline"))
+        assertEquals(FollowAlerts.POSTS_AND_REPLIES, page.uiState.value.alerts)
+        assertFalse(page.uiState.value.savingAlerts)
+        assertEquals(1, page.uiState.value.notices.size)
     }
 
     @Test
@@ -111,6 +158,7 @@ class ProfileViewModelTest {
         assertTrue(page.uiState.value.notices.isEmpty())
         assertEquals(MemberRelationStatus.REQUESTED, page.uiState.value.profile?.member?.relation)
         assertNull(page.uiState.value.profile?.followerCount)
+        assertNull(page.uiState.value.alerts)
 
         page.onAction(ProfileAction.Change(MemberCommand.CancelRequest))
         assertEquals(MemberRelationStatus.NONE, page.uiState.value.profile?.member?.relation)

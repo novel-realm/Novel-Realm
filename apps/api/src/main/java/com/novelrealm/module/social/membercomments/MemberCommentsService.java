@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialAccessService.OptInTab;
 import com.novelrealm.module.social.membercomments.MemberCommentResponse.MemberCommentKind;
+import com.novelrealm.platform.stream.InboxClient;
 import com.novelrealm.platform.web.CursorPageResponse;
 
 /**
@@ -33,7 +34,7 @@ class MemberCommentsService {
             SELECT m.kind, m.id, m.chapter_id, m.block_index, m.text_hash, m.prev_hash, m.next_hash, m.excerpt,
                 m.reply, m.edited, m.created_at,
                 ch.chapter_number, CASE WHEN gate.open THEN ch.title ELSE '' END AS chapter_title, n.id AS novel_id, n.title AS novel_title, n.cover_image_url,
-                gate.open, mark.marked, CASE WHEN gate.open THEN m.body END AS body, CASE WHEN gate.open THEN m.gif_url END AS gif_url,
+                gate.open, m.marked, CASE WHEN gate.open THEN m.body END AS body, CASE WHEN gate.open THEN m.gif_url END AS gif_url,
                 CASE WHEN gate.open THEN m.gif_preview_url END AS gif_preview_url,
                 (SELECT count(*) FROM comment_vote v WHERE v.source_kind = m.source_kind AND v.source_id = m.id
                     AND v.value = 1 AND NOT social_hidden(:viewer, v.user_id)) AS likes,
@@ -48,18 +49,17 @@ class MemberCommentsService {
                 SELECT 'CHAPTER' AS kind, 'CHAPTER_COMMENT' AS source_kind, c.id, c.chapter_id, NULL::int AS block_index,
                     NULL::varchar AS text_hash, NULL::varchar AS prev_hash, NULL::varchar AS next_hash,
                     NULL::varchar AS excerpt, c.body, c.gif_url, c.gif_preview_url, c.parent_id IS NOT NULL AS reply,
-                    c.updated_at > c.created_at + interval '1 second' AS edited, c.created_at
+                    c.updated_at > c.created_at + interval '1 second' AS edited, c.created_at, c.spoiler AS marked
                 FROM chapter_comment c WHERE c.user_id = :member AND c.deleted_at IS NULL
                 UNION ALL
                 SELECT 'PASSAGE', 'PASSAGE_COMMENT', a.id, a.chapter_id, a.block_index, a.text_hash, a.prev_hash,
-                    a.next_hash, a.excerpt, a.body, a.gif_url, a.gif_preview_url, a.parent_id IS NOT NULL, false,
-                    a.created_at
+                    a.next_hash, a.excerpt, a.body, a.gif_url, a.gif_preview_url, a.parent_id IS NOT NULL, a.edited,
+                    a.created_at, a.spoiler
                 FROM passage_annotation a WHERE a.user_id = :member AND a.kind = 'COMMENT' AND NOT a.is_private
                     AND a.deleted_at IS NULL
             ) m
             JOIN chapters ch ON ch.id = m.chapter_id JOIN novels n ON n.id = ch.novel_id
-            CROSS JOIN LATERAL (SELECT comment_marked(m.source_kind, m.id) AS marked) mark
-            CROSS JOIN LATERAL (SELECT (:reveal OR spoiler_open(:viewer, :member, m.chapter_id, mark.marked)) AS open) gate
+            CROSS JOIN LATERAL (SELECT (:reveal OR spoiler_open(:viewer, :member, m.chapter_id)) AS open OFFSET 0) gate
             WHERE (:viewer = :member OR (NOT comment_reported(:viewer, m.source_kind, m.id)
                 AND (NOT m.reply OR comment_can_visit(:viewer, m.source_kind, m.id))))
             """;
@@ -84,7 +84,9 @@ class MemberCommentsService {
                 .param("time", after.time() == null ? null : LocalDateTime.ofInstant(after.time(), ZoneOffset.UTC))
                 .param("kind", after.kind()).param("id", after.id())
                 .param("limit", CursorPageResponse.limit(request.limit()) + 1)
-                .query(MemberCommentsService::read).list();
+                .query(MemberCommentsService::read).stream()
+                .map(row -> InboxClient.ignoresMark(row.standing().spoiler(), viewer == request.member()) ? row.untitled() : row)
+                .toList();
 
         return CursorPageResponse.from(places.describe(rows, viewer), request.limit(), Function.identity(),
                 MemberCommentCursorRequest::after);
@@ -117,6 +119,12 @@ class MemberCommentsService {
     /** One comment as the query reads it, before its passage is quoted and its mentions attached. */
     record MemberCommentRow(MemberCommentKind kind, long id, Place place, Anchor anchor, @Nullable Content content,
             Standing standing) {
+
+        MemberCommentRow untitled() {
+            var here = new Place(place.novelId(), place.novelTitle(), place.coverUrl(), place.chapterId(), place.chapterNumber(), "");
+
+            return new MemberCommentRow(kind, id, here, anchor, content, standing);
+        }
 
         record Place(long novelId, String novelTitle, @Nullable String coverUrl, long chapterId, int chapterNumber,
                 String chapterTitle) {}

@@ -21,7 +21,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -55,9 +54,6 @@ class ProfileControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
-
-    @MockitoBean
-    private AuthenticationSuccessHandler googleSignIn;
 
     @Test
     void anAnonymousCallIsUnauthorized() {
@@ -192,7 +188,7 @@ class ProfileControllerTest {
         assertThat(mvc.delete().uri("/api/users/me").with(user(EMAIL))).hasStatus(HttpStatus.NO_CONTENT);
 
         verify(profileService).deleteAccount(EMAIL);
-        verify(tokenService).revoke(any(), any());
+        verify(tokenService).revoke(any());
     }
 
     @Test

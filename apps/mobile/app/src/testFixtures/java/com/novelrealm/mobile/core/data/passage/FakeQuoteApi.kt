@@ -32,10 +32,12 @@ class FakeQuoteApi : QuoteApi {
         days: Int?,
         page: Int?,
         size: Int?,
+        novelIds: List<Long>?,
     ): PageResponseQuoteResponse =
         onList(
             QuoteFilter(
                 novelId = novelId,
+                novelIds = novelIds.orEmpty().toSet(),
                 query = q,
                 sort = sort ?: QuoteFilter.SORT_RECENT,
                 days = days ?: QuoteFilter.ALL_TIME,

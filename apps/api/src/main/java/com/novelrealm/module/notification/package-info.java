@@ -5,6 +5,7 @@
     displayName = "Notification",
     allowedDependencies = {
         "module.discussion :: message",
+        "module.review",
         "module.social :: follow",
         "module.social :: feed",
         "module.messaging :: delivery",

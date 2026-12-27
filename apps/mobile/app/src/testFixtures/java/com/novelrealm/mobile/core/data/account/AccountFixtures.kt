@@ -4,7 +4,6 @@ import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.model.AuthProviderType
 import com.novelrealm.client.model.LoginResponse
 import com.novelrealm.client.model.UserResponse
-import com.novelrealm.client.model.UserSearchResponse
 
 private const val CREATED_AT = "2026-01-01T00:00:00Z"
 
@@ -42,7 +41,3 @@ fun loginResponse(user: UserResponse, token: String): LoginResponse = LoginRespo
     pseudo = user.pseudo,
     token = token,
 )
-
-/** A suggestion of the mention autocompletion, without an avatar. */
-fun mentionCandidate(id: Long, pseudo: String): UserSearchResponse =
-    UserSearchResponse(avatarUrl = null, id = id, pseudo = pseudo)

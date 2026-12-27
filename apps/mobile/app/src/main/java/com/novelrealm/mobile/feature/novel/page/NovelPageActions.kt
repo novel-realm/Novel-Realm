@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.feature.novel.page
 
-import com.novelrealm.mobile.core.data.novelpage.ChapterFlagChange
+import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
 import com.novelrealm.mobile.feature.novel.bars.NovelBarActions
 import com.novelrealm.mobile.feature.novel.bars.SelectionBarActions
 import com.novelrealm.mobile.feature.novel.chapters.ChapterListEmptyActions

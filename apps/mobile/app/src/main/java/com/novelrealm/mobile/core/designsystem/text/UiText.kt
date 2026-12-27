@@ -28,21 +28,14 @@ sealed interface UiText {
 
 @Composable
 @ReadOnlyComposable
-fun UiText.resolve(): String {
-    val resources = LocalResources.current
-
-    return when (this) {
-        is UiText.Resource -> resources.text(id, args.map { if (it is UiText) it.resolve() else it })
-        is UiText.Plural -> resources.quantityText(id, count, args.map { if (it is UiText) it.resolve() else it })
-        is UiText.Raw -> text
-    }
-}
+fun UiText.resolve(): String = resolve(LocalResources.current)
 
 /** Resolves outside composition, for a notification or a worker: pass a context localised to the app language. */
-fun UiText.resolve(context: Context): String = when (this) {
-    is UiText.Resource -> context.resources.text(id, args.map { if (it is UiText) it.resolve(context) else it })
-    is UiText.Plural -> context.resources.quantityText(id, count,
-        args.map { if (it is UiText) it.resolve(context) else it })
+fun UiText.resolve(context: Context): String = resolve(context.resources)
+
+internal fun UiText.resolve(resources: Resources): String = when (this) {
+    is UiText.Resource -> resources.text(id, args.map { if (it is UiText) it.resolve(resources) else it })
+    is UiText.Plural -> resources.quantityText(id, count, args.map { if (it is UiText) it.resolve(resources) else it })
     is UiText.Raw -> text
 }
 

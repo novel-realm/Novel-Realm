@@ -154,7 +154,7 @@ class MemberCommentsControllerIntegrationTest {
     }
 
     @Test
-    void aNovelNotStartedIsOpenExceptWhatItsAuthorMarkedAsASpoiler() throws Exception {
+    void aNovelNotStartedShowsMarksWithTheComment() throws Exception {
         chapterComment(second, "Open", "2026-12-01 10:00:00");
         long marked = chapterComment(first, "Marked", "2026-12-02 10:00:00");
         jdbc.sql("UPDATE chapter_comment SET is_spoiler = true WHERE id = ?").param(marked).update();
@@ -162,7 +162,8 @@ class MemberCommentsControllerIntegrationTest {
 
         JsonNode page = call(viewer, author.comments(), 200);
 
-        assertThat(page.at("/items/0/spoilerHidden").asBoolean()).isTrue();
+        assertThat(page.at("/items/0/spoilerHidden").asBoolean()).isFalse();
+        assertThat(page.at("/items/0/body").asString()).isEqualTo("Marked");
         assertThat(page.at("/items/0/spoiler").asBoolean()).isTrue();
         assertThat(page.at("/items/1/body").asString()).isEqualTo("Open");
         assertThat(call(author, author.comments(), 200).at("/items/0/body").asString()).isEqualTo("Marked");
@@ -229,7 +230,7 @@ class MemberCommentsControllerIntegrationTest {
     }
 
     @Test
-    void anUnmarkedReplyUnderAMarkedCommentIsGatedAsInItsThread() throws Exception {
+    void anUnmarkedReplyDoesNotInheritTheMarkOfItsThread() throws Exception {
         long root = comment("passage_annotation", opener, "The captain falls", null);
         comment("passage_annotation", author, "He dies there", root);
         showComments(true);
@@ -237,9 +238,9 @@ class MemberCommentsControllerIntegrationTest {
 
         JsonNode gated = call(viewer, author.comments(), 200).at("/items/0");
 
-        assertThat(gated.get("spoilerHidden").asBoolean()).isTrue();
-        assertThat(gated.get("spoiler").asBoolean()).isTrue();
-        assertThat(gated.get("body").isNull()).isTrue();
+        assertThat(gated.get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(gated.get("spoiler").asBoolean()).isFalse();
+        assertThat(gated.get("body").asString()).isEqualTo("He dies there");
         read(viewer, first);
         assertThat(call(viewer, author.comments(), 200).at("/items/0/body").asString()).isEqualTo("He dies there");
     }

@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -86,6 +87,7 @@ class SocialPublicationControllerIntegrationTest {
         call(author, "PUT", "/api/me/community-terms", null, 204);
         assertThat(get(author, "/api/social/composer").get("termsAccepted").asBoolean()).isTrue();
         publish(author, "empty", Map.of("text", "   "), 400);
+        publish(author, "spaces", Map.of("text", "\u00a0 \u202f"), 400);
 
         JsonNode note = publish(author, "note", Map.of("text", "  Quoi de neuf  "), 201);
 
@@ -95,6 +97,15 @@ class SocialPublicationControllerIntegrationTest {
         assertThat(get(author, FOLLOWING).at("/items/0/id").asLong()).isEqualTo(note.get("id").asLong());
         assertThat(get(viewer, COMMUNITY).at("/items/0/content/text").asString()).isEqualTo("Quoi de neuf");
         assertThat(get(viewer, FOLLOWING).get("items").size()).isZero();
+    }
+
+    @Test
+    void aMissingImageFailsValidationBeforePublishing() throws Exception {
+        call(author, "PUT", "/api/me/community-terms", null, 204);
+        var error = publish(author, "invalid", Map.of("media", Collections.singletonList(null)), 400);
+
+        assertThat(error.at("/violations/0/code").asString()).isEqualTo("SOCIAL_ID_REQUIRED");
+        assertThat(get(author, FOLLOWING).get("items").size()).isZero();
     }
 
     @Test

@@ -2,7 +2,9 @@ package com.novelrealm.mobile.feature.profile.activity
 
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.date.parseInstant
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -14,6 +16,8 @@ data class ActivityMonth(val label: String, val posts: List<SocialPostResponse>)
 data class ProfileActivityUiState(
     val page: ProfilePage<SocialPostResponse> = ProfilePage(),
     val memberSince: String? = null,
+    val removals: List<PendingCommit<Long>> = emptyList(),
+    val message: UiText? = null,
 ) {
     fun months(locale: java.util.Locale): List<ActivityMonth> = activityMonths(page.items, locale = locale)
 
@@ -28,6 +32,11 @@ sealed interface ProfileActivityAction {
     data class Reveal(val id: Long) : ProfileActivityAction
     data class Open(val post: SocialPostResponse, val mediaIndex: Int? = null, val revealed: Boolean = false) :
         ProfileActivityAction
+    data class Edit(val post: SocialPostResponse) : ProfileActivityAction
+    data class Delete(val post: SocialPostResponse) : ProfileActivityAction
+    data class Resolve(val id: String, val undo: Boolean) : ProfileActivityAction
+    data object MessageShown : ProfileActivityAction
+    data class OpenMember(val memberId: Long) : ProfileActivityAction
     data class OpenNovel(val novel: CommunityNovel) : ProfileActivityAction
 }
 

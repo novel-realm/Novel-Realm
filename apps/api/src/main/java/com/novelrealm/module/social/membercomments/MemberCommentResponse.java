@@ -15,7 +15,7 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * progress of the viewer it is gated: {@code spoilerHidden} is true and the text, the passage, the GIF and the mentions
  * are absent, while the novel and the number of the chapter stay, so the viewer knows what to read before revealing it;
  * the title of the chapter, which may give away what happens there, is empty until then. {@code spoiler} says its author
- * or the one who opened its thread marked it as a spoiler, which the clients still veil with one tap once it is open.
+ * or a moderator marked it as a spoiler, which the clients still veil with one tap once it is open.
  * A passage comment quotes the start of its block as kept when it was written, and {@code blockIndex} is the index of
  * the block then, a hint the app resolves with {@code textHash}, {@code prevHash} and {@code nextHash}; one written
  * before its excerpt was kept quotes nothing. {@code novelRef} locates

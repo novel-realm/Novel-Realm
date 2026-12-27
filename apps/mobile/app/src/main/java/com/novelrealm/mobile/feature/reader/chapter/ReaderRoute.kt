@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.ui.backstack.toRoute
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
@@ -84,6 +85,7 @@ internal fun ReaderRoute.threadAt(landing: PassageLanding?): PassageSocialAction
 
 data class ReaderNavigation(
     val onBack: () -> Unit,
+    val palette: ReactionPalette,
     val onOpenUser: (Long) -> Unit = {},
     val onCreateCard: (CardSource) -> Unit = {},
     /** “Send in a message” for the chapter read: the root opens its sheet over the reader. */

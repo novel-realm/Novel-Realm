@@ -22,11 +22,12 @@ class OpenCaseProjectionTest {
     private static final CasePlaceProjection IN_A_NOVEL = new CasePlaceProjection(4L, "Lantern City", 2L, 3, false, false, false, 1L);
     private static final CasePlaceProjection NOWHERE = new CasePlaceProjection(null, null, null, 0, false, false, false, null);
 
-    @Test
-    void aSpoilerInTheCommentOfAPassageIsMarkedRatherThanHidden() {
-        assertThat(open(Target.PASSAGE_COMMENT, ReportReason.SPOILER, IN_A_NOVEL).moves())
+    @ParameterizedTest
+    @EnumSource(value = Target.class, names = {"CHAPTER_COMMENT", "PASSAGE_COMMENT", "REVIEW", "REPLY"})
+    void aSpoilerReportSuggestsMarkingTheMessage(Target kind) {
+        assertThat(open(kind, ReportReason.SPOILER, IN_A_NOVEL).moves())
                 .containsExactly(MARK_SPOILER, HIDE, WARN, DISMISS);
-        assertThat(open(Target.PASSAGE_COMMENT, ReportReason.SPAM, IN_A_NOVEL).moves())
+        assertThat(open(kind, ReportReason.SPAM, IN_A_NOVEL).moves())
                 .containsExactly(HIDE, MARK_SPOILER, WARN, DISMISS);
     }
 
@@ -49,10 +50,9 @@ class OpenCaseProjectionTest {
         assertThat(open(Target.POST, ReportReason.SPOILER, quote).moves()).containsExactly(HIDE, WARN, DISMISS);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = Target.class, names = {"CHAPTER_COMMENT", "REPLY", "REVIEW", "MESSAGE"})
-    void anyOtherMessageIsHidden(Target kind) {
-        assertThat(open(kind, ReportReason.SPOILER, IN_A_NOVEL).moves()).containsExactly(HIDE, WARN, DISMISS);
+    @Test
+    void aDirectMessageCanOnlyBeHidden() {
+        assertThat(open(Target.MESSAGE, ReportReason.SPOILER, IN_A_NOVEL).moves()).containsExactly(HIDE, WARN, DISMISS);
     }
 
     @Test

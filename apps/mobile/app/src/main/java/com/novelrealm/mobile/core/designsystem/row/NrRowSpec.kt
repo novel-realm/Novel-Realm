@@ -14,4 +14,5 @@ data class NrRowSpec(
     val subdued: Boolean = false,
     val clickLabel: String? = null,
     val minHeight: Dp? = null,
+    val prominent: Boolean = false,
 )

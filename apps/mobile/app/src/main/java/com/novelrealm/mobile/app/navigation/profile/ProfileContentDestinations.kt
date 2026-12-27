@@ -2,7 +2,7 @@ package com.novelrealm.mobile.app.navigation.profile
 
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
-import com.novelrealm.mobile.feature.socialfeed.composer.ComposerRoute
+import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 /**
@@ -12,9 +12,10 @@ import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 internal fun profileContentRoute(target: Any): Any = when (target) {
     is ProfileContentNavigation.Chapter -> target.chapter
     is ProfileContentNavigation.Publication -> PostRoute(target.postId, target.revealed)
+    is ProfileContentNavigation.Edit -> BubbleNavigation.Edit(target.post)
     is ProfileContentNavigation.Media -> GalleryRoute.post(target.post, target.index) ?: PostRoute(target.post.id)
     is ProfileContentNavigation.QuoteGallery ->
         GalleryRoute.cards(target.cards, target.index, target.ownerId, target.pseudo)
-    is ProfileContentNavigation.Compose -> ComposerRoute.withCard(target.quoteId, target.passage)
+    is ProfileContentNavigation.Compose -> BubbleNavigation.Card(target.card)
     else -> target
 }

@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,14 +41,17 @@ class PassageCommentController {
 
     private final PassageThreadService threadService;
     private final PassageCommentService commentService;
+    private final OwnPassageCommentService edits;
     private final PassageCommentFeedbackService feedbackService;
 
     PassageCommentController(
             PassageThreadService threadService,
             PassageCommentService commentService,
+            OwnPassageCommentService edits,
             PassageCommentFeedbackService feedbackService) {
         this.threadService = threadService;
         this.commentService = commentService;
+        this.edits = edits;
         this.feedbackService = feedbackService;
     }
 
@@ -72,6 +76,12 @@ class PassageCommentController {
             @Valid @RequestBody CreatePassageCommentRequest request,
             Authentication authentication) {
         return commentService.comment(authentication.getName(), chapterId, key, request);
+    }
+
+    @PatchMapping("/passages/comments/{annotationId}")
+    PassageCommentResponse updatePassageComment(@PathVariable long annotationId,
+            @Valid @RequestBody UpdatePassageCommentRequest request, Authentication authentication) {
+        return edits.update(authentication.getName(), annotationId, request);
     }
 
     /** An emoji on a comment of a passage, not on the block: several per reader, from the full keyboard. */

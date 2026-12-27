@@ -13,14 +13,13 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.locator.ChapterRefResponse;
 import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
@@ -31,19 +30,18 @@ import com.novelrealm.module.notification.bell.NotificationRepository.ShownActor
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.read.NotificationReadResponse;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.PageResponse;
 
 /** The bell of the signed-in user: its pages, its badge, and marking it read. */
 @Service
 public class NotificationService {
 
-    /**
-     * Whether the excerpt of a notification {@code n} shows to its recipient {@code :viewer}: always on a reaction,
-     * whose excerpt is the recipient's own message; else when neither its message nor the thread it stands in is marked
-     * as a spoiler and the spoiler gate of the database, {@code spoiler_open}, lets the recipient read its chapter.
-     */
+    public static final int BELL_LOCK = NotificationRepository.BELL_LOCK;
+
+    /** A reaction quotes the recipient's writing. In other lines the actor wrote the quoted comment. */
     public static final String OPEN_EXCERPT = """
-            (n.chapter_id IS NULL OR n.type = 'REACTION' OR (NOT comment_marked(n.comment_kind, n.comment_id)
-                AND spoiler_open(:viewer, n.actor_id, n.chapter_id, false)))""";
+            spoiler_excerpt_open(:viewer, CASE WHEN n.type = 'REACTION' THEN n.user_id ELSE n.actor_id END,
+                n.chapter_id, comment_marked(n.comment_kind, n.comment_id))""";
 
     /** Who a notification {@code n} names: for reactions the latest of those who still show, else anyone of them. */
     public static final String SHOWN_ACTOR = """
@@ -63,9 +61,6 @@ public class NotificationService {
                 AND hidden.id = comment_id AND hidden.hidden_at IS NOT NULL)
             AND NOT EXISTS (SELECT 1 FROM passage_annotation hidden WHERE comment_kind = 'PASSAGE_COMMENT'
                 AND hidden.id = comment_id AND hidden.hidden_at IS NOT NULL))""";
-
-    private static final int MIN_PAGE_SIZE = 1;
-    private static final int MAX_PAGE_SIZE = 50;
 
     private final NotificationRepository notificationRepository;
     private final UserDirectoryService userDirectory;
@@ -92,10 +87,10 @@ public class NotificationService {
      * came, or grew, since the client last saw that seq, the oldest first: the client moves its cursor to the last seq
      * of the page and asks again, so that none is skipped however many came.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     Page<NotificationResponse> list(String email, boolean unreadOnly, @Nullable Long after, int page, int size) {
         Long userId = userDirectory.requireIdByEmail(email);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE));
+        Pageable pageable = PageResponse.boundedRequest(page, size);
 
         // Older apps explicitly ask for after=0 with unreadOnly=false to seed their cursor from the newest row.
         boolean catchUp = after != null && (after > 0 || (after == 0 && unreadOnly));
@@ -108,7 +103,7 @@ public class NotificationService {
     }
 
     /** @throws ApiException when the notification is not one of the user's */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     NotificationResponse get(String email, Long notificationId) {
         Long userId = userDirectory.requireIdByEmail(email);
         NotificationEntity notification = notificationRepository.findByIdAndUserId(notificationId, userId)
@@ -118,7 +113,7 @@ public class NotificationService {
     }
 
     /** A notification as its user sees it, for the push that announces it; empty once it is gone. */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Optional<NotificationResponse> find(Long notificationId) {
         return notificationRepository.findById(notificationId)
                 .filter(row -> !notificationRepository.findUnreadIds(row.getUserId(), List.of(notificationId)).isEmpty())
@@ -192,8 +187,24 @@ public class NotificationService {
 
     /** All inbox writers for a member share this lock when allocating sequence numbers. */
     @Transactional
+    public boolean lockActive(long recipient) {
+        if (!notificationRepository.lockActiveRecipient(recipient)) {
+            return false;
+        }
+
+        lockForUser(recipient);
+
+        return true;
+    }
+
+    @Transactional
     public void lockForUser(long userId) {
         notificationRepository.lockBellOf(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> eligibleSocialSequences(Long[] ids, Long[] recipients, Long[] sequences) {
+        return notificationRepository.findEligibleSocialSequences(ids, recipients, sequences);
     }
 
     private Long lockBell(String email) {
@@ -254,7 +265,6 @@ public class NotificationService {
             Optional<UserCardProjection> actor = people.flatMap(named -> find(actors, named.getActorId()));
             Optional<NovelResponse> novel = find(novels, notification.getNovelId());
             Optional<ChapterTitleProjection> chapter = find(chapters, notification.getChapterId());
-            Optional<ChapterRefResponse> address = chapter.map(named -> located.chapter(named.getId()));
             boolean open = openExcerpts.contains(notification.getId());
 
             return new NotificationResponse(
@@ -278,7 +288,7 @@ public class NotificationService {
                     notification.isRead(),
                     notification.getCreatedAt(),
                     novel.isPresent() ? located.novel(notification.getNovelId(), notification.getChapterId()) : null,
-                    address.map(at -> open ? at : at.untitled()).orElse(null),
+                    chapter.map(named -> located.chapter(named.getId(), open)).orElse(null),
                     actor.map(UserCardProjection::deleted).orElse(false));
         }
 

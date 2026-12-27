@@ -25,9 +25,7 @@ import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.paragraphAt
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
-import com.novelrealm.mobile.feature.reader.passage.social.withPendingRemovals
 import com.novelrealm.mobile.feature.reader.quote.selection.rememberParagraphSelection
-import com.novelrealm.mobile.feature.reader.reaction.ReactionPalettePanel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -80,35 +78,33 @@ internal fun ChapterTextPanel(
         )
     }
 
-    ReactionPalettePanel(content = { palette ->
-        Box(Modifier.fillMaxSize()) {
-            list(gestures) { index ->
-                ParagraphItem(
-                    paragraph = ParagraphContent(
-                        index = index,
-                        text = screen.blocks[index],
-                        selection = rememberParagraphSelection(screen.quote, index),
-                        highlight = highlight.takeIf { index == highlightedBlock },
-                        activity = uiState.activity[index],
-                    ),
-                    display = display,
-                    reactions = reactions,
-                    onOpenThread = { openThread(index) },
-                )
-            }
-
-            display.style.appearance.ParagraphReactionOverlays(palette, reactions) { index ->
-                val activity = uiState.activity[index]
-
-                ReactionTarget(
-                    reactions = activity?.reactions.orEmpty().map { tally ->
-                        ReactionCount(tally.emoji, tally.count, tally.emoji in activity?.myReactions.orEmpty())
-                    },
-                    onPick = { emoji -> viewModel.onAction(PassageSocialAction.ReactToBlock(index, emoji)) },
-                )
-            }
+    Box(Modifier.fillMaxSize()) {
+        list(gestures) { index ->
+            ParagraphItem(
+                paragraph = ParagraphContent(
+                    index = index,
+                    text = screen.blocks[index],
+                    selection = rememberParagraphSelection(screen.quote, index),
+                    highlight = highlight.takeIf { index == highlightedBlock },
+                    activity = uiState.activity[index],
+                ),
+                display = display,
+                reactions = reactions,
+                onOpenThread = { openThread(index) },
+            )
         }
-    })
+
+        display.style.appearance.ParagraphReactionOverlays(screen.palette, reactions) { index ->
+            val activity = uiState.activity[index]
+
+            ReactionTarget(
+                reactions = activity?.reactions.orEmpty().map { tally ->
+                    ReactionCount(tally.emoji, tally.count, tally.emoji in activity?.myReactions.orEmpty())
+                },
+                onPick = { emoji -> viewModel.onAction(PassageSocialAction.ReactToBlock(index, emoji)) },
+            )
+        }
+    }
 }
 
 /**

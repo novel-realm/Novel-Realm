@@ -22,11 +22,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.PostgresFunctionCallsGateTest.FunctionCalls;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -48,6 +50,23 @@ public class MemberFollowControllerIntegrationTest {
     @AfterEach
     void clean() {
         members.clean();
+    }
+
+    @Test
+    @Transactional
+    void searchingPastTheFirstPageExcludesBlocksBeforeRankingWithoutCheckingEachMatch() throws Exception {
+        jdbc.sql("""
+                INSERT INTO users (pseudo, email, created_at, updated_at)
+                SELECT 'Reader' || n, n || '@search.test', now(), now() FROM generate_series(1, 100) n
+                """).update();
+        var blocked = members.exact("Reader");
+        members.restrict(blocked, viewer, "BLOCK");
+        var checks = new FunctionCalls(jdbc, "social_blocked");
+
+        JsonNode page = members.get(viewer, "/api/members/search?q=reader&cursor=98");
+
+        assertThat(page.get("items")).hasSize(2);
+        assertThat(checks.count()).isLessThanOrEqualTo(1L);
     }
 
     @Test

@@ -3,9 +3,7 @@ package com.novelrealm.platform.security;
 import java.time.Duration;
 import java.time.Instant;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.context.annotation.Lazy;
@@ -71,17 +69,8 @@ public class TokenService {
         response.setHeader(REFRESHED_TOKEN_HEADER, token);
     }
 
-    /**
-     * Clears the token cookie and the security context; the mobile client drops its token itself. A session left by
-     * the Google sign-in flow is invalidated too.
-     */
-    public void revoke(HttpServletRequest request, HttpServletResponse response) {
-        HttpSession session = request.getSession(false);
-
-        if (session != null) {
-            session.invalidate();
-        }
-
+    /** Clears the token cookie and the security context; the mobile client drops its token itself. */
+    public void revoke(HttpServletResponse response) {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie(CLEARED_COOKIE_VALUE, Duration.ZERO).toString());
         SecurityContextHolder.clearContext();
     }

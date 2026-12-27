@@ -45,15 +45,30 @@ class ProfileQuotesUiStateTest {
     @Test
     fun revealingThePinnedCardShowsItsWordsAndLeavesAnotherPinAlone() {
         val veiled = published(PINNED_POST).copy(spoilerHidden = true)
-        val state = ProfileQuotesUiState(pinned = veiled, unveiled = setOf(veiled.key))
+        val state = ProfileQuotesUiState(pinned = veiled)
         val shown = published(PINNED_POST)
 
         assertEquals(NrVeilReason.Beyond, state.veil(checkNotNull(state.pinned)))
 
-        val opened = state.revealed(shown)
+        val opened = state.revealed(veiled, shown)
         assertEquals(shown, opened.pinned)
         assertNull(opened.veil(shown))
-        assertEquals(state, state.revealed(published(41)))
+        assertEquals(veiled, state.revealed(published(41), published(41)).pinned)
+    }
+
+    @Test
+    fun aPinnedCardEditedSinceItLoadedOpensOnItsNewWordsUnlessItChangedDuringTheReveal() {
+        val veiled = published(PINNED_POST).copy(spoilerHidden = true)
+        val shown = published(PINNED_POST).copy(postUpdatedAt = "2026-12-27T12:00:00Z", spoiler = true)
+        val newer = veiled.copy(postUpdatedAt = "2026-12-27T13:00:00Z", spoiler = true)
+
+        val opened = ProfileQuotesUiState(pinned = veiled).revealed(veiled, shown)
+        assertEquals(shown, opened.pinned)
+        assertNull(opened.veil(shown))
+
+        val changed = ProfileQuotesUiState(pinned = newer).revealed(veiled, shown)
+        assertEquals(newer, changed.pinned)
+        assertEquals(NrVeilReason.Beyond, changed.veil(newer))
     }
 
     @Test
@@ -111,7 +126,7 @@ class ProfileQuotesUiStateTest {
         val visitor = ProfileQuotesUiState(page = page(marked))
 
         assertEquals(NrVeilReason.Marked, visitor.veil(marked))
-        assertNull(visitor.copy(unveiled = setOf(marked.key)).veil(marked))
+        assertNull(visitor.copy(unveiled = setOf(marked.revealKey)).veil(marked))
         assertNull(visitor.copy(owner = true).veil(marked))
         assertEquals(NrVeilReason.Beyond, visitor.veil(published(42).copy(spoilerHidden = true)))
     }

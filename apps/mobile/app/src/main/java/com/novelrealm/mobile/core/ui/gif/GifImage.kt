@@ -191,7 +191,7 @@ fun CommentGif(
 }
 
 @Composable
-private fun GifBadge(modifier: Modifier = Modifier) {
+internal fun GifBadge(modifier: Modifier = Modifier) {
     NrText(NrTextRole.Inherit, stringResource(R.string.ui_gif_label), modifier
             .clip(NrShape.tiny)
             .background(NrPigment.black.copy(alpha = BADGE_BACKGROUND_ALPHA))

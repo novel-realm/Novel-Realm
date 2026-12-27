@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.data.account.MemberListTab
 import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.data.inbox.notificationDestination
+import com.novelrealm.mobile.core.data.inbox.standaloneReview
 import com.novelrealm.mobile.core.data.shade.AlertPlace
 import com.novelrealm.mobile.core.data.shade.PushTarget
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
@@ -22,6 +23,7 @@ import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
+import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 internal fun EntryProviderScope<NavKey>.inboxDestinations(stack: RouteStack, open: (PushTarget) -> Unit) {
@@ -76,11 +78,19 @@ private fun noticeRoute(target: PushTarget, notice: SocialNoticeResponse): Any? 
         NoticeKind.FOLLOW_REQUEST_ACCEPTED -> actor?.let { PublicProfileRoute(it) }
         NoticeKind.FOLLOW_REQUEST ->
             viewer?.let { MemberListsRoute(it, tab = MemberListTab.Received, owner = true) }
-        NoticeKind.POST_LIKE, NoticeKind.POST_REPLY ->
-            notice.postId?.let { PostRoute(it, replyId = notice.replyId) }
+        NoticeKind.FOLLOWED_POST, NoticeKind.POST_LIKE, NoticeKind.POST_REPLY, NoticeKind.POST_MENTION,
+        NoticeKind.FOLLOWED_REPLY, NoticeKind.POST_COMMENT_REPLY, NoticeKind.POST_COMMENT_MENTION,
+        NoticeKind.POST_COMMENT_REACTION -> notice.publicationRoute()
         NoticeKind.DM_REACTION, NoticeKind.DM_ACCEPTED ->
             notice.conversationId?.let { conversationRoute(it, actor, notice.messageId) }
         NoticeKind.MENTION, NoticeKind.REACTION, NoticeKind.COMMENT_REPLY, NoticeKind.DM_REQUEST,
-        NoticeKind.DIRECT_MESSAGE, NoticeKind.UNKNOWN -> notificationDestination(notice)
+        NoticeKind.DIRECT_MESSAGE, NoticeKind.UNKNOWN ->
+            notice.publicationRoute() ?: notificationDestination(notice)
     }
+}
+
+private fun SocialNoticeResponse.publicationRoute(): NavKey? = if (standaloneReview) {
+    novelId?.let { ReviewsRoute(it, reviewId, novelRef?.title ?: novelTitle, novelRef?.cover) }
+} else {
+    postId?.let { PostRoute(it, replyId = replyId) }
 }

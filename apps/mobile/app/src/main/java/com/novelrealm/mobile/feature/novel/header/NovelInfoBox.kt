@@ -19,7 +19,6 @@ import android.content.ClipData
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,24 +44,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import coil3.compose.AsyncImage
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.designsystem.color.NrPigment
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -74,10 +67,10 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
-import com.novelrealm.mobile.core.ui.novel.rememberCoverRequest
+import com.novelrealm.mobile.core.ui.bookcard.BookBackdrop
+import com.novelrealm.mobile.core.ui.bookcard.BookSurface
 import kotlinx.coroutines.launch
 
-private const val BACKDROP_OPACITY = 0.2f
 private const val WIDE_COVER_WIDTH = 0.65f
 private const val SECONDARY_OPACITY = 0.78f
 private const val SOURCE_SEPARATOR = "•"
@@ -104,15 +97,8 @@ internal data class InfoPlacement(val top: Dp, val wide: Boolean)
 internal fun NovelInfoBox(novel: Novel, site: NovelSiteLine?, placement: InfoPlacement, actions: NovelInfoActions) {
     val top = placement.top
     val wide = placement.wide
-    val background = MaterialTheme.colorScheme.background
-    val backdrop = novel.asNovelCover().fetchable()?.let { rememberCoverRequest(it) }
 
-    Box(Modifier.fillMaxWidth()) {
-        AsyncImage(backdrop, null, Modifier.matchParentSize().drawWithContent {
-            drawContent()
-            drawRect(Brush.verticalGradient(listOf(NrPigment.transparent, background)))
-        }.blur(NrNovelGeometry.backdropBlur).alpha(BACKDROP_OPACITY), contentScale = ContentScale.Crop)
-
+    BookBackdrop(novel.asNovelCover().fetchable(), BookSurface.Novel, Modifier.fillMaxWidth()) {
         val inset = Modifier.fillMaxWidth().padding(start = NrSpace.lg, end = NrSpace.lg, top = top + NrSpace.lg)
 
         if (wide) {

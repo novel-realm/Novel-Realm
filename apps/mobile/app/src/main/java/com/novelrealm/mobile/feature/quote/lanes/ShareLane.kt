@@ -53,12 +53,9 @@ internal fun ShareLane(context: StageContext, hooks: ShareHooks, modifier: Modif
         NrDestination(spec(copy, SendTarget.COPY).copy(icon = Icons.Outlined.ContentCopy),
             { send(SendTarget.COPY) })
 
-        val publish = hooks.onPublish
-
         when {
-            publish == null -> Unit
             post == null -> NrDestination(spec(publishLabel, SendTarget.PUBLISH).copy(icon = Icons.Outlined.Public,
-                enabled = state.canPublish), publish)
+                enabled = state.canPublish), hooks.onPublish)
             else -> NrDestination(NrDestinationSpec(view, Icons.AutoMirrored.Outlined.OpenInNew),
                 { hooks.onOpenPost(post) })
         }

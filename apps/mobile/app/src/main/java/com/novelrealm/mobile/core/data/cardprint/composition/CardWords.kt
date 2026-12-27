@@ -7,7 +7,9 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.quotecard.CardLayer
 import com.novelrealm.mobile.core.data.quotecard.CardRange
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
-import com.novelrealm.mobile.core.ui.novel.titleNamesNumber
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.novel.chapterLine
 
 internal const val ELLIPSIS_BEFORE = "[…] "
 internal const val ELLIPSIS_AFTER = " […]"
@@ -36,10 +38,10 @@ internal data class CardWords(
     )
 }
 
-internal class CardWording(private val format: (Int, Array<out Any>) -> String) {
-    constructor(resources: Resources) : this(resources::getString)
+internal class CardWording(private val format: (UiText) -> String) {
+    constructor(resources: Resources) : this({ it.resolve(resources) })
 
-    fun text(@StringRes id: Int, vararg args: Any) = format(id, args)
+    fun text(@StringRes id: Int, vararg args: Any) = format(UiText.Resource(id, args.toList()))
 
     fun page(current: Int, count: Int) = text(R.string.ui_card_page_label, current, count)
 
@@ -91,12 +93,7 @@ internal class CardWording(private val format: (Int, Array<out Any>) -> String) 
     private fun details(passage: CardPassage, card: QuoteCard, pseudo: String?): List<Pair<CardLayer, String>> {
         val options = card.signature
         val title = passage.chapterTitle.takeIf { options.chapterTitle }.orEmpty().trim()
-        val number = text(R.string.common_chapter_number, passage.chapter)
-        val chapter = when {
-            title.isEmpty() -> number
-            titleNamesNumber(title, passage.chapter) -> title
-            else -> text(R.string.ui_chapter_title_label, number, title)
-        }
+        val chapter = format(chapterLine(title, passage.sourceNumber))
 
         return listOfNotNull(
             CardLayer.CHAPTER to chapter,

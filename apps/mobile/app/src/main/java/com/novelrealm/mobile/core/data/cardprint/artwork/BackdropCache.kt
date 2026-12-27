@@ -1,14 +1,13 @@
 package com.novelrealm.mobile.core.data.cardprint.artwork
 
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.util.LruCache
 import androidx.core.graphics.scale
+import com.novelrealm.mobile.core.ui.image.blurredCopy
 import java.lang.ref.WeakReference
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val KERNEL_WEIGHT = 4
 private const val CACHE_COUNT = 12
 
 /**
@@ -64,23 +63,8 @@ private fun blur(source: Bitmap, area: BlurArea): Bitmap {
     val width = (source.width * factor).roundToInt().coerceAtLeast(1)
     val height = (source.height * factor).roundToInt().coerceAtLeast(1)
     val shrunk = if (area.averaged) halved(source, width, height) else source
-    val small = shrunk.scale(width, height)
-    val pixels = IntArray(width * height)
-    small.getPixels(pixels, 0, width, 0, 0, width, height)
 
-    val across = IntArray(pixels.size) { i ->
-        average(pixels[i - if (i % width > 0) 1 else 0], pixels[i], pixels[i + if (i % width < width - 1) 1 else 0])
-    }
-
-    val down = IntArray(pixels.size) { i ->
-        average(
-            across[(i - width).coerceAtLeast(i % width)],
-            across[i],
-            across[(i + width).coerceAtMost((height - 1) * width + i % width)],
-        )
-    }
-
-    return Bitmap.createBitmap(down, width, height, Bitmap.Config.ARGB_8888)
+    return shrunk.scale(width, height).blurredCopy()
 }
 
 /** [source] halved while it stays at least twice [width] by [height], each step a mean of four pixels. */
@@ -92,10 +76,4 @@ private fun halved(source: Bitmap, width: Int, height: Int): Bitmap {
     }
 
     return shrunk
-}
-
-private fun average(a: Int, b: Int, c: Int): Int {
-    fun channel(component: (Int) -> Int): Int = (component(a) + 2 * component(b) + component(c)) / KERNEL_WEIGHT
-
-    return Color.rgb(channel(Color::red), channel(Color::green), channel(Color::blue))
 }

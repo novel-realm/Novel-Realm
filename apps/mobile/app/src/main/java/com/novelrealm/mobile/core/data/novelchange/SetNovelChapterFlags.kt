@@ -16,6 +16,9 @@ package com.novelrealm.mobile.core.data.novelchange
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
+import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
+import com.novelrealm.mobile.core.preference.chapter.setFlag
 
 /** Every setting of a chapter list, as the default settings give them to many novels at once. */
 data class ChapterFlags(
@@ -26,50 +29,22 @@ data class ChapterFlags(
     val sortingDirection: Long,
     val displayMode: Long,
 ) {
-    fun toLong(): Long = 0L.setFlag(unreadFilter, Novel.CHAPTER_UNREAD_MASK)
-        .setFlag(downloadedFilter, Novel.CHAPTER_DOWNLOADED_MASK)
-        .setFlag(bookmarkedFilter, Novel.CHAPTER_BOOKMARKED_MASK)
-        .setFlag(sortingMode, Novel.CHAPTER_SORTING_MASK)
-        .setFlag(sortingDirection, Novel.CHAPTER_SORT_DIR_MASK)
-        .setFlag(displayMode, Novel.CHAPTER_DISPLAY_MASK)
+    fun toLong(): Long = 0L.setFlag(unreadFilter, ChapterSettings.CHAPTER_UNREAD_MASK)
+        .setFlag(downloadedFilter, ChapterSettings.CHAPTER_DOWNLOADED_MASK)
+        .setFlag(bookmarkedFilter, ChapterSettings.CHAPTER_BOOKMARKED_MASK)
+        .setFlag(sortingMode, ChapterSettings.CHAPTER_SORTING_MASK)
+        .setFlag(sortingDirection, ChapterSettings.CHAPTER_SORT_DIR_MASK)
+        .setFlag(displayMode, ChapterSettings.CHAPTER_DISPLAY_MASK)
 }
 
 class SetNovelChapterFlags(private val novelRepository: NovelRepository) {
 
-    suspend fun awaitSetDownloadedFilter(novel: Novel, flag: Long) =
-        set(novel, novel.chapterFlags.setFlag(flag, Novel.CHAPTER_DOWNLOADED_MASK))
-
-    suspend fun awaitSetUnreadFilter(novel: Novel, flag: Long) =
-        set(novel, novel.chapterFlags.setFlag(flag, Novel.CHAPTER_UNREAD_MASK))
-
-    suspend fun awaitSetBookmarkFilter(novel: Novel, flag: Long) =
-        set(novel, novel.chapterFlags.setFlag(flag, Novel.CHAPTER_BOOKMARKED_MASK))
-
-    suspend fun awaitSetDisplayMode(novel: Novel, flag: Long) =
-        set(novel, novel.chapterFlags.setFlag(flag, Novel.CHAPTER_DISPLAY_MASK))
-
-    /** The sort [flag], ascending; the same sort again flips its direction. */
-    suspend fun awaitSetSortingModeOrFlipOrder(novel: Novel, flag: Long) {
-        val flags = if (novel.sorting == flag) {
-            val direction = if (novel.sortDescending()) Novel.CHAPTER_SORT_ASC else Novel.CHAPTER_SORT_DESC
-
-            novel.chapterFlags.setFlag(direction, Novel.CHAPTER_SORT_DIR_MASK)
-        } else {
-            novel.chapterFlags.setFlag(flag, Novel.CHAPTER_SORTING_MASK)
-                .setFlag(Novel.CHAPTER_SORT_ASC, Novel.CHAPTER_SORT_DIR_MASK)
-        }
-
-        set(novel, flags)
-    }
+    suspend fun await(novel: Novel, change: ChapterFlagChange) =
+        novelRepository.update(NovelUpdate(novel.id) { chapterFlags = novel.chapterSettings.changed(change) })
 
     suspend fun awaitSetAllFlags(novelIds: List<Long>, flags: ChapterFlags) {
         val value = flags.toLong()
 
         novelRepository.updateAll(novelIds.map { NovelUpdate(it) { chapterFlags = value } })
     }
-
-    private suspend fun set(novel: Novel, flags: Long) =
-        novelRepository.update(NovelUpdate(novel.id) { chapterFlags = flags })
 }
-
-private fun Long.setFlag(flag: Long, mask: Long): Long = this and mask.inv() or (flag and mask)

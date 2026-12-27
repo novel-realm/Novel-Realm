@@ -53,7 +53,7 @@ set_up_environment() {
   elif offer "Create .env from .env.example, with a random JWT secret?"; then
     secret=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')
     sed "s|^JWT_SECRET=.*|JWT_SECRET=$secret|" "$ROOT/.env.example" > "$ROOT/.env"
-    echo "  .env created. Fill GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in it: the API does not start without them."
+    echo "  .env created. The API starts with it as it is: .env.example says what each empty value turns on."
   fi
 }
 

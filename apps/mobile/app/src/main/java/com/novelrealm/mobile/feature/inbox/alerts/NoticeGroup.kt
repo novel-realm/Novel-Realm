@@ -41,6 +41,8 @@ private fun groupKey(row: SocialNoticeResponse, zone: ZoneId): String? {
     return when {
         row.noticeKind == NoticeKind.REACTION && row.commentId != null ->
             "reaction:${row.commentKind}:${row.commentId}:$day"
+        row.noticeKind == NoticeKind.POST_COMMENT_REACTION && row.replyId != null ->
+            "post-reaction:${row.postId}:${row.replyId}:$day"
         row.noticeKind == NoticeKind.NEW_FOLLOWER -> "followers:$day"
         else -> null
     }

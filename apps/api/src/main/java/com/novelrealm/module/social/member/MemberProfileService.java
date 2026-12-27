@@ -50,7 +50,7 @@ class MemberProfileService {
         Profile profile = jdbc.sql("""
                 SELECT u.id, u.pseudo, u.avatar_url,
                     CASE WHEN rights.allowed THEN u.bio END AS bio, CASE WHEN rights.allowed THEN u.banner_url END AS banner,
-                    CASE WHEN u.id = :viewer THEN 'SELF' ELSE coalesce(f.status, 'NONE') END AS relation,
+                    CASE WHEN u.id = :viewer THEN 'SELF' ELSE coalesce(f.status, 'NONE') END AS relation, f.alerts,
                     coalesce(p.private_profile, false) AS private_profile, coalesce(p.share_library, false) AS share,
                     coalesce(p.show_comments, false) AS show_comments, coalesce(p.show_stats, false) AS show_stats,
                     p.accent, p.pinned_post_id, u.created_at, rights.allowed,

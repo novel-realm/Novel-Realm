@@ -23,7 +23,9 @@ record UpsertReviewRequest(
 
         @Schema(description = "The review being edited. Zero creates only when absent. Omit for a legacy upsert.")
         @PositiveOrZero(message = "{INVALID_ID}")
-        @Nullable Long expectedReviewId
+        @Nullable Long expectedReviewId,
+
+        @Nullable Boolean spoiler
 ) {
     static final int LOWEST_RATING = 1;
     static final int HIGHEST_RATING = 5;
@@ -31,6 +33,6 @@ record UpsertReviewRequest(
     private static final int MAX_BODY_LENGTH = 2_000;
 
     UpsertReviewRequest(Integer rating, @Nullable String body) {
-        this(rating, body, null);
+        this(rating, body, null, null);
     }
 }

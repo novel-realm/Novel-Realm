@@ -49,10 +49,12 @@ import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerBlock
@@ -61,8 +63,6 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.feature.profile.paging.ProfileRevealError
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
 
-/** The shape of every tile, the pinned one included: the 4:5 of a card. */
-private const val TILE_RATIO = 4f / 5f
 private const val TILE_MAX_WIDTH = 540
 private const val SELECTED_ALPHA = 0.55f
 private const val FALLBACK_LINES = 6
@@ -94,10 +94,10 @@ internal data class TileEvents(
 @Composable
 internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, modifier: Modifier = Modifier) {
     val forget by rememberUpdatedState(events.onForget)
-    val label = stringResource(R.string.profile_quote_passage_label, tile.passage.novel, tile.passage.chapter)
+    val label = tile.passage.reference.resolve()
     val openLabel = stringResource(R.string.profile_quote_open_description)
 
-    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(TILE_RATIO)
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(NrSocialGeometry.QUOTE_RATIO)
         .clip(NrShape.medium).semantics { selected = look.selected }
         .then(events.lift?.let { Modifier.nrLift(it.state, it.target) }
             ?: Modifier.nrPress(NrPressActions(openLabel, events.onClick, "", null)))) {
@@ -125,7 +125,7 @@ internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, 
 /** A tile while the first page of the grid loads: a card of the same shape, with nothing on it yet. */
 @Composable
 internal fun QuoteTileSkeleton(modifier: Modifier = Modifier) {
-    NrSkeletonBlock(modifier.fillMaxWidth().aspectRatio(TILE_RATIO).clip(NrShape.medium))
+    NrSkeletonBlock(modifier.fillMaxWidth().aspectRatio(NrSocialGeometry.QUOTE_RATIO).clip(NrShape.medium))
 }
 
 /** What the tile shows of its card: the bitmap, or nothing yet, or its text when it could not be printed. */
@@ -148,8 +148,7 @@ private fun PrintedQuote(tile: QuoteTile, card: QuoteCard, label: String) {
 @Composable
 internal fun LiftedQuote(tile: QuoteTile, look: TileLook) {
     Box {
-        QuoteFace(tile, look.card, stringResource(R.string.profile_quote_passage_label,
-            tile.passage.novel, tile.passage.chapter))
+        QuoteFace(tile, look.card, tile.passage.reference.resolve())
         TileMarks(tile, look)
     }
 }

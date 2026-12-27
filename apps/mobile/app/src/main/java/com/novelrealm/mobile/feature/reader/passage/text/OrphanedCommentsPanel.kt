@@ -29,7 +29,6 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.feature.reader.passage.social.MovedPassage
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
-import com.novelrealm.mobile.feature.reader.passage.social.withPendingRemovals
 
 /**
  * The comments whose passage left the text of the chapter, counted at its end. When the app placed them itself, a tap

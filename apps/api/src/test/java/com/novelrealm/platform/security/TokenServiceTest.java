@@ -9,9 +9,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 class TokenServiceTest {
@@ -72,14 +70,9 @@ class TokenServiceTest {
     }
 
     @Test
-    void revokeExpiresTheCookieAndInvalidatesTheSession() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        request.setSession(session);
+    void revokeExpiresTheCookie() {
+        service.revoke(response);
 
-        service.revoke(request, response);
-
-        assertThat(session.isInvalid()).isTrue();
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).contains("access_token=;", "Max-Age=0");
     }
 

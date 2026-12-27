@@ -5,13 +5,17 @@ import com.novelrealm.client.model.GifFavoriteImportRequest
 import com.novelrealm.client.model.GifFavoriteRequest
 import com.novelrealm.client.model.GifFavoriteResponse
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.WriteFate
 import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.network.safeApiCall
 import com.novelrealm.mobile.core.network.writeFate
 import java.net.HttpURLConnection.HTTP_CONFLICT
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -32,11 +36,16 @@ class GifFavoritesRepository(
     private val api: GifFavoriteApi,
     private val store: GifFavoritesStore,
     private val account: () -> String?,
-) {
+) : SessionScoped {
     private val sending = Mutex()
 
-    /** The accounts whose favourites came from the server since the process started. */
-    private val synced = mutableSetOf<String>()
+    @Volatile
+    private var synced: String? = null
+
+    override fun onSessionEnded() {
+        synced = null
+        store.select(null)
+    }
 
     /** The favourites of the signed-in member, the most recent first; reading them switches the cache to them. */
     fun favorites(): StateFlow<List<GifResponse>> {
@@ -62,70 +71,82 @@ class GifFavoritesRepository(
      * Sends the device's own favourites once, then the queued changes, then takes the server's list: the list it
      * started from when there was nothing to send, as when the reader opens, else the list once they are sent.
      */
-    suspend fun sync(): ApiResult<Unit> = sending.withLock { account()?.let { refresh(it) } ?: ApiResult.Success(Unit) }
+    suspend fun sync(): ApiResult<Unit> = refresh(once = false)
 
     /**
-     * [sync] unless it already succeeded for the signed-in member since the process started: a list of messages shows
+     * [sync] unless it already succeeded in this session: a list of messages shows
      * its hearts right without asking the server each time it opens. The picker still syncs each time.
      */
-    suspend fun syncOnce(): ApiResult<Unit> = sending.withLock {
-        account()?.takeIf { it !in synced }?.let { refresh(it) } ?: ApiResult.Success(Unit)
-    }
+    suspend fun syncOnce(): ApiResult<Unit> = refresh(once = true)
 
-    private suspend fun refresh(member: String): ApiResult<Unit> {
-        store.select(member)
+    private suspend fun refresh(once: Boolean): ApiResult<Unit> {
+        val member = account()
 
-        return when (val listed = safeApiCall { api.list() }) {
-            is ApiResult.Success -> settleWith(member, listed)
-            is ApiResult.Error -> listed
+        return sending.withLock {
+            val alreadySynced = once && member == synced
+
+            if (member == null || member != account() || alreadySynced) return@withLock ApiResult.Success(Unit)
+
+            store.select(member)
+
+            // Taps during the request show immediately but already have a sender waiting for this lock.
+            val queued = store.pending(member).toSet()
+
+            when (val listed = request(member) { api.list() }) {
+                is ApiResult.Success -> settleWith(member, listed, queued)
+                is ApiResult.Error -> listed
+                null -> ApiResult.Success(Unit)
+            }
         }
     }
 
-    private suspend fun settleWith(member: String,
-        listed: ApiResult.Success<List<GifFavoriteResponse>>): ApiResult<Unit> {
-        val unchanged = nothingToSend(member, listed.data)
-        val failure = importDeviceFavorites(member, listed.data) ?: flush(member)
+    private suspend fun settleWith(member: String, listed: ApiResult.Success<List<GifFavoriteResponse>>,
+        queued: Set<GifFavoriteChange>): ApiResult<Unit> {
+        val held = listed.data.mapTo(HashSet()) { it.id }
+        val missing = store.deviceFavorites(member).filterNot { it.id in held }
+            .take((MAX_GIF_FAVORITES - held.size).coerceAtLeast(0))
+        val pending = if (queued.isEmpty()) emptyList() else store.pending(member).filter { it in queued }
+        val unchanged = pending.isEmpty() && missing.isEmpty()
+        val failure = importDeviceFavorites(member, missing) ?: flush(member, pending)
 
         if (failure != null) return failure
 
-        return when (val result = if (unchanged) listed else safeApiCall { api.list() }) {
+        return when (val result = if (unchanged) listed else request(member) { api.list() }) {
             is ApiResult.Success -> {
-                synced += member
+                synced = member
                 ApiResult.Success(store.replace(member, result.data.map { it.toGif() }))
             }
 
             is ApiResult.Error -> result
+            null -> ApiResult.Success(Unit)
         }
     }
 
-    private fun nothingToSend(member: String, server: List<GifFavoriteResponse>): Boolean {
-        val held = server.mapTo(HashSet()) { it.id }
+    // Sends can wait behind a sync in the application scope. Leave interrupted changes queued for their owner.
+    private suspend fun <T> request(member: String, call: suspend () -> T): ApiResult<T>? {
+        if (member != account()) return null
 
-        return store.pending(member).isEmpty() && store.deviceFavorites(member).all { it.id in held }
+        return safeApiCall(call).takeIf { member == account() }
     }
 
     // The favourites the server already has keep their place; the others fill the room left under the cap. A refusal
     // is final, and they are not offered again.
-    private suspend fun importDeviceFavorites(member: String, server: List<GifFavoriteResponse>): ApiResult.Error? {
-        val held = server.mapTo(HashSet()) { it.id }
-        val missing = store.deviceFavorites(member).filterNot { it.id in held }
-            .take((MAX_GIF_FAVORITES - server.size).coerceAtLeast(0))
-
-        if (missing.isNotEmpty()) {
-            val result = safeApiCall { api.importAll(GifFavoriteImportRequest(missing.map { it.toRequest() })) }
-
-            if (result is ApiResult.Error && result.isTransient) return result
+    private suspend fun importDeviceFavorites(member: String, missing: List<GifResponse>): ApiResult.Error? {
+        val result = if (missing.isEmpty()) ApiResult.Success(Unit) else request(member) {
+            api.importAll(GifFavoriteImportRequest(missing.map { it.toRequest() }))
         }
 
-        store.imported(member)
+        if (result is ApiResult.Error && result.isTransient) return result
+
+        if (result != null) store.imported(member)
 
         return null
     }
 
     // A change the server refuses is dropped: the list of the server, taken next, shows what it kept.
-    private suspend fun flush(member: String): ApiResult.Error? {
-        for (change in store.pending(member)) {
-            val result = send(change)
+    private suspend fun flush(member: String, queued: List<GifFavoriteChange>): ApiResult.Error? {
+        for (change in queued) {
+            val result = request(member) { api.applyChange(change) } ?: break
 
             if (result is ApiResult.Error && result.isTransient) return result
 
@@ -136,23 +157,25 @@ class GifFavoritesRepository(
     }
 
     private suspend fun settle(member: String, change: GifFavoriteChange): ApiResult<Unit> {
-        val result = send(change)
+        if (change !in store.pending(member)) return ApiResult.Success(Unit)
 
-        return when (result.writeFate) {
+        val result = request(member) { api.applyChange(change) }
+
+        return when (result?.writeFate) {
             WriteFate.Delivered -> ApiResult.Success(Unit).also { store.delivered(member, change) }
-            WriteFate.Later -> ApiResult.Success(Unit)
+            WriteFate.Later, null -> ApiResult.Success(Unit)
             WriteFate.Refused -> result.also { store.rollBack(member, change) }
         }
     }
+}
 
-    private suspend fun send(change: GifFavoriteChange): ApiResult<Unit> {
-        val gif = change.gif
+// Record the tap under the current login before the background dispatcher can yield to another session.
+internal fun GifFavoritesRepository.toggleIn(scope: CoroutineScope, gif: GifResponse,
+    onRefused: (ApiResult.Error) -> Unit) {
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        val result = toggle(gif)
 
-        return if (change.favorite) {
-            safeApiCall { api.add(gif.id, gif.toGif().toRequest()) }.withoutData()
-        } else {
-            safeApiCall { api.remove(gif.id) }
-        }
+        if (result is ApiResult.Error) onRefused(result)
     }
 }
 
@@ -160,9 +183,10 @@ class GifFavoritesRepository(
 private fun limitReached() = ApiResult.Error(HTTP_CONFLICT, "", reason = "GIF_FAVORITE_LIMIT",
     args = mapOf("max" to MAX_GIF_FAVORITES.toString()))
 
-private fun ApiResult<GifFavoriteResponse>.withoutData(): ApiResult<Unit> = when (this) {
-    is ApiResult.Success -> ApiResult.Success(Unit)
-    is ApiResult.Error -> this
+private suspend fun GifFavoriteApi.applyChange(change: GifFavoriteChange) {
+    val gif = change.gif
+
+    if (change.favorite) add(gif.id, gif.toGif().toRequest()) else remove(gif.id)
 }
 
 private fun GifResponse.toRequest(): GifFavoriteRequest =

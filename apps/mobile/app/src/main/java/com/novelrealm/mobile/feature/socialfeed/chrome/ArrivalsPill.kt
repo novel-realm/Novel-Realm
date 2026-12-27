@@ -16,15 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.SocialActorResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -51,13 +56,15 @@ fun ArrivalsPill(arrivals: Arrivals, modifier: Modifier = Modifier) {
     val slide = with(LocalDensity.current) { NrSize.touch.roundToPx() }
     val last = remember { mutableStateOf(arrivals) }
 
-    if (arrivals.count > 0 && last.value.authors != arrivals.authors) last.value = arrivals
+    SideEffect(arrivals.count, arrivals.authors) {
+        if (arrivals.count > 0) last.value = arrivals
+    }
 
     AnimatedVisibility(arrivals.count > 0, modifier,
         enter = slideInVertically(tween(Duration.normal, easing = Curve.decelerate)) { -slide } +
             fadeIn(tween(Duration.normal, easing = Curve.decelerate)),
         exit = fadeOut(tween(Duration.exit, easing = Curve.accelerate))) {
-        PillBody(last.value.copy(onClick = arrivals.onClick))
+        PillBody(if (arrivals.count > 0) arrivals else last.value.copy(onClick = arrivals.onClick))
     }
 }
 
@@ -68,12 +75,15 @@ data class Arrivals(val count: Int, val authors: List<SocialActorResponse>, val 
 private fun PillBody(arrivals: Arrivals) {
     val colors = materialAppearance().colors
     val haptics = rememberNrHaptics()
-    val label = pluralStringResource(com.novelrealm.mobile.R.plurals.feed_new_post_count, arrivals.count,
-        arrivals.count)
+    val label = pluralStringResource(R.plurals.feed_new_post_count, arrivals.count, arrivals.count)
+    val action = stringResource(R.string.feed_show_arrivals_description)
     val faces = arrivals.authors.distinctBy { it.id }.take(MAX_FACES)
 
-    NrSurface(NrSurfaceSpec(NrSurfaceRole.Accent, NrShape.pill, NrElevation.bar),
-        Modifier.height(NrSize.iconState).semantics { contentDescription = label }, onClick = {
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Accent, NrShape.pill, NrElevation.bar, clickLabel = action),
+        Modifier.height(NrSize.iconState).semantics {
+            contentDescription = label
+            liveRegion = LiveRegionMode.Polite
+        }, onClick = {
             haptics.tick()
             arrivals.onClick()
         }) {

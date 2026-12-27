@@ -7,6 +7,7 @@ import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.ReactToCommentRequest
 import com.novelrealm.client.model.ReactorResponse
+import com.novelrealm.client.model.UpdatePassageCommentRequest
 import com.novelrealm.client.model.VoteOnCommentRequest
 import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 
@@ -25,6 +26,8 @@ class FakePassageCommentApi : PassageCommentApi {
     val threadBlocks = mutableListOf<Int>()
     var onComment: suspend (CreatePassageCommentRequest) -> PassageCommentResponse =
         { throw UnsupportedOperationException() }
+    var onUpdate: suspend (Long, UpdatePassageCommentRequest) -> PassageCommentResponse =
+        { _, _ -> throw UnsupportedOperationException() }
     var onReactToComment: suspend (Long, ReactToCommentRequest) -> CommentReactionsResponse =
         { _, _ -> throw UnsupportedOperationException() }
     var onVoteOnComment: suspend (Long, VoteOnCommentRequest) -> CommentVotesResponse =
@@ -56,6 +59,11 @@ class FakePassageCommentApi : PassageCommentApi {
 
         return onComment(createPassageCommentRequest)
     }
+
+    override suspend fun updatePassageComment(
+        annotationId: Long,
+        updatePassageCommentRequest: UpdatePassageCommentRequest,
+    ): PassageCommentResponse = onUpdate(annotationId, updatePassageCommentRequest)
 
     override suspend fun reactToComment(
         annotationId: Long,

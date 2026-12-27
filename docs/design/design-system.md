@@ -45,7 +45,7 @@ Android uses the system font family. Each `NrTextRole` selects a style from the 
 
 The search field and the count beside a tab use `Typography.searchInput` and `Typography.tabBadge`. Keep these variants with the other text styles in the kit so a change applies to every screen.
 
-The posts of the feed read in one size, 15/20, and the post a page is about in 17/24 (`core/designsystem/theme/Typography.kt`): their hierarchy comes from weight and colour rather than size.
+A post uses 15/20 bold for the author, 13/18 for the time below the name and the action counts, and 16/23 for the words. The feed and the post page share these styles in `core/designsystem/theme/Typography.kt`.
 
 Space follows the steps of `NrSharedTokens.Space`, from 2 to 48 dp. A page has 16 dp side gutters on a phone, 24 dp from 600 dp of available width and 32 dp from 840 dp (`NrLayout.pageGutter`). Grid covers use a 2:3 crop. The spacing names in `NrSpace` and `MaterialTheme.padding` share that scale. `NrShape` takes its corners from the same Material shapes as the theme. A sheet rounds its top corners only. A touch target is at least 48 dp.
 
@@ -55,7 +55,7 @@ Space follows the steps of `NrSharedTokens.Space`, from 2 to 48 dp. A page has 1
 
 Run `node tools/ci/linters/jvm/check-feature-design.mjs --mode strict --base HEAD` from the repository root to check every feature for direct construction of the controls, colours, shapes and dimensions covered by the inventory. The Weaver check currently reports these calls for review. Its scope is `feature/`. Review shared views and the shell separately. A clean inventory cannot detect every control built with layout primitives. Inspect chains of clipping, backgrounds, touch targets and click handlers, especially when a screen assembles a button from an icon and a label. Check the semantics of each state before replacing such a control.
 
-The kit lives in the subpackages of `core/designsystem/`, one family per package. Most of its components carry the `Nr` prefix, while those adapted from Mihon, such as the preference screens and the app bars, keep Mihon's names. The frame family is the centre: `NrScreen` draws a tab, a detail page, an immersive reader or a sheet body (`NrFrame.Tab`, `Detail`, `Immersive` and `Sheet`). A tab title collapses from 96 to 64 dp, a detail page can use a compact back bar or supply the visible height of its hero, the immersive frame overlays its controls so that revealing them keeps the chapter in place, and the sheet frame fits its contents, opens partially or expands. The tab shell reserves the measured bottom bar and hands the remaining space to its destination, and content receives `PaddingValues` for the measured chrome, which a lazy list uses as `contentPadding`.
+The kit lives in the subpackages of `core/designsystem/`, one family per package. Most of its components carry the `Nr` prefix, while those adapted from Mihon, such as the preference screens and the app bars, keep Mihon's names. The frame family is the centre: `NrScreen` draws a tab, a detail page, an immersive reader or a sheet body (`NrFrame.Tab`, `Detail`, `Immersive` and `Sheet`). Tabs and details use a fixed bar by default. A profile supplies `NrBarMode.OverCover` or `PastCover` as its banner scrolls under the bar. The immersive frame overlays its controls so that revealing them keeps the chapter in place, and the sheet frame fits its contents, opens partially or expands. The tab shell reserves the measured bottom bar and hands the remaining space to its destination, and content receives `PaddingValues` for the measured chrome, which a lazy list uses as `contentPadding`.
 
 The frame also carries the state of a screen. Loading, empty, error and offline phases (`NrPhase`) share it, and a refresh with retained data leaves the list visible.
 
@@ -88,6 +88,8 @@ A gesture drawn before the server answers, such as a like, a vote or a spoiler m
 
 Use `NrMenuButton` for standard overflow buttons and `NrMenu` for a custom anchor. Both use Mihon’s 196 dp text dropdown for ordinary actions, with an offset of 8 dp horizontally and -56 dp vertically. The kit owns placement, focus, checked state and destructive colours. Keep a preview panel for actions that need context and a full screen for large type or short windows. Use `NrConfirmDialog` for a destructive decision, with optional choices inside the same dialog. The content scrolls while the Material text actions stay in view. Use the error colour for a destructive action.
 
+Use `NrCoverBar` in `core/designsystem/appbar` over a scrolling cover. The bar starts clear, fills when the list moves and shows the title after one bar height. The novel and post pages pass the same list state to the bar and the content. A fixed side-by-side layout omits the list state and keeps the title visible.
+
 The selection bar accepts menu actions directly. In the library it replaces navigation and waits 300 ms for the navigation bar to leave, as in Mihon. Chapter actions expand from the bottom immediately. When motion is reduced or disabled, both bars appear immediately. Holding an action reveals its label for one second or longer if requested by Android accessibility settings.
 
 Choose the text role with `NrTextRole`. `NrText` preserves links and spans in annotated text and marks heading roles for accessibility. Use `NrInlineField` for search, notes, posts and messages embedded in another surface. The message overload keeps the selection and input method composition in the caller's draft. Use `NrTextField` for labelled form fields. `NrSlider` and `NrSeekBar` share keyboard and accessibility actions with the platform controls.
@@ -99,13 +101,56 @@ Use `NrLayout.rowPadding` for standard rows and the actions immediately above or
 | Interaction | Kit component |
 |---|---|
 | Labelled tool in a composer | `NrToolButton` with a null `checked` value for a button or a Boolean for a switch |
-| Action over a picture or quotation | `NrPillButton` with `NrPillStyle.Overlay` for a label or `NrMediaButton` for an icon |
+| Action over a picture or quotation | `NrPillButton` with `NrPillStyle.Overlay` for a label or `NrMediaButton` with `NrMediaPlacement.Thumbnail`, `Grid` or `Card` for a corner icon with a 48 dp target |
 | Choose a colour or picture | `NrSwatch` with `enabled = false` to lock a choice or `dimmed = true` to keep a retry available |
 | Open a conversation profile or the next chapter | `NrSurface` with the action label and the appropriate palette |
 
 Around the frame, the other families group by purpose. Actions are `NrButton` (primary, secondary, tonal, text and destructive), `NrIconButton` with its checked state, pills, choice rows and segments, menus and the long-press lift; buttons keep their accessible name while busy. Content is drawn by `NrText`, `NrIcon`, `NrSurface`, avatars, badges, rows, grids, charts, skeletons and the spoiler veil. Fields, editors and the preference screens adapted from Mihon serve the settings and the composers, and bars, tabs, pagers and sheets build the chrome. Book identity, account identity and discussion belong to the shared components of `core/ui`, which [The Android app](../architecture/mobile.md#the-shared-core) describes.
 
 The brand family, `core/designsystem/brand`, draws the logo inside the app. `NrQuill` is the quill of the launcher icon, framed alone in `res/drawable/ic_quill.xml` and tinted with the accent of the theme, so that it follows every palette where the launcher keeps its own blue. `NrBrandLockup` sets it above the wordmark, in the heaviest weight of the system font drawn tight, and above a tagline in spaced capitals, as the banner of the project does. Without a session, the app opens on it alone, above the way to the sign-up and to the sign-in (`feature/auth/stage/AuthBrandPage.kt`). `NrBrandTitle` gives those two pages their title in the letters of the wordmark; their fields hang from the top and never move, while their action rests on the keyboard (`feature/auth/form/AuthLayout.kt`).
+
+### Profile alerts
+
+On a member’s profile, `NrOutlinedIconButton` and the compact `FollowPill` use 40 dp outlines with 48 dp touch targets. The bell uses `NrGlyphs.AlertsOn` and `NrGlyphs.AlertsOff`. The alert sheet uses `NrRadioRow` with a prominent `NrChoiceRow` for its 16 sp title, 14 sp description and 22 dp radio mark. The same row grows when its text wraps.
+
+### Feed posts
+
+`PostArticle` in `core/ui/activity` draws a whole post, including the divider. Give it `ArticleEvents` with an `open` callback for the feed. Omit that callback on the post page to show the full text. Supply `member` for mention links. A long press on the author’s own caption opens the same actions as the feed. Other captions allow selection. Use `AuthorPostSheet` from `core/ui/postmenu` for the author’s actions in the feed, on the post page and in profile activity. Its menu rows set `NrMenuItemSpec.labelRole` to `Body`. Other menus inherit the label style of the container. The list keys each row by post id. The header and the arrivals pill read scroll offsets during placement so the posts do not depend on the header position.
+
+The 40 dp avatar, name and time sit 14 dp from the top. Words and attachments span the width inside 16 dp margins. The book heading follows the caption and precedes any review text. A quote uses its printed card in place of the book heading. The card, photo grid and GIF reserve their height before the images arrive. The GIF uses its supplied ratio between 1:2 and 3:1, or 4:3 without dimensions. A feed row with a cover keeps its drawing in a graphics layer during scroll if it is at most as tall as it is wide. Taller rows avoid allocating that extra texture.
+
+The action row reserves 48 dp targets for replies, heart, send and share. Behind a veil the heart is disabled and the last two slots remain empty. The body expands in place on reveal. The profile’s **Activité** timeline uses `PostBody` and the compact `PostBookCard` inside its rail.
+
+`CompactPost` in `core/ui/activity` draws the author, time, up to three lines of caption, book and attachments in a message. The surrounding card opens the post. `PrintedQuoteCard` gives the feed, messages and expanded composer the same print size calculation and accessible text. The quote drawer and both compact composers use the same loading, image and failure states from `core/ui/attachment/quote/QuotePrint.kt`.
+
+### Shared books and attachments
+
+`BookBackdrop` in `core/ui/bookcard` puts a cover behind any block. The content sets the size. Use `BookSurface.Novel` for the page of a novel, `Post` for the whole post including the last 46 dp of plain background under its actions, `Composer` for the expanded editor or `Message` inside a clipped card. The dark opacities are 20%, 30%, 36% and 42% respectively. In light mode all four use the novel page's 20%. In dark mode, a cover almost white as a whole comes down first (`Bitmap.softenedIfLight`), so that the small pale words over it stay readable; any other cover keeps its light. A missing cover leaves the surface plain. The [image cache](../architecture/mobile.md#offline-and-cache) keeps a small blurred copy shared by all four.
+
+`BookHeading` takes a `HeadingBook` and a `BookPlacement`. The model names the book, its cover and author, an optional chapter line and the rating when there is one. The `heading` mappers of posts and messages take the current veil reason. A chapter behind a veil shows its number alone, or the unread label when its source has no number. Pass the same reason to the body and the heading. A review keeps its stars whenever the rating is available.
+
+| Placement | Cover in dp | Line under the title |
+|---|---|---|
+| `Post` | 84 by 122, or 60 by 87 for a chapter | Author with the person glyph, stars for a review and the library action, or a chapter with the accent dot |
+| `Composer` | Same as a post | Author and **Roman entier** or the chosen chapter with a chevron, or author and stars for a review. A separate cross removes the attachment |
+| `Message` | 54 by 78, 46 by 67 for a chapter, 40 by 58 when `embedded` | The same information as a post with the shorter **Ajouter** button |
+| `Inline` | 36 wide | Compact text for a `BookCardFrame` that opens with a single tap |
+
+`BookLibraryButton` in `core/ui/favorite` takes either `BookLibraryAction.InLibrary` for the quiet label or `Add` for the outlined action. The latter uses `NrPillStyle.AccentRing` and allows the label to wrap at large text sizes. The [library action](../architecture/mobile.md#the-shared-core) supplies the state, dialogs and navigation.
+
+`AttachmentLine` in `core/ui/attachment/line` shows an item in the small composer (`Bubble`) or above a message (`Message`). A book can carry a chapter picker or stars. A quote takes the actual bitmap from La Forge and names the novel and chapter while the print is pending. A GIF uses the same still and animation policy as a comment. Taking back an unsent post shows its author and a removal button on the same line. The photo overload takes ordered `PhotoAttachment` values, returns the index of the photo removed and can offer a tile to add another. A chapter choice, a cross and a photo removal each have their own accessible target. Omit the removal callback for a fixed attachment. The full bubble and the feed share `PostGif`.
+
+### Spoilers and the composer
+
+`NrSpoilerToggle` in `core/designsystem/veil` shows a crossed eye with an optional label. In discussions, `NrSpoilerStyle.Comment` keeps the eye open until the author marks the comment. The checked state lights it in the accent colour and is announced by the control. The composer owns the value. `NrVeilUiState` resolves the reader's side. The author sees their own item. For anyone else the server's `spoilerHidden` takes priority until the content arrives, then a local `spoiler` lasts until `revealed`. Give the resulting `reason` to `NrSpoilerLine` for **Au-delà de votre lecture · Afficher** or **Spoiler · Afficher**. A null reason shows the item.
+
+`NrComposerShape` in `core/designsystem/shape` starts at fraction 0 as a 56 dp disc with a point at the lower trailing edge. At 1 it is a round-ended bar. Give it the same fraction as the width change and leave room for the point to project 2 dp. The point follows the layout direction. Centre a 32 dp `NrQuill` in the disc and give the opening action its accessible name.
+
+Use `rememberDrawerKeyboard` in an editor that opens a separate search window. Apply `Modifier.drawerKeyboardPadding(inset)` before the usual system insets and pass `inset.intValue > 0` to `rememberKeyboardOpening` for the quick emoji row. Both retain their place until the editor regains its keyboard.
+
+The post bubble uses one progress value for the disc, bar, writing and full stops. The feed supplies the disc’s position above the tab bar or snackbar. While the disc is closed, a small graphics layer holds the quill and the shadow of its pointed outline so scrolling can reuse them. The editor follows the safe drawing insets and stays 8 dp from the edges and keyboard. While it owns the keyboard, `NrFrame.Tab.keyboardOverlay` keeps the tabs behind it at their original size. A drag or predictive back can interrupt the motion. Reduced motion moves directly to the selected stop. Place `InlineMentionSuggestions` above the tools in either size. For an edit, use `ComposerContextBar` without an icon above the editor and give its cross the cancel action.
+
+Use `NrGlyphs.Novel` for the open book in the novel picker action. Use `NrIconButton` for compact tools and `NrToolButton` for tools with names. The `highlighted` flag colours an action that has an attachment. Reserve `checked` for a switch such as `NrSpoilerToggle`. The tools scroll horizontally when they need more room, keeping **Publier** accessible. `NrCharacterRing` appears for the last 100 characters.
 
 ## Movement and touch
 
@@ -149,6 +194,8 @@ The admin space is a tool rather than a page to visit, and its look is its own: 
 ## Debug catalogue
 
 The debug application holds a catalogue of the kit, `com.novelrealm.mobile.app.catalog.CatalogActivity`, in the debug source set. Its settings control light or dark mode, movement and a compact width. The overview pairs a book grid with a day of reading history, and the family list opens interactive examples of the tokens, the controls, the frames and their states, the galleries adapted from Mihon and a discussion over sepia paper. The examples use local data and jackets of `res/drawable-nodpi`, two of which reproduce public-domain prints by Katsushika Hokusai: [The Great Wave off Kanagawa](https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg) and [Fine Wind, Clear Morning](https://commons.wikimedia.org/wiki/File:%E3%80%8C%E5%AF%8C%E5%B6%BD%E4%B8%89%E5%8D%81%E5%85%AD%E6%99%AF_%E5%87%B1%E9%A2%A8%E5%BF%AB%E6%99%B4%E3%80%8D-South_Wind%2C_Clear_Sky_%28Gaif%C5%AB_kaisei%29%2C_also_known_as_Red_Fuji%2C_from_the_series_Thirty-six_Views_of_Mount_Fuji_%28Fugaku_sanj%C5%ABrokkei%29_MET_DP141062.jpg).
+
+In **Partages** (route `sharing`), try the headings, chapter picker, library button, removable attachments and spoiler controls in either theme. The catalogue uses local sample books and prints its quote through La Forge. It shows the composer shape closed, halfway open and fully open.
 
 In **Boutons**, the editor examples show a labelled switch, an action enabled by that switch and a pill for use over a card.
 

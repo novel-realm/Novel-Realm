@@ -18,9 +18,9 @@ In the development stack, `mise stack:up` recreates the API with the values of `
 |---|---|---|
 | `JWT_SECRET` | `.env` | Every session: each member signs in again on each device. |
 | `DB_PASSWORD` | `.env` and the database | Nothing visible when both change together. |
-| `GOOGLE_CLIENT_SECRET` | `.env` and the Google Cloud console | The Google sign-in of the API, until the deployment. |
 | `FIREBASE_CREDENTIALS_BASE64` | `.env` and the Firebase project | Nothing, if the old key is deleted after the deployment. |
 | `KLIPY_API_KEY` | `.env` and KLIPY | The GIF search, until the deployment. |
+| `MODERATION_DISCORD_WEBHOOK` | `.env` and the Discord channel | The alerts of the moderation, until the deployment; the reports still wait in the admin space. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | `.env` and the Cloudflare dashboard | Access from outside, until the deployment. |
 | `MAIL_PASSWORD` | `.env` and the Google account | The welcome emails, until the deployment; registrations still succeed. |
 | `NOVELREALM_STORE_PASSWORD`, `NOVELREALM_KEY_PASSWORD` | GitHub and `~/.config/novelrealm/` | Nothing; the key itself cannot change. |
@@ -46,10 +46,6 @@ PostgreSQL reads `DB_PASSWORD` only when it creates its data volume, so the pass
 
 Between steps 3 and 4, the API keeps its open connections, but a new connection fails, so keep that interval short. The backups and the migrations connect inside the container and need no password.
 
-## Rotate the Google client secret
-
-In the Google Cloud console, open the OAuth client of the Google sign-in and add a new client secret. Set it as `GOOGLE_CLIENT_SECRET` in `~/novelrealm/.env`, deploy the running release again, then delete the old secret in the console. The Google sign-in of the API fails between the deletion of an old secret and the deployment of the new one, which this order avoids; the app signs in with email and password and is not affected.
-
 ## Rotate the Firebase key
 
 In the Firebase console, open Project settings, Service accounts, and generate a new private key. Encode it with `base64 -w0 <key>.json`, set the result as `FIREBASE_CREDENTIALS_BASE64` in `~/novelrealm/.env`, and deploy the running release again. Then delete the old key of the service account in the Google Cloud console, and delete the JSON file from your machine. Push notifications keep working throughout, since the API uses the old key until it restarts.
@@ -57,6 +53,10 @@ In the Firebase console, open Project settings, Service accounts, and generate a
 ## Rotate the KLIPY key
 
 On partner.klipy.com, create a key under API Keys, set it as `KLIPY_API_KEY` in `~/novelrealm/.env`, deploy the running release again, then delete the old key. The clients hide the GIF button when the API has no key, and a revoked key makes the GIF search fail until the deployment, so revoke the old key last.
+
+## Rotate the Discord webhook
+
+In Discord, open Edit channel, Integrations, Webhooks, delete the webhook, which stops its address at once, and create another one. Set its URL as `MODERATION_DISCORD_WEBHOOK` in `~/novelrealm/.env`, and deploy the running release again.
 
 ## Rotate the tunnel token
 
@@ -80,4 +80,4 @@ The release key signs every release for good, and the passwords that protect it 
 
 ## Check the rotation
 
-After each deployment, `docker compose -p novelrealm ps` in `~/novelrealm` shows every service up, the app signs in and loads the library, and the feature that depends on the secret works again: the Google sign-in of the API, a push notification, the GIF search, the API from outside the home network or a welcome email.
+After each deployment, `docker compose -p novelrealm ps` in `~/novelrealm` shows every service up, the app signs in and loads the library, and the feature that depends on the secret works again: a push notification, the GIF search, a message in the Discord channel, the API from outside the home network or a welcome email.

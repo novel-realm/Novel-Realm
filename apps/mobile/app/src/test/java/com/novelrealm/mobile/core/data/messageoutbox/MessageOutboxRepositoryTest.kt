@@ -258,12 +258,14 @@ class MessageOutboxRepositoryTest {
     }
 
     @Test
-    fun aNoteIsRefusedWithTheCardItFollowsAndTheOthersStillLeave() = runTest {
+    fun aNoteAlreadyQueuedByAnOlderAppIsRefusedWithItsCard() = runTest {
         val outbox = fixture().outbox()
         val card = PendingMessage.from(MessageDraft(kind = MessageKind.NOVEL))
         server.answer = { if (it.kind == MessageKind.NOVEL) throw refusal(HTTP_BAD_REQUEST, "") else it.stored(1) }
 
-        outbox.send(CHAT) { it.with(listOf(card, PendingMessage.note("Lisez-le", card.key))) }
+        val note = PendingMessage.from(MessageDraft("Lisez-le")).copy(follows = card.key)
+
+        outbox.send(CHAT) { it.with(listOf(card, note)) }
         outbox.write("Et toi ?")
 
         val left = outbox.unsent.value.of(CHAT).pending

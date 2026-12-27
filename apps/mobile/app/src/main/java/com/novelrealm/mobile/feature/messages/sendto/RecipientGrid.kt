@@ -64,7 +64,8 @@ private val CELL = NrAvatarSize.card + NrSpace.xxl
 
 /** The round faces of the sheet, Instagram's grid: a tap checks a person, a second one lets them go. */
 @Composable
-internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Unit, modifier: Modifier = Modifier) {
+internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Unit, modifier: Modifier = Modifier,
+    header: @Composable () -> Unit) {
     val rows = remember(state.query, state.recents, state.people, state.picked) { state.rows() }
     val grid = rememberLazyGridState()
 
@@ -75,6 +76,8 @@ internal fun RecipientGrid(state: SendToUiState, onAction: (SendToAction) -> Uni
     LazyVerticalGrid(GridCells.Adaptive(CELL), modifier.fillMaxWidth(), grid,
         PaddingValues(horizontal = NrSpace.sm, vertical = NrSpace.sm),
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        item(key = "item", span = { GridItemSpan(maxLineSpan) }) { header() }
+
         items(rows, key = { it.id }) { person ->
             RecipientCell(person, state.mark(person)) { onAction(SendToAction.Toggle(person)) }
         }

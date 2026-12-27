@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -18,6 +17,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
+import com.novelrealm.module.discussion.message.CommentContentRequest;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
@@ -30,7 +30,6 @@ class OwnChapterCommentService {
 
     private final ChapterCommentRepository commentRepository;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
     private final ChapterCommentResponseService responses;
     private final CommentDiscussionService discussion;
     private final ApplicationEventPublisher events;
@@ -40,14 +39,12 @@ class OwnChapterCommentService {
     OwnChapterCommentService(CommunityPolicyService policy,
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
-            CommunityReportService reports,
             ChapterCommentResponseService responses,
             CommentDiscussionService discussion,
             ApplicationEventPublisher events) {
         this.policy = policy;
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.responses = responses;
         this.discussion = discussion;
         this.events = events;
@@ -62,14 +59,14 @@ class OwnChapterCommentService {
         Long authorId = userDirectory.requireIdByEmail(email);
         ChapterCommentEntity comment = findOwned(authorId, commentId, candidate -> !candidate.isDeleted());
         policy.requireNotSuspended(authorId);
-        String body = request.body().strip();
-        boolean changed = !body.equals(comment.getBody());
-        comment.setBody(body);
-        boolean mentioned = discussion.edited(MessagePostedEvent.chapter(comment), request.mentionedUserIds());
+        String text = CommentContentRequest.text(request.body(), () -> comment.getGifUrl() != null);
+        boolean changed = comment.revise(text, request.spoiler());
+        var message = MessagePostedEvent.chapter(comment);
+        boolean mentioned = discussion.reviseMentions(message, request.mentionedUserIds());
 
         if (changed || mentioned) {
             policy.record(authorId, CommunityPolicyService.Action.COMMENT);
-            events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT));
+            discussion.announceChapterEdit(message);
         }
 
         HiddenMembersProjection hidden = userDirectory.hiddenFrom(authorId);
@@ -106,7 +103,7 @@ class OwnChapterCommentService {
     private List<ChapterCommentEntity> liveRepliesOf(ChapterCommentEntity comment, HiddenMembersProjection hidden) {
         return comment.isRoot()
                 ? commentRepository.findVisibleRepliesOf(List.of(comment.getId()), hidden.asParameter(),
-                        reports.reportedBy(comment.getUserId(), Target.CHAPTER_COMMENT))
+                        userDirectory.reportedBy(comment.getUserId(), Target.CHAPTER_COMMENT))
                 : List.of();
     }
 }

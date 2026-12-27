@@ -20,7 +20,6 @@ import jakarta.persistence.Table;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.discussion.message.CommentProjection;
-import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
 
 /**
  * Something a reader attaches to a passage of a chapter: a quote, a reaction or a comment. They share one table
@@ -32,7 +31,7 @@ import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
  */
 @Entity
 @Table(name = "passage_annotation")
-public class PassageAnnotationEntity implements CommentProjection {
+public class PassageAnnotationEntity extends PassageContentEntity implements CommentProjection.InChapter {
 
     public static final int MAX_QUOTED_LENGTH = 500;
     public static final int MAX_EXCERPT_LENGTH = 150;
@@ -84,29 +83,8 @@ public class PassageAnnotationEntity implements CommentProjection {
     @Column(length = 16)
     private String emoji;
 
-    @Column(columnDefinition = "TEXT")
-    private String body;
-
     @Column(name = "is_private", nullable = false)
     private boolean isPrivate = true;
-
-    @Column(name = "is_spoiler", nullable = false)
-    private boolean isSpoiler;
-
-    @Column(name = "gif_url", length = 500)
-    private @Nullable String gifUrl;
-
-    @Column(name = "gif_preview_url", length = 500)
-    private @Nullable String gifPreviewUrl;
-
-    @Column(name = "gif_id", length = 100)
-    private @Nullable String gifId;
-
-    @Column(name = "gif_width")
-    private @Nullable Integer gifWidth;
-
-    @Column(name = "gif_height")
-    private @Nullable Integer gifHeight;
 
     /** The root comment of the thread, or null when this one opens it: threads are one level deep. */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -174,31 +152,18 @@ public class PassageAnnotationEntity implements CommentProjection {
         this.excerpt = excerpt;
     }
 
-    /** A quote's author marks it as a spoiler, or takes the mark back, at any time: its publication follows. */
-    public void markSpoiler(boolean spoiler) {
-        this.isSpoiler = spoiler;
-    }
-
-    public void attachGif(GifAttachment gif) {
-        this.gifUrl = gif.url();
-        this.gifPreviewUrl = gif.previewUrl();
-        this.gifId = gif.providerId();
-        this.gifWidth = gif.width();
-        this.gifHeight = gif.height();
-    }
-
-    /** Keep the anchor and spoiler mark of the thread for its surviving replies. */
+    /** Keep the anchor for the surviving replies. */
     public void softDelete() {
         this.deletedAt = Instant.now();
         this.hiddenAt = null;
-        this.body = "";
-        this.gifUrl = null;
-        this.gifPreviewUrl = null;
-        this.gifId = null;
-        this.gifWidth = null;
-        this.gifHeight = null;
+        clearContent();
     }
 
+    public boolean isEditableComment() {
+        return kind == PassageAnnotationKind.COMMENT && !isPrivate && !isDeleted();
+    }
+
+    @Override
     public boolean isDeleted() {
         return deletedAt != null;
     }
@@ -217,14 +182,17 @@ public class PassageAnnotationEntity implements CommentProjection {
         return new Anchor(chapterId, blockIndex, textHash, prevHash, nextHash);
     }
 
+    @Override
     public Long getId() {
         return id;
     }
 
+    @Override
     public Long getChapterId() {
         return chapterId;
     }
 
+    @Override
     public Long getUserId() {
         return userId;
     }
@@ -265,35 +233,12 @@ public class PassageAnnotationEntity implements CommentProjection {
         return emoji;
     }
 
+    @Override
     public String getBody() {
         return body;
     }
 
-    public boolean isSpoiler() {
-        return isSpoiler;
-    }
-
-    public @Nullable String getGifUrl() {
-        return gifUrl;
-    }
-
-    public @Nullable String getGifPreviewUrl() {
-        return gifPreviewUrl;
-    }
-
-    /** The key under which a reader keeps this GIF among their favourites, null when it cannot be one. */
-    public @Nullable String getGifFavoriteKey() {
-        return GifAttachment.favoriteKey(gifUrl, gifId);
-    }
-
-    public @Nullable Integer getGifWidth() {
-        return gifWidth;
-    }
-
-    public @Nullable Integer getGifHeight() {
-        return gifHeight;
-    }
-
+    @Override
     public @Nullable PassageAnnotationEntity getParent() {
         return parent;
     }

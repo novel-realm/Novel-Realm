@@ -71,11 +71,16 @@ public class ConversationService {
         return id;
     }
 
-    public void startOrContinue(ConversationAccessProjection context) {
+    public MessagingReach requireWritable(ConversationAccessProjection context) {
         access.requireContact(context);
         var progress = context.firstSender() == null ? ConversationProgress.NEW
                 : context.accepted() ? ConversationProgress.ACCEPTED : ConversationProgress.REQUESTED;
-        MessagingReach reach = requireReachable(context.viewer(), context.peer(), progress);
+
+        return requireReachable(context.viewer(), context.peer(), progress);
+    }
+
+    public void startOrContinue(ConversationAccessProjection context) {
+        MessagingReach reach = requireWritable(context);
 
         if (reach == MessagingReach.PENDING) {
             throw MessagingAccessService.conflict(MessagingErrorKind.REQUEST_NOT_ACCEPTED);
@@ -240,9 +245,8 @@ public class ConversationService {
     public void acknowledge(long viewer, long conversation, long message, boolean read) {
         var context = access.lock(viewer, conversation);
         boolean visible = jdbc.sql("""
-                SELECT id FROM dm_message WHERE id = ? AND conversation_id = ?
-                AND NOT EXISTS (SELECT 1 FROM dm_hidden WHERE message_id = ? AND user_id = ?)
-                """).params(message, conversation, message, viewer).query(Long.class).optional().isPresent();
+                SELECT id FROM dm_message m WHERE id = ? AND conversation_id = ? AND NOT
+                """ + MessagingAccessService.hiddenFrom("m", "?")).params(message, conversation, viewer).query(Long.class).optional().isPresent();
 
         if (!visible) {
             throw MessagingAccessService.unavailable();
@@ -274,6 +278,7 @@ public class ConversationService {
     public void typing(long viewer, long conversation, boolean typing) {
         var context = access.lock(viewer, conversation);
         access.requireAccepted(context);
+        requireReachable(viewer, context.peer(), ConversationProgress.ACCEPTED);
 
         if (typing) {
             policy.requireNotSuspended(viewer);

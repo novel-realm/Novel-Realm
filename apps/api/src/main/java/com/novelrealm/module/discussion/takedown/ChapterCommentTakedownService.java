@@ -42,6 +42,18 @@ public class ChapterCommentTakedownService {
         return chapter.isPresent();
     }
 
+    public boolean markSpoiler(long id, boolean spoiler) {
+        lockAuthor(id);
+        Optional<Long> chapter = jdbc.sql("""
+                UPDATE chapter_comment SET moderator_spoiler = :spoiler
+                WHERE id = :id AND moderator_spoiler <> :spoiler AND (deleted_at IS NULL OR hidden_at IS NOT NULL)
+                RETURNING chapter_id
+                """).param("id", id).param("spoiler", spoiler).query(Long.class).optional();
+        chapter.ifPresent(changed -> publishVisibility(id, changed));
+
+        return chapter.isPresent();
+    }
+
     public void restore(long id) {
         lockAuthor(id);
         jdbc.sql("""

@@ -9,7 +9,10 @@ import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBar
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.feature.explore.migratedialog.MigrateDialogRoute
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
+import com.novelrealm.mobile.feature.library.category.CategoryRoute
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
 import com.novelrealm.mobile.feature.member.search.ReaderSearchRoute
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
@@ -19,7 +22,7 @@ import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
 import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
-import com.novelrealm.mobile.feature.socialfeed.composer.ComposerRoute
+import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedRoute
@@ -44,9 +47,10 @@ data class ShellNavigation(
     val onOpen: (route: Any) -> Unit,
     val place: StateFlow<String?> = MutableStateFlow(null),
     val placeShown: () -> Unit = {},
+    val bubble: BubbleNavigation.Host? = null,
 )
 
-/** A list of a tab the shell is asked for: the Fil once a post is published from La Forge, or the new chapters. */
+/** A list of a tab the shell is asked for: the Fil once a post is published from any screen, or the new chapters. */
 internal enum class ShellPlace(val tab: TopLevelDestination) {
     Feed(TopLevelDestination.Feed),
     NewChapters(TopLevelDestination.Recents),
@@ -62,8 +66,11 @@ internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = Fe
     novel = open,
     post = post,
     media = { publication, index -> GalleryRoute.post(publication, index)?.let(open) },
-    compose = { open(ComposerRoute()) },
-    editPost = { open(ComposerRoute(outboxKey = it)) },
+    localNovel = { open(NovelRoute(it, fromSource = false)) },
+    migrate = { from, to -> open(MigrateDialogRoute(from, to)) },
+    editCategories = { open(CategoryRoute) },
+    correct = { open(BubbleNavigation.Outbox(it)) },
+    editPost = { open(BubbleNavigation.Edit(it)) },
     send = { open(SendItem.post(it)) },
     message = { open(ConversationRoute(memberId = it)) },
 )

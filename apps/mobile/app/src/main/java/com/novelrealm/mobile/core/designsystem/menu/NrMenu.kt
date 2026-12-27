@@ -56,7 +56,8 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 data class NrMenuItemSpec(val label: String, val onClick: () -> Unit, val icon: ImageVector? = null,
-    val checked: Boolean? = null, val enabled: Boolean = true, val destructive: Boolean = false)
+    val checked: Boolean? = null, val enabled: Boolean = true, val destructive: Boolean = false,
+    val labelRole: NrTextRole = NrTextRole.Inherit)
 
 data class NrMenuSpec(val expanded: Boolean, val actions: List<NrMenuItemSpec>, val title: String? = null,
     val preview: (@Composable () -> Unit)? = null)

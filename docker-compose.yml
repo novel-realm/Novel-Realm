@@ -58,8 +58,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-novelrealm}
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
       # The session cookie of the web client is Secure, sent over HTTPS only: the stack serves production, behind the
       # HTTPS of Cloudflare. The development override sets false. SameSite stays Lax: nginx serves the web client and
@@ -77,11 +75,13 @@ services:
       INGESTION_ENABLED: ${INGESTION_ENABLED:-false}
       # Optional: empty turns the GIF picker off.
       KLIPY_API_KEY: ${KLIPY_API_KEY:-}
+      # Optional: empty tells no Discord channel of the new reports.
+      MODERATION_DISCORD_WEBHOOK: ${MODERATION_DISCORD_WEBHOOK:-}
       # Optional: the oldest version of the app the server still serves; an older app must update first.
       APP_MINIMUM_VERSION: ${APP_MINIMUM_VERSION:-}
       # Optional: the key of the Firebase service account, in base64; empty sends no push notification.
       FIREBASE_CREDENTIALS_BASE64: ${FIREBASE_CREDENTIALS_BASE64:-}
-      # The public address of the web client, which the welcome email links to and Google sign-in redirects to.
+      # The public address of the web client, which the emails and the alerts of the moderation link to.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     volumes:
       # The uploaded avatars and banners, kept across redeployments that recreate the container. `mise db:backup` saves them.

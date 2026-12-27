@@ -61,10 +61,12 @@ class PostOutboxRepository(
 
     /**
      * Puts [draft] at the end of the queue, or back in its place when it is a failed post changed in the composer;
-     * false only for a post already on its way, which cannot change.
+     * false if it cannot be saved, sent under this account or is already on its way.
      */
-    fun send(draft: PostDraft): Boolean = synchronized(lock) {
+    fun send(draft: PostDraft, account: String? = drafts.owner()): Boolean = synchronized(lock) {
         follow()
+
+        if (account == null || owner != account || !draft.canPublish) return false
 
         val held = state.value.find { it.key == draft.key }
 
@@ -73,8 +75,11 @@ class PostOutboxRepository(
         val queued = OutboxPost(draft.copy(earlierVersionPublished = false, removedSincePublished = false),
             OutboxPhase.Queued)
 
+        val next = if (held == null) state.value + queued else state.value.replaced(draft.key) { queued }
+
+        if (!commit(next, requireSaved = true)) return false
+
         held?.let { forgetImages(it.draft, draft) }
-        commit(if (held == null) state.value + queued else state.value.replaced(draft.key) { queued })
         pump()
 
         true
@@ -121,8 +126,9 @@ class PostOutboxRepository(
 
             if (draft.isEmpty) return abandon(draft.key)
 
-            forgetImages(failed, draft)
-            commit(state.value.replaced(draft.key) { it.copy(draft = draft) })
+            val saved = commit(state.value.replaced(draft.key) { it.copy(draft = draft) })
+
+            if (saved) forgetImages(failed, draft)
         }
     }
 
@@ -151,9 +157,13 @@ class PostOutboxRepository(
         state.value = drafts.restored(account)
     }
 
-    private fun commit(posts: List<OutboxPost>) {
-        state.value = posts
-        drafts.saveQueue(posts.map { it.draft }, owner)
+    private fun commit(posts: List<OutboxPost>, requireSaved: Boolean = false): Boolean {
+        val saved = drafts.saveQueue(posts.map { it.draft }, owner)
+
+        // The composer gives up its copy only after a durable handoff. Delivery can still finish on a full disk.
+        if (saved || !requireSaved) state.value = posts
+
+        return saved
     }
 
     /** Starts the next post waiting for its turn, unless one is on its way. */

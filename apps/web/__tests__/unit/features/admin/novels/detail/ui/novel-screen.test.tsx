@@ -85,8 +85,8 @@ const slave: NovelInsightDetailResponse = {
     },
   ],
   reviews: [
-    { reviewId: 1, memberId: 500, pseudo: 'Embercrow', rating: 4, body: 'Un début lent.', chapter: 1230, writtenAt: today },
-    { reviewId: 2, memberId: 501, pseudo: 'Arcadia', rating: 5, body: null, chapter: null, writtenAt: today },
+    { reviewId: 1, memberId: 500, pseudo: 'Embercrow', rating: 4, body: 'Un début lent.', chapter: 1230, spoiler: false, writtenAt: today },
+    { reviewId: 2, memberId: 501, pseudo: 'Arcadia', rating: 5, body: null, chapter: null, spoiler: false, writtenAt: today },
   ],
   sheets: [chikari, novelbin],
 }

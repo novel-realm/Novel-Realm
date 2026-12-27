@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import org.jspecify.annotations.Nullable;
 
+import com.novelrealm.platform.stream.InboxClient;
 
 /**
  * A device that the server rings through FCM, by its registration token. The device states whether it shows
@@ -63,18 +64,25 @@ class PushDeviceEntity {
     }
 
     boolean shows(String kind) {
-        if (!notificationsEnabled || disabledKinds != null && ("," + disabledKinds + ",").contains("," + kind + ",")) {
+        if (!notificationsEnabled || disabled(kind) || !InboxClient.supportsPush(appVersion, kind)) {
             return false;
         }
 
         return switch (kind) {
+            case "FOLLOWED_POST", "FOLLOWED_REPLY" -> !disabled("FOLLOWED_POST");
             case "DIRECT_MESSAGE" -> directEnabled;
             case "COMMENT_REPLY" -> socialEnabled;
             case "REACTION" -> reactionsEnabled;
+            case "POST_COMMENT_REPLY" -> socialEnabled && !disabled("COMMENT_REPLY");
+            case "POST_COMMENT_REACTION" -> reactionsEnabled && !disabled("REACTION");
             // Earlier clients displayed mentions on the same channel as replies.
-            case "MENTION" -> disabledKinds != null || socialEnabled;
+            case "MENTION", "POST_MENTION", "POST_COMMENT_MENTION" -> disabledKinds == null ? socialEnabled : !disabled("MENTION");
             default -> true;
         };
+    }
+
+    private boolean disabled(String kind) {
+        return disabledKinds != null && ("," + disabledKinds + ",").contains("," + kind + ",");
     }
 
     Long getUserId() {

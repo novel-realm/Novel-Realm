@@ -19,7 +19,7 @@ To move the deployment, follow these steps in order:
 7. Deploy the release that ran on the old server: run the Deploy workflow with its tag, or `bash ~/novelrealm/tools/server/deploy.sh <tag>` on the new server. You should see `Deployed <tag>.`
 8. Restore the database and the uploads of the backup on the new server, as [Restore a backup](restore-a-backup.md) describes.
 
-When the new server has another address on the local network, set `FRONTEND_URL` in its `~/novelrealm/.env` and deploy again, so that the emails and the Google sign-in point to it. The tunnel needs nothing: it follows its token to whichever server runs it.
+When the new server has another address on the local network, set `FRONTEND_URL` in its `~/novelrealm/.env` and deploy again, so that the links of the emails and of the alerts point to it. The tunnel needs nothing: it follows its token to whichever server runs it.
 
 ## Check the move
 

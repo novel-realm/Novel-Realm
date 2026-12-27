@@ -5,13 +5,13 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.failure.AccountErrorKind;
-import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind.Platform;
 
@@ -22,19 +22,17 @@ public class CommunityReportService {
 
     public enum Target { MEMBER, POST, REPLY, CHAPTER_COMMENT, PASSAGE_COMMENT, REVIEW, MESSAGE, CONVERSATION }
 
-    /** Nothing has this id: it stands in an empty list, which a {@code not in} of JPQL cannot take. */
-    private static final long NOTHING = 0L;
-
     private final JdbcClient jdbc;
     private final CommunityPolicyService policy;
     private final ReportMediaService media;
-    private final UserRepository users;
+    private final ApplicationEventPublisher events;
 
-    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media, UserRepository users) {
+    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.policy = policy;
         this.media = media;
-        this.users = users;
+        this.events = events;
     }
 
     /**
@@ -80,6 +78,7 @@ public class CommunityReportService {
                 .orElseThrow(() -> new ApiException(Platform.RESOURCE_NOT_FOUND));
         jdbc.sql("UPDATE social_report SET evidence = CAST(? AS jsonb) WHERE id = ?").params(snapshot, report).update();
         media.preserve(report, kind, target);
+        events.publishEvent(new ReportSubmittedEvent(report));
     }
 
     /**
@@ -116,28 +115,21 @@ public class CommunityReportService {
                 """).param("settled", settled).update();
     }
 
-    /**
-     * What {@code reader} reported of a kind: it leaves everything they read, reviewed or not, as a reported post does.
-     * Never empty, to bind to a {@code not in}; an anonymous reader reported nothing.
-     */
-    public Collection<Long> reportedBy(@Nullable Long reader, Target kind) {
-        List<Long> reported = reader == null ? List.of() : users.reportedBy(reader, kind.name());
-
-        return reported.isEmpty() ? List.of(NOTHING) : reported;
-    }
-
     /** Project only reportable fields. A conversation report has no access to the transcript. */
     private static String evidence(Target kind) {
         return switch (kind) {
             case CONVERSATION -> "SELECT :target AS conversation_id";
             case MESSAGE -> """
-                    SELECT kind, body, gif_url, novel_title, chapter_number, quote_text, quote_spoiler, post_id, cover_url,
+                    SELECT kind, body, is_spoiler, gif_url, novel_title, chapter_number, quote_text, quote_spoiler, post_id, cover_url,
                         created_at, removed_at FROM dm_message WHERE id = :target
                     """;
             case MEMBER -> "SELECT pseudo, bio, avatar_url, banner_url FROM users WHERE id = :target";
             case POST -> """
-                    SELECT p.body, p.kind, p.novel_id, p.chapter_id, p.published_at, q.quoted_text, c.design, c.photo_url,
-                        p.is_spoiler, q.is_spoiler AS quote_spoiler, (p.is_spoiler OR coalesce(q.is_spoiler, false)) AS marked,
+                    SELECT p.body, p.kind, p.novel_id, p.chapter_id, p.published_at, p.updated_at, p.gif_url,
+                        (SELECT jsonb_agg(jsonb_build_object('userId', mentioned_user_id, 'handle', handle) ORDER BY id)
+                            FROM comment_mention WHERE source_kind = 'POST' AND source_id = p.id) AS mentions,
+                        q.quoted_text, c.design, c.photo_url,
+                        p.is_spoiler, q.spoiler AS quote_spoiler, social_post_marked(p.is_spoiler, q.spoiler, r.spoiler) AS marked,
                         r.rating, r.body AS review, (SELECT jsonb_agg(jsonb_build_object('url', url, 'alt', alt) ORDER BY position)
                         FROM social_media WHERE post_id = p.id) AS images
                     FROM social_post p LEFT JOIN passage_annotation q ON q.id = p.quote_id
@@ -145,10 +137,12 @@ public class CommunityReportService {
                     WHERE p.id = :target AND p.deleted_at IS NULL
                     """;
             case REPLY -> """
-                    SELECT r.body, r.post_id, r.published_at, p.body AS parent_body FROM social_reply r
-                    JOIN social_post p ON p.id = r.post_id WHERE r.id = :target
+                    SELECT r.body, r.post_id, r.parent_id, r.published_at, r.gif_url, r.spoiler AS is_spoiler,
+                        CASE WHEN r.parent_id IS NULL THEN p.body ELSE root.body END AS parent_body
+                    FROM social_reply r LEFT JOIN social_reply root ON root.id = r.parent_id AND root.deleted_at IS NULL
+                    JOIN social_post p ON p.id = r.post_id WHERE r.id = :target AND r.deleted_at IS NULL
                     """;
-            case REVIEW -> "SELECT body, rating, novel_id, updated_at FROM review WHERE id = :target";
+            case REVIEW -> "SELECT body, rating, spoiler AS is_spoiler, novel_id, updated_at FROM review WHERE id = :target";
             case CHAPTER_COMMENT -> comment("chapter_comment", "");
             case PASSAGE_COMMENT -> comment("passage_annotation", ", c.block_index, c.text_hash");
         };
@@ -156,7 +150,7 @@ public class CommunityReportService {
 
     private static String comment(String table, String extra) {
         return """
-                SELECT c.body, c.gif_url, c.is_spoiler, c.chapter_id, c.created_at, c.parent_id, p.body AS parent_body %s
+                SELECT c.body, c.gif_url, c.spoiler AS is_spoiler, c.chapter_id, c.created_at, c.parent_id, p.body AS parent_body %s
                 FROM %s c LEFT JOIN %s p ON p.id = c.parent_id AND p.deleted_at IS NULL
                 WHERE c.id = :target AND c.deleted_at IS NULL
                 """.formatted(extra, table, table);

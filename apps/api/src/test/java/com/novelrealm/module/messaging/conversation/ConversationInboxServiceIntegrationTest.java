@@ -28,6 +28,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,6 +45,7 @@ public class ConversationInboxServiceIntegrationTest {
 
     @LocalServerPort private int port;
     @Autowired private JdbcClient jdbc;
+    @Autowired private ConversationInboxService inbox;
     @Autowired private JwtEncoder tokens;
 
     private MessagingApiClient api;
@@ -178,6 +180,65 @@ public class ConversationInboxServiceIntegrationTest {
         assertThat(first.at("/items/0/id").asLong()).isEqualTo(plain);
         assertThat(second.at("/items/0/id").asLong()).isEqualTo(muted);
         assertThat(second.get("nextCursor").isNull()).isTrue();
+    }
+
+    @Test
+    @Transactional
+    void reusedInboxPlansFoldEachSearchTermIndependently() {
+        var bob = api.member("Bob");
+        long chat = activeChat(bob);
+        insertMessage(chat, bob.id(), "First chapter");
+        jdbc.sql("SET LOCAL plan_cache_mode = force_generic_plan").update();
+
+        assertThat(inbox.list(alice.id(), "inbox", "CHÁPTER", null, 10).items()).hasSize(1);
+        assertThat(inbox.list(alice.id(), "inbox", "Second", null, 10).items()).isEmpty();
+    }
+
+    @Test
+    @Transactional
+    void unreadStartsAtTheReadMarkerEvenInALongConversation() {
+        var bob = api.member("Bob");
+        long chat = activeChat(bob);
+        jdbc.sql("""
+                INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, body)
+                SELECT ?, ?, gen_random_uuid(), repeat('0', 64), 'TEXT', 'Old' FROM generate_series(1, 10000)
+                """).params(chat, bob.id()).update();
+        jdbc.sql("UPDATE dm_member SET read_id = (SELECT max(id) FROM dm_message) WHERE user_id = ?").param(alice.id()).update();
+        insertMessage(chat, bob.id(), "Résumé");
+        jdbc.sql("ANALYZE dm_message").update();
+
+        long before = messagesRead();
+        assertThat(inbox.list(alice.id(), "unread", "", null, 10).items()).hasSize(1);
+        assertThat(messagesRead() - before).isLessThan(1000L);
+    }
+
+    private long activeChat(Member bob) {
+        long chat = jdbc.sql("""
+                INSERT INTO dm_conversation(direct_low, direct_high, first_sender, started_at)
+                VALUES (?, ?, ?, now()) RETURNING id
+                """).params(alice.id(), bob.id(), bob.id()).query(Long.class).single();
+        jdbc.sql("INSERT INTO dm_member(conversation_id, user_id) VALUES (?, ?), (?, ?)")
+                .params(chat, alice.id(), chat, bob.id()).update();
+
+        return chat;
+    }
+
+    private long messagesRead() {
+        return jdbc.sql("SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = 'dm_message'")
+                .query(Long.class).single();
+    }
+
+    @Test
+    void searchTreatsPlainAndDecomposedMessageTextAlikeAndKeepsWildcardsLiteral() throws Exception {
+        long plain = activeFrom(api.member("Reader"), "RESUME 10%");
+        long accented = activeFrom(api.member("Writer"), "Re\u0301sumé 10%");
+        activeFrom(api.member("Editor"), "Resume 100");
+
+        var found = api.get(alice, CHATS + "?q=resume%2010%25").get("items");
+
+        assertThat(found).hasSize(2);
+        assertThat(found.at("/0/id").asLong()).isEqualTo(accented);
+        assertThat(found.at("/1/id").asLong()).isEqualTo(plain);
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,8 +7,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
-import com.novelrealm.mobile.core.designsystem.text.resolve
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,50 +14,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
+import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingHeaderState
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.scroll.StayAtTopEffect
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.surface.NrDivider
-import com.novelrealm.mobile.core.ui.activity.ActivityArticle
-import com.novelrealm.mobile.core.ui.activity.ArticleEvents
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.activity.PostArticle
 import com.novelrealm.mobile.core.ui.activity.PostSkeleton
-import com.novelrealm.mobile.core.ui.activity.VeiledRun
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
-import com.novelrealm.mobile.feature.socialfeed.menu.PostSharing
+import com.novelrealm.mobile.core.ui.postcaption.postVeil
+import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeaderHeight
+import com.novelrealm.mobile.feature.socialfeed.menu.PostCommands
+import com.novelrealm.mobile.feature.socialfeed.menu.PostLinks
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
-import com.novelrealm.mobile.feature.socialfeed.states.CaughtUpRow
-import com.novelrealm.mobile.feature.socialfeed.states.CommunityEmpty
-import com.novelrealm.mobile.feature.socialfeed.states.FeedElsewhere
+import com.novelrealm.mobile.feature.socialfeed.states.FeedEmpty
 import com.novelrealm.mobile.feature.socialfeed.states.FeedError
-import com.novelrealm.mobile.feature.socialfeed.states.FollowingEmpty
 import com.novelrealm.mobile.feature.socialfeed.states.OutboxCommands
 import com.novelrealm.mobile.feature.socialfeed.states.OutboxRow
 import com.novelrealm.mobile.feature.socialfeed.suggestions.SuggestedReadersPanel
 import com.novelrealm.mobile.feature.socialfeed.suggestions.SuggestionLinks
 
-/** A page of the Fil: its tab, its state, its own list, and the room the header and « Publier » take over it. */
-internal data class FeedPage(val scope: FeedScope, val state: FeedUiState, val list: LazyListState, val top: Dp)
+internal data class FeedPage(val state: FeedUiState, val list: LazyListState, val header: NrHidingHeaderState)
 
-/**
- * What a post of the Fil leads to besides its tab's actions: its menu, the share sheet, the Fil's routes and the
- * ticks a heart and a long press give.
- */
-internal data class FeedRowHooks(val navigation: FeedNavigation, val sharing: PostSharing,
-    val elsewhere: FeedElsewhere, val menu: (SocialPostResponse) -> Unit, val haptics: NrHaptics)
+internal class FeedRowHooks(val links: PostLinks, val send: (FeedAction) -> Unit, val menu: (Long) -> Unit)
 
-/**
- * The posts of a tab, newest first, with no divider: the member's posts on their way or failed on top, in the order
- * they leave, even while the tab itself does not load; then the posts, the runs of hidden posts folded into one line,
- * and « Vous êtes à jour » at the end of « Abonnements ». The list starts under the header and ends above « Publier »,
- * so that neither ever covers a post's actions.
- */
 @Composable
-internal fun FeedList(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
+internal fun FeedList(page: FeedPage, posts: List<SocialPostResponse>, hooks: FeedRowHooks) {
+    val send = hooks.send
     val state = page.state
 
     OutboxTopEffect(state, page.list)
@@ -68,19 +52,19 @@ internal fun FeedList(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) ->
 
     if (state.loaded && state.canLoadMore) LoadMoreEffect(page.list) { send(FeedAction.More) }
 
-    LazyColumn(Modifier.fillMaxSize(), page.list, PaddingValues(top = page.top, bottom = LIST_END)) {
-        outbox(state, hooks, send)
+    LazyColumn(Modifier.fillMaxSize(), page.list, PaddingValues(top = FeedHeaderHeight, bottom = LIST_END)) {
+        outbox(state, hooks)
 
         when {
             !state.loaded && state.error == null -> item(key = "loading") { PostSkeleton() }
             !state.loaded -> filling("error") {
                 FeedError(state.error?.resolve().orEmpty(), { send(FeedAction.Refresh) }, it)
             }
-            state.visible.isEmpty() && !state.sending -> filling("empty") {
-                if (page.scope == FeedScope.Community) CommunityEmpty(it)
-                else FollowingEmpty(hooks.elsewhere, { message -> send(FeedAction.Say(message)) }, it)
+            posts.isEmpty() && !state.sending -> filling("empty") { FeedEmpty(it) }
+            else -> {
+                feedRows(posts, state.revealed.keys, hooks)
+                olderPage(state.older, send)
             }
-            else -> posts(page, hooks, send)
         }
     }
 }
@@ -89,95 +73,73 @@ private fun LazyListScope.filling(key: String, content: @Composable (Modifier) -
     item(key = key) { content(Modifier.fillParentMaxSize()) }
 }
 
-private fun LazyListScope.outbox(state: FeedUiState, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
+private fun LazyListScope.outbox(state: FeedUiState, hooks: FeedRowHooks) {
+    val send = hooks.send
     val commands = OutboxCommands({ send(FeedAction.RetryOutbox(it)) }, { send(FeedAction.AbandonOutbox(it)) },
-        hooks.navigation.editPost)
+        hooks.links.navigation.correct)
 
     items(state.shownOutbox, key = { "$OUTBOX_KEY-${it.key}" }) { OutboxRow(it, commands) }
 }
 
-private fun LazyListScope.posts(page: FeedPage, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
-    val state = page.state
-    val rows = state.rows
-    val carousel = page.scope == FeedScope.Community && rows.size > CAROUSEL_AFTER
-
-    feedRows(if (carousel) rows.take(CAROUSEL_AFTER) else rows, state, hooks, send)
-
-    if (carousel) {
-        item(key = "suggestions") {
-            val navigation = hooks.navigation
-
-            SuggestedReadersPanel(SuggestionLinks(navigation.member, navigation.message, navigation.readers) {
-                send(FeedAction.Say(it))
-            })
-        }
-
-        feedRows(rows.drop(CAROUSEL_AFTER), state, hooks, send)
-    }
-
-    when (val older = state.older) {
+private fun LazyListScope.olderPage(older: OlderPage, send: (FeedAction) -> Unit) {
+    when (older) {
         OlderPage.Loading -> item(key = OLDER_KEY) { NrLoadingFooter() }
         is OlderPage.Failed -> item(key = OLDER_KEY) {
             NrPageError(older.error.resolve(), { send(FeedAction.More) })
         }
         OlderPage.Idle -> Unit
     }
-
-    if (page.scope == FeedScope.Following && state.caughtUp) item(key = "end") { CaughtUpRow(hooks.elsewhere) }
 }
 
-/** The posts of the Fil, each closed by a full-width hairline, as X parts its posts. */
-private fun LazyListScope.feedRows(rows: List<FeedRow>, state: FeedUiState, hooks: FeedRowHooks,
-    send: (FeedAction) -> Unit) {
-    items(rows, key = { it.key }) { row ->
-        Column {
-            when (row) {
-                is FeedRow.Single -> FeedPost(row.post, !row.post.spoilerHidden && row.post.id in state.revealed,
-                    hooks, send)
-                is FeedRow.Veiled -> VeiledRun(row.posts.size, { send(FeedAction.Expand(row.posts.map { it.id })) })
-            }
+private fun LazyListScope.feedRows(posts: List<SocialPostResponse>, revealed: Set<Long>, hooks: FeedRowHooks) {
+    val split = minOf(posts.size, CAROUSEL_AFTER)
 
-            NrDivider()
+    fun rows(start: Int, end: Int) {
+        items(posts.subList(start, end), key = { it.id }, contentType = { "post" }) { post ->
+            // The scroll and the expanding veil already move neighbouring rows.
+            val arrival = if (start == 0) Modifier.animateItem(fadeInSpec = materialAppearance().motion.effect(),
+                placementSpec = null, fadeOutSpec = null) else Modifier
+
+            FeedPost(post, !post.spoilerHidden && post.id in revealed, hooks, arrival)
         }
+    }
+
+    rows(0, split)
+
+    if (posts.size > split) {
+        item(key = "suggestions") {
+            val navigation = hooks.links.navigation
+
+            SuggestedReadersPanel(SuggestionLinks(navigation.member, navigation.message, navigation.readers) {
+                hooks.send(FeedAction.Say(it))
+            })
+        }
+
+        rows(split, posts.size)
     }
 }
 
-/**
- * A post of the Fil. Its events are kept while the post stays the same: built anew, they would differ from the last
- * ones, and every post shown would compose again whenever anything in the tab changes.
- */
 @Composable
-private fun FeedPost(post: SocialPostResponse, revealed: Boolean, hooks: FeedRowHooks, send: (FeedAction) -> Unit) {
-    val events = remember(post, revealed, hooks, send) { feedEvents(post, revealed, hooks, send) }
+private fun FeedPost(post: SocialPostResponse, revealed: Boolean, hooks: FeedRowHooks,
+    modifier: Modifier = Modifier) {
+    val events = remember(post, revealed, hooks) {
+        val navigation = hooks.links.navigation
 
-    ActivityArticle(post, events, revealed)
-}
+        val open = { comments: Boolean ->
+            hooks.send(FeedAction.Opening(post))
+            navigation.post(PostRoute(post.id, revealed, focusReply = comments))
+        }
 
-/** The events of a post of the Fil: every tap answers at once, the heart before the server does. */
-private fun feedEvents(post: SocialPostResponse, revealed: Boolean, hooks: FeedRowHooks,
-    send: (FeedAction) -> Unit): ArticleEvents {
-    val navigation = hooks.navigation
-    val haptics = hooks.haptics
+        hooks.links.events(post, PostCommands(
+            reveal = { hooks.send(FeedAction.Reveal(post)) },
+            react = { hooks.send(FeedAction.React(post)) },
+            open = { open(false) },
+            reply = { open(true) },
+            menu = { hooks.menu(post.id) },
+        ))
+    }
 
-    return ArticleEvents(
-        author = { navigation.member(post.author.id) },
-        book = { post.book?.let { navigation.novel(CommunityNovel(it.novelId, it.novelRef)) } },
-        media = { index -> navigation.media(post, index) },
-        reveal = { send(FeedAction.Reveal(post)) },
-        react = {
-            haptics.tick()
-            send(FeedAction.React(post))
-        },
-        open = { navigation.post(PostRoute(post.id, revealed)) },
-        menu = {
-            haptics.longPress()
-            hooks.menu(post)
-        },
-        card = { width -> navigation.printCard(post, width) },
-        reply = { navigation.post(PostRoute(post.id, revealed, focusReply = true)) },
-        share = { hooks.sharing.share(post) },
-        send = { navigation.send(post) },
-    )
+    PostArticle(post, events, modifier, post.postVeil(revealed))
 }
 
 /**
@@ -213,7 +175,6 @@ private const val OUTBOX_KEY = "outbox"
 
 private const val OLDER_KEY = "older"
 
-/** « Communauté » suggests readers once, after this many posts. */
 private const val CAROUSEL_AFTER = 15
 
 /** Room under the last post for « Publier »: its size and its margin above and below. */

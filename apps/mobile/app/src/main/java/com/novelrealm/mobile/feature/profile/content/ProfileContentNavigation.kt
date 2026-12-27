@@ -3,7 +3,7 @@ package com.novelrealm.mobile.feature.profile.content
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
-import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.passage.CardSource
 
 /**
@@ -15,6 +15,7 @@ sealed interface ProfileContentNavigation {
     data class Chapter(val chapter: CommunityChapter) : ProfileContentNavigation
 
     data class Publication(val postId: Long, val revealed: Boolean = false) : ProfileContentNavigation
+    data class Edit(val post: SocialPostResponse) : ProfileContentNavigation
     data class Media(val post: SocialPostResponse, val index: Int) : ProfileContentNavigation
 
     /**
@@ -25,7 +26,7 @@ sealed interface ProfileContentNavigation {
         ProfileContentNavigation
 
     /** The Feed composer with the owner's quote card attached, opened by “Publish” in the Forge. */
-    data class Compose(val quoteId: Long, val passage: CardPassage) : ProfileContentNavigation
+    data class Compose(val card: DraftCard) : ProfileContentNavigation
 
     /** “Send in a message” for one of the owner's quotes, in the sheet the root draws over every screen. */
     data class SendTo(val card: MessageShareResponse) : ProfileContentNavigation

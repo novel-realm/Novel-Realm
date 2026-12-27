@@ -61,7 +61,7 @@ public class QuoteService {
         this.events = events;
     }
 
-    /** A direct message needs the quote's anchor and spoiler flag. Only the feed shows its card. */
+    /** A direct message retains its excerpt and anchor after closure. Only a published card survives. */
     @EventListener
     @Transactional
     void onAccountDeleted(AccountDeletedEvent event) {
@@ -126,13 +126,13 @@ public class QuoteService {
     /** The anchor of the quote as stored, for the app to place on its own blocks. */
     @Transactional(readOnly = true)
     QuoteAnchorResponse resolveAnchor(String email, Long quoteId) {
-        return resolveAnchor(userDirectory.requireIdByEmail(email), quoteId);
+        return resolveAnchor(userDirectory.requireIdByEmail(email), quoteId, true);
     }
 
     /** The caller must authorize access to the publication before resolving its owner's private quote. */
     @Transactional(readOnly = true)
-    public QuoteAnchorResponse resolveAnchor(long owner, long quoteId) {
-        return anchor(findOwn(owner, quoteId));
+    public QuoteAnchorResponse resolveAnchor(long owner, long quoteId, boolean showTitle) {
+        return anchor(findOwn(owner, quoteId), showTitle);
     }
 
     /** A sender can share an excerpt only from their own collection. */
@@ -140,16 +140,16 @@ public class QuoteService {
     public QuoteShareProjection forSharing(long sender, long quoteId) {
         var quote = findOwn(sender, quoteId);
 
-        return new QuoteShareProjection(anchor(quote), quote.getQuotedText());
+        return new QuoteShareProjection(anchor(quote, true), quote.getQuotedText());
     }
 
     public record QuoteShareProjection(QuoteAnchorResponse anchor, String text) {}
 
-    private QuoteAnchorResponse anchor(PassageAnnotationEntity quote) {
+    private QuoteAnchorResponse anchor(PassageAnnotationEntity quote, boolean showTitle) {
         ChapterResponse chapter = chapterCatalog.requireChapter(quote.getChapterId());
 
         return QuoteAnchorResponse.of(chapter, quote,
-                locators.locate(List.of(chapter), ChapterResponse::novelId, ChapterResponse::id));
+                locators.locate(List.of(chapter), ChapterResponse::novelId, ChapterResponse::id), showTitle);
     }
 
     /** Marks one of the reader's quotes as a spoiler, or takes the mark back; the same call twice changes nothing. */
@@ -159,7 +159,11 @@ public class QuoteService {
         userDirectory.lockWriter(reader);
         PassageAnnotationEntity quote = findOwn(reader, quoteId);
         quoteCards.requireChangeable(reader, quoteId);
-        quote.markSpoiler(spoiler);
+
+        if (quote.isSpoiler() != spoiler) {
+            quote.markSpoiler(spoiler);
+            events.publishEvent(new QuoteDeletedEvent.MarkChanged(quoteId));
+        }
     }
 
     /**
