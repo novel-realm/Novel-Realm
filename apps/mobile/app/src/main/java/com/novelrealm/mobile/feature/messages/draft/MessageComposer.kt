@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrIconKind
+import com.novelrealm.mobile.core.designsystem.keyboard.rememberKeyboardOpening
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -42,12 +44,14 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerToggle
 import com.novelrealm.mobile.core.ui.composer.ComposerBar
 import com.novelrealm.mobile.core.ui.composer.ComposerBarActions
 import com.novelrealm.mobile.core.ui.composer.ComposerBarContent
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.mention.MentionEdit
 import com.novelrealm.mobile.core.ui.mention.replaceMention
+import com.novelrealm.mobile.feature.messages.bubble.previewWords
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.people.MentionLookup
@@ -59,9 +63,11 @@ private val StripShape = NrShape.large.copy(
     bottomStart = CornerSize(NrSpace.none), bottomEnd = CornerSize(NrSpace.none),
 )
 
+internal data class MessageInput(val focus: FocusRequester, val drawerInset: IntState)
+
 /** The field of a conversation: the strip of a reply or an edit, the attachment, the suggestions, then the bar. */
 @Composable
-internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents, focus: FocusRequester,
+internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents, input: MessageInput,
     palette: ReactionPalette) {
     val chat = state.chat ?: return
     val draft = state.draft
@@ -72,8 +78,7 @@ internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents,
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
         .padding(horizontal = NrSpace.sm, vertical = NrSpace.sm)) {
         DraftContext(state, events)
-        AttachmentPreview(draft, { events.send(ConversationAction.ClearAttachment) },
-            Modifier.padding(horizontal = NrSpace.sm, vertical = NrSpace.xs))
+        AttachmentPreview(draft, events, Modifier.padding(horizontal = NrSpace.xs))
 
         if (state.canWrite) {
             MessageMentionsPanel(MentionLookup(mentions.typed, chat.member), { member ->
@@ -84,19 +89,24 @@ internal fun MessageComposer(state: ConversationUiState, events: ComposerEvents,
         val content = ComposerBarContent(draft.text,
             stringResource(com.novelrealm.mobile.R.string.messages_compose_message_hint), null, MESSAGE_LIMIT,
             canSend = draft.valid && !state.busy, sending = state.busy, quickEmoji = focused,
-            quickEmojiWithKeyboard = true, palette = palette, maxLines = COMPOSER_LINES, mentionButton = false,
+            quickEmojiOpening = rememberKeyboardOpening(input.drawerInset.intValue > 0), palette = palette,
+            maxLines = COMPOSER_LINES, mentionButton = false,
             sendLabel = stringResource(if (editing) com.novelrealm.mobile.R.string.messages_compose_save_label
                 else com.novelrealm.mobile.R.string.messages_send_label), editing = editing,
-            caret = mentions.caretIn(draft.text))
+            caret = mentions.caretIn(draft.text), privateMessage = true)
         val actions = ComposerBarActions({ text, caret ->
             mentions.typed = MentionEdit(text, caret)
             events.send(ConversationAction.Text(text))
         }, {
             mentions.typed = null
             events.send(ConversationAction.Send)
-        }, leading = { AttachButton(!editing, events.attach) })
+        }, leading = { AttachButton(!editing, events.attach) }, accessory = {
+            if (draft.attached || draft.text.isNotBlank()) {
+                NrSpoilerToggle(draft.spoiler) { events.send(ConversationAction.ToggleSpoiler) }
+            }
+        })
 
-        ComposerBar(content, actions, focus, Modifier.onFocusChanged { focused = it.hasFocus })
+        ComposerBar(content, actions, input.focus, Modifier.onFocusChanged { focused = it.hasFocus })
     }
 }
 
@@ -136,11 +146,7 @@ private fun DraftContext(state: ConversationUiState, events: ComposerEvents) {
                 stringResource(com.novelrealm.mobile.R.string.messages_compose_reply_to, peer.pseudo)
             } else stringResource(com.novelrealm.mobile.R.string.messages_compose_reply_to_you)
 
-            val excerpt = if (reply.removed) {
-                stringResource(com.novelrealm.mobile.R.string.messages_bubble_removed_message)
-            } else reply.excerpt
-
-            DraftContextLine(title, excerpt)
+            DraftContextLine(title, reply.previewWords())
         }
         else -> null
     }
