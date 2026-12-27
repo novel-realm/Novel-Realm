@@ -20,10 +20,7 @@ import org.jspecify.annotations.Nullable;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 
-/**
- * A notification of the bell. It tells what happened rather than follows the current state: its excerpt is frozen,
- * and its block index is the one displayed at the time.
- */
+/** Edits replace the excerpt in bulk. Marking an older copy read must never restore the former text. */
 @Entity
 @Table(name = "notification")
 @SQLRestriction("notification_listed(id, user_id, actor_id, type, comment_kind, comment_id) AND "
@@ -73,7 +70,7 @@ class NotificationEntity {
     @Column(name = "block_index")
     private @Nullable Integer blockIndex;
 
-    @Column(length = MAX_EXCERPT_LENGTH)
+    @Column(length = MAX_EXCERPT_LENGTH, updatable = false)
     private @Nullable String excerpt;
 
     @Column(name = "is_read", nullable = false)
@@ -99,7 +96,7 @@ class NotificationEntity {
         this.type = type;
         this.actorId = actorId;
         this.novelId = novelId;
-        this.chapterId = message.chapterId();
+        this.chapterId = message.locationId();
         this.commentKind = message.kind();
         this.commentId = message.messageId();
         this.blockIndex = message.blockIndex();

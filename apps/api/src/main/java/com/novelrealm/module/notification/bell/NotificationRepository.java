@@ -3,6 +3,7 @@ package com.novelrealm.module.notification.bell;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -67,6 +68,18 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
             """, nativeQuery = true)
     boolean lockActiveRecipient(@Param("id") Long id);
 
+    /** A mention can replace a follower notice on the same row while delivery waits. */
+    @Query(value = """
+            SELECT s.seq FROM unnest(CAST(:ids AS bigint[]), CAST(:recipients AS bigint[]), CAST(:sequences AS bigint[]))
+                AS queued(id, user_id, seq)
+            JOIN social_notice s USING (id, user_id, seq)
+            JOIN users u ON s.actor_id = u.id
+            WHERE NOT s.is_read AND NOT s.reminder AND (u.deleted_at IS NULL OR s.kind = 'POST_COMMENT_REACTION')
+                AND social_notice_visible(s)
+            """, nativeQuery = true)
+    Set<Long> findEligibleSocialSequences(@Param("ids") Long[] ids, @Param("recipients") Long[] recipients,
+            @Param("sequences") Long[] sequences);
+
     /** Includes the rows the recipient had muted, which the entity filter would leave behind. */
     @Modifying
     @Query(value = "DELETE FROM notification WHERE user_id = :id", nativeQuery = true)
@@ -85,6 +98,13 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
                 AND user_id = :recipient AND type IN ('COMMENT_REPLY', 'MENTION'))
             """, nativeQuery = true)
     boolean alreadyNotified(@Param("kind") String kind, @Param("id") Long id, @Param("recipient") Long recipient);
+
+    @Modifying
+    @Query(value = """
+            UPDATE notification SET excerpt = :excerpt
+            WHERE comment_kind = :kind AND comment_id = :id AND excerpt IS DISTINCT FROM :excerpt
+            """, nativeQuery = true)
+    void reviseExcerpt(@Param("kind") String kind, @Param("id") Long id, @Param("excerpt") String excerpt);
 
     @Modifying
     @Query(value = "DELETE FROM notification WHERE comment_kind = :kind AND comment_id = :id", nativeQuery = true)

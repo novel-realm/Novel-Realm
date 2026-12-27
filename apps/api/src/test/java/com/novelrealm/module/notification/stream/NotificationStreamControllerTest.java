@@ -28,13 +28,14 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
+import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.notification.social.SocialInboxService;
-import com.novelrealm.module.notification.bell.NotificationType;
 import com.novelrealm.platform.security.JwtService;
 import com.novelrealm.platform.security.SecurityConfig;
 import com.novelrealm.platform.security.TokenService;
 import com.novelrealm.platform.stream.EventStreamService;
+import com.novelrealm.platform.stream.InboxClient;
 
 /**
  * The stream of the bell through the security chain, the async dispatch that ends it included, with the threads of the
@@ -84,10 +85,10 @@ class NotificationStreamControllerTest {
     void signUp() {
         when(userDirectory.requireIdByEmail(ALICE)).thenReturn(ALICE_ID);
         when(userDirectory.requireIdByEmail(BOB)).thenReturn(BOB_ID);
-        when(notificationService.latest(ALICE_ID)).thenReturn(41L);
-        when(notificationService.unreadCount(ALICE_ID)).thenReturn(3L);
-        when(notificationService.latest(BOB_ID)).thenReturn(7L);
-        when(notificationService.unreadCount(BOB_ID)).thenReturn(0L);
+        when(notificationService.latest(ALICE_ID, InboxClient.CURRENT)).thenReturn(41L);
+        when(notificationService.unreadCount(ALICE_ID, InboxClient.CURRENT)).thenReturn(3L);
+        when(notificationService.latest(BOB_ID, InboxClient.CURRENT)).thenReturn(7L);
+        when(notificationService.unreadCount(BOB_ID, InboxClient.CURRENT)).thenReturn(0L);
     }
 
     @Test
@@ -137,6 +138,23 @@ class NotificationStreamControllerTest {
 
         listener.onAccountDeleted(new AccountDeletedEvent(ALICE_ID));
         mvc.perform(asyncDispatch(stream));
+    }
+
+    @Test
+    void twoPhonesOfOneMemberSeeOnlyTheCountsTheyCanOpen() throws Exception {
+        when(notificationService.latest(ALICE_ID, InboxClient.CLASSIC)).thenReturn(37L);
+        when(notificationService.unreadCount(ALICE_ID, InboxClient.CLASSIC)).thenReturn(1L);
+        var classic = open(get(STREAM).with(user(ALICE)).header(HttpHeaders.USER_AGENT, "okhttp/5.0.0"));
+        var current = open(get(STREAM).with(user(ALICE)).header(HttpHeaders.USER_AGENT, "okhttp/5.0.0")
+                .header("X-Inbox", "2"));
+
+        listener.onRead(new NotificationReadEvent(ALICE_ID));
+        listener.onAccountDeleted(new AccountDeletedEvent(ALICE_ID));
+
+        assertThat(mvc.perform(asyncDispatch(classic)).andReturn().getResponse().getContentAsString())
+                .contains("{\"seq\":37,\"unreadCount\":1}").doesNotContain("\"seq\":41");
+        assertThat(mvc.perform(asyncDispatch(current)).andReturn().getResponse().getContentAsString())
+                .contains("{\"seq\":41,\"unreadCount\":3}").doesNotContain("\"seq\":37");
     }
 
     @Test

@@ -3,8 +3,10 @@ package com.novelrealm.module.notification.device;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -70,6 +72,13 @@ public class PushDeviceService {
                 .filter(device -> device.shows(kind))
                 .map(PushDeviceEntity::getToken)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, List<String>> tokensByMember(List<Long> recipients, String kind) {
+        return deviceRepository.findByUserIdIn(recipients).stream().filter(device -> device.shows(kind))
+                .collect(Collectors.groupingBy(PushDeviceEntity::getUserId,
+                        Collectors.mapping(PushDeviceEntity::getToken, Collectors.toList())));
     }
 
     /** Read sync must reach devices even after their notification channels are disabled. */

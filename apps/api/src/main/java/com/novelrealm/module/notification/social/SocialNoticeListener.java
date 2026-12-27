@@ -15,27 +15,36 @@ import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
 import com.novelrealm.module.notification.bell.NotificationService;
 import com.novelrealm.module.notification.read.NotificationReadEvent;
 import com.novelrealm.module.social.feed.PostActivityEvent;
-import com.novelrealm.module.social.follow.ContributionReportedEvent;
 import com.novelrealm.module.social.follow.MemberFollowEvent;
 import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
-import com.novelrealm.module.social.follow.MemberRestrictionEvent;
 
 @Component
 class SocialNoticeListener {
 
     private static final String RETURNING = " RETURNING user_id AS recipient_id, id, seq, kind";
 
-    /**
-     * Every line about a former member goes, but for a reply that still stands under its post and for likes others share.
-     */
+    private static final String COMMENT_REACTIONS = """
+            n.kind = 'POST_COMMENT_REACTION' AND n.reply_id IN (
+                SELECT source_id FROM comment_reaction WHERE source_kind = 'POST_COMMENT' AND user_id = :user
+                UNION SELECT source_id FROM comment_vote WHERE source_kind = 'POST_COMMENT' AND user_id = :user AND value > 0)
+            """;
+
+    /** Keep live replies to the post and groups to which others still contribute. */
     private static final String ACTED_ALONE = """
-            DELETE FROM social_notice n WHERE (n.actor_id = :user AND n.kind NOT IN ('POST_REPLY', 'POST_LIKE'))
+            DELETE FROM social_notice n WHERE (n.actor_id = :user AND n.kind NOT IN ('POST_REPLY', 'POST_LIKE', 'POST_COMMENT_REACTION'))
+                OR (n.kind = 'FOLLOWED_REPLY' AND n.post_id IN (SELECT id FROM social_post WHERE author_id = :user))
+                OR (""" + COMMENT_REACTIONS + """
+                    AND NOT EXISTS (SELECT FROM social_comment_contributors(n)))
                 OR (n.kind = 'POST_LIKE' AND n.id IN (SELECT notice_id FROM social_reaction WHERE user_id = :user)
                     AND NOT EXISTS (SELECT 1 FROM social_reaction r JOIN users u ON u.id = r.user_id
                         WHERE r.notice_id = n.id AND u.deleted_at IS NULL))
             """;
     private static final String TOLD_OF = """
             SELECT user_id FROM social_notice WHERE actor_id = :user
+            UNION SELECT n.user_id FROM social_notice n JOIN social_post p ON p.id = n.post_id
+                WHERE n.kind = 'FOLLOWED_REPLY' AND p.author_id = :user
+            UNION SELECT n.user_id FROM social_notice n WHERE (""" + COMMENT_REACTIONS + """
+                )
             UNION SELECT n.user_id FROM social_reaction r JOIN social_notice n ON n.id = r.notice_id WHERE r.user_id = :user
             """;
 
@@ -86,55 +95,18 @@ class SocialNoticeListener {
 
         bell.lockForUser(event.recipientId());
         jdbc.sql("""
-                INSERT INTO social_notice(user_id, actor_id, post_id, reply_id, kind)
-                SELECT ?, ?, ?, ?, ? WHERE NOT social_hidden(?, ?)
+                INSERT INTO social_notice(user_id, actor_id, post_id, kind)
+                SELECT ?, ?, ?, 'POST_LIKE' WHERE NOT social_hidden(?, ?)
                 ON CONFLICT (post_id) WHERE kind = 'POST_LIKE' AND NOT is_read AND NOT reminder
                 DO UPDATE SET seq = nextval('notification_seq'), created_at = clock_timestamp(),
                     actor_id = excluded.actor_id
-                """ + RETURNING).params(event.recipientId(), event.actorId(), event.postId()).param(event.replyId()).params(
-                        event.replyId() == null ? "POST_LIKE" : "POST_REPLY", event.recipientId(), event.actorId())
+                """ + RETURNING).params(event.recipientId(), event.actorId(), event.postId(), event.recipientId(), event.actorId())
                 .query(SocialNoticeEvent.class).optional().ifPresent(notice -> {
-                    if (event.replyId() == null) {
-                        jdbc.sql("UPDATE social_reaction SET notice_id = ? WHERE post_id = ? AND user_id = ?")
-                                .params(notice.id(), event.postId(), event.actorId()).update();
-                    }
+                    jdbc.sql("UPDATE social_reaction SET notice_id = ? WHERE post_id = ? AND user_id = ?")
+                            .params(notice.id(), event.postId(), event.actorId()).update();
 
                     events.publishEvent(notice);
                 });
-    }
-
-    @EventListener
-    void followsSuperseded(MemberFollowEvent.Superseded event) {
-        signal(jdbc.sql("DELETE FROM social_notice WHERE follow_id IN (:follows) RETURNING user_id")
-                .param("follows", event.followIds()).query((row, index) -> row.getLong(1)).list());
-    }
-
-    @EventListener
-    void replyWithdrawn(PostActivityEvent.ReplyWithdrawn event) {
-        withdraw(event.recipientId(), "reply_id = ?", event.replyId());
-    }
-
-    @EventListener
-    void replyVisibilityChanged(PostActivityEvent.ReplyVisibilityChanged event) {
-        signal(jdbc.sql("SELECT user_id FROM social_notice WHERE reply_id = ?").param(event.replyId())
-                .query((row, index) -> row.getLong(1)).list());
-    }
-
-    @EventListener
-    void postWithdrawn(PostActivityEvent.PostWithdrawn event) {
-        withdraw(event.recipientId(), "kind = 'POST_LIKE' AND post_id = ?", event.postId());
-    }
-
-    /** Nothing is deleted: the lines come back with the restriction lifted. */
-    @EventListener
-    void restrictionChanged(MemberRestrictionEvent event) {
-        signal(event.block() ? List.of(event.viewer(), event.member()) : List.of(event.viewer()));
-    }
-
-    /** The lines about the comment reported, or its thread, leave the bell of the member who reported it. */
-    @EventListener
-    void contributionReported(ContributionReportedEvent event) {
-        signal(List.of(event.viewer()));
     }
 
     /** First: the follows this account leaves take their lines along, and nothing would tell whose bell held them. */
@@ -146,13 +118,13 @@ class SocialNoticeListener {
         List<Long> told = jdbc.sql(TOLD_OF).param("user", user).query((row, index) -> row.getLong(1)).list();
 
         jdbc.sql(ACTED_ALONE).param("user", user).update();
-        signal(told);
+        NotificationReadEvent.signal(events, told);
     }
 
     /** The lines of a conversation follow what the member still sees of it, muted or not. */
     @EventListener
     void directNoticesChanged(DirectActivityEvent.NoticesChanged event) {
-        signal(jdbc.sql("SELECT DISTINCT user_id FROM social_notice WHERE user_id = ? AND conversation_id = ?")
+        NotificationReadEvent.signal(events, jdbc.sql("SELECT DISTINCT user_id FROM social_notice WHERE user_id = ? AND conversation_id = ?")
                 .params(event.recipientId(), event.conversationId()).query((row, index) -> row.getLong(1)).list());
     }
 
@@ -178,26 +150,14 @@ class SocialNoticeListener {
                 AND NOT EXISTS (SELECT 1 FROM social_reaction r WHERE r.notice_id = n.id)
                 """).params(event.recipientId(), event.noticeId()).update();
 
-        signal(List.of(event.recipientId()));
+        NotificationReadEvent.signal(events, List.of(event.recipientId()));
     }
 
     @EventListener
     void reactionRemoved(DirectActivityEvent.ReactionRemoved event) {
-        withdraw(event.recipientId(), "kind = 'DM_REACTION' AND message_id = ?", event.messageId());
-    }
-
-    private void withdraw(long recipient, String lines, long about) {
-        bell.lockForUser(recipient);
-        int removed = jdbc.sql("DELETE FROM social_notice WHERE user_id = ? AND " + lines).params(recipient, about).update();
-
-        if (removed > 0) {
-            signal(List.of(recipient));
-        }
-    }
-
-    /** One signal for each member, however many of their lines moved. */
-    private void signal(List<Long> members) {
-        members.stream().distinct().forEach(member -> events.publishEvent(new NotificationReadEvent(member)));
+        bell.lockForUser(event.recipientId());
+        NotificationReadEvent.signal(events, jdbc.sql("DELETE FROM social_notice WHERE user_id = ? AND kind = 'DM_REACTION' AND message_id = ? RETURNING user_id")
+                .params(event.recipientId(), event.messageId()).query((row, index) -> row.getLong(1)).list());
     }
 
     private void announce(JdbcClient.StatementSpec write) {

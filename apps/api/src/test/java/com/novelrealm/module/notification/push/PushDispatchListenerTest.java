@@ -71,14 +71,20 @@ class PushDispatchListenerTest {
         listener = new PushDispatchListener(notificationService, deviceService, port, Runnable::run, scheduler);
     }
 
-    @Test
-    void transientFailuresRetryOnlyTheFailedDeviceAndRecheckEligibility() {
+    private List<Runnable> captureRetries() {
         var pending = new ArrayList<Runnable>();
         when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
             pending.add(call.getArgument(0, Runnable.class));
 
             return null;
         });
+
+        return pending;
+    }
+
+    @Test
+    void transientFailuresRetryOnlyTheFailedDeviceAndRecheckEligibility() {
+        var pending = captureRetries();
 
         var request = new PushRequest("device", Map.of("type", "MENTION"), true, null);
         answer = PushStatus.TRANSIENT;
@@ -93,12 +99,7 @@ class PushDispatchListenerTest {
 
     @Test
     void queuedRetriesAreBoundedAndReleaseCapacityWhenTheyRun() {
-        var pending = new ArrayList<Runnable>();
-        when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
-            pending.add(call.getArgument(0, Runnable.class));
-
-            return null;
-        });
+        var pending = captureRetries();
 
         var request = new PushRequest("device", Map.of("type", "MENTION"), true, null);
         answer = PushStatus.TRANSIENT;
@@ -149,6 +150,25 @@ class PushDispatchListenerTest {
                 .doesNotContainKey("excerpt")
                 .doesNotContainValue("Bien vu")
                 .doesNotContainKey("novelCoverUrl");
+    }
+
+    @Test
+    void aMarkBeforeRetryStopsThePushWithTheEarlierChapterTitle() {
+        var open = notification(NotificationType.COMMENT_REPLY);
+        var closed = new NotificationResponse(NOTIFICATION, 41L, NotificationType.COMMENT_REPLY, 2L, "Bob",
+                null, 3L, "Le roman", "/cover.png", 4L, 7, null, SourceKind.PASSAGE_COMMENT, 9L, 12, null,
+                1, false, Instant.EPOCH, NOVEL_REF, CHAPTER_REF.untitled(), false);
+        when(deviceService.tokensShowing(RECIPIENT, "COMMENT_REPLY")).thenReturn(List.of("a"));
+        when(notificationService.find(NOTIFICATION)).thenReturn(Optional.of(open)).thenReturn(Optional.of(closed));
+
+        var pending = captureRetries();
+        answer = PushStatus.TRANSIENT;
+        listener.onCreated(REPLY);
+        answer = PushStatus.SENT;
+        pending.getFirst().run();
+
+        assertThat(sent).hasSize(1);
+        assertThat(PushRequest.dataOf(RECIPIENT, closed).get("chapterRef")).doesNotContain("Le pont");
     }
 
     @Test

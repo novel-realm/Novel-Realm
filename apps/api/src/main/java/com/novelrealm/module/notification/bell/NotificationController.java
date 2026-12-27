@@ -68,9 +68,9 @@ class NotificationController {
     }
 
     @PostMapping("/comments/{kind}/{commentId}/read")
-    NotificationReadResponse markCommentRead(@PathVariable SourceKind kind, @PathVariable Long commentId,
+    NotificationReadResponse markCommentRead(@PathVariable SourceKind.Chapter kind, @PathVariable Long commentId,
             Authentication authentication) {
-        return notificationService.markCommentRead(authentication.getName(), kind, commentId);
+        return notificationService.markCommentRead(authentication.getName(), SourceKind.valueOf(kind.name()), commentId);
     }
 
     @PostMapping("/{id}/read")

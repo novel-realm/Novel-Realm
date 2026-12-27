@@ -30,12 +30,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
-import com.novelrealm.module.social.follow.MemberFollowEvent;
-import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
-import com.novelrealm.module.social.feed.PostActivityEvent;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.discussion.message.MessagePostedEvent;
+import com.novelrealm.module.discussion.message.ReplyPostedEvent;
+import com.novelrealm.module.messaging.delivery.DirectActivityEvent;
+import com.novelrealm.module.social.feed.PostActivityEvent;
+import com.novelrealm.module.social.follow.MemberFollowEvent.FollowNoticeKind;
+import com.novelrealm.module.social.follow.MemberFollowEvent;
 import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
+import com.novelrealm.platform.stream.InboxClient;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,12 +48,15 @@ class SocialInboxServiceIntegrationTest {
     private static final String INBOX = "/api/social/notifications";
 
     @Autowired private SocialNoticeListener listener;
+    @Autowired private PostCommentNoticeListener comments;
     @Autowired private SocialInboxService social;
+    @Autowired private SocialReceiptService receipts;
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
 
     private long reader;
     private String readerEmail;
+    private InboxRequest request;
     private long neighbour;
     private long opener;
     private long novel;
@@ -60,6 +66,7 @@ class SocialInboxServiceIntegrationTest {
     void prepare() {
         readerEmail = "reader" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
         reader = member(readerEmail);
+        request = new InboxRequest(readerEmail, InboxClient.CURRENT);
         neighbour = member("voisin" + UUID.randomUUID().toString().substring(0, 8) + "@example.test");
         opener = member("opener" + UUID.randomUUID().toString().substring(0, 8) + "@example.test");
         novel = jdbc.sql("""
@@ -78,6 +85,8 @@ class SocialInboxServiceIntegrationTest {
 
     @AfterEach
     void clean() {
+        jdbc.sql("DELETE FROM social_reply WHERE post_id IN (SELECT id FROM social_post WHERE novel_id = ?)")
+                .param(novel).update();
         Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", List.of(reader, neighbour, opener)).update();
     }
@@ -108,24 +117,24 @@ class SocialInboxServiceIntegrationTest {
         follow();
         mention("CHAPTER_COMMENT", chapterComment(false), null, "Second");
 
-        var alerts = social.alerts(readerEmail, 0, 20);
+        var alerts = social.alerts(request, 0, 20);
 
         assertThat(alerts).extracting(row -> row.kind()).containsExactly("MENTION", "MENTION");
         var key = alerts.getFirst().id();
         mvc.perform(put(INBOX + "/" + key + "/read").with(user(readerEmail))).andExpect(status().isNoContent());
         mvc.perform(put(INBOX + "/" + key + "/unread").with(user(readerEmail))).andExpect(status().isNoContent());
         assertThat(inbox().get("unreadCount").asLong()).isEqualTo(2);
-        assertThat(social.alerts(readerEmail, 0, 20)).containsExactly(alerts.getLast());
-        assertThat(social.active(readerEmail, List.of(key, alerts.getLast().id()))).containsExactly(alerts.getLast().id());
-        assertThat(social.target(readerEmail, key).read()).isFalse();
+        assertThat(social.alerts(request, 0, 20)).containsExactly(alerts.getLast());
+        assertThat(social.active(request, List.of(key, alerts.getLast().id()))).containsExactly(alerts.getLast().id());
+        assertThat(social.target(request, key).read()).isFalse();
         jdbc.sql("DELETE FROM social_follow WHERE follower_id = ?").param(neighbour).update();
         jdbc.sql("UPDATE social_follow_alert SET sent_at = now() - interval '25 hours' WHERE user_id = ?").param(reader).update();
         follow();
-        var latest = social.alerts(readerEmail, alerts.getLast().seq(), 20);
+        var latest = social.alerts(request, alerts.getLast().seq(), 20);
         assertThat(latest).extracting(row -> row.kind()).containsExactly("NEW_FOLLOWER");
         mvc.perform(put(INBOX + "/read").param("keys", key, latest.getFirst().id()).with(user(readerEmail)))
                 .andExpect(status().isNoContent());
-        assertThat(social.unreadCount(reader)).isOne();
+        assertThat(social.unreadCount(reader, InboxClient.CURRENT)).isOne();
     }
 
     private long follow() {
@@ -143,22 +152,22 @@ class SocialInboxServiceIntegrationTest {
         long reply = jdbc.sql("INSERT INTO social_reply(author_id, post_id, body) VALUES (?, ?, 'Reply') RETURNING id")
                 .params(neighbour, post).query(Long.class).single();
         jdbc.sql("INSERT INTO social_reaction(post_id, user_id) VALUES (?, ?)").params(post, neighbour).update();
-        listener.postChanged(new PostActivityEvent(reader, neighbour, post, reply));
-        listener.postChanged(new PostActivityEvent(reader, neighbour, post, null));
-        listener.postChanged(new PostActivityEvent(reader, reader, post, null));
+        comments.reply(new ReplyPostedEvent(reader, MessagePostedEvent.post(reply, neighbour, post, "Reply")));
+        listener.postChanged(new PostActivityEvent(reader, neighbour, post));
+        listener.postChanged(new PostActivityEvent(reader, reader, post));
 
-        var alerts = social.alerts(readerEmail, 0, 20);
+        var alerts = social.alerts(request, 0, 20);
 
         assertThat(alerts).extracting(row -> row.kind()).containsExactly("POST_REPLY", "POST_LIKE");
         assertThat(alerts).allMatch(row -> Long.valueOf(post).equals(row.postId()));
         jdbc.sql("DELETE FROM social_reaction WHERE post_id = ?").param(post).update();
-        assertThat(social.alerts(readerEmail, 0, 20)).containsExactly(alerts.getFirst());
-        social.readTarget(readerEmail, "POST", post);
-        assertThat(social.unreadCount(reader)).isZero();
-        social.read(readerEmail, alerts.getFirst().id(), false);
-        assertThat(social.unreadCount(reader)).isOne();
-        social.readTarget(readerEmail, "POST", post);
-        assertThat(social.unreadCount(reader)).isZero();
+        assertThat(social.alerts(request, 0, 20)).containsExactly(alerts.getFirst());
+        receipts.readTarget(request, "POST", post);
+        assertThat(social.unreadCount(reader, InboxClient.CURRENT)).isZero();
+        receipts.read(request, alerts.getFirst().id(), false);
+        assertThat(social.unreadCount(reader, InboxClient.CURRENT)).isOne();
+        receipts.readTarget(request, "POST", post);
+        assertThat(social.unreadCount(reader, InboxClient.CURRENT)).isZero();
     }
 
     @Test
@@ -167,12 +176,12 @@ class SocialInboxServiceIntegrationTest {
                 .param(reader).query(Long.class).single();
         long reply = jdbc.sql("INSERT INTO social_reply(author_id, post_id, body) VALUES (?, ?, ?) RETURNING id")
                 .params(neighbour, post, "a".repeat(201)).query(Long.class).single();
-        listener.postChanged(new PostActivityEvent(reader, neighbour, post, reply));
-        listener.postChanged(new PostActivityEvent(reader, neighbour, post, null));
+        comments.reply(new ReplyPostedEvent(reader, MessagePostedEvent.post(reply, neighbour, post, "Reply")));
+        listener.postChanged(new PostActivityEvent(reader, neighbour, post));
         jdbc.sql("INSERT INTO social_reaction(post_id, user_id) VALUES (?, ?)").params(post, neighbour).update();
 
         var notice = inbox().at("/items/0");
-        var target = social.target(readerEmail, notice.get("id").asString());
+        var target = social.target(request, notice.get("id").asString());
 
         assertThat(notice.get("kind").asString()).isEqualTo("POST_REPLY");
         assertThat(notice.get("replyId").asLong()).isEqualTo(reply);
@@ -194,12 +203,56 @@ class SocialInboxServiceIntegrationTest {
         jdbc.sql("INSERT INTO dm_reaction(message_id, user_id, emoji) VALUES (?, ?, '👍')").params(message, neighbour).update();
         listener.directChanged(new DirectActivityEvent(reader, neighbour, conversation, message));
 
-        var notice = social.alerts(readerEmail, 0, 20).getFirst();
+        var notice = social.alerts(request, 0, 20).getFirst();
 
         assertThat(notice.kind()).isEqualTo("DM_REACTION");
         assertThat(notice.conversationId()).isEqualTo(conversation);
         assertThat(notice.messageId()).isEqualTo(message);
         assertThat(notice.excerpt()).isNull();
+    }
+
+    @Test
+    void theInboxAlertsAndBellRecheckTheSavedBookAndTheLiveMarkBeforeQuotingAReply() throws Exception {
+        long root = passageComment(reader, null, true);
+        long reply = passageComment(neighbour, root, false);
+        notice("COMMENT_REPLY", "PASSAGE_COMMENT", reply, 3, "The ending");
+        var rows = new MemberRows(jdbc);
+        rows.library(reader, rows.edition(novel));
+
+        var row = inbox().at("/items/0");
+        String id = row.get("id").asString();
+        assertThat(row.get("excerpt").isNull()).isTrue();
+        assertThat(row.at("/chapterRef/title").asString()).isEmpty();
+        assertThat(bell("").at("/content/0/excerpt").isNull()).isTrue();
+        assertThat(social.alerts(request, 0, 20).getFirst().excerpt()).isNull();
+        assertThat(social.target(request, id).excerpt()).isNull();
+
+        rows.read(reader, chapter);
+        assertThat(social.target(request, id).excerpt()).isEqualTo("The ending");
+        jdbc.sql("UPDATE passage_annotation SET moderator_spoiler = true WHERE id = ?").param(reply).update();
+
+        assertThat(social.target(request, id).excerpt()).isNull();
+        assertThat(social.alerts(request, 0, 20).getFirst().excerpt()).isNull();
+        assertThat(bell("").at("/content/0/chapterRef/title").asString()).isEmpty();
+        assertThat(inbox().at("/items/0/excerpt").isNull()).isTrue();
+    }
+
+    @Test
+    void aPostReplyFollowsTheLinkedChapterWithoutQuotingOrInheritingTheRoot() throws Exception {
+        long post = jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, body, novel_id, chapter_id, is_spoiler)
+                VALUES (?, 'NOTE', 'Marked root', ?, ?, true) RETURNING id
+                """).params(reader, novel, chapter).query(Long.class).single();
+        long reply = jdbc.sql("INSERT INTO social_reply(author_id, post_id, body) VALUES (?, ?, ?) RETURNING id")
+                .params(neighbour, post, "An answer").query(Long.class).single();
+        comments.reply(new ReplyPostedEvent(reader, MessagePostedEvent.post(reply, neighbour, post, "Reply")));
+        readPrologue();
+
+        assertThat(inbox().at("/items/0/excerpt").isNull()).isTrue();
+        new MemberRows(jdbc).read(reader, chapter);
+
+        assertThat(inbox().at("/items/0/excerpt").asString()).isEqualTo("An answer");
+        assertThat(inbox().toString()).doesNotContain("Marked root");
     }
 
     private JsonNode bell(String query) throws Exception {
@@ -231,7 +284,7 @@ class SocialInboxServiceIntegrationTest {
         JsonNode items = inbox().get("items");
 
         assertThat(items.get(0).get("excerpt").isNull()).isTrue();
-        assertThat(items.get(0).at("/chapterRef/title").asString()).isEqualTo("Title");
+        assertThat(items.get(0).at("/chapterRef/title").asString()).isEmpty();
         assertThat(items.get(1).get("excerpt").asString()).isEqualTo("Quel chapitre");
     }
 
@@ -249,12 +302,12 @@ class SocialInboxServiceIntegrationTest {
     }
 
     @Test
-    void anUnmarkedReplyUnderAMarkedCommentKeepsItsTextClosedAsTheThreadDoes() throws Exception {
+    void anUnmarkedReplyUnderAMarkedCommentQuotesOnlyTheReply() throws Exception {
         long root = passageComment(opener, null, true);
         mention("PASSAGE_COMMENT", passageComment(neighbour, root, false), 3, "Le capitaine meurt");
 
-        assertThat(inbox().at("/items/0/excerpt").isNull()).isTrue();
-        assertThat(bell("").at("/content/0/excerpt").isNull()).isTrue();
+        assertThat(inbox().at("/items/0/excerpt").asString()).isEqualTo("Le capitaine meurt");
+        assertThat(bell("").at("/content/0/excerpt").asString()).isEqualTo("Le capitaine meurt");
     }
 
     /** Who restricts whom: the reader the opener of the thread, or the opener the reader, who mutes for himself alone. */
@@ -274,7 +327,7 @@ class SocialInboxServiceIntegrationTest {
 
         assertThat(inbox().get("items").size()).isEqualTo(lines);
         assertThat(inbox().get("unreadCount").asLong()).isEqualTo(lines);
-        assertThat(social.alerts(readerEmail, 0, 20)).hasSize(lines);
+        assertThat(social.alerts(request, 0, 20)).hasSize(lines);
         assertThat(bell("").get("content").size()).isEqualTo(lines);
 
         jdbc.sql("DELETE FROM social_restriction WHERE owner_id = ?").param(owner).update();

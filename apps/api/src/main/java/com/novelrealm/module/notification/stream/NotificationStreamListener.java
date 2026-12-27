@@ -32,6 +32,11 @@ class NotificationStreamListener {
         streamService.announce(event.recipientId());
     }
 
+    @TransactionalEventListener
+    void onPublication(SocialNoticeEvent.Publication event) {
+        event.notices().forEach(notice -> streamService.announce(notice.recipientId()));
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onRead(NotificationReadEvent event) {
         streamService.announce(event.userId());

@@ -2,8 +2,9 @@ package com.novelrealm.module.notification.push;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,7 +13,6 @@ import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -20,8 +20,6 @@ import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-
-import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.module.notification.bell.NotificationCreatedEvent;
 import com.novelrealm.module.notification.bell.NotificationResponse;
@@ -49,6 +47,8 @@ class PushDispatchListener {
 
     private record Signal(long recipient, String name) {}
 
+    record Delivery(long recipient, String kind, long group, Supplier<Optional<Content>> load) {}
+
     record Content(Map<String, String> data, BooleanSupplier current) {}
 
     private final NotificationService notificationService;
@@ -72,13 +72,13 @@ class PushDispatchListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCreated(NotificationCreatedEvent event) {
         long recipient = event.recipientId();
-        submit(recipient, () -> visible(recipient, event.type().name(), event.notificationId(), () ->
-                currentComment(event).map(row -> new Content(dataOf(recipient, row),
-                        () -> currentComment(event).filter(now -> now.seq().equals(row.seq())).isPresent()))));
-    }
+        Supplier<Optional<NotificationResponse>> current = () -> notificationService.find(event.notificationId())
+                .filter(row -> !row.read() && !row.actorDeleted());
 
-    private Optional<NotificationResponse> currentComment(NotificationCreatedEvent event) {
-        return notificationService.find(event.notificationId()).filter(row -> !row.read() && !row.actorDeleted());
+        submit(recipient, () -> visible(recipient, event.type().name(), event.notificationId(), () ->
+                current.get().map(row -> new Content(PushRequest.dataOf(recipient, row),
+                        () -> current.get().filter(now -> now.seq().equals(row.seq())
+                                && Objects.equals(now.chapterRef(), row.chapterRef())).isPresent()))));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -128,16 +128,19 @@ class PushDispatchListener {
 
     /** Load each eligible event once, then recheck its content and device before any retry. */
     void visible(long recipient, String kind, long group, Supplier<Optional<Content>> load) {
-        var tokens = deviceService.tokensShowing(recipient, kind);
+        visible(new Delivery(recipient, kind, group, load), deviceService.tokensShowing(recipient, kind));
+    }
 
+    void visible(Delivery delivery, List<String> tokens) {
         if (tokens.isEmpty()) {
             return;
         }
 
-        load.get().ifPresent(content -> {
+        delivery.load().get().ifPresent(content -> {
             for (String token : tokens) {
-                send(PushRequest.visible(token, content.data(), kind, group),
-                        () -> deviceService.tokensShowing(recipient, kind).contains(token) && content.current().getAsBoolean());
+                send(PushRequest.visible(token, content.data(), delivery.kind(), delivery.group()),
+                        () -> deviceService.tokensShowing(delivery.recipient(), delivery.kind()).contains(token)
+                                && content.current().getAsBoolean());
             }
         });
     }
@@ -188,38 +191,6 @@ class PushDispatchListener {
             retrySlots.release();
 
             throw ex;
-        }
-    }
-
-    /** The fields of the notification, as strings, those without a value left out. */
-    static Map<String, String> dataOf(Long recipientId, NotificationResponse notification) {
-        Map<String, String> data = new HashMap<>();
-        data.put("recipientId", recipientId.toString());
-        data.put("notificationId", notification.id().toString());
-        data.put("seq", notification.seq().toString());
-        data.put("type", notification.type().name());
-        putIfPresent(data, "actorPseudo", notification.actorPseudo());
-        putIfPresent(data, "novelId", notification.novelId());
-        putIfPresent(data, "novelTitle", notification.novelTitle());
-        putIfPresent(data, "chapterId", notification.chapterId());
-        putIfPresent(data, "chapterNumber", notification.chapterNumber());
-        putIfPresent(data, "commentKind", notification.commentKind());
-        putIfPresent(data, "commentId", notification.commentId());
-        putIfPresent(data, "blockIndex", notification.blockIndex());
-        data.put("eventCount", Integer.toString(notification.eventCount()));
-        putIfPresent(data, "novelRef", json(notification.novelRef()));
-        putIfPresent(data, "chapterRef", json(notification.chapterRef()));
-
-        return data;
-    }
-
-    private static @Nullable String json(@Nullable Object locator) {
-        return locator == null ? null : JsonMapper.shared().writeValueAsString(locator);
-    }
-
-    private static void putIfPresent(Map<String, String> data, String key, @Nullable Object value) {
-        if (value != null) {
-            data.put(key, value.toString());
         }
     }
 }
