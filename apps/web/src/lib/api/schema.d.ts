@@ -738,6 +738,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community/POST_COMMENT/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MemberSafety_reportPostComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community/{kind}/{id}/reports": {
         parameters: {
             query?: never;
@@ -1007,7 +1023,7 @@ export interface paths {
         delete: operations["MemberFollow_unfollow"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["MemberAlerts_update"];
         trace?: never;
     };
     "/api/me/gif-favorites": {
@@ -1954,6 +1970,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/passages/comments/{annotationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PassageComment_updatePassageComment"];
+        trace?: never;
+    };
     "/api/passages/comments/{annotationId}/reactions": {
         parameters: {
             query?: never;
@@ -2130,6 +2162,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/social/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PostComment_locate"];
+        put?: never;
+        post?: never;
+        delete: operations["PostComment_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["PostComment_update"];
+        trace?: never;
+    };
+    "/api/social/comments/{id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PostComment_reactors"];
+        put: operations["PostComment_react"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social/comments/{id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PostComment_vote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social/composer": {
         parameters: {
             query?: never;
@@ -2172,6 +2252,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SocialMedia_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social/mention-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MemberSuggestion_postMentionSuggestions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2383,7 +2479,7 @@ export interface paths {
         delete: operations["SocialPublication_withdraw"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["SocialPublication_updateSocialPost"];
         trace?: never;
     };
     "/api/social/posts/{id}/anchor": {
@@ -2402,6 +2498,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/social/posts/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PostComment_list"];
+        put?: never;
+        post: operations["PostComment_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social/posts/{id}/hidden": {
         parameters: {
             query?: never;
@@ -2413,6 +2525,22 @@ export interface paths {
         put: operations["PostModeration_hide"];
         post?: never;
         delete: operations["PostModeration_unhide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social/posts/{id}/mention-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PostComment_suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2849,7 +2977,11 @@ export interface components {
             myVote: number;
             pseudo: string | null;
             reactions: components["schemas"]["EmojiTallyResponse"][];
+            /** @default false */
+            removable: boolean;
             replies: components["schemas"]["ChapterCommentResponse"][];
+            /** @default false */
+            spoiler: boolean;
             /** Format: date-time */
             updatedAt: string;
             /** Format: int64 */
@@ -2953,6 +3085,7 @@ export interface components {
             mentionedUserIds?: number[] | null;
             /** Format: int64 */
             parentId?: number | null;
+            spoiler?: boolean | null;
         };
         CreatePassageCommentRequest: {
             /** Format: int32 */
@@ -2992,7 +3125,15 @@ export interface components {
         CreateSocialPostRequest: {
             /** Format: int64 */
             chapterId?: number | null;
+            /** Format: int32 */
+            gifHeight?: number | null;
+            gifId?: string | null;
+            gifPreviewUrl?: string | null;
+            gifUrl?: string | null;
+            /** Format: int32 */
+            gifWidth?: number | null;
             media?: components["schemas"]["PostMediaRequest"][] | null;
+            mentionedUserIds?: number[] | null;
             /** Format: int64 */
             novelId?: number | null;
             /** Format: int64 */
@@ -3120,6 +3261,7 @@ export interface components {
             objectId?: number | null;
             /** Format: int64 */
             replyToId?: number | null;
+            spoiler?: boolean | null;
             text?: string | null;
         };
         DirectMessageResponse: {
@@ -3149,6 +3291,10 @@ export interface components {
             /** Format: int64 */
             senderId: number;
             share: components["schemas"]["MessageShareResponse"] | null;
+            /** @default false */
+            spoiler: boolean;
+            /** @default false */
+            spoilerHidden: boolean;
             status: components["schemas"]["DeliveryStatus"] | null;
             text: string | null;
         };
@@ -3199,6 +3345,7 @@ export interface components {
         };
         EditRequest: {
             mentionedUserIds?: number[] | null;
+            spoiler?: boolean | null;
             text: string;
         };
         EditionAfterRequest: {
@@ -3269,6 +3416,11 @@ export interface components {
             /** Format: int64 */
             readTwoDays: number;
         };
+        /**
+         * @description The viewer's bell level for a member they follow.
+         * @enum {string}
+         */
+        FollowAlerts: "POSTS" | "POSTS_AND_REPLIES" | "REVIEWS" | "OFF";
         FollowRequestSummaryResponse: {
             faces: components["schemas"]["MemberFaceResponse"][];
             /** Format: int64 */
@@ -3394,6 +3546,9 @@ export interface components {
         MemberAction: "EDIT" | "SHARE" | "SETTINGS" | "FOLLOW" | "REQUEST_FOLLOW" | "CANCEL_REQUEST" | "UNFOLLOW" | "BLOCK" | "MUTE" | "UNMUTE" | "REPORT";
         /** @enum {string} */
         MemberActivityStatus: "SUSPENDED" | "NEW" | "ACTIVE" | "PAUSED" | "GONE";
+        MemberAlertsRequest: {
+            alerts: components["schemas"]["FollowAlerts"];
+        };
         /** @enum {string} */
         MemberAudience: "OWNER" | "MEMBERS" | "FOLLOWERS" | "LIMITED";
         /** @enum {string} */
@@ -3441,6 +3596,7 @@ export interface components {
             pseudo: string;
         };
         MemberFollowResponse: {
+            alerts?: components["schemas"]["FollowAlerts"] | null;
             relation: components["schemas"]["MemberRelationStatus"];
         };
         MemberInsightDetailResponse: {
@@ -3564,6 +3720,7 @@ export interface components {
             reason: components["schemas"]["SuggestionReasonResponse"] | null;
         };
         MemberSummaryResponse: {
+            alerts?: components["schemas"]["FollowAlerts"] | null;
             avatarUrl: string | null;
             bio: string | null;
             followsYou: boolean;
@@ -3594,11 +3751,16 @@ export interface components {
             author: components["schemas"]["DirectMemberResponse"] | null;
             available: boolean;
             bookTitle: string | null;
+            /** Format: int32 */
+            chapterNumber?: number | null;
             excerpt: string | null;
+            post?: components["schemas"]["SocialPostResponse"] | null;
             /** Format: int64 */
             postId: number;
             /** @default false */
             quoted: boolean;
+            /** Format: int32 */
+            rating?: number | null;
             spoiler: boolean;
             spoilerHidden: boolean;
             thumbnailUrl: string | null;
@@ -3606,12 +3768,18 @@ export interface components {
         MessageShareResponse: {
             /** Format: int32 */
             blockIndex: number | null;
+            card?: components["schemas"]["QuoteCardResponse"] | null;
             /** Format: int64 */
             chapterId: number | null;
             /** Format: int32 */
             chapterNumber: number | null;
             chapterRef: components["schemas"]["ChapterRefResponse"] | null;
+            chapterSourceNumber?: number | null;
+            chapterTitle?: string | null;
+            /** @default false */
+            chapterUnnumbered?: boolean | null;
             coverUrl: string | null;
+            novelAuthor?: string | null;
             /** Format: int64 */
             novelId: number;
             novelRef: components["schemas"]["NovelRefResponse"] | null;
@@ -3929,6 +4097,8 @@ export interface components {
             rating: number;
             /** Format: int64 */
             reviewId: number;
+            /** @default false */
+            spoiler: boolean;
             /** Format: date-time */
             writtenAt: string;
         };
@@ -4042,6 +4212,8 @@ export interface components {
             deleted: boolean;
             /** Format: int64 */
             dislikes: number;
+            /** @default false */
+            edited: boolean;
             /** Format: int32 */
             gifHeight: number | null;
             gifId: string | null;
@@ -4085,6 +4257,7 @@ export interface components {
             /** Format: int32 */
             chapterNumber: number | null;
             chapterRef: components["schemas"]["ChapterRefResponse"] | null;
+            chapterSourceNumber?: number | null;
             chapterTitle: string | null;
             /** @default false */
             chapterUnnumbered: boolean;
@@ -4098,9 +4271,22 @@ export interface components {
             /** Format: int64 */
             chapterId: number;
         };
+        PostCommentLocationResponse: {
+            comment: components["schemas"]["ChapterCommentResponse"];
+            /** Format: int32 */
+            page: number;
+            /** Format: int64 */
+            postId: number;
+            /** Format: int64 */
+            rootId: number;
+            /** Format: int32 */
+            size: number;
+        };
         PostContentResponse: {
             card: components["schemas"]["QuoteCardResponse"] | null;
+            gif?: components["schemas"]["PostGifResponse"] | null;
             media: components["schemas"]["PostMediaResponse"][];
+            mentions: components["schemas"]["MentionResponse"][];
             /** Format: int64 */
             quoteId: number | null;
             quotedText: string | null;
@@ -4110,6 +4296,15 @@ export interface components {
             reviewId: number | null;
             reviewText: string | null;
             text: string | null;
+        };
+        PostGifResponse: {
+            /** Format: int32 */
+            height: number | null;
+            id: string | null;
+            previewUrl: string;
+            url: string;
+            /** Format: int32 */
+            width: number | null;
         };
         PostMediaRequest: {
             alt?: string | null;
@@ -4131,6 +4326,8 @@ export interface components {
         PostVeilResponse: {
             /** Format: int32 */
             colour: number | null;
+            /** Format: int32 */
+            rating?: number | null;
             /** Format: float */
             ratio: number | null;
             /** Format: int64 */
@@ -4149,6 +4346,8 @@ export interface components {
             previewKind: string;
             /** Format: int64 */
             sentAt: number;
+            /** @default false */
+            spoilerHidden: boolean;
         };
         /** @enum {string} */
         ProfileTabKind: "QUOTES" | "COMMENTS" | "ACTIVITY" | "LIBRARY" | "STATS";
@@ -4158,6 +4357,7 @@ export interface components {
         PushDeviceRequest: {
             appVersion?: string | null;
             directEnabled?: boolean | null;
+            /** @description Comma-separated disabled kinds. FOLLOWED_POST covers followed posts and replies. MENTION covers posts and comments. */
             disabledKinds?: string | null;
             notificationsEnabled: boolean;
             reactionsEnabled: boolean;
@@ -4285,6 +4485,8 @@ export interface components {
             removed: boolean;
             /** Format: int64 */
             senderId: number;
+            /** @default false */
+            spoilerHidden: boolean;
         };
         /** @enum {string} */
         ReportReason: "SPOILER" | "HARASSMENT" | "INAPPROPRIATE" | "SPAM" | "OTHER" | "IMPERSONATION";
@@ -4350,6 +4552,8 @@ export interface components {
             pseudo: string;
             /** Format: int32 */
             rating: number;
+            /** @default false */
+            spoiler: boolean;
             /** Format: date-time */
             updatedAt: string;
             /** Format: int64 */
@@ -4363,6 +4567,7 @@ export interface components {
             distribution: {
                 [key: string]: number;
             };
+            novelAuthor?: string | null;
             /** @default false */
             reviewTextVisible: boolean;
         };
@@ -4506,6 +4711,8 @@ export interface components {
             /** Format: int64 */
             replyId: number | null;
             /** Format: int64 */
+            reviewId?: number | null;
+            /** Format: int64 */
             seq: number;
         };
         /** @enum {string} */
@@ -4518,6 +4725,8 @@ export interface components {
             content: components["schemas"]["PostContentResponse"] | null;
             /** @default false */
             deleted: boolean;
+            /** @default false */
+            edited: boolean;
             /** Format: int64 */
             id: number;
             kind: components["schemas"]["SocialPostKind"];
@@ -4533,6 +4742,8 @@ export interface components {
             spoiler: boolean;
             spoilerHidden: boolean;
             takenDown: boolean;
+            /** Format: date-time */
+            updatedAt: string;
             veil: components["schemas"]["PostVeilResponse"] | null;
         };
         SocialPreferencesRequest: {
@@ -4977,12 +5188,27 @@ export interface components {
         UpdateChapterCommentRequest: {
             body: string;
             mentionedUserIds?: number[] | null;
+            spoiler?: boolean | null;
+        };
+        UpdatePassageCommentRequest: {
+            body: string;
+            mentionedUserIds?: number[] | null;
+            spoiler?: boolean | null;
         };
         UpdateProfileRequest: {
             bio?: string | null;
             /** @description Member language tag. Omitting it or sending null preserves the current language. */
             language?: string | null;
             pseudo?: string | null;
+        };
+        UpdateSocialPostRequest: {
+            /** Format: int64 */
+            chapterId?: number | null;
+            mentionedUserIds?: number[] | null;
+            /** Format: int64 */
+            novelId?: number | null;
+            spoiler?: boolean | null;
+            text?: string | null;
         };
         UpsertReviewRequest: {
             body?: string | null;
@@ -4993,6 +5219,7 @@ export interface components {
             expectedReviewId?: number | null;
             /** Format: int32 */
             rating: number;
+            spoiler?: boolean | null;
         };
         UserResponse: {
             admin: boolean;
@@ -5182,6 +5409,7 @@ export type ErrorResponse = components['schemas']['ErrorResponse'];
 export type EventKind = components['schemas']['EventKind'];
 export type FieldViolation = components['schemas']['FieldViolation'];
 export type FirstStepsResponse = components['schemas']['FirstStepsResponse'];
+export type FollowAlerts = components['schemas']['FollowAlerts'];
 export type FollowRequestSummaryResponse = components['schemas']['FollowRequestSummaryResponse'];
 export type FoundMemberResponse = components['schemas']['FoundMemberResponse'];
 export type FoundNovelResponse = components['schemas']['FoundNovelResponse'];
@@ -5202,6 +5430,7 @@ export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
 export type MemberAction = components['schemas']['MemberAction'];
 export type MemberActivityStatus = components['schemas']['MemberActivityStatus'];
+export type MemberAlertsRequest = components['schemas']['MemberAlertsRequest'];
 export type MemberAudience = components['schemas']['MemberAudience'];
 export type MemberCommentKind = components['schemas']['MemberCommentKind'];
 export type MemberCommentResponse = components['schemas']['MemberCommentResponse'];
@@ -5265,7 +5494,9 @@ export type PassageReactionResponse = components['schemas']['PassageReactionResp
 export type PinnedPostRequest = components['schemas']['PinnedPostRequest'];
 export type PostBookResponse = components['schemas']['PostBookResponse'];
 export type PostChapterRequest = components['schemas']['PostChapterRequest'];
+export type PostCommentLocationResponse = components['schemas']['PostCommentLocationResponse'];
 export type PostContentResponse = components['schemas']['PostContentResponse'];
+export type PostGifResponse = components['schemas']['PostGifResponse'];
 export type PostMediaRequest = components['schemas']['PostMediaRequest'];
 export type PostMediaResponse = components['schemas']['PostMediaResponse'];
 export type PostShape = components['schemas']['PostShape'];
@@ -5371,7 +5602,9 @@ export type TypingRequest = components['schemas']['TypingRequest'];
 export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
 export type UnreadResponse = components['schemas']['UnreadResponse'];
 export type UpdateChapterCommentRequest = components['schemas']['UpdateChapterCommentRequest'];
+export type UpdatePassageCommentRequest = components['schemas']['UpdatePassageCommentRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
+export type UpdateSocialPostRequest = components['schemas']['UpdateSocialPostRequest'];
 export type UpsertReviewRequest = components['schemas']['UpsertReviewRequest'];
 export type UserResponse = components['schemas']['UserResponse'];
 export type UserSearchResponse = components['schemas']['UserSearchResponse'];
@@ -7632,6 +7865,55 @@ export interface operations {
             };
         };
     };
+    MemberSafety_reportPostComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialReportRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     MemberSafety_reportContribution: {
         parameters: {
             query?: never;
@@ -8383,6 +8665,57 @@ export interface operations {
             };
         };
     };
+    MemberAlerts_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberAlertsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberFollowResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     GifFavorite_list: {
         parameters: {
             query?: never;
@@ -8760,6 +9093,7 @@ export interface operations {
                 days?: number;
                 page?: number;
                 size?: number;
+                novelIds?: number[];
             };
             header?: never;
             path?: never;
@@ -11406,6 +11740,57 @@ export interface operations {
             };
         };
     };
+    PassageComment_updatePassageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                annotationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePassageCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageCommentResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PassageComment_commentReactors: {
         parameters: {
             query?: never;
@@ -11967,6 +12352,283 @@ export interface operations {
             };
         };
     };
+    PostComment_locate: {
+        parameters: {
+            query?: {
+                sort?: string;
+                size?: number;
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostCommentLocationResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_update: {
+        parameters: {
+            query?: {
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChapterCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCommentResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_reactors: {
+        parameters: {
+            query?: {
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactorResponse"][];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_react: {
+        parameters: {
+            query?: {
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactToCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentReactionsResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_vote: {
+        parameters: {
+            query?: {
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoteOnCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentVotesResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     Composer_context: {
         parameters: {
             query?: never;
@@ -12066,6 +12728,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SocialMediaResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MemberSuggestion_postMentionSuggestions: {
+        parameters: {
+            query?: {
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionSuggestionResponse"][];
                 };
             };
             /** @description Not authenticated */
@@ -12619,6 +13319,57 @@ export interface operations {
             };
         };
     };
+    SocialPublication_updateSocialPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSocialPostRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPostResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     SocialPublication_anchor: {
         parameters: {
             query?: {
@@ -12639,6 +13390,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteAnchorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_list: {
+        parameters: {
+            query?: {
+                sort?: string;
+                page?: number;
+                size?: number;
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseChapterCommentResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_create: {
+        parameters: {
+            query?: {
+                reveal?: boolean;
+            };
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChapterCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCommentResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
                 };
             };
             /** @description Not authenticated */
@@ -12712,6 +13561,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostComment_suggest: {
+        parameters: {
+            query?: {
+                query?: string;
+                replyTo?: number;
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionSuggestionResponse"][];
+                };
             };
             /** @description Not authenticated */
             401: {

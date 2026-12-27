@@ -688,11 +688,19 @@
             },
             "type": "array"
           },
+          "removable": {
+            "default": false,
+            "type": "boolean"
+          },
           "replies": {
             "items": {
               "$ref": "#/components/schemas/ChapterCommentResponse"
             },
             "type": "array"
+          },
+          "spoiler": {
+            "default": false,
+            "type": "boolean"
           },
           "updatedAt": {
             "format": "date-time",
@@ -725,7 +733,9 @@
           "myVote",
           "pseudo",
           "reactions",
+          "removable",
           "replies",
+          "spoiler",
           "updatedAt",
           "userId"
         ],
@@ -1086,6 +1096,10 @@
             "format": "int64",
             "nullable": true,
             "type": "integer"
+          },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1243,12 +1257,50 @@
             "nullable": true,
             "type": "integer"
           },
+          "gifHeight": {
+            "format": "int32",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "gifId": {
+            "maxLength": 100,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "gifPreviewUrl": {
+            "maxLength": 500,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "gifUrl": {
+            "maxLength": 500,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "gifWidth": {
+            "format": "int32",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
           "media": {
             "items": {
               "$ref": "#/components/schemas/PostMediaRequest"
             },
             "maxItems": 4,
             "minItems": 0,
+            "nullable": true,
+            "type": "array"
+          },
+          "mentionedUserIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
             "nullable": true,
             "type": "array"
           },
@@ -1766,6 +1818,10 @@
             "nullable": true,
             "type": "integer"
           },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "text": {
             "maxLength": 2000,
             "nullable": true,
@@ -1870,6 +1926,14 @@
             ],
             "nullable": true
           },
+          "spoiler": {
+            "default": false,
+            "type": "boolean"
+          },
+          "spoilerHidden": {
+            "default": false,
+            "type": "boolean"
+          },
           "status": {
             "allOf": [
               {
@@ -1902,6 +1966,8 @@
           "reply",
           "senderId",
           "share",
+          "spoiler",
+          "spoilerHidden",
           "status",
           "text"
         ],
@@ -2083,6 +2149,10 @@
             "minItems": 0,
             "nullable": true,
             "type": "array"
+          },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
           },
           "text": {
             "maxLength": 2000,
@@ -2406,6 +2476,10 @@
                 "status": 400
               },
               "FILE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "FOLLOW_ALERTS_REQUIRED": {
                 "args": [],
                 "status": 400
               },
@@ -3428,6 +3502,10 @@
                 "args": [],
                 "status": 400
               },
+              "FOLLOW_ALERTS_REQUIRED": {
+                "args": [],
+                "status": 400
+              },
               "GIFS_DISABLED": {
                 "args": [],
                 "status": 503
@@ -4272,6 +4350,16 @@
         ],
         "type": "object"
       },
+      "FollowAlerts": {
+        "description": "The viewer's bell level for a member they follow.",
+        "enum": [
+          "POSTS",
+          "POSTS_AND_REPLIES",
+          "REVIEWS",
+          "OFF"
+        ],
+        "type": "string"
+      },
       "FollowRequestSummaryResponse": {
         "properties": {
           "faces": {
@@ -4733,6 +4821,17 @@
         ],
         "type": "string"
       },
+      "MemberAlertsRequest": {
+        "properties": {
+          "alerts": {
+            "$ref": "#/components/schemas/FollowAlerts"
+          }
+        },
+        "required": [
+          "alerts"
+        ],
+        "type": "object"
+      },
       "MemberAudience": {
         "enum": [
           "OWNER",
@@ -4913,6 +5012,14 @@
       },
       "MemberFollowResponse": {
         "properties": {
+          "alerts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowAlerts"
+              }
+            ],
+            "nullable": true
+          },
           "relation": {
             "$ref": "#/components/schemas/MemberRelationStatus"
           }
@@ -5396,6 +5503,14 @@
       },
       "MemberSummaryResponse": {
         "properties": {
+          "alerts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowAlerts"
+              }
+            ],
+            "nullable": true
+          },
           "avatarUrl": {
             "nullable": true,
             "type": "string"
@@ -5515,9 +5630,22 @@
             "nullable": true,
             "type": "string"
           },
+          "chapterNumber": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
           "excerpt": {
             "nullable": true,
             "type": "string"
+          },
+          "post": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SocialPostResponse"
+              }
+            ],
+            "nullable": true
           },
           "postId": {
             "format": "int64",
@@ -5526,6 +5654,11 @@
           "quoted": {
             "default": false,
             "type": "boolean"
+          },
+          "rating": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
           },
           "spoiler": {
             "type": "boolean"
@@ -5558,6 +5691,14 @@
             "nullable": true,
             "type": "integer"
           },
+          "card": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuoteCardResponse"
+              }
+            ],
+            "nullable": true
+          },
           "chapterId": {
             "format": "int64",
             "nullable": true,
@@ -5576,7 +5717,24 @@
             ],
             "nullable": true
           },
+          "chapterSourceNumber": {
+            "nullable": true,
+            "type": "number"
+          },
+          "chapterTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "chapterUnnumbered": {
+            "default": false,
+            "nullable": true,
+            "type": "boolean"
+          },
           "coverUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "novelAuthor": {
             "nullable": true,
             "type": "string"
           },
@@ -6784,6 +6942,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "spoiler": {
+            "default": false,
+            "type": "boolean"
+          },
           "writtenAt": {
             "format": "date-time",
             "type": "string"
@@ -6796,6 +6958,7 @@
           "pseudo",
           "rating",
           "reviewId",
+          "spoiler",
           "writtenAt"
         ],
         "type": "object"
@@ -7155,6 +7318,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "edited": {
+            "default": false,
+            "type": "boolean"
+          },
           "gifHeight": {
             "format": "int32",
             "nullable": true,
@@ -7235,6 +7402,7 @@
           "createdAt",
           "deleted",
           "dislikes",
+          "edited",
           "gifHeight",
           "gifId",
           "gifPreviewUrl",
@@ -7332,6 +7500,10 @@
             ],
             "nullable": true
           },
+          "chapterSourceNumber": {
+            "nullable": true,
+            "type": "number"
+          },
           "chapterTitle": {
             "nullable": true,
             "type": "string"
@@ -7388,6 +7560,37 @@
         ],
         "type": "object"
       },
+      "PostCommentLocationResponse": {
+        "properties": {
+          "comment": {
+            "$ref": "#/components/schemas/ChapterCommentResponse"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "postId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rootId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comment",
+          "page",
+          "postId",
+          "rootId",
+          "size"
+        ],
+        "type": "object"
+      },
       "PostContentResponse": {
         "properties": {
           "card": {
@@ -7398,9 +7601,23 @@
             ],
             "nullable": true
           },
+          "gif": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PostGifResponse"
+              }
+            ],
+            "nullable": true
+          },
           "media": {
             "items": {
               "$ref": "#/components/schemas/PostMediaResponse"
+            },
+            "type": "array"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/MentionResponse"
             },
             "type": "array"
           },
@@ -7435,12 +7652,45 @@
         "required": [
           "card",
           "media",
+          "mentions",
           "quoteId",
           "quotedText",
           "rating",
           "reviewId",
           "reviewText",
           "text"
+        ],
+        "type": "object"
+      },
+      "PostGifResponse": {
+        "properties": {
+          "height": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "previewUrl": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "height",
+          "id",
+          "previewUrl",
+          "url",
+          "width"
         ],
         "type": "object"
       },
@@ -7510,6 +7760,11 @@
             "nullable": true,
             "type": "integer"
           },
+          "rating": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
           "ratio": {
             "format": "float",
             "nullable": true,
@@ -7564,13 +7819,18 @@
           "sentAt": {
             "format": "int64",
             "type": "integer"
+          },
+          "spoilerHidden": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
           "messageId",
           "preview",
           "previewKind",
-          "sentAt"
+          "sentAt",
+          "spoilerHidden"
         ],
         "type": "object"
       },
@@ -7609,6 +7869,7 @@
             "type": "boolean"
           },
           "disabledKinds": {
+            "description": "Comma-separated disabled kinds. FOLLOWED_POST covers followed posts and replies. MENTION covers posts and comments.",
             "maxLength": 512,
             "minLength": 0,
             "nullable": true,
@@ -8094,6 +8355,10 @@
           "senderId": {
             "format": "int64",
             "type": "integer"
+          },
+          "spoilerHidden": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -8101,7 +8366,8 @@
           "id",
           "kind",
           "removed",
-          "senderId"
+          "senderId",
+          "spoilerHidden"
         ],
         "type": "object"
       },
@@ -8321,6 +8587,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "spoiler": {
+            "default": false,
+            "type": "boolean"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -8339,6 +8609,7 @@
           "postId",
           "pseudo",
           "rating",
+          "spoiler",
           "updatedAt",
           "userId"
         ],
@@ -8360,6 +8631,10 @@
               "type": "integer"
             },
             "type": "object"
+          },
+          "novelAuthor": {
+            "nullable": true,
+            "type": "string"
           },
           "reviewTextVisible": {
             "default": false,
@@ -8874,6 +9149,11 @@
             "nullable": true,
             "type": "integer"
           },
+          "reviewId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "seq": {
             "format": "int64",
             "type": "integer"
@@ -8944,6 +9224,10 @@
             "default": false,
             "type": "boolean"
           },
+          "edited": {
+            "default": false,
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -8979,6 +9263,10 @@
           "takenDown": {
             "type": "boolean"
           },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "veil": {
             "allOf": [
               {
@@ -8994,6 +9282,7 @@
           "book",
           "content",
           "deleted",
+          "edited",
           "id",
           "kind",
           "mine",
@@ -9004,6 +9293,7 @@
           "spoiler",
           "spoilerHidden",
           "takenDown",
+          "updatedAt",
           "veil"
         ],
         "type": "object"
@@ -10797,6 +11087,35 @@
             },
             "nullable": true,
             "type": "array"
+          },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "UpdatePassageCommentRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "mentionedUserIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
           }
         },
         "required": [
@@ -10828,6 +11147,43 @@
         },
         "type": "object"
       },
+      "UpdateSocialPostRequest": {
+        "properties": {
+          "chapterId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "mentionedUserIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "novelId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UpsertReviewRequest": {
         "properties": {
           "body": {
@@ -10848,6 +11204,10 @@
             "maximum": 5,
             "minimum": 1,
             "type": "integer"
+          },
+          "spoiler": {
+            "nullable": true,
+            "type": "boolean"
           }
         },
         "required": [
@@ -11117,6 +11477,10 @@
                 "status": 400
               },
               "FILE_TOO_LARGE": {
+                "args": [],
+                "status": 400
+              },
+              "FOLLOW_ALERTS_REQUIRED": {
                 "args": [],
                 "status": 400
               },
@@ -15110,6 +15474,63 @@
         ]
       }
     },
+    "/api/community/POST_COMMENT/{id}/reports": {
+      "post": {
+        "operationId": "MemberSafety_reportPostComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberSafety"
+        ]
+      }
+    },
     "/api/community/{kind}/{id}/reports": {
       "post": {
         "operationId": "MemberSafety_reportContribution",
@@ -15925,6 +16346,68 @@
           "MemberFollow"
         ]
       },
+      "patch": {
+        "operationId": "MemberAlerts_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memberId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberAlertsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberFollowResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberAlerts"
+        ]
+      },
       "put": {
         "operationId": "MemberFollow_follow",
         "parameters": [
@@ -16420,6 +16903,18 @@
             "schema": {
               "format": "int32",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "novelIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": "array"
             }
           }
         ],
@@ -19794,6 +20289,70 @@
         ]
       }
     },
+    "/api/passages/comments/{annotationId}": {
+      "patch": {
+        "operationId": "PassageComment_updatePassageComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "annotationId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePassageCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassageCommentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PassageComment"
+        ]
+      }
+    },
     "/api/passages/comments/{annotationId}/reactions": {
       "get": {
         "operationId": "PassageComment_commentReactors",
@@ -20435,6 +20994,382 @@
         ]
       }
     },
+    "/api/social/comments/{id}": {
+      "delete": {
+        "operationId": "PostComment_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      },
+      "get": {
+        "operationId": "PostComment_locate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCommentLocationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      },
+      "patch": {
+        "operationId": "PostComment_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChapterCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCommentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      }
+    },
+    "/api/social/comments/{id}/reactions": {
+      "get": {
+        "operationId": "PostComment_reactors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReactorResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      },
+      "put": {
+        "operationId": "PostComment_react",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactToCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentReactionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      }
+    },
+    "/api/social/comments/{id}/vote": {
+      "put": {
+        "operationId": "PostComment_vote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoteOnCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentVotesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      }
+    },
     "/api/social/composer": {
       "get": {
         "operationId": "Composer_context",
@@ -20582,6 +21517,53 @@
         },
         "tags": [
           "SocialMedia"
+        ]
+      }
+    },
+    "/api/social/mention-suggestions": {
+      "get": {
+        "operationId": "MemberSuggestion_postMentionSuggestions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MentionSuggestionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "MemberSuggestion"
         ]
       }
     },
@@ -21205,6 +22187,68 @@
         "tags": [
           "SocialFeed"
         ]
+      },
+      "patch": {
+        "operationId": "SocialPublication_updateSocialPost",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSocialPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPostResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialPublication"
+        ]
       }
     },
     "/api/social/posts/{id}/anchor": {
@@ -21257,6 +22301,165 @@
         },
         "tags": [
           "SocialPublication"
+        ]
+      }
+    },
+    "/api/social/posts/{id}/comments": {
+      "get": {
+        "operationId": "PostComment_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseChapterCommentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
+        ]
+      },
+      "post": {
+        "operationId": "PostComment_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "nullable": true,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChapterCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCommentResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
         ]
       }
     },
@@ -21329,6 +22532,80 @@
         },
         "tags": [
           "PostModeration"
+        ]
+      }
+    },
+    "/api/social/posts/{id}/mention-suggestions": {
+      "get": {
+        "operationId": "PostComment_suggest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replyTo",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MentionSuggestionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostComment"
         ]
       }
     },
