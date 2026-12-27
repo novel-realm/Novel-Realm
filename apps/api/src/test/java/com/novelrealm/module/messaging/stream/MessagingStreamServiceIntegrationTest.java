@@ -66,6 +66,22 @@ class MessagingStreamServiceIntegrationTest {
     }
 
     @Test
+    void eachMessagingStreamCountsOnlyTheNoticesItsDeviceUnderstands() throws Exception {
+        var classic = open(request(bob, "phone").header("User-Agent", "okhttp/5.0.0").build());
+        var current = open(request(bob, "tablet").header("User-Agent", "okhttp/5.0.0").header("X-Inbox", "2").build());
+        jdbc.sql("""
+                WITH post AS (INSERT INTO social_post(author_id, kind, body) VALUES (?, 'NOTE', 'Hi') RETURNING id, author_id)
+                INSERT INTO social_notice(user_id, actor_id, post_id, kind)
+                SELECT ?, author_id, id, 'POST_MENTION' FROM post
+                """).params(alice.id(), bob.id()).update();
+
+        api.follow(alice, bob);
+
+        assertThat(nextData(classic)).hasValueSatisfying(data -> assertThat(data).contains("\"unreadCount\":1"));
+        assertThat(nextData(current)).hasValueSatisfying(data -> assertThat(data).contains("\"unreadCount\":2"));
+    }
+
+    @Test
     void aDeviceThatReconnectsEndsItsOwnPreviousStreamAndNoOther() throws Exception {
         api.follow(bob, alice);
         long chat = api.open(alice, bob);
@@ -112,20 +128,27 @@ class MessagingStreamServiceIntegrationTest {
         long message = api.send(bob, chat, "Open again");
 
         assertThat(nextData(blocked)).hasValueSatisfying(data -> assertThat(data).contains("RECEIPT", "\"messageId\":" + received));
-        assertThat(nextData(blocker)).as("the bell follows the lifted block")
-                .hasValueSatisfying(data -> assertThat(data).contains("unreadCount"));
+        assertThat(List.of(nextData(blocker).orElseThrow(), nextData(blocker).orElseThrow()))
+                .as("only the bell and an anonymous refresh follow the lifted block")
+                .satisfiesExactlyInAnyOrder(
+                        data -> assertThat(data).contains("unreadCount"),
+                        data -> assertThat(data).contains("\"kind\":\"REFRESH\"", "\"conversationId\":null", "\"messageId\":null"));
         assertThat(nextData(blocker)).hasValueSatisfying(data -> assertThat(data).contains("\"messageId\":" + message));
     }
 
     @Test
     void aDeviceIdOutsideLettersDigitsAndDashesIsRefused() throws Exception {
-        var response = http.send(request(bob, "phone%20one"), HttpResponse.BodyHandlers.discarding());
+        var response = http.send(request(bob, "phone%20one").build(), HttpResponse.BodyHandlers.discarding());
 
         assertThat(response.statusCode()).isEqualTo(400);
     }
 
     private BufferedReader stream(Member member, String device) throws Exception {
-        HttpResponse<InputStream> response = http.send(request(member, device), HttpResponse.BodyHandlers.ofInputStream());
+        return open(request(member, device).build());
+    }
+
+    private BufferedReader open(HttpRequest request) throws Exception {
+        HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
         assertThat(response.statusCode()).isEqualTo(200);
         var reader = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8));
         readers.add(reader);
@@ -136,10 +159,10 @@ class MessagingStreamServiceIntegrationTest {
         return reader;
     }
 
-    private HttpRequest request(Member member, String device) {
+    private HttpRequest.Builder request(Member member, String device) {
         var uri = URI.create("http://127.0.0.1:" + port + STREAM + "?device=" + device);
 
-        return HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + member.token()).GET().build();
+        return HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + member.token()).GET();
     }
 
     /** The data of the next event, or nothing once the server ended the stream. */

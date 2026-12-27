@@ -1,8 +1,8 @@
 package com.novelrealm.module.messaging.share;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -32,13 +32,10 @@ public class MessageShareService {
         this.feed = feed;
     }
 
-    /**
-     * The card a message keeps of a novel, a chapter or a quote. A post keeps none, since every reader of the message
-     * reads it live with their own rights: its sender must only be able to see it now.
-     */
-    public @Nullable MessageShareResponse capture(long sender, MessageKind kind, long objectId) {
+    /** A post keeps only its id because every reader must still have access to the live post. */
+    public @Nullable Snapshot capture(long sender, MessageKind kind, long objectId) {
         if (kind == MessageKind.POST) {
-            var post = feed.posts(sender, List.of(objectId), true).get(objectId);
+            var post = feed.posts(sender, List.of(objectId), false).get(objectId);
 
             if (post == null || post.takenDown() || post.deleted()) {
                 throw MessagingAccessService.unavailable();
@@ -50,8 +47,7 @@ public class MessageShareService {
         if (kind == MessageKind.NOVEL) {
             var novel = novels.requireNovel(objectId);
 
-            return new MessageShareResponse(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null, false,
-                    false, null, null);
+            return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null);
         }
 
         var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId) : null;
@@ -60,12 +56,14 @@ public class MessageShareService {
         var novel = novels.requireNovel(chapter.novelId());
         String excerpt = quote == null ? null : quote.text();
 
-        return new MessageShareResponse(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
-                anchor == null ? null : objectId, anchor != null && anchor.alive() ? anchor.blockIndex() : null, excerpt, false,
-                false, null, null);
+        return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
+                anchor == null ? null : objectId, anchor != null && anchor.alive() ? anchor.blockIndex() : null, excerpt);
     }
 
-    public QuoteAnchorResponse anchor(long owner, @Nullable MessageShareResponse share) {
+    public record Snapshot(long novelId, String novelTitle, @Nullable String coverUrl, @Nullable Long chapterId,
+            @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText) {}
+
+    public QuoteAnchorResponse anchor(long owner, @Nullable MessageShareResponse share, boolean reveal) {
         if (share != null && share.spoilerHidden()) {
             throw new ApiException(MessagingErrorKind.SHARED_QUOTE_HIDDEN);
         }
@@ -74,26 +72,15 @@ public class MessageShareService {
             throw MessagingAccessService.unavailable();
         }
 
-        return quotes.resolveAnchor(owner, share.quoteId());
+        return quotes.resolveAnchor(owner, share.quoteId(), reveal || !share.spoiler());
     }
 
-    /**
-     * The posts the messages share, by message, as the viewer may see them now. A post passes the Fil's own gate,
-     * {@code spoiler_open}, never veiled for the sender of the message, nor once the viewer asked to reveal it.
-     */
-    public Map<Long, MessagePostResponse> posts(long viewer, List<PostShare> requested) {
-        var result = new HashMap<Long, MessagePostResponse>();
+    public Map<Long, MessagePostResponse> posts(long viewer, List<PostShare> requested, boolean reveal, boolean preview) {
+        var seen = feed.posts(viewer, requested.stream().map(PostShare::postId).distinct().toList(), reveal);
 
-        for (boolean reveal : new boolean[] {false, true}) {
-            var batch = requested.stream().filter(share -> share.reveal() == reveal).toList();
-            var seen = feed.posts(viewer, batch.stream().map(PostShare::postId).distinct().toList(), reveal);
-
-            batch.forEach(share -> result.put(share.messageId(), MessagePostResponse.of(share.postId(), seen.get(share.postId()))));
-        }
-
-        return result;
+        return requested.stream().collect(Collectors.toMap(PostShare::messageId, share -> MessagePostResponse.of(
+                share.postId(), seen.get(share.postId()), preview, share.marked())));
     }
 
-    /** A message that shares a post, and whether its viewer sees the post unveiled whatever their progress. */
-    public record PostShare(long messageId, long postId, boolean reveal) {}
+    public record PostShare(long messageId, long postId, boolean marked) {}
 }

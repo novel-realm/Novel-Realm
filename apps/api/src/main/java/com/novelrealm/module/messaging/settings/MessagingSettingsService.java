@@ -1,6 +1,7 @@
 package com.novelrealm.module.messaging.settings;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +10,9 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
+import com.novelrealm.module.messaging.stream.MessagingEvent;
+import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
+import com.novelrealm.module.social.feed.PostActivityEvent;
 
 @Service
 public class MessagingSettingsService {
@@ -48,6 +52,8 @@ public class MessagingSettingsService {
         }
 
         directory.lockWriter(user);
+        var before = get(user);
+
         jdbc.sql("""
                 INSERT INTO dm_settings(user_id, audience, read_receipts, push_previews)
                 VALUES (:user, :audience, coalesce(:receipts, true), coalesce(:previews, true))
@@ -67,6 +73,29 @@ public class MessagingSettingsService {
             events.publishEvent(new DirectAlertEvent(user));
         }
 
-        return get(user);
+        var updated = get(user);
+
+        if (updated.effectiveAudience() != before.effectiveAudience()) {
+            refreshPartners(user);
+        }
+
+        return updated;
+    }
+
+    @EventListener
+    void profileChanged(PostActivityEvent.AudienceChanged event) {
+        refreshPartners(event.authorId());
+    }
+
+    /** A profile change can close both the writing field and posts shared in an existing chat. */
+    private void refreshPartners(long user) {
+        jdbc.sql("""
+                SELECT p.user_id, p.conversation_id FROM dm_member m JOIN dm_member p USING (conversation_id)
+                JOIN dm_conversation c ON c.id = m.conversation_id
+                WHERE m.user_id = ? AND p.user_id <> m.user_id AND c.first_sender IS NOT NULL
+                    AND m.state = 'ACTIVE' AND p.state = 'ACTIVE' AND
+                """ + MessagingAccessService.readableBy("m", "p") + " AND " + MessagingAccessService.readableBy("p", "m"))
+                .param(user).query((row, index) -> new MessagingEvent(row.getLong(1), row.getLong(2), null,
+                        EventKind.CONVERSATION, null)).list().forEach(events::publishEvent);
     }
 }

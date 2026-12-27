@@ -2,6 +2,7 @@ package com.novelrealm.module.messaging.sending;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -18,10 +19,11 @@ import com.novelrealm.module.discussion.message.MentionValidator;
 import com.novelrealm.module.messaging.access.ConversationAccessProjection;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
+import com.novelrealm.module.messaging.composition.DirectMessageRequest;
 import com.novelrealm.module.messaging.composition.MessageContentValidator;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.messaging.delivery.DirectPushEvent;
-import com.novelrealm.module.messaging.share.MessageShareResponse;
+import com.novelrealm.module.messaging.share.MessageShareService.Snapshot;
 import com.novelrealm.module.messaging.stream.MessagingEvent.EventKind;
 import com.novelrealm.module.messaging.stream.MessagingStreamService;
 import com.novelrealm.platform.web.ApiException;
@@ -47,8 +49,9 @@ public class MessageWriterService {
 
     Optional<Long> prior(long sender, UUID clientId, String fingerprint) {
         return jdbc.sql("""
-                SELECT id, fingerprint, EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = m.id AND h.user_id = m.sender_id) AS hidden
-                FROM dm_message m WHERE sender_id = ? AND client_id = ?
+                SELECT id, fingerprint,
+                """ + MessagingAccessService.hiddenFrom("m", "m.sender_id") + """
+                 AS hidden FROM dm_message m WHERE sender_id = ? AND client_id = ?
                 """).params(sender, clientId).query(Receipt.class).optional().map(receipt -> {
                     if (!receipt.fingerprint().equals(fingerprint)) {
                         throw MessagingAccessService.conflict(MessagingErrorKind.MESSAGE_KEY_REUSED);
@@ -62,7 +65,7 @@ public class MessageWriterService {
                 });
     }
 
-    long send(ConversationAccessProjection context, UUID clientId, MessageContentValidator content, @Nullable MessageShareResponse share) {
+    long send(ConversationAccessProjection context, UUID clientId, MessageContentValidator content, @Nullable Snapshot share) {
         long viewer = context.viewer();
         long conversation = context.id();
         String fingerprint = content.fingerprint(conversation);
@@ -74,14 +77,15 @@ public class MessageWriterService {
         policy.record(viewer, CommunityPolicyService.Action.MESSAGE);
         var gif = content.gif();
         long id = jdbc.sql("""
-                INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, body, gif_url, gif_preview_url,
+                INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, body, is_spoiler, gif_url, gif_preview_url,
                     gif_id, gif_width, gif_height, reply_to_id,
                     novel_id, chapter_id, quote_id, block_index, novel_title, chapter_number, cover_url, quote_text, post_id)
-                VALUES (:conversation, :sender, :client, :fingerprint, :kind, :body, :gif, :gifPreview,
+                VALUES (:conversation, :sender, :client, :fingerprint, :kind, :body, :spoiler, :gif, :gifPreview,
                     :gifId, :gifWidth, :gifHeight, :reply,
                     :novel, :chapter, :quote, :block, :title, :number, :cover, :excerpt, :post) RETURNING id
                 """).param("conversation", conversation).param("sender", viewer).param("client", clientId).param("fingerprint", fingerprint)
-                .param("kind", content.kind().name()).param("body", content.text()).param("reply", content.reply())
+                .param("kind", content.kind().name()).param("body", content.text()).param("spoiler", content.spoiler())
+                .param("reply", content.reply())
                 .param("gif", gif == null ? null : gif.url()).param("gifPreview", gif == null ? null : gif.previewUrl())
                 .param("gifId", gif == null ? null : gif.providerId()).param("gifWidth", gif == null ? null : gif.width())
                 .param("gifHeight", gif == null ? null : gif.height())
@@ -93,6 +97,7 @@ public class MessageWriterService {
                 .query(Long.class).single();
 
         linkMentions(id, viewer, content.text(), content.mentions());
+
         // A message received while muted must not ring later, even if its push is delayed until after unmute. Any other
         // message takes the conversation out of the recipient's archives, for them to find what rang.
         jdbc.sql("""
@@ -107,41 +112,46 @@ public class MessageWriterService {
 
     public MessageProjection requireMessage(long viewer, long conversation, long id) {
         return jdbc.sql("""
-                SELECT id, sender_id, kind, removed_at IS NOT NULL AS removed FROM dm_message m
-                WHERE id = ? AND conversation_id = ? AND NOT EXISTS (SELECT 1 FROM dm_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
-                """).params(id, conversation, viewer).query(MessageProjection.class).optional().orElseThrow(MessagingAccessService::unavailable);
+                SELECT id, sender_id, kind, body, is_spoiler AS spoiler, removed_at IS NOT NULL AS removed FROM dm_message m
+                WHERE id = ? AND conversation_id = ? AND NOT
+                """ + MessagingAccessService.hiddenFrom("m", "?")).params(id, conversation, viewer).query(MessageProjection.class).optional().orElseThrow(MessagingAccessService::unavailable);
     }
 
-    /**
-     * Links the members named in the text. A mention already there keeps its link while its name stays written, once its
-     * member renames too. One the sender may not make stays plain text: to refuse the message would tell them of a block.
-     */
-    public void linkMentions(long message, long viewer, @Nullable String text, List<Long> users) {
+    /** Keep a written handle across renames. Refusing an unavailable mention could reveal a block. */
+    public boolean linkMentions(long message, long viewer, @Nullable String text, List<Long> users) {
         var previous = jdbc.sql("SELECT user_id, handle FROM dm_mention WHERE message_id = ?").param(message)
                 .query((r, i) -> new Mention(r.getLong(1), r.getString(2))).list();
-        var picked = directory.directMentionCards(users, viewer, true).values().stream()
+        var cards = directory.directMentionCards(users, viewer, true);
+        var picked = users.stream().map(cards::get).filter(Objects::nonNull)
                 .map(card -> new Mention(card.id(), card.pseudo())).toList();
         Set<String> written = MentionValidator.written(text, Stream.concat(previous.stream(), picked.stream())
                 .map(Mention::handle).toList());
         Set<String> kept = new HashSet<>();
+        int changes = 0;
 
         for (Mention mention : previous) {
             if (written.contains(mention.handle())) {
                 kept.add(mention.handle());
             } else {
-                jdbc.sql("DELETE FROM dm_mention WHERE message_id = ? AND user_id = ?").params(message, mention.userId()).update();
+                changes += jdbc.sql("DELETE FROM dm_mention WHERE message_id = ? AND user_id = ?").params(message, mention.userId()).update();
             }
         }
+
+        int remaining = DirectMessageRequest.MAX_MENTIONS - kept.size();
 
         for (Mention mention : picked) {
-            if (written.contains(mention.handle()) && !kept.contains(mention.handle())) {
-                jdbc.sql("INSERT INTO dm_mention(message_id, user_id, handle) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+            if (remaining > 0 && written.contains(mention.handle()) && !kept.contains(mention.handle())) {
+                int added = jdbc.sql("INSERT INTO dm_mention(message_id, user_id, handle) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
                         .params(message, mention.userId(), mention.handle()).update();
+                remaining -= added;
+                changes += added;
             }
         }
+
+        return changes != 0;
     }
 
-    public record MessageProjection(long id, long senderId, MessageKind kind, boolean removed) {}
+    public record MessageProjection(long id, long senderId, MessageKind kind, @Nullable String body, boolean spoiler, boolean removed) {}
     private record Mention(long userId, String handle) {}
     private record Receipt(long id, String fingerprint, boolean hidden) {}
 }

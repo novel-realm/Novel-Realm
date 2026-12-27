@@ -24,7 +24,6 @@ import com.novelrealm.module.messaging.history.DirectMessageQueryService;
 import com.novelrealm.module.messaging.history.DirectMessageResponse;
 import com.novelrealm.module.messaging.interaction.MessageInteractionService;
 import com.novelrealm.module.messaging.sending.DirectMessageService;
-import com.novelrealm.module.messaging.share.MessageShareService;
 import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
 
 @RestController
@@ -35,15 +34,13 @@ class DirectMessageController {
     private final DirectMessageService service;
     private final DirectMessageQueryService queries;
     private final MessageInteractionService interactions;
-    private final MessageShareService shares;
 
     DirectMessageController(MessagingAccessService access, DirectMessageService service, DirectMessageQueryService queries,
-            MessageInteractionService interactions, MessageShareService shares) {
+            MessageInteractionService interactions) {
         this.access = access;
         this.service = service;
         this.queries = queries;
         this.interactions = interactions;
-        this.shares = shares;
     }
 
     @GetMapping
@@ -61,9 +58,7 @@ class DirectMessageController {
     @GetMapping("/{messageId}/anchor")
     QuoteAnchorResponse anchor(@PathVariable long id, @PathVariable long messageId,
             @RequestParam(defaultValue = "false") boolean reveal, Authentication auth) {
-        var message = queries.one(access.viewer(auth.getName()), id, messageId, reveal);
-
-        return shares.anchor(message.senderId(), message.share());
+        return queries.anchor(auth.getName(), id, messageId, reveal);
     }
 
     @PostMapping
@@ -75,10 +70,7 @@ class DirectMessageController {
     @PatchMapping("/{messageId}")
     DirectMessageResponse edit(@PathVariable long id, @PathVariable long messageId,
             @Valid @RequestBody DirectMessageRequest.EditRequest body, Authentication auth) {
-        long viewer = access.viewer(auth.getName());
-        interactions.edit(viewer, id, messageId, body);
-
-        return queries.one(viewer, id, messageId, false);
+        return interactions.edit(auth.getName(), id, messageId, body);
     }
 
     @DeleteMapping("/{messageId}/everyone")

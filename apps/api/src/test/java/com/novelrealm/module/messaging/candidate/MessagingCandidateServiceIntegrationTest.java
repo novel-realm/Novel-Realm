@@ -14,10 +14,12 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.PostgresFunctionCallsGateTest.FunctionCalls;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient.Member;
 import com.novelrealm.module.messaging.conversation.ConversationInboxServiceIntegrationTest.MessagingApiClient;
@@ -31,6 +33,7 @@ class MessagingCandidateServiceIntegrationTest {
     private static final String SETTINGS = "/api/messaging/settings";
 
     @LocalServerPort private int port;
+    @Autowired private MessagingCandidateService candidates;
     @Autowired private JdbcClient jdbc;
     @Autowired private JwtEncoder tokens;
 
@@ -222,6 +225,21 @@ class MessagingCandidateServiceIntegrationTest {
             api.clean();
             Works.remove(jdbc, List.of(first, second, theirsOnly));
         }
+    }
+
+    @Test
+    @Transactional
+    void deepSearchChecksTheAudienceOnlyForThePageOfRecipients() {
+        jdbc.sql("""
+                INSERT INTO users(pseudo, email, created_at, updated_at)
+                SELECT 'Pick' || i, 'pick' || i || '@example.test', now(), now() FROM generate_series(100, 199) i
+                """).update();
+        var checks = new FunctionCalls(jdbc, "social_in_audience");
+
+        var page = candidates.list(alice.id(), "Pick", "90", 2);
+
+        assertThat(page.items()).hasSize(2);
+        assertThat(checks.count()).isLessThanOrEqualTo(6L);
     }
 
     private String reach(Member viewer, Member member) throws Exception {

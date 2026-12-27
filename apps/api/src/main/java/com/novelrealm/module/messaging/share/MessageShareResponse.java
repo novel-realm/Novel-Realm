@@ -1,30 +1,25 @@
 package com.novelrealm.module.messaging.share;
 
+import java.math.BigDecimal;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.catalog.locator.ChapterRefResponse;
-import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.NovelRefResponse;
+import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 
 /**
- * {@code spoiler} says the quote shared is marked as a spoiler, which the clients still veil with one tap once open.
- * {@code novelRef} locates the edition of the chapter shared, or the work's default one, at its source; {@code chapterRef}
- * the chapter, null while it is veiled or when it has no address there.
+ * A share carries its message and quote marks together so an installed client can veil either one.
+ *
+ * @param chapterSourceNumber the number the source gives the chapter, which a veiled share shows too
  */
 public record MessageShareResponse(long novelId, String novelTitle, @Nullable String coverUrl, @Nullable Long chapterId,
         @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText,
-        boolean spoilerHidden, boolean spoiler, @Nullable NovelRefResponse novelRef,
-        @Nullable ChapterRefResponse chapterRef) {
-
-    public MessageShareResponse located(LocatorProjection locators, boolean reveal) {
-        var edition = locators.novel(novelId, chapterId);
-
-        if (spoilerHidden && !reveal) {
-            return new MessageShareResponse(novelId, novelTitle, null, null, chapterNumber, null, null, null, true, spoiler,
-                    edition, null);
-        }
-
-        return new MessageShareResponse(novelId, novelTitle, coverUrl, chapterId, chapterNumber, quoteId, blockIndex, quoteText,
-                false, spoiler, edition, locators.chapter(chapterId));
-    }
-}
+        boolean spoilerHidden, boolean spoiler, @Nullable NovelRefResponse novelRef, @Nullable ChapterRefResponse chapterRef,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String novelAuthor,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String chapterTitle,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(defaultValue = "false") @Nullable Boolean chapterUnnumbered,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable BigDecimal chapterSourceNumber,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable QuoteCardResponse card) {}
