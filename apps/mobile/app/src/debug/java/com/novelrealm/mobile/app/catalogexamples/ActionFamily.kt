@@ -120,7 +120,8 @@ private fun DraftDialog(saved: String, onSave: (String) -> Unit, onClose: () -> 
     }
 
     NrDialog("Nouvelle publication", close) {
-        NrInlineField(text, { text = it }, NrInlineFieldSpec("Votre avis", NrInlineKind.Post), Modifier.fillMaxWidth())
+        NrInlineField(text, { text = it }, NrInlineFieldSpec("Votre avis",
+            NrInlineKind.Post(full = false, readOnly = false)), Modifier.fillMaxWidth())
         NrCharacterRing(NrBudgetSpec(text.length, PostDraft.MAX_TEXT))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
             NrButton(NrButtonSpec("Fermer", NrButtonKind.Text), close)

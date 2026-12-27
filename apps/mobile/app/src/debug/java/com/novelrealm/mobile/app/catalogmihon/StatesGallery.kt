@@ -20,12 +20,13 @@ internal val StatesGallery = CatalogFamily("Onglets et états", "mihon-states", 
 internal fun StatesGalleryPage(close: () -> Unit, feed: Boolean = false, owner: NrAppearance = materialAppearance()) {
     BackHandler(onBack = close)
 
-    val title = if (feed) "Fil" else "Explorer"
-    TabbedScreen(title, listOf(
-        TabContent(if (feed) "Abonnements" else "Romans", 0, searchEnabled = true) { padding, _ ->
-            EmptyScreen(if (feed) "Aucune publication" else "Aucun roman", Modifier.padding(padding))
+    if (feed) return EmptyScreen("Aucune publication")
+
+    TabbedScreen("Explorer", listOf(
+        TabContent("Romans", 0, searchEnabled = true) { padding, _ ->
+            EmptyScreen("Aucun roman", Modifier.padding(padding))
         },
-        TabContent(if (feed) "Communauté" else "Lecteurs") { padding, _ -> LoadingScreen(Modifier.padding(padding),
+        TabContent("Lecteurs") { padding, _ -> LoadingScreen(Modifier.padding(padding),
             owner = owner) },
     ))
 }

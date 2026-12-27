@@ -53,7 +53,7 @@ internal class CardExporter(private val media: CardMediaRepository, private val 
         fun caption(card: QuoteCard, text: SceneText, wording: CardWording): String {
             val words = wording.words(text.passage, card, null)
 
-            return wording.text(R.string.ui_card_share_caption, words.body, text.passage.novel, text.passage.chapter)
+            return wording.text(R.string.ui_card_share_caption, words.body, text.passage.reference)
         }
     }
 }
