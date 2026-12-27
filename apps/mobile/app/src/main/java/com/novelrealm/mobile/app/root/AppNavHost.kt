@@ -6,36 +6,35 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.novelrealm.mobile.R
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import com.novelrealm.client.model.MessageShareResponse
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.app.attachment.AttachmentPanel
+import com.novelrealm.mobile.app.cardprinter.cardPrinting
 import com.novelrealm.mobile.app.navigation.book.BookOpenerPanel
 import com.novelrealm.mobile.app.navigation.book.BookTap
 import com.novelrealm.mobile.app.navigation.book.rememberBookTap
-import com.novelrealm.mobile.app.navigation.composer.composerDestinations
-import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
+import com.novelrealm.mobile.app.navigation.explore.exploreDestinations
+import com.novelrealm.mobile.app.navigation.explore.migrationDestinations
 import com.novelrealm.mobile.app.navigation.inbox.destinationOf
+import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
 import com.novelrealm.mobile.app.navigation.inbox.openFromNotification
 import com.novelrealm.mobile.app.navigation.inbox.showInShell
 import com.novelrealm.mobile.app.navigation.library.libraryDestinations
 import com.novelrealm.mobile.app.navigation.member.memberDestinations
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
 import com.novelrealm.mobile.app.navigation.novel.novelDestinations
-import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
-import com.novelrealm.mobile.app.navigation.explore.exploreDestinations
-import com.novelrealm.mobile.app.navigation.explore.migrationDestinations
-import com.novelrealm.mobile.app.navigation.webview.webViewDestinations
 import com.novelrealm.mobile.app.navigation.reader.readerDestinations
-import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
+import com.novelrealm.mobile.app.navigation.webview.webViewDestinations
 import com.novelrealm.mobile.app.notice.RootNoticeLayer
 import com.novelrealm.mobile.app.notice.rememberRootNotice
 import com.novelrealm.mobile.app.sendto.SendToLayer
@@ -48,7 +47,9 @@ import com.novelrealm.mobile.app.shell.ShellRoute
 import com.novelrealm.mobile.app.shell.ShellScreen
 import com.novelrealm.mobile.app.statebanner.AppStatePanel
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
+import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftReview
+import com.novelrealm.mobile.core.data.shade.PushTarget
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
@@ -83,7 +84,9 @@ import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteRoute
 import com.novelrealm.mobile.feature.profile.pinning.PinnedQuoteScreen
 import com.novelrealm.mobile.feature.profile.showcase.ShowcaseRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
+import com.novelrealm.mobile.feature.quote.forge.ForgeNavigation
 import com.novelrealm.mobile.feature.quote.forge.ForgeRoute
+import com.novelrealm.mobile.feature.quote.forge.ForgeScreen
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNavigation
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryScreen
@@ -95,64 +98,73 @@ import com.novelrealm.mobile.feature.review.overview.ReviewsNavigation
 import com.novelrealm.mobile.feature.review.overview.ReviewsRoute
 import com.novelrealm.mobile.feature.review.overview.ReviewsScreen
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
-import com.novelrealm.mobile.feature.socialfeed.composer.ComposerRoute
+import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
+import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleScreen
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 @Composable
 internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier = Modifier) {
-    val pendingTarget = navigation.pendingTarget
-    val socialLink = navigation.socialLink
     val stack = rememberRouteStack(ShellRoute)
-    val currentOnOpenTarget by rememberUpdatedState(navigation.onOpenTarget)
-    val consumeLink by rememberUpdatedState(navigation.consumeLink)
-
-    SideEffect(socialLink) {
-        socialLink?.let(::socialDestination)?.let { route ->
-            stack.pushSingleTop(route.asRoute())
-            consumeLink()
-        }
-    }
-
     val notice = rememberRootNotice()
     val tap = rememberBookTap()
     val books: (CommunityBook) -> Unit = remember(tap) { { tap.value = BookTap(it) } }
+
+    val sending = rememberSending()
+    val send: (SendItem) -> Unit = { sending.value = it }
+    val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
+    val bubble = BubbleNavigation(cardPrinting().print, { request, close -> AttachmentPanel(request, close) },
+        { stack.pushSingleTop(PublicProfileRoute(it)) }) {
+        stack.showInShell(ShellPlace.Feed)
+    }
+
+    Box(modifier.fillMaxSize()) {
+        BubbleScreen(bubble, stack.routes.lastIndex) { host ->
+            stack.ExternalNavigation(navigation, host, books) { notice.value = it }
+
+            val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books, navigation.openNotice, host)
+
+            AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
+            SendToLayer(sending.value, stack, host.dock.notices) { sending.value = null }
+            RootNoticeLayer(notice.value, stack, host.dock.notices) { notice.value = null }
+        }
+
+        BookOpenerPanel(tap.value, stack, notify = { notice.value = it })
+    }
+}
+
+@Composable
+internal fun RouteStack.ExternalNavigation(navigation: RootNavigation, host: BubbleNavigation.Host,
+    books: (CommunityBook) -> Unit, notify: (String) -> Unit) {
+    val pendingTarget = navigation.pendingTarget
+    SideEffect(navigation.socialLink) {
+        val route = navigation.socialLink?.let(::socialDestination)?.asRoute() ?: return@SideEffect
+
+        if (host.dock.blocked) push(route) else pushSingleTop(route)
+
+        navigation.consumeLink()
+    }
 
     val missing = stringResource(R.string.inbox_overview_content_unavailable_message)
     val failure = pendingTarget?.failure?.toUiText()?.resolve()
 
     SideEffect(pendingTarget) {
-        if (pendingTarget != null) {
-            val route = destinationOf(pendingTarget)
+        if (pendingTarget == null) return@SideEffect
 
-            when {
-                failure != null -> notice.value = failure
-                route == null -> notice.value = missing
-                else -> openTarget(stack, route, books)
+        val route = destinationOf(pendingTarget)
+
+        when {
+            failure != null -> notify(failure)
+            route == null -> notify(missing)
+            route is ShellPlace -> {
+                host.dismiss()
+                showInShell(route)
             }
-
-            currentOnOpenTarget(pendingTarget)
+            route is CommunityBook -> books(route)
+            host.dock.blocked -> push(route.asRoute())
+            else -> openFromNotification(route.asRoute())
         }
-    }
 
-    val sending = rememberSending()
-    val send: (SendItem) -> Unit = { sending.value = it }
-    val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
-    val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books, navigation.openNotice)
-
-    Box(modifier.fillMaxSize()) {
-        AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
-
-        SendToLayer(sending.value, stack) { sending.value = null }
-        RootNoticeLayer(notice.value, stack) { notice.value = null }
-        BookOpenerPanel(tap.value, stack, notify = { notice.value = it })
-    }
-}
-
-private fun openTarget(stack: RouteStack, route: Any, books: (CommunityBook) -> Unit) {
-    when (route) {
-        is CommunityBook -> books(route)
-        is ShellPlace -> stack.showInShell(route)
-        else -> stack.openFromNotification(route.asRoute())
+        navigation.onOpenTarget(pendingTarget)
     }
 }
 
@@ -162,7 +174,7 @@ private fun openTarget(stack: RouteStack, route: Any, books: (CommunityBook) -> 
  */
 private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
     val sendTo: (MessageShareResponse) -> Unit, val books: (CommunityBook) -> Unit,
-    val openNotice: (PushTarget) -> Unit)
+    val openNotice: (PushTarget) -> Unit, val bubble: BubbleNavigation.Host)
 
 /** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
 @Composable
@@ -188,12 +200,12 @@ private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, input
     val sendTo: (MessageShareResponse) -> Unit = { inputs.value.sendTo(it) }
     val books: (CommunityBook) -> Unit = { inputs.value.books(it) }
 
-    retainedScreen<ShellRoute>(stack) { nav -> ShellEntry(nav, inputs.value.appearance.motion, send, books) }
+    retainedScreen<ShellRoute>(stack) { nav -> ShellEntry(nav, inputs.value) }
 
     preferenceDestinations(stack, onLogout)
     settingsDestinations(stack, onLogout, inputs, sendTo)
-    memberDestinations(stack, send, books)
-    contentDestinations(stack)
+    memberDestinations(stack, send, books, inputs.value.bubble.open)
+    contentDestinations(stack, inputs.value.bubble.open)
     messageDestinations(stack, books)
     exploreDestinations(stack)
     migrationDestinations(stack)
@@ -204,15 +216,15 @@ private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, input
 
 /** The tab shell, whose navigation is kept as long as its entry, so that its back stacks are never built again. */
 @Composable
-private fun ShellEntry(nav: EntryNavigator, motion: NrMotion, send: (SendItem) -> Unit,
-    books: (CommunityBook) -> Unit) {
+private fun ShellEntry(nav: EntryNavigator, inputs: RootInputs) {
     val navigation = remember(nav) {
-        ShellNavigation(onOpen = { nav.openOrSend(it, send, books) },
+        ShellNavigation(onOpen = { nav.openOrSend(it, inputs.send, inputs.books, inputs.bubble.open) },
+            bubble = inputs.bubble,
             place = nav.handle.getStateFlow(SHELL_PLACE, null),
             placeShown = { nav.handle[SHELL_PLACE] = null })
     }
 
-    ShellScreen(motion = motion, navigation = navigation)
+    ShellScreen(motion = inputs.appearance.motion, navigation = navigation)
 }
 
 private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, onLogout: () -> Unit,
@@ -241,8 +253,10 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
     screen<AppLanguageRoute>(stack) { nav -> AppLanguageScreen(AppLanguageNavigation(nav.back)) }
 
     screen<ReaderSettingsRoute>(stack) { nav -> ReaderSettingsScreen(ReaderSettingsNavigation(nav.back)) }
-    composerDestinations(stack, { inputs.value.appearance }) { nav ->
-        nav.move { showInShell(ShellPlace.Feed) }
+    screen<ForgeRoute>(stack) { nav ->
+        ForgeScreen(ForgeNavigation(nav.back, { nav.navigate(PostRoute(it)) }) { quote, passage ->
+            inputs.value.bubble.open(BubbleNavigation.Card(DraftCard(quote, passage)))
+        }, appearance = inputs.value.appearance)
     }
 
     screen<GalleryRoute>(stack) { nav ->
@@ -262,17 +276,19 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
  * The novel and its reviews. The reader is declared beside the root destinations, because it needs the appearance and
  * the share sheet.
  */
-private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack) {
+private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack,
+    compose: (BubbleNavigation.Entry) -> Unit) {
     novelDestinations(stack)
 
     screen<ReviewsRoute>(stack) { nav ->
         val route = nav.route<ReviewsRoute>()
 
-        ReviewsScreen(ReviewsNavigation(nav.back, route, openPost = { nav.navigate(PostRoute(it)) },
-            openMember = { nav.navigate(PublicProfileRoute(it)) }, share = {
-                val composer = ComposerRoute.withReview(it.id, DraftReview(route.novelId, it.rating, it.body))
+        ReviewsScreen(ReviewsNavigation(nav.back, openPost = { nav.navigate(PostRoute(it)) },
+            openMember = { nav.navigate(PublicProfileRoute(it)) }, share = { saved, author ->
+                val review = DraftReview(route.novelId, saved.rating, saved.body, route.novelTitle, route.novelCover,
+                    author)
 
-                nav.move { pushSingleTop(composer) }
+                compose(BubbleNavigation.Review(saved.id, review))
             }))
     }
 }

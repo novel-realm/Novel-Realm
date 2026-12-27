@@ -28,7 +28,6 @@ private val STORES = mapOf(
     "sharedpref:reaction_frequency.xml" to Copied.Everywhere,
     "sharedpref:reader-recents.xml" to Copied.Everywhere,
     "sharedpref:app-language.xml" to Copied.Everywhere,
-    "sharedpref:feed.xml" to Copied.Everywhere,
     "file:downloads_pending_deletion.json" to Copied.Everywhere,
     "file:downloads" to Copied.ToANewPhone,
     "file:messaging" to Copied.ToANewPhone,

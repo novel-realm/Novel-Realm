@@ -1,12 +1,20 @@
 package com.novelrealm.mobile.core.ui.lifecycle
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+
+private val POLL_INTERVAL = 30.seconds
 
 /**
  * The one way a screen reads its data again when the member comes back to it: [onStart] runs on each start of the
@@ -24,5 +32,25 @@ fun ReloadEffect(returnsOnly: Boolean = false, onStart: () -> Unit) {
 
         started = true
         onStopOrDispose {}
+    }
+}
+
+@Composable
+internal fun PollEffect(onResume: (returning: Boolean) -> Unit = {}, poll: () -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    val resume by rememberUpdatedState(onResume)
+    val check by rememberUpdatedState(poll)
+    var returning by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            resume(returning)
+            returning = true
+
+            while (true) {
+                delay(POLL_INTERVAL)
+                check()
+            }
+        }
     }
 }

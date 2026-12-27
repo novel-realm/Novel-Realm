@@ -114,6 +114,6 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onDone: () -> 
 
     val hint = stringResource(com.novelrealm.mobile.R.string.settings_search_hint)
 
-    NrInlineField(query, onQuery, NrInlineFieldSpec(hint, NrInlineKind.Search, onDone),
+    NrInlineField(query, onQuery, NrInlineFieldSpec(hint, NrInlineKind.Search, onSearch = onDone),
         Modifier.fillMaxWidth().focusRequester(focusRequester))
 }

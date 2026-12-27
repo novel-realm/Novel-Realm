@@ -79,7 +79,8 @@ fun ShellScreen(
     ShellChecks(stacks.shown, viewModel::onAction)
 
     val rail = isTabletLayout()
-    val keyboard = keyboardOpen()
+    val overlay = navigation.bubble?.dock?.blocked == true
+    val keyboard = !overlay && keyboardOpen()
     // As Mihon's, the rail of a tablet stays beside the content: only the bottom bar of a phone gives way.
     val showNavigation = rail || top.showsTabBar(selecting) && !keyboard
     val selected = selectedTab(top)
@@ -111,7 +112,7 @@ fun ShellScreen(
     }
 
     val bottomBar: @Composable () -> Unit = { ShellBottomBar({ stacks.shown.top }, hiding, bar) }
-    val frame = NrFrame.Tab(bottomBar = if (showNavigation && !rail) bottomBar else null)
+    val frame = NrFrame.Tab(keyboardOverlay = overlay, bottomBar = if (showNavigation && !rail) bottomBar else null)
     PlaceEffect(navigation, stacks)
 
     NrScreen(frame, modifier) { innerPadding ->
@@ -205,7 +206,7 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
     val feed = inputs.value.tabs
     feedDestinations(open) { routes ->
         routes.copy(bell = feed.bell, unreadMessages = feed.messages, scrollToTop = feed.topRequest(
-            TopLevelDestination.Feed), bottomBar = feed.bottomBar)
+            TopLevelDestination.Feed), bottomBar = feed.bottomBar, dock = inputs.value.navigation.bubble?.dock)
     }
 
     entry<ProfileRoute> {

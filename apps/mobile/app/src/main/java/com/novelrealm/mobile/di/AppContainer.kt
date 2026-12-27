@@ -10,18 +10,16 @@ import com.novelrealm.client.api.ChapterCommentApi
 import com.novelrealm.client.api.ChapterCommentFeedbackApi
 import com.novelrealm.client.api.ChapterLiveApi as ChapterLiveRemoteApi
 import com.novelrealm.client.api.ChapterMentionApi
-import com.novelrealm.client.api.DirectConversationApi
-import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.api.GifApi
 import com.novelrealm.client.api.GifFavoriteApi
 import com.novelrealm.client.api.MessagingCandidateApi
 import com.novelrealm.client.api.MemberCommentsApi
+import com.novelrealm.client.api.MemberAlertsApi
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.MemberSuggestionApi
 import com.novelrealm.client.api.MemberStatsApi
-import com.novelrealm.client.api.MessageReportApi
 import com.novelrealm.client.api.MessagingSettingsApi
 import com.novelrealm.client.api.MessagingStreamApi
 import com.novelrealm.client.api.NotificationApi
@@ -88,6 +86,7 @@ import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxStore
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
+import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
@@ -105,8 +104,8 @@ import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
+import com.novelrealm.mobile.core.data.profile.MemberAlertsRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
-import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
@@ -168,7 +167,7 @@ class AppContainer(context: Context) {
     val startupReads by lazy {
         StartupReads(appScope, Dispatchers.IO, listOf<() -> Unit>(folders::resolve, { accountSettings.load() },
             { ownBannerStore }, { ownAvatarStore }, { releaseStore.dismissedVersion() }, { pushStore },
-            { publishing.outbox }, { messageOutbox }))
+            { composer.outbox }, { messageOutbox }))
     }
 
     val cardMediaRepository by lazy { CardMediaRepository(appContext, Dispatchers.IO, folders) }
@@ -192,7 +191,8 @@ class AppContainer(context: Context) {
             { id -> GifFavoritesStore(appContext, null).forget("id/$id") },
             { id -> ReactionFrequencyStore(appContext).forget(id) },
             { id -> accountSettings.forget(id) },
-            { id -> publishing.forget(id) },
+            { id -> composer.forget(id) },
+            { id -> messageDrafts.forget(id) },
             { id -> QuoteCardStore.erase(cardMediaRepository.cards("id/$id")) },
             { id -> messagingCache.forget(id) },
             { sync.customCovers.forgetUnnamed(database.phoneDatabases) },
@@ -235,17 +235,18 @@ class AppContainer(context: Context) {
         MessagingCacheStore(File(folders.files, "messaging"), sessionStore::userId, network.json, Dispatchers.IO)
     }
 
-    val conversationRepository by lazy {
-        ConversationRepository(retrofit.create(DirectConversationApi::class.java), messagingCache)
+    val conversationRepository by lazy { ConversationRepository(retrofit.create(), messagingCache) }
+    val messageRepository by lazy { MessageRepository(retrofit.create(), retrofit.create()) }
+
+    internal val conversationServices by lazy {
+        ConversationServices(messageDirectoryRepository, conversationRepository, messageOutbox, postViewer.library)
     }
 
-    val messageRepository by lazy {
-        MessageRepository(retrofit.create(DirectMessageApi::class.java), retrofit.create(MessageReportApi::class.java))
-    }
+    private val messageDrafts by lazy { MessageOutboxStore(composer.localDrafts, sessionStore::userId) }
 
     internal val messageOutbox by lazy {
-        MessageOutboxRepository(appScope, MessageOutboxStore(publishing.localDrafts, sessionStore::userId),
-            messageRepository, WorkManagerMessageWork(appContext), sessionStore.isAuthenticated)
+        MessageOutboxRepository(appScope, messageDrafts, messageRepository, WorkManagerMessageWork(appContext),
+            sessionStore.isAuthenticated)
             .also(sessionStore::register)
     }
 
@@ -277,7 +278,7 @@ class AppContainer(context: Context) {
         val member = { sessionStore.userId()?.let { "id/$it" } ?: sessionStore.pseudo.value?.let { "pseudo/$it" } }
         val store = GifFavoritesStore(appContext, member())
 
-        GifFavoritesRepository(retrofit.create(GifFavoriteApi::class.java), store, member)
+        GifFavoritesRepository(retrofit.create(GifFavoriteApi::class.java), store, member).also(sessionStore::register)
     }
 
     fun recentReaderStore() = RecentReaderStore(appContext, sessionStore)
@@ -429,16 +430,16 @@ class AppContainer(context: Context) {
     private val memberProfiles by lazy { retrofit.create(MemberProfileApi::class.java) }
 
     private val socialFeed by lazy { retrofit.create(SocialFeedApi::class.java) }
-    private val publishing by lazy {
+    val composer: PublishingGraph by lazy {
         PublishingGraph(appContext, retrofit, socialFeed, appScope, sessionStore,
             OutboxSteps(cardDesignRepository::ensure, communityBooks.links::await))
     }
 
-    fun feedRepository(community: Boolean) = SocialFeedRepository(socialFeed, community)
+    val postViewer by lazy { buildPostViewer() }
 
-    val socialPublicationRepository get() = publishing.publications
-    val composer: PublishingGraph get() = publishing
+    val socialPublicationRepository get() = composer.publications
 
+    val memberAlertsRepository by lazy { MemberAlertsRepository(retrofit.create(MemberAlertsApi::class.java)) }
     val memberRepository by lazy { MemberRepository(memberProfiles, socialFeed, sessionStore::userId) }
     val profileContentRepository by lazy { ProfileContentRepository(socialFeed,
         socialPublicationRepository, retrofit.create(MemberCommentsApi::class.java),
@@ -456,6 +457,7 @@ class AppContainer(context: Context) {
         val passageMentionApi = retrofit.create(PassageMentionApi::class.java)
 
         UserRepository(profileApi, chapterMentionApi, passageMentionApi, ownBannerStore, ownAvatarStore)
+            .also(sessionStore::register)
     }
 
     val ownBannerStore: OwnBannerStore by lazy { OwnBannerStore(appContext) }
@@ -474,8 +476,8 @@ class AppContainer(context: Context) {
             relationshipRepository.restrictionChanges, relationshipRepository.reportedComments)
     }
 
-    internal val readerDiscussions by lazy {
-        ReaderDiscussions(userRepository, gifRepository, appScope, gifFavoritesRepository)
+    internal val discussionStores by lazy {
+        DiscussionStores(userRepository, gifRepository, appScope, gifFavoritesRepository)
     }
 
     val reader by lazy { ReaderGraph(this, appContext, extensions.chapterCache) }
@@ -488,7 +490,7 @@ class AppContainer(context: Context) {
     fun prepareReader() {
         appScope.launch {
             reactionPaletteRepository
-            readerDiscussions
+            discussionStores
             commentRepository
             passageRepository
             anchorRepository

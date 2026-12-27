@@ -13,6 +13,7 @@ import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -26,6 +27,8 @@ const val CATCH_UP_PAGE_SIZE = 20
 /** How long a count answers the checks of the bell, which every tab switch and every return to the shell makes. */
 private val CHECK_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(5)
 
+internal data class PostReplyAlert(val postId: Long, val replyId: Long)
+
 class NotificationRepository(
     private val notificationApi: NotificationApi,
     private val inbox: InboxUnreadRepository,
@@ -36,6 +39,7 @@ class NotificationRepository(
     val unread = reads.unread
     val changes = reads.changes
     val localReads = reads.localReads
+    internal val postReplies = MutableSharedFlow<PostReplyAlert>()
 
     val tapped = TappedNotices()
 

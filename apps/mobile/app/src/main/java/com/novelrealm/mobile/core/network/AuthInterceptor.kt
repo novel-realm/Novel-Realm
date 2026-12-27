@@ -1,9 +1,9 @@
 package com.novelrealm.mobile.core.network
 
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
-import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 /** The code of the 401 the API answers to the token of an account deleted since, on another device or the web site. */
 const val ACCOUNT_DELETED_REASON = "ACCOUNT_DELETED"
@@ -52,7 +52,7 @@ class AuthInterceptor(
     private fun Request.isAuthEndpoint(): Boolean = url.encodedPath.contains(AUTH_PATH)
 
     private fun Request.withBearer(token: String): Request =
-        newBuilder().header(AUTHORIZATION_HEADER, "$BEARER_PREFIX$token").build()
+        newBuilder().header(AUTHORIZATION_HEADER, "$BEARER_PREFIX$token").header("X-Inbox", "2").build()
 
     companion object {
         /** Must stay equal to `AuthenticationService.REFRESHED_TOKEN_HEADER` in the API. */

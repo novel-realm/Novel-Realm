@@ -3,6 +3,9 @@ package com.novelrealm.mobile.app.navigation.messages
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.app.reaction.ReactionPalettePanel
+import com.novelrealm.mobile.app.attachment.AttachmentPanel
+import com.novelrealm.mobile.app.cardprinter.messageCards
 import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
@@ -21,10 +24,7 @@ import com.novelrealm.mobile.feature.messages.mailbox.MailboxScreen
 import com.novelrealm.mobile.feature.messages.settings.MessageSettingsNavigation
 import com.novelrealm.mobile.feature.messages.settings.MessageSettingsRoute
 import com.novelrealm.mobile.feature.messages.settings.MessageSettingsScreen
-import com.novelrealm.mobile.feature.messages.sharing.SharedQuoteScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
-import com.novelrealm.mobile.feature.quote.forge.ForgeNavigation
-import com.novelrealm.mobile.feature.reader.gif.picker.MessageGifPickerScreen
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 /** The messages, whose shared books open through [books], resolved on the phone's database. */
@@ -47,17 +47,20 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
     screen<MessageSettingsRoute>(stack) { nav -> MessageSettingsScreen(MessageSettingsNavigation(nav.back)) }
     screen<ConversationRoute>(stack) { nav ->
         val alerts = (LocalContext.current.applicationContext as? PushComponentsOwner)?.pushComponents
-        ConversationScreen(ConversationNavigation(nav.back, { id ->
-            nav.navigate(PublicProfileRoute(id, fromConversation = true))
-        },
-            { novel -> nav.openBook(novel, books) }, { chapter -> nav.openBook(chapter, books) },
-            { id -> alerts?.enterConversation(id) },
-            { visible, pick, close -> MessageGifPickerScreen(visible, pick, close) },
-            { card, modifier -> SharedQuoteScreen(card, ForgeNavigation::preview, modifier) },
-            { nav.navigate(MessageSettingsRoute) },
-            onPost = { post, revealed -> nav.navigate(PostRoute(post, revealed)) },
-            onLeave = { id -> alerts?.leaveConversation(id) },
-            onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) },
-            message = nav.rememberArrival(nav.route<ConversationRoute>().messageId)))
+        ReactionPalettePanel { palette ->
+            ConversationScreen(ConversationNavigation(nav.back, { id ->
+                nav.navigate(PublicProfileRoute(id, fromConversation = true))
+            },
+                { novel -> nav.openBook(novel, books) }, { chapter -> nav.openBook(chapter, books) },
+                { id -> alerts?.enterConversation(id) },
+                messageCards { nav.navigate(it) },
+                palette = palette,
+                onSettings = { nav.navigate(MessageSettingsRoute) },
+                attachments = { request, close -> AttachmentPanel(request, close) },
+                onPost = { post, revealed -> nav.navigate(PostRoute(post, revealed)) },
+                onLeave = { id -> alerts?.leaveConversation(id) },
+                onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) },
+                message = nav.rememberArrival(nav.route<ConversationRoute>().messageId)))
+        }
     }
 }

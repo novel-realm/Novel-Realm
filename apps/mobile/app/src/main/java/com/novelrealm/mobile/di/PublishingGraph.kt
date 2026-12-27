@@ -3,21 +3,27 @@ package com.novelrealm.mobile.di
 import android.content.Context
 import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.MemberSafetyApi
+import com.novelrealm.client.api.PostCommentApi
 import com.novelrealm.client.api.PostConversationApi
 import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialMediaApi
 import com.novelrealm.client.api.SocialPublicationApi
+import com.novelrealm.mobile.core.data.comments.post.PostDiscussionStore
 import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.DraftImageEncoder
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
+import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.library.toggle.BookLibrary
+import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
 import com.novelrealm.mobile.core.data.outbox.OutboxSteps
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
-import com.novelrealm.mobile.core.data.publication.FeedTabStore
+import com.novelrealm.mobile.core.data.publication.PostViewer
+import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import java.io.File
@@ -41,6 +47,11 @@ class PublishingGraph internal constructor(
     // Found on first use, which the start makes off the main thread through the outbox
     private val folder by lazy { File(context.filesDir, "composer") }
     private val account = { sessions.userId()?.toString() }
+
+    val feed by lazy { SocialFeedRepository(socialFeed) }
+
+    internal fun discussion(composer: DiscussionComposerStore, notifications: NotificationRepository) =
+        PostDiscussionStore(retrofit.create(PostCommentApi::class.java), composer, localDrafts.open(), notifications)
 
     val publications by lazy {
         SocialPublicationRepository(socialFeed, retrofit.create(PostConversationApi::class.java),
@@ -82,10 +93,12 @@ class PublishingGraph internal constructor(
 
     val images by lazy { DraftImageEncoder(context.applicationContext, File(folder, "images"), Dispatchers.IO) }
 
-    val tabs by lazy { FeedTabStore(context.applicationContext) }
-
     val outbox by lazy {
         PostOutboxRepository(scope, queued,
             OutboxServers(repository, publications, steps), sessions.isAuthenticated).also(sessions::register)
     }
 }
+
+internal fun AppContainer.buildPostViewer() = PostViewer(relationshipRepository, memberRepository,
+    BookLibrary.Factory(communityBooks, explorer.browseFavoriteRepository), notificationRepository)
+    .also(sessionStore::register)
