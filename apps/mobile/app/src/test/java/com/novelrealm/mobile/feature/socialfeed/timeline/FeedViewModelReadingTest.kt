@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
+import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CursorPageResponseSocialPostResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
@@ -8,6 +9,7 @@ import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.publication.withoutPublication
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.feature.socialfeed.paging.PageChanges
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -16,12 +18,62 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The pages a tab of the Fil reads: the newest posts, a pull, a poll and the older ones. */
 class FeedViewModelReadingTest {
     @get:Rule val dispatcher = MainDispatcherRule()
     @get:Rule val folder = TemporaryFolder()
 
     private val testbed by lazy { FeedTestbed(dispatcher.dispatcher, folder.root) }
+
+    @Test
+    fun theFirstAndOlderPagesAlwaysAskForEveryReadablePost() {
+        val model = testbed.model { cursor ->
+            val first = cursor == null
+
+            CursorPageResponseSocialPostResponse(listOf(socialPost(if (first) 2 else 1)), if (first) "tail" else null)
+        }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.More)
+
+        assertEquals(listOf(SocialFeedApi.ScopeFeed.COMMUNITY, SocialFeedApi.ScopeFeed.COMMUNITY), testbed.scopes)
+        assertEquals(listOf(2L, 1L), model.uiState.value.visible.map { it.id })
+    }
+
+    @Test
+    fun twoPublishesAnsweredOutOfOrderDuringARefreshKeepTheirServerOrderAndUniqueKeys() {
+        val newest = socialPost(4).copy(mine = true)
+        val earlier = socialPost(2).copy(mine = true)
+        val changes = PageChanges()
+        changes.changes += listOf(newest, earlier, newest).map { PostChange.Published(it) }
+
+        val updated = changes.newest(listOf(socialPost(3), socialPost(1)))
+
+        assertEquals(listOf(4L, 3L, 2L, 1L), updated.map { it.id })
+    }
+
+    @Test
+    fun thePillMergesOtherArrivalsAroundTheMembersNewPostByTime() {
+        val first = socialPost(1)
+        val oldest = socialPost(2)
+        val sent = socialPost(3).copy(mine = true)
+        val latest = socialPost(4)
+        var calls = 0
+        val model = testbed.model {
+            val rows = if (++calls == 1) listOf(first) else listOf(latest, sent, oldest, first)
+
+            CursorPageResponseSocialPostResponse(rows, null)
+        }
+
+        model.onAction(FeedAction.Refresh)
+        model.onAction(FeedAction.Poll)
+
+        assertEquals(listOf(sent, first), model.uiState.value.visible)
+        assertEquals(listOf(latest, oldest), model.uiState.value.pending)
+
+        model.onAction(FeedAction.ShowArrivals)
+
+        assertEquals(listOf(latest, sent, oldest, first), model.uiState.value.visible)
+    }
 
     @Test
     fun aRefreshAfterAFailedOlderPageBringsTheNewestPostsAndLeavesTheOlderPageToAsk() {
@@ -172,7 +224,7 @@ class FeedViewModelReadingTest {
     }
 
     @Test
-    fun aPullOrATapOnTheTabBringsTheArrivalsInAndAFailedRefreshSaysSoOnce() {
+    fun aPullOrATapOnThePillBringsTheArrivalsInAndAFailedRefreshSaysSoOnce() {
         val first = socialPost(2)
         val arrival = first.copy(id = 3, publishedAt = "2026-12-05T12:00:05Z")
         var calls = 0
