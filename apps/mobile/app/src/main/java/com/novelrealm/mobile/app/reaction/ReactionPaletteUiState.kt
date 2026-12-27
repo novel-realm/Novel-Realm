@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.reaction
+package com.novelrealm.mobile.app.reaction
 
 import com.novelrealm.mobile.core.data.emoji.EmojiEntry
 import com.novelrealm.mobile.core.data.emoji.EmojiGroup
@@ -34,4 +34,5 @@ internal fun ReactionPaletteUiState.toPalette(events: ReactionPaletteEvents, loc
 }
 
 private fun EmojiEntry.toChoice(tones: Map<String, String>, locale: Locale) =
-    EmojiChoice(emoji = tones[emoji] ?: emoji, base = emoji, variants = variants, name = nameIn(locale))
+    EmojiChoice(emoji = tones[emoji]?.takeIf(variants::contains) ?: emoji, base = emoji, variants = variants,
+        name = nameIn(locale))

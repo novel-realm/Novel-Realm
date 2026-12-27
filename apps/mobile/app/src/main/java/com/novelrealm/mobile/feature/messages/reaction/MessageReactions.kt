@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionStackPill
 import com.novelrealm.mobile.core.ui.emoji.reaction.StackStyle
+import com.novelrealm.mobile.core.ui.emoji.reaction.reactionDiameter
 import com.novelrealm.mobile.core.ui.emoji.reaction.topReactions
 
 /** The reactions of a message counted by emoji, the reader's own marked. */
@@ -41,11 +42,11 @@ internal fun MessageReactionPill(counts: List<ReactionCount>, onOpen: () -> Unit
     if (counts.isEmpty()) return
 
     val colors = MaterialTheme.colorScheme
-    val total = counts.sumOf { it.count }
+    val style = StackStyle(colors.onSurface, colors.surfaceContainerHigh,
+        showCount = counts.sumOf { it.count } > topReactions(counts).size)
 
     NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.pill,
         border = BorderStroke(NrLayout.focusStroke, colors.background)), modifier) {
-        ReactionStackPill(counts, StackStyle(colors.onSurface, colors.surfaceContainerHigh,
-            showCount = total > topReactions(counts).size), { onOpen() }, Modifier.height(NrSpace.xxl))
+        ReactionStackPill(counts, style, { onOpen() }, Modifier.height(reactionDiameter() + NrSpace.xs))
     }
 }

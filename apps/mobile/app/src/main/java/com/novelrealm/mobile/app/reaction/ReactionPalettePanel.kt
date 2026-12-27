@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.messages.reaction
+package com.novelrealm.mobile.app.reaction
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,10 +9,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPaletteEvents
 
-/** Gives its [content] the reader's emoji palette, for the quick bar and the picker of a conversation. */
+/** One search per navigation entry, shared by the pickers and quick bars on that screen. */
 @Composable
 internal fun ReactionPalettePanel(
-    viewModel: ReactionPaletteViewModel = viewModel(key = PALETTE_KEY, factory = ReactionPaletteViewModel.Factory),
+    viewModel: ReactionPaletteViewModel = viewModel(factory = ReactionPaletteViewModel.Factory),
     content: @Composable (ReactionPalette) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -29,6 +29,3 @@ internal fun ReactionPalettePanel(
 
     content(palette)
 }
-
-// Its own key: under one ViewModelStoreOwner, the palette of the other feature is another class.
-private const val PALETTE_KEY = "message-reaction-palette"

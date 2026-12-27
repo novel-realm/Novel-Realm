@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.messages.reaction
+package com.novelrealm.mobile.app.reaction
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-/** The emoji of the reader's reactions to the messages of a conversation. */
 class ReactionPaletteViewModel(private val palette: ReactionPaletteRepository) : ViewModel() {
 
     private val search = MutableStateFlow(EmojiSearchResult())

@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.reaction
+package com.novelrealm.mobile.app.reaction
 
 sealed interface ReactionPaletteAction {
     /** The reader put a reaction: it climbs in the quick bar. */
