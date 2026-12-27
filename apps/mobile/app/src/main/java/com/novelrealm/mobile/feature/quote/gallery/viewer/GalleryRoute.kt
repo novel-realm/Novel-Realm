@@ -5,19 +5,20 @@ import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.NovelRefResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.data.carddesign.toCard
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.ui.activity.photos
 import com.novelrealm.mobile.core.ui.avatar.identity
+import com.novelrealm.mobile.core.ui.bookcard.displayNumber
 import com.novelrealm.mobile.feature.quote.gallery.export.GalleryExport
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /** What the viewer shows, one at a time: a quote card, or an image of a post. */
 @Serializable
@@ -35,8 +36,10 @@ sealed interface GalleryItem {
         val signature: String? = null,
         val design: QuoteCard? = null,
         val photoUrl: String? = null,
+        val cardUpdatedAt: String? = null,
     ) : GalleryItem {
-        fun source() = CardSource(passage, quoteId, postId, design = design, photoUrl = photoUrl)
+        fun source() = CardSource(passage, quoteId, postId, design = design, photoUrl = photoUrl,
+            cardUpdatedAt = cardUpdatedAt)
     }
 
     /** An image of a post, with what the top bar names it by: its author, and its book or its date. */
@@ -49,7 +52,7 @@ sealed interface GalleryItem {
         val publishedAt: String,
         val novelId: Long? = null,
         val bookLabel: String? = null,
-        val chapterNumber: Int? = null,
+        val chapterNumber: Double? = null,
         val novelRef: NovelRefResponse? = null,
     ) : GalleryItem
 }
@@ -69,7 +72,8 @@ enum class GalleryOrigin { PROFILE, POST }
 data class GalleryRoute(val items: String, val index: Int, val account: String?, val origin: GalleryOrigin) : NavKey {
     companion object {
         fun of(items: List<GalleryItem>, index: Int, account: String?, origin: GalleryOrigin) = GalleryRoute(
-            Json.encodeToString(ITEMS, items), index.coerceIn(0, (items.size - 1).coerceAtLeast(0)), account, origin,
+            bookRefJson.encodeToString(ITEMS, items),
+            index.coerceIn(0, (items.size - 1).coerceAtLeast(0)), account, origin,
         )
 
         /**
@@ -85,7 +89,7 @@ data class GalleryRoute(val items: String, val index: Int, val account: String?,
 
         /** The cards of a profile's grid, [ownerId] being the member's own id when the profile is theirs. */
         fun cards(cards: List<CardSource>, index: Int, ownerId: Long?, pseudo: String) = of(
-            cards.map { GalleryItem.Card(it.passage, it.quoteId, it.postId, pseudo, it.design, it.photoUrl) }, index,
+            cards.map { it.card(pseudo) }, index,
             ownerId?.let { "id/$it" }, GalleryOrigin.PROFILE,
         )
     }
@@ -93,23 +97,19 @@ data class GalleryRoute(val items: String, val index: Int, val account: String?,
 
 /** What the viewer shows of a post: the card of a quote, else its images. */
 internal fun postItems(post: SocialPostResponse): List<GalleryItem> {
-    val passage = CardPassage.from(post)
+    val source = CardSource.of(post)
 
-    return if (passage != null) listOf(post.card(passage)) else post.images()
+    return if (source != null) listOf(source.card(post.author.identity.pseudo)) else post.images()
 }
 
-private fun SocialPostResponse.card(passage: CardPassage): GalleryItem.Card {
-    val card = content?.card
-
-    return GalleryItem.Card(passage, content?.quoteId, id, author.identity.pseudo,
-        card?.design?.toCard(), card?.photoUrl)
-}
+private fun CardSource.card(signature: String?) =
+    GalleryItem.Card(passage, quoteId, postId, signature, design, photoUrl, cardUpdatedAt)
 
 /** The images of a post, named by their author and by their book, « Shadow Slave · Ch. 12 », when it has one. */
 private fun SocialPostResponse.images(): List<GalleryItem> {
-    return content?.media.orEmpty().map {
+    return content?.photos.orEmpty().map {
         GalleryItem.Image(it.url, it.alt, author.identity.pseudo, publishedAt, book?.novelId, book?.title,
-            book?.chapterNumber, book?.novelRef)
+            book?.displayNumber?.toDouble(), book?.novelRef)
     }
 }
 

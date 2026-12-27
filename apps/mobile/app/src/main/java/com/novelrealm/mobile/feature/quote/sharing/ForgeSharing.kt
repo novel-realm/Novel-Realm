@@ -26,11 +26,7 @@ internal class ForgeHost(
     val text: () -> SceneText,
 )
 
-/**
- * What the share row asks of the screen: saving to the gallery, which may ask a permission, opening a post, and
- * writing one with the card, absent when the forge was opened from the composer.
- */
-internal data class ShareHooks(val onSave: () -> Unit, val onOpenPost: (Long) -> Unit, val onPublish: (() -> Unit)?)
+internal data class ShareHooks(val onSave: () -> Unit, val onOpenPost: (Long) -> Unit, val onPublish: () -> Unit)
 
 /**
  * The destinations of the share lane that leave the app or the forge's hands. Each runs once at a time; “Publish”

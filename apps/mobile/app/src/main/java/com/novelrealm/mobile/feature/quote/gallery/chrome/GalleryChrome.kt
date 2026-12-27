@@ -29,10 +29,12 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.novel.chapterLine
+import com.novelrealm.mobile.core.ui.novel.chapterNumberArgument
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryAction
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryCommand
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryItem
@@ -101,10 +103,10 @@ private fun destination(command: GalleryCommand, busy: GalleryCommand?): NrDesti
 
 @Composable
 private fun GalleryItem.titles(): Pair<String, String> = when (this) {
-    is GalleryItem.Card -> passage.novel to chapterLine(passage.chapterTitle, passage.chapter).resolve()
+    is GalleryItem.Card -> passage.novel to chapterLine(passage.chapterTitle, passage.sourceNumber).resolve()
     is GalleryItem.Image -> (author ?: stringResource(R.string.common_deleted_account_label)) to when {
-        bookLabel != null && chapterNumber != null -> stringResource(R.string.quote_gallery_book_chapter_label,
-            bookLabel, chapterNumber)
+        bookLabel != null && chapterNumber != null -> UiText.Resource(R.string.quote_gallery_book_chapter_label,
+            listOf(bookLabel, chapterNumberArgument(chapterNumber))).resolve()
         bookLabel != null -> bookLabel
         else -> relativeTimeLabel(publishedAt).resolve()
     }

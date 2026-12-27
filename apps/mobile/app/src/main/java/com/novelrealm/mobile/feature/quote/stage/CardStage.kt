@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import com.novelrealm.mobile.core.data.carddesign.toWire
 import com.novelrealm.mobile.core.data.cardprint.arrangement.SceneLayer
 import com.novelrealm.mobile.core.data.cardprint.artwork.CardFraming
 import com.novelrealm.mobile.core.data.cardprint.printing.CardPainter
@@ -40,6 +41,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.attachment.quote.cardRatio
 import com.novelrealm.mobile.feature.quote.arrangement.ArrangeStage
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.ForgeTool
@@ -160,11 +162,4 @@ private fun fitted(aspect: Float, maxWidth: Dp, maxHeight: Dp): DpSize =
     if (maxWidth / maxHeight > aspect) DpSize(maxHeight * aspect, maxHeight) else DpSize(maxWidth, maxWidth / aspect)
 
 /** Width over height of the card at this ratio. */
-internal val CardRatio.aspect: Float get() = when (this) {
-    CardRatio.PORTRAIT -> PORTRAIT_ASPECT
-    CardRatio.STORY -> STORY_ASPECT
-    CardRatio.SQUARE -> 1f
-}
-
-private const val PORTRAIT_ASPECT = 4f / 5f
-private const val STORY_ASPECT = 9f / 16f
+internal val CardRatio.aspect: Float get() = cardRatio(toWire())
