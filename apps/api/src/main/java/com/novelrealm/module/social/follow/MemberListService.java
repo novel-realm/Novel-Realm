@@ -45,7 +45,7 @@ class MemberListService {
     private static final String MARKS = """
             EXISTS (SELECT 1 FROM social_follow WHERE follower_id = u.id AND followed_id = :viewer AND status = 'FOLLOWING')
                 AS follows_you, coalesce(p.private_profile, false) AS private_profile,
-            social_muted(:viewer, u.id) AS muted""";
+            social_muted(:viewer, u.id) AS muted, mine.alerts""";
 
     // The mapper query(MemberFaceResponse.class) uses, typed without the null of a single column.
     private static final RowMapper<MemberFaceResponse> FACES =
@@ -69,8 +69,9 @@ class MemberListService {
                        coalesce(mine.status, 'NONE') AS relation, %s
                 FROM users u LEFT JOIN social_follow mine ON mine.followed_id = u.id AND mine.follower_id = :viewer
                 LEFT JOIN social_preference p ON p.user_id = u.id
-                CROSS JOIN LATERAL (SELECT search_fold(u.pseudo) AS name, search_fold(:query) AS wanted) n
-                WHERE u.deleted_at IS NULL AND u.id <> :viewer AND NOT social_blocked(:viewer, u.id)
+                CROSS JOIN LATERAL (SELECT search_fold(u.pseudo) AS name, (SELECT search_fold(:query)) AS wanted OFFSET 0) n
+                WHERE u.deleted_at IS NULL AND u.id <> :viewer
+                  AND u.id NOT IN (SELECT member_id FROM social_restrictions_for(:viewer) WHERE blocked)
                   AND :query <> '' AND strpos(n.name, n.wanted) > 0
                 ORDER BY CASE WHEN n.name = n.wanted THEN 0 WHEN starts_with(n.name, n.wanted) THEN 1 ELSE 2 END,
                          coalesce(mine.status = 'FOLLOWING', false) DESC, follows_you DESC, length(u.pseudo), u.id DESC
