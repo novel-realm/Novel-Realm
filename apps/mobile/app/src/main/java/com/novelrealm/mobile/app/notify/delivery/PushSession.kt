@@ -22,7 +22,11 @@ class PushSession(
 
     fun start(scope: CoroutineScope): Job = scope.launch {
         var previous = session.account.value
+        var registration: Job? = null
+
         session.account.collect { account ->
+            registration?.cancel()
+
             if (account == null || previous != null && previous != account) {
                 onSessionChange(false)
                 devices.forget()
@@ -32,7 +36,7 @@ class PushSession(
 
             if (account != null) {
                 onSessionChange(true)
-                register()
+                registration = launch { register() }
             }
         }
     }

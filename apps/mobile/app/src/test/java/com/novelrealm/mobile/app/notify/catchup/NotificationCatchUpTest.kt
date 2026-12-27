@@ -5,6 +5,7 @@ import com.novelrealm.client.model.NotificationType
 import com.novelrealm.client.model.PageResponseNotificationResponse
 import com.novelrealm.mobile.app.notify.delivery.PushHandler
 import com.novelrealm.mobile.app.notify.display.PushMessage
+import com.novelrealm.mobile.core.data.comments.post.PostCommentSource
 import com.novelrealm.mobile.core.data.notification.CATCH_UP_PAGE_SIZE
 import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.NotificationQuery
@@ -16,10 +17,14 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
+import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -137,6 +142,57 @@ class NotificationCatchUpTest {
         assertEquals(listOf("CONVERSATION" to ON_SCREEN), read)
         assertEquals(listOf(7L), shown.map { it.seq })
         assertEquals(7L, store.highestSeq.value)
+    }
+
+    @Test
+    fun anOpenPostOnlyAcknowledgesArrivalsTheReaderActuallySees() = runTest {
+        val notifications = notificationRepository(api)
+        val incoming = NotificationCatchUp(notifications, store, session) { shown += it }
+        val post = PostCommentSource(unusedApi(), 7, notifications) { false }
+        val read = mutableListOf<Pair<String, Long>>()
+        api.onReadTarget = { kind, id -> read += kind to id }
+        api.onAlerts = { _, _ ->
+            listOf(41L, 42L, 43L).map { id ->
+                with(api) { notification(id).notice() }.copy(kind = "POST_REPLY", replyId = id,
+                    postId = if (id == 43L) 8 else 7)
+            }
+        }
+
+        store.startInbox(0)
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { post.changes.collect {} }
+
+        assertTrue(incoming.run())
+        assertTrue(read.isEmpty())
+        post.markSeen(40)
+        post.markSeen(41)
+        post.markSeen(41)
+        post.markSeen(43)
+
+        assertEquals(listOf("POST_COMMENT" to 41L), read)
+    }
+
+    @Test
+    fun signingOutWhileAnOpenPostReceivesAReplyCannotRestoreItsAlertOrCursor() = runTest {
+        session.onAuthenticated(TOKEN, "Reader", userId = 7)
+
+        val notifications = notificationRepository(api)
+        val incoming = NotificationCatchUp(notifications, store, session) { shown += it }
+        val post = PostCommentSource(unusedApi(), 7, notifications) { false }
+        api.onAlerts = { _, _ ->
+            listOf(with(api) { notification(41).notice() }.copy(kind = "POST_REPLY", replyId = 41, postId = 7))
+        }
+
+        store.startInbox(0)
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { post.changes.collect {} }
+
+        val delivery = launch(start = CoroutineStart.UNDISPATCHED) { incoming.run() }
+        assertTrue(delivery.isActive)
+        session.onLoggedOut()
+        store.clear()
+        delivery.join()
+
+        assertTrue(shown.isEmpty())
+        assertNull(store.highestSeq.value)
     }
 
     @Test

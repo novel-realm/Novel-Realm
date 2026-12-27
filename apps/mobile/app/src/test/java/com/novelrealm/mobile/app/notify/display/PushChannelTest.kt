@@ -25,7 +25,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private val SERVER_CHANNELS = setOf("direct_messages", "social", "reactions", "dm_request", "dm_reaction",
-    "dm_accepted", "post_like", "post_reply", "mention", "new_follower", "follow_request", "follow_request_accepted")
+    "dm_accepted", "post_like", "post_reply", "followed_post", "mention", "new_follower",
+    "follow_request", "follow_request_accepted")
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], application = ScreenshotApplication::class)
@@ -44,6 +45,18 @@ class PushChannelTest {
         assertEquals(PushChannel.SOCIAL, channels[NotificationType.COMMENT_REPLY])
         assertEquals(PushChannel.MENTION, channels[NotificationType.MENTION])
         assertEquals(PushChannel.REACTIONS, channels[NotificationType.REACTION])
+    }
+
+    @Test
+    fun thePublicationSwitchLeavesDirectRepliesMentionsAndReactionsIndependent() {
+        val phone = DeviceChannels(true, disabled = setOf(NoticeKind.FOLLOWED_POST))
+
+        assertEquals(listOf(NoticeKind.FOLLOWED_POST, NoticeKind.FOLLOWED_REPLY),
+            NoticeKind.entries.filterNot { phone.allows(channelOf(it)) })
+        assertEquals(PushChannel.SOCIAL, channelOf(NoticeKind.POST_COMMENT_REPLY))
+        assertEquals(PushChannel.MENTION, channelOf(NoticeKind.POST_MENTION))
+        assertEquals(PushChannel.MENTION, channelOf(NoticeKind.POST_COMMENT_MENTION))
+        assertEquals(PushChannel.REACTIONS, channelOf(NoticeKind.POST_COMMENT_REACTION))
     }
 
     @Test

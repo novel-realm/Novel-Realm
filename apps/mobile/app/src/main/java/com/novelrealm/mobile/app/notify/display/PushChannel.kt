@@ -36,6 +36,8 @@ enum class PushChannel(val id: String, val kind: NoticeKind, @StringRes val titl
     FOLLOW_REQUEST_ACCEPTED("follow_request_accepted", NoticeKind.FOLLOW_REQUEST_ACCEPTED,
         R.string.notification_channel_follow_request_accepted_title, NotificationManagerCompat.IMPORTANCE_DEFAULT,
         R.string.notification_unknown_title),
+    FOLLOWED_POST("followed_post", NoticeKind.FOLLOWED_POST, R.string.notification_channel_followed_post_title,
+        NotificationManagerCompat.IMPORTANCE_DEFAULT, R.string.notification_unknown_title),
     POST_LIKE("post_like", NoticeKind.POST_LIKE, R.string.notification_channel_post_like_title,
         NotificationManagerCompat.IMPORTANCE_DEFAULT, R.string.notification_unknown_title),
     POST_REPLY("post_reply", NoticeKind.POST_REPLY, R.string.notification_channel_post_reply_title,
@@ -43,7 +45,7 @@ enum class PushChannel(val id: String, val kind: NoticeKind, @StringRes val titl
 }
 
 /** A notice of a kind this app does not know rings as a reply does. */
-internal fun channelOf(kind: NoticeKind): PushChannel = PushChannel.entries.firstOrNull { it.kind == kind }
+internal fun channelOf(kind: NoticeKind): PushChannel = PushChannel.entries.firstOrNull { it.kind == kind.preference }
     ?: PushChannel.SOCIAL
 
 /** The channel of the new chapters the server used to push, which the library update's own channel replaced. */

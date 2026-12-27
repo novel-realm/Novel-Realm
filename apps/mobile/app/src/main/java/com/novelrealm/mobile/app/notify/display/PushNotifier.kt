@@ -10,6 +10,7 @@ import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.download.work.downloadChannels
 import com.novelrealm.mobile.core.data.inbox.noticeKind
+import com.novelrealm.mobile.core.data.inbox.publication
 import com.novelrealm.mobile.core.data.libraryupdate.notify.libraryUpdateChannels
 import com.novelrealm.mobile.core.data.shade.openAppIntent
 import com.novelrealm.mobile.core.data.shade.post
@@ -21,12 +22,12 @@ private const val NOTIFICATION_ID = 0
 
 private const val EXTRA_PEOPLE = "novelrealm.people"
 private const val EXTRA_ACTOR = "novelrealm.actor"
+private const val EXTRA_PUBLICATION = "novelrealm.publication"
 
 /** The kinds whose line several people share: those it counts, and the one it names, change after it was posted. */
 private val SHARED_CHANNELS = setOf(PushChannel.REACTIONS, PushChannel.POST_LIKE)
 
-/** An alert in the shade: its notice and, when people share that line, how many it counts and the one it names. */
-data class PostedAlert(val id: String, val people: Int = 0, val actorId: Long? = null)
+data class PostedAlert(val id: String, val people: Int = 0, val actorId: Long? = null, val publication: Boolean = false)
 
 /**
  * Shows the notifications in the shade, each under the id of the server: a push and the catch-up that bring the same
@@ -66,15 +67,31 @@ class PushNotifier(context: Context) {
     }
 
     fun posted(): List<PostedAlert> = manager.activeNotifications.mapNotNull { entry ->
-        val people = entry.notification.extras.takeIf { it.containsKey(EXTRA_PEOPLE) }
+        val extras = entry.notification.extras
+        val actor = extras.takeIf { it.containsKey(EXTRA_ACTOR) }?.getLong(EXTRA_ACTOR)
 
-        key(entry.tag)?.let { PostedAlert(it, people?.getInt(EXTRA_PEOPLE) ?: 0, people?.getLong(EXTRA_ACTOR)) }
+        key(entry.tag)?.let {
+            PostedAlert(it, extras.getInt(EXTRA_PEOPLE), actor, extras.getBoolean(EXTRA_PUBLICATION))
+        }
     }
 
-    /** Writes an alert again under the people who remain, without a sound, unless the reader swiped it meanwhile. */
+    /** An edit may veil words already posted. Never bring back an alert the reader swiped away. */
     @Synchronized
     fun renew(message: PushMessage) {
-        if (posted().any { it.id == message.notice.id }) show(message)
+        val current = manager.activeNotifications.firstOrNull { key(it.tag) == message.notice.id }?.notification
+            ?: return
+
+        if (current.extras.getBoolean(EXTRA_PUBLICATION) && current.displays(message)) return
+
+        show(message)
+    }
+
+    private fun Notification.displays(message: PushMessage): Boolean {
+        val text = pushTextOf(message)
+
+        return channelId == channelOf(message.notice.noticeKind).id &&
+            extras.getCharSequence(Notification.EXTRA_TITLE) == text.title.resolve(appContext) &&
+            extras.getCharSequence(Notification.EXTRA_TEXT) == text.body?.resolve(appContext)
     }
 
     @Synchronized
@@ -96,13 +113,19 @@ class PushNotifier(context: Context) {
             .setContentIntent(openAppIntent(appContext, message.target, message.notice.id))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(channel.publicVersion(appContext))
-            .addExtras(peopleOf(message.notice, channel))
+            .addExtras(detailsOf(message.notice, channel))
             .build()
     }
 
-    private fun peopleOf(notice: SocialNoticeResponse, channel: PushChannel): Bundle =
-        if (channel in SHARED_CHANNELS) bundleOf(EXTRA_PEOPLE to notice.eventCount, EXTRA_ACTOR to notice.actorId)
-        else Bundle.EMPTY
+    private fun detailsOf(notice: SocialNoticeResponse, channel: PushChannel): Bundle {
+        val details = if (channel in SHARED_CHANNELS) {
+            bundleOf(EXTRA_PEOPLE to notice.eventCount, EXTRA_ACTOR to notice.actorId)
+        } else Bundle()
+
+        if (notice.publication) details.putBoolean(EXTRA_PUBLICATION, true)
+
+        return details
+    }
 }
 
 internal fun PushChannel.publicVersion(context: Context): Notification =

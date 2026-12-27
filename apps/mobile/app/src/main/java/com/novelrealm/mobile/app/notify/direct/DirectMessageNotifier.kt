@@ -124,7 +124,7 @@ internal class DirectMessageNotifier(
         val expected = alert.messages.filter { it.messageId > start }
 
         return current.isNotEmpty() && current.size == expected.size && current.zip(expected).all { (posted, message) ->
-            val text = directPreview(message.previewKind, message.preview)?.resolve(context)
+            val text = message.directPreview()?.resolve(context)
             posted.timestamp == message.sentAt && posted.text.toString() == text &&
                 posted.person?.name.toString() == alert.senderName
         }
@@ -135,7 +135,7 @@ internal class DirectMessageNotifier(
         val channel = alert.channel()
         val tag = tagOf(alert.conversationId)
         val generic = context.getString(R.string.notification_direct_generic_title)
-        val preview = directPreview(last.previewKind, last.preview)
+        val preview = last.directPreview()
         val push = DirectPush(alert.conversationId, last.messageId, alert.recipientId, alert.senderId,
             alert.senderName, preview)
         val target = PushTarget(last.messageId, conversationId = alert.conversationId, recipientId = alert.recipientId)
@@ -163,7 +163,7 @@ internal class DirectMessageNotifier(
         val sender = Person.Builder().setKey(alert.senderId.toString()).setName(alert.senderName).build()
 
         for (message in alert.messages.filter { it.messageId > start }) {
-            val text = directPreview(message.previewKind, message.preview)?.resolve(context) ?: continue
+            val text = message.directPreview()?.resolve(context) ?: continue
             style.addMessage(text, message.sentAt, sender)
         }
 
