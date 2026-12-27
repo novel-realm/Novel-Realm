@@ -1,14 +1,13 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.PassageCommentResponse
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
@@ -20,6 +19,9 @@ import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.chapterActivity
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -71,20 +73,20 @@ class PassageSocialViewModelVoteTest {
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        repeat(2) { viewModel.onAction(PassageSocialAction.VoteComment(1, 1)) }
-        assertEquals(1, viewModel.uiState.value.thread.single().myVote)
+        repeat(2) { viewModel.dispatch(DiscussionAction.Vote(1, 1)) }
+        assertEquals(1, viewModel.uiState.value.discussion.threads.single().myVote)
 
         refused.complete(Unit)
 
         assertEquals(1, sent)
-        assertEquals(listOf(comment(1)), viewModel.uiState.value.thread)
-        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
+        assertEquals(listOf(comment(1)).map { it.toThreadComment() }, viewModel.uiState.value.discussion.threads)
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.discussion.actionError)
 
         passageCommentApi.onVoteOnComment = { id, body -> CommentVotesResponse(id, 0, 1, body.value) }
-        viewModel.onAction(PassageSocialAction.VoteComment(1, 1))
+        viewModel.dispatch(DiscussionAction.Vote(1, 1))
 
-        assertEquals(1, viewModel.uiState.value.thread.single().myVote)
-        assertNull(viewModel.uiState.value.error)
+        assertEquals(1, viewModel.uiState.value.discussion.threads.single().myVote)
+        assertNull(viewModel.uiState.value.discussion.actionError)
     }
 
     @Test
@@ -100,11 +102,11 @@ class PassageSocialViewModelVoteTest {
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.VoteComment(1, 1))
-        viewModel.onAction(PassageSocialAction.VoteComment(2, 1))
+        viewModel.dispatch(DiscussionAction.Vote(1, 1))
+        viewModel.dispatch(DiscussionAction.Vote(2, 1))
         accepted.complete(Unit)
 
-        assertEquals(listOf(1, 0), viewModel.uiState.value.thread.map { it.myVote })
-        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.error)
+        assertEquals(listOf(1, 0), viewModel.uiState.value.discussion.threads.map { it.myVote })
+        assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.discussion.actionError)
     }
 }

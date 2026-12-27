@@ -1,24 +1,23 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
-import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
-import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
-import com.novelrealm.client.model.SourceKind
-import com.novelrealm.client.model.NotificationReadResponse
 import app.cash.turbine.test
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
+import com.novelrealm.client.model.NotificationReadResponse
 import com.novelrealm.client.model.ReactToPassageRequest
+import com.novelrealm.client.model.SourceKind
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
+import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
@@ -27,6 +26,8 @@ import com.novelrealm.mobile.core.data.passage.blockActivity
 import com.novelrealm.mobile.core.data.passage.chapterActivity
 import com.novelrealm.mobile.core.data.passage.emojiTally
 import com.novelrealm.mobile.core.data.passage.passageReaction
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -95,7 +96,7 @@ class PassageSocialViewModelTest {
 
         val viewModel = viewModel()
         assertEquals(0, seen.size)
-        viewModel.onAction(PassageSocialAction.Seen(42L))
+        viewModel.dispatch(DiscussionAction.Seen(42L))
 
         assertEquals(listOf(SourceKind.PASSAGE_COMMENT to 42L), seen)
     }
@@ -152,7 +153,7 @@ class PassageSocialViewModelTest {
         viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
 
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.reactionError)
-        assertNull(viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.discussion.actionError)
 
         viewModel.onAction(PassageSocialAction.ReactionErrorShown)
         assertNull(viewModel.uiState.value.reactionError)
