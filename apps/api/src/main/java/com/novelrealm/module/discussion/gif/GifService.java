@@ -8,11 +8,14 @@ import java.util.Locale;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 import tools.jackson.databind.JsonNode;
 
@@ -27,6 +30,8 @@ import com.novelrealm.platform.web.OutboundClient;
  */
 @Service
 class GifService {
+
+    private static final Logger log = LoggerFactory.getLogger(GifService.class);
 
     /** KLIPY accepts 8 to 50 results per page. */
     private static final int MIN_PAGE_SIZE = 8;
@@ -96,11 +101,20 @@ class GifService {
                     .uri(builder -> request.toUri(builder, apiKey))
                     .retrieve()
                     .body(JsonNode.class);
+        } catch (RestClientResponseException refused) {
+            log.warn("KLIPY refused a search: {}", refused.getStatusCode());
+
+            throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         } catch (RestClientException unreachable) {
+            // Its message holds the address of the request, and the address holds the API key.
+            log.warn("KLIPY did not answer a search: {}", unreachable.getClass().getSimpleName());
+
             throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         }
 
         if (root == null || !root.path("result").asBoolean(false)) {
+            log.warn("KLIPY answered a search without a result");
+
             throw new ApiException(DiscussionErrorKind.GIF_SEARCH_UNAVAILABLE);
         }
 
