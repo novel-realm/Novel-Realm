@@ -2,7 +2,6 @@ package com.novelrealm.module.social.feed;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -22,11 +21,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.LocatorService;
+import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostBookResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostContentResponse;
+import com.novelrealm.module.social.feed.SocialPostResponse.PostGifResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostMediaResponse;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostShape;
 import com.novelrealm.module.social.feed.SocialPostResponse.PostVeilResponse;
@@ -37,11 +38,7 @@ import com.novelrealm.platform.web.CursorPageResponse;
 @Transactional(readOnly = true)
 public class SocialFeedService {
 
-    /**
-     * A post anchored to a chapter passes the spoiler gate of the database, {@code spoiler_open}, unless the viewer asked
-     * to reveal it. A written review also needs a whole edition read, as on the novel page. A rating alone stays
-     * public. OFFSET 0 keeps PostgreSQL from repeating the gate for every column that uses it.
-     */
+    // OFFSET 0 keeps PostgreSQL from repeating the gate for every column that uses it.
     private static final String POST_ROWS = """
             FROM %s JOIN users u ON u.id = p.author_id
             LEFT JOIN novels n ON n.id = p.novel_id
@@ -49,63 +46,58 @@ public class SocialFeedService {
             LEFT JOIN passage_annotation q ON q.id = p.quote_id
             LEFT JOIN quote_card qc ON qc.quote_id = p.quote_id
             LEFT JOIN review r ON r.id = p.review_id
-            CROSS JOIN LATERAL (SELECT (p.is_spoiler OR coalesce(q.is_spoiler, false)) AS marked) mark
             CROSS JOIN LATERAL (
-                SELECT (:reveal OR p.author_id = :viewer OR (
-                    spoiler_open(:viewer, p.author_id, p.chapter_id, mark.marked)
-                    AND ((NOT p.review_gate AND (p.review_id IS NULL OR (r.body IS NULL AND p.body IS NULL)))
-                        OR social_review_open(:viewer, p.novel_id, mark.marked))
-                )) AS open OFFSET 0
+                SELECT (:reveal OR spoiler_open(:viewer, p.author_id, p.chapter_id)) AS open OFFSET 0
             ) gate
             """;
 
     private static final String ALL_POSTS = "social_post p";
-    private static final String VISIBLE = POST_ROWS.formatted(ALL_POSTS) + """
-            WHERE social_post_listed(:viewer, p) AND CASE WHEN u.deleted_at IS NULL
-                THEN social_can_visit(:viewer, p.author_id) ELSE social_can_read(:viewer, p.author_id) END
-            """;
 
     private static final String PROJECTION = """
             SELECT p.id, coalesce(p.removed_attachment, p.kind) AS kind, p.author_id, u.pseudo, u.avatar_url,
                 u.deleted_at IS NOT NULL AS author_deleted,
+                p.updated_at IS NOT NULL AS edited, coalesce(p.updated_at, p.published_at) AS updated_at,
                 p.published_at, p.hidden_at IS NOT NULL AS taken_down, p.deleted_at IS NOT NULL AS deleted,
                 p.removed_attachment IS NOT NULL AS attachment_deleted,
                 n.id AS novel_id, n.title, n.cover_image_url AS cover, p.chapter_id, c.chapter_number,
-                c.id IS NOT NULL AND c.source_number IS NULL AS chapter_unnumbered, gate.open, mark.marked,
+                c.id IS NOT NULL AND c.source_number IS NULL AS chapter_unnumbered, gate.open,
+                social_post_marked(p.is_spoiler, q.spoiler, r.spoiler) AS marked,
                 p.author_id = :viewer AS mine,
                 CASE WHEN gate.open THEN p.body END AS body, CASE WHEN gate.open THEN q.quoted_text END AS quoted_text,
-                CASE WHEN gate.open THEN r.body END AS review_text, CASE WHEN gate.open THEN r.rating END AS rating,
+                CASE WHEN gate.open THEN r.body END AS review_text, r.rating,
                 CASE WHEN gate.open THEN p.quote_id END AS quote_id, p.review_id,
                 CASE WHEN gate.open THEN qc.design END AS card_design, qc.photo_url AS card_photo,
                 qc.updated_at AS card_updated_at, CASE WHEN gate.open THEN c.title END AS chapter_title,
-                n.author AS novel_author,
+                n.author AS novel_author, p.gif_url IS NOT NULL AS has_gif, p.gif_width, p.gif_height,
+                CASE WHEN gate.open THEN p.gif_url END AS gif_url, CASE WHEN gate.open THEN p.gif_preview_url END AS gif_preview_url,
+                CASE WHEN gate.open THEN p.gif_id END AS gif_id,
+                CASE WHEN gate.open AND p.deleted_at IS NULL AND strpos(p.body, '@') > 0 THEN
+                    (SELECT json_agg(json_build_object('userId', person.id, 'handle', m.handle, 'pseudo', person.pseudo)
+                        ORDER BY m.id)::text FROM comment_mention m JOIN users person ON person.id = m.mentioned_user_id
+                        WHERE m.source_kind = 'POST' AND m.source_id = p.id AND person.deleted_at IS NULL
+                            AND NOT social_hidden(:viewer, person.id)) END AS mentions,
                 (SELECT coalesce(json_agg(json_build_object('url', m.url, 'width', m.width, 'height', m.height,
                     'colour', m.colour, 'alt', m.alt) ORDER BY m.position), '[]'::json)
                     FROM social_media m WHERE m.post_id = p.id)::text AS media,
                 EXISTS (SELECT 1 FROM social_reaction WHERE post_id = p.id AND user_id = :viewer) AS reacted,
                 (SELECT count(*) FROM social_reaction WHERE post_id = p.id AND NOT social_hidden(:viewer, user_id)) AS reaction_count,
-                (SELECT count(*) FROM social_reply rp WHERE rp.post_id = p.id AND social_reply_visible(:viewer, rp)) AS reply_count
+                (SELECT count(*) FROM social_discussion(:viewer, p.id)) AS reply_count
             """;
 
-    /**
-     * The posts of « Abonnements », which start from the members the viewer follows, and the viewer: the newest posts
-     * of each past the cursor, through social_post_author, then the newest of all. Scanning every post of the site and
-     * testing each with social_can_read made the page cost grow with the site rather than with the follows: 200 ms for
-     * 21 posts out of 4,000 in the load test. social_can_read depends on the author alone, so it runs once per member
-     * here. The post filter runs before each member's cut so a hidden post never pushes an older one off the page.
-     * The posts come first in the FROM list, so that the
-     * planner joins the rest to this page rather than to every post.
-     */
+    // Sort keys from the author index first. OFFSET 0 keeps the visibility check above the sort, before the page cut.
     private static final String FOLLOWED = """
-            (SELECT newest.id
+            (SELECT newest.id FROM (
+                SELECT own.id, own.published_at
                 FROM (SELECT followed_id AS id FROM social_follow WHERE follower_id = :viewer AND status = 'FOLLOWING'
                     UNION ALL SELECT :viewer) member
-                CROSS JOIN LATERAL (SELECT own.id, own.published_at FROM social_post own
-                    WHERE own.author_id = member.id AND social_post_listed(:viewer, own)
-                      AND (cast(:time AS timestamptz) IS NULL OR (own.published_at, own.id) < (:time, :id))
-                    ORDER BY own.published_at DESC, own.id DESC LIMIT :limit) newest
+                CROSS JOIN LATERAL (SELECT id, published_at FROM social_post
+                    WHERE author_id = member.id
+                      AND (cast(:time AS timestamptz) IS NULL OR (published_at, id) < (:time, :id))
+                    ORDER BY published_at DESC, id DESC OFFSET 0) own
                 WHERE social_can_read(:viewer, member.id)
-                ORDER BY newest.published_at DESC, newest.id DESC LIMIT :limit) page
+                ORDER BY own.published_at DESC, own.id DESC OFFSET 0) newest
+             WHERE (SELECT social_post_listed(:viewer, candidate) FROM social_post candidate WHERE candidate.id = newest.id)
+             ORDER BY newest.published_at DESC, newest.id DESC LIMIT :limit) page
             JOIN social_post p ON p.id = page.id""";
 
     /** The tallest and the widest a single image is drawn, 4:5 and 1.91:1, as Instagram clamps them. */
@@ -154,22 +146,30 @@ public class SocialFeedService {
     }
 
     public SocialPostResponse post(long viewer, long post, boolean reveal) {
-        var found = jdbc.sql(PROJECTION + VISIBLE + " AND p.id = :post").param("viewer", viewer).param("reveal", reveal)
-                .param("post", post).query(SocialFeedService::readPost).optional().orElseThrow(SocialAccessService::unavailable);
+        var found = posts(viewer, List.of(post), reveal).get(post);
 
-        return located(List.of(found)).getFirst();
+        if (found == null) {
+            throw SocialAccessService.unavailable();
+        }
+
+        return found;
     }
 
-    /** The posts among {@code ids} the viewer may read, by id: one deleted or out of their reach is absent. */
-    public Map<Long, SocialPostResponse> posts(long viewer, Collection<Long> ids, boolean reveal) {
+    public Map<Long, SocialPostResponse> posts(long viewer, List<Long> ids, boolean reveal) {
         if (ids.isEmpty()) {
             return Map.of();
         }
 
-        var found = jdbc.sql(PROJECTION + VISIBLE + " AND p.id IN (:posts)").param("viewer", viewer).param("reveal", reveal)
-                .param("posts", ids).query(SocialFeedService::readPost).list();
+        var found = jdbc.sql(PROJECTION + POST_ROWS.formatted(ALL_POSTS) + """
+                WHERE p.id IN (:ids) AND social_post_access(:viewer, p, true)
+                """)
+                .param("viewer", viewer).param("ids", ids).param("reveal", reveal)
+                .query(SocialFeedService::readPost).list().stream()
+                .collect(Collectors.toMap(SocialPostResponse::id, Function.identity()));
+        LocatorProjection locations = locations(found.values());
+        found.replaceAll((key, post) -> post.located(locations, reveal));
 
-        return located(found).stream().collect(Collectors.toMap(SocialPostResponse::id, Function.identity()));
+        return found;
     }
 
     SocialPostResponse post(String email, long post, boolean reveal) {
@@ -195,20 +195,16 @@ public class SocialFeedService {
                 .param("limit", CursorPageResponse.limit(limit) + 1)
                 .query(SocialFeedService::readPost).list();
 
-        var page = CursorPageResponse.from(rows, limit, Function.identity(), FeedCursorRequest::after);
+        var places = locations(rows.subList(0, Math.min(limit, rows.size())));
 
-        return new CursorPageResponse<>(located(page.items()), page.nextCursor());
+        return CursorPageResponse.from(rows, limit, post -> post.located(places, false), FeedCursorRequest::after);
     }
 
-    /**
-     * The posts with the locators of their books, read in one batch for the page. The chapter of a veiled post is
-     * located too, for the edition it names; its own locator stays out, since it carries its title.
-     */
-    private List<SocialPostResponse> located(List<SocialPostResponse> posts) {
+    /** A veiled chapter still determines the edition, even when its title cannot be shown. */
+    private LocatorProjection locations(Collection<SocialPostResponse> posts) {
         List<PostBookResponse> books = posts.stream().map(SocialPostResponse::book).filter(Objects::nonNull).toList();
-        LocatorProjection located = locators.locate(books, PostBookResponse::novelId, PostBookResponse::chapterId);
 
-        return posts.stream().map(post -> post.located(located)).toList();
+        return locators.locate(books, PostBookResponse::novelId, PostBookResponse::chapterId);
     }
 
     /** A row of {@link #PROJECTION}: the content when the gate is open, else the veil that keeps its room. */
@@ -220,28 +216,35 @@ public class SocialFeedService {
                 row.getString("avatar_url"), row.getBoolean("author_deleted"));
         var kind = SocialPostKind.valueOf(row.getString("kind"));
         boolean open = row.getBoolean("open");
-        List<PostMediaResponse> media = media(row.getString("media"));
+        List<PostMediaResponse> media = List.of(JsonMapper.shared().readValue(row.getString("media"), PostMediaResponse[].class));
         Long review = row.getObject("review_id", Long.class);
+        Integer rating = row.getObject("rating", Integer.class);
+        String links = row.getString("mentions");
         var content = open && !deleted ? new PostContentResponse(row.getString("body"), row.getString("quoted_text"),
-                row.getString("review_text"), row.getObject("rating", Integer.class), row.getObject("quote_id", Long.class),
-                review, media, card(row)) : null;
+                row.getString("review_text"), rating, row.getObject("quote_id", Long.class),
+                review, media, QuoteCardResponse.read(row), PostGifResponse.read(row),
+                links == null ? List.of() : List.of(JsonMapper.shared().readValue(links, MentionResponse[].class))) : null;
+        var veil = open ? null : row.getBoolean("has_gif") ? PostGifResponse.veil(row)
+                : veil(detached ? SocialPostKind.NOTE : kind, media, review, rating);
 
         return new SocialPostResponse(row.getLong("id"), kind, author, row.getTimestamp("published_at").toInstant(),
-                deleted ? null : book(row), !open, content, open ? null : veil(detached ? SocialPostKind.NOTE : kind, media, review),
+                deleted ? null : book(row), !open, content, veil,
                 !deleted && row.getBoolean("mine"),
                 row.getBoolean("taken_down"), row.getBoolean("reacted"), row.getLong("reaction_count"),
-                row.getLong("reply_count"), row.getBoolean("marked"), deleted, detached);
+                row.getLong("reply_count"), row.getBoolean("marked"), deleted, detached,
+                row.getBoolean("edited"), row.getTimestamp("updated_at").toInstant());
     }
 
-    private static PostVeilResponse veil(SocialPostKind kind, List<PostMediaResponse> media, @Nullable Long review) {
+    private static PostVeilResponse veil(SocialPostKind kind, List<PostMediaResponse> media, @Nullable Long review,
+            @Nullable Integer rating) {
         if (media.isEmpty()) {
-            return new PostVeilResponse(kind == SocialPostKind.QUOTE ? PostShape.QUOTE : PostShape.TEXT, null, null, review);
+            return new PostVeilResponse(kind == SocialPostKind.QUOTE ? PostShape.QUOTE : PostShape.TEXT, null, null, review, rating);
         }
 
         var first = media.getFirst();
         float ratio = media.size() > 1 ? GRID : Math.clamp((float) first.width() / first.height(), TALLEST, WIDEST);
 
-        return new PostVeilResponse(PostShape.IMAGES, ratio, first.colour(), review);
+        return new PostVeilResponse(PostShape.IMAGES, ratio, first.colour(), review, rating);
     }
 
     private static @Nullable PostBookResponse book(ResultSet row) throws SQLException {
@@ -254,18 +257,7 @@ public class SocialFeedService {
         return new PostBookResponse(novel, row.getString("title"), row.getString("cover"),
                 row.getObject("chapter_id", Long.class), row.getObject("chapter_number", Integer.class),
                 row.getString("chapter_title"), row.getString("novel_author"), null, null,
-                row.getBoolean("chapter_unnumbered"));
-    }
-
-    private static @Nullable QuoteCardResponse card(ResultSet row) throws SQLException {
-        Timestamp updated = row.getTimestamp("card_updated_at");
-
-        return QuoteCardResponse.read(row.getString("card_design"), row.getString("card_photo"),
-                updated == null ? null : updated.toInstant());
-    }
-
-    private static List<PostMediaResponse> media(String json) {
-        return List.of(JsonMapper.shared().readValue(json, PostMediaResponse[].class));
+                row.getBoolean("chapter_unnumbered"), null);
     }
 
     private record PageQuery(long viewer, String posts, String filter, long member, List<String> kinds) {}

@@ -69,6 +69,7 @@ class ReportRightsGateTest extends SocialFeedControllerFixtureTest {
         return List.of(
                 POSTS + "/" + post + "/reports",
                 POSTS + "/" + host + "/replies/" + reply + "/reports",
+                "/api/community/POST_COMMENT/" + reply + "/reports",
                 "/api/community/CHAPTER_COMMENT/" + comment + "/reports",
                 "/api/community/PASSAGE_COMMENT/" + passage + "/reports",
                 "/api/community/REVIEW/" + review + "/reports");

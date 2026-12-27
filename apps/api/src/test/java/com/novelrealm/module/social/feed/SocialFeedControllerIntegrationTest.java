@@ -20,6 +20,20 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     private static final String POST_REPORTS = "/api/admin/reports?kind=POST";
 
     @Test
+    void aWithdrawnLikeCountsOnceEvenWithoutANotice() throws Exception {
+        long post = publish(author, "self-like", Map.of("text", "Hello"), 201).get("id").asLong();
+        String path = POSTS + "/" + post + "/reaction";
+        call(author, "PUT", path, null, 200);
+        call(author, "PUT", path, null, 200);
+
+        call(author, "DELETE", path, null, 200);
+        call(author, "DELETE", path, null, 200);
+
+        assertThat(jdbc.sql("SELECT used FROM community_usage WHERE user_id = ? AND action = 'REACTION'")
+                .param(author.id()).query(Integer.class).single()).isEqualTo(2);
+    }
+
+    @Test
     void aLikeGroupSurvivesUntilTheLastReactionIsWithdrawn() throws Exception {
         long post = publish(author, "likes", Map.of("text", "Hello"), 201).get("id").asLong();
         String path = POSTS + "/" + post + "/reaction";
@@ -393,91 +407,100 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     }
 
     @Test
-    void aReviewInTheFeedAndOnTheProfileWaitsForACompleteEditionOrAnExplicitReveal() throws Exception {
+    void aWrittenReviewIsOpenOnTheNovelProfileAndFeedInEveryMode() throws Exception {
+        String path = publishReview("The ending");
         String reviews = "/api/novels/" + novel + "/reviews";
-        long review = call(author, "PUT", reviews, Map.of("body", "The ending", "rating", 4), 200).get("id").asLong();
-        long post = publish(author, "review", Map.of("reviewId", review), 201).get("id").asLong();
-        String path = POSTS + "/" + post;
-
-        assertThat(get(author, path).at("/content/reviewText").asString()).isEqualTo("The ending");
-        assertThat(get(viewer, COMMUNITY).at("/items/0/spoilerHidden").asBoolean()).isTrue();
-        assertThat(get(viewer, "/api/members/" + author.id() + "/posts").toString()).doesNotContain("The ending");
-        assertThat(get(viewer, path).get("content").isNull()).isTrue();
-        assertThat(get(viewer, path).at("/veil/reviewId").asLong()).isEqualTo(review);
-        call(viewer, "GET", path + "/replies", null, 403);
-        assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/reviewText").asString()).isEqualTo("The ending");
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
-    }
-
-    @Test
-    void theReviewsPageAndFeedBothUseTheViewersProgress() throws Exception {
-        String path = publishReview("The ending");
-        String summary = "/api/novels/" + novel + "/reviews/summary";
-        long last = chapter(2);
-
-        var progress = new MemberRows(jdbc);
-        progress.read(viewer.id(), last);
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
-        assertThat(get(viewer, summary).get("reviewTextVisible").asBoolean()).isFalse();
-        progress.read(viewer.id(), chapter);
-        assertThat(get(viewer, COMMUNITY).at("/items/0/content/reviewText").asString()).isEqualTo("The ending");
-        assertThat(get(viewer, summary).get("reviewTextVisible").asBoolean()).isTrue();
-        assertThat(get(neighbor, path).get("spoilerHidden").asBoolean()).isTrue();
-        progress.unread(viewer.id(), last);
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
-    }
-
-    @Test
-    void onlyOptingOutOfAutomaticProtectionShowsAnUnreadReviewAndAnAuthorMarkStillApplies() throws Exception {
-        String path = publishReview("The ending");
-        String summary = "/api/novels/" + novel + "/reviews/summary";
+        String profile = "/api/members/" + author.id() + "/posts?kind=REVIEW";
+        new MemberRows(jdbc).read(viewer.id(), chapter);
+        chapter(2);
 
         for (String mode : List.of("ALWAYS", "READING", "NEVER")) {
             call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", mode), 200);
-            assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isEqualTo(!mode.equals("NEVER"));
-            assertThat(get(viewer, summary).get("reviewTextVisible").asBoolean()).isEqualTo(mode.equals("NEVER"));
+            assertThat(get(viewer, reviews + "/summary").get("reviewTextVisible").asBoolean()).isTrue();
+            assertThat(get(viewer, reviews).at("/content/0/body").asString()).isEqualTo("The ending");
+            assertThat(get(viewer, path).at("/content/reviewText").asString()).isEqualTo("The ending");
+            assertThat(get(viewer, profile).at("/items/0/content/reviewText").asString()).isEqualTo("The ending");
+            assertThat(get(viewer, COMMUNITY).at("/items/0/content/reviewText").asString()).isEqualTo("The ending");
         }
-
-        jdbc.sql("UPDATE social_post SET is_spoiler = true WHERE author_id = ?").param(author.id()).update();
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
-        new MemberRows(jdbc).read(viewer.id(), chapter);
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isFalse();
-        assertThat(get(viewer, path).get("spoiler").asBoolean()).isTrue();
     }
 
     @Test
-    void withdrawingTheReviewAndThenItsCaptionKeepsTheGateOnReplies() throws Exception {
+    void aChapterLinkedReviewKeepsItsStarsAndOneRevealOpensBothProtections() throws Exception {
         String reviews = "/api/novels/" + novel + "/reviews";
-        long review = call(author, "PUT", reviews, Map.of("body", "The ending", "rating", 4), 200).get("id").asLong();
+        var body = Map.of("body", "The ending", "rating", 4, "spoiler", true);
+        long review = call(author, "PUT", reviews, body, 200).get("id").asLong();
+        var draft = Map.of("reviewId", review, "chapterId", chapter, "text", "Secret caption");
+        String path = POSTS + "/" + publish(author, "review", draft, 201).get("id").asLong();
+        MemberRows rows = new MemberRows(jdbc);
+        rows.library(viewer.id(), rows.edition(novel));
+
+        var hidden = get(viewer, path);
+        assertThat(hidden.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(hidden.get("spoiler").asBoolean()).isTrue();
+        assertThat(hidden.at("/veil/reviewId").asLong()).isEqualTo(review);
+        assertThat(hidden.at("/veil/rating").asInt()).isEqualTo(4);
+        assertThat(hidden.get("content").isNull()).isTrue();
+        assertThat(hidden.at("/book/chapterTitle").isNull()).isTrue();
+        assertThat(hidden.at("/book/chapterNumber").asInt()).isOne();
+        assertThat(hidden.at("/author/id").asLong()).isEqualTo(author.id());
+        call(viewer, "GET", path + "/replies", null, 403);
+
+        var open = call(viewer, "POST", path + "/reveal", null, 200);
+        assertThat(open.get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(open.at("/content/reviewText").asString()).isEqualTo("The ending");
+        assertThat(open.at("/content/text").asString()).isEqualTo("Secret caption");
+        assertThat(open.at("/book/chapterTitle").asString()).isEqualTo("Title");
+        assertThat(get(viewer, path)).isEqualTo(hidden);
+    }
+
+    @Test
+    void aReviewMarkFollowsAnEditButAnInstalledEditorDoesNotClearIt() throws Exception {
+        String path = publishReview("The ending");
+        String reviews = "/api/novels/" + novel + "/reviews";
+        var marked = call(author, "PUT", reviews, Map.of("rating", 5, "body", "The ending", "spoiler", true), 200);
+        assertThat(marked.get("spoiler").asBoolean()).isTrue();
+
+        call(author, "PUT", reviews, Map.of("rating", 4, "body", "Revised"), 200);
+        assertThat(get(author, reviews + "/me").get("spoiler").asBoolean()).isTrue();
+        assertThat(get(viewer, reviews).at("/content/0/spoiler").asBoolean()).isTrue();
+        assertThat(get(viewer, COMMUNITY).at("/items/0/spoiler").asBoolean()).isTrue();
+        assertThat(get(viewer, path).at("/content/reviewText").asString()).isEqualTo("Revised");
+        assertThat(get(viewer, path).at("/content/rating").asInt()).isEqualTo(4);
+
+        call(author, "PUT", reviews, Map.of("rating", 4, "body", "Revised", "spoiler", false), 200);
+        assertThat(get(viewer, path).get("spoiler").asBoolean()).isFalse();
+    }
+
+    @Test
+    void withdrawingAMarkedReviewKeepsTheMarkOnTheCaptionAndLeavesRepliesIndependent() throws Exception {
+        String reviews = "/api/novels/" + novel + "/reviews";
+        var body = Map.of("body", "The ending", "rating", 4, "spoiler", true);
+        long review = call(author, "PUT", reviews, body, 200).get("id").asLong();
         var draft = Map.of("reviewId", review, "text", "Secret caption");
         String path = POSTS + "/" + publish(author, "review", draft, 201).get("id").asLong();
-        call(viewer, "POST", path + "/replies?reveal=true", Map.of("body", "Secret reply"), 201);
+        call(viewer, "POST", path + "/replies", Map.of("body", "Reply"), 201);
 
         call(author, "DELETE", reviews + "/me", null, 204);
-        assertThat(get(neighbor, path).toString()).doesNotContain("Secret caption");
-        assertThat(call(neighbor, "POST", path + "/reveal", null, 200).at("/content/text").asString()).isEqualTo("Secret caption");
-        call(neighbor, "GET", path + "/replies", null, 403);
+        assertThat(get(neighbor, path).at("/content/text").asString()).isEqualTo("Secret caption");
+        assertThat(get(neighbor, path).get("spoiler").asBoolean()).isTrue();
+        assertThat(get(neighbor, path).get("spoilerHidden").asBoolean()).isFalse();
 
         call(author, "DELETE", path, null, 204);
-        call(neighbor, "GET", path + "/replies", null, 403);
-        assertThat(get(neighbor, path + "/replies?reveal=true").at("/items/0/body").asString()).isEqualTo("Secret reply");
-        new MemberRows(jdbc).read(neighbor.id(), chapter);
-        assertThat(get(neighbor, path + "/replies").at("/items/0/body").asString()).isEqualTo("Secret reply");
+        assertThat(get(neighbor, path + "/replies").at("/items/0/body").asString()).isEqualTo("Reply");
     }
 
     @Test
-    void withdrawingAReviewPostDirectlyPreservesItsSpoilerProtection() throws Exception {
+    void withdrawingAReviewPostKeepsItsDiscussionOpen() throws Exception {
         String path = publishReview("The ending");
-        call(viewer, "POST", path + "/replies?reveal=true", Map.of("body", "Secret reply"), 201);
+        call(viewer, "POST", path + "/replies", Map.of("body", "Reply"), 201);
         call(author, "DELETE", path, null, 204);
 
-        assertThat(get(neighbor, path).get("spoilerHidden").asBoolean()).isTrue();
-        call(neighbor, "GET", path + "/replies", null, 403);
-        assertThat(get(neighbor, path + "/replies?reveal=true").at("/items/0/body").asString()).isEqualTo("Secret reply");
+        assertThat(get(neighbor, path).get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(get(neighbor, path + "/replies").at("/items/0/body").asString()).isEqualTo("Reply");
     }
 
     @Test
-    void aRatingWithoutWordsStaysVisibleUntilTheAuthorAddsAReviewBody() throws Exception {
+    void aRatingAndItsLaterReviewAreBothVisible() throws Exception {
         String reviews = "/api/novels/" + novel + "/reviews";
         long review = call(author, "PUT", reviews, Map.of("rating", 4), 200).get("id").asLong();
         long post = publish(author, "rating", Map.of("reviewId", review), 201).get("id").asLong();
@@ -485,7 +508,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
         assertThat(get(viewer, path).at("/content/rating").asInt()).isEqualTo(4);
         call(author, "PUT", reviews, Map.of("body", "The ending", "rating", 4), 200);
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(viewer, path).at("/content/reviewText").asString()).isEqualTo("The ending");
     }
 
     @Test
@@ -543,7 +566,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     }
 
     @Test
-    void aNovelNotStartedShowsItsQuotesExceptTheOnesTheirAuthorMarkedAsSpoilers() throws Exception {
+    void aNovelNotStartedShowsMarkedQuotesWithTheirMark() throws Exception {
         long quote = privateQuote(chapter(12));
         String path = POSTS + "/" + publish(author, "quote", Map.of("quoteId", quote), 201).get("id").asLong();
         String mark = "/api/quotes/" + quote + "/spoiler";
@@ -554,9 +577,12 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         call(author, "PUT", mark, null, 204);
 
         JsonNode marked = get(viewer, path);
-        assertThat(marked.get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(marked.get("spoilerHidden").asBoolean()).isFalse();
         assertThat(marked.get("spoiler").asBoolean()).isTrue();
-        assertThat(marked.toString()).doesNotContain("Secret passage");
+        assertThat(marked.at("/content/quotedText").asString()).isEqualTo("Secret passage");
+        assertThat(get(viewer, path + "/anchor").at("/chapterRef/title").asString()).isEmpty();
+        assertThat(get(viewer, path + "/anchor?reveal=true").at("/chapterRef/title").asString()).isEqualTo("Title");
+        assertThat(get(author, path + "/anchor").at("/chapterRef/title").asString()).isEqualTo("Title");
         assertThat(get(author, path).get("spoilerHidden").asBoolean()).isFalse();
         assertThat(get(author, "/api/me/quotes").at("/content/0/spoiler").asBoolean()).isTrue();
         assertThat(call(viewer, "POST", path + "/reveal", null, 200).at("/content/quotedText").asString()).isEqualTo("Secret passage");
@@ -581,7 +607,8 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         new MemberRows(jdbc).read(viewer.id(), chapter);
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isFalse();
         call(author, "PUT", "/api/quotes/" + quote + "/spoiler", null, 204);
-        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isFalse();
+        assertThat(get(viewer, path).get("spoiler").asBoolean()).isTrue();
         call(author, "DELETE", "/api/quotes/" + quote + "/spoiler", null, 204);
         call(viewer, "PATCH", PREFERENCES, Map.of("showStats", true), 200);
         assertThat(get(viewer, PREFERENCES).get("spoilers").asString()).isEqualTo("NEVER");
@@ -610,6 +637,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
     @Test
     void aDeclaredSpoilerIsHeldBackUntilItsChapterIsReadThenComesOpenButMarked() throws Exception {
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
         String words = "The lighthouse was the key";
         JsonNode own = publish(author, "declared", Map.of("novelId", novel, "chapterId", chapter, "text", words,
                 "spoiler", true), 201);
@@ -632,7 +660,8 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
     @Test
     void aPostLocatesTheEditionOfItsChapterAlwaysAndTheChapterOnlyOnceOpen() throws Exception {
-        jdbc.sql("UPDATE chapters SET address = '/chapter/1' WHERE id = ?").param(chapter).update();
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
+        jdbc.sql("UPDATE chapters SET address = '/chapter/1', source_number = 1.5 WHERE id = ?").param(chapter).update();
         String path = POSTS + "/" + publish(author, "located", Map.of("novelId", novel, "chapterId", chapter, "text",
                 "The twist", "spoiler", true), 201).get("id").asLong();
 
@@ -643,6 +672,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         assertThat(veiled.at("/book/novelRef/novelId").asLong()).isEqualTo(novel);
         assertThat(veiled.at("/book/novelRef/address").asString()).isEqualTo("novel-" + novel);
         assertThat(veiled.at("/book/chapterRef").isNull()).isTrue();
+        assertThat(veiled.at("/book/chapterSourceNumber").asDouble()).isEqualTo(1.5);
         assertThat(open.at("/book/novelRef")).isEqualTo(veiled.at("/book/novelRef"));
         assertThat(open.at("/book/chapterRef/address").asString()).isEqualTo("/chapter/1");
         assertThat(open.at("/book/chapterRef/title").asString()).isEqualTo("Title");
@@ -650,6 +680,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
     @Test
     void aVeiledPostSaysItsChapterHasNoNumberWithoutGivingItsTitle() throws Exception {
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
         jdbc.sql("UPDATE chapters SET address = '/interlude', title = 'The gulls', source_number = NULL WHERE id = ?")
                 .param(chapter).update();
         long numbered = chapter(2);
@@ -678,7 +709,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
         assertThat(get(viewer, bare).get("spoilerHidden").asBoolean()).isFalse();
         assertThat(get(viewer, bare).get("spoiler").asBoolean()).isTrue();
-        assertThat(get(viewer, quoted).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(viewer, quoted).get("spoilerHidden").asBoolean()).isFalse();
         assertThat(get(viewer, quoted).get("spoiler").asBoolean()).isTrue();
         assertThat(get(author, quoted).at("/content/quotedText").asString()).isEqualTo("Secret passage");
     }
@@ -751,8 +782,10 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         call(viewer, "POST", path + "/replies?reveal=true", Map.of("body", "Keep me"), 201);
         call(viewer, "PUT", path + "/reaction?reveal=true", null, 200);
         call(author, "DELETE", "/api/quotes/" + quote, null, 204);
+        call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
 
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
+        assertThat(get(viewer, path).get("spoiler").asBoolean()).isTrue();
         JsonNode saved = get(author, path);
         assertThat(saved.get("deleted").asBoolean()).isFalse();
         assertThat(saved.get("attachmentDeleted").asBoolean()).isTrue();

@@ -31,23 +31,23 @@ import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 @SpringBootTest(properties = "app.admin-emails=safety@example.test")
 @AutoConfigureMockMvc
 @Import(PostgresContainerConfiguration.class)
-abstract class SocialFeedControllerFixtureTest {
+public abstract class SocialFeedControllerFixtureTest {
 
-    static final String PREFERENCES = "/api/me/social-preferences";
-    static final String INBOX = "/api/social/notifications";
-    static final String POSTS = "/api/social/posts";
-    static final String COMMUNITY = "/api/social/feed?scope=community";
+    protected static final String PREFERENCES = "/api/me/social-preferences";
+    protected static final String INBOX = "/api/social/notifications";
+    protected static final String POSTS = "/api/social/posts";
+    protected static final String COMMUNITY = "/api/social/feed?scope=community";
     private static final JsonMapper JSON = JsonMapper.shared();
 
-    @Autowired JdbcClient jdbc;
-    @Autowired private MockMvc mvc;
+    @Autowired protected JdbcClient jdbc;
+    @Autowired MockMvc mvc;
 
     private final List<Long> users = new ArrayList<>();
-    Member author;
-    Member viewer;
-    Member neighbor;
-    long novel;
-    long chapter;
+    protected Member author;
+    protected Member viewer;
+    protected Member neighbor;
+    protected long novel;
+    protected long chapter;
 
     @BeforeEach
     void prepare() {
@@ -78,7 +78,7 @@ abstract class SocialFeedControllerFixtureTest {
         return member(pseudo, pseudo + "@example.test");
     }
 
-    Member member(String pseudo, String email) {
+    protected Member member(String pseudo, String email) {
         long id = jdbc.sql("INSERT INTO users(pseudo, email, bio, created_at, updated_at) VALUES (?, ?, 'Biography', now(), now()) RETURNING id")
                 .params(pseudo, email).query(Long.class).single();
         users.add(id);
@@ -86,7 +86,7 @@ abstract class SocialFeedControllerFixtureTest {
         return new Member(id, email, pseudo);
     }
 
-    long chapter(int number) {
+    protected long chapter(int number) {
         return jdbc.sql("""
                 INSERT INTO chapters(novel_id, edition_id, chapter_number, title, created_at, address)
                 SELECT novel_id, id, ?, 'Title', now(), '/c/' || ? FROM novel_editions WHERE novel_id = ?
@@ -94,7 +94,7 @@ abstract class SocialFeedControllerFixtureTest {
                 """).params(number, number, novel).query(Long.class).single();
     }
 
-    long privateQuote(long place) {
+    protected long privateQuote(long place) {
         return jdbc.sql("""
                 INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind, quoted_text, created_at)
                 VALUES (?, ?, 0, 'hash', 0, 14, 'QUOTE', 'Secret passage', now()) RETURNING id
@@ -105,26 +105,26 @@ abstract class SocialFeedControllerFixtureTest {
         return Map.of("novelId", novel, "text", body);
     }
 
-    String publishReview(String body) throws Exception {
+    protected String publishReview(String body) throws Exception {
         String reviews = "/api/novels/" + novel + "/reviews";
         long review = call(author, "PUT", reviews, Map.of("body", body, "rating", 4), 200).get("id").asLong();
 
         return POSTS + "/" + publish(author, "review", Map.of("reviewId", review), 201).get("id").asLong();
     }
 
-    JsonNode get(Member member, String path) throws Exception {
+    protected JsonNode get(Member member, String path) throws Exception {
         return call(member, "GET", path, null, 200);
     }
 
-    JsonNode publish(Member member, String key, Object body, int expected) throws Exception {
+    protected JsonNode publish(Member member, String key, Object body, int expected) throws Exception {
         return exchange(member, "POST", POSTS, body, expected, key);
     }
 
-    JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
+    protected JsonNode call(Member member, String method, String path, @Nullable Object body, int expected) throws Exception {
         return exchange(member, method, path, body, expected, null);
     }
 
-    private JsonNode exchange(Member member, String method, String path, @Nullable Object body, int expected,
+    JsonNode exchange(Member member, String method, String path, @Nullable Object body, int expected,
             @Nullable String key) throws Exception {
         var builder = request(HttpMethod.valueOf(method), path).with(user(member.email()));
 
@@ -141,13 +141,13 @@ abstract class SocialFeedControllerFixtureTest {
         return response.isEmpty() ? JSON.nullNode() : JSON.readTree(response);
     }
 
-    record Member(long id, String email, String pseudo) {
+    protected record Member(long id, String email, String pseudo) {
 
         String profile() {
             return "/api/members/" + id + "/profile";
         }
 
-        String follow() {
+        public String follow() {
             return "/api/me/following/" + id;
         }
 
