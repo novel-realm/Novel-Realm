@@ -153,7 +153,7 @@ class SiteChapterAnnotationGateTest {
         String location = passage ? ANCHOR + ", " : "";
         String rows = passage ? "" : "/content";
 
-        String rootBody = passage ? "{%s, \"body\":\"Root\", \"spoiler\":true}".formatted(ANCHOR) : "{\"body\":\"Root\"}";
+        String rootBody = "{%s\"body\":\"Root\", \"spoiler\":true}".formatted(location);
         long root = call(post(write), rootBody, 201).get("id").asLong();
         long reply = callAs(other, post(write), "{%s\"body\":\"Reply\",\"parentId\":%d}".formatted(location, root),
                 201).get("id").asLong();
@@ -165,12 +165,12 @@ class SiteChapterAnnotationGateTest {
         assertThat(remaining.get("deleted").asBoolean()).isTrue();
         assertThat(remaining.get("pseudo").isNull()).isTrue();
         assertThat(remaining.get("avatarUrl").isNull()).isTrue();
+        assertThat(remaining.get("spoiler").asBoolean()).isFalse();
+        assertThat(remaining.at("/replies/0/spoiler").asBoolean()).isFalse();
 
         if (passage) {
             assertThat(remaining.get("userId").asLong()).isZero();
             assertThat(remaining.get("body").asString()).isEmpty();
-            assertThat(remaining.get("spoiler").asBoolean()).isTrue();
-            assertThat(remaining.at("/replies/0/spoiler").asBoolean()).isFalse();
             call(get(remove + root + "/anchor"), null, 404);
         } else {
             assertThat(remaining.get("userId").isNull()).isTrue();

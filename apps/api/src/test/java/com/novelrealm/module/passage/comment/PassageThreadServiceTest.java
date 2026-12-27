@@ -55,7 +55,7 @@ class PassageThreadServiceTest {
                 .thenReturn(List.of(root, otherSeparator));
         List<PassageCommentResponse> thread = List.of(new PassageCommentResponse(
                 10L, 8L, "writer", null, "Text", false, false, Instant.EPOCH, List.of(), null, null,
-                null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of(), false, false));
+                null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of(), false, false, false));
         when(responses.threads(List.of(root), READER_ID, HIDDEN)).thenReturn(thread);
 
         assertThat(service.thread(EMAIL, CHAPTER_ID, new AnchorRequest(0, SEPARATOR, null, null))).isSameAs(thread);

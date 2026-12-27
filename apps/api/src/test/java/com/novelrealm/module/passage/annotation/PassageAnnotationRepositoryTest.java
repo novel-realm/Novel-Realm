@@ -129,13 +129,13 @@ class PassageAnnotationRepositoryTest {
     }
 
     @Test
-    void opensTheSpoilerGateToTheAuthorAndKeepsAMarkedCommentClosedToAnotherReader() {
+    void theChapterGateIgnoresIndividualCommentMarksOnAnUnknownBook() {
         PassageAnnotationEntity marked = PassageAnnotationEntity.comment(other, anchor, null, "Marked");
         marked.markSpoiler(true);
         persisted(marked);
         PassageAnnotationEntity unmarked = persisted(PassageAnnotationEntity.comment(other, anchor, null, "Open"));
 
-        assertThat(annotations.isSpoilerOpen(marked.getId(), reader)).isFalse();
+        assertThat(annotations.isSpoilerOpen(marked.getId(), reader)).isTrue();
         assertThat(annotations.isSpoilerOpen(marked.getId(), other)).isTrue();
         assertThat(annotations.isSpoilerOpen(unmarked.getId(), reader)).isTrue();
     }

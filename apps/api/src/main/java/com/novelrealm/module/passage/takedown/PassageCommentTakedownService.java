@@ -52,12 +52,14 @@ public class PassageCommentTakedownService {
 
     /** Marks it as a spoiler or not, and tells whether that changed it. */
     public boolean markSpoiler(long id, boolean spoiler) {
+        lockAuthor(id);
         Optional<Long> chapter = jdbc.sql("""
-                UPDATE passage_annotation SET is_spoiler = :spoiler
-                WHERE id = :id AND kind = 'COMMENT' AND is_spoiler <> :spoiler AND (deleted_at IS NULL OR hidden_at IS NOT NULL)
+                UPDATE passage_annotation SET moderator_spoiler = :spoiler
+                WHERE id = :id AND kind = 'COMMENT' AND NOT is_private AND moderator_spoiler <> :spoiler
+                    AND (deleted_at IS NULL OR hidden_at IS NOT NULL)
                 RETURNING chapter_id
                 """).param("id", id).param("spoiler", spoiler).query(Long.class).optional();
-        chapter.ifPresent(this::publishChange);
+        chapter.ifPresent(changed -> publishVisibility(id, changed));
 
         return chapter.isPresent();
     }
@@ -70,10 +72,6 @@ public class PassageCommentTakedownService {
 
     private void publishVisibility(long id, long chapter) {
         events.publishEvent(new MessageDeletedEvent.VisibilityChanged(SourceKind.PASSAGE_COMMENT, id));
-        publishChange(chapter);
-    }
-
-    private void publishChange(long chapter) {
         events.publishEvent(new DiscussionChangedEvent(chapter, SourceKind.PASSAGE_COMMENT));
     }
 }

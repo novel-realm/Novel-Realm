@@ -109,14 +109,15 @@ public interface PassageAnnotationRepository extends JpaRepository<PassageAnnota
 
     long countByUserIdAndKindAndDeletedAtIsNull(Long userId, PassageAnnotationKind kind);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PassageAnnotationEntity> findByIdAndUserId(Long id, Long userId);
 
     /**
      * Whether the spoiler gate of the database, {@code spoiler_open}, shows this annotation to the viewer: its author,
-     * a reader who reached its chapter, or one whose spoiler mode lets an unmarked item through.
+     * a reader who reached its chapter, or one whose setting permits it.
      */
     @Query(nativeQuery = true, value = """
-            select spoiler_open(:viewerId, a.user_id, a.chapter_id, a.is_spoiler)
+            select spoiler_open(:viewerId, a.user_id, a.chapter_id)
             from passage_annotation a where a.id = :annotationId
             """)
     boolean isSpoilerOpen(@Param("annotationId") Long annotationId, @Param("viewerId") Long viewerId);

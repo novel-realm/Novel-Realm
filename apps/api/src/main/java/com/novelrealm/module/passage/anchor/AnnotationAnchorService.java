@@ -63,8 +63,10 @@ class AnnotationAnchorService {
 
         ChapterResponse chapter = chapterCatalog.requireChapter(annotation.getChapterId());
 
+        boolean showExcerpt = reveal || !annotation.isSpoiler() || viewerId.equals(annotation.getUserId());
+
         return AnnotationAnchorResponse.of(annotation, chapter.novelId(),
-                locators.locate(List.of(chapter), ChapterResponse::novelId, ChapterResponse::id));
+                locators.locate(List.of(chapter), ChapterResponse::novelId, ChapterResponse::id), showExcerpt);
     }
 
     private boolean visible(PassageAnnotationEntity annotation, Long viewerId) {
