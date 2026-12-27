@@ -5,6 +5,8 @@ import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.core.data.comments.draft.CommentDraft
+import com.novelrealm.mobile.core.data.comments.draft.commentDrafts
 import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
@@ -19,10 +21,14 @@ import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.passageComment
-import com.novelrealm.mobile.feature.reader.comment.composer.CommentDraft
-import com.novelrealm.mobile.feature.reader.comment.composer.commentDrafts
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.replySnippet
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
+import com.novelrealm.mobile.feature.reader.passage.social.dispatch
+import com.novelrealm.mobile.feature.reader.passage.social.passageSlot
+import com.novelrealm.mobile.feature.reader.passage.social.replyTo
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -76,25 +82,25 @@ class PassageDraftStoreTest {
 
         val before = passage(drafts.open())
         before.onAction(PassageSocialAction.OpenThread(BLOCK))
-        before.onAction(PassageSocialAction.StartReply(paul))
-        before.onAction(PassageSocialAction.ChangeDraft("I do not agree"))
-        before.onAction(PassageSocialAction.StartReply(lea))
+        before.replyTo(paul)
+        before.dispatch(DiscussionAction.ChangeDraft("I do not agree"))
+        before.replyTo(lea)
         runCurrent()
-        assertEquals("", before.uiState.value.draft)
-        before.onAction(PassageSocialAction.ChangeDraft("Well said"))
+        assertEquals("", before.uiState.value.discussion.draft)
+        before.dispatch(DiscussionAction.ChangeDraft("Well said"))
         runCurrent()
 
         val after = passage(drafts.open())
         after.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
-        assertEquals("Well said" to lea.id, after.uiState.value.run { draft to replyTo?.id })
-        after.onAction(PassageSocialAction.StartReply(paul))
+        assertEquals("Well said" to lea.id, after.uiState.value.discussion.run { draft to reply?.toCommentId })
+        after.replyTo(paul)
         runCurrent()
-        assertEquals("I do not agree" to paul.id, after.uiState.value.run { draft to replyTo?.id })
-        after.onAction(PassageSocialAction.CancelReply)
+        assertEquals("I do not agree" to paul.id, after.uiState.value.discussion.run { draft to reply?.toCommentId })
+        after.dispatch(DiscussionAction.CancelComposer)
         runCurrent()
-        assertEquals("" to null, after.uiState.value.run { draft to replyTo?.id })
-        assertFalse(after.uiState.value.editing)
+        assertEquals("" to null, after.uiState.value.discussion.run { draft to reply?.toCommentId })
+        assertFalse(after.uiState.value.discussion.composerOpen)
     }
 
     @Test
@@ -107,20 +113,20 @@ class PassageDraftStoreTest {
         val shown = launch { covered.uiState.collect {} }
         runCurrent()
         covered.onAction(PassageSocialAction.OpenThread(BLOCK))
-        covered.onAction(PassageSocialAction.StartReply(parent))
-        covered.onAction(PassageSocialAction.ChangeDraft("My reply"))
+        covered.replyTo(parent)
+        covered.dispatch(DiscussionAction.ChangeDraft("My reply"))
         shown.cancel()
         runCurrent()
         front.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
 
         for (longer in listOf("Longer", null)) {
-            front.onAction(longer?.let { PassageSocialAction.ChangeDraft(it) } ?: PassageSocialAction.Send)
+            front.dispatch(longer?.let { DiscussionAction.ChangeDraft(it) } ?: DiscussionAction.Send)
             runCurrent()
 
             val again = launch { covered.uiState.collect {} }
             runCurrent()
-            assertEquals(longer.orEmpty(), covered.uiState.value.draft)
+            assertEquals(longer.orEmpty(), covered.uiState.value.discussion.draft)
             again.cancel()
             runCurrent()
         }
@@ -132,24 +138,24 @@ class PassageDraftStoreTest {
         val (covered, front) = passage(drafts.open()) to passage(drafts.open())
         val shown = launch { covered.uiState.collect {} }
         covered.onAction(PassageSocialAction.OpenThread(BLOCK))
-        covered.onAction(PassageSocialAction.ChangeDraft("The ending", caret = 3))
+        covered.dispatch(DiscussionAction.ChangeDraft("The ending", caret = 3))
         runCurrent()
         shown.cancel()
         runCurrent()
         front.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
 
-        for ((change, marked) in listOf(PassageSocialAction.ToggleSpoiler to (true to null),
-            PassageSocialAction.AttachGif(gif("cat")) to (true to "cat"),
-            PassageSocialAction.RemoveGif to (true to null),
-            PassageSocialAction.ToggleSpoiler to (false to null))) {
-            front.onAction(change)
+        for ((change, marked) in listOf(DiscussionAction.ToggleSpoiler to (true to null),
+            DiscussionAction.AttachGif(gif("cat")) to (true to "cat"),
+            DiscussionAction.RemoveGif to (true to null),
+            DiscussionAction.ToggleSpoiler to (false to null))) {
+            front.dispatch(change)
             runCurrent()
 
             val again = launch { covered.uiState.collect {} }
             runCurrent()
-            assertEquals(marked, covered.uiState.value.run { spoiler to attachedGif?.id })
-            assertEquals("The ending" to 3, covered.uiState.value.run { draft to caret })
+            assertEquals(marked, covered.uiState.value.discussion.run { spoiler to attachedGif?.id })
+            assertEquals("The ending" to 3, covered.uiState.value.discussion.run { draft to caret })
             again.cancel()
             runCurrent()
         }
@@ -160,20 +166,21 @@ class PassageDraftStoreTest {
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
         val (paul, lea) = passageComment(id = 33L, body = "Paul") to passageComment(id = 34L, body = "Lea")
         thread = listOf(paul, lea)
-        commentDrafts(drafts.open(), CHAPTER_ID, backgroundScope, CreatePassageCommentRequest.serializer())
+        commentDrafts(drafts.open(), "chapter-$CHAPTER_ID", backgroundScope, CreatePassageCommentRequest.serializer())
             .keep(passageSlot(BLOCK, hash = null), CommentDraft("I do not agree", emptyMap(), null, reply = paul))
 
         repeat(2) {
             val model = passage(drafts.open())
             model.onAction(PassageSocialAction.OpenThread(BLOCK))
             runCurrent()
-            assertEquals("I do not agree" to paul.id, model.uiState.value.run { draft to replyTo?.id })
+            assertEquals("I do not agree" to paul.id,
+                model.uiState.value.discussion.run { draft to reply?.toCommentId })
 
-            model.onAction(PassageSocialAction.StartReply(lea))
-            model.onAction(PassageSocialAction.CancelReply)
+            model.replyTo(lea)
+            model.dispatch(DiscussionAction.CancelComposer)
             runCurrent()
-            assertEquals("" to null, model.uiState.value.run { draft to replyTo?.id })
-            model.onAction(PassageSocialAction.StartReply(paul))
+            assertEquals("" to null, model.uiState.value.discussion.run { draft to reply?.toCommentId })
+            model.replyTo(paul)
             runCurrent()
         }
     }
@@ -186,8 +193,8 @@ class PassageDraftStoreTest {
 
         val before = passage(drafts.open())
         before.onAction(PassageSocialAction.OpenThread(BLOCK))
-        before.onAction(PassageSocialAction.StartReply(parent))
-        before.onAction(PassageSocialAction.ChangeDraft("My reply"))
+        before.replyTo(parent)
+        before.dispatch(DiscussionAction.ChangeDraft("My reply"))
         runCurrent()
 
         thread = emptyList()
@@ -195,11 +202,11 @@ class PassageDraftStoreTest {
         val after = passage(drafts.open())
         after.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
-        after.onAction(PassageSocialAction.Send)
+        after.dispatch(DiscussionAction.Send)
         runCurrent()
 
-        assertEquals("My reply", after.uiState.value.draft)
-        assertEquals(true, after.uiState.value.replyTo?.deleted)
+        assertEquals("My reply", after.uiState.value.discussion.draft)
+        assertEquals(true, after.uiState.value.discussion.targetDeleted)
         assertEquals(0, posted.size)
     }
 
@@ -211,9 +218,9 @@ class PassageDraftStoreTest {
 
         val before = passage(drafts.open())
         before.onAction(PassageSocialAction.OpenThread(BLOCK))
-        before.onAction(PassageSocialAction.StartReply(root))
-        before.onAction(PassageSocialAction.ChangeDraft("The ending"))
-        before.onAction(PassageSocialAction.ToggleSpoiler)
+        before.replyTo(root)
+        before.dispatch(DiscussionAction.ChangeDraft("The ending"))
+        before.dispatch(DiscussionAction.ToggleSpoiler)
         runCurrent()
 
         thread = listOf(root.copy(body = "Updated"))
@@ -221,20 +228,20 @@ class PassageDraftStoreTest {
         val after = passage(drafts.open())
         after.onAction(PassageSocialAction.OpenThread(BLOCK + 1))
         runCurrent()
-        assertEquals("", after.uiState.value.draft)
+        assertEquals("", after.uiState.value.discussion.draft)
         after.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
-        assertEquals("The ending", after.uiState.value.draft)
-        assertEquals(true, after.uiState.value.spoiler)
-        assertEquals("Updated", after.uiState.value.replyTo?.body)
-        after.onAction(PassageSocialAction.Send)
+        assertEquals("The ending", after.uiState.value.discussion.draft)
+        assertEquals(true, after.uiState.value.discussion.spoiler)
+        assertEquals(UiText.Raw("Updated"), after.uiState.value.discussion.replySnippet())
+        after.dispatch(DiscussionAction.Send)
         runCurrent()
         assertEquals(root.id, posted.single().parentId)
 
         val sent = passage(drafts.open())
         sent.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
-        assertEquals("", sent.uiState.value.draft)
+        assertEquals("", sent.uiState.value.discussion.draft)
     }
 
     @Test
@@ -248,20 +255,20 @@ class PassageDraftStoreTest {
 
             val before = passage(drafts.open())
             before.onAction(PassageSocialAction.OpenThread(BLOCK))
-            before.onAction(PassageSocialAction.ChangeDraft("My comment"))
-            before.onAction(PassageSocialAction.Send)
+            before.dispatch(DiscussionAction.ChangeDraft("My comment"))
+            before.dispatch(DiscussionAction.Send)
             runCurrent()
 
             val back = passage(drafts.open())
             val shown = launch { back.uiState.collect {} }
             back.onAction(PassageSocialAction.OpenThread(BLOCK))
             runCurrent()
-            assertEquals("My comment", back.uiState.value.draft)
+            assertEquals("My comment", back.uiState.value.discussion.draft)
 
-            since?.let { back.onAction(PassageSocialAction.ChangeDraft(it)) }
+            since?.let { back.dispatch(DiscussionAction.ChangeDraft(it)) }
             taken.complete(Unit)
             runCurrent()
-            assertEquals(since.orEmpty(), back.uiState.value.draft)
+            assertEquals(since.orEmpty(), back.uiState.value.discussion.draft)
 
             shown.cancel()
             runCurrent()
@@ -269,7 +276,7 @@ class PassageDraftStoreTest {
             val shownAgain = launch { back.uiState.collect {} }
             runCurrent()
             shownAgain.cancel()
-            assertEquals(since.orEmpty(), back.uiState.value.draft)
+            assertEquals(since.orEmpty(), back.uiState.value.discussion.draft)
         }
     }
 
@@ -281,8 +288,8 @@ class PassageDraftStoreTest {
 
         val before = passage(drafts.open())
         before.onAction(PassageSocialAction.OpenThread(BLOCK))
-        before.onAction(PassageSocialAction.StartReply(parent))
-        before.onAction(PassageSocialAction.ChangeDraft("My reply"))
+        before.replyTo(parent)
+        before.dispatch(DiscussionAction.ChangeDraft("My reply"))
         runCurrent()
 
         passageApi.onThread = { throw IOException() }
@@ -290,12 +297,12 @@ class PassageDraftStoreTest {
         val after = passage(drafts.open())
         after.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
-        assertEquals("Lea" to false, after.uiState.value.run { replyTo?.pseudo to answeredGone })
+        assertEquals("Lea" to false, after.uiState.value.discussion.run { replyName to targetDeleted })
 
         passageApi.onThread = { emptyList() }
         after.onAction(PassageSocialAction.OpenThread(BLOCK))
         runCurrent()
-        assertEquals(null to true, after.uiState.value.run { replyTo?.pseudo to answeredGone })
-        assertFalse(after.uiState.value.canSend)
+        assertEquals(null to true, after.uiState.value.discussion.run { replyName to targetDeleted })
+        assertFalse(after.uiState.value.discussion.canSend)
     }
 }
