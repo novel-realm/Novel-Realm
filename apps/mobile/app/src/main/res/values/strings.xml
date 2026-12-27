@@ -60,7 +60,6 @@
     <string name="common_offline_title">Offline</string>
     <string name="common_no_results_empty">No results found</string>
     <!-- Spoken by TalkBack on a selected item. -->
-    <string name="common_selected_state">Selected</string>
     <!-- State of a chapter or a message not read yet. -->
     <string name="common_unread_state">Unread</string>
     <!-- %1$s: the chapter number. -->
@@ -287,6 +286,7 @@
     <string name="ui_comment_react_label">React</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_comment_sending_state">Sending…</string>
+    <string name="ui_comment_save_failed_message">Couldn’t save your comment on this device. Check storage and try again.</string>
     <string name="ui_comment_deleted_message">Comment deleted</string>
     <!-- Spoken by TalkBack. %1$s is an emoji. -->
     <string name="ui_composer_insert_description">Insert %1$s</string>
@@ -306,10 +306,6 @@
         <item quantity="other">%1$d new comments</item>
     </plurals>
     <!-- %1$d is the count. -->
-    <plurals name="ui_post_beyond_count">
-        <item quantity="one">%1$d post beyond your reading progress</item>
-        <item quantity="other">%1$d posts beyond your reading progress</item>
-    </plurals>
     <string name="ui_emoji_frequently_used_label">Frequently used</string>
     <string name="ui_emoji_smileys_and_emotions_label">Smileys and emotions</string>
     <string name="ui_emoji_people_label">People</string>
@@ -421,6 +417,8 @@
     <string name="ui_emoji_search_hint">Search emoji</string>
     <string name="ui_reactions_all_label">All</string>
     <string name="ui_comment_reader_label">Reader</string>
+    <string name="ui_comment_previous_label">Show previous comments</string>
+    <string name="ui_comment_discussed_label">Most discussed</string>
     <string name="ui_comment_edited_label">edited</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_comment_profile_description">Reader profile</string>
@@ -453,6 +451,8 @@
         <item quantity="other">%1$d suggested readers</item>
     </plurals>
     <!-- %1$s is the chapter number label. %2$s is the original chapter title. -->
+    <string name="ui_book_choose_chapter_description">Choose chapter</string>
+    <string name="ui_chapter_decimal_label">%1$s.%2$s</string>
     <string name="ui_chapter_title_label">%1$s · %2$s</string>
     <!-- Names a chapter whose site gives it no number, where its title would be a spoiler. -->
     <string name="ui_chapter_unread_label">A chapter you have not read</string>
@@ -466,6 +466,26 @@
         <item quantity="one">%1$d of %2$d visible</item>
         <item quantity="other">%1$d of %2$d visible</item>
     </plurals>
+    <string name="ui_attachment_novel_title">Link a novel</string>
+    <string name="ui_attachment_novel_hint">Search for a novel</string>
+    <string name="ui_attachment_novel_description">Link this novel</string>
+    <string name="ui_attachment_recent_header">Recently read</string>
+    <string name="ui_attachment_novel_empty">No novel found.</string>
+    <string name="ui_attachment_novel_failed_message">Couldn’t load novels.</string>
+    <string name="ui_attachment_chapter_failed_message">Couldn’t load chapters.</string>
+    <string name="ui_attachment_chapter_label">%1$s - %2$s</string>
+    <string name="ui_attachment_chapter_filter_description">Filter and sort</string>
+    <string name="ui_attachment_filter_label">Filter</string>
+    <string name="ui_attachment_sort_label">Sort</string>
+    <string name="ui_attachment_filtered_state">Filters active</string>
+    <string name="ui_attachment_quotes_title">My quotes</string>
+    <string name="ui_attachment_quotes_empty">No quote found.</string>
+    <string name="ui_attachment_novels_title">Novels</string>
+    <string name="ui_attachment_quote_description">Attach quote</string>
+    <string name="ui_attachment_quote_filter_description">Filter by novel</string>
+    <string name="ui_attachment_quote_book_label">%1$s · %2$s</string>
+    <string name="ui_attachment_quote_label">%1$s · ch. %2$s · %3$s</string>
+    <string name="ui_attachment_published_label">Already published</string>
     <string name="ui_chapter_whole_novel_label">Whole novel</string>
     <string name="ui_card_placeholder">Your quote</string>
     <!-- %1$d is the current card, %2$d the total. -->
@@ -474,8 +494,9 @@
     <string name="ui_card_adapted_label">After %1$s</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_card_chosen_by_label">Selected by %1$s</string>
-    <!-- %1$s is the quote, %2$s the novel title, %3$d the chapter number. -->
-    <string name="ui_card_share_caption">“%1$s” — %2$s, chapter %3$d</string>
+    <!-- %1$s is the novel title, %2$s the source chapter number. -->
+    <string name="ui_card_reference_label">%1$s, chapter %2$s</string>
+    <string name="ui_card_share_caption">“%1$s” — %2$s</string>
     <string name="ui_card_clipboard_label">Quote card</string>
     <string name="ui_person_follows_you_label">Follows you</string>
     <!-- %1$s is the title, shown in italics. -->
@@ -543,13 +564,10 @@
     <string name="ui_shelf_book_missing_message">This novel is no longer in your library.</string>
     <string name="ui_shelf_novel_changed_message">This novel’s category placement changed.</string>
     <!-- Badge on an animated image. Keep the label short. -->
+    <string name="ui_preview_spoiler_hidden">Spoiler hidden</string>
     <string name="ui_gif_label">GIF</string>
-    <string name="ui_read_label">read</string>
     <!-- %1$s is a relative time such as two hours ago. -->
-    <string name="ui_read_relative_label">read %1$s</string>
-    <string name="ui_read_yesterday_label">read yesterday</string>
     <!-- %1$s is the date read. -->
-    <string name="ui_read_date_label">read on %1$s</string>
     <!-- Time and date of a post. %1$s is the formatted local time and %2$s is the formatted date. -->
     <string name="ui_date_full_time_label">%1$s · %2$s</string>
     <string name="ui_reader_recents_cleared_message">Recents cleared</string>
@@ -593,6 +611,12 @@
     <string name="notification_channel_new_follower_title">New followers</string>
     <string name="notification_channel_follow_request_title">Follow requests</string>
     <string name="notification_channel_follow_request_accepted_title">Accepted follow requests</string>
+    <string name="notification_channel_followed_post_title">Posts by people you follow</string>
+    <string name="notification_followed_post_title">%1$s posted in the feed</string>
+    <string name="notification_followed_reply_title">%1$s commented on a post</string>
+    <string name="notification_followed_review_title">%1$s rated a novel</string>
+    <string name="notification_post_mention_title">%1$s mentioned you in a post</string>
+    <string name="notification_post_comment_mention_title">%1$s mentioned you in a comment</string>
     <string name="notification_channel_post_like_title">Post likes</string>
     <string name="notification_channel_post_reply_title">Post replies</string>
     <string name="notification_dm_request_title">New message request</string>
@@ -606,30 +630,14 @@
     <string name="notification_channel_chapters_title">New chapters</string>
     <string name="notification_direct_generic_title">New message</string>
     <string name="notification_direct_you_label">You</string>
-    <string name="notification_direct_default_sender">A reader</string>
     <string name="notification_direct_gif">GIF</string>
     <string name="notification_direct_novel">Shared novel</string>
     <string name="notification_direct_chapter">Shared chapter</string>
     <string name="notification_direct_quote">Shared quote</string>
     <string name="notification_direct_post">Shared post</string>
-    <!-- Actor label shown when the notification has no member username. -->
-    <string name="notification_someone_label">Someone</string>
     <string name="notification_unknown_title">New notification</string>
-    <!-- Title of a push. %1$s: the member’s username. Keep the verb in the present. -->
-    <string name="notification_reply_title">%1$s replied to your comment</string>
-    <!-- Title of a push. %1$s: the member’s username. Keep the verb in the present. -->
-    <string name="notification_mention_title">%1$s mentioned you</string>
     <!-- Place shown under a notification title. %1$s: novel title; %2$s: chapter number. -->
     <string name="notification_place_message">%1$s · %2$s</string>
-    <!-- Short chapter label for a notification. %1$s: chapter number. -->
-    <string name="notification_chapter_number_short">Ch. %1$s</string>
-    <!-- A single member reacted to the comment. %1$s: the member’s username. Keep the verb in the present. -->
-    <string name="notification_reaction_one_title">%1$s reacted to your comment</string>
-    <!-- Other reactors in a grouped push. %1$s: latest reactor; %2$d: other reactors. Keep the verb in the present. -->
-    <plurals name="notification_reaction_others_title">
-        <item quantity="one">%1$s and %2$d other reacted to your comment</item>
-        <item quantity="other">%1$s and %2$d others reacted to your comment</item>
-    </plurals>
     <string name="notification_downloads_channel_title">Downloads</string>
     <string name="notification_download_errors_channel_title">Download errors</string>
     <string name="notification_link_lane_channel_title">Community links</string>
@@ -975,10 +983,9 @@
 
     <!-- feed -->
 
-    <string name="feed_following_label">Following</string>
-    <string name="feed_community_label">Community</string>
     <string name="feed_title">Feed</string>
     <!-- Number of new posts available at the top of the Feed. -->
+    <string name="feed_show_arrivals_description">Show new posts</string>
     <plurals name="feed_new_post_count">
         <item quantity="one">%1$d new post</item>
         <item quantity="other">%1$d new posts</item>
@@ -988,67 +995,51 @@
     <!-- Spoken by TalkBack on the search button of the Feed's bar, which opens the search for readers. -->
     <string name="feed_search_readers_description">Search for readers</string>
     <!-- Spoken by TalkBack for an attached image. -->
-    <string name="feed_post_image_description">Post image</string>
     <!-- Spoken by TalkBack on the card removal button. -->
     <string name="feed_remove_card_description">Remove card</string>
     <!-- %1$d: the image number. -->
     <string name="feed_remove_image_description">Remove image %1$d</string>
     <!-- Spoken by TalkBack on the quote card. -->
-    <string name="feed_edit_card_description">Edit quote card in the Forge</string>
-    <string name="feed_new_post_title">New post</string>
-    <string name="feed_composer_hint">What have you been reading?</string>
-    <string name="feed_link_novel_title">Link a novel</string>
-    <string name="feed_linked_chapter_title">Linked chapter</string>
-    <string name="feed_my_quotes_title">My quotes</string>
+    <string name="feed_bubble_hint">What’s new, %1$s?</string>
+    <string name="feed_bubble_empty_hint">What’s new?</string>
+    <string name="feed_bubble_expand_description">Expand</string>
+    <string name="feed_bubble_reduce_description">Collapse</string>
+    <string name="feed_tool_reader_label">Reader</string>
+    <string name="feed_tool_quote_label">Quote</string>
     <string name="feed_community_rules_title">Community rules</string>
     <string name="feed_rules_later_label">Later</string>
     <string name="feed_rules_accept_label">I agree</string>
-    <string name="feed_quote_picker_empty">No quotes to post. Select a passage in the reader to create one.</string>
     <!-- Spoken by TalkBack on the quote card picker. -->
-    <string name="feed_attach_card_description">Attach card</string>
     <string name="feed_rule_kindness">Be kind: no harassment or hate.</string>
-    <string name="feed_rule_spoilers">Link spoilers to the right chapter so readers of the novel who haven’t read it yet won’t see them.</string>
+    <string name="feed_rule_spoilers">Use the Spoiler button to hide a plot point until readers choose to reveal it. Link the right chapter to protect readers who haven’t reached it.</string>
     <string name="feed_rule_content">No shocking content or spam.</string>
     <string name="feed_rule_reports">Reported posts may be removed.</string>
     <!-- Shown below a post when the member marks the whole post as a spoiler. -->
-    <string name="feed_spoiler_audience">Spoiler · hidden from everyone until “Reveal”</string>
     <!-- %1$s: the chapter number. -->
-    <string name="feed_spoiler_chapter_audience">Hidden from readers of the novel who haven’t read chapter %1$s yet</string>
     <!-- Shown for a chapter without a number, such as a prologue. -->
-    <string name="feed_spoiler_unnumbered_chapter_audience">Hidden from readers of the novel who haven’t read this chapter yet</string>
-    <string name="feed_whole_novel_label">Whole novel</string>
     <!-- %1$s: the last chapter read, such as “Ch. 12” or “Prologue”. %2$s: when it was read, or the author’s name. -->
-    <string name="feed_book_chapter_title">%1$s · %2$s</string>
     <string name="feed_image_account_limit_message">Image limit reached. Try again later.</string>
     <string name="feed_image_read_failed_message">Couldn’t read one of the images.</string>
+    <string name="feed_queue_failed_message">Couldn’t queue the post. Try again.</string>
     <!-- %1$d: how many images a post takes at most; %2$d: how many of the chosen images were not added -->
     <plurals name="feed_images_left_out_message">
         <item quantity="one">%1$d images at most: %2$d image wasn’t added.</item>
         <item quantity="other">%1$d images at most: %2$d images weren’t added.</item>
     </plurals>
-    <string name="feed_chapter_load_failed_message">Couldn’t load the chapters.</string>
     <!-- Spoken by TalkBack on the remove novel button. -->
     <string name="feed_remove_novel_description">Remove novel</string>
     <!-- Takes the member’s review off the post being written; the review itself stays. -->
     <string name="feed_remove_review_description">Remove review</string>
     <string name="feed_tool_photo_label">Photo</string>
-    <string name="feed_tool_card_label">Card</string>
     <string name="feed_tool_novel_label">Novel</string>
-    <string name="feed_tool_spoiler_label">Spoiler</string>
-    <string name="feed_search_novel_hint">Search for a novel</string>
     <!-- Spoken by TalkBack on a novel result. -->
-    <string name="feed_link_novel_description">Link this novel</string>
-    <string name="feed_recently_read_header">Recently read</string>
     <!-- Spoken hint explaining how to link a novel to a post. -->
-    <string name="feed_link_novel_hint">Tap once to link the last chapter you read. You can change the chapter or link the whole novel from the card.</string>
     <string name="feed_post_hidden_message">Post hidden</string>
     <string name="feed_post_moderated_message">Hidden by moderation · Only you can see this post</string>
     <string name="feed_post_deleted_message">Post deleted</string>
     <string name="feed_review_deleted_message">Review deleted</string>
     <string name="feed_like_failed_message">Couldn’t save your like.</string>
-    <string name="feed_reply_deleted_message">Reply deleted</string>
     <string name="feed_copy_text_label">Copy text</string>
-    <string name="feed_post_title">Post</string>
     <!-- Spoken by TalkBack on the post actions button. -->
     <string name="feed_post_actions_description">Post actions</string>
     <string name="feed_pin_profile_label">Pin to profile</string>
@@ -1068,24 +1059,14 @@
     <string name="feed_report_inappropriate_reason">Inappropriate content</string>
     <string name="feed_report_spam_reason">Spam</string>
     <string name="feed_report_other_reason">Other</string>
-    <string name="feed_hidden_replies_message">Replies are hidden with this post.</string>
-    <string name="feed_report_reply_title">Report reply</string>
     <!-- Spoken by TalkBack on a reply when it can be opened. -->
-    <string name="feed_reply_actions_description">Reply actions</string>
-    <string name="feed_reply_clip_label">Reply</string>
     <!-- Placeholder in the reply field. %1$s: the post author’s name. -->
-    <string name="feed_reply_hint">Reply to %1$s…</string>
-    <string name="feed_replies_empty">No replies</string>
     <!-- Notice of a post opened from a notification whose reply could not be reached. -->
-    <string name="feed_reply_unreachable_message">This reply is too old to show, or no longer there</string>
     <string name="feed_published_view_label">View post</string>
     <string name="feed_publish_retry_label">Try publishing again</string>
     <string name="feed_publish_to_feed_label">Publish to Feed</string>
     <string name="feed_empty_first_post">Be the first to post</string>
     <!-- State shown at the end of the Following tab. -->
-    <string name="feed_caught_up_state">You’re all caught up</string>
-    <string name="feed_view_community_label">View community</string>
-    <string name="feed_find_readers_label">Find readers</string>
     <!-- State for a post waiting to be sent. -->
     <string name="feed_outbox_queued_state">Post queued…</string>
     <!-- %1$d: upload progress percentage. -->
@@ -1095,7 +1076,6 @@
     <string name="feed_edit_post_description">Edit post</string>
     <!-- Spoken by TalkBack on the discard post button. -->
     <string name="feed_abandon_post_description">Discard post</string>
-    <string name="feed_following_empty_message">Posts from readers you follow will appear here.</string>
     <string name="feed_refresh_failed_message">Couldn’t refresh the Feed.</string>
 
     <!-- history -->
@@ -1185,8 +1165,6 @@
     <!-- Headline of an accepted follow request. %1$s is the actor’s name. -->
     <string name="inbox_notice_accepted_headline">%1$s accepted your follow request</string>
     <string name="inbox_notice_generic_headline">New notification</string>
-    <!-- Compact chapter label in a notification’s location line. %1$d is its number. -->
-    <string name="inbox_notice_chapter_short">Ch. %1$d</string>
 
     <!-- library -->
 
@@ -1403,10 +1381,7 @@
     <!-- Who replied to whose message. %1$s is the other member’s name. -->
     <string name="messages_bubble_reply_peer_to_own">%1$s replied to their message</string>
     <string name="messages_share_novel_label">Novel</string>
-    <!-- Shared chapter label. %1$d is the chapter number. -->
-    <string name="messages_share_chapter_number_label">Chapter %1$d</string>
     <string name="messages_share_post_unavailable_message">Post unavailable</string>
-    <string name="messages_conversation_options_label">Options</string>
     <!-- Spoken by TalkBack on the member row. -->
     <string name="messages_conversation_view_profile_description">View profile</string>
     <!-- Spoken by TalkBack while the member is typing. -->
@@ -1445,14 +1420,9 @@
     <string name="messages_compose_following_state">In your following</string>
     <string name="messages_compose_recents_header">Recents</string>
     <string name="messages_compose_following_header">Following</string>
-    <string name="messages_preview_spoiler_hidden">Spoiler hidden</string>
     <string name="messages_preview_gif_label">GIF</string>
     <!-- A shared novel preview. %1$s is the novel title. -->
     <string name="messages_preview_novel_title">Novel · %1$s</string>
-    <!-- A shared chapter without a number. %1$s is the novel title. -->
-    <string name="messages_preview_chapter_title">Chapter · %1$s</string>
-    <!-- A shared chapter. %1$d is the chapter number; %2$s is the novel title. -->
-    <string name="messages_preview_numbered_chapter_title">Chapter %1$d · %2$s</string>
     <!-- A shared quote. %1$s is the novel title. -->
     <string name="messages_preview_quote_title">Quote · %1$s</string>
     <string name="messages_preview_post_label">Post</string>
@@ -1478,7 +1448,6 @@
     <!-- Spoken by TalkBack when the conversation is muted. -->
     <string name="messages_mailbox_muted_state">Muted</string>
     <string name="messages_preview_quote_label">Quote</string>
-    <string name="messages_preview_chapter_label">Chapter</string>
     <string name="messages_mailbox_filter_all_label">All</string>
     <string name="messages_mailbox_filter_unread_label">Unread</string>
     <string name="messages_mailbox_filter_requests_label">Requests</string>
@@ -1540,13 +1509,11 @@
     <string name="messages_send_request_one">Your message will arrive in their requests</string>
     <!-- %1$s is a list of member handles. -->
     <string name="messages_send_request_many">Will arrive in %1$s’s requests</string>
-    <string name="messages_send_request_note">A request can only contain one message. Your note will stay in the conversation, for you to send once the request is accepted.</string>
     <!-- %1$s is a list of member handles; %2$s is an optional failure reason. -->
     <string name="messages_send_failed">Not sent to %1$s · %2$s</string>
     <string name="messages_send_closed">Doesn’t accept your messages</string>
     <string name="messages_send_note_hint">Add a message</string>
     <!-- A quote shared as the whole preview. %1$s is member provided text. -->
-    <string name="messages_send_quote_preview">“%1$s”</string>
     <!-- %1$s and %2$s are member handles. -->
     <string name="messages_send_names_two">%1$s and %2$s</string>
     <!-- %1$s and %2$s are member handles; %3$d is the count of additional members. -->
@@ -1555,8 +1522,6 @@
     <string name="messages_preview_novel_label">Novel</string>
     <!-- Spoken by TalkBack on the add attachment button. -->
     <string name="messages_attachment_add_description">Attach</string>
-    <string name="messages_attachment_remove_label">Remove attachment</string>
-    <string name="messages_attachment_gif_detail">Animated image</string>
     <string name="messages_compose_message_hint">Message</string>
     <string name="messages_compose_save_label">Save</string>
     <string name="messages_compose_editing">Edit message</string>
@@ -1601,17 +1566,7 @@
     <string name="messages_settings_read_receipts_info">If you turn these off, you won’t see other readers’ receipts either.</string>
     <string name="messages_settings_notification_preview">Notification previews</string>
     <string name="messages_settings_notification_preview_info">Show message text in notifications.</string>
-    <string name="messages_share_novel_title">Share a novel</string>
-    <string name="messages_share_chapter_title">Share a chapter</string>
-    <string name="messages_share_quote_title">Share a quote</string>
-    <string name="messages_share_search_novel">Search novels</string>
-    <string name="messages_share_search_chapter">Search chapters</string>
-    <string name="messages_share_search_quote">Search quotes</string>
-    <string name="messages_share_recent_header">Recently read</string>
-    <string name="messages_share_resume_header">Pick up where you left off</string>
-    <string name="messages_share_no_results">No results</string>
     <!-- %1$s is the novel title; %2$s is the chapter number. -->
-    <string name="messages_share_recent_chapter">%1$s · Ch. %2$s</string>
     <string name="messages_start_mutual_follow">You follow each other</string>
     <string name="messages_start_follows_you">Follows you</string>
     <string name="messages_start_following">In your following</string>
@@ -1893,6 +1848,16 @@
     <string name="profile_image_too_large_error">%1$s must not exceed %2$d MB.</string>
     <!-- %1$s: localized join date. -->
     <string name="profile_member_since_message">Member since %1$s</string>
+    <string name="profile_alerts_change_description">Change alerts for %1$s</string>
+    <string name="profile_alerts_title">Don’t miss a thing</string>
+    <string name="profile_alerts_posts">All posts</string>
+    <string name="profile_alerts_posts_detail">When %1$s posts in the feed.</string>
+    <string name="profile_alerts_replies">Posts and replies</string>
+    <string name="profile_alerts_replies_detail">Also when %1$s replies to someone.</string>
+    <string name="profile_alerts_reviews">Reviews only</string>
+    <string name="profile_alerts_reviews_detail">When %1$s rates a novel.</string>
+    <string name="profile_alerts_off">Off</string>
+    <string name="profile_alerts_off_detail">No alerts. Their posts stay in the feed.</string>
     <string name="profile_message_label">Message</string>
     <string name="profile_none_label">None</string>
     <string name="profile_only_you_notice">Visible only to you</string>
@@ -1976,8 +1941,6 @@
     <!-- TalkBack label for the actions available on a quote card. -->
     <string name="profile_quote_actions_description">Quote actions</string>
     <string name="profile_quote_card_description">Quote card</string>
-    <!-- %1$s: novel title; %2$d: chapter number. -->
-    <string name="profile_quote_passage_label">%1$s, chapter %2$d</string>
     <!-- %1$s: quote text. -->
     <string name="profile_quote_text">“%1$s”</string>
     <!-- %1$s: quote text; %2$s: passage label. -->
@@ -2044,8 +2007,8 @@
     <string name="quote_gallery_quote_image_description">Quote from %1$s</string>
     <!-- Spoken for a card image that could not be printed. -->
     <string name="quote_gallery_card_unavailable_description">Card unavailable</string>
-    <!-- Image label with its book and chapter. %1$s: the book title; %2$d: the chapter number. -->
-    <string name="quote_gallery_book_chapter_label">%1$s · Ch. %2$d</string>
+    <!-- Image label with its book and chapter. %1$s: the book title; %2$s: the chapter number. -->
+    <string name="quote_gallery_book_chapter_label">%1$s · Ch. %2$s</string>
     <!-- Position in the gallery. %1$d: current item; %2$d: item count. -->
     <string name="quote_gallery_position_label">%1$d / %2$d</string>
     <!-- Snackbar message after an image is saved from the quote gallery. -->
@@ -2277,14 +2240,8 @@
     <string name="reader_gif_yes_label">Yes</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_gif_no_label">No</string>
-    <!-- Reply action label. %1$s: the member’s display name. -->
-    <string name="reader_passage_reply_label">Reply to %1$s</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_passage_reply_default_label">Reply to this message</string>
-    <!-- Short label or message in the reader. -->
-    <string name="reader_passage_comment_hint">Add a comment…</string>
-    <!-- Short label or message in the reader. -->
-    <string name="reader_passage_reply_hint">Write a reply…</string>
     <!-- Comment count on a passage marker. Keep the number in every form. -->
     <plurals name="reader_passage_comment_count">
         <item quantity="one">%1$d comment</item>
@@ -2395,6 +2352,7 @@
     <string name="reader_settings_paragraph_reactions_label">Reactions under paragraphs</string>
     <!-- Label for the hide spoilers setting. -->
     <string name="reader_settings_hide_spoilers_label">Hide spoilers</string>
+    <string name="reader_settings_spoiler_info">This setting applies to unread chapters. Content marked Spoiler stays hidden.</string>
     <!-- Action that restores all reader preferences to their defaults. -->
     <string name="reader_settings_reset_label">Restore default settings</string>
     <!-- Action that cancels restoring the default reader preferences. -->
@@ -2432,10 +2390,7 @@
         <item quantity="one">The comment can be up to %1$d character.</item>
         <item quantity="other">The comment can be up to %1$d characters.</item>
     </plurals>
-    <!-- Action that saves changes to the member’s review. -->
-    <string name="review_editor_save_label">Save changes</string>
-    <!-- Action that publishes the member’s review. -->
-    <string name="review_editor_publish_label">Post my review</string>
+    <string name="review_editor_save_label">Save my review</string>
     <!-- Action that deletes the member’s review. -->
     <string name="review_editor_delete_label">Delete my review</string>
     <!-- An edit is based on a review that another review has replaced. -->
@@ -3001,6 +2956,7 @@
     <string name="error_api_self_target">Choose another member.</string>
     <string name="error_api_resource_unavailable">This content is no longer available.</string>
     <string name="error_api_post_discussion_hidden">Reveal this post to open the discussion.</string>
+    <string name="error_api_follow_alerts_required">Choose which publications to hear about.</string>
     <string name="error_api_reply_required">Enter a reply.</string>
     <string name="error_api_social_text_too_long">This text is too long.</string>
     <string name="error_api_invalid_post_cursor">The post cursor is invalid.</string>
