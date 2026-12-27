@@ -18,12 +18,6 @@ internal interface UnsentDraft {
     val isEmpty: Boolean
 }
 
-/** A draft that is words alone. */
-@Serializable
-internal data class TextDraft(val text: String) : UnsentDraft {
-    override val isEmpty: Boolean get() = text.isBlank()
-}
-
 @Serializable
 private data class StoredDraft<D : Any, R : Any>(val draft: D, val pending: PendingSubmission<R>? = null)
 
@@ -99,17 +93,17 @@ internal class DraftRecovery<D : UnsentDraft, R : Any>(
 
     /**
      * A lost response must reuse the exact accepted key even when Android killed the process during the call. The call
-     * outlives its screen: words sent as the member leaves reach the server, and only a failure brings them back.
+     * outlives its screen. A null result means the key could not be saved and the call did not leave the device.
      */
-    suspend fun <T> send(slot: String, request: R, draft: D, submit: suspend (String) -> ApiResult<T>): ApiResult<T> =
+    suspend fun <T> send(slot: String, request: R, draft: D, submit: suspend (String) -> ApiResult<T>): ApiResult<T>? =
         withContext(NonCancellable) { submitted(slot, request, draft, submit) }
 
     private suspend fun <T> submitted(slot: String, request: R, draft: D,
-        submit: suspend (String) -> ApiResult<T>): ApiResult<T> {
+        submit: suspend (String) -> ApiResult<T>): ApiResult<T>? {
         val attempt = submissions.prepare(slot, request)
-        drafts?.save(name(slot), serializer, StoredDraft(draft, attempt), screen)?.await()
+        val saved = drafts?.save(name(slot), serializer, StoredDraft(draft, attempt), screen)?.await()
 
-        if (drafts?.isActive() == false) return ApiResult.Error(null, "Session ended")
+        if (drafts != null && (saved != true || !drafts.isActive())) return null
 
         val result = submit(attempt.key)
 
