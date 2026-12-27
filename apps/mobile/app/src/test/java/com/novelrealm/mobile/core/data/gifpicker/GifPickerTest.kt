@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.gif.picker
+package com.novelrealm.mobile.core.data.gifpicker
 
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.GifPageResponse
@@ -11,9 +11,13 @@ import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.data.discussion.gifPage
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerContent
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifShelf
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -36,7 +40,7 @@ private const val MEMBER = "id/1"
 private const val CONFLICT = 409
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class GifPickerViewModelTest {
+class GifPickerTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
@@ -53,23 +57,23 @@ class GifPickerViewModelTest {
 
     private val preferences = InMemorySharedPreferences()
     private val favoriteApi = FakeGifFavoriteApi()
-    private lateinit var viewModel: GifPickerViewModel
+    private lateinit var picker: GifPicker
 
     @Before
     fun setUp() {
         val favorites = GifFavoritesRepository(favoriteApi, GifFavoritesStore(preferences, MEMBER)) { MEMBER }
 
-        viewModel = GifPickerViewModel(GifRepository(gifApi), favorites)
+        picker = GifPicker(GifRepository(gifApi), favorites, CoroutineScope(mainDispatcherRule.dispatcher))
     }
 
     @Test
     fun openShowsTheTrendingGifsWithTheirNextCursor() = runTest {
         pages[FEATURED to null] = gifPage(listOf(CAT, DOG), next = NEXT_POSITION)
 
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = picker.uiState.value
         assertEquals(listOf(CAT, DOG), state.results)
         assertEquals(NEXT_POSITION, state.nextPage.cursor)
         assertFalse(state.loading)
@@ -79,32 +83,32 @@ class GifPickerViewModelTest {
     @Test
     fun typingSearchesOnlyTheQueryTheReaderStopsOn() = runTest {
         pages["chat" to null] = gifPage(listOf(CAT))
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        viewModel.onAction(GifPickerAction.ChangeQuery("c"))
-        viewModel.onAction(GifPickerAction.ChangeQuery("ch"))
-        viewModel.onAction(GifPickerAction.ChangeQuery("chat"))
+        picker.onAction(GifPickerAction.ChangeQuery("c"))
+        picker.onAction(GifPickerAction.ChangeQuery("ch"))
+        picker.onAction(GifPickerAction.ChangeQuery("chat"))
         advanceTimeBy(SEARCH_DEBOUNCE_MILLIS - 1)
         runCurrent()
         assertEquals(listOf(FEATURED), queries)
 
         advanceUntilIdle()
         assertEquals(listOf(FEATURED, "chat"), queries)
-        assertEquals(listOf(CAT), viewModel.uiState.value.results)
+        assertEquals(listOf(CAT), picker.uiState.value.results)
     }
 
     @Test
     fun loadMoreAppendsTheNextPageWithoutDuplicates() = runTest {
         pages[FEATURED to null] = gifPage(listOf(CAT, DOG), next = NEXT_POSITION)
         pages[FEATURED to NEXT_POSITION] = gifPage(listOf(DOG, OWL), next = "")
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        viewModel.onAction(GifPickerAction.LoadMore)
+        picker.onAction(GifPickerAction.LoadMore)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = picker.uiState.value
         assertEquals(listOf(CAT, DOG, OWL), state.results)
         assertFalse(state.canLoadMore)
         assertFalse(state.nextPage.loading)
@@ -114,28 +118,28 @@ class GifPickerViewModelTest {
     fun aFailedNextPageKeepsTheGridUntilAnExplicitRetryUsesItsCursor() = runTest {
         pages[FEATURED to null] = gifPage(listOf(CAT), next = NEXT_POSITION)
         pages[FEATURED to NEXT_POSITION] = gifPage(listOf(CAT, DOG))
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
         failing = true
-        viewModel.onAction(GifPickerAction.LoadMore)
+        picker.onAction(GifPickerAction.LoadMore)
         advanceUntilIdle()
 
-        val failed = viewModel.uiState.value
+        val failed = picker.uiState.value
         assertEquals(GifPickerContent.GRID, failed.content)
         assertEquals(listOf(CAT), failed.results)
         assertEquals(NEXT_POSITION, failed.nextPage.cursor)
         assertEquals(UiText.Resource(R.string.error_network_unreachable_message), failed.nextPage.error)
 
         failing = false
-        viewModel.onAction(GifPickerAction.LoadMore)
+        picker.onAction(GifPickerAction.LoadMore)
         advanceUntilIdle()
         assertEquals(2, queries.size)
 
-        viewModel.onAction(GifPickerAction.RetryMore)
-        viewModel.onAction(GifPickerAction.RetryMore)
+        picker.onAction(GifPickerAction.RetryMore)
+        picker.onAction(GifPickerAction.RetryMore)
         advanceUntilIdle()
 
-        val restored = viewModel.uiState.value
+        val restored = picker.uiState.value
         assertEquals(3, queries.size)
         assertEquals(listOf(CAT, DOG), restored.results)
         assertFalse(restored.nextPage.showFooter)
@@ -146,37 +150,37 @@ class GifPickerViewModelTest {
     fun aRepeatedCursorStopsAutomaticPagingWithoutDroppingTheLastResults() = runTest {
         pages[FEATURED to null] = gifPage(listOf(CAT), next = NEXT_POSITION)
         pages[FEATURED to NEXT_POSITION] = gifPage(listOf(DOG), next = NEXT_POSITION)
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
-        viewModel.onAction(GifPickerAction.LoadMore)
+        picker.onAction(GifPickerAction.LoadMore)
         advanceUntilIdle()
-        viewModel.onAction(GifPickerAction.LoadMore)
+        picker.onAction(GifPickerAction.LoadMore)
         advanceUntilIdle()
 
         assertEquals(2, queries.size)
-        assertFalse(viewModel.uiState.value.canLoadMore)
-        assertEquals(listOf(CAT, DOG), viewModel.uiState.value.results)
+        assertFalse(picker.uiState.value.canLoadMore)
+        assertEquals(listOf(CAT, DOG), picker.uiState.value.results)
     }
 
     @Test
     fun aServerFailureShowsItsMessageInPlaceOfTheGrid() = runTest {
         failing = true
 
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = picker.uiState.value
         assertEquals(UiText.Resource(R.string.error_network_unreachable_message), state.error)
         assertEquals(GifPickerContent.ERROR, state.content)
     }
 
     @Test
     fun toggleFavoriteAddsTheGifToTheFavoritesAndKeepsItOnTheDevice() = runTest {
-        viewModel.onAction(GifPickerAction.ToggleFavorite(OWL))
+        picker.onAction(GifPickerAction.ToggleFavorite(OWL))
         advanceUntilIdle()
 
-        assertEquals(listOf(OWL), viewModel.uiState.value.favorites)
-        assertTrue(viewModel.uiState.value.isFavorite(OWL))
+        assertEquals(listOf(OWL), picker.uiState.value.favorites)
+        assertTrue(picker.uiState.value.isFavorite(OWL))
         assertEquals(listOf(OWL), GifFavoritesStore(preferences, MEMBER).favorites.value)
     }
 
@@ -184,28 +188,28 @@ class GifPickerViewModelTest {
     fun aFavoriteTheServerRefusesIsUndoneWithANoticeUntilShown() = runTest {
         favoriteApi.refusal = CONFLICT
 
-        viewModel.onAction(GifPickerAction.ToggleFavorite(OWL))
+        picker.onAction(GifPickerAction.ToggleFavorite(OWL))
         advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isFavorite(OWL))
-        assertEquals(UiText.Raw("Refusé"), viewModel.uiState.value.notice)
+        assertFalse(picker.uiState.value.isFavorite(OWL))
+        assertEquals(UiText.Raw("Refusé"), picker.uiState.value.notice)
 
-        viewModel.onAction(GifPickerAction.NoticeShown)
-        assertNull(viewModel.uiState.value.notice)
+        picker.onAction(GifPickerAction.NoticeShown)
+        assertNull(picker.uiState.value.notice)
     }
 
     @Test
     fun reopeningStartsAfreshOnTheTrendingGifs() = runTest {
         pages[FEATURED to null] = gifPage(listOf(CAT))
-        viewModel.onAction(GifPickerAction.Open)
-        viewModel.onAction(GifPickerAction.SelectShelf(GifShelf.FAVORITES))
-        viewModel.onAction(GifPickerAction.ChangeQuery("chat"))
+        picker.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.SelectShelf(GifShelf.FAVORITES))
+        picker.onAction(GifPickerAction.ChangeQuery("chat"))
         advanceUntilIdle()
 
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = picker.uiState.value
         assertEquals("", state.query)
         assertEquals(GifShelf.TRENDING, state.shelf)
         assertNull(state.error)
@@ -215,14 +219,14 @@ class GifPickerViewModelTest {
     @Test
     fun aQuickSearchChipEmptiesTheFieldAndSearchesItsTermWithoutWaiting() = runTest {
         pages["lol" to null] = gifPage(listOf(OWL))
-        viewModel.onAction(GifPickerAction.Open)
-        viewModel.onAction(GifPickerAction.ChangeQuery("chat"))
+        picker.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.ChangeQuery("chat"))
         advanceUntilIdle()
 
-        viewModel.onAction(GifPickerAction.SelectShelf(GifShelf.LOL))
+        picker.onAction(GifPickerAction.SelectShelf(GifShelf.LOL))
         runCurrent()
 
-        val state = viewModel.uiState.value
+        val state = picker.uiState.value
         assertEquals("", state.query)
         assertEquals(GifShelf.LOL, state.selectedShelf)
         assertEquals(listOf(FEATURED, "chat", "lol"), queries)
@@ -231,29 +235,29 @@ class GifPickerViewModelTest {
 
     @Test
     fun theFavoritesChipAsksNothingOfTheServer() = runTest {
-        viewModel.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.Open)
         advanceUntilIdle()
 
-        viewModel.onAction(GifPickerAction.SelectShelf(GifShelf.FAVORITES))
+        picker.onAction(GifPickerAction.SelectShelf(GifShelf.FAVORITES))
         advanceUntilIdle()
 
         assertEquals(listOf(FEATURED), queries)
-        assertTrue(viewModel.uiState.value.showingFavorites)
-        assertEquals(GifPickerContent.NO_FAVORITES, viewModel.uiState.value.content)
+        assertTrue(picker.uiState.value.showingFavorites)
+        assertEquals(GifPickerContent.NO_FAVORITES, picker.uiState.value.content)
     }
 
     @Test
     fun emptyingTheFieldAfterTypingComesBackToTheTrendingGifs() = runTest {
         pages[FEATURED to null] = gifPage(listOf(CAT))
-        viewModel.onAction(GifPickerAction.Open)
-        viewModel.onAction(GifPickerAction.SelectShelf(GifShelf.SAD))
-        viewModel.onAction(GifPickerAction.ChangeQuery("chat"))
+        picker.onAction(GifPickerAction.Open)
+        picker.onAction(GifPickerAction.SelectShelf(GifShelf.SAD))
+        picker.onAction(GifPickerAction.ChangeQuery("chat"))
         advanceUntilIdle()
 
-        viewModel.onAction(GifPickerAction.ChangeQuery(""))
+        picker.onAction(GifPickerAction.ChangeQuery(""))
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = picker.uiState.value
         assertEquals(GifShelf.TRENDING, state.selectedShelf)
         assertEquals(FEATURED, queries.last())
         assertEquals(listOf(CAT), state.results)

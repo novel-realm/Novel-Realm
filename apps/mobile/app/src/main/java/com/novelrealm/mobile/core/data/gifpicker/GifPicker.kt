@@ -1,18 +1,17 @@
-package com.novelrealm.mobile.feature.reader.gif.picker
+package com.novelrealm.mobile.core.data.gifpicker
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.GifPageResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
 import com.novelrealm.mobile.core.data.discussion.GifRepository
+import com.novelrealm.mobile.core.data.discussion.toggleIn
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifShelf
 import com.novelrealm.mobile.core.ui.paging.NextPage
-import com.novelrealm.mobile.di.appContainer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -31,10 +30,11 @@ internal const val SEARCH_DEBOUNCE_MILLIS = 350L
  * The state of the GIF picker. Each opening starts afresh on the trending GIFs, as the picker has nothing to leave
  * behind: the only result that counts is the GIF handed to the composer.
  */
-class GifPickerViewModel(
+internal class GifPicker(
     private val gifRepository: GifRepository,
     private val favoritesRepository: GifFavoritesRepository,
-) : ViewModel() {
+    private val scope: CoroutineScope,
+) {
 
     private val browsing = MutableStateFlow(GifPickerUiState())
     private var pageJob: Job? = null
@@ -44,7 +44,7 @@ class GifPickerViewModel(
 
     val uiState: StateFlow<GifPickerUiState> = combine(browsing, favorites) { picker, cached ->
         picker.copy(favorites = cached)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, GifPickerUiState(favorites = favorites.value))
+    }.stateIn(scope, SharingStarted.Eagerly, GifPickerUiState(favorites = favorites.value))
 
     fun onAction(action: GifPickerAction) {
         when (action) {
@@ -65,15 +65,13 @@ class GifPickerViewModel(
         nextPageJob?.cancel()
         browsing.value = GifPickerUiState()
         loadFirstPage(debounce = false)
-        viewModelScope.launch { favoritesRepository.sync() }
+        scope.launch { favoritesRepository.sync() }
     }
 
     // The favourite shows at once; only a refusal of the server, which undoes it, says something.
     private fun toggleFavorite(gif: GifResponse) {
-        viewModelScope.launch {
-            val result = favoritesRepository.toggle(gif)
-
-            if (result is ApiResult.Error) browsing.update { it.copy(notice = result.toUiText()) }
+        favoritesRepository.toggleIn(scope, gif) { error ->
+            browsing.update { it.copy(notice = error.toUiText()) }
         }
     }
 
@@ -115,7 +113,7 @@ class GifPickerViewModel(
         if (current.loading || current.showingFavorites || !current.nextPage.canStart(retry)) return
 
         browsing.update { it.copy(nextPage = it.nextPage.started()) }
-        nextPageJob = viewModelScope.launch {
+        nextPageJob = scope.launch {
             val result = fetchPage(current.searchTerm, current.nextPage.cursor)
             ensureActive()
 
@@ -127,7 +125,7 @@ class GifPickerViewModel(
         val term = browsing.value.searchTerm
 
         pageJob?.cancel()
-        pageJob = viewModelScope.launch {
+        pageJob = scope.launch {
             if (debounce) delay(SEARCH_DEBOUNCE_MILLIS)
 
             browsing.update { it.copy(loading = true, error = null) }
@@ -160,10 +158,4 @@ class GifPickerViewModel(
             )
             is ApiResult.Error -> picker.copy(nextPage = picker.nextPage.failed(result.toUiText()))
         }
-
-    companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { GifPickerViewModel(appContainer().gifRepository, appContainer().gifFavoritesRepository) }
-        }
-    }
 }
