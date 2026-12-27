@@ -175,9 +175,9 @@ class DownloadTestbed private constructor(val db: DatabaseFixture, val scope: Co
         { if (it.source == TEST_SOURCE_ID) source else null }, preferences)
     val manager = DownloadManager(downloader, targets, pendingDeleter, lookups, work, io)
 
-    /** The addresses of the chapters another account of the phone has still to read. */
-    val unreadByAnother = mutableSetOf<String>()
-    val deleteDownload = DeleteDownload(manager) { _, _, urls -> urls.filterTo(HashSet()) { it in unreadByAnother } }
+    /** The addresses of the chapters another account of the phone still holds. */
+    val heldByAnother = mutableSetOf<String>()
+    val deleteDownload = DeleteDownload(manager) { _, _, urls -> urls.filterTo(HashSet()) { it in heldByAnother } }
 
     /** A novel of the test site in the library, with [count] chapters numbered from 1, the newest listed first. */
     suspend fun novelWithChapters(count: Int, title: String = "A River"): Pair<Novel, List<Chapter>> {

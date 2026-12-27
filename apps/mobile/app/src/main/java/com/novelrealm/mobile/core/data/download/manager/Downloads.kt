@@ -27,7 +27,7 @@ import com.novelrealm.mobile.core.data.download.queue.Downloader
 import com.novelrealm.mobile.core.data.download.queue.DownloaderParts
 import com.novelrealm.mobile.core.data.download.queue.StoredDownload
 import com.novelrealm.mobile.core.data.download.storage.StorageRepository
-import com.novelrealm.mobile.core.data.download.storage.UnreadOnPhone
+import com.novelrealm.mobile.core.data.download.storage.HeldOnPhone
 import com.novelrealm.mobile.core.data.download.work.AndroidDownloadNetwork
 import com.novelrealm.mobile.core.data.download.work.DownloadNotifier
 import com.novelrealm.mobile.core.data.download.work.DownloadQueueRepository
@@ -124,7 +124,7 @@ class Downloads(context: Context, input: DownloadsInput, scope: CoroutineScope, 
         io = io,
     )
 
-    val deleteDownload = DeleteDownload(manager, UnreadOnPhone(input.phone))
+    val deleteDownload = DeleteDownload(manager, HeldOnPhone(input.phone))
 
     /** The downloads of the chapters a list shows, for the novel page, Updates and the library. */
     val listing = ChapterDownloads(manager, input.base.downloadedOnly.changes())

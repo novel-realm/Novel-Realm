@@ -24,21 +24,24 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/** Which downloads an account of this phone has still to read, their files being shared by all the accounts. */
-fun interface UnreadDownloads {
+/** Which downloads an account of this phone still holds, their files being shared by all the accounts. */
+fun interface HeldDownloads {
 
-    /** Those of [chapterUrls], of the novel at [novelUrl] on [sourceId], that at least one account has not read. */
+    /**
+     * Those of [chapterUrls], of the novel at [novelUrl] on [sourceId], that at least one account has not read, or that
+     * another account than the one open has bookmarked.
+     */
     suspend fun of(sourceId: Long, novelUrl: String, chapterUrls: List<String>): Set<String>
 }
 
 /**
  * The downloads the app deletes without being asked: those of the chapters marked read, and those the reader is done
- * with, as it closes. The settings keep the bookmarks and the excluded categories, and [unread] what another account
- * has still to read.
+ * with, as it closes. The settings keep the bookmarks and the excluded categories, and [held] what another account
+ * has still to read or has bookmarked.
  */
 class DeleteDownload(
     private val downloadManager: DownloadManager,
-    private val unread: UnreadDownloads,
+    private val held: HeldDownloads,
 ) : MarkedReadHook {
 
     private val lookups get() = downloadManager.lookups
@@ -79,7 +82,7 @@ class DeleteDownload(
     }
 
     private suspend fun deleteFiles(deletion: PendingDeletion) = with(deletion) {
-        val left = chapterUrls - unread.of(sourceId, novelUrl, chapterUrls)
+        val left = chapterUrls - held.of(sourceId, novelUrl, chapterUrls)
 
         if (left.isNotEmpty()) downloadManager.deleteFiles(sourceId, novelUrl, left)
     }
