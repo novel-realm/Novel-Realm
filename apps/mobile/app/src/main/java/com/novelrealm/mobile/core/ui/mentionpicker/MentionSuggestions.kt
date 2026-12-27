@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,6 +42,8 @@ import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
 private val Anchor = TransformOrigin(pivotFractionX = 0.1f, pivotFractionY = 1f)
@@ -52,6 +55,20 @@ fun MentionSuggestions(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Suggestions(state, Choices(onPick, onDismiss), false, modifier)
+}
+
+@Composable
+internal fun InlineMentionSuggestions(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit,
+    onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    Suggestions(state, Choices(onPick, onDismiss), true, modifier)
+}
+
+private class Choices(val pick: (MentionSuggestionResponse) -> Unit, val dismiss: () -> Unit)
+
+@Composable
+private fun Suggestions(state: MentionSuggestionsUiState, choices: Choices, inline: Boolean,
+    modifier: Modifier = Modifier) {
     val reducedMotion = rememberReducedMotion()
     // Closing clears the suggestions before their exit animation finishes.
     var lastOpen by remember { mutableStateOf(state) }
@@ -59,7 +76,7 @@ fun MentionSuggestions(
 
     SideEffect { if (state.isOpen) lastOpen = state }
 
-    BackHandler(enabled = state.isOpen, onBack = onDismiss)
+    BackHandler(enabled = state.isOpen, onBack = choices.dismiss)
 
     AnimatedVisibility(
         visible = state.isOpen,
@@ -77,12 +94,13 @@ fun MentionSuggestions(
         },
         modifier = modifier,
     ) {
-        MentionPopover(state = shown, onPick = onPick)
+        MentionPopover(shown, choices.pick, inline)
     }
 }
 
 @Composable
-private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit) {
+private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit,
+    inline: Boolean) {
     val title = stringResource(R.string.ui_mention_readers_title)
 
     val announcement = suggestionsAnnouncement(state).resolve()
@@ -90,10 +108,13 @@ private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSug
     val border = BorderStroke(MentionPickerStyle.BorderWidth,
         MaterialTheme.colorScheme.onSurface.copy(alpha = MentionPickerStyle.BORDER_ALPHA))
 
+    val panel = if (inline) NrSurfaceSpec(NrSurfaceRole.Overlay, MentionPickerStyle.Shape, outlined = true)
+        else NrSurfaceSpec(NrSurfaceRole.Raised, MentionPickerStyle.Shape, NrElevation.modal, border = border)
+    val gap = if (inline) NrSocialGeometry.replyInset else NrSpace.none
+
     NrSurface(
-        NrSurfaceSpec(NrSurfaceRole.Raised, MentionPickerStyle.Shape, NrElevation.modal, border = border),
-        modifier = Modifier
-            .fillMaxWidth()
+        panel,
+        modifier = Modifier.fillMaxWidth().padding(bottom = gap)
             .then(if (rememberReducedMotion()) Modifier else Modifier.animateContentSize())
             .semantics {
                 paneTitle = title
@@ -102,7 +123,7 @@ private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSug
             },
     ) {
         when {
-            state.suggestions.isNotEmpty() -> SuggestionList(state = state, onPick = onPick)
+            state.suggestions.isNotEmpty() -> SuggestionList(state, onPick, inline)
             state.loading -> MentionSkeletonRows()
             else -> MentionNoMatch()
         }
@@ -110,7 +131,8 @@ private fun MentionPopover(state: MentionSuggestionsUiState, onPick: (MentionSug
 }
 
 @Composable
-private fun SuggestionList(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit) {
+private fun SuggestionList(state: MentionSuggestionsUiState, onPick: (MentionSuggestionResponse) -> Unit,
+    inline: Boolean) {
     val haptics = rememberNrHaptics()
     val listState = rememberLazyListState()
     val query = state.query.orEmpty()
@@ -119,7 +141,7 @@ private fun SuggestionList(state: MentionSuggestionsUiState, onPick: (MentionSug
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(vertical = MentionPickerStyle.ListPadding),
+        contentPadding = PaddingValues(vertical = if (inline) NrSpace.none else MentionPickerStyle.ListPadding),
         modifier = Modifier.heightIn(
             max = MentionPickerStyle.RowHeight * MentionPickerStyle.VISIBLE_ROWS + MentionPickerStyle.ListPadding * 2,
         ),
