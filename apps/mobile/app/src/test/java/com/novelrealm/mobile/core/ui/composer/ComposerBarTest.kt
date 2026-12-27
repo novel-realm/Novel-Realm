@@ -16,6 +16,15 @@ class ComposerBarTest {
     }
 
     @Test
+    fun aPrivateMessageCountsEachSupplementaryCharacterOnce() {
+        val content = ComposerBarContent("Read 📚", "", null, maxLength = 6, canSend = true, privateMessage = true)
+
+        assertEquals(6, content.length)
+        assertTrue(content.sendable)
+        assertFalse(content.copy(draft = "Read 📚!").sendable)
+    }
+
+    @Test
     fun aDraftPastItsLimitIsKeptButNotSent() {
         val content = ComposerBarContent(draft = "12345", placeholder = "", author = null, maxLength = 5,
             canSend = true)

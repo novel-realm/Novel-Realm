@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.reader.comment.composer
+package com.novelrealm.mobile.core.ui.comment.discussion
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,7 +12,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -20,80 +22,89 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import com.novelrealm.client.model.ChapterCommentResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.composer.AttachedGifPreview
 import com.novelrealm.mobile.core.ui.composer.ComposerContextBar
 import com.novelrealm.mobile.core.ui.composer.ComposerContextContent
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerPanel
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestions
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsAction
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUiState
-import com.novelrealm.mobile.feature.reader.comment.discussion.ComposerTarget
-import com.novelrealm.mobile.feature.reader.gif.picker.GifPickerPanel
 
-private const val ACCESSORY_HEIGHT = 0.34f
+private const val ACCESSORY_HEIGHT = 0.42f
 
-/**
- * The composer of the chapter discussion, in a sheet over the page like the one of a passage: the sheet sits on the
- * keyboard, so the field, what it answers and its tools stay in view wherever the discussion was scrolled. The GIF
- * picker opens in a sheet of its own over it.
- */
 @Composable
-internal fun ChapterComposerSheet(uiState: ChapterCommentsUiState, onAction: (ChapterCommentsAction) -> Unit) {
+internal fun DiscussionComposerSheet(uiState: DiscussionUiState, events: DiscussionEvents) {
     val title = uiState.displayTitle.resolve()
 
-    AdaptiveSheet(onDismissRequest = { onAction(ChapterCommentsAction.CloseComposer) },
+    AdaptiveSheet(onDismissRequest = { events.send(DiscussionAction.CloseComposer) },
         enableImplicitDismiss = !uiState.isSending) {
-        BackHandler(!uiState.isSending) { onAction(uiState.backAction()) }
+        BackHandler(!uiState.isSending) { events.send(uiState.backAction()) }
 
         BoxWithConstraints(Modifier.fillMaxWidth().semantics { paneTitle = title }) {
-            ChapterCommentEditor(uiState, onAction, accessoriesHeight = maxHeight * ACCESSORY_HEIGHT)
+            Column(Modifier.padding(vertical = NrSpace.sm)) {
+                DiscussionEditor(uiState, events, this@BoxWithConstraints.maxHeight) {
+                    uiState.sendError?.let { DiscussionError(it.resolve()) }
+                }
+            }
         }
-
-        GifPickerPanel(uiState.gifPickerOpen, onPick = { onAction(ChapterCommentsAction.AttachGif(it)) },
-            onClose = { onAction(ChapterCommentsAction.CloseGifPicker) })
     }
 }
 
 @Composable
-private fun ChapterCommentEditor(uiState: ChapterCommentsUiState, onAction: (ChapterCommentsAction) -> Unit,
-    accessoriesHeight: Dp) {
+internal fun DiscussionEditor(uiState: DiscussionUiState, events: DiscussionEvents, height: Dp,
+    notice: @Composable () -> Unit = {}) {
+    val onAction = events.send
     val focus = remember { FocusRequester() }
-    SideEffect(uiState.target, uiState.gifPickerOpen) { if (!uiState.gifPickerOpen) focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        Column(Modifier.heightIn(max = accessoriesHeight).verticalScroll(rememberScrollState())) {
-            uiState.sendError?.let { DiscussionError(it.resolve()) }
-            composerContext(uiState.target, uiState.replySnippet())?.let {
+    LaunchedEffect(uiState.target, uiState.gifPickerOpen) {
+        if (!uiState.gifPickerOpen) {
+            withFrameNanos { }
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.md)) {
+        Column(Modifier.heightIn(max = height * ACCESSORY_HEIGHT).verticalScroll(rememberScrollState())) {
+            notice()
+            composerContext(uiState.target, uiState.replySnippet()?.resolve())?.let {
                 ComposerContextBar(ComposerContextContent(it.icon, uiState.displayTitle.resolve(), it.snippet),
-                    onCancel = { onAction(ChapterCommentsAction.CancelComposer) })
+                    onCancel = { onAction(DiscussionAction.CancelComposer) })
             }
 
             uiState.attachedGif?.let {
-                AttachedGifPreview(it, onRemove = { onAction(ChapterCommentsAction.RemoveGif) })
+                AttachedGifPreview(it, onRemove = { onAction(DiscussionAction.RemoveGif) })
             }
 
-            MentionSuggestions(uiState.mentions, onPick = { onAction(ChapterCommentsAction.PickMention(it)) },
-                onDismiss = { onAction(ChapterCommentsAction.DismissMentions) })
+            MentionSuggestions(uiState.mentions, onPick = { onAction(DiscussionAction.PickMention(it)) },
+                onDismiss = { onAction(DiscussionAction.DismissMentions) })
         }
 
-        ComposerInputRow(uiState, onAction, focus)
+        ComposerInputRow(uiState, events, focus)
     }
+
+    if (uiState.gifPickerOpen) GifPickerPanel(uiState.picker, { onAction(DiscussionAction.Picker(it)) },
+        onPick = { onAction(DiscussionAction.AttachGif(it)) }, onClose = { onAction(DiscussionAction.CloseGifPicker) })
 }
 
-private fun ChapterCommentsUiState.backAction(): ChapterCommentsAction = when {
-    gifPickerOpen -> ChapterCommentsAction.CloseGifPicker
-    mentions.isOpen -> ChapterCommentsAction.DismissMentions
-    else -> ChapterCommentsAction.CloseComposer
+internal fun DiscussionUiState.backAction(): DiscussionAction = when {
+    gifPickerOpen -> DiscussionAction.CloseGifPicker
+    mentions.isOpen -> DiscussionAction.DismissMentions
+    else -> DiscussionAction.CloseComposer
 }
 
-internal val ChapterCommentsUiState.displayTitle: UiText
-    get() = if (targetDeleted) UiText.Resource(R.string.ui_comment_deleted_message) else composerTitle(target)
+internal val DiscussionUiState.displayTitle: UiText
+    get() = when {
+        targetDeleted -> UiText.Resource(R.string.ui_comment_deleted_message)
+        reply != null && replyName == null && input != null -> UiText.Resource(input.replyFallback)
+        else -> composerTitle(target)
+    }
 
 internal fun composerTitle(target: ComposerTarget): UiText = when (target) {
     ComposerTarget.NewThread -> UiText.Resource(R.string.reader_comment_add_label)
@@ -119,17 +130,17 @@ internal fun composerContext(target: ComposerTarget, replySnippet: String? = nul
         is ComposerTarget.Edit -> CommentComposerContext(Icons.Outlined.Edit, composerTitle(target), null)
     }
 
-/** The message a reply answers, as the sheet recalls it under its title; null outside a reply. */
-internal fun ChapterCommentsUiState.replySnippet(): String? {
+internal fun DiscussionUiState.replySnippet(): UiText? {
     val reply = target as? ComposerTarget.Reply ?: return null
-    val answered = threads.flatMap { listOf(it) + it.replies }.firstOrNull { it.id == reply.toCommentId }
+    val answered = threads.message(reply.toCommentId)
 
     return if (targetDeleted) null else answered?.snippet()
 }
 
-private fun ChapterCommentResponse.snippet(): String? = when {
+private fun ThreadComment.snippet(): UiText? = when {
     deleted -> null
-    !body.isNullOrBlank() -> body
-    gifUrl != null -> "GIF"
+    spoiler -> UiText.Resource(R.string.ui_preview_spoiler_hidden)
+    body.isNotBlank() -> UiText.Raw(body)
+    gif != null -> UiText.Resource(R.string.ui_gif_label)
     else -> null
 }

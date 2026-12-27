@@ -1,19 +1,19 @@
-package com.novelrealm.mobile.feature.reader.comment.composer
+package com.novelrealm.mobile.core.ui.comment.discussion
 
-import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.discussion.chapterComment
+import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsUiState
-import com.novelrealm.mobile.feature.reader.comment.discussion.ComposerTarget
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class ChapterCommentEditorTest {
+class DiscussionEditorTest {
 
     @Test
     fun theTitleSaysWhatTheComposerIsWriting() {
-        val edit = ComposerTarget.Edit(chapterComment(id = 1), rootId = null)
+        val edit = ComposerTarget.Edit(chapterComment(id = 1).toThreadComment(), rootId = null)
 
         assertEquals(UiText.Resource(R.string.reader_comment_add_label), composerTitle(ComposerTarget.NewThread))
         assertEquals(UiText.Resource(R.string.reader_comment_reply_label, listOf("Carole")),
@@ -25,7 +25,7 @@ class ChapterCommentEditorTest {
 
     @Test
     fun thePlaceholderInvitesToWriteWhatTheTargetExpects() {
-        val edit = ComposerTarget.Edit(chapterComment(id = 1), rootId = null)
+        val edit = ComposerTarget.Edit(chapterComment(id = 1).toThreadComment(), rootId = null)
 
         assertEquals(UiText.Resource(R.string.reader_comment_add_hint), composerPlaceholder(ComposerTarget.NewThread))
         assertEquals(UiText.Resource(R.string.reader_comment_reply_hint),
@@ -35,7 +35,7 @@ class ChapterCommentEditorTest {
 
     @Test
     fun aReplyOrAnEditIsRecalledAboveTheFieldButANewThreadIsNot() {
-        val edit = ComposerTarget.Edit(chapterComment(id = 1, body = "Premier jet"), rootId = null)
+        val edit = ComposerTarget.Edit(chapterComment(id = 1, body = "Premier jet").toThreadComment(), rootId = null)
 
         assertNull(composerContext(ComposerTarget.NewThread))
         assertEquals(UiText.Resource(R.string.reader_comment_reply_label, listOf("Carole")),
@@ -46,23 +46,24 @@ class ChapterCommentEditorTest {
 
     @Test
     fun aReplyRecallsTheMessageItAnswersRootOrReply() {
-        val reply = chapterComment(id = 3, body = "La réponse")
-        val root = chapterComment(id = 2, body = "Le fil").copy(replies = listOf(reply))
-        val state = ChapterCommentsUiState(threads = listOf(root))
+        val reply = chapterComment(id = 3, body = "La réponse").toThreadComment()
+        val root = chapterComment(id = 2, body = "Le fil").toThreadComment().copy(replies = listOf(reply))
+        val state = DiscussionUiState(threads = listOf(root))
 
-        assertEquals("Le fil",
+        assertEquals(UiText.Raw("Le fil"),
             state.copy(target = ComposerTarget.Reply(rootId = 2, toPseudo = "Carole")).replySnippet())
-        assertEquals("La réponse",
+        assertEquals(UiText.Raw("La réponse"),
             state.copy(target = ComposerTarget.Reply(rootId = 2, toPseudo = "Carole", toCommentId = 3)).replySnippet())
         assertEquals("La réponse", composerContext(ComposerTarget.Reply(2, "Carole", 3), "La réponse")?.snippet)
     }
 
     @Test
     fun aNewThreadOrAGifWithoutTextRecallsNoTextOfItsOwn() {
-        val gif = chapterComment(id = 2).copy(gifUrl = "https://gif.test/a.gif")
-        val state = ChapterCommentsUiState(threads = listOf(gif))
+        val gif = chapterComment(id = 2).copy(gifUrl = "https://gif.test/a.gif").toThreadComment()
+        val state = DiscussionUiState(threads = listOf(gif))
 
         assertNull(state.replySnippet())
-        assertEquals("GIF", state.copy(target = ComposerTarget.Reply(rootId = 2, toPseudo = null)).replySnippet())
+        assertEquals(UiText.Resource(R.string.ui_gif_label),
+            state.copy(target = ComposerTarget.Reply(rootId = 2, toPseudo = null)).replySnippet())
     }
 }

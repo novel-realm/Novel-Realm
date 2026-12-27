@@ -1,6 +1,10 @@
 package com.novelrealm.mobile.core.ui.composer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -8,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GifBox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -22,6 +27,8 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -29,15 +36,27 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 @Immutable
-data class ComposerContextContent(val icon: ImageVector, val title: String, val snippet: String? = null)
+data class ComposerContextContent(val icon: ImageVector?, val title: String, val snippet: String? = null)
 
 @Composable
 fun ComposerContextBar(content: ComposerContextContent, onCancel: () -> Unit, modifier: Modifier = Modifier,
     owner: NrAppearance = materialAppearance()) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        NrIcon(NrIconSpec(content.icon, size = NrSize.iconMeta))
-        Column(Modifier.weight(1f).padding(horizontal = NrSpace.sm)) {
-            NrText(NrTextRole.Label, content.title)
+    val inset = content.icon == null
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(NrSocialGeometry.entryOffset, NrSocialGeometry.entryOffset,
+        NrSocialGeometry.lineGap, NrSocialGeometry.lineGap)
+    val panel = if (inset) Modifier.background(colors.surfaceContainerHigh, shape).padding(start = NrSpace.md)
+        else Modifier
+
+    Row(modifier.fillMaxWidth().then(panel), verticalAlignment = Alignment.CenterVertically) {
+        if (content.icon != null) NrIcon(NrIconSpec(content.icon, size = NrSize.iconMeta))
+        else Spacer(Modifier.size(NrSocialGeometry.quoteRule, NrSize.iconInline + NrSpace.hair)
+            .background(colors.primary, NrShape.fine))
+
+        Column(Modifier.weight(1f).padding(horizontal = if (inset) NrSocialGeometry.replyInset else NrSpace.sm)) {
+            val ink = if (inset) NrTextOptions(color = colors.primary) else NrTextOptions()
+
+            NrText(NrTextRole.Label, content.title, options = ink)
             content.snippet?.takeIf(String::isNotBlank)?.let {
                 NrText(NrTextRole.Inherit, it, options = NrTextOptions(color = owner.colors.inkMuted, maxLines = 1,
                         overflow = TextOverflow.Ellipsis))
