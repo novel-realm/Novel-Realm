@@ -7,7 +7,7 @@ The following diagram shows the tabs and the first-level screens they open:
 ```mermaid
 flowchart TB
   accTitle: The tabs and the first-level screens of the app
-  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the composer, the messages or the search for readers, which opens a public profile, and the Profile opens the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
+  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the messages or the search for readers, which opens a public profile, and the Profile opens the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
   subgraph shell["Shell: the five tabs"]
     library["Library"]
     recents["Recents"]
@@ -25,7 +25,6 @@ flowchart TB
   readers["Search for readers"]
   member["Public profile"]
   post["Post"]
-  composer["Composer"]
   messages["Messages"]
   inbox["Inbox"]
   settings["Settings"]
@@ -41,7 +40,6 @@ flowchart TB
   globalsearch --> sitenovel
   sitenovel --> novel
   feed --> post
-  feed --> composer
   feed --> messages
   feed --> readers
   readers --> member
@@ -60,10 +58,12 @@ The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a 
 | Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with Mihon's sheet of its filters, its order and its display. |
 | Recents | **Récents** | `RecentsRoute` | Two pages, Updates (**Nouveautés**) and History (**Historique**); the tab opens on Updates. |
 | Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the sites of the index and the sources the library reads its novels through. |
-| Feed | **Fil** | `FeedRoute` | The feed of posts; its bar opens the search for readers and the messages, its publish button the composer, and a dot on the tab marks unread messages. |
+| Feed | **Fil** | `FeedRoute` | The feed of posts, the quill, reader search and messages. A dot on the tab marks unread messages. |
 | Profile | **Profil** | `ProfileRoute` | The member's own profile and the way to the settings; the tab shows the member's avatar in place of an icon, ringed while it is selected. |
 
-Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. On the Fil alone, the bottom bar leaves with the feed's header as the list scrolls down, as X's does, by the distance scrolled, and comes back as soon as the list scrolls up; it is shown at the top of the list, when a sheet or the composer opens, when the Fil's tab is tapped again, and while TalkBack explores the screen (`NrHidingBar` in `core/designsystem/hidingheader/`). Every other tab keeps it in place. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
+Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. On the Fil alone, the bottom bar leaves with the feed's header as the list scrolls down, as X's does, by the distance scrolled, and comes back as soon as the list scrolls up; it is shown at the top of the list, when a sheet opens, when the Fil's tab is tapped again, and while TalkBack explores the screen (`NrHidingBar` in `core/designsystem/hidingheader/`). Every other tab keeps it in place. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
+
+The [post bubble](../features/social.md#posts-and-the-feed) sits over the active destination. Dismissing it keeps the current back stack. Publishing takes the member to the top of the Fil.
 
 System back, the predictive gesture included, closes the topmost transient element first, as in Mihon: the keyboard, then a menu, a sheet or a dialog, then a search or a selection, and only then the screen. Back on a tab other than the library goes back to the library, and back on the library leaves the app. The shell and the page of a novel stay composed under the screens opened over them (`RetainedDisplay` in `core/ui/navigation/`); while covered they only keep their composition, so their back handlers, and the one of the tabs' back stack (`StartedNavDisplay`), give back up to the screen shown.
 
@@ -83,10 +83,9 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Target sources of a migration | `MigrationConfigRoute` | The novels selected of a source to migrate, the selection of the library, or the menu of a novel of the library |
 | Migration list | `MigrationListRoute` | The target sources of several novels, in place of their screen |
 | Manual search of a migration | `MigrateSearchRoute` | The target sources of one novel, in place of their screen, or a row of the migration list |
-| Search for readers | `ReaderSearchRoute` | The search of the Fil's bar, **Trouver des lecteurs** at the end of **Abonnements**, and **Voir tout** on the readers suggested in the Fil, under a profile or in a list of followed members |
+| Search for readers | `ReaderSearchRoute` | The search of the Fil's bar and **Voir tout** on the readers suggested in the Fil, under a profile or in a list of followed members |
 | Public profile | `PublicProfileRoute` | A member's name or avatar anywhere, and the search for readers |
 | Post | `PostRoute` | The feed, a profile or a link |
-| Composer | `ComposerRoute` | The feed, or a quote card made in La Forge |
 | Forge | `ForgeRoute` | A passage selected in the reader, to make a quote card |
 | Messages | `MailboxRoute`, `ConversationRoute`, `NewMessageRoute` | The feed, a profile, a shared post or a message notification |
 | Inbox | `InboxRoute` | The bell of any tab, or the stack of its notifications in the shade |
