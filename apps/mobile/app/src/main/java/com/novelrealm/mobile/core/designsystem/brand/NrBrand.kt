@@ -2,15 +2,15 @@ package com.novelrealm.mobile.core.designsystem.brand
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 private val WORDMARK_TRACKING = (-0.03).em
@@ -28,11 +30,10 @@ private val TAGLINE_TRACKING = 0.22.em
 
 private val LOCKUP_QUILL = 96.dp
 
-/** The quill of the logo, in the accent of the theme: the launcher icon draws it in its own blue. */
 @Composable
-fun NrQuill(size: Dp, modifier: Modifier = Modifier) {
-    Icon(painterResource(R.drawable.ic_quill), contentDescription = null, modifier.size(size),
-        tint = MaterialTheme.colorScheme.primary)
+fun NrQuill(size: Dp, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary,
+    description: String? = null) {
+    NrIcon(NrIconSpec(ImageVector.vectorResource(R.drawable.ic_quill), description, size), modifier, tint)
 }
 
 @Composable

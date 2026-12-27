@@ -74,6 +74,7 @@ object NrSharedTokens {
     }
 
     object Dark {
+        val liked = Color(0xFFFF5C72)
         val successInk = Color(0xFF86EFAC)
         val successSurface = Color(0xFF143223)
         val warningInk = Color(0xFFFCD34D)
