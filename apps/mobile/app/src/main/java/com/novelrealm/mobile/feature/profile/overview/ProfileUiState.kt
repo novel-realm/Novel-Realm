@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.profile.overview
 
+import com.novelrealm.client.model.FollowAlerts
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberProfileResponse
@@ -20,6 +21,7 @@ data class ProfileUiState(
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val busy: Boolean = false,
+    val savingAlerts: Boolean = false,
     val unavailable: Boolean = false,
     val preview: Boolean = false,
     val error: ApiResult.Error? = null,
@@ -29,6 +31,16 @@ data class ProfileUiState(
     val fromConversation: Boolean = false,
     val blocking: BlockPrompt? = null,
 ) {
+    val alerts: FollowAlerts? get() {
+        val current = profile ?: return null
+
+        return when {
+            preview || owner || current.blocked -> null
+            current.member.relation != MemberRelationStatus.FOLLOWING -> null
+            else -> current.member.alerts ?: FollowAlerts.POSTS
+        }
+    }
+
     val owner: Boolean get() = profile?.audience == MemberAudience.OWNER
 }
 
@@ -48,7 +60,9 @@ private fun MemberProfileResponse.afterChange(command: MemberCommand,
     val nextActions = actions.filterNot { it in relationshipActions } + listOfNotNull(safety, follow)
     val delta = accepted(nextRelation) - accepted(member.relation)
 
-    return copy(member = member.copy(relation = nextRelation, muted = nextMuted), muted = nextMuted,
+    val alerts = member.alerts.takeIf { nextRelation == MemberRelationStatus.FOLLOWING }
+
+    return copy(member = member.copy(relation = nextRelation, muted = nextMuted, alerts = alerts), muted = nextMuted,
         actions = nextActions, followerCount = followerCount?.let { (it + delta).coerceAtLeast(0) })
 }
 
@@ -75,6 +89,12 @@ internal fun ProfileUiState.afterCommand(command: MemberCommand, relation: Membe
     return copy(profile = profile?.afterChange(command, relation), loading = true, busy = false,
         unavailable = false, error = null, blocking = null,
         similar = (similar || followed) && !left && command != MemberCommand.Block)
+}
+
+internal fun ProfileUiState.withAlerts(level: FollowAlerts, saving: Boolean): ProfileUiState {
+    val current = profile?.takeIf { alerts != null }
+
+    return copy(profile = current?.copy(member = current.member.copy(alerts = level)) ?: profile, savingAlerts = saving)
 }
 
 /** The confirmation of a block says why the server refused it; any other command says it in a notice. */

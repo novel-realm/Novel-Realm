@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.profilecard
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,6 +11,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSize
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 
 /**
  * The follow control of a profile's band, a suggestion card and a person row. On the band, as X draws it, a filled pill
@@ -19,13 +21,13 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
 @Composable
 fun FollowPill(spec: FollowPillSpec, onChange: () -> Unit, modifier: Modifier = Modifier) {
     val relation = spec.relation
-    val style = if (spec.size == NrPillSize.Compact) spec.bandStyle() else relation.listStyle()
+    val style = if (spec.size == NrPillSize.Compact) relation.bandStyle() else relation.listStyle()
     val action = stringResource(relation.action)
     val pressed = action.takeUnless { relation.invites }
     val width = when (spec.size) {
         NrPillSize.Dense -> Modifier.widthIn(min = NrDensePillMinWidth)
         NrPillSize.Fixed -> Modifier.widthIn(min = NrFixedPillWidth)
-        NrPillSize.Compact -> Modifier
+        NrPillSize.Compact -> Modifier.heightIn(min = NrSocialGeometry.action)
     }
 
     NrPillButton(NrPillSpec(stringResource(relation.label), style, spec.busy, pressed, action, spec.size), onChange,
@@ -35,10 +37,10 @@ fun FollowPill(spec: FollowPillSpec, onChange: () -> Unit, modifier: Modifier = 
 private val FollowRelation.invites: Boolean
     get() = this == FollowRelation.None || this == FollowRelation.Request || this == FollowRelation.FollowBack
 
-private fun FollowPillSpec.bandStyle(): NrPillStyle = when {
-    relation.invites -> if (tinted) NrPillStyle.Accent else NrPillStyle.Filled
-    relation == FollowRelation.Pending -> NrPillStyle.Muted
-    else -> NrPillStyle.Outlined
+private fun FollowRelation.bandStyle(): NrPillStyle = when {
+    invites -> NrPillStyle.Accent
+    this == FollowRelation.Pending -> NrPillStyle.Muted
+    else -> NrPillStyle.Ringed
 }
 
 private fun FollowRelation.listStyle(): NrPillStyle = when (this) {
@@ -47,9 +49,5 @@ private fun FollowRelation.listStyle(): NrPillStyle = when (this) {
     FollowRelation.Following, FollowRelation.Pending -> NrPillStyle.Muted
 }
 
-/**
- * What a follow pill shows: [tinted] fills an invitation on a profile's band with the profile's colour rather than the
- * page's ink; [size] is [NrPillSize.Dense] on a card and [NrPillSize.Fixed] at the end of a person row.
- */
-data class FollowPillSpec(val relation: FollowRelation, val busy: Boolean, val tinted: Boolean = false,
+data class FollowPillSpec(val relation: FollowRelation, val busy: Boolean,
     val size: NrPillSize = NrPillSize.Compact)

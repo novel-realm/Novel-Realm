@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.account
 
+import com.novelrealm.client.api.MemberAlertsApi
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.api.MemberSafetyApi
@@ -7,6 +8,8 @@ import com.novelrealm.client.api.MemberSuggestionApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.model.CursorPageResponseMemberSuggestionResponse
 import com.novelrealm.client.model.CursorPageResponseMemberSummaryResponse
+import com.novelrealm.client.model.FollowAlerts
+import com.novelrealm.client.model.MemberAlertsRequest
 import com.novelrealm.client.model.MemberAction
 import com.novelrealm.client.model.MemberAudience
 import com.novelrealm.client.model.MemberFollowResponse
@@ -22,12 +25,24 @@ import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.client.model.Target as ReportKind
+import com.novelrealm.mobile.core.data.profile.MemberAlertsRepository
 import com.novelrealm.mobile.testing.unusedApi
 
 const val MEMBER_ID = 7L
 
 class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     var relation = MemberRelationStatus.NONE
+    var alerts = FollowAlerts.POSTS
+    var onAlerts: suspend (Long, FollowAlerts) -> Unit = { _, _ -> }
+    val memberAlerts = MemberAlertsRepository(object : MemberAlertsApi {
+        override suspend fun update(memberId: Long, memberAlertsRequest: MemberAlertsRequest): MemberFollowResponse {
+            onAlerts(memberId, memberAlertsRequest.alerts)
+            alerts = memberAlertsRequest.alerts
+
+            return MemberFollowResponse(relation, alerts)
+        }
+    })
+
     var audience = MemberAudience.MEMBERS
     var failure: Exception? = null
     var followFailure: Exception? = null
@@ -39,6 +54,7 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     var blockFailure: Exception? = null
     var unblockFailure: Exception? = null
     var reportFailure: Exception? = null
+    val reportedPostComments = mutableListOf<Long>()
     private val reported = mutableSetOf<Long>()
     var showcase = emptyList<ShowcaseNovelResponse>()
     var preferenceFailure: Exception? = null
@@ -50,7 +66,8 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
     val reads = mutableListOf<Pair<Long, Boolean>>()
     val searches = mutableListOf<Pair<String, String?>>()
     val reader get() = MemberSummaryResponse(avatarUrl = null, bio = "Une bio", followsYou = false, id = MEMBER_ID,
-        muted = muted, privateProfile = privateAccount, pseudo = "Noé", relation = relation)
+        muted = muted, privateProfile = privateAccount, pseudo = "Noé", relation = relation,
+        alerts = alerts.takeIf { relation == MemberRelationStatus.FOLLOWING })
     var suggested = emptyList<MemberSuggestionResponse>()
     val dismissals = mutableListOf<Pair<Long, Boolean>>()
     var suggestionPage: suspend (String?) -> CursorPageResponseMemberSuggestionResponse =
@@ -163,6 +180,11 @@ class MemberApiFixture(forgetRecent: (Long) -> Unit = {}) {
         override suspend fun reportMember(id: Long, socialReportRequest: SocialReportRequest) {
             reportFailure?.let { throw it }
             reported.add(id)
+        }
+
+        override suspend fun reportPostComment(id: Long, socialReportRequest: SocialReportRequest) {
+            reportFailure?.let { throw it }
+            reportedPostComments += id
         }
 
         override suspend fun reportContribution(kind: ReportKind, id: Long, socialReportRequest: SocialReportRequest) {

@@ -2,8 +2,11 @@ package com.novelrealm.mobile.feature.profile.header
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
@@ -29,24 +32,22 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
 import com.novelrealm.mobile.core.ui.profilecard.FollowPill
 import com.novelrealm.mobile.core.ui.profilecard.FollowPillSpec
 import com.novelrealm.mobile.core.ui.profilecard.FollowRelation
+import com.novelrealm.mobile.feature.profile.alerts.ProfileBell
 import com.novelrealm.mobile.feature.profile.overview.ProfileAction
 import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 
 private val followActions = setOf(MemberAction.FOLLOW, MemberAction.REQUEST_FOLLOW, MemberAction.UNFOLLOW,
     MemberAction.CANCEL_REQUEST)
 
-/**
- * A visitor's round message button and follow pill, on the band beside the avatar as X lays them. The owner has none:
- * the pencil on the avatar edits, the bar shares. A preview shows neither.
- */
 @Composable
-internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions, tinted: Boolean) {
+internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions) {
     val profile = state.profile ?: return
 
     if (state.preview || MemberAction.EDIT in profile.actions) return
@@ -54,15 +55,22 @@ internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions
     val command = profile.member.relation.followCommand()
     val writes = !profile.blocked && profile.audience != MemberAudience.LIMITED
 
-    if (writes && state.reach?.reach != MessagingReach.CLOSED) {
-        NrOutlinedIconButton(
-            NrIconButtonSpec(stringResource(R.string.profile_message_label), Icons.Outlined.MailOutline),
-            { message(state, actions) })
-    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(NrSpace.xs, Alignment.End),
+        itemVerticalAlignment = Alignment.CenterVertically) {
+        if (writes && state.reach?.reach != MessagingReach.CLOSED) {
+            NrOutlinedIconButton(
+                NrIconButtonSpec(stringResource(R.string.profile_message_label), Icons.Outlined.MailOutline),
+                { message(state, actions) })
+        }
 
-    if (command != null && profile.actions.any { it in followActions }) {
-        FollowPill(FollowPillSpec(relation(profile, command), state.busy, tinted),
-            { actions.onAction(ProfileAction.Change(command)) })
+        if (command != null && profile.actions.any { it in followActions }) {
+            ProfileBell(profile.member.pseudo, state.alerts, state.busy || state.savingAlerts) {
+                actions.onAction(ProfileAction.Alerts(it))
+            }
+
+            FollowPill(FollowPillSpec(relation(profile, command), state.busy),
+                { actions.onAction(ProfileAction.Change(command)) }, Modifier.padding(start = NrSpace.xs))
+        }
     }
 }
 
@@ -83,7 +91,6 @@ private fun message(state: ProfileUiState, actions: ProfileHeaderActions) {
 internal fun relation(profile: MemberProfileResponse, command: MemberCommand): FollowRelation = when {
     command == MemberCommand.Unfollow -> FollowRelation.Following
     command == MemberCommand.CancelRequest -> FollowRelation.Pending
-    profile.followsYou -> FollowRelation.FollowBack
     MemberAction.REQUEST_FOLLOW in profile.actions -> FollowRelation.Request
     else -> FollowRelation.None
 }
