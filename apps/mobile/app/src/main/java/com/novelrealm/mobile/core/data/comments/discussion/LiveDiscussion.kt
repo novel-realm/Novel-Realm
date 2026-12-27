@@ -1,8 +1,7 @@
-package com.novelrealm.mobile.feature.reader.live
+package com.novelrealm.mobile.core.data.comments.discussion
 
-import com.novelrealm.client.model.SourceKind
-import com.novelrealm.mobile.core.data.live.DiscussionChange
 import com.novelrealm.mobile.core.data.liveburst.inBursts
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -15,26 +14,16 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
-/** A burst of changes, a quarrel of votes say, is waited out this long, then refetched once. */
 internal val LIVE_QUIET_PERIOD = 500.milliseconds
 
-/** The stream outlives a rotation of the screen, and closes this long after the reader leaves the app. */
 internal const val LIVE_STOP_DELAY_MILLIS = 5_000L
 
-/** The block a change of the whole chapter stands for: any of them. */
 internal val ANY_BLOCK: Int? = null
 
-/**
- * Follows the [changes] of [kind] while a reader panel is shown, that is while its state is collected: [watchers] is
- * the subscription count of that state, which `collectAsStateWithLifecycle` holds only while the screen is started.
- * [onChanged] receives the blocks that changed, gathered over a quiet period. After a pause it receives [ANY_BLOCK]
- * first, the changes made in the meantime being unknown.
- */
+/** After a pause the stream cannot replay missed events, so refresh every visible block. */
 internal fun CoroutineScope.followDiscussion(
-    changes: Flow<DiscussionChange>,
-    kind: SourceKind,
+    changes: Flow<Int?>,
     watchers: StateFlow<Int>,
     onChanged: (Set<Int?>) -> Unit,
 ): Job = launch {
@@ -48,11 +37,10 @@ internal fun CoroutineScope.followDiscussion(
         }
 
         if (paused) onChanged(setOf(ANY_BLOCK))
-        changes.filter { it.kind == kind }.map { it.blockIndex }.inBursts(LIVE_QUIET_PERIOD).collect { onChanged(it) }
+        changes.inBursts(LIVE_QUIET_PERIOD).collect { onChanged(it) }
     }
 }
 
-/** Runs [action] each time a panel whose state has [watchers] shows again after another screen covered it. */
 internal fun CoroutineScope.onReturn(watchers: StateFlow<Int>, action: () -> Unit): Job = launch {
     watchers.map { it > 0 }.distinctUntilChanged().filter { it }.drop(1).collect { action() }
 }
