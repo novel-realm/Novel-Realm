@@ -9,9 +9,8 @@ import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.date.LocalDay
-import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
-import com.novelrealm.mobile.feature.messages.conversation.ConversationNavigation
+import com.novelrealm.mobile.feature.messages.conversation.testNavigation
 import com.novelrealm.mobile.feature.messages.thread.SendStatus
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -31,8 +30,7 @@ class BubbleCopyTest {
         LocalDay(LocalDate.of(2026, 12, 19), ZoneOffset.UTC))
     private val copied = mutableListOf<String>()
     private val sent = mutableListOf<ConversationAction>()
-    private val nav = ConversationNavigation({}, {}, {}, {}, {}, { _, _, _ -> }, { _, _ -> })
-    private val events = BubbleEvents({ sent += it }, nav, ReactionPalette(), {}, {}, { copied += it })
+    private val events = BubbleEvents({ sent += it }, testNavigation, {}, {}, { copied += it })
     private val labels = BubbleCopy(mapOf(
         R.string.messages_bubble_remove_for_me_label to "Remove",
         R.string.messages_bubble_reply_label to "Reply",
@@ -46,15 +44,25 @@ class BubbleCopyTest {
     ))
 
     @Test
+    fun oldSharesAndOutgoingRequestsCanBeEditedWithoutEnablingReplies() {
+        val own = bubble.copy(mine = true, message = message.copy(createdAt = "2000-01-01T00:00:00Z"))
+        val pending = own.copy(canReply = false, outgoing = true)
+
+        assertTrue(bubbleActions(own, events, labels).any { it.label == "Edit" })
+        assertTrue(bubbleActions(pending, events, labels).any { it.label == "Edit" })
+        assertFalse(pending.replyable)
+        assertFalse(own.copy(message = message.copy(removed = true)).editable)
+        assertFalse(own.copy(message = message.copy(id = 0)).editable)
+        assertFalse(bubble.editable)
+    }
+
+    @Test
     fun neitherMenuOffersCopyBeforeTheMarkedQuoteIsShown() {
         assertEquals(NrVeilReason.Marked, bubble.veil)
         assertFalse(bubbleActions(bubble, events, labels).any { it.label == "Copy" })
         assertFalse(accessibilityActions(bubble, events, labels).any { it.label == "Copy" })
 
-        var shown = bubble
-        bubble.reveal(events) { shown = bubble.copy(revealed = true) }
-
-        assertTrue(sent.isEmpty())
+        val shown = bubble.copy(revealed = true)
         assertNull(shown.veil)
         bubbleActions(shown, events, labels).single { it.label == "Copy" }.onClick()
         accessibilityActions(shown, events, labels).single { it.label == "Copy" }.action()
@@ -62,13 +70,20 @@ class BubbleCopyTest {
     }
 
     @Test
+    fun aMarkedTextKnownOnlyByItsPreviewNeedsTheServerButHasNoReadingProgress() {
+        val preview = message.copy(kind = MessageKind.TEXT, share = null, spoiler = true, spoilerHidden = true)
+        val cached = bubble.copy(message = preview)
+
+        assertEquals(NrVeilReason.Marked, cached.veil)
+        assertEquals(NrVeilReason.Marked, cached.copy(revealed = true).veil)
+        assertNull(cached.copy(message = preview.copy(spoilerHidden = false, text = "Open"), revealed = true).veil)
+    }
+
+    @Test
     fun oneRevealOpensBothVeilsButCopyWaitsForTheServer() {
         val hidden = message.copy(share = quote.copy(quoteText = null, spoilerHidden = true))
-        var shown = bubble.copy(message = hidden)
+        var shown = bubble.copy(message = hidden, revealed = true)
 
-        shown.reveal(events) { shown = shown.copy(revealed = true) }
-
-        assertEquals(listOf(ConversationAction.Reveal(message.id)), sent)
         assertEquals(NrVeilReason.Beyond, shown.veil)
         assertFalse(bubbleActions(shown, events, labels).any { it.label == "Copy" })
         shown = shown.copy(message = message)
@@ -113,6 +128,16 @@ class BubbleCopyTest {
 
         val closed = refused.copy(canRetry = false, canRework = false)
         assertEquals(listOf("Copy", "Delete"), bubbleActions(closed, events, labels).map { it.label })
+    }
+
+    @Test
+    fun copyingAFailedQuoteKeepsTheExcerptAndItsNote() {
+        val failed = bubble.copy(message = message.copy(id = 0, text = "Keep this"), mine = true,
+            send = SendStatus.Failed)
+
+        bubbleActions(failed, events, labels).single { it.label == "Copy" }.onClick()
+
+        assertEquals(listOf("Private passage\nKeep this"), copied)
     }
 
     @Test

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,14 @@ private const val QUOTE_WIDTH = 0.7f
 /** How far the answering bubble covers the foot of its quote, so that the two read as one. */
 private val Tuck = NrSocialGeometry.replyInset
 
+@Composable
+@ReadOnlyComposable
+internal fun ReplyResponse.previewWords(): String = when {
+    removed -> stringResource(R.string.messages_bubble_quote_removed_message)
+    spoilerHidden -> stringResource(R.string.ui_preview_spoiler_hidden)
+    else -> excerpt ?: stringResource(R.string.messages_bubble_quote_default_message)
+}
+
 /**
  * The message a reply answers, out of its bubble as Instagram draws it: a muted line saying who answers whom, over a
  * faded bubble of the quoted text on the replier's side, its foot tucked under the reply. A quote of your own message
@@ -55,8 +64,7 @@ private val Tuck = NrSocialGeometry.replyInset
 internal fun ReplyContext(reply: ReplyResponse, item: BubbleItem, onJump: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val label = replyLabel(item.mine, reply.senderId != item.peer.id, item.peer.avatar().displayName()).resolve()
-    val excerpt = if (reply.removed) stringResource(R.string.messages_bubble_quote_removed_message)
-        else reply.excerpt ?: stringResource(R.string.messages_bubble_quote_default_message)
+    val excerpt = reply.previewWords()
     val description = stringResource(R.string.messages_bubble_quote_accessibility_description, label, excerpt)
 
     Column(Modifier.padding(top = NrSpace.sm).clickable(

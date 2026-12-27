@@ -29,8 +29,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import com.novelrealm.client.model.DirectMemberResponse
@@ -57,11 +59,12 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.date.LocalDay
 import com.novelrealm.mobile.core.ui.date.chatClock
 import com.novelrealm.mobile.core.ui.date.chatSentLabel
-import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import com.novelrealm.mobile.core.ui.emoji.reaction.QuickReactionStrip
+import com.novelrealm.mobile.core.ui.emoji.reaction.reactionDiameter
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.feature.messages.conversation.cardVeil
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNavigation
 import com.novelrealm.mobile.feature.messages.preview.accessibilityBody
 import com.novelrealm.mobile.feature.messages.preview.accessibilitySender
@@ -77,15 +80,18 @@ internal data class BubbleItem(val message: DirectMessageResponse, val mine: Boo
     val peer: DirectMemberResponse, val canReply: Boolean, val day: LocalDay, val send: SendStatus = SendStatus.Sent,
     val timeShown: Boolean = false, val flashing: Boolean = false, val revealed: Boolean = false,
     val canUnsend: Boolean = true, val canHide: Boolean = true, val canRetry: Boolean = true,
-    val canRework: Boolean = false, val canReact: Boolean = canReply) {
+    val canRework: Boolean = false, val canReact: Boolean = canReply, val outgoing: Boolean = false,
+    private val live: Boolean = false) {
     private val present get() = !message.removed && message.id > 0
+    val announce get() = live && present && !revealed && message.editedAt == null
+    val editable get() = mine && present && (canReply || outgoing)
     val replyable get() = canReply && present
     val reactable get() = canReact && present
     val hasMenu get() = message.id > 0 || send == SendStatus.Failed || send == SendStatus.Waiting
 }
 
 internal data class BubbleEvents(val send: (ConversationAction) -> Unit, val nav: ConversationNavigation,
-    val palette: ReactionPalette, val moreEmoji: (DirectMessageResponse) -> Unit,
+    val moreEmoji: (DirectMessageResponse) -> Unit,
     val reactors: (DirectMessageResponse) -> Unit, val copy: (String) -> Unit,
     val gifFavorites: GifFavoriteHearts? = null)
 
@@ -117,11 +123,9 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
     val msg = item.message
     val copy = bubbleCopy()
     var menu by remember(msg.id) { mutableStateOf(false) }
-    var revealed by remember(msg.id, item.revealed) { mutableStateOf(item.revealed) }
-    val shown = item.copy(revealed = revealed)
-    val actions = bubbleActions(shown, events, copy)
+    val actions = bubbleActions(item, events, copy)
     val controls = BubbleControls(hold = { menu = actions.isNotEmpty() },
-        reveal = { shown.reveal(events) { revealed = true } })
+        reveal = { events.send(ConversationAction.Reveal(msg.id)) })
 
     val side = if (item.mine) Alignment.End else Alignment.Start
 
@@ -139,7 +143,7 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
                     NrFocusMenu(NrFocusMenuSpec(menu, actions,
                         item.menuHeader().resolve(),
                         accessory = { QuickReactions(item, events) { menu = false } }), { menu = false }) {
-                        ReactedBubble(shown, events, copy, controls)
+                        ReactedBubble(item, events, copy, controls)
                     }
                 }
             }
@@ -172,14 +176,14 @@ private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, copy: BubbleCo
     val counts = msg.reactionCounts(item.peer.id)
     val who = item.accessibilitySender()
     val time = chatClock(msg.createdAt, item.day)
-    val body = msg.accessibilityBody()
+    val body = item.accessibilityBody()
     val description = stringResource(R.string.messages_bubble_accessibility_description, who, time, body)
     val heart = { reactToMessage(item, events, haptics, counts.any { it.mine && it.emoji == HEART }) }
     val accessibility = BubbleGestureAccessibility(copy, description, controls, heart)
     val gestures = BubbleGestureSpec(item, events, accessibility)
 
     Box {
-        Box(Modifier.padding(bottom = if (counts.isEmpty()) NrSpace.none else NrSpace.lg + NrSpace.hair)
+        Box(Modifier.padding(bottom = if (counts.isEmpty()) NrSpace.none else reactionDiameter() - NrSpace.hair)
         .bubbleGestures(gestures)) {
             BubbleBody(item, events, controls)
         }
@@ -201,11 +205,15 @@ private fun Modifier.bubbleGestures(spec: BubbleGestureSpec) =
         .takeIf { spec.item.hasMenu }, onLongClick = spec.accessibility.controls.hold.takeIf { spec.item.hasMenu },
         onDoubleClick = { if (spec.item.reactable) spec.accessibility.heart() },
         onClick = {
-            if (spec.item.veil != null) spec.accessibility.controls.reveal()
-            else if (spec.item.message.id > 0) tapMessage(spec.item, spec.events)
+            val item = spec.item
+
+            if (item.message.cardVeil(item.mine, item.revealed) != null) spec.accessibility.controls.reveal()
+            else if (item.message.id > 0) spec.events.send(ConversationAction.RevealTime(item.message.id))
         }).semantics {
         contentDescription = spec.accessibility.description
         customActions = accessibilityActions(spec.item, spec.events, spec.accessibility.copy)
+
+        if (spec.item.announce) liveRegion = LiveRegionMode.Polite
     }
 
 internal fun accessibilityActions(item: BubbleItem, events: BubbleEvents,
@@ -226,7 +234,7 @@ private fun QuickReactions(item: BubbleItem, events: BubbleEvents, close: () -> 
         events.send(ConversationAction.React(msg, it))
     })
 
-    QuickReactionStrip(events.palette, target, onMore = {
+    QuickReactionStrip(events.nav.palette, target, onMore = {
         close()
         events.moreEmoji(msg)
     })
@@ -236,13 +244,14 @@ private fun QuickReactions(item: BubbleItem, events: BubbleEvents, close: () -> 
 private fun TimeLine(item: BubbleItem) {
     val motion = materialAppearance().motion
     val time = chatClock(item.message.createdAt, item.day)
-    val text = if (item.message.editedAt != null && !item.message.removed) {
+    val edited = item.message.editedAt != null && !item.message.removed
+    val text = if (edited) {
         stringResource(R.string.messages_bubble_edited_time, time)
     } else time
 
     val spec = tween<IntSize>(if (motion == NrMotion.Full) Duration.normal else 0)
 
-    AnimatedVisibility(item.timeShown, enter = expandVertically(spec), exit = shrinkVertically(spec)) {
+    AnimatedVisibility(item.timeShown || edited, enter = expandVertically(spec), exit = shrinkVertically(spec)) {
         NrText(NrTextRole.Meta, text, Modifier.padding(top = NrSpace.xs),
             NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
     }
