@@ -6,6 +6,8 @@ decision-makers: the owner
 
 # Write the schema by hand with replayable migrations
 
+[Record 0017](0017-record-each-migration-once.md) amends the replay policy.
+
 ## Context and problem statement
 
 The API maps its tables with Spring Data JPA, and Hibernate can create and alter them from the entities. The planning canvas of the first version named Flyway for the migrations. When the project restarted on 2026-06-04, it put the whole schema in one SQL file, `db/init/01_init.sql`, which PostgreSQL plays once, when it creates an empty data volume. The first migration, on 2026-08-02, met databases already filled, which the init never touches again. The question was how a change reaches a database in service without letting the entities decide the schema.

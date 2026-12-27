@@ -22,6 +22,9 @@ Once it is deployed, an app older than the advertised APK shows the update dialo
 
 ## Deploy again or go back
 
+> [!WARNING]
+> Before manually deploying a tag that predates `schema_migration`, [restore its matching backup](restore-a-backup.md) with the newer restore task. That tag runs its own migration task, which replays every file. Going back across migration 50 requires the backup taken immediately before the upgrade.
+
 To deploy a release again, or an earlier one to go back, open Actions, then Deploy, then Run workflow, with the tag of the release, such as `v1.4.0`. The workflow checks out the deployment script from the requested tag. Use it when the server clone still runs a script that predates separate app versions. With the updated script, the following command also reads the app version from the tagged API image:
 
 ```bash
