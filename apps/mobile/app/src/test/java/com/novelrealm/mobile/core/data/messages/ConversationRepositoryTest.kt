@@ -2,20 +2,12 @@ package com.novelrealm.mobile.core.data.messages
 
 import com.novelrealm.client.api.DirectConversationApi
 import com.novelrealm.client.api.DirectConversationApi.FilterConversations
-import com.novelrealm.client.model.ConversationStatus
 import com.novelrealm.client.model.CursorPageResponseDirectConversationResponse
-import com.novelrealm.client.model.DirectConversationResponse
-import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.mobile.core.data.messagecache.CachedConversation
 import com.novelrealm.mobile.core.data.messagecache.CachedInbox
-import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
-import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.unusedApi
-import java.io.File
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +36,48 @@ class ConversationRepositoryTest {
     private val repository = ConversationRepository(api)
 
     @Test
+    fun aNewlyVeiledMailboxPreviewProtectsTheSameMessageOnAnOfflineRestart() = runTest {
+        val cache = messagingCache(folder.root)
+        val page = conversationWithSharedPost(chat(1))
+        val last = page.messages.first()
+        val old = page.chat.copy(lastMessage = last)
+        val hidden = last.copy(text = null, post = last.post?.copy(excerpt = null, spoilerHidden = true),
+            spoilerHidden = true)
+        val remote = object : DirectConversationApi by api {
+            override suspend fun conversations(filter: FilterConversations?, q: String?, cursor: String?, limit: Int?) =
+                CursorPageResponseDirectConversationResponse(listOf(old.copy(lastMessage = hidden)), null)
+        }
+
+        cache.saveConversation(page.copy(chat = old, messages = listOf(last)))
+
+        ConversationRepository(remote, cache).list(Mailbox.Inbox)
+
+        val offline = checkNotNull(cache.conversation(old.id))
+        assertEquals(hidden, offline.chat.lastMessage)
+        assertEquals(listOf(hidden), offline.initialMessages())
+    }
+
+    @Test
+    fun aWithdrawalSeenInTheConversationAlsoReplacesTheCachedInboxPreview() = runTest {
+        val cache = messagingCache(folder.root)
+        val page = conversationWithSharedPost(chat(1))
+        val last = page.messages.last()
+        val old = page.chat.copy(lastMessage = last)
+        val removed = last.copy(removed = true, text = null, post = null, reply = null)
+        val remote = object : DirectConversationApi by api {
+            override suspend fun conversation(id: Long) = old.copy(lastMessage = removed)
+        }
+
+        cache.saveInbox(CachedInbox(listOf(old)))
+        cache.saveConversation(page.copy(chat = old))
+
+        ConversationRepository(remote, cache).get(old.id)
+
+        assertEquals(removed, cache.inbox()?.rows?.single()?.lastMessage)
+        assertEquals(listOf(page.messages.first(), removed), cache.conversation(old.id)?.initialMessages())
+    }
+
+    @Test
     fun aRefreshReadsAgainThePagesTheListAlreadyShowedAndStopsAtTheEnd() = runTest {
         val two = repository.firstPages(Mailbox.Inbox, "", depth = 2) as ApiResult.Success
 
@@ -61,7 +95,7 @@ class ConversationRepositoryTest {
     @Test
     fun learningThatAPeerLeftAlsoUpdatesTheOfflineMailboxAndHistoryOfThisAccount() = runTest {
         var account = 10L
-        val cache = MessagingCacheStore(folder.root, { account }, Json, StandardTestDispatcher(testScheduler))
+        val cache = messagingCache(folder.root) { account }
         val old = chat(1)
         val former = old.copy(member = old.member.copy(deleted = true, pseudo = "Deleted account"))
         val other = chat(2).copy(member = old.member.copy(id = 3))
@@ -85,7 +119,7 @@ class ConversationRepositoryTest {
 
     @Test
     fun learningThatAPeerBlockedTheViewerClosesTheOfflineMailboxAndHistoryToo() = runTest {
-        val cache = MessagingCacheStore(folder.root, { 10L }, Json, StandardTestDispatcher(testScheduler))
+        val cache = messagingCache(folder.root)
         val old = chat(1).copy(member = chat(1).member.copy(avatarUrl = "/avatars/2"))
         val closed = chat(1).copy(closed = true)
         val left = closed.copy(member = closed.member.copy(deleted = true))
@@ -110,20 +144,8 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun aMailboxKeptBeforeConversationsCouldCloseStillOpens() = runTest {
-        val cache = MessagingCacheStore(folder.root, { 10L }, Json, StandardTestDispatcher(testScheduler))
-        File(folder.newFolder("10"), "inbox.json").writeText("""{"rows":[${row(1, false)},${row(2, true)}]}""")
-
-        val rows = cache.inbox()?.rows.orEmpty()
-
-        assertEquals(listOf(1L, 2L), rows.map { it.id })
-        assertEquals(listOf(false, false), rows.map { it.closed })
-        assertEquals(listOf(false, true), rows.map { it.readOnly })
-    }
-
-    @Test
     fun aDeletedConversationNoLongerDrawsAtTheNextColdStart() = runTest {
-        val cache = MessagingCacheStore(folder.root, { 10L }, Json, StandardTestDispatcher(testScheduler))
+        val cache = messagingCache(folder.root)
         val remote = object : DirectConversationApi by unusedApi<DirectConversationApi>() {
             override suspend fun delete(id: Long) = Unit
         }
@@ -136,12 +158,4 @@ class ConversationRepositoryTest {
         assertEquals(CachedInbox(listOf(chat(2)), next = "second"), cache.inbox())
         assertEquals(null, cache.conversation(1))
     }
-
-    private fun row(id: Long, deleted: Boolean) = """{"archived":false,"id":$id,"lastMessage":null,"member":{
-        "avatarUrl":null,"deleted":$deleted,"id":2,"pseudo":"Reader"},"muted":false,"pinned":false,
-        "status":"ACTIVE","unreadCount":0}"""
-
-    private fun chat(id: Long) = DirectConversationResponse(archived = false, id = id, lastMessage = null,
-        member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), muted = false, pinned = false,
-        status = ConversationStatus.ACTIVE, unreadCount = 0)
 }
