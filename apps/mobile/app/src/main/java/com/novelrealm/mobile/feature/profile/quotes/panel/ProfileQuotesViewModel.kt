@@ -176,17 +176,17 @@ class ProfileQuotesViewModel(
      * shows it as it arrives even when it is marked too.
      */
     private fun reveal(tile: QuoteTile) {
-        local.update { it.copy(unveiled = it.unveiled + tile.key) }
+        local.update { it.copy(unveiled = it.unveiled + tile.revealKey) }
 
         if (!tile.spoilerHidden) return
 
-        published.reveal(tile.id) {
+        published.reveal(tile.id, QuoteTile::withRevealedContent) {
             when (val result = content.revealPost(tile.id)) {
                 is ApiResult.Error -> result
                 is ApiResult.Success -> {
                     val shown = QuoteTile.of(result.data)
 
-                    local.update { it.revealed(shown) }
+                    local.update { it.revealed(tile, shown) }
                     ApiResult.Success(shown)
                 }
             }

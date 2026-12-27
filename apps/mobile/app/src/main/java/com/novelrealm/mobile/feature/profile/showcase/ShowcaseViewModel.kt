@@ -20,9 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The novels the library of the phone may list at most. */
-private const val LIBRARY_LIMIT = 1_000L
-
 /**
  * The novels a member shows on their profile, picked among those already shown and the library of the phone (decision
  * D13). A novel the server does not know yet is linked at once when picked, and joins the selection by its server id.
@@ -61,7 +58,7 @@ class ShowcaseViewModel(
 
     private suspend fun loadBooks(chosen: List<ShowcaseNovelResponse>) {
         val original = chosen.map { it.id }
-        val library = picks.novels("", LIBRARY_LIMIT).filter { it.favorite }.map(::showcaseBook)
+        val library = picks.novels().filter { it.artwork.isNovelFavorite }.map(::showcaseBook)
         val books = chosen + library.filter { book -> chosen.none { it.id == book.id } }
         val selected = handle.get<LongArray>("chosen")?.filter { id -> books.any { it.id == id && id > 0 } }
             ?: original
@@ -151,4 +148,4 @@ class ShowcaseViewModel(
 
 /** A novel of the library, by the server's id once the link lane gave it, else by its own id made negative. */
 private fun showcaseBook(novel: PickNovel) = ShowcaseNovelResponse(author = novel.author.orEmpty(),
-    coverImageUrl = novel.cover, id = novel.serverNovelId ?: -novel.novelId, novelRef = null, title = novel.title)
+    coverImageUrl = novel.artwork.url, id = novel.serverNovelId ?: -novel.novelId, novelRef = null, title = novel.title)

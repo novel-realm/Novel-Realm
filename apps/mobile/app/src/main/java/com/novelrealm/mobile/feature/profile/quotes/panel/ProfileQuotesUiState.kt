@@ -4,13 +4,13 @@ import android.content.Intent
 import android.graphics.Bitmap
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.data.carddesign.toCard
-import com.novelrealm.mobile.core.data.passage.CardPassage
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
-import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
-import com.novelrealm.mobile.core.designsystem.veil.veilOf
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
@@ -37,27 +37,36 @@ data class QuoteTile(
     val design: QuoteCard? = null,
     val photoUrl: String? = null,
     val takenDown: Boolean = false,
+    val cardUpdatedAt: String? = null,
+    val postUpdatedAt: String? = null,
 ) {
     val key: String get() = if (saved) "quote/$id" else "post/$id"
+    internal val revealKey = "$key/$spoiler/$postUpdatedAt"
+
+    internal fun withRevealedContent(open: QuoteTile): QuoteTile =
+        if (spoilerHidden && revealKey == open.revealKey) open else this
+
+    fun source() = CardSource(passage, quoteId, postId, design = design, photoUrl = photoUrl,
+        cardUpdatedAt = cardUpdatedAt)
 
     fun facts(pinned: Boolean) =
         QuoteFacts(published = postId != null, pinned = pinned, quote = quoteId != null, spoiler = spoiler)
 
     companion object {
-        fun of(quote: QuoteResponse) = QuoteTile(quote.id, CardPassage.from(quote), quote.id, quote.publishedPostId,
-            saved = true, spoiler = quote.spoiler, design = quote.card?.design?.toCard(),
-            photoUrl = quote.card?.photoUrl)
+        fun of(quote: QuoteResponse): QuoteTile {
+            val source = CardSource.of(quote)
+
+            return QuoteTile(quote.id, source.passage, source.quoteId, source.postId, saved = true,
+                spoiler = quote.spoiler, design = source.design, photoUrl = source.photoUrl,
+                cardUpdatedAt = source.cardUpdatedAt)
+        }
 
         fun of(post: SocialPostResponse): QuoteTile {
-            val content = post.content
-            val book = post.book
-            val passage = CardPassage(content?.quotedText.orEmpty(), book?.novelId ?: 0, book?.title.orEmpty(),
-                book?.coverImageUrl, book?.chapterNumber ?: 0, book?.chapterTitle.orEmpty(), book?.author,
-                book?.novelRef)
+            val source = CardSource.tile(post)
 
-            return QuoteTile(post.id, passage, content?.quoteId, post.id, false, post.spoilerHidden, post.spoiler,
-                content?.card?.design?.toCard(), content?.card?.photoUrl,
-                takenDown = post.mine && post.takenDown && !post.deleted)
+            return QuoteTile(post.id, source.passage, source.quoteId, source.postId, false, post.spoilerHidden,
+                post.spoiler, source.design, source.photoUrl, takenDown = post.mine && post.takenDown && !post.deleted,
+                cardUpdatedAt = source.cardUpdatedAt, postUpdatedAt = post.updatedAt)
         }
     }
 }
@@ -107,7 +116,8 @@ data class ProfileQuotesUiState(
         R.string.profile_published_quotes_empty else R.string.profile_quotes_empty
 
     /** The veil of a tile, null once it shows: the owner's quotes never wear one. */
-    fun veil(tile: QuoteTile): NrVeilReason? = veilOf(tile.spoilerHidden, tile.spoiler, owner, tile.key in unveiled)
+    fun veil(tile: QuoteTile): NrVeilReason? =
+        NrVeilUiState(tile.spoilerHidden, tile.spoiler, owner, tile.revealKey in unveiled).reason
 }
 
 /** The pinned card becomes [tile], first of the grid, with the print its tile already has. */
@@ -126,9 +136,9 @@ internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiSta
     return copy(pinned = null, cards = cards + (cardKey(home, pinned = false) to print))
 }
 
-/** The pinned card, which no page of the grid holds, takes the words of [tile] once its veil is lifted. */
-internal fun ProfileQuotesUiState.revealed(tile: QuoteTile): ProfileQuotesUiState =
-    if (pinned?.key == tile.key) copy(pinned = tile) else this
+/** The pinned card, which no page of the grid holds, becomes [open] unless it changed since the member [asked]. */
+internal fun ProfileQuotesUiState.revealed(asked: QuoteTile, open: QuoteTile): ProfileQuotesUiState =
+    if (pinned == null) this else copy(pinned = if (pinned == asked) open else pinned.withRevealedContent(open))
 
 /** A saved quote and its published tile leave the grid together during the undo window. */
 private val QuoteTile.removalId: Long get() = quoteId ?: postId ?: id

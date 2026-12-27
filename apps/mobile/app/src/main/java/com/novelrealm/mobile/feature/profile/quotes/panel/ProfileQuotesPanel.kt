@@ -2,39 +2,30 @@ package com.novelrealm.mobile.feature.profile.quotes.panel
 
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenu
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenuSpec
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftState
 import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
-import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
+import com.novelrealm.mobile.feature.profile.content.ProfileTabFrame
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.feature.profile.content.TabSignals
 import com.novelrealm.mobile.feature.profile.pager.ProfileTabArgs
@@ -47,15 +38,9 @@ import com.novelrealm.mobile.feature.profile.quotes.actions.menuItem
 import com.novelrealm.mobile.feature.profile.quotes.actions.quoteCommands
 import com.novelrealm.mobile.feature.profile.quotes.grid.LiftedQuote
 import com.novelrealm.mobile.feature.profile.quotes.grid.TileLook
-import kotlin.math.roundToInt
 
 private const val GALLERY_REACH = 30
 
-/**
- * The "Quotes" tab of a profile. The owner lifts a card with a long press to act on it, and picks several from its
- * menu, with a bar of the selection over the profile's at the top of the screen. While the profile's header shows, the
- * tab runs below the screen: its snackbar rises by the part hidden, so that Undo stays in sight.
- */
 @Composable
 fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     viewModel: ProfileQuotesViewModel = viewModel(key = ProfileTabKey.viewModelKey("quotes", args.member),
@@ -64,9 +49,6 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     val grid = rememberLazyGridState()
     val lift = rememberNrLiftState()
     var current by remember { mutableStateOf(true) }
-    var below by remember { mutableFloatStateOf(0f) }
-    val bottom = Modifier.padding(bottom = args.contentPadding.calculateBottomPadding()).fillMaxWidth()
-        .offset { IntOffset(0, -below.roundToInt()) }
     val onAction: (ProfileQuotesAction) -> Unit = { action ->
         when {
             action is ProfileQuotesAction.Open -> open(args, state, action.tile)
@@ -86,17 +68,13 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
     BackHandler(state.selecting) { viewModel.onAction(ProfileQuotesAction.ClearSelection) }
     QuoteEffects(args, state, current, viewModel::onAction)
 
-    Box(modifier.fillMaxSize().onGloballyPositioned {
-        val shown = it.boundsInWindow()
+    val notices = removalNotices(state.removals, state.message, { onAction(ProfileQuotesAction.MessageShown) }) {
+        id, undo -> onAction(ProfileQuotesAction.Resolve(id, undo))
+    }
 
-        current = shown.width * 2 >= it.size.width
-        below = (it.localToWindow(Offset(0f, it.size.height.toFloat())).y - shown.bottom).coerceAtLeast(0f)
-    }) {
+    val frame = modifier.onGloballyPositioned { current = it.boundsInWindow().width * 2 >= it.size.width }
+    ProfileTabFrame(args, notices, frame) {
         ProfileQuotesTab(state, onAction, QuoteGridHolds(args.contentPadding, grid, lift))
-        NrSnackbarHost(removalNotices(state.removals,
-            state.message, { viewModel.onAction(ProfileQuotesAction.MessageShown) }) { id, undo ->
-            viewModel.onAction(ProfileQuotesAction.Resolve(id, undo))
-        }, bottom.align(Alignment.BottomCenter))
     }
 
     QuoteSelectionBar(QuoteSelection(state.selection.size, state.selected.any { it.postId != null },
@@ -161,14 +139,16 @@ private fun QuoteLiftMenu(state: ProfileQuotesUiState, lift: NrLiftState, onActi
 private fun compose(args: ProfileTabArgs, tile: QuoteTile) {
     val quote = tile.quoteId ?: return
 
-    args.navigation.open(ProfileContentNavigation.Compose(quote, tile.passage))
+    val card = DraftCard(quote, tile.source())
+
+    args.navigation.open(ProfileContentNavigation.Compose(card))
 }
 
 /** “Send in a message” opens the sheet of the root on the quote's card. */
 private fun send(args: ProfileTabArgs, tile: QuoteTile) {
-    val quote = tile.quoteId ?: return
+    val share = tile.source().messageShare() ?: return
 
-    args.navigation.open(ProfileContentNavigation.SendTo(tile.passage.messageShare(quote)))
+    args.navigation.open(ProfileContentNavigation.SendTo(share))
 }
 
 /**
@@ -183,7 +163,7 @@ private fun open(args: ProfileTabArgs, state: ProfileQuotesUiState, tile: QuoteT
     val from = (tapped - GALLERY_REACH).coerceAtLeast(0)
     val member = args.member
     val cards = tiles.subList(from, (tapped + GALLERY_REACH + 1).coerceAtMost(tiles.size))
-        .map { CardSource(it.passage, it.quoteId, it.postId, design = it.design, photoUrl = it.photoUrl) }
+        .map(QuoteTile::source)
 
     args.navigation.open(ProfileContentNavigation.QuoteGallery(cards, tapped - from,
         member.memberId.takeIf { member.owner }, member.pseudo))
