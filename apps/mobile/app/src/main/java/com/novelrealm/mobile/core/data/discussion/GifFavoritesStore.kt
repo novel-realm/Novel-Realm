@@ -106,8 +106,15 @@ class GifFavoritesStore internal constructor(storage: SharedPreferences, account
     }
 
     /** The favourites kept on the device before the server did, still to send for [account]; empty once sent. */
-    fun deviceFavorites(account: String): List<GifResponse> =
-        if (saved.read(account).imported) emptyList() else saved.read(account).favorites.toGifs()
+    fun deviceFavorites(account: String): List<GifResponse> {
+        val current = saved.read(account)
+
+        if (current.imported) return emptyList()
+
+        val queued = current.pending.mapTo(mutableSetOf()) { it.gif.id }
+
+        return current.favorites.filterNot { it.id in queued }.toGifs()
+    }
 
     /** The device's own favourites reached the server, or never will: no account sends them again. */
     @Synchronized

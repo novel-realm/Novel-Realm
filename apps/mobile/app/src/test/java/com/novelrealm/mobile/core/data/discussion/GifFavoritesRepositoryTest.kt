@@ -4,8 +4,14 @@ import androidx.core.content.edit
 import com.novelrealm.client.api.GifFavoriteApi
 import com.novelrealm.client.model.GifFavoriteRequest
 import com.novelrealm.client.model.GifFavoriteResponse
+import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
@@ -81,6 +87,7 @@ class GifFavoritesRepositoryTest {
         api.offline = false
         repository.sync()
 
+        assertEquals(listOf("list", "add cat", "list"), api.calls)
         assertEquals(listOf("cat"), api.favorites.getValue(ALICE).map { it.id })
         assertEquals(listOf(cat), repository.favorites().value)
     }
@@ -127,6 +134,133 @@ class GifFavoritesRepositoryTest {
 
         assertEquals(emptyList<Any>(), api.favorites.getValue(ALICE))
         assertEquals(listOf("list", "list", "remove cat", "remove dog", "list"), api.calls)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aTapInTheConversationBelongsToTheMemberWhoTappedBeforeTheBackgroundJobRuns() = runTest {
+        val composer = DiscussionComposerStore(userRepository(), GifRepository(FakeGifApi()), backgroundScope,
+            repository)
+
+        composer.toggleGifFavorite(cat) { error("Unexpected refusal") }
+        signedIn = null
+        repository.onSessionEnded()
+        signedIn = BOB
+        api.member = BOB
+        runCurrent()
+
+        assertTrue(api.favorites[BOB].isNullOrEmpty())
+        assertTrue(repository.favorites().value.isEmpty())
+
+        signedIn = ALICE
+        api.member = ALICE
+        repository.syncOnce()
+        assertEquals(listOf(cat), repository.favorites().value)
+    }
+
+    @Test
+    fun undoingAnOfflineFavoriteWhileTheListLoadsDoesNotSendTheOldAddition() = runTest {
+        api.offline = true
+        repository.toggle(cat)
+        api.offline = false
+
+        val resume = CompletableDeferred<Unit>()
+        val waiting = waitingForList(resume)
+        val sync = launch(start = CoroutineStart.UNDISPATCHED) { waiting.sync() }
+        val tap = launch(start = CoroutineStart.UNDISPATCHED) { waiting.toggle(cat) }
+
+        resume.complete(Unit)
+        sync.join()
+        tap.join()
+
+        assertEquals(listOf("list", "remove cat"), api.calls)
+        assertTrue(waiting.favorites().value.isEmpty())
+    }
+
+    private fun waitingForList(resume: CompletableDeferred<Unit>,
+        store: GifFavoritesStore = GifFavoritesStore(preferences, ALICE)): GifFavoritesRepository {
+        val remote = object : GifFavoriteApi by api {
+            override suspend fun list() = api.list().also { resume.await() }
+        }
+
+        return GifFavoritesRepository(remote, store) { signedIn }
+    }
+
+    @Test
+    fun aTapDuringTheFirstListIsSentOnceAndIsNotALegacyDeviceFavorite() = runTest {
+        val resume = CompletableDeferred<Unit>()
+        val waiting = waitingForList(resume)
+        val sync = launch(start = CoroutineStart.UNDISPATCHED) { waiting.sync() }
+        val tap = launch(start = CoroutineStart.UNDISPATCHED) { waiting.toggle(cat) }
+
+        resume.complete(Unit)
+        sync.join()
+        tap.join()
+
+        assertEquals(listOf("list", "add cat"), api.calls)
+        assertEquals(listOf(cat), waiting.favorites().value)
+    }
+
+    @Test
+    fun aSlowListCannotSendOfflineChangesOrAWaitingToggleUnderAnotherLogin() = runTest {
+        val resume = CompletableDeferred<Unit>()
+        val store = GifFavoritesStore(preferences, ALICE)
+        val waiting = waitingForList(resume, store)
+
+        repository.sync()
+        api.offline = true
+        waiting.toggle(cat)
+        api.offline = false
+
+        val sync = launch(start = CoroutineStart.UNDISPATCHED) { waiting.syncOnce() }
+        val toggle = launch(start = CoroutineStart.UNDISPATCHED) { waiting.toggle(dog) }
+
+        signedIn = BOB
+        api.member = BOB
+        resume.complete(Unit)
+        sync.join()
+        toggle.join()
+
+        assertTrue(api.favorites[BOB].isNullOrEmpty())
+        assertEquals(listOf("cat", "dog"), store.pending(ALICE).map { it.gif.id })
+
+        signedIn = ALICE
+        api.member = ALICE
+        waiting.syncOnce()
+
+        assertEquals(listOf(dog, cat), waiting.favorites().value)
+        assertTrue(store.pending(ALICE).isEmpty())
+    }
+
+    @Test
+    fun theNextSessionReloadsHeartsEvenWhenTheSameMemberReturns() = runTest {
+        api.favorites[ALICE] = mutableListOf(gifFavorite("owl"))
+        repository.syncOnce()
+
+        val hearts = repository.favorites()
+
+        repository.onSessionEnded()
+        assertTrue(hearts.value.isEmpty())
+        api.favorites[ALICE]?.clear()
+        repository.syncOnce()
+
+        assertTrue(repository.favorites().value.isEmpty())
+    }
+
+    @Test
+    fun aLateToggleAnswerCannotRecreateTheErasedFavoritesFile() = runTest {
+        val store = GifFavoritesStore(preferences, ALICE)
+        val remote = object : GifFavoriteApi by api {
+            override suspend fun add(gifId: String, gifFavoriteRequest: GifFavoriteRequest) =
+                api.add(gifId, gifFavoriteRequest).also {
+                    signedIn = null
+                    store.forget(ALICE)
+                }
+        }
+
+        GifFavoritesRepository(remote, store) { signedIn }.toggle(cat)
+
+        assertFalse(preferences.contains("account/$ALICE"))
     }
 
     @Test
