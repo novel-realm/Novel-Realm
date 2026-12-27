@@ -78,14 +78,10 @@ internal data class UnsentMessages(
 }
 
 /** The words of [note], which cannot leave yet, in the field after those already there. */
-internal fun UnsentMessages.keeping(note: MessageDraft): UnsentMessages = copy(draft = draft.copy(
+private fun UnsentMessages.keeping(note: MessageDraft): UnsentMessages = copy(draft = draft.copy(
     text = if (draft.text.isBlank()) note.text else "${draft.text}\n${note.text}",
-    reply = draft.reply ?: note.reply,
+    spoiler = draft.spoiler || note.spoiler, reply = draft.reply ?: note.reply,
     mentions = (draft.mentions + note.mentions).distinctBy { it.id }.take(MENTION_LIMIT)))
-
-/** The field without the [note] that [keeping] put there, unless the member changed it since. */
-internal fun UnsentMessages.givingBack(note: String): UnsentMessages =
-    copy(draft = draft.copy(text = if (draft.text == note) "" else draft.text.removeSuffix("\n$note")))
 
 /**
  * The words of the message [key] back in the field when the server holds them behind a request the phone did not know

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -151,9 +152,17 @@ internal class MessageOutboxRepository(
             var next: PendingMessage? = first
 
             while (next != null) {
-                val result = messages.send(conversationId, next.draft.request(next.clientId))
+                val saved = held.saved()
+                ensureActive()
 
-                next = if (settle(conversationId, next, result, started)) take(conversationId, started) else null
+                // A refresh can confirm this key or close the conversation while the disk is busy.
+                val pending = held.of(conversationId).next?.key == next.key
+                val result = next.takeIf { pending && saved }?.let { entry ->
+                    messages.send(conversationId, entry.draft.request(entry.clientId))
+                }
+
+                val advance = !pending || settle(conversationId, next, result, started)
+                next = if (advance) take(conversationId, started) else null
             }
         }
 
@@ -177,11 +186,11 @@ internal class MessageOutboxRepository(
      * Applies the server's answer to [entry]; true when the next message may leave. The screen hears the outcome
      * before the message leaves the queue, so that it never shows neither.
      */
-    private fun settle(conversationId: Long, entry: PendingMessage, result: ApiResult<DirectMessageResponse>,
+    private fun settle(conversationId: Long, entry: PendingMessage, result: ApiResult<DirectMessageResponse>?,
         started: Int): Boolean = synchronized(lock) {
         if (started != session) return false
 
-        val outcome = result.outcome(conversationId, held.of(conversationId))
+        val outcome = result?.outcome(conversationId, held.of(conversationId))
 
         outcome?.let(settled::tryEmit)
         held.change(conversationId) { it.settled(entry.key, outcome) }

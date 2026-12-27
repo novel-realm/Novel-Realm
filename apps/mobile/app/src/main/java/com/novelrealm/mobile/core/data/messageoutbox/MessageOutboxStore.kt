@@ -1,10 +1,12 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.decoded
 import com.novelrealm.mobile.core.data.composer.write
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,25 +14,28 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 private const val FILE_NAME = "messages.json"
 
-/** What a draft keeps when the rest of it no longer reads: its text, and the message it edits. */
-private val WORDS = setOf("text", "editingId")
+/** What a draft keeps when the rest of it no longer reads: its text, spoiler mark and edit target. */
+private val WORDS = setOf("text", "editingId", "spoiler")
 
 /**
  * The unsent messages of each account on this device, beside its other drafts: out of the backups, and erased with
  * them. They are written off the thread that types, in order; what a write still owes the disk is read from memory.
  */
 internal class MessageOutboxStore(private val drafts: LocalDraftStore, private val account: () -> Long?) {
-    private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(Long.serializer(), UnsentMessages.serializer())
     private val kept = MapSerializer(Long.serializer(), KeptMessages.serializer())
     private val unwritten = ConcurrentHashMap<Long, Map<Long, UnsentMessages>>()
 
     fun owner(): Long? = account()
+
+    /** A failed save can leave the only copy here after the draft folder has gone. */
+    fun forget(owner: Long) {
+        unwritten.remove(owner)
+    }
 
     fun load(owner: Long?): Map<Long, UnsentMessages> {
         val account = owner ?: return emptyMap()
@@ -38,19 +43,21 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
         return unwritten[account] ?: drafts.stored(account, FILE_NAME)?.let(::read).orEmpty()
     }
 
-    fun save(owner: Long, unsent: Map<Long, UnsentMessages>) {
+    fun save(owner: Long, unsent: Map<Long, UnsentMessages>): Deferred<Boolean?> {
         unwritten[owner] = unsent
-        drafts.enqueue(owner) { folder ->
-            unwritten[owner]?.let { latest ->
-                if (write(File(folder, FILE_NAME), json.encodeToString(serializer, latest))) {
-                    unwritten.remove(owner, latest)
-                }
-            }
+
+        return drafts.enqueue(owner) { folder ->
+            val latest = unwritten[owner] ?: return@enqueue true
+            val written = write(File(folder, FILE_NAME), bookRefJson.encodeToString(serializer, latest))
+
+            if (written) unwritten.remove(owner, latest)
+
+            written
         }
     }
 
     private fun read(text: String): Map<Long, UnsentMessages> =
-        decoded { json.decodeFromString(kept, text) }.orEmpty().mapValues { (_, unsent) ->
+        decoded { bookRefJson.decodeFromString(kept, text) }.orEmpty().mapValues { (_, unsent) ->
             UnsentMessages(unsent.draft?.let(::draft) ?: MessageDraft(), unsent.stash?.let(::draft),
                 unsent.pending.mapNotNull(::message))
         }
@@ -67,7 +74,7 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
     }
 
     private fun <T> decode(serializer: KSerializer<T>, kept: JsonObject): T? =
-        decoded { json.decodeFromJsonElement(serializer, kept) }
+        decoded { bookRefJson.decodeFromJsonElement(serializer, kept) }
 }
 
 /**
@@ -76,6 +83,8 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
  */
 internal class AccountMessages(private val store: MessageOutboxStore) {
     private val state = MutableStateFlow(emptyMap<Long, UnsentMessages>())
+    @Volatile
+    private var writing: Deferred<Boolean?>? = null
     val unsent: StateFlow<Map<Long, UnsentMessages>> = state.asStateFlow()
 
     var owner: Long? = null
@@ -95,6 +104,7 @@ internal class AccountMessages(private val store: MessageOutboxStore) {
     /** A message on its way when the process or the session ended may have arrived: it waits, to go again. */
     fun open(account: Long?) {
         owner = account
+        writing = null
         state.value = store.load(account)
             .mapValues { (_, unsent) -> unsent.copy(removing = false).markedLeaving(PendingMessage::postponed) }
             .filterValues { it != UnsentMessages() }
@@ -107,9 +117,12 @@ internal class AccountMessages(private val store: MessageOutboxStore) {
 
         if (after == before) return
 
+        writing = owner?.let { store.save(it, after) }
         state.value = after
-        owner?.let { store.save(it, after) }
     }
+
+    /** The server may accept a message even if the process dies before its answer. Its key must survive first. */
+    suspend fun saved(): Boolean = writing?.await() == true
 }
 
 /**

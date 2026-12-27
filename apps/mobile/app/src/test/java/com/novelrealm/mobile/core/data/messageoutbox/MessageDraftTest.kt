@@ -53,16 +53,16 @@ class MessageDraftTest {
     }
 
     @Test
-    fun aSharedQuoteSendsOnlyItsServerId() {
+    fun aSharedQuoteSendsItsIdWithTheNoteAndMentions() {
         val card = MessageShareResponse(0, 17, 1, null, null, 5, null, "Book", 42, "Private passage", false, false)
-        val request = MessageDraft("Unsent @Aline", MessageKind.QUOTE, share = card,
+        val request = MessageDraft("Read @Aline", MessageKind.QUOTE, share = card,
             mentions = listOf(DirectMentionResponse(avatarUrl = null, id = 2, pseudo = "Aline")))
             .request(UUID.randomUUID())
 
         assertEquals(42L, request.objectId)
-        assertNull(request.text)
+        assertEquals("Read @Aline", request.text)
         assertNull(request.gifUrl)
-        assertNull(request.mentionedUserIds)
+        assertEquals(listOf(2L), request.mentionedUserIds)
     }
 
     @Test
@@ -78,15 +78,21 @@ class MessageDraftTest {
     }
 
     @Test
-    fun anAttachmentWithTextSplitsIntoTheCardThenTheText() {
+    fun aMarkedNoteAndItsAttachmentSurviveFailureAndRetryTogether() {
         val card = MessageShareResponse(null, null, null, null, null, 5, null, "Book", null, null, false, false)
         val mention = DirectMentionResponse(avatarUrl = null, id = 2, pseudo = "Aline")
-        val parts = MessageDraft("Lis @Aline", MessageKind.NOVEL, share = card, mentions = listOf(mention)).split()
+        val draft = MessageDraft("Lis @Aline", MessageKind.NOVEL, share = card, mentions = listOf(mention),
+            spoiler = true)
+        val entry = PendingMessage.from(draft)
+        val retry = entry.refused().sending()
+        val request = retry.draft.request(retry.clientId)
 
-        assertEquals(listOf(MessageKind.NOVEL, MessageKind.TEXT), parts.map { it.kind })
-        assertEquals("", parts.first().text)
-        assertEquals(listOf(mention), parts.last().mentions)
-        assertEquals(1, MessageDraft("Hi").split().size)
-        assertTrue(MessageDraft(kind = MessageKind.GIF, gif = GifResponse(0, "g", "g", "g", 0)).valid)
+        assertEquals(draft.request(entry.clientId), request)
+        assertEquals(true, request.spoiler)
+        assertEquals(5L, request.objectId)
+        assertEquals(listOf(2L), request.mentionedUserIds)
+        assertEquals("Lis @Aline", request.text)
+        assertEquals(true, retry.bubble(1, 2).spoiler)
+        assertEquals(true, draft.withoutAttachment().spoiler)
     }
 }

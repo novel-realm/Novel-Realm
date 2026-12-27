@@ -7,10 +7,7 @@ import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-/**
- * A message on its way: sending, [waiting] to go again on its own, or [failed] until the member acts on it. Its [key]
- * is the client id the server stores it once under. A note [follows] the card it speaks of, and is refused with it.
- */
+/** Older apps queued the note separately with a [follows] key so a refusal stops both entries. */
 @Serializable
 internal data class PendingMessage(val key: String, val draft: MessageDraft, val time: String,
     val failed: Boolean = false, val waiting: Boolean = false, val follows: String? = null,
@@ -30,13 +27,10 @@ internal data class PendingMessage(val key: String, val draft: MessageDraft, val
         gifUrl = draft.gif?.url, gifPreviewUrl = draft.gif?.previewUrl, gifId = draft.gif?.id,
         gifWidth = draft.gif?.width, gifHeight = draft.gif?.height, id = 0, kind = draft.kind,
         mentions = draft.mentions, reactions = emptyList(), removed = false, reply = draft.reply, senderId = senderId,
-        share = draft.share, post = draft.post, status = null, text = draft.text)
+        share = draft.share, post = draft.post, status = null, text = draft.text, spoiler = draft.spoiler)
 
     companion object {
         fun from(draft: MessageDraft, at: Instant = Instant.now()) =
             PendingMessage(UUID.randomUUID().toString(), draft, at.toString())
-
-        /** The words that go with the message [card], when there is one to follow. */
-        fun note(text: String, card: String?) = from(MessageDraft(text = text)).copy(follows = card)
     }
 }
