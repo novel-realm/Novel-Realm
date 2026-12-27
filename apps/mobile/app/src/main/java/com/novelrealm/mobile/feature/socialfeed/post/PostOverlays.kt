@@ -16,14 +16,14 @@ import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuEvents
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuSheet
 import com.novelrealm.mobile.core.designsystem.report.NrReportSheet
 
-/** What opens over a post's page: the post's sheet, the report's reasons, « Bloquer », or a reply's sheets. */
+/** What opens over a post's page: the post's sheet, the report's reasons, or « Bloquer ». */
 @Composable
 internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: PostHooks, send: (PostAction) -> Unit) {
     val local = hooks.local
     val close = { local.overlay = null }
 
-    when (val overlay = local.overlay) {
-        PostOverlay.Menu -> PostMenuSheet(post, hooks.veil, postMenu(post, hooks, send), close)
+    when (local.overlay) {
+        PostOverlay.Menu -> PostMenuSheet(post, page.veil, postMenu(post, hooks, send), close)
         PostOverlay.Report -> NrReportSheet(close) { reason ->
             close()
             send(PostAction.Moderate(post, PostModeration.Report, reason.toApiReason()))
@@ -37,13 +37,6 @@ internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: Po
 
                 if (refused) send(PostAction.ClearError)
             }
-        }
-        is PostOverlay.Reply -> ReplyMenu(overlay.reply, close, ReplyMenuEvents(
-            { send(PostAction.RemoveReply(overlay.reply)) }) { local.overlay = PostOverlay.ReplyReport(it) })
-        is PostOverlay.ReplyReport -> NrReportSheet(close,
-            com.novelrealm.mobile.R.string.feed_report_reply_title) { reason ->
-            close()
-            send(PostAction.ReportReply(post.id, overlay.reply, reason.toApiReason()))
         }
         null -> Unit
     }
@@ -60,7 +53,8 @@ private fun postMenu(post: SocialPostResponse, hooks: PostHooks, send: (PostActi
         report = { local.overlay = PostOverlay.Report },
         block = { local.overlay = PostOverlay.Block },
         pin = { send(PostAction.Moderate(post, PostModeration.Pin)) },
-        download = { hooks.sharing.save(post) },
+        edit = { hooks.links.navigation.editPost(post) },
+        download = { hooks.links.sharing.save(post) },
     )
 }
 
@@ -69,14 +63,10 @@ internal fun postNotices(page: PostUiState, local: PostPageState,
     send: (PostAction) -> Unit): NrNoticeQueue? {
     val said = local.said ?: page.notice
     val withdrawals = page.deleting.notices()
-    val removals = withdrawals + page.removingReplies.notices()
 
     return when {
-        removals.isNotEmpty() -> NrNoticeQueue(removals) { id, result ->
-            val undo = result == NrNoticeResult.Performed
-
-            send(if (withdrawals.any { it.id == id }) PostAction.ResolveWithdrawal(id, undo)
-                else PostAction.ReplyRemoval(id, undo))
+        withdrawals.isNotEmpty() -> NrNoticeQueue(withdrawals) { id, result ->
+            send(PostAction.ResolveWithdrawal(id, result == NrNoticeResult.Performed))
         }
 
         said != null -> NrNoticeQueue(listOf(NrNotice("said-${said.hashCode()}", said))) { _, _ ->

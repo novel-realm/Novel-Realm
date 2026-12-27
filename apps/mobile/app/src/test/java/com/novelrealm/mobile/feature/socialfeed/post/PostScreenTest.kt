@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.socialfeed.post
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -7,17 +9,21 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import com.novelrealm.client.api.PostConversationApi
+import com.novelrealm.client.api.PostCommentApi
 import com.novelrealm.client.api.SocialFeedApi
-import com.novelrealm.client.model.CursorPageResponseSocialReplyResponse
+import com.novelrealm.client.model.PageResponseChapterCommentResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.client.model.SocialReplyResponse
+import com.novelrealm.mobile.core.data.discussion.chapterComment
+import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
+import com.novelrealm.mobile.feature.socialfeed.interaction.postDiscussion
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
+import com.novelrealm.mobile.core.data.publication.PostViewer
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.data.publication.withoutPublication
@@ -48,27 +54,51 @@ class PostScreenTest {
     @get:Rule val screen = ScreenshotRule()
     private val compose get() = screen.compose
     private val original = socialPost(7, text = "The ending").copy(spoiler = true, replyCount = 1)
-    private val reply = SocialReplyResponse(original.author, "The twist", 15, true, original.publishedAt, true)
+    private val reply = chapterComment(15, "The twist").copy(userId = 2, pseudo = "Mira", mine = true)
     private var answers = listOf(reply)
+    private val prompt get() = compose.activity.getString(R.string.ui_composer_add_hint)
     private var broken = true
     private val replyReads = mutableListOf<Boolean>()
     private val reveals = mutableListOf<Long>()
+    private val onPost = mutableStateOf(true)
 
     @Test
-    fun tappingReplyWaitsForTheReaderToLiftTheMarkBeforeLoadingAndFocusing() {
+    fun returningToAPostShowsTheLatestReplyWithoutWaitingForTheNextPoll() {
+        show(original.copy(spoiler = false))
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+
+        compose.runOnIdle { onPost.value = false }
+        answers = listOf(reply.copy(body = "Corrected ending", edited = true))
+        compose.runOnIdle { onPost.value = true }
+
+        compose.onNodeWithText("Corrected ending").assertIsDisplayed()
+        assertEquals(2, replyReads.size)
+    }
+
+    @Test
+    fun tappingCommentsWaitsForTheReaderToLiftTheMarkBeforeLoading() {
         show(original)
         compose.onNodeWithText("The ending").assertDoesNotExist()
-        compose.onNodeWithText(compose.activity.getString(R.string.feed_hidden_replies_message)).assertIsDisplayed()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_comment_reply_label)).performClick()
         assertClosed()
 
         reveal()
 
         compose.onNodeWithText("The ending").assertIsDisplayed()
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
         assertEquals(listOf(false), replyReads)
         assertEquals(emptyList<Long>(), reveals)
+    }
+
+    @Test
+    fun thePromptBecomesAnInlineEditorWithoutCoveringTheDiscussion() {
+        show(original.copy(spoiler = false))
+        compose.onNodeWithText(prompt).performClick()
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText("The ending").assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
     }
 
     @Test
@@ -81,24 +111,24 @@ class PostScreenTest {
 
         reveal()
 
-        compose.onNodeWithContentDescription(like).assertIsEnabled()
+        compose.onAllNodesWithContentDescription(like)[0].assertIsEnabled()
         compose.onNodeWithContentDescription(share).assertIsDisplayed()
     }
 
     @Test
-    fun theReplyFieldKeepsFocusWhileTheConversationIsLoading() {
+    fun theCommentBarStaysVisibleWhileTheConversationLoads() {
         val loading = CompletableDeferred<Unit>()
         show(original, PostRoute(original.id, focusReply = true), loading)
 
         reveal()
 
-        compose.onNodeWithText(reply.body).assertDoesNotExist()
-        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertDoesNotExist()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
 
         loading.complete(Unit)
 
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
     }
 
     @Test
@@ -108,8 +138,8 @@ class PostScreenTest {
 
         reveal()
 
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
         assertEquals(listOf(true), replyReads)
         assertEquals(listOf(original.id), reveals)
     }
@@ -122,8 +152,8 @@ class PostScreenTest {
         reveal()
 
         compose.onNodeWithText("The ending").assertDoesNotExist()
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
         assertEquals(listOf(false), replyReads)
         assertEquals(emptyList<Long>(), reveals)
     }
@@ -133,8 +163,8 @@ class PostScreenTest {
         show(original, PostRoute(original.id, revealed = true))
 
         compose.onNodeWithText("The ending").assertIsDisplayed()
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
         assertEquals(listOf(true), replyReads)
         assertEquals(listOf(original.id), reveals)
     }
@@ -144,8 +174,8 @@ class PostScreenTest {
         show(original.copy(mine = true))
 
         compose.onNodeWithText("The ending").assertIsDisplayed()
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
+        compose.onNodeWithText(prompt).assertIsDisplayed()
         assertEquals(listOf(false), replyReads)
     }
 
@@ -175,13 +205,13 @@ class PostScreenTest {
         compose.waitForIdle()
 
         assertEquals(null, asked.value)
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
     }
 
     @Test
     fun aPostWithNoReplySaysSoOnceItsRepliesWereRead() {
         val loading = CompletableDeferred<Unit>()
-        val empty = compose.activity.getString(R.string.feed_replies_empty)
+        val empty = compose.activity.getString(R.string.reader_comment_empty)
         answers = emptyList()
         show(original.copy(mine = true), loading = loading)
 
@@ -199,13 +229,13 @@ class PostScreenTest {
         show(original.copy(mine = true), loading = loading)
         loading.completeExceptionally(IOException("offline"))
 
-        compose.onNodeWithText(reply.body).assertDoesNotExist()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertDoesNotExist()
         compose.onNodeWithText("The ending").assertIsDisplayed()
 
         broken = false
         compose.onNodeWithText(compose.activity.getString(R.string.common_retry)).performClick()
 
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertIsDisplayed()
     }
 
     @Test
@@ -224,7 +254,7 @@ class PostScreenTest {
     }
 
     private fun assertClosed() {
-        compose.onNodeWithText(reply.body).assertDoesNotExist()
+        compose.onNodeWithText(requireNotNull(reply.body)).assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         assertEquals(emptyList<Boolean>(), replyReads)
         assertEquals(emptyList<Long>(), reveals)
@@ -239,28 +269,30 @@ class PostScreenTest {
         val feed = object : SocialFeedApi by unusedApi<SocialFeedApi>() {
             override suspend fun post(id: Long, preview: Boolean?) = row
 
-            override suspend fun reveal(id: Long): SocialPostResponse {
-                reveals += id
-
-                return row.copy(spoilerHidden = false)
-            }
+            override suspend fun reveal(id: Long) = row.copy(spoilerHidden = false).also { reveals += id }
         }
 
-        val replies = object : PostConversationApi by unusedApi<PostConversationApi>() {
-            override suspend fun replies(id: Long, reveal: Boolean?, cursor: String?, limit: Int?):
-                CursorPageResponseSocialReplyResponse {
+        val comments = object : PostCommentApi by unusedApi<PostCommentApi>() {
+            override suspend fun list(id: Long, sort: String?, page: Int?, size: Int?, reveal: Boolean?):
+                PageResponseChapterCommentResponse {
                 replyReads += reveal == true
 
                 if (broken) loading?.await()
 
-                return CursorPageResponseSocialReplyResponse(answers, null)
+                return chapterCommentPage(answers, total = answers.size.toLong())
             }
         }
 
         val members = MemberApiFixture()
-        val posts = SocialPublicationRepository(feed, replies, unusedApi(), unusedApi(), unusedApi())
-        screen.provide(PostViewModel::class.java, PostViewModel(posts, members.relationships))
-        screen.show { PostScreen(route, navigation) }
+        val posts = SocialPublicationRepository(feed, unusedApi(), unusedApi(), unusedApi(), unusedApi())
+        val viewer = PostViewer(members.relationships, members.members)
+
+        screen.provide(PostViewModel::class.java, PostViewModel(posts, viewer, postDiscussion(comments)))
+        screen.show {
+            val saved = rememberSaveableStateHolder()
+
+            if (onPost.value) saved.SaveableStateProvider(route.postId) { PostScreen(route, navigation) }
+        }
     }
 
     private fun navigation(readAgain: ReadAgain = ReadAgain.Never, arrival: Arrival = Arrival.None) =
