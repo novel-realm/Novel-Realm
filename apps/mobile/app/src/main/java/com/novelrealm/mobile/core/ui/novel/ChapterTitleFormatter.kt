@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.ui.novel
 
-import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.text.DecimalFormat
@@ -42,6 +41,32 @@ fun chapterLine(title: String, chapterNumber: Number?, short: Boolean = false): 
     }
 }
 
+private val ChapterPrefixes = setOf("", "ch", "chapter", "chapitre")
+
+/** Some sites prefix a heading twice, as in "Chapter 7 - 7: Slave Caravan". Keep the original name in the draft. */
+internal fun attachmentChapterLine(title: String, chapterNumber: Number?, short: Boolean = true): UiText {
+    if (chapterNumber == null || chapterNumber.toDouble() < 0) return chapterLine(title, null)
+
+    val number = numberLabel(chapterNumber, short)
+    val heading = title.trim().withoutChapterPrefix(chapterNumber)
+
+    return if (heading.isEmpty()) number
+    else UiText.Resource(R.string.ui_attachment_chapter_label, listOf(number, heading))
+}
+
+private fun String.withoutChapterPrefix(number: Number): String {
+    val match = LeadingNumber.find(this) ?: return this
+    val digits = match.groupValues[1]
+    val start = match.value.substringBefore(digits).trim().trimEnd('.').lowercase()
+    val prefix = digits.replace(',', '.').toDoubleOrNull()?.let(::formatChapterNumber)
+
+    return if (start in ChapterPrefixes && prefix == formatChapterNumber(number)) {
+        val rest = substring(match.range.last + 1).trimStart(' ', '.', ':', '-', '–', '—')
+
+        if (start.isEmpty()) rest else rest.removePrefix("$digits:").trimStart()
+    } else this
+}
+
 /**
  * [chapterLine] behind a spoiler veil: a chapter its site does not number cannot be named without its title, which may
  * give away what happens there.
@@ -49,15 +74,6 @@ fun chapterLine(title: String, chapterNumber: Number?, short: Boolean = false): 
 fun veiledChapterLine(chapterNumber: Number?, short: Boolean = false): UiText =
     if (chapterNumber == null || chapterNumber.toDouble() < 0) UiText.Resource(R.string.ui_chapter_unread_label)
     else numberLabel(chapterNumber, short)
-
-/**
- * How a notice names a chapter its site does not number, null for any other: by its title, which the server keeps back
- * behind the veil until the member has read the chapter.
- */
-internal fun unnumberedChapterLine(chapter: ChapterRefResponse?, veiled: Boolean): UiText? =
-    chapter?.takeIf { it.number == null }?.let {
-        if (veiled && it.title.isBlank()) veiledChapterLine(null) else chapterLine(it.title, null)
-    }
 
 /** A chapter where its line has no room: « Ch. 12.5 », or its title when its site gives it no number. */
 fun chapterReference(title: String, chapterNumber: Number?): UiText =
@@ -67,7 +83,14 @@ fun chapterReference(title: String, chapterNumber: Number?): UiText =
 private fun numberLabel(number: Number, short: Boolean): UiText {
     val resource = if (short) R.string.common_chapter_number_short else R.string.common_chapter_number
 
-    return UiText.Resource(resource, listOf(formatChapterNumber(number)))
+    return UiText.Resource(resource, listOf(chapterNumberArgument(number)))
+}
+
+/** A format argument for [UiText.Resource]. Only a fractional number needs a localized decimal mark. */
+internal fun chapterNumberArgument(number: Number): Any {
+    val digits = formatChapterNumber(number)
+
+    return if ('.' in digits) UiText.Resource(R.string.ui_chapter_decimal_label, digits.split('.')) else digits
 }
 
 /**

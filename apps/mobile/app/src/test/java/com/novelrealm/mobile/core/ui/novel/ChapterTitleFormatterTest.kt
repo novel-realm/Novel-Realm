@@ -21,8 +21,10 @@ class ChapterTitleFormatterTest {
 
     @Test
     fun chapterWithoutTitleShowsItsNumberWithItsDecimalsOnly() {
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("12", "5"))
+
         assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("7")), chapterDisplayTitle("", 7.0))
-        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("12.5")), chapterDisplayTitle(" ", 12.5))
+        assertEquals(UiText.Resource(R.string.common_chapter_number, listOf(decimal)), chapterDisplayTitle(" ", 12.5))
     }
 
     @Test
@@ -36,12 +38,14 @@ class ChapterTitleFormatterTest {
 
     @Test
     fun aChapterWithoutANumberShowsItsTitleAloneAndNeverAZero() {
+        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("12", "1"))
+
         assertEquals(UiText.Raw("Prologue"), chapterLine("Prologue", null))
         assertEquals(UiText.Raw("Prologue"), chapterLine("Prologue", -1.0, short = true))
         assertEquals(UiText.Raw("Prologue"), chapterReference("Prologue", null))
         assertEquals(UiText.Resource(R.string.common_chapter_label), chapterLine("", null))
         assertEquals(UiText.Resource(R.string.common_chapter_label), chapterDisplayTitle("", -1.0))
-        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf("12.1")),
+        assertEquals(UiText.Resource(R.string.common_chapter_number_short, listOf(decimal)),
             chapterReference("La digue", STORED_12_1))
     }
 
@@ -70,6 +74,18 @@ class ChapterTitleFormatterTest {
         assertFalse(titleNamesNumber("L'éveil du 12", 12))
         assertFalse(titleNamesNumber("Review chapter", 1))
         assertFalse(titleNamesNumber("10,000 Years Later", 10))
+    }
+
+    @Test
+    fun attachmentsShowASingleLocalizedNumberAndKeepNumbersBelongingToTheTitle() {
+        val label = UiText.Resource(R.string.common_chapter_number_short, listOf("7"))
+
+        assertEquals(UiText.Resource(R.string.ui_attachment_chapter_label, listOf(label, "Slave Caravan")),
+            attachmentChapterLine("Chapter 7 - 7: Slave Caravan", CHAPTER_NUMBER))
+        assertEquals(UiText.Resource(R.string.ui_attachment_chapter_label, listOf(label, "Room 7")),
+            attachmentChapterLine("Room 7", CHAPTER_NUMBER))
+        assertEquals(label, attachmentChapterLine("Chapitre 7", CHAPTER_NUMBER))
+        assertEquals(UiText.Raw("Preface"), attachmentChapterLine("Preface", null))
     }
 
     @Test

@@ -19,35 +19,12 @@ package com.novelrealm.mobile.core.data.chapterlookup
 
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 import java.text.Collator
 import java.util.Locale
 
 private val collator by lazy { Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY } }
-
-val Novel.unreadFilter: TriStateFilter
-    get() = when (chapterFlags and Novel.CHAPTER_UNREAD_MASK) {
-        Novel.CHAPTER_SHOW_UNREAD -> TriStateFilter.ENABLED_IS
-        Novel.CHAPTER_SHOW_READ -> TriStateFilter.ENABLED_NOT
-        else -> TriStateFilter.DISABLED
-    }
-
-val Novel.bookmarkedFilter: TriStateFilter
-    get() = when (chapterFlags and Novel.CHAPTER_BOOKMARKED_MASK) {
-        Novel.CHAPTER_SHOW_BOOKMARKED -> TriStateFilter.ENABLED_IS
-        Novel.CHAPTER_SHOW_NOT_BOOKMARKED -> TriStateFilter.ENABLED_NOT
-        else -> TriStateFilter.DISABLED
-    }
-
-fun Novel.downloadedFilter(downloadedOnly: Boolean): TriStateFilter = when {
-    downloadedOnly -> TriStateFilter.ENABLED_IS
-    chapterFlags and Novel.CHAPTER_DOWNLOADED_MASK == Novel.CHAPTER_SHOW_DOWNLOADED -> TriStateFilter.ENABLED_IS
-    chapterFlags and Novel.CHAPTER_DOWNLOADED_MASK == Novel.CHAPTER_SHOW_NOT_DOWNLOADED -> TriStateFilter.ENABLED_NOT
-    else -> TriStateFilter.DISABLED
-}
-
-fun Novel.chaptersFiltered(downloadedOnly: Boolean): Boolean = unreadFilter != TriStateFilter.DISABLED ||
-    downloadedFilter(downloadedOnly) != TriStateFilter.DISABLED || bookmarkedFilter != TriStateFilter.DISABLED
 
 inline fun applyFilter(filter: TriStateFilter, predicate: () -> Boolean): Boolean = when (filter) {
     TriStateFilter.DISABLED -> true
@@ -58,9 +35,10 @@ inline fun applyFilter(filter: TriStateFilter, predicate: () -> Boolean): Boolea
 /** The chapters the novel's filters keep, in its order; [isDownloaded] tells whether one is downloaded. */
 fun List<Chapter>.applyFilters(novel: Novel, downloadedOnly: Boolean,
     isDownloaded: (Chapter) -> Boolean): List<Chapter> {
-    val unread = novel.unreadFilter
-    val downloaded = novel.downloadedFilter(downloadedOnly)
-    val bookmarked = novel.bookmarkedFilter
+    val settings = novel.chapterSettings
+    val unread = settings.unreadFilter
+    val downloaded = settings.downloadedFilter(downloadedOnly)
+    val bookmarked = settings.bookmarkedFilter
 
     return filter { applyFilter(unread) { !it.read } }
         .filter { applyFilter(bookmarked) { it.bookmark } }
@@ -78,9 +56,9 @@ fun List<Chapter>.nextUnread(novel: Novel): Chapter? =
 /** The order of the novel's chapter list: by the site's order, number, upload date or name. */
 fun getChapterSort(novel: Novel, sortDescending: Boolean = novel.sortDescending()): Comparator<Chapter> {
     val ascending: Comparator<Chapter> = when (novel.sorting) {
-        Novel.CHAPTER_SORTING_NUMBER -> compareBy { it.chapterNumber }
-        Novel.CHAPTER_SORTING_UPLOAD_DATE -> compareBy { it.dateUpload }
-        Novel.CHAPTER_SORTING_ALPHABET -> Comparator { first, second -> collator.compare(first.name, second.name) }
+        ChapterSettings.CHAPTER_SORTING_NUMBER -> compareBy { it.chapterNumber }
+        ChapterSettings.CHAPTER_SORTING_UPLOAD_DATE -> compareBy { it.dateUpload }
+        ChapterSettings.CHAPTER_SORTING_ALPHABET -> compareBy(collator) { it.name }
         // The site lists the newest first: its order read backwards is the oldest first. A chapter the site removed
         // holds the place of the one it came after
         else -> compareByDescending<Chapter> { it.sourceOrder }.thenBy { it.removedAt != null }

@@ -65,6 +65,7 @@ class QuoteRepository(
             days = filter.days,
             page = page,
             size = QUOTES_PER_PAGE,
+            novelIds = filter.novelIds.toList().ifEmpty { null },
         )
     }
 

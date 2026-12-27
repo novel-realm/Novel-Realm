@@ -48,6 +48,15 @@ class QuoteRepositoryTest {
         assertTrue(page?.isLastPage == true)
     }
 
+    @Test
+    fun selectedNovelsAreRepeatedOnEveryPage() = runTest {
+        val server = ServerStub(EMPTY_PAGE)
+
+        repository(server).list(QuoteFilter(query = "rain", novelIds = setOf(5, 7)), SECOND_PAGE)
+
+        assertEquals("GET /api/me/quotes?q=rain&sort=recent&days=0&page=1&size=20&novelIds=5&novelIds=7", server.line())
+    }
+
     private fun repository(server: ServerStub): QuoteRepository {
         val json = Json {
             ignoreUnknownKeys = true
