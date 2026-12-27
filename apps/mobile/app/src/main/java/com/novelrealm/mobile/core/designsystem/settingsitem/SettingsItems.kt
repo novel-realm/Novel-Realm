@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,11 +80,19 @@ fun BaseSortItem(label: String, icon: ImageVector?, modifier: Modifier = Modifie
     }
 }
 
+internal data class CheckboxItemSpec(val label: String, val checked: Boolean, val count: Long? = null)
+
 @Composable
-fun CheckboxItem(label: String, checked: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val input = modifier.toggleable(checked, enabled = onClick != null, role = Role.Checkbox) { onClick?.invoke() }
-    SettingsItem(label, input) {
-        Checkbox(checked, onCheckedChange = null, enabled = onClick != null)
+@NonRestartableComposable
+fun CheckboxItem(label: String, checked: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) =
+    CheckboxItem(CheckboxItemSpec(label, checked), modifier, onClick)
+
+@Composable
+internal fun CheckboxItem(item: CheckboxItemSpec, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val input = modifier.toggleable(item.checked, enabled = onClick != null, role = Role.Checkbox) { onClick?.invoke() }
+
+    SettingsItem(item.label, input, item.count) {
+        Checkbox(item.checked, onCheckedChange = null, enabled = onClick != null)
     }
 }
 
@@ -121,10 +130,14 @@ fun TriStateItem(label: String, state: FilterChoice, onClick: ((FilterChoice) ->
 }
 
 @Composable
-private fun SettingsItem(label: String, modifier: Modifier = Modifier, widget: @Composable () -> Unit) {
+private fun SettingsItem(label: String, modifier: Modifier = Modifier, count: Long? = null,
+    widget: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().heightIn(min = NrSize.touch).padding(SettingsItemDefaults.padding),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.xxl), verticalAlignment = Alignment.CenterVertically) {
         widget()
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+
+        if (count != null) Text(count.toString(), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

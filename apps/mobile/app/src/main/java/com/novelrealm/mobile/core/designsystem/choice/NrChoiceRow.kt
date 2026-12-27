@@ -36,8 +36,12 @@ import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 data class NrChoiceRow(val label: String, val supporting: String? = null, val enabled: Boolean = true,
-    val leading: (@Composable () -> Unit)? = null) {
-    internal fun row() = NrRowSpec(label, supporting, enabled = enabled)
+    val prominent: Boolean = false, val leading: (@Composable () -> Unit)? = null) {
+    internal val markSize get() = if (prominent) NrSize.iconInline + NrSpace.hair else NrSize.iconInline
+    internal val dotSize get() = if (prominent) NrSpace.md else NrSpace.sm
+
+    internal fun row() = NrRowSpec(label, supporting, enabled = enabled, prominent = prominent,
+        minHeight = if (prominent) NrSize.twoLineRow - NrSpace.xs else null)
 }
 
 @Composable
@@ -69,7 +73,7 @@ fun NrAppearance.NrCheckRow(row: NrChoiceRow, state: ToggleableState, onToggle: 
     appearance.NrListRow(row.row(), modifier.triStateToggleable(state, row.enabled, Role.Checkbox) {
         haptics.tick()
         onToggle()
-    }, leading = row.leading, trailing = { appearance.ChoiceMark(state, radio = false, enabled = row.enabled) })
+    }, leading = row.leading, trailing = { appearance.ChoiceMark(row, state, radio = false) })
 }
 
 @Composable
@@ -87,7 +91,7 @@ fun NrAppearance.NrRadioRow(row: NrChoiceRow, selected: Boolean, onSelect: () ->
             onSelect()
         }
     }, leading = row.leading, trailing = {
-        appearance.ChoiceMark(ToggleableState(selected), radio = true, enabled = row.enabled)
+        appearance.ChoiceMark(row, ToggleableState(selected), radio = true)
     })
 }
 
@@ -126,20 +130,20 @@ private fun NrAppearance.SwitchTrack(active: Boolean, position: Float, fill: and
 }
 
 @Composable
-private fun NrAppearance.ChoiceMark(state: ToggleableState, radio: Boolean, enabled: Boolean) {
+private fun NrAppearance.ChoiceMark(row: NrChoiceRow, state: ToggleableState, radio: Boolean) {
     val appearance = this
 
     val colors = MaterialTheme.colorScheme
     val checked = state != ToggleableState.Off
     val shape = if (radio) NrShape.circle else NrShape.tiny
-    val active = checked && enabled
+    val active = checked && row.enabled
     val ink = if (active) colors.primary else colors.outline
     val fill by animateColorAsState(if (active && !radio) colors.primary else colors.surface,
         appearance.motion.effect(Duration.fast), label = "choice fill")
 
-    Box(Modifier.size(NrSize.iconInline).background(fill, shape).border(NrLayout.focusStroke, ink, shape),
+    Box(Modifier.size(row.markSize).background(fill, shape).border(NrLayout.focusStroke, ink, shape),
         contentAlignment = Alignment.Center) {
-        if (checked && radio) Box(Modifier.size(NrSpace.sm).background(ink, NrShape.circle))
+        if (checked && radio) Box(Modifier.size(row.dotSize).background(ink, NrShape.circle))
         else if (checked) appearance.CheckIcon(state, active)
     }
 }

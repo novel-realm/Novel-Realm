@@ -3,7 +3,8 @@ package com.novelrealm.mobile.core.designsystem.text
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import com.novelrealm.mobile.core.designsystem.theme.post
-import com.novelrealm.mobile.core.designsystem.theme.postFocusName
+import com.novelrealm.mobile.core.designsystem.theme.postWords
+import com.novelrealm.mobile.core.designsystem.theme.postMeta
 import com.novelrealm.mobile.core.designsystem.theme.postName
 
 enum class NrTextRole(val isHeading: Boolean = false, internal val style: (Typography.() -> TextStyle)? = null) {
@@ -22,6 +23,7 @@ enum class NrTextRole(val isHeading: Boolean = false, internal val style: (Typog
     Header,
     Post(style = { post }),
     PostName(style = { postName }),
-    FocusName(style = { postFocusName }),
+    PostWords(style = { postWords }),
+    PostMeta(style = { postMeta }),
     Inherit,
 }

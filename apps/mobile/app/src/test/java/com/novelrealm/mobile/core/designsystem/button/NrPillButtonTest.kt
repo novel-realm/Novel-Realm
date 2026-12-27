@@ -40,7 +40,7 @@ class NrPillButtonTest {
             NovelRealmTheme {
                 Row {
                     NrPillButton(pill, { events += "shorten" })
-                    NrMediaButton(icon, { events += "remove" })
+                    NrMediaButton(icon, { events += "remove" }, NrMediaPlacement.Card)
                 }
             }
         }

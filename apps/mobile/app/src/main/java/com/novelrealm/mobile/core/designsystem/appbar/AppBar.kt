@@ -71,12 +71,17 @@ fun AppBar(title: String?, modifier: Modifier = Modifier, options: AppBarOptions
     AppBar(titleContent = { AppBarTitle(title, subtitle = subtitle) }, modifier = modifier, options = options)
 }
 
+/** What a bar keeps clear above it, and a page whose picture runs under its bar as well. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun appBarInsets(): WindowInsets =
+    TopAppBarDefaults.windowInsets.union(WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top))
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppBar(titleContent: @Composable () -> Unit, modifier: Modifier = Modifier, options: AppBarOptions =
     AppBarOptions()) {
-    val windowInsets = options.windowInsets ?: TopAppBarDefaults.windowInsets.union(
-        WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top))
+    val windowInsets = options.windowInsets ?: appBarInsets()
     val resting = options.backgroundColor ?: if (options.isActionMode) {
         MaterialTheme.colorScheme.surfaceColorAtElevation(NrElevation.bar)
     } else pageChromeColor()

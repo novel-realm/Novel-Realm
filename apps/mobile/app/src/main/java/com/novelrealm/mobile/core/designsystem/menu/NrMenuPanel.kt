@@ -8,7 +8,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +25,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 
@@ -80,7 +81,7 @@ internal fun NrMenuRow(action: NrMenuItemSpec, close: () -> Unit, modifier: Modi
     }
 
     DropdownMenuItem(
-        text = { Text(action.label, fontWeight = FontWeight.Normal) },
+        text = { NrText(action.labelRole, action.label, options = NrTextOptions(fontWeight = FontWeight.Normal)) },
         onClick = pick,
         enabled = action.enabled,
         colors = palette,

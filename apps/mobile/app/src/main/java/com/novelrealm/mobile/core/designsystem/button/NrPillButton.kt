@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.button
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +47,7 @@ import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
+import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
@@ -69,8 +73,9 @@ enum class NrPillSize(val height: Dp) { Compact(NrCompactControl), Dense(32.dp),
  * stronger ring that still invites, [Muted] as a ring with a quieter label, [Danger] in the error colour for an action
  * that cannot be taken back, [Overlay] as a dark veil with a light label, laid on a picture or a card.
  */
-enum class NrPillStyle(internal val filled: Boolean = false) {
-    Filled(true), Accent(true), Outlined, Ringed, Muted, Danger(true), Overlay(true)
+enum class NrPillStyle(internal val filled: Boolean = false, internal val shape: Shape = NrShape.pill) {
+    Filled(true), Accent(true), Outlined, Ringed, AccentRing(shape = NrShape.large), Muted, Danger(true),
+    Overlay(true)
 }
 
 /**
@@ -92,7 +97,8 @@ data class NrPillSpec(
 @Composable
 fun NrPillButton(spec: NrPillSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // A list's pill reports its own height to the row while the 48 dp target around it overflows the row's lines.
-    val target = if (spec.size != NrPillSize.Compact) {
+    val scalable = spec.style == NrPillStyle.AccentRing && LocalDensity.current.fontScale > 1f
+    val target = if (spec.size != NrPillSize.Compact && !scalable) {
         Modifier.compactTouchTarget(spec.size.height).wrapContentSize()
     } else {
         Modifier
@@ -110,7 +116,8 @@ private fun PillSurface(spec: NrPillSpec, onClick: () -> Unit, modifier: Modifie
     val label = spec.pressedLabel?.takeIf { pressed } ?: spec.label
 
     Surface({ if (!spec.busy) onClick() }, modifier.heightIn(min = spec.size.height).pillSemantics(spec)
-        .alpha(if (spec.enabled) 1f else Opacity.disabledInk), enabled = spec.enabled, shape = NrShape.pill,
+        .alpha(if (spec.enabled) 1f else Opacity.disabledInk), enabled = spec.enabled,
+        shape = spec.style.shape,
         color = fill, contentColor = ink, border = spec.style.border(colors), interactionSource = interaction) {
         Box(Modifier.pillPadding(spec.style), contentAlignment = Alignment.Center) {
             PillLabel(spec, label, Modifier.alpha(if (spec.busy) 0f else 1f))
@@ -121,12 +128,18 @@ private fun PillSurface(spec: NrPillSpec, onClick: () -> Unit, modifier: Modifie
 }
 
 @Composable
-private fun Modifier.pillPadding(style: NrPillStyle): Modifier {
-    if (style == NrPillStyle.Overlay) return padding(horizontal = NrSpace.md)
+private fun Modifier.pillPadding(style: NrPillStyle): Modifier = when (style) {
+    NrPillStyle.Overlay -> padding(horizontal = NrSpace.md)
+    NrPillStyle.AccentRing -> {
+        val inset = NrSpace.xs + NrSpace.hair
 
-    val resize = if (platformMotion().decorated) animateContentSize() else this
+        padding(start = NrSpace.sm + NrSpace.hair, end = NrSpace.md, top = inset, bottom = inset)
+    }
+    else -> {
+        val resize = if (platformMotion().decorated) animateContentSize() else this
 
-    return resize.padding(horizontal = NrSpace.lg)
+        resize.padding(horizontal = NrSpace.lg)
+    }
 }
 
 @Composable
@@ -134,13 +147,15 @@ private fun NrPillStyle.fillAndInk(colors: ColorScheme): Pair<Color, Color> = wh
     NrPillStyle.Filled -> colors.onBackground to colors.background
     NrPillStyle.Accent -> colors.primary to colors.onPrimary
     NrPillStyle.Outlined, NrPillStyle.Ringed -> Color.Transparent to colors.onBackground
+    NrPillStyle.AccentRing -> Color.Transparent to colors.primary
     NrPillStyle.Muted -> Color.Transparent to colors.onSurfaceVariant
     NrPillStyle.Danger -> colors.error to colors.onError
     NrPillStyle.Overlay -> with(materialColors()) { overlay to onMedia }
 }
 
 private fun NrPillStyle.border(colors: ColorScheme): BorderStroke? {
-    val ring = if (this == NrPillStyle.Ringed) colors.outline else colors.outlineVariant
+    val strong = this == NrPillStyle.Ringed || this == NrPillStyle.AccentRing
+    val ring = if (strong) colors.outline else colors.outlineVariant
 
     return BorderStroke(NrLayout.hairline, ring).takeUnless { filled }
 }
@@ -156,7 +171,8 @@ private fun PillLabel(spec: NrPillSpec, label: String, modifier: Modifier = Modi
             Icon(icon, null, Modifier.size(NrSize.iconCompact), tint = tint)
         }
 
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelLarge,
+            maxLines = if (spec.style == NrPillStyle.AccentRing) Int.MAX_VALUE else 1)
     }
 }
 
@@ -172,29 +188,40 @@ private fun Modifier.pillSemantics(spec: NrPillSpec): Modifier {
     }
 }
 
-/** A round icon button ringed with a hairline, the size of [NrCompactControl], beside a pill. */
 @Composable
 fun NrOutlinedIconButton(action: NrIconButtonSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
 
     Surface(onClick, modifier.semantics { contentDescription = action.description },
         enabled = action.state == NrButtonStatus.Ready, shape = NrShape.circle, color = Color.Transparent,
-        contentColor = colors.onBackground, border = BorderStroke(NrLayout.hairline, colors.outlineVariant)) {
-        Box(Modifier.size(NrCompactControl), contentAlignment = Alignment.Center) {
-            Icon(action.icon, null, Modifier.size(NrSize.iconInline))
+        contentColor = colors.onBackground, border = BorderStroke(NrLayout.hairline, colors.outline)) {
+        Box(Modifier.size(NrSocialGeometry.action), contentAlignment = Alignment.Center) {
+            Crossfade(action.icon, animationSpec = platformMotion().effect(), label = "Profile action") {
+                Icon(it, null, Modifier.size(NrSize.iconInline + NrSpace.hair))
+            }
         }
     }
 }
 
-/** The ink sits on a dark disc. The touch target extends into the surrounding image. */
+enum class NrMediaPlacement(val diameter: Dp, val inset: Dp, val glyph: Dp) {
+    Thumbnail(24.dp, 3.dp, 14.dp),
+    Grid(28.dp, 6.dp, 16.dp),
+    Card(32.dp, 6.dp, 16.dp),
+}
+
+private const val MEDIA_SHADE = 0.62f
+
+/** The touch target stays inside the picture even when the disc hugs its corner. */
 @Composable
-fun NrMediaButton(icon: NrIconSpec, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NrMediaButton(icon: NrIconSpec, onClick: () -> Unit, placement: NrMediaPlacement, modifier: Modifier = Modifier) {
     val colors = materialColors()
-    val disc = icon.size + NrSpace.md
+    val shade = colors.overlay.copy(alpha = MEDIA_SHADE)
 
     IconButton(onClick, modifier.size(NrSize.touch)) {
-        Box(Modifier.size(disc).background(colors.overlay, NrShape.circle), contentAlignment = Alignment.Center) {
-            NrIcon(icon, tint = colors.onMedia)
+        Box(Modifier.size(NrSize.touch).padding(end = placement.inset, top = placement.inset), Alignment.TopEnd) {
+            Box(Modifier.size(placement.diameter).background(shade, NrShape.circle), Alignment.Center) {
+                NrIcon(icon, tint = colors.onMedia)
+            }
         }
     }
 }
