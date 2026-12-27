@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.review.overview
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.PostDraft
@@ -16,7 +17,6 @@ import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
-import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.review.FakeReviewApi
 import com.novelrealm.mobile.core.data.review.ReviewRepository
 import com.novelrealm.mobile.core.data.review.ReviewSharing
@@ -24,7 +24,6 @@ import com.novelrealm.mobile.core.data.review.reviewOutbox
 import com.novelrealm.mobile.core.data.review.reviewPage
 import com.novelrealm.mobile.core.data.review.reviewResponse
 import com.novelrealm.mobile.core.data.review.reviewSummaryResponse
-import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -55,9 +54,9 @@ class ReviewsActionTest {
         LocalDraftStore(CoroutineScope(main.dispatcher), { folder.root }) { 7L }.open()
     }
 
-    private suspend fun viewModel(outbox: PostOutboxRepository = outbox { _, _ -> error("Unexpected post") }) =
-        ReviewsViewModel(1L, ReviewRepository(reviewApi, changes), ReviewSharing(outbox), drafts,
-            ChapterRepository(DatabaseFixture.open().handler))
+    private fun viewModel(outbox: PostOutboxRepository = outbox { _, _ -> error("Unexpected post") }) =
+        ReviewsViewModel(SavedStateHandle(mapOf("novelId" to 1L)), ReviewRepository(reviewApi, changes),
+            ReviewSharing(outbox), drafts)
 
     private fun outbox(publish: suspend (String, Long?) -> Long) = reviewOutbox(folder.root, main.dispatcher, publish)
 
