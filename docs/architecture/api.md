@@ -15,7 +15,7 @@ The following table lists the thirteen business modules and what each owns, as t
 | `account` | Accounts, registration and sign-in with a password or Google, the profile and its images, the sign-in limits, the admin allow-list and the directory through which other modules read members. |
 | `activity` | The "my comments" page: everything a member wrote under chapters and on passages, in one list. |
 | `catalog` | The works, the editions that publish them and their chapters, which members' sheet reports alone add and nothing deletes, the chapter lists the app reads by edition, the locators that say where a work and a chapter stand at their source, the merge of two works and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the sheets and the index, [Sync](../features/sync.md) the chapter lists and the locators. |
-| `discussion` | Chapter comments and their threads, reactions, votes, mentions and their suggestions, the GIF search proxy and the favourite GIFs, and the live stream of a chapter. |
+| `discussion` | Chapter threads and their live stream, the GIF search proxy and favourite GIFs. Chapter, passage and post comments share text and GIF validation through `discussion.message.CommentContentRequest`, as well as mentions, suggestions, reactions and votes. |
 | `insight` | The figures of the admin space: reading, novels, sources, members, retention, discussions and versions of the app, counted in SQL from the tables of the other modules. It writes nothing. [Administration](../features/administration.md) says what each figure means. |
 | `messaging` | Direct conversations, requests and their settings, sending and history, reactions and mentions, sharing a novel, a chapter, a quote or a post, reports, the stream of the messages and the push it hands over. |
 | `moderation` | The cases the reports of members open, the decisions of the administrators, the log that undoes them and the mail that tells the author. It changes a message or an account through the module that owns it. |
@@ -87,7 +87,7 @@ flowchart LR
   module_messaging -- "chapter, locator, novel" --> module_catalog
   module_messaging -- "message" --> module_discussion
   module_messaging -- "quote, quotecard" --> module_passage
-  module_messaging -- "feed" --> module_social
+  module_messaging -- "feed, follow" --> module_social
   module_messaging --> platform_stream
   module_moderation -- "admin, directory, supervision" --> module_account
   module_moderation -- "takedown" --> module_discussion
@@ -100,6 +100,7 @@ flowchart LR
   module_notification -- "chapter, locator, merge, novel" --> module_catalog
   module_notification -- "message" --> module_discussion
   module_notification -- "delivery" --> module_messaging
+  module_notification --> module_review
   module_notification -- "feed, follow" --> module_social
   module_notification -- "change" --> module_sync
   module_notification --> platform_stream
@@ -109,13 +110,15 @@ flowchart LR
   module_passage --> platform_storage
   module_review -- "directory" --> module_account
   module_review -- "merge, novel" --> module_catalog
+  module_review --> platform_stream
   module_social -- "admin, directory" --> module_account
   module_social -- "chapter, locator, merge" --> module_catalog
-  module_social -- "mention, message" --> module_discussion
+  module_social -- "feedback, mention, message, reaction, thread, vote" --> module_discussion
   module_social -- "quote, quotecard" --> module_passage
   module_social --> module_review
   module_social -- "change" --> module_sync
   module_social --> platform_storage
+  module_social --> platform_stream
   module_sync -- "directory" --> module_account
   module_sync -- "extension, sheet" --> module_catalog
   module_sync --> platform_storage
@@ -149,20 +152,29 @@ The following table lists every event, who publishes it and when, who listens an
 
 | Event | Published by | When | Listened to by | Moment |
 |---|---|---|---|---|
-| `ReplyPostedEvent` | `discussion.feedback` | A reply tells the author of the live root and the author it answers, once each. | `notification.bell`, which writes a `COMMENT_REPLY`. | In the transaction |
-| `MentionPostedEvent` | `discussion.feedback` | A new or edited comment mentions a member. A reply takes precedence for the same recipient. | `notification.bell`, which writes a `MENTION`. | In the transaction |
-| `ReactionPostedEvent` | `discussion.feedback` | A reader adds an emoji or a positive vote to another member's comment. | `notification.bell`, which writes a `REACTION` or grows the unread one of that message. | In the transaction |
-| `ReactionPostedEvent.Withdrawn` | `discussion.feedback` | A reader takes an emoji or a positive vote back. | `notification.bell`, which lowers the line or removes it with its last reaction. | In the transaction |
+| `ReplyPostedEvent` | `discussion.feedback` | A reply reaches the person answered, the live root author and, under a post, the post author once each. | `notification.bell` writes `COMMENT_REPLY`. For posts `notification.social` writes `POST_REPLY` or `POST_COMMENT_REPLY`. | In the transaction |
+| `MentionPostedEvent` | `discussion.feedback` | A new or edited comment mentions a member. A reply takes precedence for the same recipient. | `notification.bell` writes `MENTION` or `notification.social` writes `POST_COMMENT_MENTION`. | In the transaction |
+| `MessagePostedEvent.Edited` | `discussion.feedback` | A chapter or passage comment changes. Identical retries emit no event. | `notification.bell` refreshes stored excerpts. Post notices read live text. | In the transaction |
+| `ReactionPostedEvent` | `discussion.feedback` | A reader adds an emoji or a positive vote to another member's comment. | `notification.bell` groups reactions under `REACTION` and `notification.social` under `POST_COMMENT_REACTION`. | In the transaction |
+| `ReactionPostedEvent.Withdrawn` | `discussion.feedback` | A reader takes an emoji or a positive vote back. | `notification.bell` or `notification.social` updates the count or removes an empty group. | In the transaction |
 | `SheetStoredEvent` | `catalog.sheet` | A sheet report created an edition or added chapters to one, with the source, the address and the id of each chapter it added. | `sync`, which writes those ids into the copies of the members that name the edition or its chapters by their address. | In the transaction |
 | `NotificationCreatedEvent` | `notification.bell` | A notification is written, or a group of reactions grows. | `notification.push`, which rings the devices, and `notification.stream`. | After the commit |
 | `NotificationReadEvent` | `notification.bell` and `notification.social` | A bell changed without a new line: lines were read, or left the bell, or came back to it. | `notification.stream`, and `notification.push`, which sends the devices a silent message so that they read their badge and their shade again. | After the commit |
-| `MessageDeletedEvent.VisibilityChanged` | `discussion.takedown` and `passage.takedown` | An administrator hides a comment or brings it back. | `notification.bell`, whose lines about it leave and return. | In the transaction |
+| `MessageDeletedEvent.VisibilityChanged` | `discussion.takedown` and `passage.takedown` | An administrator hides or marks a comment, or undoes it. | `notification.bell`, whose lines about it leave, return or read their excerpt again. | In the transaction |
 | `DiscussionChangedEvent` | `discussion.thread`, `discussion.feedback`, `discussion.takedown`, `passage.comment`, `passage.activity` and `passage.takedown` | A message under a chapter or on a passage is posted, edited or deleted, or a reaction or vote on one changes, or an emoji on a paragraph. | `discussion.live`, which tells the readers of the chapter. | After the commit |
 | `MemberFollowEvent` | `social.follow` | A member follows someone, asks to follow a private profile or has a request accepted. | `notification.social`, which writes a notice of the follow. | In the transaction |
 | `MemberFollowEvent.Superseded` | `social.follow` | Follows or requests end, or a request is answered. | `notification.social`, which removes their notices. | In the transaction |
 | `MemberRestrictionEvent` | `social.moderation` | A member sets or lifts a block or a mute. | `notification.social`, which tells the bells that read differently, and `notification.push`, which has the phones of both read their message alerts again after a block. | In the transaction, then after the commit |
-| `PostActivityEvent.ReplyWithdrawn` and `PostActivityEvent.PostWithdrawn` | `social.conversation`, `social.moderation` and `social.publication` | A reply is removed or reported by the author of the post, or a post is withdrawn. | `notification.social`, which removes the notice of the reply or of the likes. | In the transaction |
-| `PostActivityEvent.ReplyVisibilityChanged` | `social.takedown` | An administrator hides a reply or brings it back. | `notification.social`, whose notice of the reply leaves and returns. | In the transaction |
+| `PostActivityEvent` and `PostActivityEvent.LikeRemoved` | `social.conversation` | A member likes a post or takes a like back. | `notification.social` updates the post author's bell. | In the transaction |
+| `PostActivityEvent.MentionsChanged` | `social.publication` | A post adds or loses mentions. | `notification.social` removes obsolete lines and writes `POST_MENTION` for eligible new recipients. | In the transaction |
+| `PostActivityEvent.Published` | `social.publication` and `social.conversation` | A new post or reply names the post, an optional reply and the recipients already told by a direct reply or mention. | `notification.social` queues one statement for the followers. | After the commit |
+| `ReviewActivityEvent.Created` | `review` | A member saves their first rating or review for a novel. | `notification.social` queues the same work for followers who chose reviews. | After the commit |
+| `ReviewActivityEvent.Withdrawn` | `review` | A member removes a review. | `notification.social` withdraws its notices and `social.publication` checks whether its post goes too. | In the transaction |
+| `ReviewActivityEvent.MarkChanged` and `QuoteDeletedEvent.MarkChanged` | `review` and `passage.quote` | The spoiler mark of a review or a quote is set or removed. | `social.publication` publishes `PostVisibilityChanged` for the post that shares it, and `messaging.delivery` refreshes the unread messages that share the quote. | In the transaction |
+| `SocialNoticeEvent` and `SocialNoticeEvent.Publication` | `notification.social` | A social notice or the new notices of one publication have been written. | `notification.stream` updates open bells and `notification.push` wakes eligible devices. | After the commit |
+| `PostActivityEvent.ReplyWithdrawn` and `PostActivityEvent.PostWithdrawn` | `social.conversation`, `social.moderation` and `social.publication` | A reader reports a reply, someone deletes it or the post goes. | `notification.social` removes the affected receipts before any cascade. | In the transaction |
+| `PostActivityEvent.PostVisibilityChanged` and `PostActivityEvent.ReplyVisibilityChanged` | `social.publication`, `social.takedown`, `social.moderation` and `social.conversation` | A member edits a post or a comment, hides, reports or restores a post, or the team changes a post or comment’s visibility or the chapter of a post. | `notification.social` signals affected bells to check their lines again. For a post, `messaging.delivery` does the same for the unread messages that share it. | In the transaction |
+| `PostActivityEvent.AudienceChanged` | `social.member` | A profile changes privacy. | `notification.social` refreshes the bells that could lose or regain replies by other members. | In the transaction |
 | `ProfileOpenedEvent` | `social.member` | A member makes their profile public. | `social.follow`, which accepts the requests waiting for them. | In the transaction |
 | `DirectPushEvent` | `messaging.sending` | A direct message is sent. | `notification.push`, which rings the devices of the recipient with the payload of `messaging.delivery`. | After the commit |
 | `MessagingEvent` | `messaging.stream`, for the sending, the interactions and the conversations of `messaging` | A message is sent, changed or read, a member types, or a conversation changes. | `messaging.stream` itself, which writes to the streams of the members. | After the commit |
@@ -188,6 +200,16 @@ Android uses one messaging connection for messaging, notification changes and up
 The security chain lets every async and error dispatch through without a token of its own: the request that started it was authorised already, and a refusal could not be written on a stream that is already sending. `EventStreamGateTest` follows a stream on a real server, with the bearer token and with the cookie, from the request that opens it to the dispatch that ends it.
 
 In the production stack, the nginx of the web container passes `/api/notifications/stream` and `/api/chapters/{chapterId}/live` through a location of their own, without buffering, cache or compression and with a read timeout of one hour. `/api/messaging/stream` goes through the generic `/api/` location, whose settings are those of ordinary requests. The download page of the web site opens no stream, and the app reaches the API through the tunnel rather than through nginx.
+
+### Inbox compatibility with Android 1.13
+
+Android sends `X-Inbox: 2` on every signed-in request. `InboxClient` in `platform.stream` selects the inbox for each inbox request and each stream. An OkHttp request without that value gets the 1.13 inbox. Other HTTP clients get the full inbox.
+
+The 1.13 client would count an unfamiliar kind and show a generic line with no destination. `InboxClient.CLASSIC_KINDS` lists the kinds it can open. `InboxRequest` applies this list before pagination, badge counts, catch-up, target lookup and receipt updates. Read-all on an older phone therefore preserves newer kinds for the same member's other devices. Each stream topic carries the sequence and count for its own inbox. Push delivery has no HTTP request, so `InboxClient` uses the registered `appVersion`. A missing version or a 1.x release through 1.13 gets only familiar kinds. New social notices require no additional compatibility switch.
+
+The same header tells the server which clients can veil a mark. `InboxClient.ignoresMark` finds what 1.13 would show openly: the words, the GIF and the mentions of a [marked comment, review](../features/reading.md#the-spoiler-gate) or [message](../features/messaging.md#app-113) become one line, **Spoiler hidden** in the language of the request, and a marked post or profile comment loses the title of its chapter. A member always gets their own words back, so an edit from 1.13 never saves that line.
+
+Once the server stops serving 1.13, remove the header from Android and delete `InboxClient` with its callers, the kind filter in `InboxRequest` and the compatibility check in `PushDeviceEntity`. Use one notification topic per member for both streams and compute one sequence and count. Keep the per-device notification preferences and the [follow levels](../features/social.md#follows-and-suggestions).
 
 ## HTTP caching
 
@@ -215,6 +237,8 @@ The language of the code, and that of the text users read, is held by the review
 
 ### HTTP errors
 
+Comments, reviews, the original bell and quotes use `PageResponse.boundedRequest`. It clamps the page number to zero or above and the page size to 1 through 50. A page whose end exceeds the integer row limit returns HTTP 400 with `INVALID_PARAMETER` for `page`.
+
 The `ErrorResponse` body carries the HTTP `status`, a stable string `code`, its named string `args`, a readable `message` and a `timestamp`. A validation failure also carries `errors`, a map from field name to message, and `violations`, a list with the field, code, arguments and message of each failed constraint. A field can appear several times in the list. Spring Security handles authentication and access failures directly.
 
 The shared codes live in `platform.web`. Modules declare their own in enums implementing `ErrorKind`. Each code describes its HTTP status and the order of its arguments. The OpenAPI description publishes those declarations in `x-error-codes` on the string property. `ApiExceptionHandler` resolves a code through the English and French bundles under `apps/api/src/main/resources/i18n/<module>/`, with shared messages in `i18n/platform/`. The request’s `Accept-Language` selects French or English. A request without the header gets French, and a request naming only other languages gets English. `ErrorCatalogGateTest` checks the bundles and `LegacyMessagesGateTest` records the French messages that installed clients display.
@@ -223,7 +247,7 @@ The shared codes live in `platform.web`. Modules declare their own in enums impl
 
 The tests sit under `apps/api/src/test/`, in the package of the class they test. `src/testFixtures` holds the shared PostgreSQL container, built from `db/init`, that the `@DataJpaTest` tests and the tests of a whole application run against, so `mise api:test` needs Docker. The reviewer rule `backend-tests-check-behaviour` says which kind of test covers what, and the checks `jvm-naming` (rule `unit-test-mirrors-source`) and `jvm-test-counts` hold their names and their counts.
 
-A gate test covers no single class. The five that hold the structure of the API sit at the root package `com.novelrealm`, and the following table says what each one holds:
+A gate test covers no single class. The six that hold the structure of the API sit at the root package `com.novelrealm`, and the following table says what each one holds:
 
 | Gate test | What it holds |
 |---|---|
@@ -232,5 +256,6 @@ A gate test covers no single class. The five that hold the structure of the API 
 | `ModuleGraphGateTest` | The graph of [Dependencies between modules](#dependencies-between-modules), against the declarations of the modules. |
 | `OpenApiContractGateTest` | The committed `apps/api/openapi.json` is what the controllers produce, every route is described and every operation id is unique and names its controller. |
 | `EventStreamGateTest` | A stream of server-sent events, on a real server, sends its headers at once, delivers its event and ends without a security error, with the token of the app and with the cookie of the web site. |
+| `SpoilerCatalogueGateTest` | Checks responses with text against the [spoiler rules](../features/reading.md#the-spoiler-gate) and checks that streams carry only signals. |
 
-The gate tests of one subject sit in the package of their module and run a whole flow on the database: `AuthenticationGateTest` and `EmailCaseGateTest` in `account.auth`, `DiscussionRestrictionGateTest` in `discussion.thread`, `CommentAccessGateTest` in `discussion.feedback`, `LocalFirstDataGateTest` in `sync.link` and `MediaFilesGateTest` in `social.media`. [apps/api/README.md](../../apps/api/README.md#tests) gives the commands that run them, one module at a time included. The Weaver check `api-contract` runs `OpenApiContractGateTest` when an agent ends a task that changed the API; the other gate tests run with every test, in `mise api:test` and in CI.
+The gate tests of one subject sit in the package of their module and run a whole flow on the database: `AuthenticationGateTest` and `EmailCaseGateTest` in `account.auth`, `DiscussionRestrictionGateTest` in `discussion.thread`, `CommentAccessGateTest` in `discussion.feedback`, `LocalFirstDataGateTest` in `sync.link` and `MediaFilesGateTest` in `social.media`. [apps/api/README.md](../../apps/api/README.md#tests) gives the commands that run them, one module at a time included. The Weaver check `api-contract` runs `OpenApiContractGateTest` when an agent ends a task that changed the API; the other gate tests run with every test, in `mise api:test` and in CI. `SpoilerRulesGateTest` exercises the chapter function and the feed against the same table of viewers and settings.

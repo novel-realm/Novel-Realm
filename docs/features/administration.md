@@ -40,7 +40,7 @@ A decision settles every open report of the case. The following table gives the 
 |---|---|---|
 | Nothing to report | all | Nothing but the reports |
 | Warn the member | all | Nothing but the reports, and the member is told |
-| Mark as a spoiler | comments on a passage | The comment shows behind the spoiler veil. A comment under a chapter has no veil in the app, so it can only be hidden. |
+| Mark as a spoiler | Chapter and passage comments, reviews | [The spoiler gate](reading.md#the-spoiler-gate) applies the decision until the team undoes it. The queue keeps the full evidence. |
 | Hide until a chapter | posts about a novel, except those that share a quote | The post opens to readers from that chapter on |
 | Hide the message | posts, replies, comments, reviews and private messages | The message leaves the threads, the lists and the bells. The author of a post still reads it, and a review keeps its rating. |
 | Remove the picture and the bio | profiles | The avatar, the banner and the biography go |

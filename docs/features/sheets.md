@@ -46,7 +46,7 @@ A report records nothing of the edition but its new chapters: the number of chap
 
 ### Spoilers
 
-The spoiler gate of the database, `spoiler_open`, opens what is said of a chapter to a member who read that chapter or a later one of its edition. A later chapter is one of a higher `chapter_number` that was not listed late and whose `source_number`, when both have one, is not lower: a chapter listed late opens nothing but itself, and a chapter numbered 1.5 at the site opens nothing of chapter 3 whatever its ordinal. The gate errs on the side of a closed spoiler.
+A late addition receives the next catalogue ordinal even if the source inserts it earlier. [The spoiler gate](reading.md#the-spoiler-gate) uses `listed_late` and `source_number` to handle this case. Reading chapter 1.5 cannot open a discussion of chapter 3 merely because it was added later.
 
 ## The fields of a sheet
 
