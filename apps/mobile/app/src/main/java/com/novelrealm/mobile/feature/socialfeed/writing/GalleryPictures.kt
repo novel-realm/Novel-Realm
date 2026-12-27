@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.socialfeed.composertools
+package com.novelrealm.mobile.feature.socialfeed.writing
 
 import android.content.Context
 import android.content.Intent
