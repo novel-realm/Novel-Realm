@@ -45,7 +45,6 @@ import com.novelrealm.mobile.feature.reader.chapter.breakableHeading
 import com.novelrealm.mobile.feature.reader.chapter.communityNotice
 import com.novelrealm.mobile.feature.reader.chapter.displayTitle
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsPanel
-import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterDiscussion
 import com.novelrealm.mobile.feature.reader.passage.text.OrphanedCommentsPanel
 import com.novelrealm.mobile.feature.reader.passage.text.readingMinutes
 
@@ -117,8 +116,7 @@ internal fun ColumnScope.ChapterEndSection(
     Box(Modifier.fillMaxWidth().padding(horizontal = inset).onPlaced {
         screen.discussionTop = it.positionInParent().y.toInt()
     }) {
-        val revealed = screen.focus.discussionComment
-        ChapterCommentsPanel(ChapterDiscussion(screen.chapterId, revealed), content.display.style,
+        ChapterCommentsPanel(screen, content.display.style,
             onOpenUser = { onAction(ReaderAction.OpenUser(it)) })
     }
 }

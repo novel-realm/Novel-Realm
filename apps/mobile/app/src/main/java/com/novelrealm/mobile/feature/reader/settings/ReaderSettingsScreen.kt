@@ -111,6 +111,7 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
             Preference.Switch(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,
                 { value -> update { it.copy(inTextReactions = value) } }),
             spoilerPreference(state, onAction),
+            Preference.Info(stringResource(R.string.reader_settings_spoiler_info)),
         )),
         Preference.Text(stringResource(if (reset == null) R.string.reader_settings_reset_label
             else R.string.reader_settings_reset_cancel_label),

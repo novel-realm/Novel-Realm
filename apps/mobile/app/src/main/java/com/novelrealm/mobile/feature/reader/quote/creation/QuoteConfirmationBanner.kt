@@ -174,7 +174,7 @@ private fun ConfirmationChip(message: ChipMessage, spoiler: Boolean, onToggleSpo
             Spacer(Modifier.width(NrSpace.sm))
             NrText(NrTextRole.Label, message.text,
                 Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite })
-            NrSpoilerToggle(spoiler, onToggleSpoiler)
+            NrSpoilerToggle(spoiler, onToggle = onToggleSpoiler)
             NrIconButton(NrIconButtonSpec(stringResource(R.string.reader_quote_create_card_label),
                 Icons.Outlined.Style), onCreateCard)
         }

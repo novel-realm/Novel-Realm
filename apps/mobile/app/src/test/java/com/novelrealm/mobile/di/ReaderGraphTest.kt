@@ -29,7 +29,7 @@ class ReaderGraphTest {
     fun chapterAndPassagePanelsShareTheProfileUntilTheirReaderIsCleared() = runTest {
         var reads = 0L
         val users = userRepository(FakeProfileApi().apply { onMe = { user(++reads, "Reader") } })
-        val discussions = ReaderDiscussions(users, GifRepository(FakeGifApi()), backgroundScope, signedInGifFavorites())
+        val discussions = DiscussionStores(users, GifRepository(FakeGifApi()), backgroundScope, signedInGifFavorites())
         val reader = ReaderEntry(discussions)
         val other = ReaderEntry(discussions)
 
@@ -45,7 +45,7 @@ class ReaderGraphTest {
 
     private class Panel(val composer: DiscussionComposerStore) : ViewModel()
 
-    private class ReaderEntry(discussions: ReaderDiscussions) : ViewModelStoreOwner {
+    private class ReaderEntry(discussions: DiscussionStores) : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()
         private val extras = MutableCreationExtras().apply { set(VIEW_MODEL_STORE_OWNER_KEY, this@ReaderEntry) }
         private val factory = viewModelFactory { initializer { discussions.create(this, ::Panel) } }

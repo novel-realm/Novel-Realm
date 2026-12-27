@@ -19,8 +19,6 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
-import com.novelrealm.client.api.ReactionFrequencyApi
-import com.novelrealm.client.model.FrequentReactionResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
@@ -43,9 +41,6 @@ import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
-import com.novelrealm.mobile.core.data.emoji.EmojiCatalogStore
-import com.novelrealm.mobile.core.data.emoji.ReactionFrequencyStore
-import com.novelrealm.mobile.core.data.emoji.ReactionPaletteRepository
 import com.novelrealm.mobile.core.data.live.chapterLiveRepository
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
@@ -66,8 +61,6 @@ import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewMode
 import com.novelrealm.mobile.feature.reader.passage.text.passagesKey
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
 import com.novelrealm.mobile.feature.reader.quote.creation.quotesKey
-import com.novelrealm.mobile.feature.reader.reaction.ReactionPaletteViewModel
-import com.novelrealm.mobile.feature.reader.reactors.ReactorsViewModel
 import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
 import com.novelrealm.mobile.feature.reader.session.ViewerChapters
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
@@ -95,10 +88,6 @@ private const val PASSAGE_COMMENT = "La lanterne du nord, encore."
 private const val LONG_CHAPTER = 400
 private const val FAR_BLOCK = 350
 private const val PAGE = "https://chikari.moe/novels/la-vigie/2"
-
-// The keys ReactionPalettePanel and ReactorsPanel ask their view models with.
-private const val PALETTE = "reader-reaction-palette"
-private val REACTORS = listOf("chapter-reactors", "passage-reactors")
 
 /** A chapter in the reader, on the default paper and type: opening, read, and read near its discussion once linked. */
 @RunWith(RobolectricTestRunner::class)
@@ -134,6 +123,13 @@ class ReaderScreenScreenshotTest {
 
     private val linked = read.copy(community = ChapterCommunity(Community.READY,
         CommunityLink(serverChapterId = SERVER_CHAPTER, serverChapterNumber = CHAPTER, serverNovelId = NOVEL)))
+
+    @Test
+    fun theShareSheetNamesTheChapterByItsNumberOnTheSite() {
+        val reading = linked.copy(chapter = linked.chapter?.copy(chapterNumber = 3.5))
+
+        assertEquals("3.5".toBigDecimal(), reading.chapterShare()?.chapterSourceNumber)
+    }
 
     @Test
     fun aChapterOpensOnItsSkeletonUntilItsTextIsRead() {
@@ -367,16 +363,5 @@ class ReaderScreenScreenshotTest {
             composer, anchors), passagesKey(chapterId))
         screenshots.provide(ChapterCommentsViewModel::class.java, ChapterCommentsViewModel(chapterId, comments,
             updates, composer), commentsKey(chapterId))
-        REACTORS.forEach {
-            screenshots.provide(ReactorsViewModel::class.java, ReactorsViewModel(comments, passages), it)
-        }
-
-        val context = screenshots.compose.activity
-        val frequencies = object : ReactionFrequencyApi {
-            override suspend fun frequent(limit: Int?) = emptyList<FrequentReactionResponse>()
-        }
-
-        screenshots.provide(ReactionPaletteViewModel::class.java, ReactionPaletteViewModel(ReactionPaletteRepository(
-            frequencies, EmojiCatalogStore(context, Dispatchers.Main), ReactionFrequencyStore(context))), PALETTE)
     }
 }

@@ -119,7 +119,8 @@ data class ReaderUiState(
         val novelId = link?.serverNovelId
 
         return if (read == null || novelId == null) null else CardPassage(text, novelId, novel?.title.orEmpty(),
-            novel?.cover, link.serverChapterNumber?.toInt() ?: 0, read.title, novel?.author)
+            novel?.cover, link.serverChapterNumber?.toInt() ?: 0, read.title, novel?.author,
+            sourceNumber = read.chapterNumber.takeIf { it >= 0 })
     }
 
     /** How the page shows the community: its marks in the text wait for it to be ready. */
