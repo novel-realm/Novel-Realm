@@ -29,8 +29,8 @@ import com.novelrealm.mobile.feature.messages.preview.avatar
 import com.novelrealm.mobile.feature.messages.reaction.reactionCounts
 import com.novelrealm.mobile.feature.messages.reaction.reactors
 import com.novelrealm.mobile.feature.messages.sharing.AttachSheet
-import com.novelrealm.mobile.feature.messages.sharing.SharePickerEvents
-import com.novelrealm.mobile.feature.messages.sharing.SharePickerPanel
+import com.novelrealm.mobile.feature.messages.sharing.ShareBookEvents
+import com.novelrealm.mobile.feature.messages.sharing.ShareBookPanel
 import kotlinx.coroutines.launch
 
 /** The one sheet or overlay a conversation shows at a time. */
@@ -137,10 +137,11 @@ internal fun ConversationSheets(state: ConversationUiState, overlay: OverlayStat
         ConversationOverlay.Attach -> AttachSheet(state.gifAvailable, { kind ->
             if (kind == null) overlay.open(ConversationOverlay.Gif) else overlay.open(ConversationOverlay.Share(kind))
         }, close)
-        is ConversationOverlay.Share -> SharePickerPanel(open.kind, SharePickerEvents({ kind, card ->
-            send(ConversationAction.Share(kind, card))
-            close()
-        }, { overlay.open(ConversationOverlay.Attach) }, close))
+        is ConversationOverlay.Share -> ShareBookPanel(open.kind, state.draft,
+            ShareBookEvents(events.nav.attachments, { share ->
+                send(share)
+                close()
+            }, close))
         is ConversationOverlay.Emoji -> MessageEmojiSheet(state, open.messageId, events, close)
         is ConversationOverlay.Reactors -> MessageReactorsSheet(state, open.messageId, events, close)
         else -> MessageReportSheet(state, send) { overlay.open(ConversationOverlay.Block) }
@@ -155,7 +156,7 @@ private fun MessageEmojiSheet(state: ConversationUiState, id: Long, events: Bubb
     val message = state.messages.firstOrNull { it.id == id } ?: return
     val peer = state.chat?.member ?: return
 
-    EmojiPickerSheet(events.palette, ReactionTarget(message.reactionCounts(peer.id), onPick = {
+    EmojiPickerSheet(events.nav.palette, ReactionTarget(message.reactionCounts(peer.id), onPick = {
         events.send(ConversationAction.React(message, it))
         close()
     }), close)

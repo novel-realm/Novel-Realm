@@ -12,24 +12,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.client.model.MessageKind
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.keyboard.drawerKeyboardPadding
+import com.novelrealm.mobile.core.designsystem.keyboard.rememberDrawerKeyboard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerPanel
 import com.novelrealm.mobile.core.ui.lifecycle.ArrivalEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.core.ui.noticequeue.notices
@@ -37,6 +41,7 @@ import com.novelrealm.mobile.feature.messages.bubble.BubbleEvents
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.draft.ComposerEvents
 import com.novelrealm.mobile.feature.messages.draft.MessageComposer
+import com.novelrealm.mobile.feature.messages.draft.MessageInput
 import com.novelrealm.mobile.feature.messages.entry.ConversationRemoval
 import com.novelrealm.mobile.feature.messages.entry.MessageSessionAction
 import com.novelrealm.mobile.feature.messages.entry.MessageSessionViewModel
@@ -45,9 +50,9 @@ import com.novelrealm.mobile.feature.messages.info.ConversationOverlay
 import com.novelrealm.mobile.feature.messages.info.ConversationSheets
 import com.novelrealm.mobile.feature.messages.info.rememberCopy
 import com.novelrealm.mobile.feature.messages.info.rememberOverlayState
-import com.novelrealm.mobile.feature.messages.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.feature.messages.requests.RequestFooter
 import com.novelrealm.mobile.feature.messages.requests.RequestFooterEvents
+import com.novelrealm.mobile.feature.messages.sharing.withLibrary
 import com.novelrealm.mobile.feature.messages.start.ClosedFooter
 import com.novelrealm.mobile.feature.messages.start.ConversationStartCard
 import com.novelrealm.mobile.feature.messages.start.OutgoingFooter
@@ -89,15 +94,15 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
         onPauseOrDispose { id?.let(navigation.onLeave) }
     }
 
-    Box(modifier) {
-        ReactionPalettePanel { palette ->
-            ConversationContent(state, navigation, { action ->
-                if (action is ConversationAction.Read && state.incoming) {
-                    state.chat?.let { navigation.onRequestViewed(it.id, action.id) }
-                }
+    val cards = navigation.cards.withLibrary(viewModel.library)
 
-                viewModel.onAction(action)
-            }, palette)
+    Box(modifier) {
+        ConversationContent(state, navigation.copy(cards = cards)) { action ->
+            if (action is ConversationAction.Read && state.incoming) {
+                state.chat?.let { navigation.onRequestViewed(it.id, action.id) }
+            }
+
+            viewModel.onAction(action)
         }
     }
 }
@@ -120,27 +125,37 @@ internal fun ConversationExit.pendingRemoval(id: Long): ConversationRemoval? = w
 
 @Composable
 internal fun ConversationContent(state: ConversationUiState, nav: ConversationNavigation,
-    send: (ConversationAction) -> Unit, palette: ReactionPalette) {
+    send: (ConversationAction) -> Unit) {
     val overlay = rememberOverlayState()
     val focus = remember { FocusRequester() }
     val copy = rememberCopy()
     val hearts = GifFavoriteHearts(state.gifFavorites) { send(ConversationAction.ToggleGifFavorite(it)) }
-    val events = BubbleEvents(send, nav, palette, { overlay.open(ConversationOverlay.Emoji(it.id)) },
+    val events = BubbleEvents(send, nav, { overlay.open(ConversationOverlay.Emoji(it.id)) },
         { overlay.open(ConversationOverlay.Reactors(it.id)) }, copy, hearts)
-    val composer = ComposerEvents(send) { overlay.open(ConversationOverlay.Attach) }
+    val composer = ComposerEvents(send, nav.cards, { overlay.open(ConversationOverlay.Share(MessageKind.CHAPTER)) }) {
+        overlay.open(ConversationOverlay.Attach)
+    }
+
     val acknowledge by rememberUpdatedState(send)
 
-    FocusWhenResumed(focus, asked = state.focusField && state.canWrite) {
+    val attaching = overlay.current == ConversationOverlay.Attach || overlay.current is ConversationOverlay.Share
+    val input = MessageInput(focus, rememberDrawerKeyboard(state.canWrite, attaching))
+    val focusEditor = state.focusField && state.canWrite && LocalWindowInfo.current.isWindowFocused
+
+    FocusWhenResumed(focus, asked = focusEditor) {
         acknowledge(ConversationAction.FieldFocused)
     }
 
     Box(Modifier.fillMaxSize()) {
-        ConversationFrame(state, events, ConversationBars(composer, focus, { overlay.open(ConversationOverlay.Info) },
-            { overlay.open(ConversationOverlay.Block) }))
+        val bars = ConversationBars(composer, input, { overlay.open(ConversationOverlay.Info) },
+            { overlay.open(ConversationOverlay.Block) })
+
+        ConversationFrame(state, events, bars)
 
         if (state.canWrite && overlay.current == ConversationOverlay.Gif) {
             BackHandler { overlay.close() }
-            nav.gifPicker(this, true, { send(ConversationAction.Gif(it)); overlay.close() }, { overlay.close() })
+            GifPickerPanel(state.picker, { send(ConversationAction.Picker(it)) },
+                { send(ConversationAction.Gif(it)); overlay.close() }, { overlay.close() })
         }
     }
 
@@ -148,7 +163,7 @@ internal fun ConversationContent(state: ConversationUiState, nav: ConversationNa
 }
 
 /** What the frame lends its bars: the composer's events and focus, and the way to the info sheet. */
-private data class ConversationBars(val composer: ComposerEvents, val focus: FocusRequester, val info: () -> Unit,
+private data class ConversationBars(val composer: ComposerEvents, val input: MessageInput, val info: () -> Unit,
     val block: () -> Unit)
 
 @Composable
@@ -164,7 +179,7 @@ private fun ConversationFrame(state: ConversationUiState, events: BubbleEvents, 
 
     val frame = NrFrame.Detail(conversationTopBar(state, events.nav), bottomBar = { BottomBar(state, events, bars) })
 
-    NrScreen(frame, feedback.copy(notices = queue)) { pad ->
+    NrScreen(frame, feedback.copy(notices = queue), Modifier.drawerKeyboardPadding(bars.input.drawerInset)) { pad ->
         ConversationContent(state, events, bars, pad)
     }
 }
@@ -208,10 +223,10 @@ private fun BottomBar(state: ConversationUiState, events: BubbleEvents, bars: Co
             { events.send(ConversationAction.Decide(it)) }, bars.block))
         readOnlyNotice != null -> ReadOnlyFooter(readOnlyNotice)
         state.closedToYou -> ClosedFooter(peer)
-        state.outgoing -> OutgoingFooter(peer)
+        state.outgoing && !state.canWrite -> OutgoingFooter(peer)
         state.canWrite -> Column {
             if (state.firstRequest) RequestNotice(peer)
-            MessageComposer(state, bars.composer, bars.focus, events.palette)
+            MessageComposer(state, bars.composer, bars.input, events.nav.palette)
         }
     }
 }

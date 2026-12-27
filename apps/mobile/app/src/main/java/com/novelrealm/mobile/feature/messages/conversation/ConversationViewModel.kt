@@ -11,9 +11,7 @@ import com.novelrealm.client.model.EventKind
 import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.client.model.PreferencesRequest
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
-import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
-import com.novelrealm.mobile.core.data.messages.ConversationRepository
-import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
+import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
@@ -43,22 +41,22 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal class ConversationViewModel(
-    private val conversations: ConversationRepository,
+    private val services: ConversationServices,
     private val live: MessagingLiveRepository,
-    messageOutbox: MessageOutboxRepository,
-    private val directory: MessageDirectoryRepository,
     private val discussion: DiscussionComposerStore,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val state = MutableStateFlow(ConversationUiState())
     val uiState: StateFlow<ConversationUiState> = state.asStateFlow()
+    internal val library = services.library?.create(viewModelScope, ::notify)
     private val updates = ConversationUpdates({ state.value }) { change -> state.update(change) }
     private val memberId: Long = saved["memberId"] ?: 0
-    private val history = ConversationHistory(updates, conversations, messageOutbox.messages,
+    private val history = ConversationHistory(updates, services.conversations, services.outbox.messages,
         ConversationAddress(saved["conversationId"] ?: 0, memberId))
-    private val signals = ConversationSignals(updates, conversations, viewModelScope)
-    private val outbox = ConversationOutbox(updates, messageOutbox, ::refresh)
-    private val commands = ConversationCommands(updates, messageOutbox.messages, directory, outbox, viewModelScope)
+    private val signals = ConversationSignals(updates, services.conversations, viewModelScope)
+    private val outbox = ConversationOutbox(updates, services.outbox, ::refresh)
+    private val commands = ConversationCommands(updates, services.outbox.messages, services.directory,
+        outbox, viewModelScope)
     private var stream: Job? = null
     private val peerReads = Mutex()
 
@@ -68,13 +66,10 @@ internal class ConversationViewModel(
 
     init {
         viewModelScope.launch {
-            directory.me().dataOrNull()?.let { me ->
+            services.directory.me().dataOrNull()?.let { me ->
                 val author = DirectMemberResponse(avatarUrl = me.avatarUrl, id = me.id, pseudo = me.pseudo)
                 state.update { it.copy(author = author) }
             }
-
-            val available = discussion.gifsAvailable()
-            state.update { it.copy(gifAvailable = available) }
         }
 
         viewModelScope.launch { outbox.follow(state.mapNotNull { it.chat?.id }.first()) }
@@ -86,14 +81,20 @@ internal class ConversationViewModel(
         }
     }
 
+    private val picker by lazy {
+        discussion.gifPicker(viewModelScope) { next -> state.update { it.copy(picker = next) } }
+    }
+
     fun onAction(action: ConversationAction) {
         when (action) {
+            is ConversationAction.Picker -> picker.onAction(action.action)
             ConversationAction.Start -> start()
             ConversationAction.Stop -> stop()
             ConversationAction.Refresh -> viewModelScope.launch { refresh() }
             ConversationAction.Older -> viewModelScope.launch { history.older() }
             is ConversationAction.Read -> viewModelScope.launch { signals.read(action.id) }
             is ConversationAction.Decide -> decide(action.accept)
+            is ConversationAction.Reveal -> viewModelScope.launch { history.reveal(action.id) }
             is ConversationAction.JumpToReply -> viewModelScope.launch { history.reach(action.id) }
             is ConversationAction.ResolveNotice -> resolveNotice(action)
             is ConversationAction.ToggleGifFavorite ->
@@ -114,7 +115,7 @@ internal class ConversationViewModel(
             is ConversationAction.Edit, is ConversationAction.Reply,
             is ConversationAction.Gif, is ConversationAction.Share,
             is ConversationAction.Mention, ConversationAction.CancelContext,
-            ConversationAction.ClearAttachment -> outbox.compose(action)
+            ConversationAction.ToggleSpoiler, ConversationAction.ClearAttachment -> outbox.compose(action)
             is ConversationAction.Mute -> preferences(PreferencesRequest(muted = action.value))
             is ConversationAction.Pin -> preferences(PreferencesRequest(pinned = action.value))
             is ConversationAction.Archive -> preferences(PreferencesRequest(archived = action.value))
@@ -164,15 +165,19 @@ internal class ConversationViewModel(
     private suspend fun refresh(changes: Set<MessagingStreamResponse> = emptySet()) {
         history.refresh(changes)
         outbox.reconcile()
-        loadPeer()
+        loadPeer(changes.any { it.kind == EventKind.CONVERSATION || it.kind == EventKind.REFRESH })
+
+        if (state.value.error == null && !state.value.gifAvailable && discussion.gifsAvailable()) {
+            state.update { it.copy(gifAvailable = true) }
+        }
     }
 
     /**
-     * The profile and the novels in common of the start card, and whether a message gets through: read once per visit
-     * of the screen, as the member may follow or be followed meanwhile, and asked again until an answer comes. A member
-     * who takes no messages is asked about at each refresh, for the field to come back as soon as they do.
+     * Receipts, reactions and new messages do not change who can write. A conversation change or a missed event can.
      */
-    private suspend fun loadPeer() = peerReads.withLock {
+    private suspend fun loadPeer(accessMayHaveChanged: Boolean) = peerReads.withLock {
+        if (accessMayHaveChanged) answeredVisit = 0
+
         val current = state.value
         val peer = current.chat?.member?.id ?: memberId.takeIf { current.closedToYou }
         val known = visit == answeredVisit && current.reach != null && !current.closedToYou
@@ -182,10 +187,10 @@ internal class ConversationViewModel(
     }
 
     private suspend fun readPeer(peer: Long, asked: Int) {
-        val profile = directory.profile(peer)
+        val profile = services.directory.profile(peer)
         profile.dataOrNull()?.let { read -> state.update { if (it.readOnly) it else it.copy(profile = read) } }
 
-        val candidate = directory.candidate(peer)
+        val candidate = services.directory.candidate(peer)
         candidate.dataOrNull()?.let { read -> state.update { it.reached(read) } }
 
         if (profile.answered && candidate.answered) answeredVisit = asked
@@ -200,7 +205,7 @@ internal class ConversationViewModel(
 
         state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            when (val result = conversations.decide(id, true)) {
+            when (val result = services.conversations.decide(id, true)) {
                 is ApiResult.Success -> {
                     refresh()
                     state.update { it.copy(focusField = true) }
@@ -220,7 +225,7 @@ internal class ConversationViewModel(
         val id = state.value.chat?.id ?: return
 
         viewModelScope.launch {
-            when (val result = conversations.update(id, change)) {
+            when (val result = services.conversations.update(id, change)) {
                 is ApiResult.Success -> state.update { it.copy(chat = result.data) }
                 is ApiResult.Error -> notify(result.wording())
             }
@@ -238,8 +243,9 @@ internal class ConversationViewModel(
             val discussion = DiscussionComposerStore(c.userRepository, c.gifRepository, c.appScope,
                 c.gifFavoritesRepository)
 
-            ConversationViewModel(c.conversationRepository, c.messagingLiveRepository, c.messageOutbox,
-                c.messageDirectoryRepository, discussion, createSavedStateHandle()).also { it.addCloseable(discussion) }
+            ConversationViewModel(c.conversationServices, c.messagingLiveRepository, discussion,
+                createSavedStateHandle())
+                .also { it.addCloseable(discussion) }
         } }
     }
 }
