@@ -46,28 +46,41 @@ class MergedWorkSpoilerGateTest {
     void aChapterReadInOneEditionOpensTheEarlierChaptersOfThatEditionAlone() {
         read(merged.get(2));
 
-        assertThat(open(merged.get(1), true)).isTrue();
-        assertThat(open(own.get(1), true)).isFalse();
+        assertThat(open(merged.get(1))).isTrue();
+        assertThat(open(own.get(1))).isFalse();
 
         read(own.get(1));
 
-        assertThat(open(own.getFirst(), true)).isTrue();
-        assertThat(open(own.get(2), true)).isFalse();
+        assertThat(open(own.getFirst())).isTrue();
+        assertThat(open(own.get(2))).isFalse();
     }
 
     @Test
     void aWorkStartedInEitherEditionHidesWhatIsSaidOfTheChaptersNotReachedInTheOther() {
-        assertThat(open(own.get(2), false)).isTrue();
+        assertThat(open(own.get(2))).isTrue();
 
         read(merged.getFirst());
 
-        assertThat(open(own.get(2), false)).isFalse();
-        assertThat(jdbc.sql("SELECT spoiler_open(?, ?, ?, true)").params(author, author, own.get(2))
+        assertThat(open(own.get(2))).isFalse();
+        assertThat(jdbc.sql("SELECT spoiler_open(?, ?, ?)").params(author, author, own.get(2))
                 .query(Boolean.class).single()).isTrue();
     }
 
-    private boolean open(long chapter, boolean marked) {
-        return jdbc.sql("SELECT spoiler_open(?, ?, ?, ?)").params(viewer, author, chapter, marked)
+    @Test
+    void aReadChapterOpensOnlyItsCurrentCataloguePosition() {
+        read(own.getLast());
+        assertThat(open(own.get(1))).isTrue();
+
+        jdbc.sql("UPDATE member_chapter SET chapter_id = NULL WHERE user_id = ?").param(viewer).update();
+        assertThat(open(own.get(1))).isFalse();
+
+        jdbc.sql("UPDATE member_chapter SET chapter_id = ? WHERE user_id = ?").params(own.getFirst(), viewer).update();
+        assertThat(open(own.getFirst())).isTrue();
+        assertThat(open(own.get(1))).isFalse();
+    }
+
+    private boolean open(long chapter) {
+        return jdbc.sql("SELECT spoiler_open(?, ?, ?)").params(viewer, author, chapter)
                 .query(Boolean.class).single();
     }
 

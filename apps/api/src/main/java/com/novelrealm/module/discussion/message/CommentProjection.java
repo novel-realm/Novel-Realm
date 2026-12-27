@@ -2,19 +2,22 @@ package com.novelrealm.module.discussion.message;
 
 import org.jspecify.annotations.Nullable;
 
-/** The fields both discussions read from a saved comment after its source has checked access and kind. */
+/** The identity used to load a whole page of feedback, independently of its location. */
 public interface CommentProjection {
 
     Long getId();
 
     Long getUserId();
 
-    Long getChapterId();
+    interface InChapter extends CommentProjection {
 
-    String getBody();
+        Long getChapterId();
 
-    boolean isDeleted();
+        String getBody();
 
-    /** A reply always points to the root, even when it answers another reply. */
-    @Nullable CommentProjection getParent();
+        boolean isDeleted();
+
+        /** A reply always points to the root, even when it answers another reply. */
+        @Nullable InChapter getParent();
+    }
 }

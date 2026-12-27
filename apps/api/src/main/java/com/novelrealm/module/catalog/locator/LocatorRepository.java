@@ -27,7 +27,7 @@ class LocatorRepository {
             current AS (
                 SELECT DISTINCT ON (asked) asked, novel_id FROM chain ORDER BY asked, depth DESC)
             SELECT current.asked, n.id, e.id AS edition_id, e.source, e.address, e.language, n.title,
-                   n.cover_image_url
+                   n.cover_image_url, n.author
             FROM current
             JOIN novels n ON n.id = current.novel_id
             CROSS JOIN LATERAL (
@@ -42,7 +42,7 @@ class LocatorRepository {
     private static final String CHAPTERS = """
             SELECT c.id, c.address, c.source_number, c.chapter_number, c.title, n.id AS novel_id,
                    e.id AS edition_id, e.source, e.address AS novel_address, e.language, n.title AS novel_title,
-                   n.cover_image_url
+                   n.cover_image_url, n.author
             FROM chapters c
             JOIN novel_editions e ON e.id = c.edition_id
             JOIN novels n ON n.id = e.novel_id
@@ -63,12 +63,12 @@ class LocatorRepository {
         this.jdbc = jdbc;
     }
 
-    Map<Long, NovelRefResponse> novels(Collection<Long> novelIds) {
-        Map<Long, NovelRefResponse> located = new HashMap<>();
+    Map<Long, LocatorProjection.NovelPlace> novels(Collection<Long> novelIds) {
+        Map<Long, LocatorProjection.NovelPlace> located = new HashMap<>();
 
         jdbc.sql(NOVELS).param("ids", novelIds.toArray(Long[]::new), Types.ARRAY)
                 .query(row -> {
-                    located.put(row.getLong("asked"), novelOf(row));
+                    located.put(row.getLong("asked"), new LocatorProjection.NovelPlace(novelOf(row), row.getString("author")));
                 });
 
         return located;
@@ -109,6 +109,8 @@ class LocatorRepository {
         ChapterRefResponse chapter = new ChapterRefResponse(row.getLong("id"), row.getString("address"),
                 row.getBigDecimal("source_number"), row.getInt("chapter_number"), row.getString("title"));
 
-        return new LocatorProjection.ChapterPlace(novel, chapter);
+        var book = new LocatorProjection.NovelPlace(novel, row.getString("author"));
+
+        return new LocatorProjection.ChapterPlace(book, chapter);
     }
 }
