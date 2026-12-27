@@ -12,13 +12,13 @@ The following table lists the thirteen business modules and what each owns, as t
 
 | Module | What it owns |
 |---|---|
-| `account` | Accounts, registration and sign-in with a password or Google, the profile and its images, the sign-in limits, the admin allow-list and the directory through which other modules read members. |
+| `account` | Accounts, registration and sign-in with a password, the profile and its images, the sign-in limits, the admin allow-list and the directory through which other modules read members. |
 | `activity` | The "my comments" page: everything a member wrote under chapters and on passages, in one list. |
 | `catalog` | The works, the editions that publish them and their chapters, which members' sheet reports alone add and nothing deletes, the chapter lists the app reads by edition, the locators that say where a work and a chapter stand at their source, the merge of two works and the server copy of the index of the extensions. [Sheet reports](../features/sheets.md) describes the sheets and the index, [Sync](../features/sync.md) the chapter lists and the locators. |
 | `discussion` | Chapter threads and their live stream, the GIF search proxy and favourite GIFs. Chapter, passage and post comments share text and GIF validation through `discussion.message.CommentContentRequest`, as well as mentions, suggestions, reactions and votes. |
 | `insight` | The figures of the admin space: reading, novels, sources, members, retention, discussions and versions of the app, counted in SQL from the tables of the other modules. It writes nothing. [Administration](../features/administration.md) says what each figure means. |
 | `messaging` | Direct conversations, requests and their settings, sending and history, reactions and mentions, sharing a novel, a chapter, a quote or a post, reports, the stream of the messages and the push it hands over. |
-| `moderation` | The cases the reports of members open, the decisions of the administrators, the log that undoes them and the mail that tells the author. It changes a message or an account through the module that owns it. |
+| `moderation` | The cases the reports of members open, the decisions of the administrators, the log that undoes them, the mail that tells the author and the message that tells the team of new reports. It changes a message or an account through the module that owns it. |
 | `notification` | The bell and its read state, post, follow and message notices, the push devices and the push through FCM, and the stream of the bell. |
 | `passage` | Passage annotations anchored on a block of a chapter: comments, reactions, quotes and quote cards. |
 | `release` | The release the server runs and the address of its APK, which the update prompt of the app reads. |
@@ -178,6 +178,7 @@ The following table lists every event, who publishes it and when, who listens an
 | `ProfileOpenedEvent` | `social.member` | A member makes their profile public. | `social.follow`, which accepts the requests waiting for them. | In the transaction |
 | `DirectPushEvent` | `messaging.sending` | A direct message is sent. | `notification.push`, which rings the devices of the recipient with the payload of `messaging.delivery`. | After the commit |
 | `MessagingEvent` | `messaging.stream`, for the sending, the interactions and the conversations of `messaging` | A message is sent, changed or read, a member types, or a conversation changes. | `messaging.stream` itself, which writes to the streams of the members. | After the commit |
+| `ReportSubmittedEvent` | `account.directory` | A report that was not already waiting joins the queue. | `moderation.alert`, which tells the Discord channel of the team. | After the commit |
 | `AccountDeletedEvent` | `account.profile` | The account has been marked deleted and flushed. | `catalog`, `discussion`, `messaging`, `moderation`, `notification`, `passage`, `social` and `sync` remove private state and preserve shared content and access rules. | In the transaction |
 | `AccountDeletedEvent` | `account.profile` | The deletion commits. | `notification.stream` and `messaging.stream` close the account's streams on this instance. | After the commit |
 

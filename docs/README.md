@@ -30,7 +30,7 @@ The architecture guides explain how the code is organised, from the system as a 
 | [The API and its modules](architecture/api.md) | The modules and libraries of the API, the graph of their dependencies, events, streams of server-sent events, HTTP caching, scheduled work and gate tests | Explanation |
 | [The API contract](architecture/contract.md) | The OpenAPI contract, how it is produced, the two clients generated from it and the check of breaking changes | Explanation |
 | [The data model](architecture/data.md) | The schema and its migrations, the tables each module writes and one entity-relationship diagram per domain | Reference |
-| [Security and privacy](architecture/security.md) | Sessions and tokens, Google sign-in, administrators, sign-in limits, privacy and blocking, reports and moderation, uploads | Explanation |
+| [Security and privacy](architecture/security.md) | Sessions and tokens, administrators, sign-in limits, privacy and blocking, reports and moderation, uploads | Explanation |
 | [The Android app](architecture/mobile.md) | The layers and features of the app, its shared core and reading database, its dependency container, offline use and cache, the data of each account | Explanation |
 | [The web site](architecture/web.md) | The layers and folders of the web site, the path from the contract to a screen, the routes | Explanation |
 | [Glossary](architecture/glossary.md) | The terms of the domain, their French labels in the interface and their names in the code | Reference |

@@ -92,4 +92,4 @@ The charts are drawn in SVG by `components/chart`, without a library: bars for a
 
 ## Routes
 
-`src/lib/routing/paths.constants.ts` lists the paths of the site, and `src/app/router/routes/app.routes.tsx` builds the route tree from them. The public page answers at `/`, the admin space under `/admin`, whose tree is in `admin.routes.tsx`, and a loader sends any other path to the public page, so that the links of the former site, such as `/profil` where the Google sign-in of the API returns, still land on a page.
+`src/lib/routing/paths.constants.ts` lists the paths of the site, and `src/app/router/routes/app.routes.tsx` builds the route tree from them. The public page answers at `/`, the admin space under `/admin`, whose tree is in `admin.routes.tsx`, and a loader sends any other path to the public page, so that the links of the former site still land on a page.

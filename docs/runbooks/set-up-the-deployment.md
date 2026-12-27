@@ -11,7 +11,7 @@ You need the following on your own machine and on the server:
 - A Linux server with Docker Engine and its Compose plugin, git, curl, openssl, sha256sum and cron.
 - On the server, a user in the `docker` group who can run `sudo` without a password, which the service of the runner needs, for instance through a file under `/etc/sudoers.d/`.
 - An SSH host for that user in the `~/.ssh/config` of your machine.
-- The OAuth client of the Google sign-in, and, if you want them, the Cloudflare tunnel token and the mail account that [Configuration](../operations/configuration.md#set-in-env) describes.
+- If you want them, the Cloudflare tunnel token, the mail account and the Discord webhook that [Configuration](../operations/configuration.md#set-in-env) describes.
 
 ## Set up GitHub
 
@@ -32,7 +32,7 @@ Run these steps from the clone on your machine, with `gh` still logged in as the
 
 1. Run `mise server:install <host>`, where `<host>` is the SSH host of the server. Over SSH, it clones the repository into `~/novelrealm`, or the folder that `--dir` names, and runs `tools/server/setup.sh` there with a token that registers the runner. The token travels through the standard input of SSH, never on a command line.
 2. Read what it prints. On a first run you should see `.env: written from .env.example`, `Runner: registered and started` with the folder `~/actions-runner-novelrealm`, `Backup: every day at 03:17`, and `Set up:` followed by the folder of the deployment.
-3. On the server, edit `~/novelrealm/.env`. The script wrote it from `.env.example` with a random `JWT_SECRET` and `DB_PASSWORD`, the site on port 80, and the API and the database reachable from the server alone. Fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, without which the API does not start, then `FRONTEND_URL`, `CLOUDFLARE_TUNNEL_TOKEN` and the mail account, and the optional keys you use.
+3. On the server, edit `~/novelrealm/.env`. The script wrote it from `.env.example` with a random `JWT_SECRET` and `DB_PASSWORD`, the site on port 80, and the API and the database reachable from the server alone. Fill in `FRONTEND_URL`, `CLOUDFLARE_TUNNEL_TOKEN` and the mail account, and the optional keys you use.
 4. Deploy a release. If a release exists, run `bash ~/novelrealm/tools/server/deploy.sh <tag>` on the server with its tag, such as `v1.5.0`; otherwise [Publish a release](publish-a-release.md), and its last job deploys it here. You should see `Deployed <tag>.` at the end.
 
 The setup script refuses to go on when a tool is missing or the user is not in the `docker` group, and says what to install. To start from the `.env` of a former server or clone instead of `.env.example`, pass `--env-from <file>` with a path on the server; [Move to a new server](move-to-a-new-server.md) does that. On later runs the script keeps the `.env` and adds only the keys of `.env.example` it lacks.

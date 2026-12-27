@@ -27,7 +27,7 @@ A token carries the `sessions_valid_from` moment of its account when it was issu
 ### Consequences
 
 - Good, because an active member stays signed in, and only a whole lifetime of silence signs one out.
-- Good, because the API keeps no session state, apart from the round trip of the Google sign-in of the web site.
+- Good, because the API keeps no session state.
 - Good, because the token of the web site never reaches a script.
 - Bad, because signing out drops the token on one device only: elsewhere it stays valid until it expires or the account ends its sessions.
 - Bad, because revocation works per account, so the session of a single lost device cannot be ended alone.
@@ -39,4 +39,4 @@ A token carries the `sessions_valid_from` moment of its account when it was issu
 
 ## More information
 
-The JWT with its cookie and its header dates from 2026-07-23, the renewal through `X-Refreshed-Token` from 2026-08-13, and the revocation from 2026-12-06, with `db/migrations/2026-12-08_17_session_validity.sql` and the `Secure` cookie by default. [Security and privacy](../architecture/security.md) describes the sessions, the Google sign-in and the sign-in limits.
+The JWT with its cookie and its header dates from 2026-07-23, the renewal through `X-Refreshed-Token` from 2026-08-13, and the revocation from 2026-12-06, with `db/migrations/2026-12-08_17_session_validity.sql` and the `Secure` cookie by default. [Security and privacy](../architecture/security.md) describes the sessions and the sign-in limits.

@@ -91,7 +91,7 @@ The scheduled run and the manual full run take a PostgreSQL advisory lock (`pg_t
 
 ## Admin endpoints
 
-The three endpoints sit under `/api/`, so that an unauthenticated call gets a plain `401` like the rest of the API rather than a redirect to the Google sign-in. They require a valid session and an email listed in `ADMIN_EMAILS`; any other member gets `403`. [Record 0008](../decisions/0008-grant-admin-rights-by-an-email-allow-list.md) explains this allow-list, and [Security and privacy](../architecture/security.md#administrators) how it is checked. The following table gives the endpoints:
+The three endpoints answer `401` to an unauthenticated call, like the rest of the API. They require a valid session and an email listed in `ADMIN_EMAILS`; any other member gets `403`. [Record 0008](../decisions/0008-grant-admin-rights-by-an-email-allow-list.md) explains this allow-list, and [Security and privacy](../architecture/security.md#administrators) how it is checked. The following table gives the endpoints:
 
 | Request | Answer | What it does |
 |---|---|---|
