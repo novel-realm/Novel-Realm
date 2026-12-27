@@ -1,20 +1,21 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.text.UiText
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.novelrealm.client.model.ConversationRole
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.MentionSuggestionResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.UserResponse
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeMentionApis
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.MentionPlace
 import com.novelrealm.mobile.core.data.account.user
 import com.novelrealm.mobile.core.data.account.userRepository
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.FakeGifApi
@@ -27,6 +28,12 @@ import com.novelrealm.mobile.core.data.passage.FakePassageActivityApi
 import com.novelrealm.mobile.core.data.passage.FakePassageCommentApi
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.passage.passageComment
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import com.novelrealm.mobile.core.ui.comment.discussion.message
+import com.novelrealm.mobile.core.ui.comment.discussion.replyIn
+import com.novelrealm.mobile.core.ui.comment.thread.toThreadComment
+import com.novelrealm.mobile.core.ui.composer.insertAtSelection
 import com.novelrealm.mobile.core.ui.mentionpicker.MENTION_SEARCH_DEBOUNCE_MILLIS
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -56,7 +63,10 @@ class PassageSocialViewModelDraftTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private var me: UserResponse? = null
-    private var thread: List<PassageCommentResponse> = emptyList()
+    private var thread = listOf(comment(1, replies = listOf(
+        commentBy(2, userId = 11, pseudo = "Bob"), commentBy(3, userId = 13, pseudo = "Carole"),
+    )))
+
     private var searchResults: List<MentionSuggestionResponse> = emptyList()
     private val searches = mutableListOf<String>()
     private val posted = mutableListOf<CreatePassageCommentRequest>()
@@ -101,21 +111,22 @@ class PassageSocialViewModelDraftTest {
         passageCommentApi.onComment = { finish.await(); throw IOException() }
 
         val model = threadOpen()
-        model.onAction(PassageSocialAction.ChangeDraft("Dans le premier passage"))
-        model.onAction(PassageSocialAction.ToggleSpoiler)
-        model.onAction(PassageSocialAction.Send)
-        assertEquals(true, model.uiState.value.isSending)
+        model.dispatch(DiscussionAction.ChangeDraft("Dans le premier passage"))
+        model.dispatch(DiscussionAction.ToggleSpoiler)
+        model.dispatch(DiscussionAction.Send)
+        assertEquals(true, model.uiState.value.discussion.isSending)
 
         model.onAction(PassageSocialAction.OpenThread(BLOCK + 1))
-        model.onAction(PassageSocialAction.ChangeDraft("Autre discussion"))
+        model.dispatch(DiscussionAction.ChangeDraft("Autre discussion"))
         finish.complete(Unit)
         runCurrent()
 
-        assertEquals("Autre discussion", model.uiState.value.draft)
+        assertEquals("Autre discussion", model.uiState.value.discussion.draft)
         model.onAction(PassageSocialAction.OpenThread(BLOCK))
-        assertEquals("Dans le premier passage", model.uiState.value.draft)
-        assertEquals(true, model.uiState.value.spoiler)
-        assertEquals(UiText.Resource(R.string.error_network_unreachable_message), model.uiState.value.error)
+        assertEquals("Dans le premier passage", model.uiState.value.discussion.draft)
+        assertEquals(true, model.uiState.value.discussion.spoiler)
+        assertEquals(UiText.Resource(R.string.error_network_unreachable_message),
+            model.uiState.value.discussion.sendError)
     }
 
     @Test
@@ -124,13 +135,13 @@ class PassageSocialViewModelDraftTest {
 
         val state = viewModel().uiState.value
 
-        assertEquals("/avatars/zoe.png", state.myAvatarUrl)
-        assertEquals("Zoé", state.myPseudo)
+        assertEquals("/avatars/zoe.png", state.discussion.myAvatarUrl)
+        assertEquals("Zoé", state.discussion.myPseudo)
     }
 
     @Test
     fun withoutAProfileTheComposerKeepsTheInitial() = runTest {
-        assertNull(viewModel().uiState.value.myPseudo)
+        assertNull(viewModel().uiState.value.discussion.myPseudo)
     }
 
     @Test
@@ -140,10 +151,10 @@ class PassageSocialViewModelDraftTest {
         val typedAfter = listOf("" to "@", "Salut" to "Salut @", "Salut " to "Salut @", "Salut\n" to "Salut\n@")
 
         typedAfter.forEach { (draft, typed) ->
-            viewModel.onAction(PassageSocialAction.ChangeDraft(draft))
-            viewModel.onAction(PassageSocialAction.InsertMentionTrigger)
+            val edit = TextFieldValue(draft, TextRange(draft.length)).insertAtSelection("@")
+            viewModel.dispatch(DiscussionAction.ChangeDraft(edit.text, edit.selection.end))
 
-            assertEquals(typed, viewModel.uiState.value.draft)
+            assertEquals(typed, viewModel.uiState.value.discussion.draft)
         }
 
         assertEquals(emptyList<String>(), searches)
@@ -156,10 +167,10 @@ class PassageSocialViewModelDraftTest {
 
         val viewModel = threadOpen()
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob merci @"))
+        viewModel.replyTo(commentBy(2, userId = 11, pseudo = "Bob"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Bob merci @"))
 
-        assertEquals(listOf(bob, Alice), viewModel.uiState.value.mentions.suggestions)
+        assertEquals(listOf(bob, Alice), viewModel.uiState.value.discussion.mentions.suggestions)
         assertEquals(listOf(""), searches)
         assertEquals(MentionPlace.Passage(CHAPTER_ID, BLOCK, replyTo = 2), mentionApis.queries.single().place)
     }
@@ -170,9 +181,9 @@ class PassageSocialViewModelDraftTest {
 
         val viewModel = threadOpen()
 
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@A"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@A"))
         advanceTimeBy(SEARCH_PAUSE_MILLIS / 2)
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Al"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Al"))
         advanceTimeBy(SEARCH_PAUSE_MILLIS - 1)
         runCurrent()
         assertEquals(emptyList<String>(), searches)
@@ -180,7 +191,7 @@ class PassageSocialViewModelDraftTest {
         advanceTimeBy(SEARCH_PAUSE_MILLIS * 2)
         runCurrent()
         assertEquals(listOf("Al"), searches)
-        assertEquals(listOf(Alice), viewModel.uiState.value.mentions.suggestions)
+        assertEquals(listOf(Alice), viewModel.uiState.value.discussion.mentions.suggestions)
     }
 
     @Test
@@ -188,23 +199,23 @@ class PassageSocialViewModelDraftTest {
         thread = listOf(commentBy(1, Alice.id, Alice.pseudo))
 
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Merci @"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Merci @"))
 
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Merci"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Merci"))
 
-        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.mentions)
+        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.discussion.mentions)
     }
 
     @Test
     fun aPickedMentionReplacesTheQueryAndIsSentWhileItStaysInTheText() = runTest {
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Merci @Al"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Merci @Al"))
 
-        viewModel.onAction(PassageSocialAction.PickMention(Alice))
+        viewModel.dispatch(DiscussionAction.PickMention(Alice))
 
-        assertEquals("Merci @Alice ", viewModel.uiState.value.draft)
-        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.mentions)
-        viewModel.onAction(PassageSocialAction.Send)
+        assertEquals("Merci @Alice ", viewModel.uiState.value.discussion.draft)
+        assertEquals(MentionSuggestionsUiState.Closed, viewModel.uiState.value.discussion.mentions)
+        viewModel.dispatch(DiscussionAction.Send)
         assertEquals(listOf(Alice.id), posted.single().mentionedUserIds)
     }
 
@@ -213,29 +224,32 @@ class PassageSocialViewModelDraftTest {
         val viewModel = threadOpen()
         val target = commentBy(2, userId = 11, pseudo = "Bob")
 
-        viewModel.onAction(PassageSocialAction.StartReply(target))
+        viewModel.replyTo(target)
 
-        assertEquals("@Bob ", viewModel.uiState.value.draft)
-        assertEquals(target, viewModel.uiState.value.replyTo)
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob d'accord"))
-        viewModel.onAction(PassageSocialAction.Send)
+        assertEquals("@Bob ", viewModel.uiState.value.discussion.draft)
+
+        val state = viewModel.uiState.value.discussion
+        assertEquals(target.id, state.reply?.toCommentId)
+        assertEquals(target.toThreadComment(), state.threads.message(target.id))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Bob d'accord"))
+        viewModel.dispatch(DiscussionAction.Send)
         assertEquals(listOf(11L), posted.single().mentionedUserIds)
     }
 
     @Test
     fun answeringSomeonePutsTheCommentStartedAsideAndTheCrossBringsItBack() = runTest {
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Déjà commencé"))
-        viewModel.onAction(PassageSocialAction.ToggleSpoiler)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Déjà commencé"))
+        viewModel.dispatch(DiscussionAction.ToggleSpoiler)
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(3, userId = 12, pseudo = "Moi", mine = true)))
-        assertEquals("" to false, viewModel.uiState.value.run { draft to spoiler })
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob @Moi"))
+        viewModel.replyTo(commentBy(3, userId = 12, pseudo = "Moi", mine = true))
+        assertEquals("" to false, viewModel.uiState.value.discussion.run { draft to spoiler })
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Bob @Moi"))
 
-        viewModel.onAction(PassageSocialAction.CancelReply)
-        assertEquals("Déjà commencé" to true, viewModel.uiState.value.run { draft to spoiler })
-        assertFalse(viewModel.uiState.value.editing)
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.CancelComposer)
+        assertEquals("Déjà commencé" to true, viewModel.uiState.value.discussion.run { draft to spoiler })
+        assertFalse(viewModel.uiState.value.discussion.composerOpen)
+        viewModel.dispatch(DiscussionAction.Send)
         assertNull(posted.single().parentId)
         assertEquals("Déjà commencé", posted.single().body)
     }
@@ -243,38 +257,38 @@ class PassageSocialViewModelDraftTest {
     @Test
     fun aTextWrittenToSomeoneNeverPassesToAnotherPerson() = runTest {
         val viewModel = threadOpen()
-        val bob = PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob"))
-        val carole = PassageSocialAction.StartReply(commentBy(3, userId = 13, pseudo = "Carole"))
+        val bob = commentBy(2, userId = 11, pseudo = "Bob")
+        val carole = commentBy(3, userId = 13, pseudo = "Carole")
 
-        viewModel.onAction(bob)
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob je ne suis pas d'accord", 4))
-        viewModel.onAction(carole)
-        assertEquals("@Carole ", viewModel.uiState.value.draft)
+        viewModel.replyTo(bob)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Bob je ne suis pas d'accord", 4))
+        viewModel.replyTo(carole)
+        assertEquals("@Carole ", viewModel.uiState.value.discussion.draft)
 
-        viewModel.onAction(bob)
-        assertEquals("@Bob je ne suis pas d'accord" to 4, viewModel.uiState.value.run { draft to caret })
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.replyTo(bob)
+        assertEquals("@Bob je ne suis pas d'accord" to 4, viewModel.uiState.value.discussion.run { draft to caret })
+        viewModel.dispatch(DiscussionAction.Send)
         assertEquals(2L to listOf(11L), posted.single().run { parentId to mentionedUserIds })
 
-        viewModel.onAction(bob)
-        assertEquals("@Bob ", viewModel.uiState.value.draft)
+        viewModel.replyTo(bob)
+        assertEquals("@Bob ", viewModel.uiState.value.discussion.draft)
     }
 
     @Test
     fun aReplyLeftWithBackKeepsThePersonAndAnUntouchedOneLeavesTheField() = runTest {
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
-        viewModel.onAction(PassageSocialAction.SetEditing(false))
-        assertEquals("" to null, viewModel.uiState.value.run { draft to replyTo })
+        viewModel.replyTo(commentBy(2, userId = 11, pseudo = "Bob"))
+        viewModel.dispatch(DiscussionAction.CloseComposer)
+        assertEquals("" to null, viewModel.uiState.value.discussion.run { draft to reply })
 
-        viewModel.onAction(PassageSocialAction.StartReply(commentBy(2, userId = 11, pseudo = "Bob")))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Bob d'accord"))
-        viewModel.onAction(PassageSocialAction.SetEditing(false))
+        viewModel.replyTo(commentBy(2, userId = 11, pseudo = "Bob"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Bob d'accord"))
+        viewModel.dispatch(DiscussionAction.CloseComposer)
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK + 1))
-        assertEquals("" to null, viewModel.uiState.value.run { draft to replyTo })
+        assertEquals("" to null, viewModel.uiState.value.discussion.run { draft to reply })
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        assertEquals("@Bob d'accord" to 2L, viewModel.uiState.value.run { draft to replyTo?.id })
+        assertEquals("@Bob d'accord" to 2L, viewModel.uiState.value.discussion.run { draft to reply?.toCommentId })
     }
 
     @Test
@@ -283,17 +297,20 @@ class PassageSocialViewModelDraftTest {
         thread = listOf(root)
 
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.StartReply(root))
+        viewModel.replyTo(root)
 
-        assertEquals("", viewModel.uiState.value.draft)
-        assertEquals(root, viewModel.uiState.value.replyTo)
+        assertEquals("", viewModel.uiState.value.discussion.draft)
+
+        val state = viewModel.uiState.value.discussion
+        assertEquals(root.id, state.reply?.toCommentId)
+        assertEquals(root.toThreadComment(), state.threads.message(root.id))
     }
 
     @Test
     fun closingTheThreadDropsThePendingSearchButKeepsTheMentionsOfTheDraftOfItsPassage() = runTest {
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.PickMention(Alice))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Alice @Bo"))
+        viewModel.dispatch(DiscussionAction.PickMention(Alice))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Alice @Bo"))
 
         viewModel.onAction(PassageSocialAction.CloseThread)
         advanceTimeBy(SEARCH_PAUSE_MILLIS * 2)
@@ -301,23 +318,33 @@ class PassageSocialViewModelDraftTest {
 
         assertEquals(emptyList<String>(), searches)
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        assertEquals("@Alice @Bo", viewModel.uiState.value.draft)
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Alice"))
-        viewModel.onAction(PassageSocialAction.Send)
+        assertEquals("@Alice @Bo", viewModel.uiState.value.discussion.draft)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Alice"))
+        viewModel.dispatch(DiscussionAction.Send)
         assertEquals(listOf(Alice.id), posted.single().mentionedUserIds)
     }
 
     @Test
     fun openingAnotherPassageForgetsTheMentionsOfTheKeptDraft() = runTest {
         val viewModel = threadOpen()
-        viewModel.onAction(PassageSocialAction.PickMention(Alice))
+        viewModel.dispatch(DiscussionAction.PickMention(Alice))
         viewModel.onAction(PassageSocialAction.CloseThread)
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK + 1))
-        assertEquals("", viewModel.uiState.value.draft)
-        viewModel.onAction(PassageSocialAction.ChangeDraft("@Alice"))
-        viewModel.onAction(PassageSocialAction.Send)
+        assertEquals("", viewModel.uiState.value.discussion.draft)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("@Alice"))
+        viewModel.dispatch(DiscussionAction.Send)
 
         assertEquals(emptyList<Long>(), posted.single().mentionedUserIds)
     }
 }
+
+internal fun PassageSocialViewModel.replyTo(comment: PassageCommentResponse) {
+    val root = uiState.value.discussion.threads.first { row ->
+        row.id == comment.id || row.replies.any { it.id == comment.id }
+    }
+
+    dispatch(comment.toThreadComment().replyIn(root.id))
+}
+
+internal fun PassageSocialViewModel.dispatch(action: DiscussionAction) = onAction(PassageSocialAction.Comment(action))

@@ -2,17 +2,17 @@ package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.client.model.ChapterActivityResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
-import com.novelrealm.mobile.R
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.ReactToPassageRequest
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.FakeProfileApi
 import com.novelrealm.mobile.core.data.account.userRepository
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.AnchorTrio
 import com.novelrealm.mobile.core.data.anchor.ChapterAnchors
-import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
 import com.novelrealm.mobile.core.data.anchor.PASSAGE_HASH_MISMATCH
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.data.passage.passageActivity
 import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.core.data.passage.passageReaction
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
@@ -93,8 +94,8 @@ class PassageSocialViewModelAnchorTest {
         val current = anchors.anchorsOf(CHAPTER_ID, TEXT).anchorAt(BLOCK)
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.Send)
         viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
 
         assertEquals(listOf(current), passageCommentApi.threadAnchors)
@@ -110,8 +111,8 @@ class PassageSocialViewModelAnchorTest {
         repeat(READ_ABOVE) { anchors.anchorsOf(CHAPTER_ID + 1 + it, "Another text $it.") }
 
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.Send)
 
         assertEquals(listOf(shown.anchorAt(BLOCK)), passageCommentApi.threadAnchors)
         assertEquals(shown.anchorAt(BLOCK).textHash, posted.single().textHash)
@@ -122,9 +123,9 @@ class PassageSocialViewModelAnchorTest {
         val current = anchors.anchorsOf(CHAPTER_ID, TEXT).anchorAt(BLOCK)
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
 
-        viewModel.onAction(PassageSocialAction.Send)
+        viewModel.dispatch(DiscussionAction.Send)
 
         val sent = posted.single()
         assertEquals(AnchorTrio(sent.textHash.orEmpty(), sent.prevHash, sent.nextHash), current)
@@ -155,14 +156,14 @@ class PassageSocialViewModelAnchorTest {
         val viewModel = viewModel()
 
         viewModel.onAction(PassageSocialAction.OpenThread(NO_BLOCK, highlight = 9, MovedPassage(listOf(gone), "Gone.")))
-        viewModel.onAction(PassageSocialAction.ChangeDraft("Superbe"))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Superbe"))
 
         val state = viewModel.uiState.value
         assertEquals(listOf(gone.trio), passageCommentApi.threadAnchors)
         assertEquals(listOf(6), passageCommentApi.threadBlocks)
         assertEquals(MovedPassage(listOf(gone), "Gone."), state.moved)
-        assertEquals(9L, state.highlightedCommentId)
-        assertEquals("", state.draft)
+        assertEquals(9L, state.discussion.highlightedCommentId)
+        assertEquals("", state.discussion.draft)
     }
 
     @Test
