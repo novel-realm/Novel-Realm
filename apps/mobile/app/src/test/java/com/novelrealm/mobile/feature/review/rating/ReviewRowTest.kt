@@ -30,12 +30,17 @@ class ReviewRowTest {
         updatedAt = "2026-12-22T10:00:00Z", userId = 2)
 
     @Test
-    fun aReviewPastTheReadersProgressSaysSoAndStaysOpenAcrossARotation() {
+    fun aMarkedReviewStaysOpenAcrossARotationOnceRevealed() {
         val restoration = StateRestorationTester(compose)
         val application = RuntimeEnvironment.getApplication()
 
-        restoration.setContent { NovelRealmTheme { ReviewRow(review, showBody = false, onOpenMember = {}) } }
-        compose.onNodeWithText(application.getString(R.string.kit_spoiler_beyond_label)).assertIsDisplayed()
+        restoration.setContent {
+            NovelRealmTheme {
+                ReviewRow(review.copy(spoiler = true), mine = false, onOpenMember = {})
+            }
+        }
+
+        compose.onNodeWithText(application.getString(R.string.common_spoiler_label)).assertIsDisplayed()
         compose.onNodeWithText(application.getString(R.string.kit_spoiler_reveal_label)).performClick()
         compose.onNodeWithText("The queen dies").assertIsDisplayed()
 
@@ -45,11 +50,43 @@ class ReviewRowTest {
     }
 
     @Test
+    fun restoringAnOldRevealDoesNotExposeAnEditedReview() {
+        val restoration = StateRestorationTester(compose)
+        val reveal = RuntimeEnvironment.getApplication().getString(R.string.kit_spoiler_reveal_label)
+        var latest = review.copy(spoiler = true)
+
+        restoration.setContent { NovelRealmTheme { ReviewRow(latest, mine = false, onOpenMember = {}) } }
+        compose.onNodeWithText(reveal).performClick()
+        compose.onNodeWithText("The queen dies").assertIsDisplayed()
+
+        latest = latest.copy(body = "The king dies too", updatedAt = "2026-12-23T10:00:00Z")
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("The king dies too").assertDoesNotExist()
+        compose.onNodeWithText(reveal).assertIsDisplayed()
+    }
+
+    @Test
+    fun onlyOtherReadersSeeAVeilAndOnlyForAMarkedReview() {
+        val shown = mutableStateOf(review)
+        val mine = mutableStateOf(false)
+        compose.setContent { NovelRealmTheme { ReviewRow(shown.value, mine.value, {}) } }
+
+        compose.onNodeWithText("The queen dies").assertIsDisplayed()
+
+        shown.value = review.copy(spoiler = true)
+        compose.onNodeWithText("The queen dies").assertDoesNotExist()
+
+        mine.value = true
+        compose.onNodeWithText("The queen dies").assertIsDisplayed()
+    }
+
+    @Test
     fun theAuthorOfAReviewLeadsToTheirProfileUnlessTheirAccountIsGone() {
         val opened = mutableListOf<Long>()
         val shown = mutableStateOf(review)
 
-        compose.setContent { NovelRealmTheme { ReviewRow(shown.value, true, { opened += it }) } }
+        compose.setContent { NovelRealmTheme { ReviewRow(shown.value, mine = false, { opened += it }) } }
         compose.onNodeWithText("Reader").performClick()
         compose.waitForIdle()
 
