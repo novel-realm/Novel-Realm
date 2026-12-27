@@ -3,6 +3,8 @@ package com.novelrealm.mobile.core.data.messagecache
 import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.client.model.MessageKind
+import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.UnreadResponse
 import java.io.File
 import java.io.IOException
@@ -25,15 +27,65 @@ data class CachedInbox(val rows: List<DirectConversationResponse>, val next: Str
 /** A conversation and its latest messages as they last loaded. */
 @Serializable
 data class CachedConversation(val chat: DirectConversationResponse, val messages: List<DirectMessageResponse>,
-    val before: Long? = null, val quoteMarksChecked: Boolean = false) {
-    /** Older caches could lose a received quote's mark on withdrawal. Keep a local veil until the first refresh. */
-    fun initialMessages(): List<DirectMessageResponse> = if (quoteMarksChecked) messages else messages.map { message ->
-        val share = message.share
+    val before: Long? = null, val quoteMarksChecked: Boolean = false, val postAccessChecked: Boolean = false) {
+    /** Older inboxes could record a block without removing the shared post from the cached history. */
+    fun initialMessages(): List<DirectMessageResponse> {
+        val rows = if (chat.readOnly && !postAccessChecked) messages.withoutProfile(chat.member) else messages
 
-        if (message.senderId == chat.member.id && share?.quoteText != null) {
-            message.copy(share = share.copy(spoiler = true))
-        } else message
+        return if (quoteMarksChecked) rows else rows.map { message ->
+            val share = message.share
+
+            // A cache without quote marks could lose the mark of a withdrawn quote.
+            if (message.senderId == chat.member.id && share?.quoteText != null) {
+                message.copy(share = share.copy(spoiler = true))
+            } else message
+        }
     }
+
+    /** The preview can change while the thread is closed. Keep full cards on receipt and reaction changes. */
+    internal fun refreshed(latest: DirectConversationResponse): CachedConversation {
+        val closed = latest.readOnly && (!chat.readOnly || latest.member.deleted != chat.member.deleted)
+        val kept = if (closed) messages.withoutProfile(latest.member) else messages
+        val last = latest.lastMessage
+        val previous = chat.lastMessage
+
+        val rows = when {
+            last == previous -> kept
+            last == null -> emptyList()
+            last == previous?.copy(status = last.status, reactions = last.reactions) -> kept.map { row ->
+                if (row.id == last.id) row.copy(status = last.status, reactions = last.reactions) else row
+            }
+            else -> kept.withPreview(last)
+        }
+
+        return copy(chat = latest, messages = rows)
+    }
+
+    // A reply can be the first evidence that its original was withdrawn or veiled.
+    private fun List<DirectMessageResponse>.withPreview(last: DirectMessageResponse): List<DirectMessageResponse> {
+        val hiddenReply = last.reply?.takeIf { it.removed || it.spoilerHidden }
+
+        return takeWhile { it.id <= last.id }.map { row ->
+            when {
+                row.id == last.id -> last
+                hiddenReply == null -> row
+                row.id == hiddenReply.id -> row.redacted(hiddenReply.removed)
+                row.reply?.id == hiddenReply.id -> row.copy(reply = hiddenReply)
+                else -> row
+            }
+        }
+    }
+
+    private fun DirectMessageResponse.redacted(removed: Boolean) = copy(
+        removed = removed, text = null, mentions = emptyList(), gifUrl = null, gifPreviewUrl = null, gifId = null,
+        reply = reply.takeUnless { removed }, reactions = if (removed) emptyList() else reactions,
+        spoilerHidden = !removed,
+        spoiler = !removed && (spoiler || kind == MessageKind.TEXT || kind == MessageKind.GIF),
+        share = if (removed) null else share?.copy(spoilerHidden = true, chapterTitle = null, chapterRef = null,
+            chapterId = null, quoteId = null, quoteText = null, blockIndex = null, card = null),
+        post = if (removed) null else post?.copy(spoilerHidden = true, excerpt = null, thumbnailUrl = null,
+            post = null),
+    )
 }
 
 /**
@@ -42,15 +94,34 @@ data class CachedConversation(val chat: DirectConversationResponse, val messages
  */
 internal val DirectConversationResponse.readOnly: Boolean get() = closed || member.deleted
 
-/** Whether this read-only conversation says more than its [kept] copy: its closure, or a deletion that came after. */
-private fun DirectConversationResponse.supersedes(kept: DirectConversationResponse): Boolean =
-    !kept.readOnly || member.deleted != kept.member.deleted
+internal fun MessagePostResponse.withoutProfile(member: DirectMemberResponse): MessagePostResponse =
+    if (author?.id == member.id || post?.author?.id == member.id) {
+        MessagePostResponse(postId = postId, available = false, author = null, excerpt = null, bookTitle = null,
+            thumbnailUrl = null, spoiler = spoiler, spoilerHidden = spoilerHidden)
+    } else this
 
-/** Leave the words intact and drop links to a member whose profile the viewer can no longer open. */
-internal fun DirectMessageResponse.withoutProfile(member: DirectMemberResponse): DirectMessageResponse = copy(
-    mentions = mentions.filterNot { it.id == member.id },
-    post = post?.let { if (it.author?.id == member.id) it.copy(author = member) else it },
-)
+// A reply may quote a post older than the cached page. Its source cannot be checked until the history reloads.
+internal fun List<DirectMessageResponse>.withoutProfile(member: DirectMemberResponse): List<DirectMessageResponse> {
+    val stripped = map { message ->
+        val post = message.post?.withoutProfile(member)
+        val lost = message.post?.available == true && post?.available == false
+        val hide = lost && message.senderId == member.id && message.text != null
+
+        message.copy(post = post, text = message.text.takeUnless { hide },
+            spoilerHidden = hide || message.spoilerHidden,
+            mentions = if (hide) emptyList() else message.mentions.filterNot { it.id == member.id })
+    }
+
+    val available = stripped.filter { it.post?.available == true }.mapTo(mutableSetOf()) { it.id }
+
+    return stripped.map { message ->
+        val reply = message.reply
+
+        if (reply?.kind == MessageKind.POST && reply.senderId == member.id && reply.id !in available) {
+            message.copy(reply = reply.copy(excerpt = null, spoilerHidden = true))
+        } else message
+    }
+}
 
 /**
  * The messages of the signed-in member kept on the device, one folder per account so another account never reads
@@ -59,29 +130,44 @@ internal fun DirectMessageResponse.withoutProfile(member: DirectMemberResponse):
 class MessagingCacheStore(private val root: File, private val account: () -> Long?, private val json: Json,
     private val dispatcher: CoroutineDispatcher) {
 
-    suspend fun inbox(): CachedInbox? = read(INBOX)
+    /** Bind the cache before a request can suspend. A late answer must never select a new account's folder. */
+    internal fun forAccount(): MessagingCacheStore {
+        val owner = account()
 
-    suspend fun saveInbox(inbox: CachedInbox) = write(INBOX, json.encodeToString(CachedInbox.serializer(), inbox))
-
-    suspend fun conversation(id: Long): CachedConversation? = read("$CONVERSATION$id.json")
-
-    suspend fun saveConversation(page: CachedConversation) {
-        val kept = page.copy(messages = page.messages.takeLast(KEPT_MESSAGES))
-        write("$CONVERSATION${page.chat.id}.json", json.encodeToString(CachedConversation.serializer(), kept))
-        withContext(dispatcher) { folder()?.let(::trimConversations) }
+        return MessagingCacheStore(root, { owner?.takeIf { it == account() } }, json, dispatcher)
     }
 
-    /** A mailbox refresh can learn of a closure before the cached conversation itself is reopened, and vice versa. */
-    suspend fun refreshReadOnly(rows: List<DirectConversationResponse>) {
-        val latest = rows.filter { it.readOnly }.associateBy { it.id }
+    internal val active get() = account() != null
+
+    suspend fun inbox(): CachedInbox? = inAccount { json.read<CachedInbox>(File(it, INBOX)) }
+
+    suspend fun saveInbox(inbox: CachedInbox) {
+        inAccount { write(it, INBOX, json.encodeToString(CachedInbox.serializer(), inbox)) }
+    }
+
+    suspend fun conversation(id: Long): CachedConversation? =
+        inAccount { json.read<CachedConversation>(File(it, "$CONVERSATION$id.json")) }
+
+    suspend fun saveConversation(page: CachedConversation) {
+        inAccount { directory ->
+            val kept = page.copy(messages = page.messages.takeLast(KEPT_MESSAGES))
+            val text = json.encodeToString(CachedConversation.serializer(), kept)
+
+            write(directory, "$CONVERSATION${page.chat.id}.json", text)
+            trimConversations(directory)
+        }
+    }
+
+    /** Either screen can learn of a withdrawal, a new veil or a closed conversation before the other one. */
+    suspend fun refreshPreviews(rows: List<DirectConversationResponse>) {
+        val latest = rows.associateBy { it.id }
 
         if (latest.isEmpty()) return
 
-        withContext(dispatcher) {
-            val directory = folder() ?: return@withContext
+        inAccount { directory ->
             val inbox = json.read<CachedInbox>(File(directory, INBOX))
 
-            if (inbox != null && inbox.rows.any { latest[it.id]?.supersedes(it) == true }) {
+            if (inbox != null && inbox.rows.any { it.id in latest && latest[it.id] != it }) {
                 val updated = inbox.copy(rows = inbox.rows.map { latest[it.id] ?: it })
                 write(directory, INBOX, json.encodeToString(CachedInbox.serializer(), updated))
             }
@@ -90,9 +176,8 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
                 val name = "$CONVERSATION$id.json"
                 val page = json.read<CachedConversation>(File(directory, name)) ?: continue
 
-                if (chat.supersedes(page.chat)) {
-                    val messages = page.messages.map { it.withoutProfile(chat.member) }
-                    val updated = page.copy(chat = chat, messages = messages)
+                if (chat != page.chat) {
+                    val updated = page.refreshed(chat)
                     write(directory, name, json.encodeToString(CachedConversation.serializer(), updated))
                 }
             }
@@ -101,25 +186,33 @@ class MessagingCacheStore(private val root: File, private val account: () -> Lon
 
     /** The conversation [id] left the lists of the member: the next cold start no longer draws it. */
     suspend fun dropConversation(id: Long) {
-        inbox()?.takeIf { kept -> kept.rows.any { it.id == id } }
-            ?.let { kept -> saveInbox(kept.copy(rows = kept.rows.filterNot { it.id == id })) }
+        inAccount { directory ->
+            val inbox = json.read<CachedInbox>(File(directory, INBOX))
 
-        withContext(dispatcher) { folder()?.let { File(it, "$CONVERSATION$id.json").delete() } }
+            if (inbox != null && inbox.rows.any { it.id == id }) {
+                val kept = inbox.copy(rows = inbox.rows.filterNot { it.id == id })
+                write(directory, INBOX, json.encodeToString(CachedInbox.serializer(), kept))
+            }
+
+            File(directory, "$CONVERSATION$id.json").delete()
+        }
     }
 
     /** Deletes what the device keeps of the messages of [accountId]. */
     suspend fun forget(accountId: Long) {
-        withContext(dispatcher) { File(root, accountId.toString()).deleteRecursively() }
+        withContext(dispatcher) { synchronized(root) { File(root, accountId.toString()).deleteRecursively() } }
     }
 
     private fun folder(): File? = account()?.let { File(root, it.toString()) }
 
-    private suspend inline fun <reified T> read(name: String): T? = withContext(dispatcher) {
-        folder()?.let { json.read<T>(File(it, name)) }
-    }
+    private suspend fun <T> inAccount(operation: (File) -> T): T? {
+        val directory = folder() ?: return null
+        // All account-bound views share the root. A refresh must not race a write or the erasure of the account.
+        val result = withContext(dispatcher) {
+            synchronized(root) { if (directory == folder()) operation(directory) else null }
+        }
 
-    private suspend fun write(name: String, text: String) = withContext(dispatcher) {
-        folder()?.let { write(it, name, text) }
+        return result.takeIf { directory == folder() }
     }
 
     private fun write(directory: File, name: String, text: String) {
