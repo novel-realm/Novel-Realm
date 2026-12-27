@@ -23,8 +23,10 @@ import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.merge.WorkMergeLogService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelNotFoundException;
+import com.novelrealm.platform.stream.InboxClient;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind;
+import com.novelrealm.platform.web.PageResponse;
 
 /**
  * The reviews of the novels: a reader has one review per novel, which {@link #upsert} creates or revises. An absorbed id
@@ -33,7 +35,6 @@ import com.novelrealm.platform.web.ErrorKind;
 @Service
 class ReviewService {
 
-    private static final int MAX_PAGE_SIZE = 50;
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
 
     private final CommunityPolicyService policy;
@@ -62,15 +63,19 @@ class ReviewService {
     Page<ReviewResponse> listForNovel(String email, Long novelId, int page, int size) {
         Long workId = novelCatalog.requireCurrentNovel(novelId).id();
         Long readerId = userDirectory.requireIdByEmail(email);
-        PageRequest request = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), NEWEST_FIRST);
+        PageRequest request = PageResponse.boundedRequest(page, size).withSort(NEWEST_FIRST);
         Page<ReviewEntity> reviews = reviewRepository.findByNovelIdAndUserIdNotInAndIdNotIn(workId,
                 userDirectory.hiddenFrom(readerId).asParameter(), reports.reportedBy(readerId, Target.REVIEW), request);
 
         Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);
 
-        return reviews.map(
-                review -> ReviewResponse.from(review, Objects.requireNonNull(authors.get(review.getUserId())), null));
+        return reviews.map(review -> {
+            var shown = ReviewResponse.from(review, Objects.requireNonNull(authors.get(review.getUserId())), null);
+
+            return shown.body() != null && InboxClient.ignoresMark(review.isSpoiler(), review.getUserId().equals(readerId))
+                    ? shown.saying(InboxClient.spoilerLine()) : shown;
+        });
     }
 
     @Transactional(readOnly = true)
@@ -93,17 +98,29 @@ class ReviewService {
 
         Long workId = lockTarget(novelId, request.expectedReviewId()).orElseThrow(() -> new NovelNotFoundException(novelId));
         Optional<ReviewEntity> existing = reviewRepository.findByUserIdAndNovelId(author.id(), workId);
-        checkTarget(request.expectedReviewId(), existing, rating, body);
+        boolean unchanged = existing.filter(row -> row.matches(rating, body, request.spoiler())).isPresent();
+        checkTarget(request.expectedReviewId(), existing, unchanged);
 
-        if (existing.isEmpty() || existing.get().getRating() != rating || !Objects.equals(existing.get().getBody(), body)) {
+        if (!unchanged) {
             policy.record(author.id(), CommunityPolicyService.Action.REVIEW);
         }
 
         existing.ifPresent(review -> review.revise(rating, body));
         ReviewEntity review = existing.orElseGet(() -> new ReviewEntity(author.id(), workId, rating, body));
+        boolean marked = review.isSpoiler();
+
+        review.markSpoiler(request.spoiler());
 
         // The flush runs the update callback now, so that the response carries the new update time.
-        return ownReview(reviewRepository.saveAndFlush(review), author);
+        ReviewEntity saved = reviewRepository.saveAndFlush(review);
+
+        if (existing.isEmpty()) {
+            events.publishEvent(new ReviewActivityEvent.Created(saved.getId()));
+        } else if (saved.isSpoiler() != marked) {
+            events.publishEvent(new ReviewActivityEvent.MarkChanged(saved.getId()));
+        }
+
+        return ownReview(saved, author);
     }
 
     /** A legacy editor cannot identify which review survived a merge. Keep its writes on the original work. */
@@ -112,14 +129,12 @@ class ReviewService {
     }
 
     /** A first save can be retried after a lost response. An old editor must never replace a different review. */
-    private static void checkTarget(@Nullable Long expectedId, Optional<ReviewEntity> existing, short rating,
-            @Nullable String body) {
+    private static void checkTarget(@Nullable Long expectedId, Optional<ReviewEntity> existing, boolean unchanged) {
         if (expectedId == null || expectedId.equals(existing.map(ReviewEntity::getId).orElse(0L))) {
             return;
         }
 
-        if (expectedId == 0 && existing.filter(row ->
-                row.getRating() == rating && Objects.equals(row.getBody(), body)).isPresent()) {
+        if (expectedId == 0 && unchanged) {
             return;
         }
 
@@ -144,28 +159,33 @@ class ReviewService {
             throw new ReviewNotFoundException(novelId);
         }
 
-        events.publishEvent(new ReviewDeletedEvent(userId, review.getId()));
+        events.publishEvent(new ReviewActivityEvent.Withdrawn(userId, review.getId()));
         reviewRepository.delete(review);
     }
 
     @Transactional(readOnly = true)
-    ReviewSummaryResponse summarizeWithDistribution(String email, Long novelId) {
-        Long workId = novelCatalog.requireCurrentNovel(novelId).id();
-        Map<Integer, Long> counts = reviewRepository.countByRating(workId).stream()
+    ReviewSummaryResponse summarizeWithDistribution(Long novelId) {
+        var work = novelCatalog.requireCurrentNovel(novelId);
+        Map<Integer, Long> counts = reviewRepository.countByRating(work.id()).stream()
                 .collect(Collectors.toMap(
                         ReviewRepository.RatingBucket::getRating,
                         ReviewRepository.RatingBucket::getCount));
 
         Map<Integer, Long> distribution = new LinkedHashMap<>();
 
+        long total = 0;
+        long stars = 0;
+
         for (int rating = UpsertReviewRequest.HIGHEST_RATING; rating >= UpsertReviewRequest.LOWEST_RATING; rating--) {
-            distribution.put(rating, counts.getOrDefault(rating, 0L));
+            long count = counts.getOrDefault(rating, 0L);
+            distribution.put(rating, count);
+            total += count;
+            stars += rating * count;
         }
 
-        ReviewRepository.RatingSummary summary = reviewRepository.summarizeByNovelId(workId);
-        boolean visible = reviewRepository.reviewTextVisible(userDirectory.requireIdByEmail(email), workId);
+        double average = total == 0 ? 0 : (double) stars / total;
 
-        return new ReviewSummaryResponse(summary.getAverage(), summary.getCount(), distribution, visible);
+        return new ReviewSummaryResponse(average, total, distribution, true, work.author());
     }
 
     private ReviewEntity requireReview(Long userId, Long novelId) {

@@ -1,5 +1,6 @@
 package com.novelrealm.module.review;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,10 +17,12 @@ public class ReviewTakedownService {
 
     private final JdbcClient jdbc;
     private final UserDirectoryService members;
+    private final ApplicationEventPublisher events;
 
-    ReviewTakedownService(JdbcClient jdbc, UserDirectoryService members) {
+    ReviewTakedownService(JdbcClient jdbc, UserDirectoryService members, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.members = members;
+        this.events = events;
     }
 
     /** Whether it was shown and is now hidden. */
@@ -29,6 +32,20 @@ public class ReviewTakedownService {
         return jdbc.sql("""
                 UPDATE review SET hidden_body = body, hidden_at = now(), body = NULL WHERE id = ? AND body IS NOT NULL
                 """).param(id).update() > 0;
+    }
+
+    public boolean markSpoiler(long id, boolean spoiler) {
+        lockAuthor(id);
+
+        boolean changed = jdbc.sql("""
+                UPDATE review SET moderator_spoiler = :spoiler WHERE id = :id AND moderator_spoiler <> :spoiler
+                """).param("id", id).param("spoiler", spoiler).update() > 0;
+
+        if (changed) {
+            events.publishEvent(new ReviewActivityEvent.MarkChanged(id));
+        }
+
+        return changed;
     }
 
     public void restore(long id) {

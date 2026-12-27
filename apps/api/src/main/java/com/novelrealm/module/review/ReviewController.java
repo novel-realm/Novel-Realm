@@ -42,8 +42,8 @@ class ReviewController {
     }
 
     @GetMapping("/summary")
-    ResponseEntity<ReviewSummaryResponse> summary(@PathVariable Long novelId, Authentication authentication) {
-        return ResponseEntity.ok(reviewService.summarizeWithDistribution(authentication.getName(), novelId));
+    ResponseEntity<ReviewSummaryResponse> summary(@PathVariable Long novelId) {
+        return ResponseEntity.ok(reviewService.summarizeWithDistribution(novelId));
     }
 
     @GetMapping("/me")

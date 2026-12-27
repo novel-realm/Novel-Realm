@@ -24,27 +24,23 @@ class ReviewRepositoryTest {
     private ReviewRepository reviews;
 
     @Test
-    void summarizesTheRatingsOfOneNovelOnly() {
+    void countsOnlyTheRatingsOfTheRequestedNovel() {
         long rated = novel("rated");
         long other = novel("other");
         entities.persist(new ReviewEntity(reader("first"), rated, (short) 4, null));
         entities.persist(new ReviewEntity(reader("second"), rated, (short) 5, "Great"));
         entities.persist(new ReviewEntity(reader("third"), other, (short) 1, null));
 
-        ReviewRepository.RatingSummary summary = reviews.summarizeByNovelId(rated);
-
-        assertThat(summary.getCount()).isEqualTo(2);
-        assertThat(summary.getAverage()).isEqualTo(4.5);
+        assertThat(reviews.countByRating(rated))
+                .extracting(ReviewRepository.RatingBucket::getRating)
+                .containsExactlyInAnyOrder(4, 5);
     }
 
     @Test
-    void summarizesANovelWithoutReviewsAsZero() {
+    void returnsNoRatingsForANovelWithoutReviews() {
         long unrated = novel("unrated");
 
-        ReviewRepository.RatingSummary summary = reviews.summarizeByNovelId(unrated);
-
-        assertThat(summary.getCount()).isZero();
-        assertThat(summary.getAverage()).isZero();
+        assertThat(reviews.countByRating(unrated)).isEmpty();
     }
 
     @Test

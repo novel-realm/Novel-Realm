@@ -103,7 +103,7 @@ class ReviewServiceIntegrationTest {
     void anEditThatWaitsForAMergeReachesTheSameReviewUnderItsNewWork() throws Exception {
         ReviewResponse original = reviews.upsert(email, novelId, new UpsertReviewRequest(2, "Before"));
 
-        ReviewResponse saved = mergeWhileSaving(new UpsertReviewRequest(5, "After", original.id()));
+        ReviewResponse saved = mergeWhileSaving(new UpsertReviewRequest(5, "After", original.id(), null));
 
         assertThat(saved.id()).isEqualTo(original.id());
         assertThat(reviews.getOwn(email, log.currentWorkOf(novelId)).body()).isEqualTo("After");
@@ -112,7 +112,7 @@ class ReviewServiceIntegrationTest {
 
     @Test
     void aFirstSaveDuringAMergeCanBeRetriedButAnOldEditCannotRestoreADeletedReview() throws Exception {
-        var request = new UpsertReviewRequest(4, "First", 0L);
+        var request = new UpsertReviewRequest(4, "First", 0L, null);
 
         ReviewResponse created = mergeWhileSaving(request);
         long kept = log.currentWorkOf(novelId);
@@ -121,7 +121,7 @@ class ReviewServiceIntegrationTest {
         assertThat(reviews.getOwn(email, kept).id()).isEqualTo(created.id());
 
         reviews.deleteOwn(email, kept, created.id());
-        var edit = new UpsertReviewRequest(5, "Late edit", created.id());
+        var edit = new UpsertReviewRequest(5, "Late edit", created.id(), null);
 
         assertThatThrownBy(() -> reviews.upsert(email, novelId, edit))
                 .isInstanceOfSatisfying(ApiException.class,

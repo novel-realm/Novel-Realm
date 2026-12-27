@@ -5,7 +5,8 @@
         "module.account :: directory",
         "module.catalog :: novel",
         "module.catalog :: merge",
-        "platform.web"
+        "platform.web",
+        "platform.stream"
     })
 @NullMarked
 package com.novelrealm.module.review;

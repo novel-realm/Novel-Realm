@@ -38,6 +38,12 @@ class ReviewEntity {
     @Column(columnDefinition = "TEXT")
     private @Nullable String body;
 
+    @Column(name = "is_spoiler", nullable = false)
+    private boolean spoiler;
+
+    @Column(name = "moderator_spoiler", insertable = false, updatable = false)
+    private boolean moderatorSpoiler;
+
     // The text the team hid, out of the body until it is brought back or written again.
     @Column(name = "hidden_body", columnDefinition = "TEXT")
     private @Nullable String hiddenBody;
@@ -91,6 +97,20 @@ class ReviewEntity {
         this.body = newBody;
         this.hiddenBody = null;
         this.hiddenAt = null;
+    }
+
+    boolean isSpoiler() {
+        return spoiler || moderatorSpoiler;
+    }
+
+    boolean matches(short stars, @Nullable String text, @Nullable Boolean mark) {
+        return rating == stars && Objects.equals(body, text) && (mark == null || spoiler == mark);
+    }
+
+    void markSpoiler(@Nullable Boolean mark) {
+        if (mark != null) {
+            spoiler = mark;
+        }
     }
 
     Long getId() {
