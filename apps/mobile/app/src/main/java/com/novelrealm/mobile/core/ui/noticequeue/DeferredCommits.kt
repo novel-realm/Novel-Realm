@@ -28,7 +28,8 @@ internal fun List<PendingCommit<*>>.notices(): List<NrNotice> = filterNot { it.s
  */
 class DeferredCommits<K>(private val scope: CoroutineScope, private val changed: (List<PendingCommit<K>>) -> Unit) {
     private class Entry<K>(var pending: PendingCommit<K>) {
-        val undo = CompletableDeferred<Boolean>()
+        val resolved = CompletableDeferred<Unit>()
+        var undone = false
     }
 
     private val entries = mutableListOf<Entry<K>>()
@@ -46,13 +47,11 @@ class DeferredCommits<K>(private val scope: CoroutineScope, private val changed:
         entries += entry
         publish()
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            var undone = false
-
             try {
-                undone = entry.undo.await()
+                entry.resolved.await()
             } finally {
                 withContext(NonCancellable) {
-                    if (undone) restore() else commit()
+                    if (entry.undone) restore() else commit()
 
                     if (entries.remove(entry)) publish()
                 }
@@ -64,10 +63,13 @@ class DeferredCommits<K>(private val scope: CoroutineScope, private val changed:
     fun resolve(noticeId: String, undo: Boolean): Boolean {
         val entry = entries.firstOrNull { it.pending.notice.id == noticeId && !it.pending.sent } ?: return false
 
+        // Closing the screen can cancel await even after the member has chosen to undo.
+        entry.undone = undo
+
         if (undo) entries.remove(entry) else entry.pending = entry.pending.copy(sent = true)
 
         publish()
-        entry.undo.complete(undo)
+        entry.resolved.complete(Unit)
 
         return true
     }

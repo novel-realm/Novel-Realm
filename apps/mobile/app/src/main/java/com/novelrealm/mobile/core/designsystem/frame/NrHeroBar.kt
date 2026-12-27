@@ -16,11 +16,11 @@ import com.novelrealm.mobile.core.designsystem.theme.materialColors
  * to the page's own colour as Mihon's manga bar does, and the title fades in. It never takes a colour the page has not.
  */
 @Composable
-internal fun heroBarLook(hero: Boolean, overCover: Boolean): HeroBarLook {
-    val cover by animateFloatAsState(if (hero && overCover) 1f else 0f, platformMotion().effect(Duration.normal),
-        label = "hero bar")
+internal fun heroBarLook(mode: NrBarMode): HeroBarLook {
+    val cover by animateFloatAsState(if (mode == NrBarMode.OverCover) 1f else 0f,
+        platformMotion().effect(Duration.normal), label = "hero bar")
 
-    if (!hero) return HeroBarLook(null, null, 1f)
+    if (mode == NrBarMode.Fixed) return HeroBarLook(null, null, 1f)
 
     val page = pageChromeColor()
     val content = lerp(MaterialTheme.colorScheme.onSurface, materialColors().onMedia, cover)

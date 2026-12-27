@@ -5,7 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -67,7 +68,12 @@ class NrHidingHeaderState(val heightPx: Float, val follows: Boolean = true) {
 fun rememberNrHidingHeaderState(heightPx: Float): NrHidingHeaderState {
     val follows = materialAppearance().motion == NrMotion.Full
 
-    return remember(heightPx, follows) { NrHidingHeaderState(heightPx, follows) }
+    val saver = Saver<NrHidingHeaderState, Float>(
+        save = { if (it.heightPx > 0f) it.offset / it.heightPx else 0f },
+        restore = { fraction -> NrHidingHeaderState(heightPx, follows).apply { settleAt(fraction * heightPx) } },
+    )
+
+    return rememberSaveable(heightPx, follows, saver = saver) { NrHidingHeaderState(heightPx, follows) }
 }
 
 /** Lets the scrolling content below drive [state], without taking any of its scroll. */

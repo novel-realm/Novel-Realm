@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -48,7 +48,6 @@ import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldOptions
-import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
@@ -81,18 +80,22 @@ private fun StandardFrame(
     modifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val bar = frame.topBar?.let { it.copy(mode = it.mode ?: frame.defaultMode) }
-    val hero = bar?.mode as? NrBarMode.Hero
+    val bar = frame.topBar
+    val hero = bar != null && bar.mode != NrBarMode.Fixed
     val colors = MaterialTheme.colorScheme
     // The bars' own size even while hidden: the reader hides them, and as they come back over the page left under it,
     // a padding that followed them would lay the whole page out again at every frame, sliding it down.
-    val safe = WindowInsets.safeDrawing.union(WindowInsets.ime).union(WindowInsets.systemBarsIgnoringVisibility)
-    val topSides =
-        if (hero == null) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal
+    val viewport = if (frame is NrFrame.Tab && frame.keyboardOverlay) WindowInsets.displayCutout
+        else WindowInsets.safeDrawing
+    val safe = viewport.union(WindowInsets.systemBarsIgnoringVisibility)
     val bottomColor = if (frame.bottomBar == null) colors.background else colors.surface
     val own = remember { StatusBarTint() }
     val tint = LocalStatusBarTint.current ?: own
-    val overlays = hero != null && feedback.shownBanner(!networkAvailable()) == null
+    val clear = feedback.shownBanner(!networkAvailable()) == null
+    val overlays = hero && clear
+    val underStatusBar = hero || (clear && (frame as? NrFrame.Detail)?.underStatusBar == true)
+    val topSides =
+        if (underStatusBar) WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
 
     val bars = ScaffoldBars(
         topBar = { behavior -> PageHeader(bar, behavior, feedback, overlays) },
@@ -150,10 +153,9 @@ private fun PageHeader(bar: NrTopBarSpec?, behavior: TopAppBarScrollBehavior, fe
     overlays: Boolean) {
     Column {
         if (bar != null) {
-            val hero = (bar.mode as? NrBarMode.Hero)?.takeIf { overlays }
-            val look = heroBarLook(hero != null, hero != null && hero.visibleHeight > NrSize.bar)
+            val look = heroBarLook(if (overlays) bar.mode else NrBarMode.Fixed)
             // A hero page draws under the status bar, so its bar keeps the status bar's height itself, banner or not.
-            val insets = if (bar.mode is NrBarMode.Hero) WindowInsets.statusBarsIgnoringVisibility else WindowInsets(0)
+            val insets = if (bar.mode == NrBarMode.Fixed) WindowInsets(0) else WindowInsets.statusBarsIgnoringVisibility
             AppBar(titleContent = { AppBarTitle(bar.title, Modifier.alpha(look.titleAlpha)) }, options =
                 AppBarOptions(navigateUp = bar.onBack, actions = { bar.actions() }, scrollBehavior = behavior,
                     backgroundColor = look.background, windowInsets = insets, contentColor = look.content)
