@@ -16,6 +16,7 @@ package com.novelrealm.mobile.core.data.novel
 
 import com.novelrealm.mobile.core.data.source.novel.UpdateStrategy
 import com.novelrealm.mobile.core.database.LibraryView
+import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import kotlin.time.Instant
 import kotlinx.serialization.json.JsonObject
 import com.novelrealm.mobile.core.database.Novel as NovelRow
@@ -60,41 +61,13 @@ data class Novel(
     /** The source whose language the novel is in. */
     val listedBy: Long get() = variant ?: source
 
-    val sorting: Long get() = chapterFlags and CHAPTER_SORTING_MASK
+    val chapterSettings: ChapterSettings get() = ChapterSettings(chapterFlags)
 
-    val displayMode: Long get() = chapterFlags and CHAPTER_DISPLAY_MASK
+    val sorting: Long get() = chapterSettings.sorting
 
-    fun sortDescending(): Boolean = chapterFlags and CHAPTER_SORT_DIR_MASK == CHAPTER_SORT_DESC
+    val displayMode: Long get() = chapterSettings.displayMode
 
-    companion object {
-        const val SHOW_ALL = 0x00000000L
-
-        const val CHAPTER_SORT_DESC = 0x00000000L
-        const val CHAPTER_SORT_ASC = 0x00000001L
-        const val CHAPTER_SORT_DIR_MASK = 0x00000001L
-
-        const val CHAPTER_SHOW_UNREAD = 0x00000002L
-        const val CHAPTER_SHOW_READ = 0x00000004L
-        const val CHAPTER_UNREAD_MASK = 0x00000006L
-
-        const val CHAPTER_SHOW_DOWNLOADED = 0x00000008L
-        const val CHAPTER_SHOW_NOT_DOWNLOADED = 0x00000010L
-        const val CHAPTER_DOWNLOADED_MASK = 0x00000018L
-
-        const val CHAPTER_SHOW_BOOKMARKED = 0x00000020L
-        const val CHAPTER_SHOW_NOT_BOOKMARKED = 0x00000040L
-        const val CHAPTER_BOOKMARKED_MASK = 0x00000060L
-
-        const val CHAPTER_SORTING_SOURCE = 0x00000000L
-        const val CHAPTER_SORTING_NUMBER = 0x00000100L
-        const val CHAPTER_SORTING_UPLOAD_DATE = 0x00000200L
-        const val CHAPTER_SORTING_ALPHABET = 0x00000300L
-        const val CHAPTER_SORTING_MASK = 0x00000300L
-
-        const val CHAPTER_DISPLAY_NAME = 0x00000000L
-        const val CHAPTER_DISPLAY_NUMBER = 0x00100000L
-        const val CHAPTER_DISPLAY_MASK = 0x00100000L
-    }
+    fun sortDescending(): Boolean = chapterSettings.sortDescending()
 }
 
 /** A novel of the library whose title resembles another's, with its number of chapters. */

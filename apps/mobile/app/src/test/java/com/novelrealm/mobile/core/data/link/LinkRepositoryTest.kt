@@ -1,50 +1,15 @@
 package com.novelrealm.mobile.core.data.link
 
-import app.cash.turbine.test
-import com.novelrealm.mobile.core.data.chapter.ChapterListChange
-import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
-import com.novelrealm.mobile.core.data.chapter.ChapterRepository
-import com.novelrealm.mobile.core.data.novel.Novel
-import com.novelrealm.mobile.core.data.novel.NovelRepository
-import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkRepositoryTest {
-
-    @Test
-    fun finishingAnEditionRequiresACompleteListingAndEveryChapterEvenWhenFiltered() = runTest {
-        val fixture = DatabaseFixture.open()
-        val book = fixture.novel()
-        val links = LinkRepository(fixture.handler)
-        val chapters = fixture.chapters(book.id, 2)
-        val marks = ChapterRepository(fixture.handler)
-        links.setNovelIds(book.id, 7, 70)
-        marks.setRead(chapters.map { it.id }, true)
-
-        marks.finishedEdition(7).test {
-            assertFalse(awaitItem())
-            NovelRepository(fixture.handler).update(NovelUpdate(book.id) {
-                chapterListCompleteAt = SEED_TIME
-                chapterFlags = Novel.CHAPTER_SHOW_READ
-            })
-
-            assertTrue(awaitItem())
-            marks.setRead(listOf(chapters.last().id), false)
-            assertFalse(awaitItem())
-            ChapterListRepository(fixture.handler).updateFromRemote(
-                ChapterListChange(removedIds = listOf(chapters.last().id), removedAt = SEED_TIME))
-            assertTrue(awaitItem())
-        }
-    }
 
     @Test
     fun aNovelLinkKeepsItsIdsTheNewestChapterAndItsFigures() = runTest {

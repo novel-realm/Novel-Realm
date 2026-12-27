@@ -59,15 +59,15 @@ sealed interface OpenedBook {
 internal fun CommunityChapter.openedAt(chapterId: Long): OpenedBook =
     OpenedBook.Chapter(chapterId, block, commentId, anchor, openComments)
 
-private val refJson = Json {
+internal val bookRefJson = Json {
     ignoreUnknownKeys = true
     serializersModule = SerializersModule { contextual(BigDecimal::class, DecimalNumberSerializer) }
 }
 
 /** The chapter a notification leads to, as the JSON its intent keeps, its locators included. */
 object CommunityRefs {
-    fun encode(chapter: CommunityChapter): String = refJson.encodeToString(chapter)
+    fun encode(chapter: CommunityChapter): String = bookRefJson.encodeToString(chapter)
 
     fun chapter(json: String?): CommunityChapter? =
-        json?.let { runCatching { refJson.decodeFromString<CommunityChapter>(it) }.getOrNull() }
+        json?.let { runCatching { bookRefJson.decodeFromString<CommunityChapter>(it) }.getOrNull() }
 }

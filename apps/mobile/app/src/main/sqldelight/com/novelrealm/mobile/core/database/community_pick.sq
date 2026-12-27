@@ -1,47 +1,35 @@
 -- What the pickers of the community read on the phone (decision D13): the novels it knows, the chapters of one, and the
 -- shelves a member may share. The server ids come along, null while the link lane has not given them.
 
--- The novels of the library, of History and those opened, whose title holds the query, but not those only browsed: the
--- latest read first, then the library, then the latest opened; each with the chapter read last.
+-- History is grouped once so multiple chapters read never repeat a novel.
 pickNovels:
 SELECT
     novel.id AS novelId,
+    novel.source_id AS sourceId,
     novel.remote_title AS title,
     novel.remote_cover AS cover,
+    novel.state_cover_last_modified AS lastModified,
+    novel.user_cover AS customCover,
     novel.remote_author AS author,
     novel.user_favorite_at IS NOT NULL AS favorite,
     novel_link.server_novel_id AS serverNovelId,
-    last_read.chapter_id AS chapterId,
-    chapter.remote_name AS chapterName,
-    chapter.remote_chapter_number AS chapterNumber,
     last_read.read_at AS readAt
 FROM novel
 LEFT JOIN novel_link ON novel_link.novel_id = novel.id
 LEFT JOIN (
-    SELECT novel_id, chapter_id, max(read_at) AS read_at
+    SELECT novel_id, max(read_at) AS read_at
     FROM history
     WHERE read_at IS NOT NULL
     GROUP BY novel_id
 ) AS last_read ON last_read.novel_id = novel.id
-LEFT JOIN chapter ON chapter.id = last_read.chapter_id
-WHERE lower(novel.remote_title) LIKE ('%' || lower(:query) || '%')
-AND (novel.user_favorite_at IS NOT NULL OR last_read.read_at IS NOT NULL OR novel.state_last_opened_at IS NOT NULL)
-ORDER BY coalesce(last_read.read_at, 0) DESC, novel.user_favorite_at IS NULL, coalesce(novel.state_last_opened_at, 0) DESC,
-    novel.id DESC
-LIMIT :limit;
+WHERE novel.user_favorite_at IS NOT NULL OR last_read.read_at IS NOT NULL OR novel.state_last_opened_at IS NOT NULL
+ORDER BY last_read.read_at DESC, novel.state_last_opened_at DESC, novel.id DESC;
 
--- The chapters of a novel a post or a message may name, the latest first.
-pickChapters:
-SELECT
-    chapter.id AS chapterId,
-    chapter.remote_url AS url,
-    chapter.remote_name AS name,
-    chapter.remote_chapter_number AS number,
-    chapter.user_read AS read
-FROM chapter
-WHERE chapter.novel_id = :novelId
-AND chapter.state_removed_at IS NULL
-ORDER BY chapter.remote_chapter_number DESC, chapter.remote_order;
+readerChapter:
+SELECT chapter_id FROM history
+WHERE novel_id = :novelId AND read_at IS NOT NULL
+ORDER BY read_at DESC, id DESC
+LIMIT 1;
 
 -- The shelves of the member, with the number of library novels each holds and the server's id once the sync gave it.
 pickShelves:
