@@ -5,6 +5,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
+import org.springframework.modulith.NamedInterface;
 
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
@@ -18,6 +19,7 @@ import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
  * {@code gifId} is the key under which a reader keeps the GIF among their favourite GIFs, null when it cannot be one;
  * its size is null when the GIF was sent without it.
  */
+@NamedInterface("thread")
 public record ChapterCommentResponse(
         Long id,
         @Nullable Long userId,
@@ -41,5 +43,7 @@ public record ChapterCommentResponse(
         long dislikes,
         int myVote,
         List<ChapterCommentResponse> replies,
-        @Schema(defaultValue = "false") boolean authorDeleted
+        @Schema(defaultValue = "false") boolean authorDeleted,
+        @Schema(defaultValue = "false") boolean spoiler,
+        @Schema(defaultValue = "false") boolean removable
 ) {}

@@ -1,13 +1,16 @@
 package com.novelrealm.module.discussion.feedback;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.mention.MentionService;
 import com.novelrealm.module.discussion.message.CommentProjection;
@@ -36,38 +39,48 @@ public class CommentDiscussionService {
     }
 
     /** A reply takes precedence over a mention. All writers lock the recipients' bells in ascending id order. */
-    public List<MentionResponse> announce(MessagePostedEvent message, @Nullable CommentProjection repliedTo,
+    public List<MentionResponse> announce(MessagePostedEvent message, CommentProjection.@Nullable InChapter repliedTo,
             @Nullable List<Long> mentionedUserIds) {
-        List<MentionResponse> kept = mentions.attach(message, mentionedUserIds);
-        Map<Long, Object> notices = new TreeMap<>();
+        List<Long> recipients = new ArrayList<>();
 
         if (repliedTo != null) {
-            addReply(notices, message, repliedTo);
-            addReply(notices, message, repliedTo.getParent());
+            addReply(recipients, repliedTo);
+            addReply(recipients, repliedTo.getParent());
         }
 
+        return announceTo(message, recipients, mentionedUserIds).mentions();
+    }
+
+    public Announcement announceTo(MessagePostedEvent message, List<Long> recipients, @Nullable List<Long> mentionedUserIds) {
+        List<MentionResponse> kept = mentions.attach(message, mentionedUserIds);
+        Map<Long, Object> notices = new TreeMap<>();
+        recipients.forEach(id -> notices.put(id, new ReplyPostedEvent(id, message)));
         kept.forEach(mention -> notices.putIfAbsent(
                 mention.userId(), new MentionPostedEvent(mention.userId(), message)));
         notices.values().forEach(events::publishEvent);
 
-        return kept;
+        return new Announcement(kept, Set.copyOf(notices.keySet()));
     }
 
-    /** A removed root still anchors its thread but no longer receives replies. */
-    private static void addReply(Map<Long, Object> notices, MessagePostedEvent message,
-            @Nullable CommentProjection recipient) {
+    public record Announcement(List<MentionResponse> mentions, Set<Long> recipients) {}
+
+    private static void addReply(List<Long> recipients, CommentProjection.@Nullable InChapter recipient) {
         if (recipient != null && !recipient.isDeleted()) {
-            Long authorId = recipient.getUserId();
-            notices.put(authorId, new ReplyPostedEvent(authorId, message));
+            recipients.add(recipient.getUserId());
         }
     }
 
-    public boolean edited(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
+    public boolean reviseMentions(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
         var added = mentions.revise(message, mentionedUserIds);
         added.stream().sorted()
                 .forEach(id -> events.publishEvent(new MentionPostedEvent(id, message)));
 
         return !added.isEmpty();
+    }
+
+    public void announceChapterEdit(MessagePostedEvent message) {
+        events.publishEvent(new MessagePostedEvent.Edited(message));
+        events.publishEvent(new DiscussionChangedEvent(message.locationId(), message.kind()));
     }
 
     public List<MentionResponse> mentionsOf(SourceKind kind, long id, long reader) {

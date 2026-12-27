@@ -34,7 +34,7 @@ record AuthoredCommentProjection(
                 comment.body(),
                 comment.gifUrl(),
                 comment.gifPreviewUrl(),
-                false,
+                comment.spoiler(),
                 comment.reply(),
                 comment.chapterId(),
                 null,

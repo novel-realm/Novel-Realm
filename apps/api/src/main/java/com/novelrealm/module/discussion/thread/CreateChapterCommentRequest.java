@@ -2,17 +2,15 @@ package com.novelrealm.module.discussion.thread;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
-/**
- * A message under a chapter, or a reply when {@code parentId} names a message of a thread. The author is the
- * signed-in user, never sent by the client. The body may be empty when a GIF comes with it, a rule across fields that
- * the service holds; the server checks again the mentioned users the autocompletion resolved. The id and size of the
- * GIF are those the picker received, kept so that other readers can add it to their favourites.
- */
-record CreateChapterCommentRequest(
+import com.novelrealm.module.discussion.message.CommentContentRequest;
+
+/** A root or a reply to any live message. A GIF may stand alone. */
+public record CreateChapterCommentRequest(
         @Size(max = 2000, message = "{MESSAGE_TOO_LONG}")
         @Nullable String body,
 
@@ -33,5 +31,7 @@ record CreateChapterCommentRequest(
         @Nullable Integer gifWidth,
 
         @PositiveOrZero(message = "{GIF_SIZE_INVALID}")
-        @Nullable Integer gifHeight
-) {}
+        @Nullable Integer gifHeight,
+
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean spoiler
+) implements CommentContentRequest {}

@@ -18,6 +18,7 @@ import com.novelrealm.module.discussion.comment.ChapterCommentRepository;
 import com.novelrealm.module.discussion.comment.ChapterCommentResponse;
 import com.novelrealm.module.discussion.feedback.CommentDiscussionService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
+import com.novelrealm.module.discussion.message.CommentContentRequest;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
 import com.novelrealm.module.discussion.message.MessageDeletedEvent;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
@@ -62,14 +63,14 @@ class OwnChapterCommentService {
         Long authorId = userDirectory.requireIdByEmail(email);
         ChapterCommentEntity comment = findOwned(authorId, commentId, candidate -> !candidate.isDeleted());
         policy.requireNotSuspended(authorId);
-        String body = request.body().strip();
-        boolean changed = !body.equals(comment.getBody());
-        comment.setBody(body);
-        boolean mentioned = discussion.edited(MessagePostedEvent.chapter(comment), request.mentionedUserIds());
+        String text = CommentContentRequest.text(request.body(), () -> comment.getGifUrl() != null);
+        boolean changed = comment.revise(text, request.spoiler());
+        var message = MessagePostedEvent.chapter(comment);
+        boolean mentioned = discussion.reviseMentions(message, request.mentionedUserIds());
 
         if (changed || mentioned) {
             policy.record(authorId, CommunityPolicyService.Action.COMMENT);
-            events.publishEvent(new DiscussionChangedEvent(comment.getChapterId(), SourceKind.CHAPTER_COMMENT));
+            discussion.announceChapterEdit(message);
         }
 
         HiddenMembersProjection hidden = userDirectory.hiddenFrom(authorId);

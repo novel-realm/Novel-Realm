@@ -3,6 +3,7 @@ package com.novelrealm.module.discussion.comment;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.data.domain.Page;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param total every live message of the chapter the reader may see, on the first page only; absent on the next ones
  */
 @Schema(name = "PageResponseChapterCommentResponse")
+@NamedInterface("thread")
 public record ChapterCommentPageResponse(
         List<ChapterCommentResponse> content,
         int page,

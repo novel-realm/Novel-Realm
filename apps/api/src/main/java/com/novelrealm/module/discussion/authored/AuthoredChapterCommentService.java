@@ -40,6 +40,7 @@ public class AuthoredChapterCommentService {
                 comment.getBody(),
                 comment.getGifUrl(),
                 comment.getGifPreviewUrl(),
+                comment.isSpoiler(),
                 !comment.isRoot(),
                 comment.getChapterId(),
                 comment.getCreatedAt());

@@ -29,7 +29,7 @@ import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
  */
 @Entity
 @Table(name = "chapter_comment")
-public class ChapterCommentEntity implements CommentProjection {
+public class ChapterCommentEntity implements CommentProjection.InChapter {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,6 +47,12 @@ public class ChapterCommentEntity implements CommentProjection {
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String body;
+
+    @Column(name = "is_spoiler", nullable = false)
+    private boolean spoiler;
+
+    @Column(name = "moderator_spoiler", insertable = false, updatable = false)
+    private boolean moderatorSpoiler;
 
     @Column(name = "gif_url", length = 500)
     private @Nullable String gifUrl;
@@ -159,8 +165,22 @@ public class ChapterCommentEntity implements CommentProjection {
         return body;
     }
 
-    public void setBody(String body) {
-        this.body = body;
+    public boolean isSpoiler() {
+        return spoiler || moderatorSpoiler;
+    }
+
+    public boolean revise(String text, @Nullable Boolean mark) {
+        boolean changed = !body.equals(text) || (mark != null && spoiler != mark);
+        body = text;
+        markSpoiler(mark);
+
+        return changed;
+    }
+
+    public void markSpoiler(@Nullable Boolean mark) {
+        if (mark != null) {
+            spoiler = mark;
+        }
     }
 
     public @Nullable String getGifUrl() {
@@ -171,9 +191,8 @@ public class ChapterCommentEntity implements CommentProjection {
         return gifPreviewUrl;
     }
 
-    /** The key under which a reader keeps this GIF among their favourites, null when it cannot be one. */
-    public @Nullable String getGifFavoriteKey() {
-        return GifAttachment.favoriteKey(gifUrl, gifId);
+    public @Nullable String getGifId() {
+        return gifId;
     }
 
     public @Nullable Integer getGifWidth() {

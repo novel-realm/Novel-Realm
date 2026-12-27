@@ -23,7 +23,7 @@ import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.platform.web.ApiException;
 
-/** The {@code @pseudo} mentions of the discussion messages, resolved when a message is posted or edited. */
+/** Resolves {@code @pseudo} links when a comment or post is written or edited. */
 @Service
 public class MentionService {
 
@@ -47,20 +47,34 @@ public class MentionService {
      */
     @Transactional
     public List<MentionResponse> attach(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
-        List<UserCardProjection> selected = resolve(message, mentionedUserIds);
-        Set<String> written = writtenHandles(message.body(), List.of(), selected);
-
-        return save(message, selected.stream().filter(card -> written.contains(card.pseudo())).toList());
+        return apply(new Source(message), mentionedUserIds, true).linked();
     }
 
     /** Keep unchanged handles linked across renames and older clients. Return only newly mentioned people. */
     @Transactional
     public List<Long> revise(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
-        List<CommentMentionEntity> previous = mentionRepository.findBySourceKindAndSourceIdIn(
-                message.kind(), List.of(message.messageId()));
+        return apply(new Source(message), mentionedUserIds, false).added();
+    }
+
+    /** A post is a mention source only. It never enters a chapter stream or a comment notification. */
+    @Transactional
+    public Revision revisePost(long post, long author, @Nullable String text, @Nullable List<Long> mentionedUserIds) {
+        Revision result = apply(new Source(MentionKind.POST, post, author, text), mentionedUserIds, false);
+
+        // The feed reads through JDBC in this transaction, before Hibernate would flush pending removals.
+        if (!result.removed().isEmpty()) mentionRepository.flush();
+
+        return result;
+    }
+
+    private Revision apply(Source message, @Nullable List<Long> mentionedUserIds, boolean creating) {
+        List<CommentMentionEntity> previous = creating ? List.of()
+                : mentionRepository.findBySourceKindAndSourceIdInOrderById(message.kind(), List.of(message.messageId()));
         List<UserCardProjection> selected = resolve(message, mentionedUserIds);
-        Set<String> written = writtenHandles(message.body(), previous, selected);
+        Set<String> written = MentionValidator.written(message.body(), Stream.concat(
+                previous.stream().map(CommentMentionEntity::getHandle), selected.stream().map(UserCardProjection::pseudo)).toList());
         Set<Long> retained = new HashSet<>();
+        Set<Long> removed = new HashSet<>();
         Set<String> handles = new HashSet<>();
 
         for (CommentMentionEntity mention : previous) {
@@ -68,6 +82,7 @@ public class MentionService {
                 retained.add(mention.getMentionedUserId());
                 handles.add(mention.getHandle());
             } else {
+                removed.add(mention.getMentionedUserId());
                 mentionRepository.delete(mention);
             }
         }
@@ -78,18 +93,29 @@ public class MentionService {
                 .toList();
         checkLimit(retained.size() + added.size());
 
-        if (previous.size() > retained.size() && !added.isEmpty()) {
+        if (!removed.isEmpty() && !added.isEmpty()) {
             // A renamed member can be picked again under their new name. Release their old unique key first.
             mentionRepository.flush();
         }
 
-        Set<Long> original = previous.stream().map(CommentMentionEntity::getMentionedUserId).collect(Collectors.toSet());
+        List<MentionResponse> linked = save(message, added);
+        List<Long> notify = linked.stream().map(MentionResponse::userId).filter(id -> !removed.contains(id)).toList();
+        linked.forEach(mention -> removed.remove(mention.userId()));
 
-        return save(message, added).stream().map(MentionResponse::userId).filter(id -> !original.contains(id)).toList();
+        return new Revision(linked, notify, Set.copyOf(removed));
     }
 
-    private List<UserCardProjection> resolve(MessagePostedEvent message, @Nullable List<Long> mentionedUserIds) {
-        List<Long> candidates = candidatesOf(mentionedUserIds, message.authorId());
+    private List<UserCardProjection> resolve(Source message, @Nullable List<Long> mentionedUserIds) {
+        if (mentionedUserIds == null) {
+            return List.of();
+        }
+
+        var candidates = mentionedUserIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .filter(userId -> !userId.equals(message.authorId()))
+                .toList();
+        checkLimit(candidates.size());
 
         if (candidates.isEmpty()) {
             return List.of();
@@ -97,10 +123,15 @@ public class MentionService {
 
         Map<Long, UserCardProjection> cards = userDirectory.mentionCards(candidates, message.authorId(), true);
 
+        if (message.kind() == MentionKind.POST_COMMENT) {
+            var readers = mentionRepository.readersOfPostComment(candidates, message.messageId());
+            candidates = candidates.stream().filter(readers::contains).toList();
+        }
+
         return candidates.stream().map(cards::get).filter(Objects::nonNull).toList();
     }
 
-    private List<MentionResponse> save(MessagePostedEvent message, List<UserCardProjection> written) {
+    private List<MentionResponse> save(Source message, List<UserCardProjection> written) {
         mentionRepository.saveAll(written.stream()
                 .map(card -> new CommentMentionEntity(message.kind(), message.messageId(), card.id(), card.pseudo()))
                 .toList());
@@ -117,7 +148,7 @@ public class MentionService {
             return Map.of();
         }
 
-        List<CommentMentionEntity> mentions = mentionRepository.findBySourceKindAndSourceIdIn(kind, messageIds);
+        var mentions = mentionRepository.findBySourceKindAndSourceIdInOrderById(MentionKind.from(kind), messageIds);
         Set<Long> userIds = mentions.stream()
                 .map(CommentMentionEntity::getMentionedUserId)
                 .collect(Collectors.toSet());
@@ -145,33 +176,22 @@ public class MentionService {
     @Transactional
     public void deleteFor(SourceKind kind, Collection<Long> messageIds) {
         if (!messageIds.isEmpty()) {
-            mentionRepository.deleteBySourceKindAndSourceIdIn(kind, messageIds);
+            mentionRepository.deleteBySourceKindAndSourceIdIn(MentionKind.from(kind), messageIds);
         }
     }
 
-    private static List<Long> candidatesOf(@Nullable List<Long> mentionedUserIds, Long authorId) {
-        if (mentionedUserIds == null) {
-            return List.of();
+    private record Source(MentionKind kind, Long messageId, Long authorId, @Nullable String body) {
+
+        Source(MessagePostedEvent event) {
+            this(MentionKind.from(event.kind()), event.messageId(), event.authorId(), event.body());
         }
-
-        List<Long> candidates = mentionedUserIds.stream()
-                .filter(Objects::nonNull)
-                .distinct()
-                .filter(userId -> !userId.equals(authorId))
-                .toList();
-        checkLimit(candidates.size());
-
-        return candidates;
     }
+
+    public record Revision(List<MentionResponse> linked, List<Long> added, Set<Long> removed) {}
 
     private static void checkLimit(int count) {
         if (count > MAX_MENTIONS) {
             throw new ApiException(DiscussionErrorKind.TOO_MANY_MENTIONS, Map.of("max", MAX_MENTIONS));
         }
-    }
-
-    private static Set<String> writtenHandles(@Nullable String body, List<CommentMentionEntity> previous, List<UserCardProjection> selected) {
-        return MentionValidator.written(body, Stream.concat(previous.stream().map(CommentMentionEntity::getHandle),
-                selected.stream().map(UserCardProjection::pseudo)).toList());
     }
 }

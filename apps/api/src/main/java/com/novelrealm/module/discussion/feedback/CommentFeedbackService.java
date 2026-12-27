@@ -7,6 +7,7 @@ import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.EmojiValidator;
 import com.novelrealm.module.discussion.message.MessagePostedEvent;
 import com.novelrealm.module.discussion.message.ReactionPostedEvent;
+import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.discussion.reaction.CommentReactionService;
 import com.novelrealm.module.discussion.reaction.CommentReactionsResponse;
 import com.novelrealm.module.discussion.reaction.ReactToCommentRequest;
@@ -69,6 +70,8 @@ public class CommentFeedbackService {
                     : new ReactionPostedEvent.Withdrawn(readerId, target));
         }
 
-        events.publishEvent(new DiscussionChangedEvent(target.chapterId(), target.kind()));
+        if (target.kind() != SourceKind.POST_COMMENT) {
+            events.publishEvent(new DiscussionChangedEvent(target.locationId(), target.kind()));
+        }
     }
 }

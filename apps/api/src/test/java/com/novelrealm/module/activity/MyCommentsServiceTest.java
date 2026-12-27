@@ -88,7 +88,7 @@ class MyCommentsServiceTest {
     }
 
     private static AuthoredChapterCommentProjection chapterComment(long id, int hoursAfterMidnight) {
-        return new AuthoredChapterCommentProjection(id, "Text", null, null, false, CHAPTER_ID,
+        return new AuthoredChapterCommentProjection(id, "Text", null, null, false, false, CHAPTER_ID,
                 MIDNIGHT.plusSeconds(hoursAfterMidnight * 3600L));
     }
 

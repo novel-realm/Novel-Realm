@@ -2,6 +2,7 @@ package com.novelrealm.module.discussion.thread;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -15,16 +16,11 @@ import com.novelrealm.module.discussion.feedback.CommentSummaryService;
 import com.novelrealm.module.discussion.feedback.CommentSummaryService.Feedback;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.SourceKind;
+import com.novelrealm.platform.stream.InboxClient;
 
-/**
- * Turns the messages under a chapter into their responses, with their authors, mentions, reactions and votes loaded in
- * one batch per kind for a whole page of threads, never one query per message.
- */
+/** Load authors, mentions, reactions and votes once per page, then assemble the visible threads. */
 @Service
-class ChapterCommentResponseService {
-
-    /** The two timestamps are set apart by the clock, not to the nanosecond: an edit is later than this. */
-    private static final long EDIT_TOLERANCE_SECONDS = 1;
+public class ChapterCommentResponseService {
 
     private final CommentSummaryService summaries;
 
@@ -32,78 +28,54 @@ class ChapterCommentResponseService {
         this.summaries = summaries;
     }
 
-    /**
-     * The threads opened by these roots, each with its replies of {@code repliesByRoot}.
-     *
-     * @param readerId the reader whose messages, reactions and votes are marked, or null for an anonymous reader
-     * @param hidden the members whose reactions and votes the reader does not see
-     */
     List<ChapterCommentResponse> threads(List<ChapterCommentEntity> roots,
             Map<Long, List<ChapterCommentEntity>> repliesByRoot, @Nullable Long readerId,
             HiddenMembersProjection hidden) {
-        List<ChapterCommentEntity> messages = Stream.concat(
-                roots.stream(), repliesByRoot.values().stream().flatMap(List::stream)).toList();
-        Feedback feedback = summaries.load(SourceKind.CHAPTER_COMMENT, messages, readerId, hidden);
+        var replies = repliesByRoot.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+                entry -> entry.getValue().stream().map(ThreadMessageProjection::chapter).toList()));
+
+        return render(roots.stream().map(ThreadMessageProjection::chapter).toList(), replies,
+                new Reader(SourceKind.CHAPTER_COMMENT, readerId, hidden, false));
+    }
+
+    public record Reader(SourceKind kind, @Nullable Long id, HiddenMembersProjection hidden, boolean removesOthers) {}
+
+    public List<ChapterCommentResponse> render(List<ThreadMessageProjection> roots, Map<Long, List<ThreadMessageProjection>> repliesByRoot,
+            Reader reader) {
+        var messages = Stream.concat(roots.stream(), repliesByRoot.values().stream().flatMap(List::stream)).toList();
+        Feedback feedback = summaries.load(reader.kind(), messages, reader.id(), reader.hidden());
 
         return roots.stream()
-                .filter(root -> !root.isDeleted() || repliesByRoot.containsKey(root.getId()))
-                .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
+                .filter(root -> !root.deleted() || repliesByRoot.containsKey(root.id()))
+                .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.id(), List.of()), feedback, reader.removesOthers()))
                 .toList();
     }
 
-    /** A message just posted by {@code author}, which carries no reply, reaction nor vote yet. */
-    static ChapterCommentResponse posted(
-            ChapterCommentEntity comment, UserCardProjection author, List<MentionResponse> kept) {
-        return toResponse(comment, List.of(), Feedback.posted(comment.getId(), author, kept));
+    static ChapterCommentResponse posted(ChapterCommentEntity comment, UserCardProjection author, List<MentionResponse> kept) {
+        return toResponse(ThreadMessageProjection.chapter(comment), List.of(), Feedback.posted(comment.getId(), author, kept), false);
     }
 
     private static ChapterCommentResponse toResponse(
-            ChapterCommentEntity comment, List<ChapterCommentEntity> replies, Feedback feedback) {
-        List<ChapterCommentResponse> replyResponses = replies.stream()
-                .map(reply -> toResponse(reply, List.of(), feedback))
-                .toList();
-        return comment.isDeleted()
-                ? tombstone(comment, replyResponses)
-                : liveResponse(comment, replyResponses, feedback);
-    }
+            ThreadMessageProjection comment, List<ThreadMessageProjection> replies, Feedback feedback, boolean removesOthers) {
+        var children = replies.stream().map(reply -> toResponse(reply, List.of(), feedback, removesOthers)).toList();
 
-    private static ChapterCommentResponse liveResponse(
-            ChapterCommentEntity comment, List<ChapterCommentResponse> replies, Feedback feedback) {
-        Long id = comment.getId();
-        boolean edited = comment.getUpdatedAt().isAfter(comment.getCreatedAt().plusSeconds(EDIT_TOLERANCE_SECONDS));
+        if (comment.deleted()) {
+            return new ChapterCommentResponse(
+                    comment.id(), null, null, null, null, true, false, false, comment.createdAt(), comment.updatedAt(),
+                    List.of(), null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, children, false, false, false);
+        }
+
         var summary = feedback.of(comment);
+        boolean covered = InboxClient.ignoresMark(comment.spoiler(), summary.mine());
+        var shown = covered ? comment.saying(InboxClient.spoilerLine()) : comment;
 
         return new ChapterCommentResponse(
-                id,
-                comment.getUserId(),
-                summary.pseudo(),
-                summary.avatarUrl(),
-                comment.getBody(),
-                false,
-                summary.mine(),
-                edited,
-                comment.getCreatedAt(),
-                comment.getUpdatedAt(),
-                summary.mentions(),
-                comment.getGifUrl(),
-                comment.getGifPreviewUrl(),
-                comment.getGifFavoriteKey(),
-                comment.getGifWidth(),
-                comment.getGifHeight(),
-                summary.reactions().reactions(),
-                summary.reactions().myReactions(),
-                summary.votes().likes(),
-                summary.votes().dislikes(),
-                summary.votes().myVote(),
-                replies,
-                summary.deletedAuthor());
-    }
-
-    private static ChapterCommentResponse tombstone(
-            ChapterCommentEntity comment, List<ChapterCommentResponse> replies) {
-        return new ChapterCommentResponse(
-                comment.getId(), null, null, null, null, true, false, false,
-                comment.getCreatedAt(), comment.getUpdatedAt(),
-                List.of(), null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replies, false);
+                comment.id(), comment.userId(), summary.pseudo(), summary.avatarUrl(), shown.body(), false,
+                summary.mine(), comment.edited(), comment.createdAt(), comment.updatedAt(),
+                covered ? List.of() : summary.mentions(),
+                shown.gifUrl(), shown.gifPreviewUrl(), shown.favoriteKey(), shown.gifWidth(), shown.gifHeight(),
+                summary.reactions().reactions(), summary.reactions().myReactions(),
+                summary.votes().likes(), summary.votes().dislikes(), summary.votes().myVote(), children,
+                summary.deletedAuthor(), comment.spoiler(), removesOthers || summary.mine());
     }
 }

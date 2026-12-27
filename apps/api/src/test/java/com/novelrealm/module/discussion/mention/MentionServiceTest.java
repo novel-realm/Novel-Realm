@@ -153,6 +153,21 @@ class MentionServiceTest {
     }
 
     @Test
+    void deletingACommentLeavesTheMentionOnAPostWithTheSameId() {
+        long author = reader("author");
+        long alice = reader("alice");
+        mentions.attach(message(author, "hi @alice"), List.of(alice));
+        var post = mentions.revisePost(MESSAGE_ID, author, "hi @alice", List.of(alice));
+        entities.clear();
+
+        mentions.deleteFor(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID));
+
+        assertThat(post.added()).containsExactly(alice);
+        assertThat(mentions.mentionsOf(SourceKind.CHAPTER_COMMENT, List.of(MESSAGE_ID), author)).isEmpty();
+        assertThat(mentions.revisePost(MESSAGE_ID, author, null, null).removed()).containsExactly(alice);
+    }
+
+    @Test
     void deletesTheMentionsOfDeletedMessages() {
         long author = reader("author");
         long alice = reader("alice");
