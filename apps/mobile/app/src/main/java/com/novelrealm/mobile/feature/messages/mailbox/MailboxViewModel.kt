@@ -59,6 +59,7 @@ internal class MailboxViewModel(
     private var loading: Job? = null
     private var depth = 1
     private val writes = Mutex()
+    private val cache = repository.currentCache
     private val requests = MailboxRequests(MailboxRequestRepositories(repository, messageRepository,
         directoryRepository), viewModelScope, { state.value }) { change -> state.update(change) }
     private val cacheable get() = filter == MailboxFilter.All && state.value.query.isEmpty()
@@ -99,7 +100,7 @@ internal class MailboxViewModel(
 
     private fun showCached() {
         if (state.value.lacksRows && cacheable) viewModelScope.launch {
-            repository.cachedInbox()?.let { cached -> state.update { it.standingIn(cached) } }
+            cache?.inbox()?.let { cached -> state.update { it.standingIn(cached) } }
         }
     }
 
@@ -158,7 +159,7 @@ internal class MailboxViewModel(
 
         val unread = if (more) null else liveRepository.unread().dataOrNull()
 
-        if (unread != null && cacheable) repository.cacheInbox(CachedInbox(page.items, page.nextCursor, unread))
+        if (unread != null && cacheable) cache?.saveInbox(CachedInbox(page.items, page.nextCursor, unread))
     }
 
     private fun change(action: MailboxAction.Change) = viewModelScope.launch {

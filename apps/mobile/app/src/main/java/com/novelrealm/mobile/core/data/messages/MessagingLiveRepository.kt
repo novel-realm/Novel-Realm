@@ -27,11 +27,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -47,6 +49,9 @@ private val KEEP_AFTER_LAST_COLLECTOR = 5.seconds
 
 /** A burst of messages, or a message and its receipts, is waited out this long: too short to be felt in a talk. */
 private val QUIET_PERIOD = 200.milliseconds
+
+/** Both openings and access changes refresh the screens. Only an opening calls for a delivery check. */
+internal data class MessagingUpdate(val event: MessagingStreamResponse, val opened: Boolean)
 
 /**
  * The messaging stream of this installation. Its id is read as the stream opens, off the main thread, and lets the
@@ -81,7 +86,7 @@ class MessagingLiveRepository(
 
     private var changes = 0L
 
-    private val stream: Flow<MessagingStreamResponse> = flow {
+    private val stream: Flow<MessagingUpdate> = flow {
         val policy = ReconnectionPolicy(timeSource = timeSource)
 
         while (true) {
@@ -90,7 +95,7 @@ class MessagingLiveRepository(
                     when (signal) {
                         LiveSignal.Opened -> {
                             policy.opened()
-                            publish(MessagingStreamResponse(null, null, EventKind.REFRESH, null, null))
+                            publish(MessagingStreamResponse(null, null, EventKind.REFRESH, null, null), opened = true)
                         }
                         is LiveSignal.Received -> if (signal.event.name == "messaging") {
                             decode(signal.event.data)?.let { publish(it) }
@@ -107,15 +112,27 @@ class MessagingLiveRepository(
         }
     }
 
+    private val online = MutableStateFlow(true)
+
+    /** Losing the network cancels the socket or its retry delay. The next network starts a fresh connection. */
+    fun networkChanged(available: Boolean) {
+        online.value = available
+    }
+
     // The stream outlives its last collector for a while: one opened before a sign-out would carry on as the account
     // that signed out, so it follows the session rather than its collectors alone.
-    val events = channelFlow {
-        signedIn.distinctUntilChanged().collectLatest { session -> if (session) stream.collect { send(it) } }
+    private val updates = channelFlow {
+        signedIn.combine(online) { session, available -> session && available }
+            .distinctUntilChanged()
+            .collectLatest { connect -> if (connect) stream.collect { send(it) } }
     }.shareIn(scope, SharingStarted.WhileSubscribed(KEEP_AFTER_LAST_COLLECTOR.inWholeMilliseconds))
+
+    val events = updates.map { it.event }
+    internal val sessionBursts = updates.filter { it.event.kind != EventKind.TYPING }.inBursts(QUIET_PERIOD)
 
     /** What changed according to [events], gathered so that several changes in a row are read again once. */
     val bursts: Flow<Set<MessagingStreamResponse>> =
-        events.filter { it.kind != EventKind.TYPING }.inBursts(QUIET_PERIOD)
+        sessionBursts.map { burst -> burst.mapTo(mutableSetOf()) { it.event } }
 
     /**
      * The unread counts. Every collector of [events] asks for them on the same event: a call that finds one on its way,
@@ -155,12 +172,13 @@ class MessagingLiveRepository(
         unreadCall = null
     }
 
-    private suspend fun FlowCollector<MessagingStreamResponse>.publish(event: MessagingStreamResponse) {
+    private suspend fun FlowCollector<MessagingUpdate>.publish(event: MessagingStreamResponse,
+        opened: Boolean = false) {
         if (event.kind != EventKind.TYPING) synchronized(unreadLock) { invalidateUnread() }
 
         if (event.kind != EventKind.TYPING) alerts.tryEmit(Unit)
 
-        emit(event)
+        emit(MessagingUpdate(event, opened))
     }
 
     private fun decode(data: String): MessagingStreamResponse? = try {
