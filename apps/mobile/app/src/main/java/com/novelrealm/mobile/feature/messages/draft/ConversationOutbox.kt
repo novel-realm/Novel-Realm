@@ -1,13 +1,8 @@
 package com.novelrealm.mobile.feature.messages.draft
 
-import com.novelrealm.client.model.DirectMemberResponse
-import com.novelrealm.client.model.DirectMentionResponse
 import com.novelrealm.client.model.DirectMessageResponse
-import com.novelrealm.client.model.EditRequest
-import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.MessagingStreamResponse
-import com.novelrealm.client.model.ReplyResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messageoutbox.MENTION_LIMIT
@@ -20,7 +15,6 @@ import com.novelrealm.mobile.core.data.messageoutbox.of
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.hasReason
-import com.novelrealm.mobile.feature.messages.bubble.editable
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNotice
@@ -28,7 +22,6 @@ import com.novelrealm.mobile.feature.messages.conversation.ConversationUiState
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
 import com.novelrealm.mobile.feature.messages.thread.changeTo
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
-import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
@@ -42,11 +35,10 @@ import kotlinx.coroutines.launch
 internal class ConversationOutbox(private val updates: ConversationUpdates,
     private val outbox: MessageOutboxRepository,
     private val refresh: suspend (Set<MessagingStreamResponse>) -> Unit) {
-    private var sent: SentDraft? = null
+    private var lastSentKey: String? = null
 
     /** Shows what the conversation [id] kept, then what becomes of it, for as long as the screen lives. */
     suspend fun follow(id: Long): Unit = coroutineScope {
-        change { it.reopened(updates.snapshot().messages) }
         launch {
             outbox.outcomes.filter { it.conversationId == id }.collect { outcome ->
                 if (outcome is SendOutcome.Declined) giveBack(outcome.keys) else updates.hear(outcome)
@@ -56,16 +48,21 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
             }
         }
 
+        // A cached withdrawal can restore the draft before the network answers. Type into that same draft.
+        outbox.change(id) { it.reopened(updates.snapshot()) }
         outbox.unsent.collect { unsent -> updates.show(unsent.of(id)) }
     }
 
     fun compose(action: ConversationAction) {
-        change { it.composed(action) }
+        val current = updates.snapshot()
+
+        change { it.composed(action, current) }
 
         val state = updates.snapshot()
 
         when (action) {
-            is ConversationAction.Reply, is ConversationAction.Edit ->
+            is ConversationAction.Reply, is ConversationAction.Edit, is ConversationAction.Share,
+            is ConversationAction.Gif ->
                 updates.submit { it.copy(focusField = true) }
             is ConversationAction.Mention -> if (state.draft.mentions.none { it.id == action.member.id }) {
                 // The name stays in the text as plain words: the member hears it, as under a chapter.
@@ -113,45 +110,37 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         val peer = current.chat?.takeIf { it.readOnly }?.member
         val confirmed = current.messages.confirmedKeys()
 
-        change { unsent -> unsent.without(confirmed).let { if (peer == null) it else it.closed(peer) } }
+        change { unsent ->
+            val remaining = unsent.without(confirmed).reopened(current)
+
+            if (peer == null) remaining else remaining.closed(peer)
+        }
     }
 
-    /** A request holds one message, the card before its text: what it has no room for stays in the field, for later. */
     private fun sendNew(id: Long, current: ConversationUiState) {
-        val parts = current.draft.split()
-        val room = when {
-            !current.firstRequest -> parts.size
-            current.requestTaken -> 0
-            else -> 1
-        }
-
-        if (room < parts.size) {
+        if (current.requestTaken) {
             updates.notify(ConversationNotice(UiText.Resource(R.string.messages_outbox_request_one_message)))
+
+            return
         }
 
-        if (room == 0) return
+        val entry = PendingMessage.from(current.draft)
 
-        val now = Instant.now()
-        val left = parts.drop(room).firstOrNull() ?: MessageDraft()
-        val entries = parts.take(room).mapIndexed { index, part ->
-            PendingMessage.from(part, now.plusMillis(index.toLong()))
-        }
-
-        sent = SentDraft(current.draft, entries, left)
-        outbox.send(id) { it.with(entries).copy(draft = left) }
+        lastSentKey = entry.key
+        outbox.send(id) { it.with(listOf(entry)).copy(draft = MessageDraft()) }
         updates.show(outbox.unsent.value.of(id))
     }
 
     private suspend fun edit(id: Long, draft: MessageDraft, messageId: Long) {
         updates.submit { it.copy(busy = true) }
 
-        when (val result = outbox.messages.edit(id, messageId, EditRequest(draft.text.trim(), draft.mentionedIds))) {
+        when (val result = outbox.messages.edit(id, messageId, draft.editRequest())) {
             is ApiResult.Success -> {
                 updates.submit { current ->
                     current.copy(messages = current.messages.map { if (it.id == messageId) result.data else it })
                 }
 
-                change { if (it.draft == draft) it.withoutEdit() else it.copy(stash = null) }
+                change { if (it.draft == draft) it.withoutEdit() else it }
             }
             is ApiResult.Error -> updates.notify(ConversationNotice(result.wording()))
         }
@@ -167,12 +156,9 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     private fun giveBack(declined: Set<String>) {
         updates.notify(ConversationNotice(UiText.Resource(R.string.error_api_community_terms_required)))
 
-        val (draft, entries, left) = sent ?: return
-        val unposted = entries.filter { it.key in declined }
-        val restored = if (unposted == entries) draft else unposted.firstOrNull()?.draft ?: return
-        val keys = unposted.mapTo(mutableSetOf()) { it.key }
+        val key = lastSentKey?.takeIf { it in declined } ?: return
 
-        change { if (it.draft.blank || it.draft == left) it.without(keys).copy(draft = restored) else it }
+        change { it.reworked(key) }
     }
 
     private fun change(change: (UnsentMessages) -> UnsentMessages) {
@@ -183,15 +169,10 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     }
 }
 
-/**
- * The last draft sent, the messages it made and what it [left] in the field: declining the rules of the community gives
- * it back whole.
- */
-private data class SentDraft(val draft: MessageDraft, val entries: List<PendingMessage>, val left: MessageDraft)
-
 private fun ConversationUpdates.show(unsent: UnsentMessages) = submit { state ->
-    state.copy(draft = unsent.draft, stash = unsent.stash,
-        pending = unsent.without(state.messages.confirmedKeys()).pending)
+    val current = unsent.without(state.messages.confirmedKeys()).reopened(state)
+
+    state.copy(draft = current.draft, pending = current.pending)
 }
 
 private fun ConversationUpdates.hear(outcome: SendOutcome) {
@@ -211,40 +192,3 @@ private fun ConversationUpdates.hear(outcome: SendOutcome) {
 
 private fun List<DirectMessageResponse>.confirmedKeys(): Set<String> =
     mapNotNullTo(mutableSetOf()) { it.clientId?.toString() }
-
-/** An edit left in the field is only taken up again while the server still accepts it. */
-private fun UnsentMessages.reopened(messages: List<DirectMessageResponse>): UnsentMessages {
-    val edited = draft.editingId ?: return this
-    val open = messages.any { it.id == edited && it.editable(Instant.now()) }
-
-    return if (open) this else withoutEdit()
-}
-
-private fun UnsentMessages.composed(action: ConversationAction): UnsentMessages = when (action) {
-    is ConversationAction.Text -> copy(draft = draft.copy(text = action.value))
-    is ConversationAction.Reply ->
-        copy(draft = draft.copy(reply = action.message.replyPreview(), editingId = null))
-    is ConversationAction.Edit -> copy(stash = stash ?: draft, draft = MessageDraft(
-        text = action.message.text.orEmpty(), editingId = action.message.id, mentions = action.message.mentions))
-    is ConversationAction.Gif -> copy(draft = draft.copy(kind = MessageKind.GIF, gif = action.gif, share = null))
-    is ConversationAction.Share -> copy(draft = draft.copy(kind = action.kind, share = action.card, gif = null))
-    is ConversationAction.Mention -> copy(draft = draft.mentioning(action))
-    ConversationAction.CancelContext ->
-        if (draft.editingId != null) withoutEdit() else copy(draft = draft.cancelled())
-    ConversationAction.ClearAttachment ->
-        copy(draft = MessageDraft(text = draft.text, mentions = draft.mentions, reply = draft.reply))
-    else -> this
-}
-
-/** The members whose name the text lost since they were picked no longer count towards the limit. */
-private fun MessageDraft.mentioning(mention: ConversationAction.Mention): MessageDraft {
-    val member = mention.member
-    val written = copy(text = mention.text).mentionedIds
-    val others = mentions.filter { it.id in written && it.id != member.id }
-
-    return copy(text = mention.text, mentions = (others + member.asMention()).take(MENTION_LIMIT))
-}
-
-private fun DirectMemberResponse.asMention() = DirectMentionResponse(avatarUrl, deleted, id, pseudo, handle = pseudo)
-
-private fun DirectMessageResponse.replyPreview() = ReplyResponse(text, id, kind, removed, senderId)
