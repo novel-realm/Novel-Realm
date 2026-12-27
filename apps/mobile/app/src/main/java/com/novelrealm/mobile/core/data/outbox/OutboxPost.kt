@@ -26,7 +26,8 @@ data class OutboxPost(val draft: PostDraft, val phase: OutboxPhase) {
 
     val reviewQuote: Boolean get() = draft.card != null && (draft.earlierVersionPublished || quoteAlreadyPosted)
 
-    val canRetry: Boolean get() = phase is OutboxPhase.Failed && !draft.earlierVersionPublished &&
+    val canRetry: Boolean get() = phase is OutboxPhase.Failed && draft.canPublish &&
+        !draft.earlierVersionPublished &&
         !draft.removedSincePublished && !reviewQuote
 }
 

@@ -1,10 +1,10 @@
 package com.novelrealm.mobile.core.data.composer
 
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import java.io.File
 import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /**
  * The queue of posts the outbox sends, one per account, in the file its [slot] names. It is written whole, through a
@@ -23,16 +23,14 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
     fun loadQueue(owner: String?): List<PostDraft> = synchronized(this) {
         val text = file(owner)?.let(::read) ?: return emptyList()
 
-        decoded { json.decodeFromString(queue, text) } ?: listOfNotNull(postDraft(text))
+        decoded { bookRefJson.decodeFromString(queue, text) } ?: listOfNotNull(postDraft(text))
     }
 
-    /** Keeps the posts of [owner]'s queue, whole, or forgets the slot once none is left. */
-    fun saveQueue(posts: List<PostDraft>, owner: String?) {
-        synchronized(this) {
-            val file = file(owner) ?: return
+    /** True once [owner]'s queue is on disk, or its slot is gone when no post is left. */
+    fun saveQueue(posts: List<PostDraft>, owner: String?): Boolean = synchronized(this) {
+        val file = file(owner) ?: return false
 
-            if (posts.isEmpty()) file.delete() else write(file, json.encodeToString(queue, posts))
-        }
+        if (posts.isEmpty()) !file.exists() || file.delete() else write(file, bookRefJson.encodeToString(queue, posts))
     }
 
     /** The queue of [owner] and its images leave the phone, including after sign-out. */
@@ -50,10 +48,8 @@ class PostDraftStore(private val root: File, private val account: () -> String?,
     private fun file(owner: String?): File? = owner?.let { File(root, "$slot-${it.hashCode().toUInt()}.json") }
 }
 
-private val json = Json { ignoreUnknownKeys = true }
-
 /** The post [text] holds, or null for a text this version cannot read. */
-internal fun postDraft(text: String): PostDraft? = decoded { json.decodeFromString<PostDraft>(text) }
+internal fun postDraft(text: String): PostDraft? = decoded { bookRefJson.decodeFromString<PostDraft>(text) }
 
 /** True once [text] replaced what [file] held, through a temporary file so that a crash never leaves half. */
 internal fun write(file: File, text: String): Boolean = try {

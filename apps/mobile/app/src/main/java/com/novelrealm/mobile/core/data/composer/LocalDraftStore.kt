@@ -1,8 +1,10 @@
 package com.novelrealm.mobile.core.data.composer
 
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -11,7 +13,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.Json
 
 /** What [screen] last did with the draft in [file]: it wrote it or, once [cleared], sent or erased it. */
 internal class DraftTouch(val file: File, val screen: Any, val cleared: Boolean)
@@ -70,8 +71,6 @@ class DraftFolder internal constructor(
     private val active: () -> Boolean,
     private val store: LocalDraftStore,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-
     /** The drafts of [owner] as a screen sends or erases them. */
     internal val clears: Flow<DraftTouch> = store.clears.filter { it.file.parent == owner.toString() }
 
@@ -87,6 +86,9 @@ class DraftFolder internal constructor(
     internal fun lastTouch(name: String): DraftTouch? = store.touches[key(name)]
 
     internal fun <T> save(name: String, serializer: KSerializer<T>, value: T?, screen: Any = this): Deferred<Boolean?> {
+        // Accept the keystroke in its session. An account switch may happen before the queued write runs.
+        if (!active()) return CompletableDeferred(false)
+
         store.touches[key(name)] = DraftTouch(key(name), screen, cleared = false)
 
         return store.enqueue(owner) { folder -> persist(File(folder, name), serializer, value) }
@@ -95,10 +97,8 @@ class DraftFolder internal constructor(
     private fun key(name: String) = File(owner.toString(), name)
 
     private fun <T> persist(file: File, serializer: KSerializer<T>, value: T?): Boolean {
-        if (!active()) return false
-
         return if (value == null) file.delete()
-        else decoded { json.encodeToString(serializer, value) }?.let { write(file, it) } ?: false
+        else decoded { bookRefJson.encodeToString(serializer, value) }?.let { write(file, it) } ?: false
     }
 
     /** Reconcile a lost save response in the same queued operation as the read, ahead of any new typing. */
@@ -106,10 +106,10 @@ class DraftFolder internal constructor(
         val result = store.enqueue(owner) { folder ->
             val file = File(folder, name)
             val text = read(file) ?: return@enqueue null
-            val original = decoded { json.decodeFromString(serializer, text) } ?: return@enqueue null
+            val original = decoded { bookRefJson.decodeFromString(serializer, text) } ?: return@enqueue null
             val remaining = pending(original)
 
-            if (remaining != original) persist(file, serializer, remaining)
+            if (remaining != original && active()) persist(file, serializer, remaining)
 
             remaining
         }

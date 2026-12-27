@@ -45,6 +45,23 @@ class LocalDraftStoreTest {
     }
 
     @Test
+    fun aWriteAcceptedBeforeAnAccountSwitchFinishesInTheOriginalFolder() = runTest {
+        var owner = 7L
+        val store = LocalDraftStore(backgroundScope, { folder.root }) { owner }
+        val first = requireNotNull(store.open())
+        first.save("post", String.serializer(), "Last edit")
+
+        owner = 8L
+        first.save("post", String.serializer(), "Too late")
+        runCurrent()
+
+        assertNull(store.open()?.load("post", String.serializer()))
+
+        owner = 7L
+        assertEquals("Last edit", first.load("post", String.serializer()))
+    }
+
+    @Test
     fun aFailedOpenAndDamagedTextDoNotDisableFutureWrites() = runTest {
         var offline = true
         val store = LocalDraftStore(backgroundScope, { if (offline) throw IOException() else folder.root }) { 1L }
