@@ -265,6 +265,30 @@ class ProfilePagerTest {
     }
 
     @Test
+    fun aRowReadAgainDuringItsRevealStaysAsTheServerLastSaidUntilTheNextReveal() = runTest {
+        val reply = CompletableDeferred<ApiResult<Entry>>()
+        var listed = Entry(1, "Veiled")
+        val pager = ProfilePager(this, Entry::id) { ApiResult.Success(ProfileSlice(listOf(listed), null)) }
+        val keep: (Entry, Entry) -> Entry = { row, _ -> row }
+
+        pager.load(first = true)
+        testScheduler.runCurrent()
+        pager.reveal(1, keep) { reply.await() }
+        testScheduler.runCurrent()
+
+        listed = Entry(1, "Veiled again")
+        pager.refresh()
+        testScheduler.runCurrent()
+        reply.complete(ApiResult.Success(Entry(1, "The old ending")))
+        testScheduler.runCurrent()
+        assertEquals(listOf(listed), pager.page.value.items)
+
+        pager.reveal(1, keep) { ApiResult.Success(Entry(1, "The new ending")) }
+        testScheduler.runCurrent()
+        assertEquals(listOf(Entry(1, "The new ending")), pager.page.value.items)
+    }
+
+    @Test
     fun theNextPageAskedDuringAReturnWaitsForItsCursor() = runTest {
         val reply = CompletableDeferred<ApiResult<ProfileSlice<Entry>>>()
         val cursors = mutableListOf<String?>()

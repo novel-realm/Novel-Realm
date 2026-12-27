@@ -53,3 +53,13 @@ internal fun commentRows(comments: List<MemberCommentResponse>): List<CommentRow
 internal val MemberCommentResponse.rowId: Long get() = id * 2 + if (kind == MemberCommentKind.PASSAGE) 1 else 0
 
 internal val MemberCommentResponse.rowKey: String get() = "${kind.value}/$id"
+
+internal fun MemberCommentResponse.withRevealedContent(open: MemberCommentResponse): MemberCommentResponse {
+    val changed = spoiler != open.spoiler || edited != open.edited
+
+    if (!spoilerHidden || open.spoilerHidden || changed) return this
+
+    return copy(spoilerHidden = false, chapterTitle = open.chapterTitle, chapterRef = open.chapterRef,
+        passageExcerpt = open.passageExcerpt, body = open.body, gifUrl = open.gifUrl,
+        gifPreviewUrl = open.gifPreviewUrl, mentions = open.mentions)
+}
