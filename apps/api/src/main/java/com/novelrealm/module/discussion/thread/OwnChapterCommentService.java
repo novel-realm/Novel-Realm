@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -31,7 +30,6 @@ class OwnChapterCommentService {
 
     private final ChapterCommentRepository commentRepository;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
     private final ChapterCommentResponseService responses;
     private final CommentDiscussionService discussion;
     private final ApplicationEventPublisher events;
@@ -41,14 +39,12 @@ class OwnChapterCommentService {
     OwnChapterCommentService(CommunityPolicyService policy,
             ChapterCommentRepository commentRepository,
             UserDirectoryService userDirectory,
-            CommunityReportService reports,
             ChapterCommentResponseService responses,
             CommentDiscussionService discussion,
             ApplicationEventPublisher events) {
         this.policy = policy;
         this.commentRepository = commentRepository;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.responses = responses;
         this.discussion = discussion;
         this.events = events;
@@ -107,7 +103,7 @@ class OwnChapterCommentService {
     private List<ChapterCommentEntity> liveRepliesOf(ChapterCommentEntity comment, HiddenMembersProjection hidden) {
         return comment.isRoot()
                 ? commentRepository.findVisibleRepliesOf(List.of(comment.getId()), hidden.asParameter(),
-                        reports.reportedBy(comment.getUserId(), Target.CHAPTER_COMMENT))
+                        userDirectory.reportedBy(comment.getUserId(), Target.CHAPTER_COMMENT))
                 : List.of();
     }
 }

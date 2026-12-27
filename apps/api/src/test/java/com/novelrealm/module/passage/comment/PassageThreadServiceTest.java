@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -39,7 +38,7 @@ class PassageThreadServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final PassageCommentResponseService responses = mock(PassageCommentResponseService.class);
     private final PassageThreadService service = new PassageThreadService(annotationRepository,
-            userDirectory, mock(CommunityReportService.class), responses);
+            userDirectory, responses);
 
     @BeforeEach
     void signIn() {

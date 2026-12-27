@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.passage.annotation.AnchorRequest;
@@ -24,17 +23,14 @@ class PassageThreadService {
 
     private final PassageAnnotationRepository annotationRepository;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
     private final PassageCommentResponseService responses;
 
     PassageThreadService(
             PassageAnnotationRepository annotationRepository,
             UserDirectoryService userDirectory,
-            CommunityReportService reports,
             PassageCommentResponseService responses) {
         this.annotationRepository = annotationRepository;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.responses = responses;
     }
 
@@ -65,7 +61,7 @@ class PassageThreadService {
 
         return annotationRepository.findThread(chapterId, named.textHash(),
                         userDirectory.hiddenFrom(readerId).asParameter(),
-                        reports.reportedBy(readerId, Target.PASSAGE_COMMENT)).stream()
+                        userDirectory.reportedBy(readerId, Target.PASSAGE_COMMENT)).stream()
                 .filter(comment -> comment.getBlockIndex() == named.blockIndex())
                 .filter(comment -> neighboursMatch(comment.anchor(), named))
                 .toList();
@@ -84,7 +80,7 @@ class PassageThreadService {
         Long author = comment.getUserId();
         var hidden = userDirectory.hiddenFrom(author);
         var replies = comment.isRoot() ? annotationRepository.findThread(comment.getChapterId(), comment.getTextHash(),
-                        hidden.asParameter(), reports.reportedBy(author, Target.PASSAGE_COMMENT)).stream()
+                        hidden.asParameter(), userDirectory.reportedBy(author, Target.PASSAGE_COMMENT)).stream()
                 .filter(row -> !row.isRoot() && row.getThreadRoot().getId().equals(comment.getId())).toList()
                 : List.<PassageAnnotationEntity>of();
 

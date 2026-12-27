@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
 import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
@@ -40,19 +39,17 @@ class ReviewService {
     private final CommunityPolicyService policy;
     private final ReviewRepository reviewRepository;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
     private final NovelCatalogService novelCatalog;
     private final WorkMergeLogService mergeLog;
     private final ApplicationEventPublisher events;
 
     ReviewService(
             CommunityPolicyService policy,
-            ReviewRepository reviewRepository, UserDirectoryService userDirectory, CommunityReportService reports,
+            ReviewRepository reviewRepository, UserDirectoryService userDirectory,
             NovelCatalogService novelCatalog, WorkMergeLogService mergeLog, ApplicationEventPublisher events) {
         this.policy = policy;
         this.reviewRepository = reviewRepository;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.novelCatalog = novelCatalog;
         this.mergeLog = mergeLog;
         this.events = events;
@@ -65,7 +62,7 @@ class ReviewService {
         Long readerId = userDirectory.requireIdByEmail(email);
         PageRequest request = PageResponse.boundedRequest(page, size).withSort(NEWEST_FIRST);
         Page<ReviewEntity> reviews = reviewRepository.findByNovelIdAndUserIdNotInAndIdNotIn(workId,
-                userDirectory.hiddenFrom(readerId).asParameter(), reports.reportedBy(readerId, Target.REVIEW), request);
+                userDirectory.hiddenFrom(readerId).asParameter(), userDirectory.reportedBy(readerId, Target.REVIEW), request);
 
         Set<Long> authorIds = reviews.stream().map(ReviewEntity::getUserId).collect(Collectors.toSet());
         Map<Long, UserCardProjection> authors = userDirectory.cardsByIds(authorIds);

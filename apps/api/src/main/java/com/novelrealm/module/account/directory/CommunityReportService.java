@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.failure.AccountErrorKind;
-import com.novelrealm.module.account.user.UserRepository;
 import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.ErrorKind.Platform;
 
@@ -22,19 +21,14 @@ public class CommunityReportService {
 
     public enum Target { MEMBER, POST, REPLY, CHAPTER_COMMENT, PASSAGE_COMMENT, REVIEW, MESSAGE, CONVERSATION }
 
-    /** Nothing has this id: it stands in an empty list, which a {@code not in} of JPQL cannot take. */
-    private static final long NOTHING = 0L;
-
     private final JdbcClient jdbc;
     private final CommunityPolicyService policy;
     private final ReportMediaService media;
-    private final UserRepository users;
 
-    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media, UserRepository users) {
+    CommunityReportService(JdbcClient jdbc, CommunityPolicyService policy, ReportMediaService media) {
         this.jdbc = jdbc;
         this.policy = policy;
         this.media = media;
-        this.users = users;
     }
 
     /**
@@ -114,16 +108,6 @@ public class CommunityReportService {
                         AND again.kind = r.kind AND again.target_id = r.target_id
                         AND again.reviewed_at IS NULL AND again.expired_at IS NULL)
                 """).param("settled", settled).update();
-    }
-
-    /**
-     * What {@code reader} reported of a kind: it leaves everything they read, reviewed or not, as a reported post does.
-     * Never empty, to bind to a {@code not in}; an anonymous reader reported nothing.
-     */
-    public Collection<Long> reportedBy(@Nullable Long reader, Target kind) {
-        List<Long> reported = reader == null ? List.of() : users.reportedBy(reader, kind.name());
-
-        return reported.isEmpty() ? List.of(NOTHING) : reported;
     }
 
     /** Project only reportable fields. A conversation report has no access to the transcript. */

@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
@@ -37,19 +36,16 @@ class ChapterThreadService {
     private final ChapterCommentRepository commentRepository;
     private final ChapterLookupService chapterCatalog;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
     private final ChapterCommentResponseService responses;
 
     ChapterThreadService(
             ChapterCommentRepository commentRepository,
             ChapterLookupService chapterCatalog,
             UserDirectoryService userDirectory,
-            CommunityReportService reports,
             ChapterCommentResponseService responses) {
         this.commentRepository = commentRepository;
         this.chapterCatalog = chapterCatalog;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.responses = responses;
     }
 
@@ -60,7 +56,7 @@ class ChapterThreadService {
         Pageable pageable = request.bounded();
         Long readerId = email == null ? null : userDirectory.requireIdByEmail(email);
         HiddenMembersProjection hidden = userDirectory.hiddenFrom(readerId);
-        Collection<Long> reported = reports.reportedBy(readerId, Target.CHAPTER_COMMENT);
+        Collection<Long> reported = userDirectory.reportedBy(readerId, Target.CHAPTER_COMMENT);
         Page<ChapterCommentEntity> roots = switch (request.order()) {
             case DISCUSSED -> commentRepository.findRootsDiscussed(chapterId, hidden.asParameter(), reported, pageable);
             case RECENT -> commentRepository.findRootsRecent(chapterId, hidden.asParameter(), reported, pageable);

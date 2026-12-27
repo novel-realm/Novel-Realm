@@ -20,7 +20,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.HiddenMembersProjection;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.comment.ChapterCommentEntity;
@@ -53,7 +52,6 @@ class OwnChapterCommentServiceTest {
     private final OwnChapterCommentService service = new OwnChapterCommentService(mock(CommunityPolicyService.class),
             commentRepository,
             userDirectory,
-            mock(CommunityReportService.class),
             new ChapterCommentResponseService(new CommentSummaryService(userDirectory, mentions, reactions, votes)),
             new CommentDiscussionService(mentions, reactions, votes, events),
             events);

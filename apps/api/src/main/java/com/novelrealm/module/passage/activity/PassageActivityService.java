@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.account.directory.CommunityReportService.Target;
-import com.novelrealm.module.account.directory.CommunityReportService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.discussion.live.DiscussionChangedEvent;
 import com.novelrealm.module.discussion.message.DiscussionErrorKind;
@@ -46,7 +45,6 @@ class PassageActivityService {
     private final PassageAnnotationRepository annotationRepository;
     private final PassageAnchorService anchorService;
     private final UserDirectoryService userDirectory;
-    private final CommunityReportService reports;
 
     private final CommunityPolicyService policy;
     private final ApplicationEventPublisher events;
@@ -55,13 +53,11 @@ class PassageActivityService {
             PassageAnnotationRepository annotationRepository,
             PassageAnchorService anchorService,
             UserDirectoryService userDirectory,
-            CommunityReportService reports,
             ApplicationEventPublisher events) {
         this.policy = policy;
         this.annotationRepository = annotationRepository;
         this.anchorService = anchorService;
         this.userDirectory = userDirectory;
-        this.reports = reports;
         this.events = events;
     }
 
@@ -72,7 +68,7 @@ class PassageActivityService {
         Collection<Long> hidden = userDirectory.hiddenFrom(userId).asParameter();
 
         List<CommentTallyProjection> comments = annotationRepository.tallyComments(chapterId, hidden,
-                reports.reportedBy(userId, Target.PASSAGE_COMMENT));
+                userDirectory.reportedBy(userId, Target.PASSAGE_COMMENT));
         List<ReactionTallyProjection> reactions = annotationRepository.tallyReactions(chapterId, userId, hidden);
 
         Map<Integer, BlockActivity> activityByBlock = new TreeMap<>();
