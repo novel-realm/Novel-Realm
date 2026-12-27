@@ -19,16 +19,18 @@ import com.novelrealm.baselineprofile.journey.retrying
 import com.novelrealm.baselineprofile.journey.tab
 import java.util.regex.Pattern
 
-// The labels of the Fil, the composer, La Forge and the profiles, as Screens.kt does for the other screens. None of
-// these journeys touches what writes to the server: « Publier » in the composer, « Enregistrer », « Appliquer », the
+// The labels of the Fil, the bubble, La Forge and the profiles, as Screens.kt does for the other screens. None of
+// these journeys touches what writes to the server: « Publier » in the bubble, « Enregistrer », « Appliquer », the
 // buttons that follow, like or send.
 private val FEED_TAB: BySelector = By.text("Fil")
 private val FEED_POST: BySelector = By.desc("Répondre")
-private val POST_TIME: BySelector = By.text(Pattern.compile(" · .+"))
+private val POST_TIME: BySelector = By.text(
+    Pattern.compile("(?:à l’instant|\\d{1,2} [\\p{L}.]+(?: \\d{4})?)(?: · modifié)?")
+)
+
 private val POST_PAGE: BySelector = By.desc("Actions de la publication")
 private val COMPOSE_BUTTON: BySelector = By.desc("Publier")
-private val COMPOSER_TITLE: BySelector = By.text("Nouvelle publication")
-private val COMPOSER_CARDS: BySelector = By.text("Carte")
+private val QUOTE_TOOL: BySelector = By.desc("Citation")
 private val MY_QUOTES: BySelector = By.text("Mes citations")
 private val CLOSE: BySelector = By.desc("Fermer")
 private val QUOTE_CARD: BySelector = By.desc(Pattern.compile("(?s).{40,}"))
@@ -99,12 +101,13 @@ fun UiDevice.backToFeed() {
     await(FEED_POST, "the posts of the Fil")
 }
 
-fun UiDevice.browseComposer() {
-    clickUntil(COMPOSER_TITLE, "the composer") { findObject(COMPOSE_BUTTON) }
-    clickUntil(MY_QUOTES, "the quote cards of the composer") { findObject(COMPOSER_CARDS) }
-    fling("the quote cards of the composer", Direction.DOWN)
-    clickUntil(COMPOSER_TITLE, "the composer after its quote cards") { findObject(CLOSE) }
-    clickUntil(FEED_POST, "the Fil after the composer") { findObject(CLOSE) }
+fun UiDevice.browseBubble() {
+    clickUntil(QUOTE_TOOL, "the post bubble") { findObject(COMPOSE_BUTTON) }
+    clickUntil(MY_QUOTES, "the quote drawer") { findObject(QUOTE_TOOL) }
+    fling("the quote drawer", Direction.DOWN)
+    clickUntil(QUOTE_TOOL, "the bubble after the drawer") { findObject(CLOSE) }
+    pressBack()
+    await(FEED_POST, "the Fil after the bubble")
 }
 
 fun UiDevice.openGallery() {

@@ -14,7 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The frames of the social screens: the Fil and its posts, the composer, the gallery of quote cards and La Forge, the
+ * The frames of the social screens: the Fil and its posts, the bubble, the gallery of quote cards and La Forge, the
  * editing of the profile's showcase, pinned quote and shared shelves, the member lists and the public profile of
  * another member. Each journey also checks that its screen shows its content, and none writes to the server. Each
  * iteration starts a new process on the library, then goes where the measurement starts.
@@ -51,7 +51,7 @@ class SocialJourneys {
     }
 
     @Test
-    fun openComposerAndClose() = journey(setup = { device.openFeed() }) { device.browseComposer() }
+    fun openBubbleAndClose() = journey(setup = { device.openFeed() }) { device.browseBubble() }
 
     @Test
     fun browseGallery() = journey(setup = {
