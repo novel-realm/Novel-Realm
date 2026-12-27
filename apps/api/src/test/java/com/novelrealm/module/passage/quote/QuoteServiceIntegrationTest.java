@@ -42,6 +42,7 @@ class QuoteServiceIntegrationTest {
 
     @Autowired private JdbcClient jdbc;
     @Autowired private QuoteService quotes;
+    @Autowired private QuoteCollectionService collection;
     @Autowired private TransactionTemplate transaction;
 
     private String email;
@@ -89,6 +90,33 @@ class QuoteServiceIntegrationTest {
         Works.remove(jdbc, List.of(novel));
         jdbc.sql("DELETE FROM users WHERE id = ?").param(member).update();
         Files.deleteIfExists(photo);
+    }
+
+    @Test
+    void aLookbackLongerThanTheHistoryOfTheLibraryIncludesEveryQuote() {
+        var history = new QuoteListRequest(null, null, null, Integer.MAX_VALUE, 0, 20, null);
+
+        assertThat(collection.list(email, history)).extracting(QuoteResponse::id).containsExactly(quote);
+    }
+
+    @Test
+    void repeatedNovelFiltersFollowMergesWithoutOpeningAnUnknownSelection() {
+        long absorbed = -novel;
+        long older = absorbed - 1;
+        jdbc.sql("""
+                INSERT INTO work_merge(kept_novel_id, absorbed_novel_id, absorbed_title)
+                VALUES (?, ?, 'Old'), (?, ?, 'Older')
+                """).params(novel, absorbed, absorbed, older).update();
+
+        try {
+            var selection = new QuoteListRequest(null, "sea", null, 0, 0, 20, List.of(older, absorbed));
+            var unknown = new QuoteListRequest(null, null, null, 0, 0, 20, List.of(older - 1));
+
+            assertThat(collection.list(email, selection)).extracting(QuoteResponse::id).containsExactly(quote);
+            assertThat(collection.list(email, unknown)).isEmpty();
+        } finally {
+            jdbc.sql("DELETE FROM work_merge WHERE absorbed_novel_id IN (?, ?)").params(absorbed, older).update();
+        }
     }
 
     @Test

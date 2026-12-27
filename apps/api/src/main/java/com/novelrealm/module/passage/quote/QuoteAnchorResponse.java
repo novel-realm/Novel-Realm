@@ -32,13 +32,14 @@ public record QuoteAnchorResponse(
         @Nullable NovelRefResponse novelRef,
         @Nullable ChapterRefResponse chapterRef
 ) {
-    static QuoteAnchorResponse of(ChapterResponse chapter, PassageAnnotationEntity quote, LocatorProjection located) {
+    static QuoteAnchorResponse of(ChapterResponse chapter, PassageAnnotationEntity quote, LocatorProjection located,
+            boolean showTitle) {
         Anchor anchor = quote.anchor();
         QuoteSpan span = quote.getQuoteSpan();
         int blockCount = span == null ? 1 : span.endBlockIndex() - anchor.blockIndex() + 1;
 
         return new QuoteAnchorResponse(true, anchor.blockIndex(), chapter.id(), chapter.novelId(),
                 anchor.textHash(), anchor.prevHash(), anchor.nextHash(), blockCount, span == null ? null : span.hash(),
-                located.novel(chapter.novelId(), chapter.id()), located.chapter(chapter.id()));
+                located.novel(chapter.novelId(), chapter.id()), located.chapter(chapter.id(), showTitle));
     }
 }

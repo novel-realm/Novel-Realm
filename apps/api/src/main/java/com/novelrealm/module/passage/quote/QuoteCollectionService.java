@@ -3,6 +3,7 @@ package com.novelrealm.module.passage.quote;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -11,7 +12,6 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -31,6 +31,7 @@ import com.novelrealm.module.passage.quote.QuoteRepository.QuoteSearch;
 import com.novelrealm.module.passage.quote.QuoteResponse.QuotePlace;
 import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 import com.novelrealm.module.passage.quotecard.QuoteCardService;
+import com.novelrealm.platform.web.PageResponse;
 
 /**
  * The collection of quotes of a reader. Every filter and the order apply in the database, never to the page received:
@@ -39,7 +40,6 @@ import com.novelrealm.module.passage.quotecard.QuoteCardService;
 @Service
 class QuoteCollectionService {
 
-    private static final int MAX_PAGE_SIZE = 50;
     private static final String EVERY_TEXT = "%";
     private static final String LIKE_ESCAPE = "!";
     private static final List<String> LIKE_WILDCARDS = List.of("%", "_");
@@ -69,8 +69,7 @@ class QuoteCollectionService {
     @Transactional(readOnly = true)
     Page<QuoteResponse> list(String email, QuoteListRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
-        Pageable pageable = PageRequest.of(
-                Math.max(request.page(), 0), Math.clamp(request.size(), 1, MAX_PAGE_SIZE), order(request));
+        Pageable pageable = PageResponse.boundedRequest(request.page(), request.size()).withSort(order(request));
 
         Page<PassageAnnotationEntity> quotes = findQuotes(userId, request, pageable);
         Map<Long, ChapterResponse> chapters = chapterCatalog.chaptersByIds(
@@ -124,38 +123,33 @@ class QuoteCollectionService {
     }
 
     private Page<PassageAnnotationEntity> findQuotes(Long userId, QuoteListRequest request, Pageable pageable) {
-        String pattern = likePattern(request.search());
-        Instant since = since(request.days());
+        var novels = new LinkedHashSet<>(Objects.requireNonNullElse(request.novelIds(), List.<Long>of()));
 
-        if (request.novelId() == null) {
-            return quoteRepository.findQuotes(new QuoteSearch(userId, List.of(), pattern, since), pageable);
+        if (request.novelId() != null) {
+            novels.add(request.novelId());
         }
 
-        List<Long> chapterIds = novelCatalog.currentWorkId(request.novelId()).stream()
-                .flatMap(novelId -> chapterCatalog.chaptersOfNovel(novelId).stream())
-                .map(ChapterResponse::id)
-                .toList();
-        if (chapterIds.isEmpty()) {
-            return Page.empty(pageable);
-        }
+        var search = new QuoteSearch(userId, novelCatalog.currentWorkIds(novels), likePattern(request.search()), since(request.days()));
 
-        return quoteRepository.findQuotesInChapters(new QuoteSearch(userId, chapterIds, pattern, since), pageable);
+        return quoteRepository.findQuotes(search, pageable);
     }
 
     /** The order asked for, the id breaking ties: quotes of the same second would otherwise move between pages. */
     private static Sort order(QuoteListRequest request) {
         Sort.Direction direction = request.oldestFirst() ? Sort.Direction.ASC : Sort.Direction.DESC;
 
-        return Sort.by(direction, "createdAt", "id");
+        return Sort.by(direction, "created_at", "id");
     }
 
     private static Instant since(int days) {
-        return days > 0 ? Instant.now().minus(Duration.ofDays(days)) : Instant.EPOCH;
+        Instant start = days > 0 ? Instant.now().minus(Duration.ofDays(days)) : Instant.EPOCH;
+
+        return start.isBefore(Instant.EPOCH) ? Instant.EPOCH : start;
     }
 
     /**
      * The {@code like} pattern of a search, every text for a blank one. The wildcards of SQL are escaped, since the
-     * reader looks for these characters themselves, with {@code !}, which needs no escaping in Java nor in JPQL.
+     * reader looks for these characters themselves, with {@code !}, which needs no escaping in Java nor in SQL.
      */
     private static String likePattern(@Nullable String search) {
         if (search == null || search.isBlank()) {
