@@ -77,7 +77,8 @@ class ReaderViewModel(
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<ReaderRoute>()
-    private val reading = MutableStateFlow(ReaderUiState(route = route, preferences = readerPreferences.settings()))
+    private val reading = MutableStateFlow(ReaderUiState(route = route, preferences = readerPreferences.settings(),
+        askedQuoteId = route.quoteId.takeUnless { savedStateHandle.passageOpened }))
 
     val uiState: StateFlow<ReaderUiState> = combine(reading, readerPreferences.settingsChanges()) { state, settings ->
         state.copy(preferences = settings)
@@ -115,13 +116,12 @@ class ReaderViewModel(
             ReaderAction.Paused -> pause()
             is ReaderAction.ReadTime -> progress.readTime(action)
             ReaderAction.ToggleFavorite -> toggleBookmark()
-            ReaderAction.ThreadOpened -> {
-                savedStateHandle.threadOpened = true
-                reading.update { it.copy(thread = null) }
+            ReaderAction.ThreadOpened, ReaderAction.QuoteOpened -> {
+                savedStateHandle.passageOpened = true
+                reading.update { it.copy(thread = null, askedQuoteId = null) }
             }
 
-            ReaderAction.CommunityPending, is ReaderAction.DismissNotice, ReaderAction.DismissFailure,
-            is ReaderAction.PulledShown -> reading.update { it.heard(action, ++noticeId) }
+            is ReaderAction.Heard -> reading.update { it.heard(action, ++noticeId) }
             ReaderAction.RetryCommunity -> viewModelScope.launch { gate.retry(opened) }
             else -> readerPreferences.apply(action)
         }
@@ -225,7 +225,7 @@ class ReaderViewModel(
     /** Places the passage of the route by the [anchors] of its chapter, then asks for its thread, if it names one. */
     private suspend fun locate(anchors: ChapterAnchors) {
         val landing = route.passageTarget(anchorRepository)?.let(anchors::land)
-        val thread = route.threadAt(landing).takeUnless { savedStateHandle.threadOpened }
+        val thread = route.threadAt(landing).takeUnless { savedStateHandle.passageOpened }
 
         reading.update { it.located(landing, thread, ++noticeId) }
     }

@@ -6,10 +6,12 @@ import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
+import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.isTransient
+import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.opening.Opening
@@ -29,7 +31,8 @@ const val NO_COMMENT = -1L
 /**
  * The reader on the chapter [chapterId] of the phone's database. [block] is the passage to reach and highlight, as a
  * quote or a passage comment asks; [commentId] the comment to show; [anchor] where the passage of [block] was written
- * (`StoredAnchor.encode`), which the reader places on its text rather than trusting [block].
+ * (`StoredAnchor.encode`), which the reader places on its text rather than trusting [block]; [quoteId] the member's
+ * own quote whose card opens there.
  */
 @Serializable
 data class ReaderRoute(
@@ -37,6 +40,7 @@ data class ReaderRoute(
     val block: Int? = null,
     val commentId: Long? = null,
     val anchor: String? = null,
+    val quoteId: Long? = null,
 ) : NavKey, TracedRoute {
     override val opening: Opening get() = Opening.Reader
 
@@ -90,6 +94,12 @@ data class ReaderNavigation(
     val onCreateCard: (CardSource) -> Unit = {},
     /** “Send in a message” for the chapter read: the root opens its sheet over the reader. */
     val onSendTo: (MessageShareResponse) -> Unit = {},
+    /** Opens the sharing sheet with the saved quote and its current design. */
+    val onShareQuote: (CardSource) -> Unit,
+    /** The drawer of the member's quotes. */
+    val attachments: AttachmentPanel,
+    /** The chapter one of these quotes was taken from, when the reader shows another. */
+    val onOpenChapter: (CommunityChapter) -> Unit,
     /** The page of the novel being read, by its id on the phone. */
     val onOpenNovel: (Long) -> Unit = {},
     /** The page of the chapter on its site, in the WebView. */
@@ -100,12 +110,12 @@ data class ReaderNavigation(
 // death of the process: the reader keeps the chapter it shows under a key of its own, apart from the route's names.
 private const val READING_CHAPTER_KEY = "readingChapterId"
 
-private const val THREAD_OPENED_KEY = "threadOpened"
+private const val PASSAGE_OPENED_KEY = "passageOpened"
 
-/** Whether the thread the route asks for opened already: it opens once, even after the death of the process. */
-internal var SavedStateHandle.threadOpened: Boolean
-    get() = get<Boolean>(THREAD_OPENED_KEY) == true
-    set(opened) = set(THREAD_OPENED_KEY, opened)
+/** Whether the thread or the card the route asks for opened: once is enough, even after the death of the process. */
+internal var SavedStateHandle.passageOpened: Boolean
+    get() = get<Boolean>(PASSAGE_OPENED_KEY) == true
+    set(opened) = set(PASSAGE_OPENED_KEY, opened)
 
 /** The chapter the reader showed last, or the route's before it showed any. */
 internal fun SavedStateHandle.readingChapter(): Long =

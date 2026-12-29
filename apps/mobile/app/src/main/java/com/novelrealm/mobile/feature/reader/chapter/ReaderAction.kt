@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
+import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 
@@ -10,6 +12,8 @@ sealed interface ReaderAction {
 
     data class CreateCard(val source: CardSource) : ReaderAction
 
+    data class ShareQuote(val source: CardSource) : ReaderAction
+
     data class OpenUser(val userId: Long) : ReaderAction
 
     /** Opens the page of the novel being read, as Mihon's title of the reader. */
@@ -17,8 +21,11 @@ sealed interface ReaderAction {
 
     data object OpenPrevious : ReaderAction
 
+    /** What only the state of the reader hears of: nothing is loaded nor written for it. */
+    sealed interface Heard : ReaderAction
+
     /** An action of the community asked on a chapter the server has no id for yet, or will not have. */
-    data object CommunityPending : ReaderAction
+    data object CommunityPending : Heard
 
     /** The member asks again for the community of a novel the server did not name. */
     data object RetryCommunity : ReaderAction
@@ -40,13 +47,27 @@ sealed interface ReaderAction {
     /** The thread the reader was opened for shows: it is not opened again. */
     data object ThreadOpened : ReaderAction
 
-    data class DismissNotice(val id: Long) : ReaderAction
+    /** Opens the drawer of the member's quotes, of every novel, over the page. */
+    data object OpenQuotes : ReaderAction
+
+    /** Opens the card of [quoteId], a quote of the chapter shown, with its sentence on screen. */
+    data class OpenQuote(val quoteId: Long) : Heard
+
+    /** The card asked for shows, or the member read on without it: it is not opened again. */
+    data object QuoteOpened : ReaderAction
+
+    /** Opens over the reader the [chapter] another quote was taken from, at its passage. */
+    data class OpenChapter(val chapter: CommunityChapter) : ReaderAction
+
+    data class Notify(val message: UiText) : Heard
+
+    data class DismissNotice(val id: Long) : Heard
 
     /** The page moved to the position [id] pulled from another device: a page built again keeps its own place. */
-    data class PulledShown(val id: Long) : ReaderAction
+    data class PulledShown(val id: Long) : Heard
 
     /** The member moved the page under the banner of a neighbour that failed: they read on. */
-    data object DismissFailure : ReaderAction
+    data object DismissFailure : Heard
 
     /**
      * The page of [chapterId] settled at [position] after the member moved it, [percent] of its text read: 100 once

@@ -1,34 +1,32 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
-import android.os.Build
-import android.view.View
-import android.view.Window
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
+import com.novelrealm.mobile.core.designsystem.surface.NrBarsLook
+import com.novelrealm.mobile.core.designsystem.surface.NrHiddenBars
+import com.novelrealm.mobile.core.designsystem.surface.rememberScreenBars
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
 import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.OpeningTrace
+import com.novelrealm.mobile.feature.reader.overlay.barsShown
 import com.novelrealm.mobile.feature.reader.page.PageOpening
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.UNMEASURED_PERCENT
 import com.novelrealm.mobile.feature.reader.page.target
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
+import com.novelrealm.mobile.feature.reader.quote.collection.QuoteOpeningEffect
 import com.novelrealm.mobile.feature.reader.readtime.ReadTimeEffect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -48,16 +46,18 @@ internal fun ReaderEffect(
 ) {
     val prefs = uiState.preferences
     val lightPaper = prefs.theme == ReaderTheme.LIGHT || prefs.theme == ReaderTheme.SEPIA
-    val chromeVisible = screen.chrome.pageCovered || screen.chrome.barsVisible && !screen.quote.presented
+    val chromeVisible = screen.chrome.pageCovered || screen.barsShown
 
     KeepScreenOnEffect(prefs.keepScreenOn)
-    SystemBarsEffect(
+    SystemBarsEffect(NrBarsLook(
         lightBackground = if (chromeVisible) !dark else lightPaper,
-        hide = prefs.fullscreen && !screen.chrome.pageCovered && (!screen.chrome.barsVisible || screen.quote.presented),
-    )
+        hidden = if (prefs.fullscreen && !chromeVisible) NrHiddenBars.ALL else NrHiddenBars.NONE,
+        navigationScrim = false,
+    ))
 
     ReadTimeEffect(screen, onAction)
     ReadingPositionEffect(uiState, screen, onAction)
+    QuoteOpeningEffect(uiState.askedQuoteId, screen) { onAction(ReaderAction.QuoteOpened) }
 }
 
 @Composable
@@ -70,50 +70,23 @@ private fun KeepScreenOnEffect(keepScreenOn: Boolean) {
     }
 }
 
+/**
+ * Asks for the bars once the page has settled on screen, and keeps them until it has left, or until the screen that
+ * replaces it asks for its own. A page that replaces another asks at once, for the bars not to come back between them.
+ */
 @Composable
-private fun SystemBarsEffect(lightBackground: Boolean, hide: Boolean) {
-    val view = LocalView.current
-    val window = LocalActivity.current?.window ?: return
-    // The bars of the screen under the reader are read once: read again after a change of the reader's own, they
-    // would be the reader's, the system applying a change of visibility a frame or more later.
-    val previous = remember(window, view) { ReaderWindowBars(window, view, WindowInsetsControllerCompat(window, view)) }
+private fun SystemBarsEffect(look: NrBarsLook) {
+    val bars = rememberScreenBars() ?: return
 
-    LifecycleResumeEffect(previous, lightBackground, hide) {
-        previous.showReader(lightBackground, hide)
-        onPauseOrDispose { previous.restore() }
-    }
-}
+    DisposableEffect(bars) {
+        if (bars.allHidden) bars.ask(look)
 
-private class ReaderWindowBars(
-    private val window: Window, view: View, private val controller: WindowInsetsControllerCompat,
-) {
-    private val status = controller.isAppearanceLightStatusBars
-    private val navigation = controller.isAppearanceLightNavigationBars
-    private val behavior = controller.systemBarsBehavior
-    private val insets = ViewCompat.getRootWindowInsets(view)
-    private val contrast = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && window.isNavigationBarContrastEnforced
-
-    fun showReader(lightBackground: Boolean, hide: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.isAppearanceLightStatusBars = lightBackground
-        controller.isAppearanceLightNavigationBars = lightBackground
-
-        val bars = WindowInsetsCompat.Type.systemBars()
-
-        if (hide) controller.hide(bars) else controller.show(bars)
+        onDispose { bars.leave() }
     }
 
-    fun restore() {
-        controller.isAppearanceLightStatusBars = status
-        controller.isAppearanceLightNavigationBars = navigation
-        controller.systemBarsBehavior = behavior
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = contrast
-
-        for (type in listOf(WindowInsetsCompat.Type.statusBars(), WindowInsetsCompat.Type.navigationBars())) {
-            if (insets?.isVisible(type) == false) controller.hide(type) else controller.show(type)
-        }
+    LifecycleResumeEffect(bars, look) {
+        bars.ask(look)
+        onPauseOrDispose {}
     }
 }
 
@@ -128,8 +101,13 @@ private fun ReadingPositionEffect(uiState: ReaderUiState, screen: ReaderScreenSt
     val send by rememberUpdatedState(onAction)
     val chapter = uiState.chapter
     val view = LocalView.current
-    // The arrival of the community starts the effect below again: the highlight goes on through it.
+    // The arrival of the community makes the screen again, with another card: the highlight goes on through it.
     val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(screen)
+    val highlight = { block: Int ->
+        scope.launch { current.focus.highlight(block) { current.quoteCard != null } }
+    }
+
     val topInset = with(LocalDensity.current) { NrSize.bar.roundToPx() }
 
     LaunchedEffect(screen, uiState.isLoading) {
@@ -140,14 +118,14 @@ private fun ReadingPositionEffect(uiState: ReaderUiState, screen: ReaderScreenSt
         val opening = uiState.opening(screen)
 
         if (!screen.visit.initialized) {
-            if (opening is PageOpening.Passage) scope.launch { screen.focus.highlight(opening.block) }
+            if (opening is PageOpening.Passage) highlight(opening.block)
 
             screen.open(opening)
             OpeningTrace.endAfterDraw(Opening.Reader, view)
         } else if (screen.placedAway) {
             val block = screen.focus.requestedBlock
 
-            scope.launch { screen.focus.highlight(block) }
+            highlight(block)
             screen.showLocated(block, topInset)
         }
 
