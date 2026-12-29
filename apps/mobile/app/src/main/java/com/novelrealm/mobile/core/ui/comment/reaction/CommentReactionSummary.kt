@@ -1,22 +1,17 @@
 package com.novelrealm.mobile.core.ui.comment.reaction
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.comment.actions.CompactAction
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.reaction.EmojiStack
-import com.novelrealm.mobile.core.ui.emoji.reaction.RollingCount
+import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionTotal
 import com.novelrealm.mobile.core.ui.emoji.reaction.topReactions
 
 private const val COUNT_ALPHA = 0.6f
@@ -32,12 +27,6 @@ internal fun CommentReactionSummary(reactions: List<ReactionCount>, ink: Color, 
     if (reactions.isEmpty()) return
 
     val total = reactions.sumOf { it.count }
-    val mine = reactions.any { it.mine }
-    val countStyle = MaterialTheme.typography.labelMedium.copy(
-        color = if (mine) MaterialTheme.colorScheme.primary else ink.copy(alpha = COUNT_ALPHA),
-        fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Medium,
-    )
-
     val label = UiText.Plural(R.plurals.ui_comment_reactions_count, total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
         listOf(total)).resolve()
 
@@ -46,7 +35,6 @@ internal fun CommentReactionSummary(reactions: List<ReactionCount>, ink: Color, 
         modifier = modifier.semantics { contentDescription = label },
     ) {
         EmojiStack(topReactions(reactions), Color.Unspecified)
-        Spacer(Modifier.width(NrSpace.xs))
-        RollingCount(total, countStyle)
+        ReactionTotal(reactions, ink, COUNT_ALPHA)
     }
 }
