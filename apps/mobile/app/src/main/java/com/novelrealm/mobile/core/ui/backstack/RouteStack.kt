@@ -17,6 +17,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+
+// Removing a covered screen must not change the depth or the saved state of the screens above it.
+@Serializable
+internal data object ClosedEntry : NavKey
 
 /**
  * A route at its place in a back stack. Its [contentKey] names the saved state and the ViewModels of its entry: the
@@ -50,7 +55,16 @@ class RouteStack internal constructor(
 
     val top: NavKey get() = keys.last()
 
-    val places: List<StackPlace> get() = keys.mapIndexed(::StackPlace)
+    val places: List<StackPlace> get() = keys.mapIndexedNotNull { depth, key ->
+        if (key == ClosedEntry) null else StackPlace(depth, key)
+    }
+
+    internal fun replaceAt(depth: Int, route: NavKey?) {
+        require(depth > 0)
+
+        keys[depth] = route ?: ClosedEntry
+        trim(keys.size)
+    }
 
     /** Opens [route] over the others; the tap that asks for a traced screen starts the section of its opening. */
     fun push(route: NavKey) {
@@ -85,7 +99,7 @@ class RouteStack internal constructor(
 
         val popped = keys.size > 1
 
-        if (popped) keys.removeAt(keys.lastIndex)
+        if (popped) trim(keys.lastIndex)
 
         return popped
     }
@@ -100,7 +114,11 @@ class RouteStack internal constructor(
 
         val kept = (if (inclusive) index else index + 1).coerceAtLeast(1)
 
-        while (keys.size > kept) keys.removeAt(keys.lastIndex)
+        trim(kept)
+    }
+
+    private fun trim(kept: Int) {
+        while (keys.size > kept || top == ClosedEntry) keys.removeAt(keys.lastIndex)
     }
 
     /**
