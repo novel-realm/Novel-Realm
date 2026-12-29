@@ -21,22 +21,21 @@ import com.novelrealm.mobile.core.ui.composer.ConfirmSent
 import com.novelrealm.mobile.core.ui.discussion.CommentArrivals
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
 import com.novelrealm.mobile.feature.reader.comment.discussion.ChapterCommentsViewModel
-import com.novelrealm.mobile.feature.reader.comment.discussion.commentsKey
 import com.novelrealm.mobile.feature.reader.comment.discussion.dispatch
+import com.novelrealm.mobile.feature.reader.overlay.barsShown
 import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.discussionShown
 
 @Composable
 internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel: ChapterCommentsViewModel = viewModel(
-    key = commentsKey(screen.chapterId),
     factory = ChapterCommentsViewModel.factory(screen.chapterId),
 )) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ConfirmSent(state.isSending, state.highlightedCommentId)
     CoverPageEffect(covering = state.composerOpen, chrome = screen.chrome)
 
-    val inset = if (screen.chrome.barsVisible && !screen.chrome.pageCovered) NrSize.bar else NrSpace.sm
+    val inset = if (screen.barsShown && !screen.chrome.pageCovered) NrSize.bar else NrSpace.sm
     val notice = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = inset)
 
     // Read in a derived state, the scroll recomposes this panel only when the discussion enters or leaves the screen.
@@ -52,6 +51,6 @@ internal fun BoxScope.CommentComposerPanel(screen: ReaderScreenState, viewModel:
     }
 
     if (state.composerOpen) {
-        DiscussionComposerSheet(state, DiscussionEvents(screen.palette, viewModel::dispatch))
+        DiscussionComposerSheet(state, DiscussionEvents(screen.palette, send = viewModel::dispatch))
     }
 }

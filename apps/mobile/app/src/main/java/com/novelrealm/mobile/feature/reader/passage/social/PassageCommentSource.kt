@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.comments.discussion.DiscussionPage
 import com.novelrealm.mobile.core.data.comments.discussion.DiscussionSource
 import com.novelrealm.mobile.core.data.comments.discussion.EditComment
 import com.novelrealm.mobile.core.data.comments.draft.CommentField
+import com.novelrealm.mobile.core.data.comments.discussion.ReadingReactions
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.passage.PassageRepository
@@ -30,7 +31,7 @@ internal class PassageCommentSource(
     private val tools: DiscussionComposerStore,
     private val state: () -> PassageSocialUiState,
     private val anchors: () -> ChapterAnchors?,
-) : DiscussionSource<CreatePassageCommentRequest> {
+) : DiscussionSource<CreatePassageCommentRequest>, ReadingReactions {
     override val origin = DiscussionOrigin(Target.PASSAGE_COMMENT, "chapter-$chapterId", chapterId)
     override val requestSerializer = CreatePassageCommentRequest.serializer()
     override val orders = listOf(CommentOrder.Oldest)

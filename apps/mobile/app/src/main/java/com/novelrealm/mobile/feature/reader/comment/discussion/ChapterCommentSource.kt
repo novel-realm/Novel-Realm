@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.data.comments.discussion.sort
 import com.novelrealm.mobile.core.data.comments.discussion.toDiscussionPage
 import com.novelrealm.mobile.core.data.comments.discussion.updateRequest
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
+import com.novelrealm.mobile.core.data.comments.discussion.ReadingReactions
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.network.dataOrNull
@@ -23,7 +24,7 @@ internal class ChapterCommentSource(
     private val comments: CommentRepository,
     private val updates: DiscussionUpdatesRepository,
     private val tools: DiscussionComposerStore,
-) : PagedCommentSource {
+) : PagedCommentSource, ReadingReactions {
     override val origin = DiscussionOrigin(Target.CHAPTER_COMMENT, "chapter-$chapterId", chapterId)
     override val changes = updates.changes(chapterId, SourceKind.CHAPTER_COMMENT)
     override val edit: EditComment = { id, message ->

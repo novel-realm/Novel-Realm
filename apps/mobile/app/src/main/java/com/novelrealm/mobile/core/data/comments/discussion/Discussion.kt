@@ -20,7 +20,9 @@ import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteSet
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionAutocomplete
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One screen lifetime. A change of field keeps the other fields' drafts and any send still awaiting its answer. */
 internal class Discussion<R : Any>(
@@ -152,7 +154,7 @@ internal class Discussion<R : Any>(
         scope.launch {
             val retry = request != null && recovery.isRetry(slot, request)
             val result = if (target is ComposerTarget.Edit) {
-                source.edit(target.comment.id, message)
+                withContext(NonCancellable) { source.edit(target.comment.id, message) }
             } else {
                 recovery.send(slot, checkNotNull(request), draft) { key -> source.send(request, key) }
             }

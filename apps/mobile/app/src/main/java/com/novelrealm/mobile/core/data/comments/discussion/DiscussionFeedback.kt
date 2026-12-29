@@ -4,6 +4,7 @@ import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.mobile.core.data.comments.draft.CommentField
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
+import com.novelrealm.mobile.core.ui.comment.actions.LIKE
 import com.novelrealm.mobile.core.ui.comment.actions.afterVote
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionUiState
@@ -19,8 +20,10 @@ import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
 import com.novelrealm.mobile.core.ui.noticequeue.ImmediateGesture
 import com.novelrealm.mobile.core.ui.noticequeue.ImmediateGestures
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class DiscussionFeedback(
     private val source: DiscussionSource<*>,
@@ -30,6 +33,7 @@ internal class DiscussionFeedback(
     private val current = host.current
     private val update = host.update
     private val scope = host.scope
+    private val reactions = source as? ReadingReactions
     private val votes = ImmediateGestures<Long>(scope)
     private val removals = DeferredCommits<Long>(scope) { pending -> update { it.copy(removals = pending) } }
     private var listing: Job? = null
@@ -64,22 +68,39 @@ internal class DiscussionFeedback(
     }
 
     private fun vote(action: DiscussionAction.Vote) {
-        val before = current().threads.firstNotNullOfOrNull { it.votesOf(action.commentId) } ?: return
+        val page = current()
+
+        if (!page.accepts(action)) return
+
+        val before = page.threads.firstNotNullOfOrNull { it.votesOf(action.commentId) }
+            ?.takeUnless { action.active == (it.myVote == action.value) } ?: return
 
         votes.run(before.commentId, ImmediateGesture(
             show = { update { it.voted(before.afterVote(action.value)).copy(actionError = null) } },
-            undo = { refusal -> update { it.voted(before).copy(actionError = refusal.toUiText()) } },
-            send = { source.vote(before.commentId, action.value, before.myVote != action.value) },
+            undo = { refusal ->
+                update {
+                    if (it.holds(before.commentId)) it.voted(before).copy(actionError = refusal.toUiText()) else it
+                }
+            },
+            send = { source.vote(before.commentId, action.value, action.active) },
         )) { confirmed -> update { it.voted(confirmed) } }
     }
 
+    /** The answers of a post only take a heart, and a comment on its way out takes no vote. */
+    private fun DiscussionUiState.accepts(vote: DiscussionAction.Vote): Boolean =
+        (reactions != null || vote.value == LIKE) && removals.none { it.key == vote.commentId }
+
     private fun react(action: DiscussionAction.React) {
+        if (reactions == null) return
+
         val message = current().threads.message(action.commentId) ?: return
         val active = action.emoji !in message.myReactions
 
         update { it.copy(actionError = null) }
         scope.launch {
-            when (val result = source.react(action.commentId, action.emoji, active)) {
+            val result = withContext(NonCancellable) { reactions.react(action.commentId, action.emoji, active) }
+
+            when (result) {
                 is ApiResult.Success -> update { it.copy(threads = it.threads.withReactions(result.data)) }
                 is ApiResult.Error -> update { it.copy(actionError = result.toUiText()) }
             }
@@ -87,13 +108,15 @@ internal class DiscussionFeedback(
     }
 
     fun reactors(id: Long?) {
+        if (reactions == null) return
+
         listing?.cancel()
         update { it.copy(reactorsId = id, reactors = ReactorsDetails()) }
 
         if (id == null) return
 
         listing = scope.launch {
-            val result = source.reactors(id)
+            val result = reactions.reactors(id)
             ensureActive()
             update { it.copy(reactors = ReactorsDetails(result.dataOrNull(), failed = result is ApiResult.Error)) }
         }

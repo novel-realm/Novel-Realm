@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.Target as ReportKind
@@ -22,19 +21,17 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.comment.message.CommentActions
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
 import com.novelrealm.mobile.core.ui.comment.message.CommentBody
+import com.novelrealm.mobile.core.ui.comment.message.CommentLook
+import com.novelrealm.mobile.core.ui.comment.message.rememberCommentLook
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 
-private const val RAIL_ALPHA = 0.12f
-
 private val RootAvatarSize = NrSocialGeometry.rootAvatar
-internal val ReplyAvatarSize = NrSpace.xxl
 private val AvatarGap = NrSpace.md
 private val DefaultContentInset = NrSpace.lg
 
 /** The top padding of a message, from which the rails measure where its avatar lies. */
 internal val RowTopPadding = NrSpace.md
-internal val RailStroke = NrSocialGeometry.threadRail
 internal val RailGap = NrSpace.xs
 
 /**
@@ -47,16 +44,10 @@ data class CommentThreadActions(
     val onDelete: ((comment: ThreadComment, root: ThreadComment) -> Unit)?,
     val onOpenUser: (Long) -> Unit,
     val onEdit: ((comment: ThreadComment, root: ThreadComment) -> Unit)? = null,
-    /** Null disables reactions. The same call sets or removes an emoji: the server decides from its state. */
-    val onToggleReaction: ((comment: ThreadComment, root: ThreadComment, emoji: String) -> Unit)? = null,
-    /** Null hides the thumbs. The value is +1 or -1; the server decides whether it sets, switches or removes it. */
+    val feedback: ThreadFeedback = ThreadFeedback.Reading(),
     val onVote: ((comment: ThreadComment, root: ThreadComment, value: Int) -> Unit)? = null,
     val onHighlightShown: () -> Unit = {},
     val onSeen: ((Long) -> Unit)? = null,
-    /** The reader's emoji, for the quick bar and the picker of the reactions. */
-    val palette: ReactionPalette = ReactionPalette(),
-    /** Opens the list of who reacted to a message; null lets the summary of the reactions open the quick bar. */
-    val onShowReactions: ((commentId: Long) -> Unit)? = null,
     /** The hearts on the GIFs of the messages; null shows none. */
     val gifFavorites: GifFavoriteHearts? = null,
     val reportKind: ReportKind = ReportKind.CHAPTER_COMMENT,
@@ -64,6 +55,16 @@ data class CommentThreadActions(
     val onShowReplies: (Long, Int) -> Unit = { _, _ -> },
     val writingTo: AddressedComment? = null,
 )
+
+sealed interface ThreadFeedback {
+    data class Hearts(val onShowLikes: ((commentId: Long, count: Long) -> Unit)?) : ThreadFeedback
+
+    data class Reading(
+        val palette: ReactionPalette = ReactionPalette(),
+        val onToggle: ((commentId: Long, emoji: String) -> Unit)? = null,
+        val onShowReactions: ((commentId: Long) -> Unit)? = null,
+    ) : ThreadFeedback
+}
 
 /**
  * How a thread is painted. The thread takes the reader's text colour rather than the Material palette: the reader has
@@ -99,7 +100,8 @@ fun NrAppearance.CommentThread(
     val appearance = this
 
     val foreground = style.foreground.takeOrElse { MaterialTheme.colorScheme.onSurface }
-    val geometry = ThreadGeometry(style.contentInset, foreground.copy(alpha = RAIL_ALPHA), style.editor)
+    val look = actions.feedback.rememberCommentLook(foreground)
+    val geometry = ThreadGeometry(style.contentInset, look, style.editor)
     val hasReplies = root.replies.isNotEmpty()
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -107,19 +109,19 @@ fun NrAppearance.CommentThread(
             appearance.ThreadRow(
                 comment = root,
                 replyTo = null,
-                appearance = CommentAppearance(foreground, RootAvatarSize, style.contentInset, style.editor),
+                appearance = CommentAppearance(look, RootAvatarSize, style.contentInset, style.editor),
                 actions = actions.boundTo(root, root),
             )
         }
 
         if (hasReplies) {
-            appearance.ThreadReplies(root, actions, foreground, geometry)
+            appearance.ThreadReplies(root, actions, geometry)
         }
     }
 }
 
 private val NoCommentActions = CommentActions(onReply = {}, onOpenUser = {}, onDelete = null, onEdit = null,
-    onToggleReaction = null, onVote = null)
+    feedback = ThreadFeedback.Reading(), onVote = null)
 
 /** What one message lets the reader do, bound to that message and its root. */
 internal fun CommentThreadActions.boundTo(comment: ThreadComment, root: ThreadComment): CommentActions =
@@ -130,12 +132,10 @@ private fun CommentThreadActions.actionsFor(comment: ThreadComment, root: Thread
     onOpenUser = onOpenUser,
     onDelete = onDelete?.takeIf { comment.mayRemove }?.let { delete -> { delete(comment, root) } },
     onEdit = onEdit?.takeIf { comment.mine }?.let { edit -> { edit(comment, root) } },
-    onToggleReaction = onToggleReaction?.let { toggle -> { emoji -> toggle(comment, root, emoji) } },
+    feedback = feedback,
     onVote = onVote?.let { vote -> { value -> vote(comment, root, value) } },
     onHighlightShown = onHighlightShown,
     onSeen = onSeen?.let { seen -> { seen(comment.id) } },
-    palette = palette,
-    onShowReactions = onShowReactions?.let { show -> { show(comment.id) } },
     gifHeart = gifFavorites?.heartOf(comment.gif),
     reportKind = reportKind,
     requester = writingTo?.takeIf { it.id == comment.id }?.requester,
@@ -153,7 +153,7 @@ internal fun NrAppearance.ThreadRow(comment: ThreadComment, replyTo: String?, ap
     }
 }
 
-internal class ThreadGeometry(val contentInset: Dp, val railColor: Color, val editor: ThreadEditor?) {
+internal class ThreadGeometry(val contentInset: Dp, val look: CommentLook, val editor: ThreadEditor?) {
     val railX: Dp = contentInset + RootAvatarSize / 2
     val textColumn: Dp = contentInset + RootAvatarSize + AvatarGap
 }
@@ -162,10 +162,9 @@ private fun Modifier.railBelowRootAvatar(geometry: ThreadGeometry): Modifier = d
     val x = geometry.railX.toPx()
 
     drawLine(
-        color = geometry.railColor,
+        color = geometry.look.railColor,
         start = Offset(x, (RowTopPadding + RootAvatarSize + RailGap).toPx()),
         end = Offset(x, size.height),
-        strokeWidth = RailStroke.toPx(),
-        cap = StrokeCap.Round,
+        strokeWidth = geometry.look.railStroke.toPx(),
     )
 }

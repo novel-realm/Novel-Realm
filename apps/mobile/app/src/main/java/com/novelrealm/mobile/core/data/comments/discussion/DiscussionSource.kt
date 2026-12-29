@@ -58,13 +58,15 @@ internal interface DiscussionSource<R : Any> {
 
     suspend fun vote(id: Long, value: Int, active: Boolean): ApiResult<CommentVotesResponse>
 
-    suspend fun react(id: Long, emoji: String, active: Boolean): ApiResult<CommentReactionsResponse>
-
-    suspend fun reactors(id: Long): ApiResult<List<ReactorResponse>>
-
     suspend fun suggest(replyTo: Long?, query: String): ApiResult<List<MentionSuggestionResponse>>
 
     suspend fun markSeen(id: Long) = Unit
+}
+
+internal interface ReadingReactions {
+    suspend fun react(id: Long, emoji: String, active: Boolean): ApiResult<CommentReactionsResponse>
+
+    suspend fun reactors(id: Long): ApiResult<List<ReactorResponse>>
 }
 
 /** The screen owns the state and its lifetime, even when the discussion is only part of that state. */

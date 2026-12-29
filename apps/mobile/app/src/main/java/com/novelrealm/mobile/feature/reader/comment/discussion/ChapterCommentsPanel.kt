@@ -22,7 +22,6 @@ internal fun ChapterCommentsPanel(
     style: ReaderStyle,
     onOpenUser: (Long) -> Unit,
     viewModel: ChapterCommentsViewModel = viewModel(
-        key = commentsKey(screen.chapterId),
         factory = ChapterCommentsViewModel.factory(screen.chapterId),
     ),
 ) {
@@ -41,6 +40,3 @@ internal fun ChapterCommentsPanel(
         })
     }
 }
-
-/** The key of the discussion of a chapter: its section in the page and its composer share one ViewModel. */
-internal fun commentsKey(chapterId: Long): String = "comments-$chapterId"

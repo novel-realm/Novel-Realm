@@ -36,7 +36,7 @@ sealed interface DiscussionAction {
 
     data class React(val commentId: Long, val emoji: String) : Feedback
 
-    data class Vote(val commentId: Long, val value: Int) : Feedback
+    data class Vote(val commentId: Long, val value: Int, val active: Boolean) : Feedback
 
     data class OpenUser(val userId: Long) : DiscussionAction
 
