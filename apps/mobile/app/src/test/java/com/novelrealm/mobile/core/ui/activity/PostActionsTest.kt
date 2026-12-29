@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.activity
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -8,10 +9,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -23,6 +32,8 @@ import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.ThemePalette
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.social.heartInk
+import com.novelrealm.mobile.core.designsystem.social.legible
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -30,12 +41,14 @@ import com.novelrealm.mobile.core.designsystem.tonal.contrastOf
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -46,6 +59,34 @@ class PostActionsTest {
     @get:Rule val compose = createComposeRule()
 
     private val events = ArticleEvents({}, {}, {}, {}, {}, send = {}, share = {})
+    private val focused = mutableStateOf(true)
+    private val window = object : WindowInfo {
+        override val isWindowFocused get() = focused.value
+    }
+
+    @Test
+    fun everyFixedPaletteHasALegibleHeartAndCount() {
+        for (theme in ThemePalette.entries) {
+            for (dark in listOf(false, true)) {
+                val owner = NrAppearance(dark, NrMotion.Full, PaletteOptions(theme))
+
+                assertTrue("Heart on $theme dark=$dark", owner.legible(owner.heartInk()))
+            }
+        }
+    }
+
+    @Test
+    fun anEmptyHeartAnnouncesZeroAndHasNoListAction() {
+        val label = RuntimeEnvironment.getApplication().getString(R.string.ui_post_like_description)
+        val post = socialPost(1).copy(reacted = false, reactionCount = 0)
+        val actions = events.copy(onShowLikes = { _, _ -> error("Unexpected list") })
+
+        compose.setContent { NovelRealmTheme { PostActionRow(post, null, actions) } }
+
+        val heart = compose.onNodeWithContentDescription(label).assertContentDescriptionEquals(label, "0")
+        assertFalse(heart.fetchSemanticsNode().config.contains(SemanticsActions.OnLongClick))
+        compose.onNode(hasText("0"), useUnmergedTree = true).assertDoesNotExist()
+    }
 
     @Test
     fun aLikedCountHasTextContrastOnTheNordFeed() {
@@ -83,6 +124,58 @@ class PostActionsTest {
         compose.onNodeWithContentDescription(context.getString(R.string.ui_post_like_description))
             .assertIsOff().performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.ui_post_unlike_description)).assertIsOn()
+    }
+
+    @Test
+    fun holdingACountedHeartShowsItsReadersWithoutChangingTheVote() {
+        val context = RuntimeEnvironment.getApplication()
+        val shown = mutableListOf<Pair<Long, Long>>()
+        val heart = showLikedPost { id, count -> shown += id to count }
+
+        val hold = heart.fetchSemanticsNode().config[SemanticsActions.OnLongClick]
+        assertEquals(context.getString(R.string.ui_show_likes_description), hold.label)
+        heart.performTouchInput { longClick() }
+        heart.assertIsOn()
+        assertEquals(listOf(1L to 1234L), shown)
+    }
+
+    @Test
+    fun closingTheListOfReadersLeavesNoHighlightUnderAFinger() {
+        val heart = showLikedPost { _, _ -> focused.value = false }
+
+        heart.performTouchInput { longClick() }
+        focused.value = true
+        heart.assertIsNotFocused()
+    }
+
+    @Test
+    fun closingTheListOfReadersReturnsTheScreenReaderToTheHeart() {
+        val manager = RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java)
+
+        shadowOf(manager).setTouchExplorationEnabled(true)
+
+        val heart = showLikedPost { _, _ -> focused.value = false }
+
+        heart.performTouchInput { longClick() }
+        focused.value = true
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        heart.assertIsFocused()
+    }
+
+    private fun showLikedPost(onShowLikes: (Long, Long) -> Unit): SemanticsNodeInteraction {
+        val post = socialPost(1).copy(reacted = true, reactionCount = 1234)
+        val actions = events.copy(react = { error("Unexpected tap") }, onShowLikes = onShowLikes)
+
+        compose.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                NovelRealmTheme { PostActionRow(post, null, actions) }
+            }
+        }
+
+        val label = RuntimeEnvironment.getApplication().getString(R.string.ui_post_unlike_description)
+
+        return compose.onNodeWithContentDescription(label).assertContentDescriptionEquals(label, "1234")
     }
 
     @Test

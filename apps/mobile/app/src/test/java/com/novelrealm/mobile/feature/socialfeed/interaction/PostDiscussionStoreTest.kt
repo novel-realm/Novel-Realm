@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.discussion.chapterCommentPage
 import com.novelrealm.mobile.core.data.discussion.signedInGifFavorites
 import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.database.write.KeyedLocks
 import com.novelrealm.mobile.core.ui.comment.discussion.CommentOrder
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.core.ui.comment.discussion.replyIn
@@ -40,7 +41,7 @@ internal fun postDiscussion(api: PostCommentApi, drafts: DraftFolder? = null): P
     val composer = DiscussionComposerStore(userRepository(), GifRepository(FakeGifApi()),
         CoroutineScope(Dispatchers.Main.immediate), signedInGifFavorites())
 
-    return PostDiscussionStore(api, composer, drafts, notificationRepository())
+    return PostDiscussionStore(api, composer, drafts, notificationRepository(), KeyedLocks())
 }
 
 internal class PostDiscussionStoreTest : PostViewModelTestBase() {
