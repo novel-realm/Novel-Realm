@@ -70,6 +70,19 @@ enum class GalleryOrigin { PROFILE, POST }
  */
 @Serializable
 data class GalleryRoute(val items: String, val index: Int, val account: String?, val origin: GalleryOrigin) : NavKey {
+    internal fun withoutQuote(id: Long, page: Int?): GalleryRoute? {
+        val cards = bookRefJson.decodeFromString(ITEMS, items)
+        val removed = cards.indexOfFirst { it is GalleryItem.Card && it.quoteId == id }
+
+        if (removed < 0) return this
+
+        val shown = page ?: index
+        val remaining = cards.filterIndexed { place, _ -> place != removed }
+
+        return of(remaining, if (removed < shown) shown - 1 else shown, account, origin)
+            .takeIf { remaining.isNotEmpty() }
+    }
+
     companion object {
         fun of(items: List<GalleryItem>, index: Int, account: String?, origin: GalleryOrigin) = GalleryRoute(
             bookRefJson.encodeToString(ITEMS, items),
@@ -122,6 +135,7 @@ data class GalleryNavigation(
     val onEdit: (CardSource) -> Unit,
     val onOpenPost: (Long) -> Unit,
     val onOpenNovel: (CommunityNovel) -> Unit,
+    val onPage: (Int) -> Unit,
     val onSendTo: (MessageShareResponse) -> Unit = {},
 ) {
     /**

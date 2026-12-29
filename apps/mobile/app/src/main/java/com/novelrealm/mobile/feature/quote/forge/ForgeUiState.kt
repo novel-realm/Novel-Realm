@@ -13,19 +13,13 @@ import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.feature.quote.thumbnail.LaneThumb
 
-/** The quote behind the card: being kept, kept (and published when [postId] is set), not kept, or unknown. */
+/** The quote behind the card: kept, and published when its `postId` is set, or unknown. */
 internal sealed interface QuoteLink {
-    data object Saving : QuoteLink
     data class Saved(val id: Long, val postId: Long?) : QuoteLink
-    data object Failed : QuoteLink
     data object Missing : QuoteLink
 
     companion object {
-        fun of(route: ForgeRoute): QuoteLink = when {
-            route.quoteId != null -> Saved(route.quoteId, route.postId)
-            route.anchor != null -> Saving
-            else -> Missing
-        }
+        fun of(route: ForgeRoute): QuoteLink = route.quoteId?.let { Saved(it, route.postId) } ?: Missing
     }
 }
 
@@ -34,8 +28,6 @@ internal enum class CoverStatus { Loading, Ready, Failed, None }
 internal enum class ForgeTool { MODELE, TEXTE, FOND, SIGNATURE, DISPOSITION, PARTAGE }
 
 internal enum class SendTarget { STORY, GALLERY, COPY, PUBLISH, MORE }
-
-internal enum class RetryTarget { QUOTE, COVER }
 
 internal enum class ForgeEvent { LAUNCH, HINT, COMPOSE, CLOSE }
 
@@ -51,7 +43,7 @@ internal data class Swatches(val cover: Bitmap? = null, val photo: Bitmap? = nul
 
 internal data class ForgeUiState(
     val passage: CardPassage,
-    val quote: QuoteLink = QuoteLink.Saving,
+    val quote: QuoteLink = QuoteLink.Missing,
     val card: QuoteCard? = null,
     val kept: QuoteCard? = null,
     val saving: Boolean = false,

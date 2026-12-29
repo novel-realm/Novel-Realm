@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,41 +13,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.button.NrIconButton
-import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.feature.quote.forge.ForgeAction
-import com.novelrealm.mobile.feature.quote.forge.QuoteLink
-import com.novelrealm.mobile.feature.quote.forge.RetryTarget
 import com.novelrealm.mobile.feature.quote.stage.StageContext
 
 private val DOT = NrSpace.xs + NrSpace.hair
 
-/**
- * The lane when no tool is open: the name of the template and a dot for each of the five, the current one lit; or the
- * quote that could not be kept, with a way to try again.
- */
+/** The lane when no tool is open: the name of the template and a dot for each of the five, the current one lit. */
 @Composable
 internal fun IdleCaption(context: StageContext, modifier: Modifier = Modifier) {
     val state = context.state
     val colors = context.appearance.colors
-    val failureLabel = stringResource(R.string.quote_card_not_saved_message)
-    val retryLabel = stringResource(R.string.common_retry)
-
-    if (state.quote is QuoteLink.Failed) {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            NrText(NrTextRole.Label, failureLabel)
-            NrIconButton(NrIconButtonSpec(retryLabel, Icons.Outlined.Refresh),
-                { context.onAction(ForgeAction.Retry(RetryTarget.QUOTE)) })
-        }
-
-        return
-    }
-
     val lit = state.pagerIndex.takeIf { it < CardTemplateId.entries.size }
     val templateId = state.scenes.current?.scene?.frame?.template?.id
     val template = CardTemplateId.entries.firstOrNull { it.key == templateId } ?: CardTemplateId.PAGE

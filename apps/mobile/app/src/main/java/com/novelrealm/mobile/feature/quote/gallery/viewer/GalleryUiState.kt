@@ -14,7 +14,7 @@ internal enum class GalleryCommand { SHARE, SEND, SAVE, NOVEL, EDIT, POST }
 /** The notices of the viewer, each shown once. */
 internal enum class GalleryNotice(val message: UiText) {
     SAVE_FAILED(UiText.Resource(R.string.quote_gallery_save_failed_message)),
-    SHARE_FAILED(UiText.Resource(R.string.quote_gallery_share_failed_message)),
+    SHARE_FAILED(UiText.Resource(R.string.quote_card_share_failed_message)),
 }
 
 /**

@@ -1,18 +1,17 @@
 package com.novelrealm.mobile.feature.quote.sharing
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.ui.sendto.ShareEffect
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
 import com.novelrealm.mobile.feature.quote.forge.ForgeEvent
 import com.novelrealm.mobile.feature.quote.forge.ForgeLaunch
@@ -43,17 +42,7 @@ internal fun rememberForgeLaunchers(launch: ForgeLaunch?, chapter: Int, onAction
         else document.launch(CardMediaRepository.filename(chapter))
     }
 
-    SideEffect(launch) {
-        val intent = launch?.intent ?: return@SideEffect
-
-        try {
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Unit
-        }
-
-        latest.value(ForgeAction.Consumed(ForgeEvent.LAUNCH))
-    }
+    ShareEffect(launch?.intent) { latest.value(ForgeAction.Consumed(ForgeEvent.LAUNCH)) }
 
     return ForgeLaunchers(
         pickPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
