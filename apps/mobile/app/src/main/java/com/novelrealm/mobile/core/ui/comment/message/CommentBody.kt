@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.Target as ReportKind
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.highlight.rememberArrivalFlash
@@ -49,22 +48,20 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.designsystem.theme.commentBody
 import com.novelrealm.mobile.core.ui.comment.actions.ActionHeight
 import com.novelrealm.mobile.core.ui.comment.actions.ActionPadding
 import com.novelrealm.mobile.core.ui.comment.actions.CommentActionRow
 import com.novelrealm.mobile.core.ui.comment.actions.CommentActionRowSpec
+import com.novelrealm.mobile.core.ui.comment.actions.ReplyActionRow
 import com.novelrealm.mobile.core.ui.comment.reaction.CommentReactionSummary
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactionSlot
 import com.novelrealm.mobile.core.ui.comment.reaction.reactionTarget
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
-import com.novelrealm.mobile.core.ui.comment.thread.ThreadEditor
 import com.novelrealm.mobile.core.ui.discussion.SpoilerGuard
-import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadFeedback
 import com.novelrealm.mobile.core.ui.gif.CommentGif
 import com.novelrealm.mobile.core.ui.gif.GifHeart
 import com.novelrealm.mobile.core.ui.mention.MentionGestures
-import com.novelrealm.mobile.core.ui.mention.MentionStyle
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.visibility.onContentVisible
@@ -75,18 +72,9 @@ private const val PRESS_HIGHLIGHT_MILLIS = 120
 private const val ARRIVAL_HIGHLIGHT_ALPHA = 0.14f
 private const val TOMBSTONE_AVATAR_ALPHA = 0.07f
 private const val TOMBSTONE_TEXT_ALPHA = 0.45f
-private const val BODY_TEXT_ALPHA = 0.9f
 
 private val AvatarGap = NrSpace.md
 private val EntranceOffset = NrSocialGeometry.entryOffset
-
-/** How one message is painted inside its thread. */
-internal data class CommentAppearance(
-    val foreground: Color,
-    val avatarSize: Dp,
-    val contentInset: Dp,
-    val editor: ThreadEditor? = null,
-)
 
 /** What one message lets the reader do, bound to that message; a null action is not offered. */
 internal data class CommentActions(
@@ -94,16 +82,19 @@ internal data class CommentActions(
     val onOpenUser: (Long) -> Unit,
     val onDelete: (() -> Unit)?,
     val onEdit: (() -> Unit)?,
-    val onToggleReaction: ((emoji: String) -> Unit)?,
+    val feedback: ThreadFeedback,
     val onVote: ((value: Int) -> Unit)?,
     val onHighlightShown: () -> Unit = {},
     val onSeen: (() -> Unit)? = null,
-    val palette: ReactionPalette = ReactionPalette(),
-    val onShowReactions: (() -> Unit)? = null,
     val gifHeart: GifHeart? = null,
     val reportKind: ReportKind = ReportKind.CHAPTER_COMMENT,
     val requester: BringIntoViewRequester? = null,
-)
+) {
+    val reading = feedback as? ThreadFeedback.Reading
+}
+
+internal fun ThreadFeedback.Reading.reactions(comment: ThreadComment) =
+    comment.reactionTarget(onToggle?.let { toggle -> { emoji -> toggle(comment.id, emoji) } })
 
 /** One message of a thread, or the tombstone of a deleted one whose replies still live. */
 @Composable
@@ -119,7 +110,7 @@ internal fun NrAppearance.CommentBody(
         Column(Modifier.padding(horizontal = appearance.contentInset, vertical = NrSpace.sm)
             .semantics { liveRegion = LiveRegionMode.Polite }) {
             NrText(NrTextRole.Meta, stringResource(R.string.ui_comment_sending_state))
-            theme.CommentContent(comment, appearance.foreground, AuthorGestures(actions.onOpenUser, null), null)
+            theme.CommentContent(comment, appearance.look, AuthorGestures(actions.onOpenUser, null), null)
         }
     } else if (comment.deleted) {
         DeletedComment(appearance)
@@ -173,9 +164,9 @@ private fun NrAppearance.LiveComment(
             this@LiveComment.CommentAvatar(comment, appearance, author)
             Spacer(Modifier.width(AvatarGap))
             Column(modifier = Modifier.weight(1f).onContentVisible(comment, onSeen)) {
-                CommentHeaderLine(comment, replyTo, appearance.foreground, author)
-                SpoilerGuard(veil, { revealed = true }, Modifier.padding(top = NrSpace.hair)) {
-                    this@LiveComment.CommentContent(comment, appearance.foreground, author, actions.gifHeart)
+                CommentHeaderLine(comment, replyTo, appearance.look, author)
+                SpoilerGuard(veil, { revealed = true }, Modifier.padding(top = appearance.look.bodyGap)) {
+                    this@LiveComment.CommentContent(comment, appearance.look, author, actions.gifHeart)
                 }
 
                 if (veil == null) this@LiveComment.CommentFeedback(comment, appearance.foreground, actions, menu)
@@ -184,17 +175,29 @@ private fun NrAppearance.LiveComment(
     }
 }
 
-/** The summary moves below the actions when a narrow reply has no room for both. */
 @Composable
 private fun NrAppearance.CommentFeedback(comment: ThreadComment, foreground: Color, actions: CommentActions,
     menu: CommentDialogState) {
+    val spec = CommentActionRowSpec(comment, foreground, actions.onVote, actions.onReply, likeBursts = menu.like.bursts)
+
+    when (val choices = actions.feedback) {
+        is ThreadFeedback.Hearts -> ReplyActionRow(spec, choices.onShowLikes)
+        is ThreadFeedback.Reading -> ReadingFeedback(spec, choices, menu)
+    }
+}
+
+/** The summary moves below the actions when a narrow reply has no room for both. */
+@Composable
+private fun NrAppearance.ReadingFeedback(spec: CommentActionRowSpec, reading: ThreadFeedback.Reading,
+    menu: CommentDialogState) {
     val theme = this
-    val target = comment.reactionTarget(actions.onToggleReaction)
-    val reactions = actions.onToggleReaction?.let {
+    val comment = spec.comment
+    val target = reading.reactions(comment)
+    val reactions = reading.onToggle?.let {
         ReactionSlot(
             open = menu.reactionsOpen,
             onOpenChange = { open -> menu.reactionsOpen = open },
-            palette = actions.palette,
+            palette = reading.palette,
             target = target,
             onMore = { menu.current = CommentDialogKind.EmojiPicker },
         )
@@ -208,12 +211,10 @@ private fun NrAppearance.CommentFeedback(comment: ThreadComment, foreground: Col
         verticalArrangement = Arrangement.spacedBy(NrSize.touch - ActionHeight),
         modifier = Modifier.fillMaxWidth().padding(top = NrSpace.hair),
     ) {
-        theme.CommentActionRow(
-            spec = CommentActionRowSpec(comment, foreground, actions.onVote, actions.onReply, reactions,
-                likeBursts = menu.likeBursts),
-        )
+        theme.CommentActionRow(spec.copy(reactions = reactions))
 
-        CommentReactionSummary(target.reactions, foreground, actions.onShowReactions ?: openQuickBar,
+        val show = reading.onShowReactions?.let { list -> { list(comment.id) } }
+        CommentReactionSummary(target.reactions, spec.foreground, show ?: openQuickBar,
             Modifier.offset(x = ActionPadding))
     }
 }
@@ -256,21 +257,19 @@ private fun NrAppearance.PressableRow(
             }
             .commentGestures(gestures) { pressed = it }
             .padding(start = appearance.contentInset, end = appearance.contentInset, top = NrSpace.md,
-                bottom = NrSpace.xs),
+                bottom = appearance.look.rowEnd),
         content = content,
     )
 }
 
 @Composable
-private fun NrAppearance.CommentContent(comment: ThreadComment, foreground: Color, gestures: AuthorGestures,
+private fun NrAppearance.CommentContent(comment: ThreadComment, look: CommentLook, gestures: AuthorGestures,
     gifHeart: GifHeart?) {
     Column {
         if (comment.body.isNotBlank()) {
             MentionText(
                 text = MentionedText(comment.body, comment.mentions),
-                style = MentionStyle(MaterialTheme.typography.commentBody.copy(
-                    color = foreground.copy(alpha = BODY_TEXT_ALPHA),
-                )),
+                style = look.words,
                 gestures = MentionGestures(gestures.onOpenUser, gestures.onLongPress),
             )
         }

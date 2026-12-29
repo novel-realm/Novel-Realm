@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -32,13 +31,11 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.avatar.displayName
+import com.novelrealm.mobile.core.ui.avatar.profileLabel
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDateFormatter
 
-private const val AUTHOR_ALPHA = 0.92f
-private const val META_ALPHA = 0.64f
-private const val REPLY_ARROW_ALPHA = 0.35f
 private const val META_SEPARATOR = " · "
 
 /**
@@ -51,10 +48,10 @@ internal data class AuthorGestures(val onOpenUser: (Long) -> Unit, val onLongPre
 internal fun CommentHeaderLine(
     comment: ThreadComment,
     replyTo: String?,
-    foreground: Color,
+    look: CommentLook,
     gestures: AuthorGestures,
 ) {
-    val meta = foreground.copy(alpha = META_ALPHA)
+    val meta = look.meta
     val author = comment.author
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -62,20 +59,20 @@ internal fun CommentHeaderLine(
             author.displayName().ifBlank { stringResource(R.string.ui_comment_reader_label) }, Modifier
                 .weight(1f, fill = false)
                 .opensProfile(author.userId, NrShape.tiny, gestures),
-            NrTextOptions(fontWeight = FontWeight.SemiBold,
-                color = if (comment.mine) MaterialTheme.colorScheme.primary else foreground.copy(alpha = AUTHOR_ALPHA),
+            NrTextOptions(fontWeight = look.authorWeight,
+                color = if (comment.mine) MaterialTheme.colorScheme.primary else look.author,
                 maxLines = 1, overflow = TextOverflow.Ellipsis))
 
         if (replyTo != null) {
             NrIcon(NrIconSpec(Icons.AutoMirrored.Filled.KeyboardArrowRight, null), Modifier.size(NrSpace.lg),
-                tint = foreground.copy(alpha = REPLY_ARROW_ALPHA))
+                tint = look.arrow)
 
             NrText(NrTextRole.Label, replyTo, Modifier.weight(1f, fill = false),
                 NrTextOptions(fontWeight = FontWeight.Medium, color = meta, maxLines = 1,
                     overflow = TextOverflow.Ellipsis))
         }
 
-        NrText(NrTextRole.Meta, META_SEPARATOR + relativeTimeLabel(comment.createdAt,
+        NrText(look.timeRole, META_SEPARATOR + relativeTimeLabel(comment.createdAt,
                 formatter = rememberDateFormatter()).resolve() +
 
                 if (comment.edited) META_SEPARATOR + stringResource(R.string.ui_comment_edited_label) else "",
@@ -90,11 +87,7 @@ internal fun NrAppearance.CommentAvatar(
     gestures: AuthorGestures,
 ) {
     val author = comment.author
-    val label = when {
-        author.deleted -> author.displayName()
-        author.pseudo == null -> stringResource(R.string.ui_comment_profile_description)
-        else -> stringResource(R.string.ui_comment_member_profile_description, author.pseudo)
-    }
+    val label = author.profileLabel()
 
     Box(Modifier.compactTouchTarget(appearance.avatarSize, appearance.avatarSize)
         .opensProfile(author.userId, CircleShape, gestures).semantics { contentDescription = label },
