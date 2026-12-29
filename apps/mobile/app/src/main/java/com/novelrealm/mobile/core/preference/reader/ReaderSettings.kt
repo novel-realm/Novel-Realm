@@ -34,8 +34,8 @@ enum class ReaderFont(val id: String, @param:StringRes val label: Int) {
  * client, so that a value stays valid on both sides.
  *
  * [keepScreenOn], [fullscreen] and [margin] are keys of the app alone: the web client sets the width of a line by named
- * steps (`widthId`), which make no sense on a phone. [inTextComments] and [inTextReactions] are independent of each
- * other: turning off the comment threads in the text keeps the reactions.
+ * steps (`widthId`), which make no sense on a phone. [inTextComments], [inTextReactions] and [inTextQuotes] are
+ * independent of each other: turning off the comment threads in the text keeps the reactions.
  */
 data class ReaderSettings(
     val fontSize: Int = 17,
@@ -49,6 +49,7 @@ data class ReaderSettings(
     val margin: Int = 20,
     val inTextComments: Boolean = true,
     val inTextReactions: Boolean = true,
+    val inTextQuotes: Boolean = true,
 ) {
     /** What of these settings shapes the paragraphs, for the reader to draw them and for the warm-up to measure. */
     val type: ReaderType

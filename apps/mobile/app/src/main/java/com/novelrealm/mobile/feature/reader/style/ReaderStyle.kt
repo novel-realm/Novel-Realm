@@ -13,6 +13,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,9 @@ data class ReaderStyle(
     val paragraphSpacing: Dp,
     val horizontalPadding: Dp,
     val appearance: NrAppearance = NrAppearance(false, NrMotion.Full),
-)
+) {
+    val selection = appearance.colors.selectionOn(background, foreground)
+}
 
 /** The page and text colours of a reading theme, whatever the theme of the app. */
 fun readerColors(theme: ReaderTheme): Pair<Color, Color> = when (theme) {
@@ -88,14 +91,18 @@ fun rememberReaderStyle(prefs: ReaderSettings, appearance: NrAppearance = materi
         (prefs.fontSize * prefs.paragraphGap).sp.toDp()
     }
 
-    return ReaderStyle(
-        appearance = appearance,
-        background = background,
-        foreground = foreground,
-        textStyle = readerTextStyle(MaterialTheme.typography.bodyLarge, prefs.type),
-        paragraphSpacing = paragraphSpacing,
-        horizontalPadding = NrReadingGeometry.pageMargin(prefs.margin),
-    )
+    val base = MaterialTheme.typography.bodyLarge
+
+    return remember(prefs, appearance, base, paragraphSpacing) {
+        ReaderStyle(
+            appearance = appearance,
+            background = background,
+            foreground = foreground,
+            textStyle = readerTextStyle(base, prefs.type),
+            paragraphSpacing = paragraphSpacing,
+            horizontalPadding = NrReadingGeometry.pageMargin(prefs.margin),
+        )
+    }
 }
 
 /** The text as the reader will render it, margin included, the one setting that cannot be judged unseen. */
