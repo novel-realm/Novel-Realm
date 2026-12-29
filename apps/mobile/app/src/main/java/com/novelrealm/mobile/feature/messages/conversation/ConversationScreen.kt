@@ -20,9 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.anchor.StoredAnchor
-import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
-import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
+import com.novelrealm.mobile.core.data.communitybook.quotedChapter
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
@@ -32,6 +30,7 @@ import com.novelrealm.mobile.core.designsystem.keyboard.drawerKeyboardPadding
 import com.novelrealm.mobile.core.designsystem.keyboard.rememberDrawerKeyboard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerPanel
 import com.novelrealm.mobile.core.ui.lifecycle.ArrivalEffect
@@ -83,8 +82,7 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
     MoveWhenResumed(state.anchor != null) {
         state.anchor?.let {
             viewModel.onAction(ConversationAction.AnchorOpened)
-            navigation.onChapter(CommunityChapter(CommunityNovel(it.novelId, it.novelRef), it.chapterId, it.chapterRef,
-                block = it.blockIndex, anchor = StoredAnchor.of(it).encode()))
+            navigation.onChapter(it.quotedChapter())
         }
     }
 
@@ -152,10 +150,12 @@ internal fun ConversationContent(state: ConversationUiState, nav: ConversationNa
 
         ConversationFrame(state, events, bars)
 
-        if (state.canWrite && overlay.current == ConversationOverlay.Gif) {
-            BackHandler { overlay.close() }
+        val gif = ConversationOverlay.Gif.takeIf { state.canWrite && it == overlay.current }
+
+        NrSheetPresence(gif, overlay::close) { _, exit ->
+            BackHandler(onBack = exit.close)
             GifPickerPanel(state.picker, { send(ConversationAction.Picker(it)) },
-                { send(ConversationAction.Gif(it)); overlay.close() }, { overlay.close() })
+                { send(ConversationAction.Gif(it)); exit.close() }, exit)
         }
     }
 

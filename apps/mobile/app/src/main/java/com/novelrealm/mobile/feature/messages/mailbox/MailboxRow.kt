@@ -266,7 +266,7 @@ private fun rowActions(row: MailboxRowSpec, events: MailboxRowEvents): List<NrMe
         NrMenuItemSpec(stringResource(MailboxCommand.Archive.label(chat)),
             { events.change(MailboxCommand.Archive) },
             if (chat.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive),
-        NrMenuItemSpec(stringResource(R.string.messages_mailbox_view_profile_label), events.profile,
+        NrMenuItemSpec(stringResource(R.string.common_view_profile), events.profile,
             Icons.Outlined.Person).takeUnless { chat.readOnly },
         NrMenuItemSpec(stringResource(R.string.messages_mailbox_delete_label), events.delete,
             Icons.Outlined.DeleteOutline, destructive = true),

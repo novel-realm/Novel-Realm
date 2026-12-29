@@ -5,11 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -34,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.zIndex
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.count.NrRollingCount
 import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -49,16 +48,13 @@ private val StackOverlap = -NrEmojiGeometry.overlap
 
 @Composable
 @ReadOnlyComposable
-internal fun reactionDiameter() = with(LocalDensity.current) {
+private fun reactionDiameter() = with(LocalDensity.current) {
     maxOf(NrSpace.xl, NrEmojiType.stack.lineHeight.toDp() + NrSpace.xs)
 }
 
-/**
- * The look of a stack: the ink of the reader's page and its paper, on which the stacked emoji are cut out, and whether
- * the total follows them.
- */
+/** The look of a stack: the ink of the reader's page and its paper, on which the stacked emoji are cut out. */
 @Immutable
-data class StackStyle(val ink: Color, val paper: Color, val showCount: Boolean = true)
+data class StackStyle(val ink: Color, val paper: Color)
 
 /**
  * The reactions of a paragraph as a footnote, as WhatsApp and Messenger summarise them: the three most put emoji
@@ -70,12 +66,6 @@ fun ReactionStackPill(reactions: List<ReactionCount>, style: StackStyle, onOpen:
     if (reactions.isEmpty()) return
 
     val coordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val top = topReactions(reactions)
-    val mine = reactions.any { it.mine }
-    val countStyle = MaterialTheme.typography.labelMedium.copy(
-        color = if (mine) MaterialTheme.colorScheme.primary else style.ink.copy(alpha = COUNT_ALPHA),
-        fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Medium,
-    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -88,13 +78,21 @@ fun ReactionStackPill(reactions: List<ReactionCount>, style: StackStyle, onOpen:
             }
             .padding(horizontal = NrSpace.sm),
     ) {
-        EmojiStack(top, style.paper)
-
-        if (style.showCount) {
-            Spacer(Modifier.width(NrSpace.xs))
-            RollingCount(reactions.sumOf { it.count }, countStyle)
-        }
+        EmojiStack(topReactions(reactions), style.paper)
+        ReactionTotal(reactions, style.ink)
     }
+}
+
+/** The total that follows the emoji: in the reader's colour when the reader reacted, else in a pale [ink]. */
+@Composable
+internal fun ReactionTotal(reactions: List<ReactionCount>, ink: Color, alpha: Float = COUNT_ALPHA) {
+    val mine = reactions.any { it.mine }
+    val style = MaterialTheme.typography.labelMedium.copy(
+        color = if (mine) MaterialTheme.colorScheme.primary else ink.copy(alpha = alpha),
+        fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Medium,
+    )
+
+    NrRollingCount(reactions.sumOf { it.count }, style, Modifier.padding(start = NrSpace.xs))
 }
 
 /** The most put emoji first, at most three: the summary Facebook, Messenger and WhatsApp show. */

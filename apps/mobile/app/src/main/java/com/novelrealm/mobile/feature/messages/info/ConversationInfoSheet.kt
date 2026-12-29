@@ -34,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -50,7 +51,7 @@ import com.novelrealm.mobile.feature.messages.preview.avatar
 internal enum class InfoStep { Menu, Report, Block }
 
 internal data class InfoSheetEvents(val send: (ConversationAction) -> Unit, val step: (InfoStep) -> Unit,
-    val profile: () -> Unit, val settings: () -> Unit, val close: () -> Unit)
+    val profile: () -> Unit, val settings: () -> Unit, val exit: NrSheetExit)
 
 /** Everything about the conversation behind the header's info button; toggles keep the sheet open. */
 @Composable
@@ -58,17 +59,17 @@ internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, e
     modifier: Modifier = Modifier) {
     val chat = state.chat ?: return
     val peer = chat.member.avatar().displayName()
-    val close = {
+    val exit = events.exit.closing {
         if (step == InfoStep.Report) events.send(ConversationAction.DismissReport)
-        events.close()
+        events.exit.close()
     }
 
     NrSheet(NrSheetSpec(stringResource(com.novelrealm.mobile.R.string.messages_conversation_title),
-        initiallyExpanded = true, allowPartial = false), close, modifier) {
+        initiallyExpanded = true, allowPartial = false), exit, modifier) {
         when (if (state.readOnly && step == InfoStep.Block) InfoStep.Menu else step) {
             InfoStep.Menu -> InfoRows(chat, events)
             InfoStep.Report -> ReportContent(state.reportStep ?: ReportStep(), peer, ReportEvents(
-                { events.send(ConversationAction.Report(it)) }, { events.step(InfoStep.Block) }, close,
+                { events.send(ConversationAction.Report(it)) }, { events.step(InfoStep.Block) }, exit.close,
                 canBlock = !state.readOnly))
             InfoStep.Block -> BlockStep(peer, state.blocking, BlockEvents({ events.send(ConversationAction.Block) },
                 { events.step(InfoStep.Menu) }))
@@ -79,7 +80,7 @@ internal fun ConversationInfoSheet(state: ConversationUiState, step: InfoStep, e
 @Composable
 private fun InfoRows(chat: DirectConversationResponse, events: InfoSheetEvents) {
     val send = events.send
-    val leave = { action: () -> Unit -> { events.close(); action() } }
+    val leave = { action: () -> Unit -> { events.exit.close(); action() } }
 
     val started = chat.status != ConversationStatus.DRAFT
     val sorted = chat.status == ConversationStatus.ACTIVE || chat.status == ConversationStatus.OUTGOING_REQUEST
@@ -124,14 +125,14 @@ private fun SortingRows(chat: DirectConversationResponse, events: InfoSheetEvent
     InfoRow(stringResource(if (chat.archived) com.novelrealm.mobile.R.string.messages_mailbox_unarchive_label
         else com.novelrealm.mobile.R.string.messages_mailbox_archive_label),
         if (chat.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, {
-            events.close()
+            events.exit.close()
             send(ConversationAction.Archive(!chat.archived))
         })
 }
 
 @Composable
 private fun PeerRow(chat: DirectConversationResponse, open: () -> Unit) {
-    val profileLabel = stringResource(com.novelrealm.mobile.R.string.messages_conversation_view_profile_description)
+    val profileLabel = stringResource(com.novelrealm.mobile.R.string.common_view_profile)
     val identity = chat.member.avatar()
     val link = if (chat.readOnly) Modifier else Modifier.profileLink(identity, open)
 

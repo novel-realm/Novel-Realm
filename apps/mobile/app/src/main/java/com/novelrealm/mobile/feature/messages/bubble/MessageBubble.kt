@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +41,6 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenu
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenuSpec
-import com.novelrealm.mobile.core.designsystem.haptics.NrHaptics
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
@@ -61,14 +61,14 @@ import com.novelrealm.mobile.core.ui.date.chatClock
 import com.novelrealm.mobile.core.ui.date.chatSentLabel
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import com.novelrealm.mobile.core.ui.emoji.reaction.QuickReactionStrip
-import com.novelrealm.mobile.core.ui.emoji.reaction.reactionDiameter
+import com.novelrealm.mobile.core.ui.emoji.reaction.reactionActionLabel
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.cardVeil
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNavigation
 import com.novelrealm.mobile.feature.messages.preview.accessibilityBody
 import com.novelrealm.mobile.feature.messages.preview.accessibilitySender
-import com.novelrealm.mobile.feature.messages.reaction.MessageReactionPill
+import com.novelrealm.mobile.feature.messages.reaction.MessageReactionBadge
 import com.novelrealm.mobile.feature.messages.reaction.reactionCounts
 import com.novelrealm.mobile.feature.messages.thread.SendStatus
 
@@ -101,7 +101,7 @@ private data class BubbleGestureAccessibility(
     val copy: BubbleCopy,
     val description: String,
     val controls: BubbleControls,
-    val heart: () -> Unit,
+    val heart: CustomAccessibilityAction?,
 )
 
 private data class BubbleGestureSpec(
@@ -122,9 +122,10 @@ private fun BubbleItem.menuHeader(): UiText = when (send) {
 internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Modifier = Modifier) {
     val msg = item.message
     val copy = bubbleCopy()
-    var menu by remember(msg.id) { mutableStateOf(false) }
+    var held by rememberSaveable(msg.id, msg.removed) { mutableStateOf<Long?>(null) }
     val actions = bubbleActions(item, events, copy)
-    val controls = BubbleControls(hold = { menu = actions.isNotEmpty() },
+    val menu = held == msg.id && actions.isNotEmpty()
+    val controls = BubbleControls(hold = { held = msg.id.takeIf { actions.isNotEmpty() } },
         reveal = { events.send(ConversationAction.Reveal(msg.id)) })
 
     val side = if (item.mine) Alignment.End else Alignment.Start
@@ -142,7 +143,7 @@ internal fun MessageBubble(item: BubbleItem, events: BubbleEvents, modifier: Mod
 
                     NrFocusMenu(NrFocusMenuSpec(menu, actions,
                         item.menuHeader().resolve(),
-                        accessory = { QuickReactions(item, events) { menu = false } }), { menu = false }) {
+                        accessory = { QuickReactions(item, events) { held = null } }), { held = null }) {
                         ReactedBubble(item, events, copy, controls)
                     }
                 }
@@ -172,30 +173,34 @@ private fun FailedMark() {
 @Composable
 private fun ReactedBubble(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy, controls: BubbleControls) {
     val msg = item.message
-    val haptics = rememberNrHaptics()
     val counts = msg.reactionCounts(item.peer.id)
     val who = item.accessibilitySender()
     val time = chatClock(msg.createdAt, item.day)
     val body = item.accessibilityBody()
     val description = stringResource(R.string.messages_bubble_accessibility_description, who, time, body)
-    val heart = { reactToMessage(item, events, haptics, counts.any { it.mine && it.emoji == HEART }) }
+    val heart = messageHeart(item, events, counts.any { it.mine && it.emoji == HEART })
     val accessibility = BubbleGestureAccessibility(copy, description, controls, heart)
     val gestures = BubbleGestureSpec(item, events, accessibility)
 
-    Box {
-        Box(Modifier.padding(bottom = if (counts.isEmpty()) NrSpace.none else reactionDiameter() - NrSpace.hair)
-        .bubbleGestures(gestures)) {
-            BubbleBody(item, events, controls)
-        }
+    Column(horizontalAlignment = if (item.mine) Alignment.End else Alignment.Start) {
+        Box(Modifier.bubbleGestures(gestures)) { BubbleBody(item, events, controls) }
 
-        MessageReactionPill(counts, { events.reactors(msg) }, Modifier.align(
-            if (item.mine) Alignment.BottomEnd else Alignment.BottomStart).padding(horizontal = NrSpace.sm))
+        MessageReactionBadge(counts, { events.reactors(msg) }, Modifier.align(Alignment.End))
     }
 }
 
-private fun reactToMessage(item: BubbleItem, events: BubbleEvents, haptics: NrHaptics, mine: Boolean) {
-    if (mine) haptics.tick() else haptics.confirm()
-    events.send(ConversationAction.React(item.message, HEART))
+@Composable
+private fun messageHeart(item: BubbleItem, events: BubbleEvents, mine: Boolean): CustomAccessibilityAction? {
+    if (!item.reactable) return null
+
+    val haptics = rememberNrHaptics()
+    val label = reactionActionLabel(mine, events.nav.palette.nameOf(HEART))
+
+    return CustomAccessibilityAction(label) {
+        if (mine) haptics.tick() else haptics.confirm()
+        events.send(ConversationAction.React(item.message, HEART))
+        true
+    }
 }
 
 /** A long press holds the message, a double tap hearts it, a tap opens what it carries; the actions, read aloud. */
@@ -203,7 +208,7 @@ private fun reactToMessage(item: BubbleItem, events: BubbleEvents, haptics: NrHa
 private fun Modifier.bubbleGestures(spec: BubbleGestureSpec) =
     combinedClickable(onLongClickLabel = spec.accessibility.copy[R.string.messages_bubble_actions_description]
         .takeIf { spec.item.hasMenu }, onLongClick = spec.accessibility.controls.hold.takeIf { spec.item.hasMenu },
-        onDoubleClick = { if (spec.item.reactable) spec.accessibility.heart() },
+        onDoubleClick = { spec.accessibility.heart?.action?.invoke() },
         onClick = {
             val item = spec.item
 
@@ -211,7 +216,8 @@ private fun Modifier.bubbleGestures(spec: BubbleGestureSpec) =
             else if (item.message.id > 0) spec.events.send(ConversationAction.RevealTime(item.message.id))
         }).semantics {
         contentDescription = spec.accessibility.description
-        customActions = accessibilityActions(spec.item, spec.events, spec.accessibility.copy)
+        customActions = accessibilityActions(spec.item, spec.events, spec.accessibility.copy) +
+            listOfNotNull(spec.accessibility.heart)
 
         if (spec.item.announce) liveRegion = LiveRegionMode.Polite
     }
