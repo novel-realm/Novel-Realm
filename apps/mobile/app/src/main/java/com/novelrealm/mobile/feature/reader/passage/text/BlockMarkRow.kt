@@ -33,7 +33,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.ui.count.compactCount
+import com.novelrealm.mobile.core.designsystem.count.compactCount
 import com.novelrealm.mobile.core.ui.discussion.DiscussionPaperTheme
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionAnchor

@@ -2,7 +2,9 @@ package com.novelrealm.mobile.feature.reader.quote.highlight
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.TextLayoutResult
+import com.novelrealm.mobile.feature.reader.quote.selection.drawnLine
 
 internal data class LineBox(val line: Int, val rect: Rect)
 
@@ -11,15 +13,17 @@ internal fun lineBoxes(layout: TextLayoutResult, offsets: IntRange): List<LineBo
     val last = layout.getLineForOffset(offsets.last)
 
     return (first..last).mapNotNull { line ->
-        val start = maxOf(offsets.first, layout.getLineStart(line))
-        val end = minOf(offsets.last + 1, layout.getLineEnd(line, visibleEnd = true))
-
-        if (start >= end) return@mapNotNull null
-
-        val letters = layout.getPathForRange(start, end).getBounds()
+        val letters = layout.selectedLine(line, offsets)?.getBounds() ?: return@mapNotNull null
 
         LineBox(line, Rect(letters.left, layout.getLineTop(line), letters.right, layout.getLineBottom(line)))
     }
+}
+
+internal fun TextLayoutResult.selectedLine(line: Int, offsets: IntRange): Path? {
+    val start = maxOf(offsets.first, getLineStart(line))
+    val end = minOf(offsets.last + 1, getLineEnd(line, visibleEnd = true))
+
+    return if (start < end) drawnLine(line)?.part(start until end) ?: getPathForRange(start, end) else null
 }
 
 internal fun tweenBoxes(from: List<LineBox>, to: List<LineBox>, fraction: Float): List<LineBox> {

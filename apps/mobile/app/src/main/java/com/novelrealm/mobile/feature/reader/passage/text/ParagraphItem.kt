@@ -6,20 +6,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.BlockActivityResponse
+import com.novelrealm.mobile.core.designsystem.gesture.TouchExploration
+import com.novelrealm.mobile.core.designsystem.keyboard.nrKeyboardTarget
+import com.novelrealm.mobile.core.designsystem.keyboard.readWhenReady
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.feature.reader.page.PageDisplay
+import com.novelrealm.mobile.feature.reader.quote.highlight.quoteLines
 import com.novelrealm.mobile.feature.reader.quote.selection.ParagraphSelection
 import com.novelrealm.mobile.feature.reader.quote.selection.SelectableBlockText
 
@@ -86,6 +98,9 @@ private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onO
     val labels = ParagraphLongPressLabels(openComments, selectParagraph)
     val highlight = paragraph.highlight?.let { alpha -> Modifier.passageHighlight(highlightColor, alpha) } ?: Modifier
 
+    val lines = if (display.showInTextQuotes) Modifier.quoteLines(paragraph.selection, display.style.foreground)
+        else Modifier
+
     SelectableBlockText(
         text = paragraph.text,
         selection = paragraph.selection,
@@ -93,7 +108,8 @@ private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onO
         modifier = Modifier
             .fillMaxWidth()
             .then(highlight)
-            .longPressSemantics(display.showInTextComments, paragraph.selection, onOpenThread, labels),
+            .then(lines)
+            .paragraphSemantics(display, paragraph, onOpenThread, labels),
     )
 }
 
@@ -103,21 +119,42 @@ private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onO
  */
 private data class ParagraphLongPressLabels(val openComments: String, val selectParagraph: String)
 
-private fun Modifier.longPressSemantics(opensThread: Boolean, selection: ParagraphSelection,
-    onOpenThread: () -> Unit, labels: ParagraphLongPressLabels) =
-    semantics {
-        if (opensThread) {
-            onLongClick(labels.openComments) {
-                onOpenThread()
-                true
-            }
-        } else {
-            onLongClick(labels.selectParagraph) {
-                selection.selectParagraph()
-                true
-            }
-        }
+@Composable
+private fun Modifier.paragraphSemantics(display: PageDisplay, content: ParagraphContent,
+    onOpenThread: () -> Unit, labels: ParagraphLongPressLabels): Modifier {
+    val selection = content.selection
+    val quote = selection.highlight.quote
+    var origin by remember(selection) { mutableStateOf<FocusRequester?>(null) }
+
+    val onOpen = { origin = FocusRequester() }
+
+    content.OnFreshQuote(onOpen)
+
+    val paragraph = origin?.let { focus -> readWhenReady(focus) { quote.keptQuotes.card == null } } ?: this
+
+    val comments = display.showInTextComments
+    val activate: () -> Boolean = {
+        if (comments) onOpenThread() else selection.selectParagraph()
+        true
     }
+
+    return paragraph.semantics {
+        if (display.showInTextQuotes) customActions = selection.quoteActions(onOpen)
+
+        onLongClick(if (comments) labels.openComments else labels.selectParagraph, activate)
+    }.nrKeyboardTarget(display.style.foreground) { key ->
+        if (key == Key.Enter || key == Key.DirectionCenter) activate else null
+    }
+}
+
+@Composable
+private fun ParagraphContent.OnFreshQuote(onOpen: () -> Unit) {
+    if (!TouchExploration.active(LocalContext.current)) return
+
+    val card = selection.highlight.quote.keptQuotes.card
+
+    if (card?.fresh == true && card.quote.range.start.block == index) SideEffect(card.quote.range, onOpen)
+}
 
 private fun Modifier.passageHighlight(color: Color, alpha: () -> Float) = drawBehind {
     val opacity = alpha()

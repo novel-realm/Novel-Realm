@@ -20,6 +20,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrReadingGeometry
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionCount
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
 import com.novelrealm.mobile.core.ui.emoji.reaction.ReactionAnchor
+import com.novelrealm.mobile.feature.reader.overlay.tapPage
 import com.novelrealm.mobile.feature.reader.page.PageDisplay
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.paragraphAt
@@ -44,7 +45,6 @@ internal fun ChapterTextPanel(
     screen: ReaderScreenState,
     display: PageDisplay,
     viewModel: PassageSocialViewModel = viewModel(
-        key = passagesKey(screen.chapterId),
         factory = PassageSocialViewModel.factory(screen.chapterId),
     ),
     list: @Composable (gestures: Modifier, paragraph: @Composable (Int) -> Unit) -> Unit,
@@ -64,27 +64,14 @@ internal fun ChapterTextPanel(
     val highlight = remember(highlightAlpha) { { highlightAlpha.value } }
     val openThread = remember(viewModel) { { index: Int -> viewModel.onAction(PassageSocialAction.OpenThread(index)) } }
     val touches = PageTouches(screen, display, reactions, haptic, openThread)
-    val gestures = Modifier.pointerInput(touches) {
-        val warmAfter = viewConfiguration.longPressTimeoutMillis / 2
-
-        detectTapGestures(
-            // A press held halfway to a long press lays its paragraph out then, out of the frame of the selection.
-            onPress = { position ->
-                if (withTimeoutOrNull(warmAfter) { tryAwaitRelease() } == null) touches.warm(position)
-            },
-            onTap = { touches.tap() },
-            onDoubleTap = if (display.showInTextReactions) { position -> touches.doubleTap(position, this) } else null,
-            onLongPress = touches::longPress,
-        )
-    }
 
     Box(Modifier.fillMaxSize()) {
-        list(gestures) { index ->
+        list(Modifier.pageGestures(touches)) { index ->
             ParagraphItem(
                 paragraph = ParagraphContent(
                     index = index,
                     text = screen.blocks[index],
-                    selection = rememberParagraphSelection(screen.quote, index),
+                    selection = rememberParagraphSelection(screen, index),
                     highlight = highlight.takeIf { index == highlightedBlock },
                     activity = uiState.activity[index],
                 ),
@@ -107,12 +94,25 @@ internal fun ChapterTextPanel(
     }
 }
 
-/**
- * The touches of the page. A tap shows or hides the bars, or ends a selection. On the text of a paragraph, a double
- * tap opens the quick bar over the touched line; the bar is a popup that takes the next tap, so closing it never
- * toggles the bars. A long press opens the discussion of the paragraph; without the discussions in the text, it
- * selects the word under the finger instead, since no discussion is there to quote from.
- */
+/** The bars take none of these gestures. The card of a quote takes the double tap: a tap closes it without waiting. */
+private fun Modifier.pageGestures(touches: PageTouches): Modifier {
+    val doubleTap = touches.display.showInTextReactions && touches.screen.quoteCard == null
+
+    return pointerInput(touches, doubleTap) {
+        val warmAfter = viewConfiguration.longPressTimeoutMillis / 2
+
+        detectTapGestures(
+            onPress = { position ->
+                if (withTimeoutOrNull(warmAfter) { tryAwaitRelease() } == null) touches.warm(position)
+            },
+            onTap = { position -> touches.screen.tapPage(position, touches.display.showInTextQuotes) },
+            onDoubleTap = if (doubleTap) { position -> touches.doubleTap(position, this) } else null,
+            onLongPress = touches::longPress,
+        )
+    }
+}
+
+/** Hit testing stays on the list so that the marks and discussion can take their own touches first. */
 private data class PageTouches(
     val screen: ReaderScreenState,
     val display: PageDisplay,
@@ -120,10 +120,6 @@ private data class PageTouches(
     val haptic: NrHaptics,
     val openThread: (Int) -> Unit,
 ) {
-    fun tap() {
-        if (screen.quote.active) screen.quote.clear() else screen.chrome.toggleBars()
-    }
-
     fun doubleTap(position: Offset, density: Density) {
         val index = screen.page.paragraphAt(position)?.first
         val window = screen.page.coordinates?.takeIf { it.isAttached }?.localToWindow(position)
@@ -156,6 +152,3 @@ private fun touchAnchor(point: Offset, density: Density): ReactionAnchor {
 
     return ReactionAnchor(point.x.roundToInt(), point.y.roundToInt(), halfLine)
 }
-
-/** The key of the passages of a chapter: its text, its end and its thread sheet share one ViewModel. */
-internal fun passagesKey(chapterId: Long): String = "passages-$chapterId"
