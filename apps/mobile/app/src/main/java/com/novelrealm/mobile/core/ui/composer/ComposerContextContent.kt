@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
@@ -57,7 +58,7 @@ fun ComposerContextBar(content: ComposerContextContent, onCancel: () -> Unit, mo
             val ink = if (inset) NrTextOptions(color = colors.primary) else NrTextOptions()
 
             NrText(NrTextRole.Label, content.title, options = ink)
-            content.snippet?.takeIf(String::isNotBlank)?.let {
+            content.snippet?.onRunningLines()?.takeIf(String::isNotEmpty)?.let {
                 NrText(NrTextRole.Inherit, it, options = NrTextOptions(color = owner.colors.inkMuted, maxLines = 1,
                         overflow = TextOverflow.Ellipsis))
             }
