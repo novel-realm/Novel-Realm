@@ -35,7 +35,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.count.compactCount
+import com.novelrealm.mobile.core.designsystem.count.compactCount
+import com.novelrealm.mobile.core.designsystem.count.namesAndOthers
 import com.novelrealm.mobile.core.ui.person.FaceStack
 import com.novelrealm.mobile.core.ui.person.PersonIdentity
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
@@ -109,18 +110,10 @@ private const val NAMED = 2
 
 /** “You also follow Lea”, “You also follow Lea and Marc”, and “You also follow Lea, Marc and 3 others”. */
 internal fun knownLine(names: List<String>, count: Long): UiText {
-    val shown = names.take(NAMED)
-    val others = count - shown.size
+    val sentence = if (count > names.take(NAMED).size) R.string.profile_known_followers_with_others
+        else R.string.profile_known_followers_label
 
-    return when {
-        others > 0 -> {
-            UiText.Plural(R.plurals.profile_known_followers_with_others, others.toInt(),
-                listOf(shown.joinToString(", "), others.toInt()))
-        }
-        shown.size > 1 -> UiText.Resource(R.string.profile_known_followers_pair,
-            listOf(shown.first(), shown.last()))
-        else -> UiText.Resource(R.string.profile_known_followers_single, listOf(shown.joinToString()))
-    }
+    return UiText.Resource(sentence, listOf(namesAndOthers(names.map(UiText::Raw), count.toInt())))
 }
 
 /** The followers of a visited profile whom the viewer follows: their faces and names; a tap lists them all. */

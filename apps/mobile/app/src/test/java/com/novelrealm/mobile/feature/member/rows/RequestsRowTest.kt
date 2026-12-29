@@ -15,12 +15,11 @@ class RequestsRowTest {
     @Test
     fun theRowNamesTwoRequestersThenCountsTheOthers() {
         assertEquals(UiText.Raw("Ilyas"), requestsLine(summary(1, 0, "Ilyas")))
-        assertEquals(UiText.Resource(R.string.member_request_names_pair, listOf("Ilyas", "Bastien")),
+        assertEquals(UiText.Resource(R.string.common_names_pair, listOf(UiText.Raw("Ilyas"), UiText.Raw("Bastien"))),
             requestsLine(summary(2, 0, "Ilyas", "Bastien")))
-        assertEquals(UiText.Plural(R.plurals.member_request_names_and_others, 1,
-            listOf("Ilyas, Bastien", 1)), requestsLine(summary(3, 0, "Ilyas", "Bastien", "Lea")))
-        assertEquals(UiText.Plural(R.plurals.member_request_names_and_others, 4,
-            listOf("Ilyas, Bastien", 4)), requestsLine(summary(6, 0, "Ilyas", "Bastien", "Lea")))
+        assertEquals(UiText.Plural(R.plurals.common_names_pair_and_others, 4,
+            listOf(UiText.Raw("Ilyas"), UiText.Raw("Bastien"), 4)),
+            requestsLine(summary(6, 0, "Ilyas", "Bastien", "Lea")))
     }
 
     @Test

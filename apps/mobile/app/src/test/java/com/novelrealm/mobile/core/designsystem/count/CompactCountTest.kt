@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.count
+package com.novelrealm.mobile.core.designsystem.count
 
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText

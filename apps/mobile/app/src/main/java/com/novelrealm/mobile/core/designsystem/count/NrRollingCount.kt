@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.comment.actions
+package com.novelrealm.mobile.core.designsystem.count
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -10,47 +10,39 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import com.novelrealm.mobile.core.designsystem.motion.rememberReducedMotion
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
-import com.novelrealm.mobile.core.ui.count.compactCount
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 /**
- * The count beside an action, hidden at 0. Its digits roll up when it grows and down when it shrinks, so a vote reads
- * as a change rather than a jump; the tabular figures keep the width still while they roll.
+ * A count whose digits roll up when it grows and down when it shrinks, so that a change reads as one rather than as a
+ * jump. At 0 nothing shows, and [modifier] with it: a hidden count takes no room.
  */
 @Composable
-internal fun NrAppearance.RollingCount(count: Long, color: Color, active: Boolean) {
-    val reducedMotion = rememberReducedMotion(owner = this)
+internal fun NrRollingCount(count: Long, style: TextStyle, modifier: Modifier = Modifier,
+    owner: NrAppearance = materialAppearance()) {
+    val reducedMotion = rememberReducedMotion(owner)
 
     AnimatedContent(
         targetState = count,
-        transitionSpec = { countTransition(initialState, targetState, reducedMotion) },
+        transitionSpec = { roll(up = targetState > initialState, reducedMotion) },
         label = "rollingCount",
     ) { shown ->
-        if (shown > 0) {
-            NrText(NrTextRole.Inherit, compactCount(shown),
-                Modifier.padding(start = NrSpace.xs), NrTextOptions(
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, color = color))
-        }
+        if (shown > 0) NrText(NrTextRole.Inherit, compactCount(shown), modifier, NrTextOptions(style = style))
     }
 }
 
-private fun countTransition(from: Long, to: Long, reducedMotion: Boolean): ContentTransform {
+private fun roll(up: Boolean, reducedMotion: Boolean): ContentTransform {
     if (reducedMotion) return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
 
-    val direction = if (to > from) 1 else -1
+    val direction = if (up) 1 else -1
     val enter = slideInVertically(tween(Duration.normal)) { height -> height * direction } +
         fadeIn(tween(Duration.normal))
     val exit = slideOutVertically(tween(Duration.normal)) { height -> -height * direction } +

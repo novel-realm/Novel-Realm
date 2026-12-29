@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.count
+package com.novelrealm.mobile.core.designsystem.count
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
