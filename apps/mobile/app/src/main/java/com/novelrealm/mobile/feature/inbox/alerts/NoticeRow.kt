@@ -27,6 +27,7 @@ import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.data.inbox.NoticeHeadline
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.ui.person.RequestAnswerPills
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
@@ -85,7 +86,7 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
 
     Column(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(NrSpace.hair)) {
-            NoticeHeadlineText(row.group.headline(), type.bodyMedium, colors.onSurface)
+            NoticeHeadlineText(row.group.headline, type.bodyMedium, colors.onSurface)
             NoticePreviewLine(lead, events.open)
             NrText(NrTextRole.Meta, metaLine, options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 1,
                     overflow = TextOverflow.Ellipsis))
@@ -99,7 +100,7 @@ private fun NoticeText(row: NoticeRowSpec, events: NoticeEvents, modifier: Modif
 @Composable
 private fun NoticePreviewLine(notice: SocialNoticeResponse, open: () -> Unit) {
     when (val preview = notice.preview()) {
-        is NoticePreview.Text -> NrText(NrTextRole.Secondary, preview.text.resolve(),
+        is NoticePreview.Text -> NrText(NrTextRole.Secondary, preview.text.resolve().onRunningLines(),
             options = NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis))
         NoticePreview.Masked -> SpoilerGuard(NrVeilReason.Marked, open) {}
@@ -129,6 +130,5 @@ private fun NoticeHeadlineText(headline: NoticeHeadline, style: androidx.compose
         }
     }
 
-    NrText(NrTextRole.Inherit, annotated,
-        options = NrTextOptions(style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis))
+    NrText(NrTextRole.Inherit, annotated, options = NrTextOptions(style = style, color = color))
 }

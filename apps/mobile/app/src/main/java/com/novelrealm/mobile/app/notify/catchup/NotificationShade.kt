@@ -35,7 +35,7 @@ class NotificationShade(
 
         dismiss(read)
 
-        val visible = alerts.filter { it.id !in read && (it.people > 0 || it.publication) }
+        val visible = alerts.filter { it.mayChange && it.id !in read }
 
         return visible.isEmpty() || reconcileContent(visible)
     }
@@ -48,17 +48,13 @@ class NotificationShade(
         for (alert in visible) {
             val row = lines[alert.id]
 
-            if (row == null) {
-                if (alert.publication && !refreshOlder(alert.id)) complete = false
-            } else if (alert.publication || row.actorId != alert.actorId || row.eventCount != alert.people) {
-                renew(row)
-            }
+            if (row != null) renew(row) else if (!refreshOlder(alert.id)) complete = false
         }
 
         return complete
     }
 
-    /** Muted Android channels can push an older, still visible excerpt off the first page of the inbox. */
+    /** Muted Android channels can push an older alert, still visible, off the first page of the inbox. */
     private suspend fun refreshOlder(id: String): Boolean {
         val row = notifications.target(id).dataOrNull() ?: return false
 

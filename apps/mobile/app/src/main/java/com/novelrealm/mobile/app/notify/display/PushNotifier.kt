@@ -2,13 +2,13 @@ package com.novelrealm.mobile.app.notify.display
 
 import android.app.Notification
 import android.content.Context
-import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.os.bundleOf
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.download.work.downloadChannels
+import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.data.inbox.publication
 import com.novelrealm.mobile.core.data.libraryupdate.notify.libraryUpdateChannels
@@ -20,14 +20,13 @@ import com.novelrealm.mobile.core.ui.date.parseInstant
 // Notifications are told apart by their tag, the id of the server, which a Long would overflow as the Int id.
 private const val NOTIFICATION_ID = 0
 
-private const val EXTRA_PEOPLE = "novelrealm.people"
-private const val EXTRA_ACTOR = "novelrealm.actor"
-private const val EXTRA_PUBLICATION = "novelrealm.publication"
+private const val EXTRA_MAY_CHANGE = "novelrealm.may_change"
 
-/** The kinds whose line several people share: those it counts, and the one it names, change after it was posted. */
-private val SHARED_CHANNELS = setOf(PushChannel.REACTIONS, PushChannel.POST_LIKE)
+data class PostedAlert(val id: String, val mayChange: Boolean = false)
 
-data class PostedAlert(val id: String, val people: Int = 0, val actorId: Long? = null, val publication: Boolean = false)
+/** Once posted, the words of a publication may be edited or veiled, and other people react to the same comment. */
+private val SocialNoticeResponse.mayChange: Boolean
+    get() = publication || noticeKind == NoticeKind.REACTION
 
 /**
  * Shows the notifications in the shade, each under the id of the server: a push and the catch-up that bring the same
@@ -67,12 +66,7 @@ class PushNotifier(context: Context) {
     }
 
     fun posted(): List<PostedAlert> = manager.activeNotifications.mapNotNull { entry ->
-        val extras = entry.notification.extras
-        val actor = extras.takeIf { it.containsKey(EXTRA_ACTOR) }?.getLong(EXTRA_ACTOR)
-
-        key(entry.tag)?.let {
-            PostedAlert(it, extras.getInt(EXTRA_PEOPLE), actor, extras.getBoolean(EXTRA_PUBLICATION))
-        }
+        key(entry.tag)?.let { PostedAlert(it, entry.notification.extras.getBoolean(EXTRA_MAY_CHANGE)) }
     }
 
     /** An edit may veil words already posted. Never bring back an alert the reader swiped away. */
@@ -81,9 +75,7 @@ class PushNotifier(context: Context) {
         val current = manager.activeNotifications.firstOrNull { key(it.tag) == message.notice.id }?.notification
             ?: return
 
-        if (current.extras.getBoolean(EXTRA_PUBLICATION) && current.displays(message)) return
-
-        show(message)
+        if (!current.displays(message)) show(message)
     }
 
     private fun Notification.displays(message: PushMessage): Boolean {
@@ -113,18 +105,8 @@ class PushNotifier(context: Context) {
             .setContentIntent(openAppIntent(appContext, message.target, message.notice.id))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(channel.publicVersion(appContext))
-            .addExtras(detailsOf(message.notice, channel))
+            .addExtras(bundleOf(EXTRA_MAY_CHANGE to message.notice.mayChange))
             .build()
-    }
-
-    private fun detailsOf(notice: SocialNoticeResponse, channel: PushChannel): Bundle {
-        val details = if (channel in SHARED_CHANNELS) {
-            bundleOf(EXTRA_PEOPLE to notice.eventCount, EXTRA_ACTOR to notice.actorId)
-        } else Bundle()
-
-        if (notice.publication) details.putBoolean(EXTRA_PUBLICATION, true)
-
-        return details
     }
 }
 
