@@ -19,6 +19,7 @@ import com.novelrealm.module.sync.exchange.SyncRequest.SyncFavorite;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncMove;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncNovelPush;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncNumber;
+import com.novelrealm.module.sync.exchange.SyncRequest.SyncSnapshot;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncText;
 import com.novelrealm.module.sync.exchange.SyncResponse.SyncGroup;
 import com.novelrealm.module.sync.link.CatalogLinkRepository;
@@ -29,8 +30,9 @@ import com.novelrealm.module.sync.merge.SyncMergeService.Scope;
 
 /**
  * Applies the novels of a batch: each group the latest change wins, the snapshot of the sheet is the one last sent,
- * and the edition of the catalogue at the novel's address is cached on its row once the catalogue holds it. A member
- * holds at most {@value #MAX_NOVELS} novels: a new one past it is refused until the member's library shrinks.
+ * with the cover already held when it names none, and the edition of the catalogue at the novel's address is cached on
+ * its row once the catalogue holds it. A member holds at most {@value #MAX_NOVELS} novels: a new one past it is refused
+ * until the member's library shrinks.
  */
 @Service
 public class NovelApplyService {
@@ -92,11 +94,19 @@ public class NovelApplyService {
         SyncMove movedTo = row.winner(SyncGroup.MOVED_TO, before.movedTo(), push.movedTo(), SyncMove::at);
         SyncCover cover = row.winner(SyncGroup.CUSTOM_COVER, before.customCover(), push.customCover(),
                 SyncCover::at);
-        MemberNovelProjection after = new MemberNovelProjection(before.id(), before.key(), push.snapshot(), favorite,
-                notes, flags, movedTo, cover, edition == null ? before.editionId() : Long.valueOf(edition.editionId()),
+        MemberNovelProjection after = new MemberNovelProjection(before.id(), before.key(),
+                withCoverHeld(push.snapshot(), before.snapshot()), favorite, notes, flags, movedTo, cover,
+                edition == null ? before.editionId() : Long.valueOf(edition.editionId()),
                 edition == null ? before.workId() : Long.valueOf(edition.workId()), row.authors(), before.seq());
 
         return after.sameGroupsAs(before) && before.stored() ? after : after.changed(scope.nextSeq());
+    }
+
+    /** The snapshot pushed, with the cover held when it names none: one the check left out never erases it. */
+    private static SyncSnapshot withCoverHeld(SyncSnapshot pushed, SyncSnapshot held) {
+        return pushed.cover() == null
+                ? new SyncSnapshot(pushed.title(), pushed.author(), held.cover(), pushed.status())
+                : pushed;
     }
 
     /** The new novels of the batch past the member's quota, in the order of the batch. */
