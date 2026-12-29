@@ -206,18 +206,20 @@ class DiscussionTest {
     }
 
     @Test
-    fun feedbackAndLiveChangesComeFromThePost() = runTest {
+    fun thePostAcceptsHeartsAndLiveChangesButIgnoresEmojiAndDownvotes() = runTest {
         val discussion = open()
         val id = post.mine.id
         discussion.onAction(DiscussionAction.Seen(id))
         discussion.onAction(DiscussionAction.React(id, "🔥"))
-        discussion.onAction(DiscussionAction.Vote(id, 1))
+        discussion.onAction(DiscussionAction.Vote(id, 1, active = true))
         discussion.onAction(DiscussionAction.Reactors(id))
         runCurrent()
+        discussion.onAction(DiscussionAction.Vote(id, -1, active = true))
+        runCurrent()
         assertEquals(listOf(id), post.seen)
-        assertEquals(listOf("🔥"), state.value.threads.single().myReactions)
+        assertTrue(state.value.threads.single().myReactions.isEmpty())
         assertEquals(1, state.value.threads.single().myVote)
-        assertTrue(state.value.reactors.reactors?.isEmpty() == true)
+        assertNull(state.value.reactorsId)
 
         post.roots = listOf(post.other.copy(id = 19)) + post.roots
         post.changes.emit(null)

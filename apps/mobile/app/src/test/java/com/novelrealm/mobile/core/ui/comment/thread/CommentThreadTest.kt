@@ -4,6 +4,7 @@ import com.novelrealm.client.model.Target
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.message.commentMenuItems
+import com.novelrealm.mobile.core.ui.comment.message.reactions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,7 +36,7 @@ class CommentThreadTest {
             onDelete = { comment, root -> received += "delete ${comment.id} in ${root.id}" },
             onOpenUser = { userId -> received += "open $userId" },
             onEdit = { comment, root -> received += "edit ${comment.id} in ${root.id}" },
-            onToggleReaction = { comment, root, emoji -> received += "react $emoji on ${comment.id} in ${root.id}" },
+            feedback = ThreadFeedback.Reading(onToggle = { id, emoji -> received += "react $emoji on $id" }),
             onVote = { comment, root, value -> received += "vote $value on ${comment.id} in ${root.id}" },
         )
 
@@ -44,7 +45,7 @@ class CommentThreadTest {
         bound.onDelete?.invoke()
         bound.onOpenUser(7)
         bound.onEdit?.invoke()
-        bound.onToggleReaction?.invoke("🔥")
+        bound.reading?.reactions(myReply)?.onPick?.invoke("🔥")
         bound.onVote?.invoke(-1)
 
         assertEquals(
@@ -53,7 +54,7 @@ class CommentThreadTest {
                 "delete 2 in 1",
                 "open 7",
                 "edit 2 in 1",
-                "react 🔥 on 2 in 1",
+                "react 🔥 on 2",
                 "vote -1 on 2 in 1",
             ),
             received,
@@ -69,7 +70,7 @@ class CommentThreadTest {
             onDelete = { _, _ -> },
             onOpenUser = {},
             onSeen = {},
-            onToggleReaction = { _, _, _ -> },
+            feedback = ThreadFeedback.Reading(onToggle = { _, _ -> }),
             onVote = { _, _, _ -> },
         )
 
@@ -80,7 +81,7 @@ class CommentThreadTest {
         assertEquals(listOf(myReply.id), targets)
         assertEquals(0, commentMenuItems(marker, bound, Int::toString) {}.size)
         assertNull(bound.onSeen)
-        assertNull(bound.onToggleReaction)
+        assertNull(bound.reading?.onToggle)
         assertNull(bound.onVote)
     }
 
@@ -128,7 +129,7 @@ class CommentThreadTest {
 
         assertNull(bound.onEdit)
         assertNull(bound.onDelete)
-        assertNull(bound.onToggleReaction)
+        assertNull(bound.reading?.onToggle)
         assertNull(bound.onVote)
     }
 
@@ -139,7 +140,7 @@ class CommentThreadTest {
             onDelete = { _, _ -> },
             onOpenUser = {},
             onEdit = { _, _ -> },
-            onToggleReaction = { _, _, _ -> },
+            feedback = ThreadFeedback.Reading(onToggle = { _, _ -> }),
             onVote = { _, _, _ -> },
         ).boundTo(myReply, root)
 

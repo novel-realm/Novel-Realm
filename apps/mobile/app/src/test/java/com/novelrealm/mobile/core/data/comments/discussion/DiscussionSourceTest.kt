@@ -1,16 +1,14 @@
 package com.novelrealm.mobile.core.data.comments.discussion
 
-import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.CreateChapterCommentRequest
-import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.GifResponse
-import com.novelrealm.client.model.ReactorResponse
 import com.novelrealm.client.model.Target
 import com.novelrealm.mobile.core.data.comments.post.PostCommentSource
 import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.discussion.mentionSuggestion
 import com.novelrealm.mobile.core.data.notification.notificationRepository
+import com.novelrealm.mobile.core.database.write.KeyedLocks
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.comment.discussion.CommentOrder
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
@@ -23,7 +21,7 @@ import org.junit.Test
 class DiscussionSourceTest {
     @Test
     fun aSavedPostReplyKeepsItsGifMentionAndSpoilerForRetry() {
-        val source = PostCommentSource(unusedApi(), 17, notificationRepository()) { false }
+        val source = PostCommentSource(unusedApi(), 17, notificationRepository(), KeyedLocks()) { false }
         val gif = GifResponse(180, "wave", "wave.jpg", "wave.gif", 320)
         val message = CommentMessage("Hello @Nox", listOf(8L), gif, spoiler = true)
 
@@ -83,11 +81,6 @@ internal class FakePostSource : PagedCommentSource {
 
     override suspend fun vote(id: Long, value: Int, active: Boolean) =
         ApiResult.Success(CommentVotesResponse(id, 0, 1, value))
-
-    override suspend fun react(id: Long, emoji: String, active: Boolean) =
-        ApiResult.Success(CommentReactionsResponse(id, listOf(emoji), listOf(EmojiTallyResponse(1, emoji))))
-
-    override suspend fun reactors(id: Long) = ApiResult.Success(emptyList<ReactorResponse>())
 
     override suspend fun suggest(replyTo: Long?, query: String) =
         ApiResult.Success(listOf(mentionSuggestion(2, "Kaito")))

@@ -412,7 +412,7 @@ class PassageSocialViewModelThreadTest {
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
 
         viewModel.dispatch(DiscussionAction.React(2, FIRE))
-        viewModel.dispatch(DiscussionAction.Vote(1, 1))
+        viewModel.dispatch(DiscussionAction.Vote(1, 1, active = true))
 
         val reply = comment(2).copy(reactions = tallies, myReactions = listOf(FIRE))
         val expected = listOf(comment(1, replies = listOf(reply)).copy(likes = 5, myVote = 1))
