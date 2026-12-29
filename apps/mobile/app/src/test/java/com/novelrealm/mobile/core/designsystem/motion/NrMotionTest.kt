@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.designsystem.motion
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.material3.MotionScheme
@@ -8,6 +10,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NrMotionTest {
+    @Test
+    fun bothBarsChangeImmediatelyWhenMotionIsReducedOrOff() {
+        for (edge in NrBarEdge.entries) {
+            assertEquals(EnterTransition.None, edge.enter(NrMotion.Reduced))
+            assertEquals(ExitTransition.None, edge.exit(NrMotion.Reduced))
+            assertEquals(EnterTransition.None, edge.enter(NrMotion.Instant))
+            assertEquals(ExitTransition.None, edge.exit(NrMotion.Instant))
+        }
+    }
+
     @Test
     fun animationScaleSelectsTheMotionPolicy() {
         assertEquals(NrMotion.Instant, NrMotion.fromScale(0f))
