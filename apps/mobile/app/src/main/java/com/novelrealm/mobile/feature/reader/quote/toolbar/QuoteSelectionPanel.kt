@@ -13,25 +13,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.keyboard.nrOverlayFocus
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
-import com.novelrealm.mobile.feature.reader.passage.text.passagesKey
 import com.novelrealm.mobile.feature.reader.quote.handles.SelectionHandles
 import com.novelrealm.mobile.feature.reader.quote.handles.rememberSelectionViewportState
 import com.novelrealm.mobile.feature.reader.quote.motion.SelectionGlow
+import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
 @Composable
 internal fun QuoteSelectionPanel(
     screen: ReaderScreenState,
     showComments: Boolean,
+    style: ReaderStyle,
     viewModel: PassageSocialViewModel = viewModel(
-        key = passagesKey(screen.chapterId),
         factory = PassageSocialViewModel.factory(screen.chapterId),
     ),
-    owner: NrAppearance = materialAppearance(),
 ) {
     val quote = screen.quote
     val viewport = rememberSelectionViewportState(quote, screen.page.state)
@@ -42,7 +40,7 @@ internal fun QuoteSelectionPanel(
             motion = quote.motion,
             bloomAt = { quote.motion.origin?.minus(Offset(0f, viewport.shift)) },
             modifier = Modifier.fillMaxSize(),
-            owner = owner,
+            owner = style.appearance,
         )
 
         Box(
@@ -50,10 +48,11 @@ internal fun QuoteSelectionPanel(
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .clipToBounds()
+                .nrOverlayFocus()
                 .onGloballyPositioned { viewport.bounds = Rect(it.positionInRoot(), it.size.toSize()) },
         ) {
-            SelectionHandles(viewport, owner = owner)
-            owner.QuoteToolbar(viewport, showComments) { index ->
+            SelectionHandles(viewport, style)
+            QuoteToolbar(viewport, showComments) { index ->
                 quote.clear()
                 viewModel.onAction(PassageSocialAction.OpenThread(index))
             }
