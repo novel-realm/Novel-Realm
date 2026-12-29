@@ -14,15 +14,19 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
+import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuotes
+import com.novelrealm.mobile.feature.reader.quote.kept.OpenQuoteCard
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeState
 import com.novelrealm.mobile.feature.reader.swipe.rememberChapterSwipeState
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The chapter id the chapter panels are keyed by before the first chapter is loaded. */
 const val NO_CHAPTER_ID = 0L
@@ -34,11 +38,11 @@ private const val FULL_PERCENT = 100
 private const val HIGHLIGHT_MILLIS = 2600L
 
 /**
- * The bars of the reader, its settings sheet, and the panels that cover the page. The bars start hidden, as Mihon's
- * menu does: they lay over the top of the text, which a chapter opens on.
+ * The bars of the reader, its settings sheet, the drawer of the member's quotes, and the panels that cover the page.
+ * The bars start hidden, as Mihon's menu does: they lay over the top of the text, which a chapter opens on.
  */
 @Stable
-class ReaderChromeState(barsVisible: Boolean = false, settingsOpen: Boolean = false) {
+class ReaderChromeState(barsVisible: Boolean = false, settingsOpen: Boolean = false, quotesOpen: Boolean = false) {
 
     var barsVisible by mutableStateOf(barsVisible)
         private set
@@ -46,14 +50,17 @@ class ReaderChromeState(barsVisible: Boolean = false, settingsOpen: Boolean = fa
     var settingsOpen by mutableStateOf(settingsOpen)
         private set
 
+    var quotesOpen by mutableStateOf(quotesOpen)
+        private set
+
     private var coveringPanels by mutableIntStateOf(0)
 
     /** Whether a panel covers the page: its own gestures win over the chapter swipe, and the system bars stay. */
     val pageCovered: Boolean
-        get() = settingsOpen || coveringPanels > 0
+        get() = settingsOpen || quotesOpen || coveringPanels > 0
 
-    fun toggleBars() {
-        barsVisible = !barsVisible
+    fun showBars() {
+        barsVisible = true
     }
 
     fun hideBars() {
@@ -68,6 +75,16 @@ class ReaderChromeState(barsVisible: Boolean = false, settingsOpen: Boolean = fa
         settingsOpen = false
     }
 
+    /** Opens the drawer over the page alone, without the bars it was asked from. */
+    fun openQuotes() {
+        hideBars()
+        quotesOpen = true
+    }
+
+    fun closeQuotes() {
+        quotesOpen = false
+    }
+
     fun cover() {
         coveringPanels += 1
     }
@@ -78,8 +95,8 @@ class ReaderChromeState(barsVisible: Boolean = false, settingsOpen: Boolean = fa
 
     companion object {
         val Saver: Saver<ReaderChromeState, Any> = listSaver(
-            save = { listOf(it.barsVisible, it.settingsOpen) },
-            restore = { ReaderChromeState(it[0], it[1]) },
+            save = { listOf(it.barsVisible, it.settingsOpen, it.quotesOpen) },
+            restore = { ReaderChromeState(it[0], it[1], it[2]) },
         )
     }
 }
@@ -110,36 +127,16 @@ class PassageFocus(val requestedBlock: Int = NO_BLOCK, val discussionComment: Lo
     var highlightedBlock by mutableIntStateOf(NO_BLOCK)
         private set
 
-    suspend fun highlight(index: Int) {
+    /** Tints the paragraph at [index] for a moment, or until [cardOpen]: a card marks its own sentence. */
+    suspend fun highlight(index: Int, cardOpen: () -> Boolean) {
         highlightedBlock = index
-        delay(HIGHLIGHT_MILLIS)
+        withTimeoutOrNull(HIGHLIGHT_MILLIS) { snapshotFlow(cardOpen).first { it } }
         highlightedBlock = NO_BLOCK
     }
 }
 
 /** The first line on screen before a change of the type of the page, null for its top, and the type it was in. */
 internal data class Reflow(val anchor: TextAnchor?, val type: PageType?)
-
-/** Where the page shows its chapter first. */
-sealed interface PageOpening {
-    /** At its top, its heading on screen. */
-    data object Top : PageOpening
-
-    /** At the position kept for it, on this phone or another. */
-    data class Saved(val position: ChapterPosition) : PageOpening
-
-    /**
-     * At the first line on screen when the page was left, for a rotation, another screen or the end of the process, or
-     * [below] pixels down the end of the chapter when it was left in the discussion.
-     */
-    data class Kept(val anchor: TextAnchor?, val below: Int? = null) : PageOpening
-
-    /** At a passage, just under the top bar. */
-    data class Passage(val block: Int) : PageOpening
-
-    /** At the discussion under the chapter. */
-    data object Discussion : PageOpening
-}
 
 /**
  * The state of the reader's interface for one chapter: the [blocks] of its text, the chrome, the list of the page, the
@@ -158,6 +155,11 @@ class ReaderScreenState internal constructor(
         internal set
 
     val blocks: List<String> get() = quote.blocks
+
+    val keptQuotes: KeptQuotes get() = quote.keptQuotes
+    val quoteCard: OpenQuoteCard? get() = keptQuotes.card
+    internal var quoteCardHeight by mutableIntStateOf(0)
+    internal val visibleCardHeight get() = if (quoteCard == null) 0 else quoteCardHeight
 
     /** The id the comments and reactions of the chapter go by; [NO_CHAPTER_ID] while the server gives it none. */
     val chapterId: Long get() = keys.chapterId
@@ -283,11 +285,7 @@ fun rememberReaderScreenState(
  */
 data class ChapterKeys(val page: Long, val chapterId: Long = page)
 
-/**
- * Whether the page took its place once, and where it was left, which a recreated page shows again: the line, not the
- * pixels, since the text may lay out otherwise in the new window. [passage] is the paragraph
- * the page opened on, and [moved] whether it moved since, for as long as it is not recreated.
- */
+/** [kept] survives recreation. [passage] and [moved] belong only to the current visit. */
 internal class ReaderPageVisit(
     val kept: PageOpening.Kept = PageOpening.Kept(null),
     var initialized: Boolean = false,

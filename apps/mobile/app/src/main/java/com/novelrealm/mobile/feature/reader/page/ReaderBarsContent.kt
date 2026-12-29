@@ -1,15 +1,8 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.reader.page
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -43,11 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -61,8 +48,12 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.frame.NrImmersiveBar
+import com.novelrealm.mobile.core.designsystem.frame.nrImmersiveBarPadding
+import com.novelrealm.mobile.core.designsystem.frame.nrShieldPage
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.motion.NrBarEdge
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgress
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeleton
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonPattern
@@ -114,21 +105,18 @@ internal fun NrAppearance.ReaderTopBar(
 ) {
     val appearance = this
 
-    val motion = appearance.motion
-    val top = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
     val openNovel = stringResource(R.string.common_open_novel)
     // The title leads to the page of its novel, as Mihon's.
     val novelLink = content.novelId?.let { id ->
         Modifier.clickable(onClickLabel = openNovel) { onAction(ReaderAction.OpenNovel(id)) }
     } ?: Modifier
 
-    AnimatedVisibility(visible, enter = fadeIn(motion.effect()), exit = fadeOut(motion.effect())) {
-        Column(Modifier.fillMaxWidth().drawBehind {
-            drawRect(content.surface, Offset(0f, -top), Size(size.width, size.height + top))
-        }) {
-            AppBar(titleContent = { AppBarTitle(content.title, novelLink, content.subtitle) }, modifier =
-                Modifier.height(readerTopBarHeight()), options = AppBarOptions(navigateUp = { onAction(
-                ReaderAction.Back) }, windowInsets = WindowInsets(0), backgroundColor = content.surface, actions = {
+    NrBarEdge.Top.NrImmersiveBar(visible, motion, content.surface) {
+        AppBar(
+            titleContent = { AppBarTitle(content.title, novelLink, content.subtitle) },
+            modifier = Modifier.height(readerTopBarHeight()),
+            options = AppBarOptions(navigateUp = { onAction(ReaderAction.Back) },
+                windowInsets = WindowInsets(0), backgroundColor = content.surface, actions = {
                 val bookmark = if (content.isFavorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
                 val label = stringResource(if (content.isFavorite) R.string.reader_bar_bookmark_remove_description
                     else R.string.reader_bar_bookmark_add_description)
@@ -138,8 +126,8 @@ internal fun NrAppearance.ReaderTopBar(
                     Icons.Outlined.Tune),
                     { onAction(ReaderAction.ToggleSettings) }, owner = appearance)
                 ReaderOverflow(content.pageUrl, onAction)
-            }))
-        }
+            }),
+        )
     }
 }
 
@@ -148,6 +136,7 @@ internal fun NrAppearance.ReaderTopBar(
 private fun ReaderOverflow(pageUrl: String?, onAction: (ReaderAction) -> Unit) {
     val context = LocalContext.current
     val items = listOfNotNull(
+        NrMenuItemSpec(stringResource(R.string.ui_attachment_quotes_title), { onAction(ReaderAction.OpenQuotes) }),
         pageUrl?.let { url ->
             NrMenuItemSpec(stringResource(R.string.reader_site_open_webview_label), {
                 onAction(ReaderAction.OpenWebView(url))
@@ -178,18 +167,10 @@ internal fun NrAppearance.ReaderBottomBar(
 ) {
     val appearance = this
 
-    val motion = appearance.motion
-    val bottom = WindowInsets.navigationBars.getBottom(LocalDensity.current).toFloat()
     val progressDescription = stringResource(R.string.reader_bar_progress_description)
 
-    AnimatedVisibility(
-        visible,
-        enter = fadeIn(motion.effect()) + slideInVertically(motion.effect()) { it },
-        exit = fadeOut(motion.effect()) + slideOutVertically(motion.effect()) { it },
-    ) {
-        Column(Modifier.fillMaxWidth().drawBehind {
-            drawRect(content.surface, size = Size(size.width, size.height + bottom))
-        }.padding(horizontal = NrSpace.sm, vertical = NrSpace.xs)) {
+    NrBarEdge.Bottom.NrImmersiveBar(visible, motion, content.surface) {
+        Column(Modifier.padding(horizontal = NrSpace.sm, vertical = NrSpace.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 appearance.ChapterArrow(next = false, enabled =
                     content.hasPrevious) { onAction(ReaderAction.OpenPrevious) }
@@ -212,14 +193,15 @@ private fun NrAppearance.ChapterArrow(next: Boolean, enabled: Boolean, onClick: 
     val icon = if (next) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft
     val label = stringResource(if (next) R.string.reader_chapter_next_label else R.string.reader_chapter_previous_label)
 
-    NrIconButton(NrIconButtonSpec(label, icon, state = availability(enabled)), onClick, owner = this@ChapterArrow)
-}
+    val status = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
 
-private fun availability(enabled: Boolean) = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
+    NrIconButton(NrIconButtonSpec(label, icon, state = status), onClick, owner = this@ChapterArrow)
+}
 
 @Composable
 internal fun NrAppearance.ReaderBackBar(background: Color, onBack: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = readerTopBarHeight()).background(background)
+    Box(Modifier.fillMaxWidth().background(background).nrImmersiveBarPadding(NrBarEdge.Top)
+        .heightIn(min = readerTopBarHeight())
         .padding(horizontal = NrSpace.xs), contentAlignment = Alignment.CenterStart) {
         NrIconButton(NrIconButtonSpec(stringResource(R.string.common_back),
             Icons.AutoMirrored.Filled.ArrowBack), onBack, owner =
@@ -254,8 +236,7 @@ internal fun NrAppearance.ReaderAdjacentLoading(modifier: Modifier = Modifier) {
         visible = true
     }
 
-    Box(modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } },
-        contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().nrShieldPage(), contentAlignment = Alignment.Center) {
         if (visible) {
             Box(Modifier.matchParentSize().background(colors.scrim))
             NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero, NrElevation.modal)) {
@@ -272,5 +253,6 @@ internal fun NrAppearance.ReaderAdjacentLoading(modifier: Modifier = Modifier) {
 @Composable
 internal fun NrAppearance.ReaderEmptyFooter(hasNext: Boolean, onNext: () -> Unit) {
     if (hasNext) NrButton(NrButtonSpec(stringResource(R.string.reader_chapter_next_label)), onNext,
-        Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm), owner = this@ReaderEmptyFooter)
+        Modifier.fillMaxWidth().nrImmersiveBarPadding(NrBarEdge.Bottom)
+            .padding(horizontal = NrSpace.lg, vertical = NrSpace.sm), owner = this@ReaderEmptyFooter)
 }
