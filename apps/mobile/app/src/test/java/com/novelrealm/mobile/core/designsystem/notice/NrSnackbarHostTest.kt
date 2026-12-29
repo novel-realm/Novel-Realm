@@ -66,6 +66,21 @@ class NrSnackbarHostTest {
     }
 
     @Test
+    fun anExplicitUndoWindowEndsAfterFiveSeconds() {
+        val timed = removal.copy(timeoutMillis = 5_000L)
+        val queue = NrNoticeQueue(listOf(timed)) { id, result -> results += id to result }
+
+        compose.setContent { NovelRealmTheme { NrSnackbarHost(queue) } }
+        compose.mainClock.advanceTimeBy(4_500L)
+        compose.onNodeWithText("Undo").assertExists()
+
+        compose.mainClock.advanceTimeBy(750L)
+        compose.onNode(bar).assertDoesNotExist()
+
+        assertEquals(listOf("removal" to NrNoticeResult.Dismissed), results)
+    }
+
+    @Test
     fun twoMatchingNoticesDeliverTheirOwnActionOrDismissalExactlyOnce() {
         val queue = NrNoticeQueue(listOf(first, second)) { id, result -> results += id to result }
 
