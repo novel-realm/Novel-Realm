@@ -16,9 +16,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 
 /** A novel is at `/b/<slug>`, and its chapters below it. */
 private const val NOVEL_SEGMENT = "b"
+
+/** The segments the site answers the page of a novel at: its links have named `/book/<slug>` at times. */
+private val NOVEL_SEGMENTS = setOf(NOVEL_SEGMENT, "book")
 
 /** Two requests a second at most, the pace keiyoushi gives most of the sites it limits. */
 private const val PERMITS_PER_SECOND = 2
@@ -95,8 +99,13 @@ class NovelBinSource(site: SiteDefinition, network: OkHttpClient, filterCache: F
 
     override fun getFilterList(data: JsonElement?): FilterList = novelBinFilters()
 
+    // A novel has one address whichever its row names, or the library would hold it twice.
+    override fun novelFromElement(element: Element): SNovel? = super.novelFromElement(element)?.let { novel ->
+        novel.copy(url = (baseUrl + novel.url).toHttpUrlOrNull()?.let(::novelPathOf) ?: novel.url)
+    }
+
     override fun novelPathOf(url: HttpUrl): String? = url.pathSegments
-        .takeIf { it.size >= 2 && it[0] == NOVEL_SEGMENT && it[1].isNotBlank() }
+        .takeIf { it.size >= 2 && it[0] in NOVEL_SEGMENTS && it[1].isNotBlank() }
         ?.let { "/$NOVEL_SEGMENT/${it[1]}" }
 
     override fun novelIdOf(novel: SNovel): String? =

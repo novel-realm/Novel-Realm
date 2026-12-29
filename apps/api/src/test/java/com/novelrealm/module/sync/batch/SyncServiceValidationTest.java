@@ -66,6 +66,25 @@ class SyncServiceValidationTest extends SyncServiceFixtureTest {
     }
 
     @Test
+    void aSnapshotWithoutACoverTheServerKeepsLeavesTheCoverItHolds() {
+        Device phone = new Device(PHONE);
+        String held = "https://" + SOURCE_HOST + "/c.jpg";
+        String newer = "https://" + SOURCE_HOST + "/d.jpg";
+
+        phone.send(new Batch().novel(withSnapshot(novel("/saga"), new SyncSnapshot("Saga", null, held, 1))));
+        SyncResponse refused = phone.send(new Batch().novel(withSnapshot(novel("/saga"),
+                new SyncSnapshot("Saga II", "Vale", "https://evil.example/c.jpg", 2))));
+        SyncResponse missing = phone.send(new Batch().novel(withSnapshot(novel("/saga"),
+                new SyncSnapshot("Saga III", "Vale", null, 2))));
+        SyncResponse replaced = phone.send(new Batch().novel(withSnapshot(novel("/saga"),
+                new SyncSnapshot("Saga III", "Vale", newer, 2))));
+
+        assertThat(only(refused.novels(), "/saga").snapshot()).isEqualTo(new SyncSnapshot("Saga II", "Vale", held, 2));
+        assertThat(only(missing.novels(), "/saga").snapshot()).isEqualTo(new SyncSnapshot("Saga III", "Vale", held, 2));
+        assertThat(only(replaced.novels(), "/saga").snapshot().cover()).isEqualTo(newer);
+    }
+
+    @Test
     void aSourceKeyTheIndexDoesNotListIsKeptAndAMalformedOneIsRefusedAlone() {
         SyncNovelPush unknown = new SyncNovelPush("disparu", "/saga", new SyncSnapshot("Saga", null,
                 "https://disparu.example/c.jpg", null), null, null, null, null, null, List.of(),
