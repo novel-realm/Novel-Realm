@@ -2,8 +2,13 @@ package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.api.QuoteApi
 import com.novelrealm.client.api.QuoteCardApi
+import com.novelrealm.client.model.CreateQuoteRequest
+import com.novelrealm.mobile.core.data.quotecreation.QuoteCreations
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.testing.ServerStub
+import java.net.HttpURLConnection.HTTP_CREATED
+import java.net.HttpURLConnection.HTTP_OK
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -57,7 +62,30 @@ class QuoteRepositoryTest {
         assertEquals("GET /api/me/quotes?q=rain&sort=recent&days=0&page=1&size=20&novelIds=5&novelIds=7", server.line())
     }
 
-    private fun repository(server: ServerStub): QuoteRepository {
+    @Test
+    fun onlyTheCreatedResponseAllowsSilentCancellationOfTheQuote() = runTest {
+        val server = ServerStub(Json.encodeToString(quote(9, NOVEL_ID, 8)))
+        val request = CreateQuoteRequest(blockIndex = 0, startOffset = 0, endOffset = 5)
+
+        val saved = repository(server, HTTP_CREATED).keep(8, request).dataOrNull()
+        val again = repository(server).keep(8, request).dataOrNull()
+
+        assertEquals("POST /api/chapters/8/quotes", server.line())
+        assertEquals(true, saved?.created)
+        assertEquals(false, again?.created)
+        assertEquals(saved?.quote, again?.quote)
+    }
+
+    @Test
+    fun theReaderAsksForOnlyItsOpenChapter() = runTest {
+        val server = ServerStub("[]")
+
+        repository(server).inChapter(21L).first()
+
+        assertEquals("GET /api/chapters/21/quotes", server.line())
+    }
+
+    private fun repository(server: ServerStub, code: Int = HTTP_OK): QuoteRepository {
         val json = Json {
             ignoreUnknownKeys = true
             isLenient = true
@@ -65,7 +93,8 @@ class QuoteRepositoryTest {
 
         val retrofit = Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .client(OkHttpClient.Builder().addInterceptor(server).build())
+            .client(OkHttpClient.Builder().addInterceptor(QuoteCreations)
+                .addInterceptor { server.intercept(it).newBuilder().code(code).build() }.build())
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
         return QuoteRepository(retrofit.create(QuoteApi::class.java), retrofit.create(QuoteCardApi::class.java))

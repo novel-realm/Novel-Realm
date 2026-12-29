@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.api.QuoteApi
+import com.novelrealm.client.model.ChapterQuoteResponse
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.client.model.NovelQuoteCountResponse
 import com.novelrealm.client.model.PageResponseQuoteResponse
@@ -14,16 +15,26 @@ import com.novelrealm.client.model.QuoteResponse
  */
 class FakeQuoteApi : QuoteApi {
 
+    /** The key of each creation received, in order. */
+    val keys = mutableListOf<String?>()
     var onCreate: suspend (Long, CreateQuoteRequest) -> QuoteResponse =
         { _, _ -> throw UnsupportedOperationException() }
     var onList: suspend (QuoteFilter, Int) -> PageResponseQuoteResponse = { _, _ -> quotePage() }
+    var onListInChapter: suspend (Long) -> List<ChapterQuoteResponse> = { emptyList() }
     var onCounts: suspend () -> List<NovelQuoteCountResponse> = { emptyList() }
     var onAnchor: suspend (Long) -> QuoteAnchorResponse = { throw UnsupportedOperationException() }
     var onDelete: suspend (Long) -> Unit = {}
     var onMarkSpoiler: suspend (Long, Boolean) -> Unit = { _, _ -> }
 
-    override suspend fun create(chapterId: Long, createQuoteRequest: CreateQuoteRequest): QuoteResponse =
-        onCreate(chapterId, createQuoteRequest)
+    override suspend fun create(
+        chapterId: Long,
+        createQuoteRequest: CreateQuoteRequest,
+        idempotencyKey: String?,
+    ): QuoteResponse {
+        keys += idempotencyKey
+
+        return onCreate(chapterId, createQuoteRequest)
+    }
 
     override suspend fun list(
         novelId: Long?,
@@ -44,6 +55,8 @@ class FakeQuoteApi : QuoteApi {
             ),
             page ?: 0,
         )
+
+    override suspend fun listInChapter(chapterId: Long): List<ChapterQuoteResponse> = onListInChapter(chapterId)
 
     override suspend fun counts(): List<NovelQuoteCountResponse> = onCounts()
 
