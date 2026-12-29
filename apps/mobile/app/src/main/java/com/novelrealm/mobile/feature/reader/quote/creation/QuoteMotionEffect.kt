@@ -27,10 +27,6 @@ private const val RISE_MILLIS = 620
 private const val BLOOM_MILLIS = 700
 private const val HANDLES_DELAY_MILLIS = 70L
 private const val EXIT_MILLIS = 200
-private const val SAVED_FLASH_MILLIS = 150
-private const val SAVED_FADE_MILLIS = 420
-private const val SAVED_GLOW = 0.8f
-
 /** Keep drawing past the glide duration so its final frame lands on the exact selection bounds. */
 private const val GLIDE_TAIL_MILLIS = 48
 
@@ -63,7 +59,7 @@ internal fun QuoteMotionEffect(quote: QuoteSelectionState, policy: NrMotion) {
                 }
 
                 previous != null -> exit = launch {
-                    leave(motion, saved = quote.uiState.confirmation != null && motion.launch != null)
+                    leave(quote)
                     quote.shown = null
                 }
             }
@@ -132,33 +128,20 @@ private suspend fun tickGlide(motion: QuoteMotion) {
     }
 }
 
-private suspend fun leave(motion: QuoteMotion, saved: Boolean) {
+private suspend fun leave(quote: QuoteSelectionState) {
+    if (quote.keptQuotes.card != null) return
+
+    val motion = quote.motion
+
     if (!motion.level.animated) {
-        listOf(motion.presence, motion.handles, motion.glow, motion.pulse).forEach { it.snapTo(0f) }
+        listOf(motion.presence, motion.handles, motion.glow).forEach { it.snapTo(0f) }
 
         return
     }
 
     coroutineScope {
         launch { motion.handles.animateTo(0f, tween(EXIT_MILLIS / 2)) }
-
-        if (saved) {
-            launch { flash(motion) }
-            launch {
-                motion.glow.animateTo(SAVED_GLOW, tween(SAVED_FLASH_MILLIS))
-                motion.glow.animateTo(0f, tween(SAVED_FADE_MILLIS + SAVED_FLASH_MILLIS))
-            }
-        } else {
-            launch { motion.presence.animateTo(0f, tween(EXIT_MILLIS)) }
-            launch { motion.glow.animateTo(0f, tween(EXIT_MILLIS + EXIT_MILLIS / 2)) }
-        }
-    }
-}
-
-private suspend fun flash(motion: QuoteMotion) {
-    motion.pulse.animateTo(1f, tween(SAVED_FLASH_MILLIS, easing = FastOutSlowInEasing))
-    coroutineScope {
-        launch { motion.pulse.animateTo(0f, tween(SAVED_FADE_MILLIS)) }
-        launch { motion.presence.animateTo(0f, tween(SAVED_FADE_MILLIS, easing = LinearOutSlowInEasing)) }
+        launch { motion.presence.animateTo(0f, tween(EXIT_MILLIS)) }
+        launch { motion.glow.animateTo(0f, tween(EXIT_MILLIS + EXIT_MILLIS / 2)) }
     }
 }
