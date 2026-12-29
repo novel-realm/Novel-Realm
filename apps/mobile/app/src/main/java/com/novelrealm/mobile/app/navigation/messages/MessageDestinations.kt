@@ -56,7 +56,7 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
                 messageCards { nav.navigate(it) },
                 palette = palette,
                 onSettings = { nav.navigate(MessageSettingsRoute) },
-                attachments = { request, close -> AttachmentPanel(request, close) },
+                attachments = { request, exit -> AttachmentPanel(request, exit) },
                 onPost = { post, revealed -> nav.navigate(PostRoute(post, revealed)) },
                 onLeave = { id -> alerts?.leaveConversation(id) },
                 onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) },

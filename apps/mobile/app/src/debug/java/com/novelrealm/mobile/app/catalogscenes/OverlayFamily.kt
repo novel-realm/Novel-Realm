@@ -27,6 +27,8 @@ import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrSheetHeight
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.frame.nrImmersiveBarPadding
+import com.novelrealm.mobile.core.designsystem.motion.NrBarEdge
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 
@@ -68,8 +70,8 @@ private fun NrAppearance.FrameExample(label: String, close: () -> Unit) {
         "Détail" -> NrFrame.Detail(NrTopBarSpec("Détail du chapitre", close))
         "Feuille" -> NrFrame.Sheet("Lectures récentes", close, NrSheetHeight.Partial)
         else -> NrFrame.Immersive(MaterialTheme.colorScheme.background, chrome,
-            topBar = { NrIconButton(NrIconButtonSpec("Quitter la lecture", Icons.Outlined.Close), close, owner =
-                appearance) })
+            topBar = { NrIconButton(NrIconButtonSpec("Quitter la lecture", Icons.Outlined.Close), close,
+                Modifier.nrImmersiveBarPadding(NrBarEdge.Top), owner = appearance) })
     }
 
     NrScreen(frame) { padding ->

@@ -22,6 +22,8 @@ import com.novelrealm.mobile.app.cardprinter.cardPrinting
 import com.novelrealm.mobile.app.navigation.book.BookOpenerPanel
 import com.novelrealm.mobile.app.navigation.book.BookTap
 import com.novelrealm.mobile.app.navigation.book.rememberBookTap
+import com.novelrealm.mobile.app.navigation.card.DeletedCardsPanel
+import com.novelrealm.mobile.app.navigation.card.GALLERY_PAGE
 import com.novelrealm.mobile.app.navigation.explore.exploreDestinations
 import com.novelrealm.mobile.app.navigation.explore.migrationDestinations
 import com.novelrealm.mobile.app.navigation.inbox.destinationOf
@@ -38,6 +40,7 @@ import com.novelrealm.mobile.app.navigation.webview.webViewDestinations
 import com.novelrealm.mobile.app.notice.RootNoticeLayer
 import com.novelrealm.mobile.app.notice.rememberRootNotice
 import com.novelrealm.mobile.app.sendto.SendToLayer
+import com.novelrealm.mobile.app.sendto.Sending
 import com.novelrealm.mobile.app.sendto.openOrSend
 import com.novelrealm.mobile.app.sendto.rememberSending
 import com.novelrealm.mobile.app.shell.SHELL_PLACE
@@ -110,21 +113,24 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val books: (CommunityBook) -> Unit = remember(tap) { { tap.value = BookTap(it) } }
 
     val sending = rememberSending()
-    val send: (SendItem) -> Unit = { sending.value = it }
-    val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
-    val bubble = BubbleNavigation(cardPrinting().print, { request, close -> AttachmentPanel(request, close) },
+    val bubble = BubbleNavigation(cardPrinting().print, { request, exit -> AttachmentPanel(request, exit) },
         { stack.pushSingleTop(PublicProfileRoute(it)) }) {
-        stack.showInShell(ShellPlace.Feed)
+        if (stack.top !is ReaderRoute) stack.showInShell(ShellPlace.Feed)
+    }
+
+    if (sending.quoteId != null || stack.routes.any { it is ForgeRoute || it is GalleryRoute }) {
+        stack.DeletedCardsPanel(sending)
     }
 
     Box(modifier.fillMaxSize()) {
         BubbleScreen(bubble, stack.routes.lastIndex) { host ->
             stack.ExternalNavigation(navigation, host, books) { notice.value = it }
 
-            val inputs = RootInputs(navigation.onLogout, appearance, send, sendTo, books, navigation.openNotice, host)
+            val inputs = RootInputs(navigation.onLogout, appearance, sending, books, navigation.openNotice, host)
 
+            stack.AppBarsEffect(appearance.dark)
             AppStatePanel(immersive = stack.top is ReaderRoute) { RootDisplay(stack, inputs) }
-            SendToLayer(sending.value, stack, host.dock.notices) { sending.value = null }
+            SendToLayer(sending, stack, host) { notice.value = it }
             RootNoticeLayer(notice.value, stack, host.dock.notices) { notice.value = null }
         }
 
@@ -172,8 +178,8 @@ internal fun RouteStack.ExternalNavigation(navigation: RootNavigation, host: Bub
  * What the root's destinations read when they compose; they are built once per back stack. [books] opens a book of
  * the community.
  */
-private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val send: (SendItem) -> Unit,
-    val sendTo: (MessageShareResponse) -> Unit, val books: (CommunityBook) -> Unit,
+private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val sending: Sending,
+    val books: (CommunityBook) -> Unit,
     val openNotice: (PushTarget) -> Unit, val bubble: BubbleNavigation.Host)
 
 /** The root's back stack: a screen opens over the previous one, which slides away, and back slides it in again. */
@@ -196,8 +202,8 @@ private fun NrMotion.slide(direction: Int) = ContentTransform(enter(direction), 
 
 private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, inputs: State<RootInputs>) {
     val onLogout = { inputs.value.onLogout() }
-    val send: (SendItem) -> Unit = { inputs.value.send(it) }
-    val sendTo: (MessageShareResponse) -> Unit = { inputs.value.sendTo(it) }
+    val send: (SendItem) -> Unit = { inputs.value.sending.send(it) }
+    val sendTo: (MessageShareResponse) -> Unit = { send(SendItem.Share(it)) }
     val books: (CommunityBook) -> Unit = { inputs.value.books(it) }
 
     retainedScreen<ShellRoute>(stack) { nav -> ShellEntry(nav, inputs.value) }
@@ -210,7 +216,7 @@ private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, input
     exploreDestinations(stack)
     migrationDestinations(stack)
     webViewDestinations(stack)
-    readerDestinations(stack, { inputs.value.appearance }, sendTo)
+    readerDestinations(stack, { inputs.value.appearance }, { inputs.value.sending }, books)
     libraryDestinations(stack)
 }
 
@@ -218,7 +224,7 @@ private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, input
 @Composable
 private fun ShellEntry(nav: EntryNavigator, inputs: RootInputs) {
     val navigation = remember(nav) {
-        ShellNavigation(onOpen = { nav.openOrSend(it, inputs.send, inputs.books, inputs.bubble.open) },
+        ShellNavigation(onOpen = { nav.openOrSend(it, inputs.sending::send, inputs.books, inputs.bubble.open) },
             bubble = inputs.bubble,
             place = nav.handle.getStateFlow(SHELL_PLACE, null),
             placeShown = { nav.handle[SHELL_PLACE] = null })
@@ -266,7 +272,7 @@ private fun EntryProviderScope<NavKey>.settingsDestinations(stack: RouteStack, o
                     pop()
                     inputs.value.books(novel)
                 }
-            }, sendTo))
+            }, { nav.handle[GALLERY_PAGE] = it }, sendTo))
     }
 
     inboxDestinations(stack) { inputs.value.openNotice(it) }

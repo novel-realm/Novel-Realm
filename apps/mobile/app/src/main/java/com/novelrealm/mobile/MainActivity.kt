@@ -133,7 +133,8 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner, Att
         val account = container.sessionStore.userId()?.let { "id/$it" }
 
         return printing?.takeIf { it.account == account }
-            ?: CardPrinting(container.cardMediaRepository, account).also { printing = it }
+            ?: CardPrinting(container.cardMediaRepository, account) { container.sessionStore.pseudo.value }
+                .also { printing = it }
     }
 
     private fun openNotification(intent: Intent) {
