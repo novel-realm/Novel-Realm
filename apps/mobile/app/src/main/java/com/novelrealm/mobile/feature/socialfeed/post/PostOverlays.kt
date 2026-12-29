@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.post
 
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.ui.report.toApiReason
 import androidx.compose.runtime.Composable
 import com.novelrealm.client.model.SocialPostResponse
@@ -22,8 +23,11 @@ internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: Po
     val local = hooks.local
     val close = { local.overlay = null }
 
+    NrSheetPresence(PostOverlay.Menu.takeIf { it == local.overlay }, close) { _, exit ->
+        PostMenuSheet(post, page.veil, postMenu(post, hooks, send), exit)
+    }
+
     when (local.overlay) {
-        PostOverlay.Menu -> PostMenuSheet(post, page.veil, postMenu(post, hooks, send), close)
         PostOverlay.Report -> NrReportSheet(close) { reason ->
             close()
             send(PostAction.Moderate(post, PostModeration.Report, reason.toApiReason()))
@@ -38,7 +42,7 @@ internal fun PostOverlays(post: SocialPostResponse, page: PostUiState, hooks: Po
                 if (refused) send(PostAction.ClearError)
             }
         }
-        null -> Unit
+        PostOverlay.Menu, null -> Unit
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.designsystem.appbar.NrCoverBar
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -40,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.frame.NrRefresh
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
@@ -61,6 +64,8 @@ import com.novelrealm.mobile.feature.socialfeed.interaction.PostAction
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostUiState
 import com.novelrealm.mobile.feature.socialfeed.interaction.PostViewModel
 import com.novelrealm.mobile.feature.socialfeed.interaction.withPendingRemovals
+import com.novelrealm.mobile.feature.socialfeed.likes.LikesPanel
+import com.novelrealm.mobile.feature.socialfeed.likes.PressedHeart
 import com.novelrealm.mobile.feature.socialfeed.menu.PostCommands
 import com.novelrealm.mobile.feature.socialfeed.menu.PostLibraryDialog
 import com.novelrealm.mobile.feature.socialfeed.menu.PostLinks
@@ -84,7 +89,7 @@ private fun rememberPostPageState(route: PostRoute) =
     rememberSaveable(route.postId, saver = PostPageState.Saver) { PostPageState(route.focusReply) }
 
 internal class PostHooks(val navigation: PostNavigation, val links: PostLinks, val local: PostPageState,
-    val events: DiscussionEvents)
+    val events: DiscussionEvents, val showLikes: (PressedHeart) -> Unit)
 
 @Composable
 fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier = Modifier,
@@ -94,29 +99,46 @@ fun PostScreen(route: PostRoute, navigation: PostNavigation, modifier: Modifier 
     val send = remember(model) { model::onAction }
     val local = rememberPostPageState(route)
     val links = rememberPostLinks(navigation.feed, model.books) { local.said = it }
-    val events = remember(navigation, send) {
-        DiscussionEvents(navigation.palette) { action ->
-            if (action is DiscussionAction.OpenUser) navigation.feed.member(action.userId)
-            else send(PostAction.Comment(action))
-        }
+    var likes by rememberSerializable(route.postId) { mutableStateOf<PressedHeart?>(null) }
+    val showLikes: (PressedHeart) -> Unit = { likes = it }
+    val events = remember(navigation, send, page.revealed, showLikes) {
+        navigation.discussionEvents(page.revealed, showLikes, send)
     }
 
-    val hooks = PostHooks(navigation, links, local, events)
+    val hooks = PostHooks(navigation, links, local, events, showLikes)
+
     PostLibraryDialog(model.books, navigation.feed)
     ThreadEffects(route, page, hooks, send)
+    PostContent(page, hooks, send, modifier)
 
-    val told = if (local.overlay == PostOverlay.Block) page.copy(error = null) else page
-    val feedback = postFeedback(told, send, navigation.back)
-    val fallback = if (page.post == null) NrTopBarSpec("", navigation.back) else null
+    page.post?.takeUnless { it.deleted }?.let { PostOverlays(it, page, hooks, send) }
+    NrSheetPresence(likes, { likes = null }) { heart, exit -> LikesPanel(heart, navigation.feed.member, exit) }
+}
 
+internal fun PostNavigation.discussionEvents(revealed: Boolean, showLikes: (PressedHeart) -> Unit,
+    send: (PostAction) -> Unit): DiscussionEvents {
+    val showReplyLikes = { id: Long, count: Long ->
+        showLikes(PressedHeart(LikesTarget.Reply(id), count, revealed))
+    }
+
+    return DiscussionEvents(palette, showReplyLikes) { action ->
+        if (action is DiscussionAction.OpenUser) feed.member(action.userId) else send(PostAction.Comment(action))
+    }
+}
+
+@Composable
+internal fun PostContent(page: PostUiState, hooks: PostHooks, send: (PostAction) -> Unit,
+    modifier: Modifier = Modifier) {
+    val back = hooks.navigation.back
+    val told = if (hooks.local.overlay == PostOverlay.Block) page.copy(error = null) else page
+    val feedback = postFeedback(told, send, back)
+    val fallback = if (page.post == null) NrTopBarSpec("", back) else null
     val frame = NrFrame.Detail(fallback, underStatusBar = fallback == null)
 
-    NrScreen(frame, feedback.copy(notices = postNotices(page, local, send)), modifier) { padding ->
+    NrScreen(frame, feedback.copy(notices = postNotices(page, hooks.local, send)), modifier) { padding ->
         if (page.post != null) PostThread(page, hooks, send, Modifier.fillMaxSize().padding(padding))
         else if (page.removed == null) PostSkeleton(Modifier.padding(padding), rows = 1)
     }
-
-    page.post?.takeUnless { it.deleted }?.let { PostOverlays(it, page, hooks, send) }
 }
 
 @Composable
@@ -173,6 +195,7 @@ private fun postEvents(post: SocialPostResponse, page: PostUiState, hooks: PostH
             else send(PostAction.Unveil)
         },
         react = { send(PostAction.React(post, page.revealed)) },
+        showLikes = { id, count -> hooks.showLikes(PressedHeart(LikesTarget.Post(id), count, page.revealed)) },
         menu = { hooks.local.overlay = PostOverlay.Menu },
         reply = { hooks.local.focusComments = true },
     ))
