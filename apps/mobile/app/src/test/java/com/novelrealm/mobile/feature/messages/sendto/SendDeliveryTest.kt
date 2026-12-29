@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.messageoutbox.write
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.sendto.Recipient
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
