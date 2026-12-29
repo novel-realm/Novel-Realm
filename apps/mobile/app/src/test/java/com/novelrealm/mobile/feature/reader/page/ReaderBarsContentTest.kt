@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -43,6 +47,23 @@ class ReaderBarsContentTest {
     }
 
     @Test
+    fun theMenuStartsWithTheQuotesOfTheMemberWhichOpenTheirDrawer() {
+        open("https://example.org/book/1")
+
+        val lines = listOf(R.string.ui_attachment_quotes_title, R.string.reader_site_open_webview_label,
+            R.string.webview_open_in_browser_label, R.string.common_share, R.string.reader_bar_send_message_description)
+            .map(context::getString)
+        val shown = compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
+
+        assertEquals(lines, shown.map { it.config[SemanticsProperties.Text].single().text })
+
+        compose.onNodeWithText(lines.first()).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(ReaderAction.OpenQuotes), actions)
+    }
+
+    @Test
     fun aPublicPageEnablesExternalActionsAndOpensTheCurrentChapter() {
         val url = "https://example.org/book/1"
 
@@ -74,8 +95,9 @@ class ReaderBarsContentTest {
     }
 
     @Test
-    fun aChapterWithoutAPublicPageCanStillBeSentInAMessage() {
+    fun aChapterWithoutAPublicPageKeepsTheQuotesAndCanStillBeSentInAMessage() {
         open(null)
+        compose.onNodeWithText(context.getString(R.string.ui_attachment_quotes_title)).assertExists()
         compose.onNodeWithText(context.getString(R.string.common_share)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.webview_open_in_browser_label)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.reader_site_open_webview_label)).assertDoesNotExist()

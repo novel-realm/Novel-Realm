@@ -1,15 +1,5 @@
 package com.novelrealm.mobile.feature.reader.page
 
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.mutableStateOf
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
-import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
-import com.novelrealm.mobile.core.data.passage.QuoteRepository
-import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
-import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
-import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeState
-import com.novelrealm.mobile.testing.unusedApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val BLOCK = 4
-private const val CHAPTER_ID = 7L
 
 class ReaderScreenStateTest {
 
@@ -52,6 +41,18 @@ class ReaderScreenStateTest {
         assertTrue(chrome.pageCovered)
 
         chrome.closeSettings()
+        assertFalse(chrome.pageCovered)
+    }
+
+    @Test
+    fun theDrawerOfTheQuotesCoversThePageWithoutTheBarsItWasAskedFrom() {
+        val chrome = ReaderChromeState(barsVisible = true)
+
+        chrome.openQuotes()
+        assertTrue(chrome.pageCovered)
+        assertFalse(chrome.barsVisible)
+
+        chrome.closeQuotes()
         assertFalse(chrome.pageCovered)
     }
 
@@ -110,28 +111,9 @@ class ReaderScreenStateTest {
 
         screen.placed = true
 
-        val linked = ReaderScreenState(ChapterKeys(CHAPTER_ID, chapterId = 512), screen.quote, screen.chrome,
-            screen.page, screen.swipe, PassageFocus())
+        val linked = ReaderScreenState(screen.keys.copy(chapterId = 512), screen.quote, screen.chrome, screen.page,
+            screen.swipe, PassageFocus())
 
         assertTrue(linked.placed)
-    }
-
-    private fun screenState(blocks: List<String>): ReaderScreenState {
-        val viewModel = ChapterQuoteViewModel(CHAPTER_ID, QuoteRepository(FakeQuoteApi(), unusedApi()),
-            AnchorRepository(FakeAnnotationAnchorApi()))
-        val state = mutableStateOf(viewModel.uiState.value)
-        val quote = QuoteSelectionState(blocks, state) { action ->
-            viewModel.onAction(action)
-            state.value = viewModel.uiState.value
-        }
-
-        return ReaderScreenState(
-            keys = ChapterKeys(CHAPTER_ID),
-            quote = quote,
-            chrome = ReaderChromeState(),
-            page = ChapterList(LazyListState(), blocks),
-            swipe = ChapterSwipeState(thresholdPx = 100f, maxTravelPx = 200f),
-            focus = PassageFocus(),
-        )
     }
 }
