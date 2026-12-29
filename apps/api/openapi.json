@@ -842,6 +842,57 @@
         ],
         "type": "object"
       },
+      "ChapterQuoteResponse": {
+        "properties": {
+          "blockIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "endBlockIndex": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "endOffset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "prevHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteResponse"
+          },
+          "rangeHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "startOffset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "textHash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blockIndex",
+          "endBlockIndex",
+          "endOffset",
+          "nextHash",
+          "prevHash",
+          "quote",
+          "rangeHash",
+          "startOffset",
+          "textHash"
+        ],
+        "type": "object"
+      },
       "ChapterRefResponse": {
         "properties": {
           "address": {
@@ -4719,6 +4770,36 @@
         ],
         "type": "object"
       },
+      "LikerResponse": {
+        "properties": {
+          "authorDeleted": {
+            "default": false,
+            "type": "boolean"
+          },
+          "avatarUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "pseudo": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "authorDeleted",
+          "avatarUrl",
+          "mine",
+          "pseudo",
+          "userId"
+        ],
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -7103,6 +7184,40 @@
         ],
         "type": "object"
       },
+      "PageResponseLikerResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/LikerResponse"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content",
+          "page",
+          "size",
+          "totalElements",
+          "totalPages"
+        ],
+        "type": "object"
+      },
       "PageResponseMyCommentResponse": {
         "properties": {
           "content": {
@@ -9153,6 +9268,14 @@
             "format": "int64",
             "nullable": true,
             "type": "integer"
+          },
+          "secondActor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SocialActorResponse"
+              }
+            ],
+            "nullable": true
           },
           "seq": {
             "format": "int64",
@@ -15129,6 +15252,51 @@
       }
     },
     "/api/chapters/{chapterId}/quotes": {
+      "get": {
+        "operationId": "Quote_listInChapter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapterId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChapterQuoteResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "Quote"
+        ]
+      },
       "post": {
         "operationId": "Quote_create",
         "parameters": [
@@ -15139,6 +15307,15 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "nullable": true,
+              "type": "string"
             }
           }
         ],
@@ -21170,6 +21347,79 @@
         ]
       }
     },
+    "/api/social/comments/{id}/likes": {
+      "get": {
+        "operationId": "PostLike_ofComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseLikerResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostLike"
+        ]
+      }
+    },
     "/api/social/comments/{id}/reactions": {
       "get": {
         "operationId": "PostComment_reactors",
@@ -22532,6 +22782,79 @@
         },
         "tags": [
           "PostModeration"
+        ]
+      }
+    },
+    "/api/social/posts/{id}/likes": {
+      "get": {
+        "operationId": "PostLike_ofPost",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseLikerResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "PostLike"
         ]
       }
     },
