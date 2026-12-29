@@ -10,7 +10,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.magnifier
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,9 +29,8 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteBoundary
+import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
 internal val SelectionHandleDiameter = NrSize.iconMeta
 private val HandleRadius = SelectionHandleDiameter / 2
@@ -52,13 +50,13 @@ private const val SHINE_SIZE = 0.38f
 private const val SHINE_SHIFT = 0.28f
 
 @Composable
-internal fun SelectionHandles(viewport: SelectionViewportState, owner: NrAppearance = materialAppearance()) {
-    val color = MaterialTheme.colorScheme.primary
+internal fun SelectionHandles(viewport: SelectionViewportState, style: ReaderStyle) {
+    val color = style.selection.copy(alpha = 1f)
     val haptic = rememberNrHaptics()
     val held = viewport.drag?.boundary
     val grip by animateFloatAsState(
         targetValue = if (held != null) 1f else 0f,
-        animationSpec = owner.motion.selectionSpring(),
+        animationSpec = style.appearance.motion.selectionSpring(),
         label = "handleGrip",
     )
 
@@ -70,7 +68,7 @@ internal fun SelectionHandles(viewport: SelectionViewportState, owner: NrAppeara
         if (appear > 0f) drawHandles(viewport, color, appear, grip)
     }
 
-    if (viewport.drag == null && !viewport.quote.uiState.isSaving) HandleAccessibility(viewport)
+    if (viewport.drag == null) HandleAccessibility(viewport)
     HandleScrollEffect(viewport, haptic)
 }
 

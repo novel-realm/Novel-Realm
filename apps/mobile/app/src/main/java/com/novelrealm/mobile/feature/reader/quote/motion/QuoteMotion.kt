@@ -18,8 +18,6 @@ internal class QuoteMotion {
 
     var origin: Offset? = null
 
-    var launch: Offset? = null
-
     private var frame by mutableLongStateOf(0L)
 
     val presence = Animatable(0f)
@@ -33,8 +31,6 @@ internal class QuoteMotion {
     val rise = Animatable(0f)
 
     val bloom = Animatable(1f)
-
-    val pulse = Animatable(0f)
 
     fun followGlide(): Long = frame
 
