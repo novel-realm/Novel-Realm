@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import com.novelrealm.mobile.R
@@ -45,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.overlapping
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -241,17 +241,10 @@ private fun AuthorAndText(tools: BubbleTools, text: BubbleText, motion: BubbleMo
             .then(field).onFocusChanged { motion.fieldFocused = it.isFocused })
 
         Box(Modifier.align(Alignment.TopEnd).then(drag)) {
-            val trailing = Modifier.padding(end = NrSpace.xs).lift(frame.top)
+            val trailing = Modifier.padding(end = NrSpace.xs).overlapping(minOf(frame.top, NrSpace.sm))
 
             if (frame.bar && !state.editing) QuickTools(tools, trailing.alpha(1f - motion.writing))
             else if (!frame.full && !frame.bar) ResizeButton(tools, false, trailing)
         }
     }
-}
-
-private fun Modifier.lift(top: Dp) = layout { measurable, constraints ->
-    val buttons = measurable.measure(constraints)
-    val offset = minOf(top.roundToPx(), NrSpace.sm.roundToPx())
-
-    layout(buttons.width, buttons.height - offset) { buttons.place(0, -offset) }
 }

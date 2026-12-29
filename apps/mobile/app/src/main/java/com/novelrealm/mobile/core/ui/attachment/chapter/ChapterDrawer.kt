@@ -33,6 +33,7 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.scroll.VerticalFastScroller
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -49,14 +50,14 @@ import com.novelrealm.mobile.core.ui.attachment.drawer.DrawerSearch
 import com.novelrealm.mobile.core.ui.chapterfilter.ChapterTabs
 
 @Composable
-internal fun ChapterDrawer(state: ChapterDrawerState, request: AttachmentRequest.Chapters, dismiss: () -> Unit) {
+internal fun ChapterDrawer(state: ChapterDrawerState, request: AttachmentRequest.Chapters, exit: NrSheetExit) {
     var filters by rememberSaveable { mutableStateOf(false) }
     val search = state.search
     val filter = DrawerFilter(stringResource(R.string.ui_attachment_chapter_filter_description),
         state.settings.chaptersFiltered(false)) { filters = true }
     val field = DrawerSearch(stringResource(R.string.novel_chapter_search_hint), search.query, search::update, filter)
 
-    AttachmentSheet(stringResource(R.string.common_chapter_label), field, dismiss) {
+    AttachmentSheet(stringResource(R.string.common_chapter_label), field, exit) {
         ChapterRow(null, request.selected == null) { request.pick(null) }
         NrDivider()
 
