@@ -121,6 +121,21 @@ class QuoteRepositoryTest {
                         tuple(otherChapter, 1L));
     }
 
+    @Test
+    void listsWhatTheReaderQuotedInTheChapterInReadingOrder() {
+        long last = quoteAt(reader, chapter, 2, 0);
+        long second = quoteAt(reader, chapter, 0, 12);
+        long first = quoteAt(reader, chapter, 0, 3);
+        long deleted = quoteAt(reader, chapter, 1, 0);
+        quoteAt(reader, otherChapter, 0, 0);
+        quoteAt(user("other"), chapter, 0, 0);
+        entities.persist(PassageAnnotationEntity.reaction(reader, new Anchor(chapter, 0, "hash", null, null), "🔥"));
+        quotes.deleteById(deleted);
+
+        assertThat(quotes.findInChapter(reader, chapter)).extracting(PassageAnnotationEntity::getId)
+                .containsExactly(first, second, last);
+    }
+
     private QuoteSearch search(List<Long> novelIds, String pattern, Instant since) {
         return new QuoteSearch(reader, novelIds, pattern, since);
     }
@@ -140,6 +155,11 @@ class QuoteRepositoryTest {
         PassageAnnotationEntity saved = quotes.findById(multiple).orElseThrow();
         assertThat(saved.getQuoteSpan()).isEqualTo(span);
         assertThat(saved.getQuotedText()).isEqualTo(text);
+    }
+
+    private long quoteAt(long userId, long chapterId, int block, int start) {
+        return entities.persistAndFlush(PassageAnnotationEntity.quote(userId,
+                new Anchor(chapterId, block, "hash", null, null), new Quotation(start, start + 4, "Text", null))).getId();
     }
 
     private long quote(long userId, long chapterId, String text, String createdAt) {

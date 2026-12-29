@@ -2,6 +2,7 @@ package com.novelrealm.module.passage.quote;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,18 +36,28 @@ class QuoteController {
         this.collectionService = collectionService;
     }
 
-    /** Idempotent for one reader and one range: the same selection kept twice answers the first quote, with 200. */
+    /**
+     * Idempotent for one reader and one selection: the same words kept twice answer the first quote, with 200. The save
+     * sent again under its {@code Idempotency-Key}, after a lost answer, still answers 201.
+     */
     @PostMapping("/chapters/{chapterId}/quotes")
     @ApiResponse(responseCode = "201", description = "Kept", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "200", description = "Kept already over the same range", useReturnTypeSchema = true)
     ResponseEntity<QuoteResponse> create(
             @PathVariable Long chapterId,
+            @RequestHeader(value = "Idempotency-Key", required = false) @Nullable String key,
             @Valid @RequestBody CreateQuoteRequest request,
             Authentication authentication) {
-        QuoteService.QuoteCreation creation = quoteService.create(authentication.getName(), chapterId, request);
+        QuoteService.QuoteCreation creation = quoteService.create(authentication.getName(), chapterId, key, request);
         HttpStatus status = creation.created() ? HttpStatus.CREATED : HttpStatus.OK;
 
         return ResponseEntity.status(status).body(creation.quote());
+    }
+
+    @GetMapping("/chapters/{chapterId}/quotes")
+    ResponseEntity<List<ChapterQuoteResponse>> listInChapter(
+            @PathVariable Long chapterId, Authentication authentication) {
+        return ResponseEntity.ok(collectionService.listInChapter(authentication.getName(), chapterId));
     }
 
     @GetMapping("/me/quotes")

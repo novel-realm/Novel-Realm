@@ -11,6 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.AccountDeletedEvent;
+import com.novelrealm.module.account.directory.CreationReceiptService;
+import com.novelrealm.module.account.directory.CreationReceiptService.Operation;
+import com.novelrealm.module.account.directory.CreationReceiptService.Submission;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
@@ -27,6 +30,7 @@ import com.novelrealm.module.passage.quote.QuoteRepository.QuotedRange;
 import com.novelrealm.module.passage.quote.QuoteResponse.QuotePlace;
 import com.novelrealm.module.passage.quotecard.QuoteCardService;
 import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 /**
  * The quotes a reader keeps. The server holds no text of the chapters: a quote keeps the text the app selected in the
@@ -42,6 +46,7 @@ public class QuoteService {
     private final UserDirectoryService userDirectory;
     private final QuoteCardService quoteCards;
     private final LocatorService locators;
+    private final CreationReceiptService receipts;
     private final ApplicationEventPublisher events;
 
     QuoteService(
@@ -51,6 +56,7 @@ public class QuoteService {
             UserDirectoryService userDirectory,
             QuoteCardService quoteCards,
             LocatorService locators,
+            CreationReceiptService receipts,
             ApplicationEventPublisher events) {
         this.quoteRepository = quoteRepository;
         this.chapterCatalog = chapterCatalog;
@@ -58,6 +64,7 @@ public class QuoteService {
         this.userDirectory = userDirectory;
         this.quoteCards = quoteCards;
         this.locators = locators;
+        this.receipts = receipts;
         this.events = events;
     }
 
@@ -70,14 +77,15 @@ public class QuoteService {
     }
 
     /**
-     * Keeps the quote, or returns the one the reader already kept over the same range: opening a card from a selection
-     * saves its quote each time, and must not add a copy each time.
+     * Keeps the quote, or returns the one the reader already kept over the same words at the same range. The range alone
+     * is not enough: a correction at the source can put other words at the same offsets. A save sent again under its
+     * key answers as the first time, created, or says the quote is gone once the reader deleted it.
      *
      * @throws ApiException when the app sent no hash of the first block, or the selection is empty, backwards or not
      *         quotable
      */
     @Transactional
-    QuoteCreation create(String email, Long chapterId, CreateQuoteRequest request) {
+    QuoteCreation create(String email, Long chapterId, @Nullable String key, CreateQuoteRequest request) {
         Long userId = userDirectory.requireIdByEmail(email);
         ChapterResponse chapter = chapterCatalog.requireChapter(chapterId);
         Anchor first = request.anchor().anchorIn(chapterId);
@@ -88,19 +96,30 @@ public class QuoteService {
 
         // Two saves of one selection at once would both find no quote and both insert: the second waits here.
         userDirectory.lockWriter(userId);
-        Optional<PassageAnnotationEntity> kept = findSame(userId, chapterId, first.blockIndex(), quotation);
+        boolean sentAgain = key != null && receipts.recorded(userId, Operation.QUOTE, key);
+        Optional<PassageAnnotationEntity> kept = sentAgain ? Optional.empty()
+                : findSame(userId, chapterId, first.blockIndex(), quotation);
 
         if (kept.isPresent()) {
-            PassageAnnotationEntity quote = kept.get();
-            var card = quoteCards.cards(List.of(quote.getId())).get(quote.getId());
-
-            return new QuoteCreation(QuoteResponse.from(quote, place, publication(userId, quote), card), false);
+            return new QuoteCreation(response(kept.get(), place), false);
         }
 
-        PassageAnnotationEntity saved =
-                quoteRepository.save(PassageAnnotationEntity.quote(userId, first, quotation));
+        return receipts.once(new Submission(userId, Operation.QUOTE, key, chapterId, request),
+                () -> new QuoteCreation(QuoteResponse.from(
+                        quoteRepository.save(PassageAnnotationEntity.quote(userId, first, quotation)), place), true),
+                id -> new QuoteCreation(response(requireCreated(userId, id), place), true),
+                creation -> creation.quote().id());
+    }
 
-        return new QuoteCreation(QuoteResponse.from(saved, place), true);
+    private PassageAnnotationEntity requireCreated(long userId, long quoteId) {
+        return quoteRepository.findByIdAndUserIdAndKind(quoteId, userId, PassageAnnotationKind.QUOTE)
+                .orElseThrow(() -> new ApiException(ErrorKind.Platform.RESOURCE_GONE));
+    }
+
+    private QuoteResponse response(PassageAnnotationEntity quote, QuotePlace place) {
+        var card = quoteCards.cards(List.of(quote.getId())).get(quote.getId());
+
+        return QuoteResponse.from(quote, place, publication(quote.getUserId(), quote), card);
     }
 
     private Optional<PassageAnnotationEntity> findSame(long userId, Long chapterId, int block, Quotation quotation) {
@@ -109,6 +128,7 @@ public class QuoteService {
 
         return quoteRepository.findSameRange(range).stream()
                 .filter(quote -> Objects.equals(endBlock(quote.getQuoteSpan()), lastBlock))
+                .filter(quote -> quotation.text().equals(quote.getQuotedText()))
                 .findFirst();
     }
 
@@ -182,7 +202,7 @@ public class QuoteService {
         quoteRepository.delete(quote);
     }
 
-    /** The quote a reader asked to keep, and whether it was {@code created} now or kept already over the same range. */
+    /** The quote a reader asked to keep, and whether it was {@code created} now or kept already. */
     record QuoteCreation(QuoteResponse quote, boolean created) {
     }
 

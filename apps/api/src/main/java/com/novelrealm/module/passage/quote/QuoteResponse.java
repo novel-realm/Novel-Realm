@@ -13,8 +13,9 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 
 /**
- * A quote of the collection, with the text frozen when it was captured. Its anchor is not here: it is asked for one
- * quote at a time, when the reader goes back to it.
+ * A quote of the collection, with the text frozen when it was captured. Its anchor is not here: {@link
+ * ChapterQuoteResponse} adds it for the chapter being read, and {@link QuoteAnchorResponse} gives it for one quote, when
+ * the reader goes back to it.
  * {@code publishedPostId} is the publication of the quote on the profile of its reader, null while it is private;
  * {@code card} the card its reader designed, null while they designed none; {@code novelAuthor} signs the card;
  * {@code spoiler} says its reader marked it as a spoiler, which veils its publication as the spoiler gate says.
