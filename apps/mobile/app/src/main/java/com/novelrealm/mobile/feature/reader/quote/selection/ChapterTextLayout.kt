@@ -23,6 +23,10 @@ internal interface PageGeometry {
     fun textBounds(block: Int): Rect?
 }
 
+/** Whether a paragraph of [range] is on screen. */
+internal fun PageGeometry.shows(range: QuoteRange): Boolean =
+    shownBlocks.any { it in range.start.block..range.end.block }
+
 internal class ParagraphLayout(private val index: Int, private val chapter: ChapterTextLayout) {
     val textLayout: TextLayoutResult? get() = chapter.geometry?.textLayout(index)
 
@@ -38,7 +42,7 @@ internal class ParagraphLayout(private val index: Int, private val chapter: Chap
         when {
             point.y < bounds.top -> 0
             point.y >= bounds.bottom -> layout.layoutInput.text.length
-            else -> layout.getOffsetForPosition(point - bounds.topLeft)
+            else -> layout.getOffsetForPosition(layout.measured(point - bounds.topLeft))
         }
     }
 
@@ -50,7 +54,7 @@ internal class ParagraphLayout(private val index: Int, private val chapter: Chap
             val x = if (rtl) layout.getLineLeft(line) else layout.getLineRight(line)
             Rect(x, layout.getLineTop(line), x, layout.getLineBottom(line))
         } else {
-            layout.getCursorRect(offset)
+            layout.drawnCaret(offset)
         }
 
         caret.translate(bounds.topLeft)
@@ -74,9 +78,10 @@ internal class ChapterTextLayout(blockCount: Int) {
     fun wordAt(index: Int, local: Offset): QuoteRange? {
         val layout = paragraphs[index].textLayout ?: return null
         val text = layout.layoutInput.text.text
-        val insertion = layout.getOffsetForPosition(local).coerceIn(0, text.length)
+        val touched = layout.measured(local)
+        val insertion = layout.getOffsetForPosition(touched).coerceIn(0, text.length)
         val previous = if (insertion > 0) text.offsetByCodePoints(insertion, -1) else 0
-        val tapped = if (insertion > 0 && layout.getBoundingBox(previous).contains(local)) previous else insertion
+        val tapped = if (insertion > 0 && layout.getBoundingBox(previous).contains(touched)) previous else insertion
         val character = (tapped until text.length).firstOrNull { !text[it].isWhitespace() }
             ?: text.indexOfLast { !it.isWhitespace() }
 
