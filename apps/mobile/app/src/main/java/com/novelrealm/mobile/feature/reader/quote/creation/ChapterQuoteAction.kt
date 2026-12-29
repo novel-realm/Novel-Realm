@@ -1,16 +1,28 @@
 package com.novelrealm.mobile.feature.reader.quote.creation
 
+import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
+import com.novelrealm.mobile.feature.reader.quote.kept.QuoteDestination
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 
 sealed interface ChapterQuoteAction {
-    data class Select(val range: QuoteRange) : ChapterQuoteAction
+    /** What moves the selection or the card on the page and asks nothing of the server. */
+    sealed interface OnPage : ChapterQuoteAction
 
-    data object Cancel : ChapterQuoteAction
+    data class Select(val range: QuoteRange) : OnPage
+
+    data object Cancel : OnPage
+
+    data class OpenCard(val quote: KeptQuote) : OnPage
+
+    data object CloseCard : OnPage
+
+    data class RequestDestination(val destination: QuoteDestination) : OnPage
 
     data object Save : ChapterQuoteAction
 
-    data object ConfirmationShown : ChapterQuoteAction
+    data class Remove(val id: Long, val fresh: Boolean) : ChapterQuoteAction
 
-    /** Marks the quote just saved as a spoiler, or takes the mark back. */
-    data object ToggleSpoiler : ChapterQuoteAction
+    data class NoticeEnded(val id: String, val undo: Boolean) : ChapterQuoteAction
+
+    data object Leave : ChapterQuoteAction
 }
