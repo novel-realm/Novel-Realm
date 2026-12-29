@@ -2,7 +2,7 @@ package com.novelrealm.module.discussion.message;
 
 /**
  * A reader put an emoji, or a vote for, on the message of someone else: its author is told, in the transaction of the
- * gesture.
+ * gesture. Under a post an emoji is no such event: the vote for is the heart of a comment there.
  *
  * @param reactorId the reader who reacted
  * @param message   the message reacted to, whose author is the one told

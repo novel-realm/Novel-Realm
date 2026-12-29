@@ -40,7 +40,8 @@ class CommentVoteEntity {
     @Column(nullable = false)
     private short value;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    /** When the reader voted this way: the list of hearts puts the latest first. */
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     protected CommentVoteEntity() {
@@ -59,8 +60,9 @@ class CommentVoteEntity {
         this.createdAt = Instant.now();
     }
 
-    void setValue(short value) {
+    void switchTo(short value) {
         this.value = value;
+        this.createdAt = Instant.now();
     }
 
     Long getSourceId() {

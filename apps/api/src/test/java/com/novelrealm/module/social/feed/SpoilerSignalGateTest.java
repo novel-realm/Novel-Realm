@@ -104,6 +104,17 @@ class SpoilerSignalGateTest extends SocialFeedControllerFixtureTest {
         assertThat(events.stream(DirectAlertEvent.class)).isEmpty();
     }
 
+    @Test
+    void theWordsALikeQuotesFollowTheEditOfThePost() throws Exception {
+        String post = POSTS + "/" + publish(author, "post", Map.of("text", "Helo"), 201).get("id").asLong();
+        call(viewer, "PUT", post + "/reaction", null, 200);
+        events.clear();
+
+        call(author, "PATCH", post, Map.of("text", "Hello"), 200);
+
+        assertThat(told()).containsExactly(author.id());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void anAuthorWhoClosesTheirPostsTakesBackTheWordsSentBesideThem(boolean dropsAFollower) throws Exception {

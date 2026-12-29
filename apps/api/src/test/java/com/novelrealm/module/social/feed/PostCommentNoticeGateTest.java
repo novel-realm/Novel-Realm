@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ import com.novelrealm.module.social.takedown.ReplyTakedownService;
 class PostCommentNoticeGateTest extends SocialFeedControllerPublicationFixtureTest {
 
     private static final String COMMENTS = "/api/social/comments/";
+    private static final Map<String, Object> HEART = Map.of("value", 1, "active", true);
 
     @Autowired private ReplyTakedownService takedowns;
     @Autowired private SocialInboxService inbox;
@@ -118,44 +121,77 @@ class PostCommentNoticeGateTest extends SocialFeedControllerPublicationFixtureTe
     }
 
     @Test
-    void positiveVotesAndEmojiCountPeopleAndWithdrawTheirLastLine() throws Exception {
-        String path = POSTS + "/" + publish(author, "post", recap("Hello"), 201).get("id").asLong() + "/comments";
-        long id = call(viewer, "POST", path, Map.of("body", "Comment"), 201).get("id").asLong();
-        var reaction = Map.of("emoji", "🔥", "active", true);
+    void onlyTheHeartOfSomeoneElseTellsTheAuthorOfAComment() throws Exception {
+        long id = commentOfTheViewer();
         String vote = COMMENTS + id + "/vote";
         String emoji = COMMENTS + id + "/reactions";
 
+        call(viewer, "PUT", vote, HEART, 200);
+        call(author, "PUT", emoji, Map.of("emoji", "🔥", "active", true), 200);
+        call(neighbor, "PUT", emoji, Map.of("emoji", "🔥", "active", true), 200);
         call(neighbor, "PUT", vote, Map.of("value", -1, "active", true), 200);
-        assertThat(notices(viewer, id)).isEmpty();
-        call(neighbor, "PUT", vote, Map.of("value", 1, "active", true), 200);
-        call(neighbor, "PUT", emoji, reaction, 200);
-        call(neighbor, "PUT", emoji, reaction, 200);
-        call(author, "PUT", emoji, reaction, 200);
         assertThat(get(viewer, emoji)).hasSize(2);
-        assertThat(get(viewer, path).at("/content/0/likes").asLong()).isOne();
-        assertThat(get(neighbor, path).at("/content/0/myVote").asInt()).isOne();
-        assertThat(notices(viewer, id)).containsExactly("POST_COMMENT_REACTION");
-        assertThat(get(viewer, INBOX).at("/items/0/eventCount").asInt()).isEqualTo(2);
-
-        call(viewer, "PUT", "/api/me/mutes/" + neighbor.id(), null, 204);
-        assertThat(get(viewer, emoji)).hasSize(1);
-        assertThat(get(viewer, path).at("/content/0/likes").asLong()).isZero();
-        assertThat(get(viewer, INBOX).at("/items/0/eventCount").asInt()).isOne();
-        call(author, "PUT", emoji, Map.of("emoji", "🔥", "active", false), 200);
+        assertThat(get(viewer, INBOX).get("unreadCount").asLong()).isZero();
         assertThat(notices(viewer, id)).isEmpty();
-        call(viewer, "DELETE", "/api/me/mutes/" + neighbor.id(), null, 204);
 
-        assertThat(get(viewer, INBOX).at("/items/0/actorId").asLong()).isEqualTo(neighbor.id());
+        call(neighbor, "PUT", vote, HEART, 200);
+        var line = get(viewer, INBOX).at("/items/0");
+        assertThat(line.get("kind").asString()).isEqualTo("POST_COMMENT_REACTION");
+        assertThat(line.get("actorId").asLong()).isEqualTo(neighbor.id());
+        assertThat(line.get("eventCount").asInt()).isOne();
+
+        call(neighbor, "PUT", vote, HEART, 200);
+        call(author, "PUT", emoji, Map.of("emoji", "😭", "active", true), 200);
+        assertThat(get(viewer, INBOX).at("/items/0")).isEqualTo(line);
         call(neighbor, "PUT", vote, Map.of("value", -1, "active", true), 200);
-        assertThat(notices(viewer, id)).hasSize(1);
-        call(neighbor, "PUT", emoji, Map.of("emoji", "🔥", "active", false), 200);
         assertThat(notices(viewer, id)).isEmpty();
     }
 
     @Test
-    void theLastReactorCanCloseTheirAccountWithoutTakingOtherPeoplesReactionsWithThem() throws Exception {
+    void theHeartsOfACommentShareOneLineWithoutThoseTheAuthorMutes() throws Exception {
+        long id = commentOfTheViewer();
+        String vote = COMMENTS + id + "/vote";
+        call(neighbor, "PUT", vote, HEART, 200);
+        var first = get(viewer, INBOX).at("/items/0");
+        call(author, "PUT", vote, HEART, 200);
+        assertThat(get(viewer, INBOX).at("/items/0/id")).isEqualTo(first.get("id"));
+        assertThat(get(viewer, INBOX).at("/items/0/seq").asLong()).isGreaterThan(first.get("seq").asLong());
+        assertThat(get(viewer, INBOX).at("/items/0/eventCount").asInt()).isEqualTo(2);
+        assertThat(notices(viewer, id)).hasSize(1);
+
+        call(viewer, "PUT", "/api/me/mutes/" + neighbor.id(), null, 204);
+        assertThat(get(viewer, COMMENTS + id).at("/comment/likes").asLong()).isOne();
+        assertThat(get(viewer, INBOX).at("/items/0/eventCount").asInt()).isOne();
+        call(author, "PUT", vote, Map.of("value", 1, "active", false), 200);
+        assertThat(notices(viewer, id)).isEmpty();
+
+        call(viewer, "DELETE", "/api/me/mutes/" + neighbor.id(), null, 204);
+        assertThat(get(viewer, INBOX).at("/items/0/actorId").asLong()).isEqualTo(neighbor.id());
+        call(neighbor, "PUT", vote, Map.of("value", 1, "active", false), 200);
+        assertThat(notices(viewer, id)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"mutes", "blocks"})
+    void theHeartOfSomeoneTheAuthorMutedOrBlockedTellsNothing(String restriction) throws Exception {
+        long id = commentOfTheViewer();
+        call(viewer, "PUT", "/api/me/" + restriction + "/" + neighbor.id(), null, 204);
+
+        call(neighbor, "PUT", COMMENTS + id + "/vote", HEART, restriction.equals("blocks") ? 404 : 200);
+
+        assertThat(jdbc.sql("SELECT count(*) FROM social_notice WHERE reply_id = ? AND user_id = ?").params(id, viewer.id())
+                .query(Long.class).single()).isZero();
+    }
+
+    private long commentOfTheViewer() throws Exception {
         String path = POSTS + "/" + publish(author, "post", recap("Hello"), 201).get("id").asLong() + "/comments";
-        long id = call(viewer, "POST", path, Map.of("body", "Comment"), 201).get("id").asLong();
+
+        return call(viewer, "POST", path, Map.of("body", "Comment"), 201).get("id").asLong();
+    }
+
+    @Test
+    void theLastReactorCanCloseTheirAccountWithoutTakingOtherPeoplesReactionsWithThem() throws Exception {
+        long id = commentOfTheViewer();
         String vote = COMMENTS + id + "/vote";
         call(author, "PUT", vote, Map.of("value", 1), 200);
         call(neighbor, "PUT", vote, Map.of("value", 1), 200);

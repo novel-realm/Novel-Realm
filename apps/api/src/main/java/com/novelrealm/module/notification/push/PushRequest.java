@@ -30,6 +30,7 @@ record PushRequest(String token, Map<String, String> data, boolean urgent, @Null
         String group = switch (kind) {
             case "REACTION" -> "reaction-" + groupId;
             case "POST_LIKE" -> "post-like-" + groupId;
+            case "POST_COMMENT_REACTION" -> "post-comment-reaction-" + groupId;
             default -> null;
         };
 

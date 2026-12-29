@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
@@ -189,6 +190,32 @@ class SocialPushListenerIntegrationTest {
     }
 
     @Test
+    void theHeartsOfACommentRingAsOneAndEachReplacesTheLastOnAPhoneAsleep() throws Exception {
+        follow(3);
+        long comment = jdbc.sql("INSERT INTO social_reply(post_id, author_id, body) VALUES (?, ?, 'Mine') RETURNING id")
+                .params(publish(), author).query(Long.class).single();
+        register(prefix, "phone", "1.15.0", "");
+
+        heart(comment, 1);
+        heart(comment, 2);
+        deliver();
+        heart(comment, 3);
+        deliver();
+
+        long line = jdbc.sql("SELECT id FROM social_notice WHERE reply_id = ?").param(comment).query(Long.class).single();
+        assertThat(sent).hasSize(2).allSatisfy(push -> {
+            assertThat(push.data()).containsEntry("type", "POST_COMMENT_REACTION");
+            assertThat(push.collapseKey()).isEqualTo("post-comment-reaction-" + line);
+            assertThat(push.urgent()).isFalse();
+        });
+    }
+
+    private void heart(long comment, int member) throws Exception {
+        mvc.perform(put("/api/social/comments/" + comment + "/vote").with(user(prefix + member + "@example.test"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"value\": 1, \"active\": true}")).andExpect(status().isOk());
+    }
+
+    @Test
     void theSameSwitchControlsRepliesAndARollbackQueuesNothing() throws Exception {
         follow(1);
         register(1, "phone", "1.14", "COMMENT_REPLY");
@@ -266,14 +293,19 @@ class SocialPushListenerIntegrationTest {
     }
 
     private void register(int member, String token, String version, String disabled) throws Exception {
+        register(prefix + member, token, version, disabled);
+    }
+
+    private void register(String pseudo, String token, String version, String disabled) throws Exception {
         var body = Map.of("token", token, "appVersion", version, "notificationsEnabled", true,
                 "socialEnabled", true, "reactionsEnabled", true, "disabledKinds", disabled);
-        mvc.perform(post("/api/me/devices").with(user(prefix + member + "@example.test")).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/me/devices").with(user(pseudo + "@example.test")).contentType(MediaType.APPLICATION_JSON)
                 .content(JsonMapper.shared().writeValueAsBytes(body))).andExpect(status().isNoContent());
     }
 
     private void deliver() throws Exception {
         CompletableFuture.runAsync(() -> {}, publications).get(20, TimeUnit.SECONDS);
         pending.forEach(Runnable::run);
+        pending.clear();
     }
 }

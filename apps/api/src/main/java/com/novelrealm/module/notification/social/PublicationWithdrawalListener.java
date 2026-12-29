@@ -72,7 +72,8 @@ class PublicationWithdrawalListener {
     @EventListener
     void postVisibilityChanged(PostActivityEvent.PostVisibilityChanged event) {
         signal(jdbc.sql("""
-                SELECT DISTINCT user_id FROM social_notice WHERE post_id = :post AND (kind IN ('FOLLOWED_POST', 'POST_MENTION') OR reply_id IS NOT NULL)
+                SELECT DISTINCT user_id FROM social_notice WHERE post_id = :post
+                    AND (kind IN ('FOLLOWED_POST', 'POST_MENTION', 'POST_LIKE') OR reply_id IS NOT NULL)
                     AND (CAST(:viewer AS bigint) IS NULL OR user_id = :viewer)
                 """).param("post", event.postId()).param("viewer", event.viewer()));
     }
