@@ -41,12 +41,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.color.raisedColor
 import com.novelrealm.mobile.core.designsystem.keyboard.FocusWhenResumed
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
-import com.novelrealm.mobile.core.designsystem.theme.materialDark
 
 /**
  * A filled pill with a loupe and the field, a cross once something is typed, the search of a bar, a picker or a sheet.
@@ -153,8 +152,5 @@ private fun Modifier.pillSurface(inSheet: Boolean): Modifier {
 
     if (!inSheet) return heightIn(min = NrSize.touch - NrSpace.xs).clip(NrShape.pill).background(colors.surfaceVariant)
 
-    val fill = if (materialDark()) colors.surfaceContainerHighest
-        else colors.onSurface.copy(alpha = NrSharedTokens.Opacity.hover)
-
-    return heightIn(min = NrSize.touch).clip(NrShape.medium).background(fill)
+    return heightIn(min = NrSize.touch).clip(NrShape.medium).background(raisedColor())
 }
