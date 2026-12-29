@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,12 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +34,8 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.appBarInsets
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.social.likeAction
+import com.novelrealm.mobile.core.designsystem.social.likeGestures
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
@@ -54,6 +55,7 @@ import com.novelrealm.mobile.core.ui.bookcard.BookBackdrop
 import com.novelrealm.mobile.core.ui.bookcard.BookHeading
 import com.novelrealm.mobile.core.ui.bookcard.BookPlacement
 import com.novelrealm.mobile.core.ui.bookcard.BookSurface
+import com.novelrealm.mobile.core.ui.bookcard.cacheBookRow
 import com.novelrealm.mobile.core.ui.date.rememberCompactTimeLabel
 import com.novelrealm.mobile.core.ui.date.fullTimeLabel
 import com.novelrealm.mobile.core.ui.date.rememberDatePatterns
@@ -68,6 +70,7 @@ data class ArticleEvents(
     val media: (Int) -> Unit,
     val reveal: () -> Unit,
     val react: () -> Unit,
+    val onShowLikes: ((postId: Long, count: Long) -> Unit)? = null,
     val open: (() -> Unit)? = null,
     val menu: (() -> Unit)? = null,
     val card: (suspend (Int) -> Bitmap?)? = null,
@@ -90,15 +93,20 @@ internal enum class PostFormat { Activity, Feed, Opened, Message }
 @Composable
 fun PostArticle(post: SocialPostResponse, events: ArticleEvents, modifier: Modifier = Modifier,
     veil: NrVeilReason? = post.postVeil(revealed = false)) {
+    val opened = events.format == PostFormat.Opened
+    val like = events.rememberPostLike(post, veil)
     val cover = post.articleBook(veil)?.coverImageUrl
     val frame = if (cover != null && events.format == PostFormat.Feed) modifier.cacheBookRow() else modifier
 
-    val underBars = if (events.format != PostFormat.Opened) Modifier else Modifier
+    val underBars = if (!opened) Modifier else Modifier
         .windowInsetsPadding(appBarInsets().only(WindowInsetsSides.Top))
         .padding(top = NrSize.bar)
 
     BookBackdrop(cover, BookSurface.Post, frame.fillMaxWidth()) {
-        Column(Modifier.articleGestures(post, events).then(underBars).padding(top = NrLayout.resultPadding)) {
+        val doubleTap = like?.doubleTap(post.reacted, events.react)
+        val gestures = Modifier.articleGestures(post, events, doubleTap)
+
+        Column(gestures.then(underBars).padding(top = NrLayout.resultPadding)) {
             val inset = Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg)
 
             Column(inset) {
@@ -108,8 +116,8 @@ fun PostArticle(post: SocialPostResponse, events: ArticleEvents, modifier: Modif
                     PostModerationLabel(post, Modifier.padding(top = NrSpace.sm))
                 }
 
-                ArticleBody(post, events, veil)
-                PostActionRow(post, veil, events)
+                ArticleBody(post, events, veil, likeAction(post.reacted, doubleTap))
+                PostActionRow(post, veil, events, like?.bursts ?: 0)
             }
 
             NrDivider()
@@ -117,18 +125,11 @@ fun PostArticle(post: SocialPostResponse, events: ArticleEvents, modifier: Modif
     }
 }
 
-// Retain the composed cover during a scroll, without allocating a large texture for tall posts.
-private fun Modifier.cacheBookRow(): Modifier = graphicsLayer {
-    compositingStrategy = if (size.height <= size.width) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-}
-
 @Composable
-@ReadOnlyComposable
-private fun Modifier.articleGestures(post: SocialPostResponse, events: ArticleEvents): Modifier {
+private fun Modifier.articleGestures(post: SocialPostResponse, events: ArticleEvents,
+    onDoubleTap: (() -> Unit)? = null): Modifier {
     val menu = events.menu.takeUnless { post.deleted }
-    val open = events.open ?: return if (post.mine && menu != null) {
-        pointerInput(menu) { detectTapGestures(onLongPress = { menu() }) }
-    } else this
+    val open = events.open ?: return likeGestures(onDoubleTap, menu.takeIf { post.mine })
 
     return combinedClickable(
         onClickLabel = stringResource(R.string.ui_post_open_description),
@@ -175,7 +176,8 @@ internal fun PostTime(post: SocialPostResponse, events: ArticleEvents?) {
 fun SocialPostResponse.editLabel() = if (edited) " · " + stringResource(R.string.ui_comment_edited_label) else ""
 
 @Composable
-private fun ArticleBody(post: SocialPostResponse, events: ArticleEvents, veil: NrVeilReason?) {
+private fun ArticleBody(post: SocialPostResponse, events: ArticleEvents, veil: NrVeilReason?,
+    like: CustomAccessibilityAction?) {
     val motion = materialAppearance().motion
     val covered = remember(post.id) { veil != null }
     val resize = if (covered) Modifier.animateContentSize(motion.effect()) else Modifier
@@ -183,7 +185,7 @@ private fun ArticleBody(post: SocialPostResponse, events: ArticleEvents, veil: N
 
     Column {
         Column(resize.fillMaxWidth()) {
-            PostCaption(post, events, veil, if (veil == null) ink else Modifier)
+            PostCaption(post, events, veil, if (veil == null) ink.offering(like) else Modifier)
         }
 
         Column(resize.fillMaxWidth()) {
@@ -195,6 +197,10 @@ private fun ArticleBody(post: SocialPostResponse, events: ArticleEvents, veil: N
         }
     }
 }
+
+/** The words read aloud as one, with [action] among what a screen reader can do on them. */
+private fun Modifier.offering(action: CustomAccessibilityAction?): Modifier =
+    if (action == null) this else semantics(mergeDescendants = true) { customActions = listOf(action) }
 
 @Composable
 private fun Modifier.revealInk(veil: NrVeilReason?): Modifier {

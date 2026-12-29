@@ -16,6 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.social.NrLikeTarget
+import com.novelrealm.mobile.core.designsystem.social.NrLikeTiming
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
@@ -52,8 +54,11 @@ internal fun PostText(caption: Caption, format: PostFormat, modifier: Modifier =
     if (format == PostFormat.Opened) {
         val ink = NrTextOptions(color = colors.ink)
 
-        if (caption.selectable) SelectionContainer(modifier) { NrText(role, text, links, ink) }
-        else NrText(role, text, modifier.then(links), ink)
+        if (caption.selectable) {
+            NrLikeTiming(NrLikeTarget.SelectableText) {
+                SelectionContainer(modifier) { NrText(role, text, links, ink) }
+            }
+        } else NrText(role, text, modifier.then(links), ink)
 
         return
     }

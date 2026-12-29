@@ -14,6 +14,7 @@ import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.photos
 import com.novelrealm.mobile.core.ui.postmenu.AuthorOptions
@@ -23,7 +24,7 @@ import com.novelrealm.mobile.core.ui.postmenu.copyOption
 
 @Composable
 internal fun PostMenuSheet(post: SocialPostResponse, veil: NrVeilReason?, events: PostMenuEvents,
-    onDismiss: () -> Unit) {
+    exit: NrSheetExit) {
     val download = events.download?.takeIf { veil == null && post.downloadable }
         ?.let { NrMenuItemSpec(stringResource(R.string.common_download), it, Icons.Outlined.Download) }
 
@@ -31,11 +32,11 @@ internal fun PostMenuSheet(post: SocialPostResponse, veil: NrVeilReason?, events
         val pin = events.pin?.takeIf { post.kind == SocialPostKind.QUOTE && !post.attachmentDeleted }
             ?.let { NrMenuItemSpec(stringResource(R.string.feed_pin_profile_label), it, Icons.Outlined.PushPin) }
 
-        AuthorPostSheet(post, AuthorOptions(events.edit, events.delete, listOfNotNull(pin, download)), onDismiss)
+        AuthorPostSheet(post, AuthorOptions(events.edit, events.delete, listOfNotNull(pin, download)), exit)
     } else {
         val copy = if (veil == null) copyOption(post) else null
 
-        PostActionSheet(otherOptions(post, events, download, copy), onDismiss)
+        PostActionSheet(otherOptions(post, events, download, copy), exit)
     }
 }
 
