@@ -13,14 +13,16 @@ import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentRequest
+import com.novelrealm.mobile.core.ui.attachment.drawer.QuoteUse
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedNovel
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 
 internal class ShareBookEvents(val attachments: AttachmentPanel, val pick: (ConversationAction.Share) -> Unit,
-    val dismiss: () -> Unit)
+    val exit: NrSheetExit)
 
 @Composable
 internal fun ShareBookPanel(kind: MessageKind, draft: MessageDraft, events: ShareBookEvents,
@@ -28,23 +30,23 @@ internal fun ShareBookPanel(kind: MessageKind, draft: MessageDraft, events: Shar
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val novel = state.novel
     val send = viewModel::onAction
-    val dismiss = {
+    val exit = events.exit.closing {
         send(ShareBookAction.Close)
-        events.dismiss()
+        events.exit.close()
     }
 
     when {
-        kind == MessageKind.QUOTE -> events.attachments(AttachmentRequest.Quotes(publishing = false) { quote ->
+        kind == MessageKind.QUOTE -> events.attachments(AttachmentRequest.Quotes(QuoteUse.SEND) { quote ->
             val card = CardPassage.from(quote).messageShare(quote.id).copy(chapterId = quote.chapterId,
                 spoiler = quote.spoiler, card = quote.card)
 
             events.pick(ConversationAction.Share(MessageKind.QUOTE, card))
-        }, dismiss)
+        }, exit)
 
         novel == null && kind == MessageKind.CHAPTER -> ChapterPicker(draft, events, send)
         novel == null -> events.attachments(AttachmentRequest.Novels {
             send(ShareBookAction.Link(it, null))
-        }, dismiss)
+        }, exit)
 
         state.card != null -> SideEffect(state.card) {
             state.card?.let {
@@ -54,7 +56,7 @@ internal fun ShareBookPanel(kind: MessageKind, draft: MessageDraft, events: Shar
             }
         }
 
-        else -> NrSheet(NrSheetSpec(novel.title), dismiss) {
+        else -> NrSheet(NrSheetSpec(novel.title), exit) {
             val error = state.error
 
             if (error == null) NrLoadingFooter()
@@ -71,5 +73,5 @@ private fun ChapterPicker(draft: MessageDraft, events: ShareBookEvents, send: (S
 
     events.attachments(AttachmentRequest.Chapters(selected.novelId, selected.chapterId) {
         send(ShareBookAction.Link(novel, it))
-    }, events.dismiss)
+    }, events.exit)
 }

@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 
 internal enum class NrReportReason { SPOILER, HARASSMENT, INAPPROPRIATE, SPAM, OTHER, IMPERSONATION }
@@ -40,8 +41,10 @@ private fun NrReportReason.label() = when (this) {
 @Composable
 internal fun NrReportSheet(onDismiss: () -> Unit, @StringRes title: Int = R.string.feed_report_post_title,
     report: (NrReportReason) -> Unit) {
-    NrSheet(NrSheetSpec(stringResource(title)), onDismiss) {
-        NrReportOptions(NrReportSubject.Content, null, report)
+    val exit = rememberSheetExit(onDismiss)
+
+    NrSheet(NrSheetSpec(stringResource(title)), exit) {
+        NrReportOptions(NrReportSubject.Content, null) { reason -> exit.leave { report(reason) } }
     }
 }
 

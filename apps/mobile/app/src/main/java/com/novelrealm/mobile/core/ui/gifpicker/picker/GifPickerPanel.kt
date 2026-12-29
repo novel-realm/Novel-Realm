@@ -9,6 +9,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.gif.GifRatioCache
 import com.novelrealm.mobile.core.ui.gifpicker.grid.GifPickerSheet
 
@@ -16,8 +18,8 @@ private const val SHEET_HEIGHT = 0.88f
 
 @Composable
 internal fun GifPickerPanel(state: GifPickerUiState, onAction: (GifPickerAction) -> Unit,
-    onPick: (GifResponse) -> Unit, onClose: () -> Unit) {
-    AdaptiveSheet(onClose) {
+    onPick: (GifResponse) -> Unit, exit: NrSheetExit) {
+    materialAppearance().AdaptiveSheet(exit) {
         val pick by rememberUpdatedState(onPick)
         val dispatch by rememberUpdatedState(onAction)
         val handle = remember {

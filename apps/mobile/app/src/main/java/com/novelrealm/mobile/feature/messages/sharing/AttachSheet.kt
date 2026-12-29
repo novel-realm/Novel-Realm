@@ -21,14 +21,15 @@ import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 
 /** What « + » attaches: a novel, a quote, or a GIF, which [onPick] receives as null. */
 @Composable
-internal fun AttachSheet(gifs: Boolean, onPick: (MessageKind?) -> Unit, onDismiss: () -> Unit) {
+internal fun AttachSheet(gifs: Boolean, onPick: (MessageKind?) -> Unit, exit: NrSheetExit) {
     val title = stringResource(R.string.messages_attachment_add_description)
 
-    NrSheet(NrSheetSpec(title, allowPartial = false), onDismiss) {
+    NrSheet(NrSheetSpec(title, allowPartial = false), exit) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             AttachRow(stringResource(R.string.messages_preview_novel_label),
                 NrGlyphs.Novel) { onPick(MessageKind.NOVEL) }
