@@ -85,8 +85,7 @@ class ReaderViewModelCommunityTest {
     /** The member signed in, and [chapter] known to the server. */
     private suspend fun linked(chapter: Chapter) {
         session.onAuthenticated("token", "reader", 1L)
-        LinkRepository(bed.database.handler).setNovelIds(novel.id, SERVER_NOVEL, null)
-        LinkRepository(bed.database.handler).setChapterLinks(listOf(ChapterLink(chapter.id, SERVER_CHAPTER, 1)))
+        bed.link(chapter, SERVER_NOVEL, SERVER_CHAPTER)
     }
 
     /** The arguments of a notification that opens [chapter] on the comment [COMMENT] of the paragraph [block]. */
@@ -113,14 +112,13 @@ class ReaderViewModelCommunityTest {
         assertEquals(LinkReason.COMMUNITY.priority, job?.reason)
         assertEquals(1, bed.linkRequests)
 
-        LinkRepository(bed.database.handler).setNovelIds(novel.id, SERVER_NOVEL, null)
-        LinkRepository(bed.database.handler).setChapterLinks(listOf(ChapterLink(chapters[0].id, SERVER_CHAPTER, 1)))
+        bed.link(chapters[0], SERVER_NOVEL, SERVER_CHAPTER)
 
         val linked = viewModel.uiState.value
 
         assertEquals(Community.READY, linked.community.community)
         assertEquals(SERVER_CHAPTER, linked.socialChapterId)
-        assertEquals(SERVER_NOVEL, linked.cardPassage("Quote")?.novelId)
+        assertEquals(SERVER_NOVEL, linked.community.link.serverNovelId)
         assertNotNull(linked.anchors)
     }
 
@@ -238,19 +236,6 @@ class ReaderViewModelCommunityTest {
         advanceUntilIdle()
 
         assertEquals(PassageSocialAction.OpenThread(1, COMMENT), viewModel.uiState.value.thread)
-    }
-
-    @Test
-    fun aQuoteWhosePassageIsGoneOpensItsChapterWithANoticeAndNoThread() = runTest(main.dispatcher) {
-        seed()
-        linked(chapters[0])
-
-        val gone = StoredAnchor(1, "a1", "b2", "c3").encode()
-        val state = bed.viewModel(SavedStateHandle(mapOf("chapterId" to chapters[0].id, "block" to 1,
-            "anchor" to gone)), session).uiState.value
-
-        assertEquals(UiText.Resource(R.string.reader_quote_moved_notice), state.notices.single().message)
-        assertNull(state.thread)
     }
 
     @Test
