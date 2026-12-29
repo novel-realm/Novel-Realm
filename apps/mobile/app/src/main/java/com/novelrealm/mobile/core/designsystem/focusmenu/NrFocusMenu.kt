@@ -1,13 +1,12 @@
 package com.novelrealm.mobile.core.designsystem.focusmenu
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -46,14 +50,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.doOnPreDraw
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.keyboard.nrOverlayFocus
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Duration
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.designsystem.menu.MenuGeometry
@@ -64,10 +70,11 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import kotlin.math.roundToInt
 
 private const val CLOSED_SCALE = 0.8f
 private const val LIFTED_SCALE = 0.02f
-private const val TALLEST_COPY = 0.4f
+private const val LEAST_COPY_SHARE = 0.4f
 private const val FOCUS_MENU_GAPS = 3
 
 /**
@@ -77,7 +84,7 @@ private const val FOCUS_MENU_GAPS = 3
 data class NrFocusMenuSpec(val expanded: Boolean, val actions: List<NrMenuItemSpec>, val header: String? = null,
     val accessory: (@Composable () -> Unit)? = null)
 
-/** Where the lifted item sits in the window, and the room the bars leave around it. */
+/** Where the lifted item shows in the window, at its full height, and the room the bars leave around it. */
 private data class FocusFrame(val bounds: Rect, val top: Int, val bottom: Int, val gap: Int, val edge: Int)
 
 /** What the overlay shows: the menu, how it closes, and the item it lifts a copy of. */
@@ -94,43 +101,31 @@ fun NrFocusMenu(spec: NrFocusMenuSpec, onDismiss: () -> Unit, modifier: Modifier
     target: @Composable () -> Unit) {
     val haptics = rememberNrHaptics()
     val motion = materialAppearance().motion
-    val progress = remember { Animatable(0f) }
+    val lift = remember { FocusLift(spec.expanded) }
     var bounds by remember { mutableStateOf<Rect?>(null) }
-    var shown by remember { mutableStateOf(false) }
 
     LaunchedEffect(spec.expanded) {
-        if (spec.expanded) {
-            shown = true
-            haptics.longPress()
-            progress.animateTo(1f, openingSpec(motion))
-        } else if (shown) {
-            progress.animateTo(0f, motion.effect(Duration.exit))
-            shown = false
-        }
+        if (spec.expanded) lift.raise(motion, haptics) else lift.lower(motion)
     }
 
-    Box(modifier.onGloballyPositioned { bounds = it.boundsInWindow() }.alpha(if (shown) 0f else 1f)) { target() }
+    Box(modifier.onGloballyPositioned { bounds = Rect(it.boundsInWindow().topLeft, it.size.toSize()) }
+        .alpha(if (lift.covered) 0f else 1f)) { target() }
 
     val at = bounds
 
-    if (shown && at != null) {
+    if (lift.shown && at != null) {
         val density = LocalDensity.current
         val frame = FocusFrame(at, WindowInsets.statusBars.getTop(density),
             WindowInsets.navigationBars.getBottom(density), with(density) { NrSpace.sm.roundToPx() },
             with(density) { NrSpace.lg.roundToPx() })
 
-        FocusOverlay(frame, progress, FocusContent(spec, onDismiss, target))
+        FocusOverlay(frame, lift, FocusContent(spec, onDismiss, target))
     }
 }
 
-private fun openingSpec(motion: NrMotion): AnimationSpec<Float> = when (motion) {
-    NrMotion.Full -> motion.controlSpring()
-    NrMotion.Reduced -> tween(Duration.fast)
-    NrMotion.Instant -> snap()
-}
-
 @Composable
-private fun FocusOverlay(frame: FocusFrame, progress: Animatable<Float, *>, content: FocusContent) {
+private fun FocusOverlay(frame: FocusFrame, lift: FocusLift, content: FocusContent) {
+    val progress = lift.progress
     val actionsTitle = stringResource(R.string.kit_menu_actions_title)
 
     val (spec, dismiss, target) = content
@@ -146,20 +141,38 @@ private fun FocusOverlay(frame: FocusFrame, progress: Animatable<Float, *>, cont
     }
 
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val above = remember { FocusRequester() }
+        val below = remember { FocusRequester() }
+
         ClearWindowDim()
+        CoverOnceDrawn(lift)
         Box(Modifier.fillMaxSize().semantics { paneTitle = spec.header ?: actionsTitle }) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
                 .background(materialColors().scrim)
+                .focusProperties { canFocus = false }
                 .clickable(remember { MutableInteractionSource() }, null,
                     onClickLabel = stringResource(R.string.common_close), onClick = dismiss))
-            FocusLayout(frame) {
-                LiftedCopy(frame, progress, scale, target)
-                Box(grow) { spec.accessory?.invoke() }
-                Box(grow) { FocusCard(spec, dismiss) }
+            FocusLayout(frame, { lift.travel.value }) {
+                Box(Modifier.skipPreview(above, below)) { LiftedCopy(frame, progress, scale, target) }
+                Box(grow.focusRequester(above)) { spec.accessory?.invoke() }
+                Box(grow.focusRequester(below)) { FocusCard(spec, dismiss) }
             }
         }
     }
 }
+
+/** The copy can contain nested buttons. Cross it between the reactions and the actions without entering it. */
+private fun Modifier.skipPreview(above: FocusRequester, below: FocusRequester) = focusProperties {
+    onEnter = {
+        val moved = when (requestedFocusDirection) {
+            FocusDirection.Up -> above.requestFocus()
+            FocusDirection.Down -> below.requestFocus()
+            else -> false
+        }
+
+        if (!moved) cancelFocusChange()
+    }
+}.focusGroup()
 
 /** The dialog window only carries the overlay: the scrim fades in with it instead of the platform's dim. */
 @Composable
@@ -169,6 +182,22 @@ private fun ClearWindowDim() {
     SideEffect(window) {
         window?.setDimAmount(0f)
         window?.setWindowAnimations(0)
+    }
+}
+
+/** The item under the overlay stays until its copy is on screen: the window of the overlay takes frames to come. */
+@Composable
+private fun CoverOnceDrawn(lift: FocusLift) {
+    val view = LocalView.current
+
+    DisposableEffect(view, lift) {
+        val covered = { view.post { lift.cover() }; Unit }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            view.viewTreeObserver.registerFrameCommitCallback(covered)
+        } else view.doOnPreDraw { covered() }
+
+        onDispose {}
     }
 }
 
@@ -192,31 +221,39 @@ private fun LiftedCopy(frame: FocusFrame, progress: Animatable<Float, *>, scale:
     }
 }
 
-/** Places the copy at its bounds, the accessory above and the card below, shifted together to fit the window. */
+/**
+ * Places the copy at its bounds, the accessory above and the card below, which go together, as far as [travel] says,
+ * to where they fit the window. The copy is whole when the two leave it the room, else cut at its foot.
+ */
 @Composable
-private fun FocusLayout(frame: FocusFrame, content: @Composable () -> Unit) {
-    Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
+private fun FocusLayout(frame: FocusFrame, travel: () -> Float, content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxSize().nrOverlayFocus()) { measurables, constraints ->
         val window = constraints.maxHeight
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val copy = measurables[0].measure(Constraints(maxWidth = frame.bounds.width.toInt(),
-            maxHeight = (window * TALLEST_COPY).toInt()))
         val bar = measurables[1].measure(loose)
         val above = if (bar.height > 0) bar.height + frame.gap else 0
         val safeHeight = window - frame.top - frame.bottom
+
+        val leastCopy = minOf(frame.bounds.height.toInt(), (window * LEAST_COPY_SHARE).toInt())
         val card = measurables[2].measure(loose.copy(
             maxWidth = (constraints.maxWidth - 2 * frame.edge).coerceAtLeast(0),
-            maxHeight = focusMenuHeight(safeHeight, copy.height, above, frame.gap),
+            maxHeight = focusRoom(safeHeight, leastCopy, above, frame.gap),
         ))
 
-        val top = frame.bounds.top.toInt()
-        val shift = fitShift(top - above, top + copy.height + frame.gap + card.height,
+        val copy = measurables[0].measure(Constraints(maxWidth = frame.bounds.width.toInt(),
+            maxHeight = maxOf(leastCopy, focusRoom(safeHeight, card.height, above, frame.gap))))
+
+        val from = frame.bounds.top.toInt()
+        val shift = fitShift(from - above, from + copy.height + frame.gap + card.height,
             frame.top + frame.gap, window - frame.bottom - frame.gap)
         val end = frame.bounds.center.x > constraints.maxWidth / 2
 
         layout(constraints.maxWidth, window) {
-            copy.place(frame.bounds.left.toInt(), top + shift)
-            bar.place(sideX(frame, end, bar.width, constraints.maxWidth), top + shift - above)
-            card.place(sideX(frame, end, card.width, constraints.maxWidth), top + shift + copy.height + frame.gap)
+            val top = from + (shift * travel()).roundToInt()
+
+            copy.place(frame.bounds.left.toInt(), top)
+            bar.place(sideX(frame, end, bar.width, constraints.maxWidth), top - above)
+            card.place(sideX(frame, end, card.width, constraints.maxWidth), top + copy.height + frame.gap)
         }
     }
 }
@@ -234,9 +271,12 @@ private fun sideX(frame: FocusFrame, end: Boolean, width: Int, window: Int): Int
     return wanted.coerceIn(frame.edge, (window - frame.edge - width).coerceAtLeast(frame.edge))
 }
 
-/** Leave a gap above the lifted group, one above the actions, and one above the navigation bar. */
-internal fun focusMenuHeight(safeHeight: Int, copy: Int, accessory: Int, gap: Int): Int =
-    (safeHeight - copy - accessory - gap * FOCUS_MENU_GAPS).coerceAtLeast(0)
+/**
+ * The height left to the copy or to the actions beside the [other] of the two: there is a gap above the lifted group,
+ * one above the actions, and one above the navigation bar.
+ */
+internal fun focusRoom(safeHeight: Int, other: Int, accessory: Int, gap: Int): Int =
+    (safeHeight - other - accessory - gap * FOCUS_MENU_GAPS).coerceAtLeast(0)
 
 @Composable
 private fun FocusCard(spec: NrFocusMenuSpec, dismiss: () -> Unit) {
