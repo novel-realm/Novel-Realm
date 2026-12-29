@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.notification.notificationPage
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.database.write.KeyedLocks
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.unusedApi
@@ -148,7 +149,7 @@ class NotificationCatchUpTest {
     fun anOpenPostOnlyAcknowledgesArrivalsTheReaderActuallySees() = runTest {
         val notifications = notificationRepository(api)
         val incoming = NotificationCatchUp(notifications, store, session) { shown += it }
-        val post = PostCommentSource(unusedApi(), 7, notifications) { false }
+        val post = PostCommentSource(unusedApi(), 7, notifications, KeyedLocks()) { false }
         val read = mutableListOf<Pair<String, Long>>()
         api.onReadTarget = { kind, id -> read += kind to id }
         api.onAlerts = { _, _ ->
@@ -177,7 +178,7 @@ class NotificationCatchUpTest {
 
         val notifications = notificationRepository(api)
         val incoming = NotificationCatchUp(notifications, store, session) { shown += it }
-        val post = PostCommentSource(unusedApi(), 7, notifications) { false }
+        val post = PostCommentSource(unusedApi(), 7, notifications, KeyedLocks()) { false }
         api.onAlerts = { _, _ ->
             listOf(with(api) { notification(41).notice() }.copy(kind = "POST_REPLY", replyId = 41, postId = 7))
         }

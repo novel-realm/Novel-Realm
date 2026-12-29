@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.app.notify.delivery
 
+import com.novelrealm.client.model.UnreadCountResponse
 import com.novelrealm.mobile.core.data.live.BellChange
+import com.novelrealm.mobile.core.data.notification.FakeNotificationApi
 import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.notification.notificationRepository
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -14,7 +16,13 @@ private const val RECONCILE = "reconcile"
 class BellWatchTest {
 
     private val store = PushStore(InMemorySharedPreferences())
-    private val notifications = notificationRepository()
+    private var unread = 2L
+    private val api = FakeNotificationApi().apply {
+        onUnreadCount = { UnreadCountResponse(unread) }
+        onMarkAllRead = { unread = 0 }
+    }
+
+    private val notifications = notificationRepository(api)
     private val asked = mutableListOf<String>()
     private val watch = BellWatch(notifications, store, { asked += CATCH_UP }, { asked += RECONCILE })
 
@@ -32,7 +40,8 @@ class BellWatchTest {
     fun aLineTheCatchUpHasNothingToShowForIsAskedForOnce() = runTest {
         store.startInbox(3)
 
-        watch.changed(BellChange(seq = 5, unreadCount = 0))
+        watch.changed(BellChange(seq = 5, unreadCount = 2))
+        notifications.unreadCount()
         notifications.mark(null, read = true)
         watch.changed(BellChange(seq = 5, unreadCount = 0))
 
@@ -52,6 +61,7 @@ class BellWatchTest {
     @Test
     fun theEchoOfAReadMadeHereAsksForNothing() = runTest {
         store.startInbox(3)
+        notifications.unreadCount()
         notifications.mark(null, read = true)
 
         watch.changed(BellChange(seq = 3, unreadCount = 0))

@@ -148,12 +148,14 @@ class PushChannelTest {
         assertEquals(listOf(PostedAlert("bell-2")), notifier.posted())
         manager.cancel("bell-2", 0)
 
-        val group = inboxNotice("bell-1", "REACTION").copy(actorId = 7, eventCount = 2)
+        val group = inboxNotice("bell-1", "REACTION").copy(eventCount = 2)
         notifier.show(pushMessageOf(group, 7))
-        assertEquals(listOf(PostedAlert("bell-1", people = 2, actorId = 7)), notifier.posted())
+        assertEquals(listOf(PostedAlert("bell-1", mayChange = true)), notifier.posted())
 
-        notifier.renew(pushMessageOf(group.copy(actorId = 8, eventCount = 1), 7))
-        assertEquals(listOf(PostedAlert("bell-1", people = 1, actorId = 8)), notifier.posted())
+        notifier.renew(pushMessageOf(group.copy(actorPseudo = "Ana", eventCount = 1), 7))
+
+        val renewed = manager.activeNotifications.single { it.tag == "bell-1" }.notification
+        assertEquals("Ana reacted to your comment", renewed.extras.getCharSequence(NotificationCompat.EXTRA_TITLE))
 
         manager.cancel("bell-1", 0)
         notifier.renew(pushMessageOf(group, 7))

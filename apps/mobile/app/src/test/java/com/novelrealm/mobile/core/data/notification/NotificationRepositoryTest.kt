@@ -246,6 +246,45 @@ class NotificationRepositoryTest {
     }
 
     @Test
+    fun aHeartTakenBackRightAfterAReadOfThisPhoneReadsTheLinesAgain() = runTest {
+        val repository = clocked()
+        repository.mark(listOf("bell-1"), read = true)
+
+        val count = repository.unread.value
+        assertFalse(repository.heard(count))
+
+        val shown = repository.changes.value
+        assertTrue(repository.heard(count))
+        assertEquals(shown + 1, repository.changes.value)
+    }
+
+    @Test
+    fun theStreamThenThePushOfOneReadOfThisPhoneAskForNothing() = runTest {
+        api.onInbox = { _, _, _ -> SocialInboxResponse(emptyList(), null, unreadCount = 4) }
+
+        val repository = clocked()
+        repository.mark(listOf("bell-1"), read = true)
+
+        val shown = repository.changes.value
+        assertFalse(repository.heard(repository.unread.value))
+        assertFalse(repository.heard())
+        assertEquals(shown, repository.changes.value)
+    }
+
+    @Test
+    fun aPageOpenedWithNothingToReadUnderItLeavesTheNextChangeHeard() = runTest {
+        api.onInbox = { _, _, _ -> SocialInboxResponse(emptyList(), null, unreadCount = 4) }
+
+        val repository = clocked()
+        repository.unreadCount()
+        repository.readTarget("POST", 22)
+
+        val shown = repository.changes.value
+        assertTrue(repository.heard(4))
+        assertEquals(shown + 1, repository.changes.value)
+    }
+
+    @Test
     fun aSameCountLongAfterTheLastReadStillReadsTheLinesAgain() = runTest {
         val repository = clocked()
         repository.mark(listOf("bell-1"), read = true)

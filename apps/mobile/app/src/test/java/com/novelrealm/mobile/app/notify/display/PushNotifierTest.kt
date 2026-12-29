@@ -34,7 +34,7 @@ class PushNotifierTest {
         createPushChannels(context)
 
         val post = inboxNotice("social-11", "FOLLOWED_POST").copy(postId = 8, excerpt = "The ending")
-        val comment = post.copy(id = "social-12", kind = "POST_COMMENT_REACTION", replyId = 23, excerpt = "A reply")
+        val comment = post.copy(id = "social-12", kind = "POST_COMMENT_REPLY", replyId = 23, excerpt = "A reply")
         val hidden = context.getString(R.string.ui_preview_spoiler_hidden)
         notifier.show(pushMessageOf(post, 7))
         notifier.show(pushMessageOf(comment, 7))
