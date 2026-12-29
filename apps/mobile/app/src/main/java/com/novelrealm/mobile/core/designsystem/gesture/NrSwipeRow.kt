@@ -1,7 +1,5 @@
 package com.novelrealm.mobile.core.designsystem.gesture
 
-import android.content.Context
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.background
@@ -16,13 +14,11 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -221,23 +217,6 @@ private fun Modifier.keyboardActions(swipe: NrSwipeSpec, keyboard: Boolean): Mod
             true
         } else false
     }.focusable()
-}
-
-/** Touch exploration, watched by one listener for the whole process rather than by one per row. */
-internal object TouchExploration {
-    private var watched: State<Boolean>? = null
-
-    fun active(context: Context): Boolean =
-        (watched ?: watch(context.applicationContext).also { watched = it }).value
-
-    private fun watch(context: Context): State<Boolean> {
-        val manager = context.getSystemService(AccessibilityManager::class.java) ?: return mutableStateOf(false)
-        val active = mutableStateOf(manager.isTouchExplorationEnabled)
-
-        manager.addTouchExplorationStateChangeListener { active.value = it }
-
-        return active
-    }
 }
 
 @Composable

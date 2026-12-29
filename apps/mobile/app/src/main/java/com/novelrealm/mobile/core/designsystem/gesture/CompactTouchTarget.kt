@@ -1,5 +1,9 @@
 package com.novelrealm.mobile.core.designsystem.gesture
 
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
@@ -35,3 +39,25 @@ fun Modifier.compactTouchTarget(visualHeight: Dp, visualWidth: Dp = Dp.Unspecifi
 
 /** The size given to the parent: the visual one, or the measured one less the overflow when the content is larger. */
 private fun reported(measured: Int, visual: Int, touch: Int): Int = maxOf(visual, measured - (touch - visual))
+
+/** Whether a screen reader explores the screen, watched by one listener for the whole process, never by one per row. */
+internal object TouchExploration {
+    private var watched: Pair<AccessibilityManager, State<Boolean>>? = null
+
+    fun active(context: Context): Boolean {
+        val manager = context.applicationContext.getSystemService(AccessibilityManager::class.java) ?: return false
+        val current = watched?.takeIf { it.first === manager }?.second
+
+        return (current ?: watch(manager)).value
+    }
+
+    private fun watch(manager: AccessibilityManager): State<Boolean> {
+        val active = mutableStateOf(manager.isTouchExplorationEnabled)
+
+        manager.addTouchExplorationStateChangeListener { active.value = it }
+
+        watched = manager to active
+
+        return active
+    }
+}
