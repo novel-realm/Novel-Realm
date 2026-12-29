@@ -68,4 +68,17 @@ class SchemaMigrationGateTest {
         assertEquals(setOf("themeMode"), preferences.getAll().keys)
         assertEquals(1L, fixture.handler.await { sync_statusQueries.countUnsent().awaitAsOne() }.pending)
     }
+
+    @Test
+    fun theThirdVersionGainsAnEmptyQuoteCacheWithoutChangingTheLibrary() = runTest {
+        val fixture = DatabaseFixture.open()
+        val novel = fixture.novel()
+
+        fixture.driver.execute(null, "DROP TABLE chapter_quote", 0).await()
+        Database.Schema.migrate(fixture.driver, 3, 4).await()
+        fixture.database.chapter_quoteQueries.keep(12L, 15L, "words")
+
+        assertEquals(novel, NovelRepository(fixture.handler).getNovelById(novel.id))
+        assertEquals(listOf("words"), fixture.database.chapter_quoteQueries.inChapter(15L).awaitAsList())
+    }
 }
