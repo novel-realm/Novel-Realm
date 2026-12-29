@@ -6,33 +6,16 @@ import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.isGone
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
-import com.novelrealm.mobile.feature.profile.paging.ProfilePager
-import com.novelrealm.mobile.feature.profile.quotes.panel.ProfileQuotesUiState
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteSegment
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
 import com.novelrealm.mobile.feature.profile.quotes.panel.pinning
 import com.novelrealm.mobile.feature.profile.quotes.panel.unpinned
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
-
-
-/**
- * The state of the grid, which [change] edits, and its two lists: the edits change them in place, not load them
- * again.
- */
-internal class QuoteGrid(
-    val state: StateFlow<ProfileQuotesUiState>,
-    val change: ((ProfileQuotesUiState) -> ProfileQuotesUiState) -> Unit,
-    val saved: ProfilePager<QuoteTile>,
-    val published: ProfilePager<QuoteTile>,
-) {
-    /** Tells the profile its counts changed. */
-    fun edited() = change { it.copy(edits = it.edits + 1) }
-}
 
 /**
  * What the owner changes from the grid: the pin, the publications, the deletions. Each shows at once, the pinned card
@@ -69,7 +52,8 @@ internal class QuoteEdits(
         scope.launch {
             val post = (content.post(postId, preview) as? ApiResult.Success)?.data ?: return@launch
 
-            if (pinnedPost != postId || grid.published.isHidden(postId)) return@launch
+            if (pinnedPost != postId || grid.published.isHidden(postId) ||
+                post.content?.quoteId?.let(grid.saved::isHidden) == true) return@launch
 
             if (!post.deleted && !post.attachmentDeleted) {
                 grid.change { it.copy(pinned = QuoteTile.of(post)) }
@@ -143,25 +127,18 @@ internal class QuoteEdits(
     private suspend fun delete(tile: QuoteTile) {
         val quote = tile.quoteId ?: return
 
-        when (val result = quotes.delete(quote)) {
-            is ApiResult.Success -> deleted(quote, tile.postId != null)
-            is ApiResult.Error -> grid.change { it.copy(message = result.toUiText()) }
-        }
+        val result = quotes.delete(quote)
+
+        if (result is ApiResult.Error && !result.isGone) grid.change { it.copy(message = result.toUiText()) }
     }
 
-    private fun deleted(quote: Long, published: Boolean) {
+    private fun deleted(quote: Long) {
         if (state.value.pinned?.quoteId == quote) pinnedPost = null
 
-        // The quotes come by numbered pages: reading them again keeps the next page from skipping one.
-        grid.saved.change { items -> items.filterNot { it.quoteId == quote } }
-        grid.saved.refresh()
+        grid.saved.visibility(quote, hide = true)
         grid.published.change { items -> items.filterNot { it.quoteId == quote } }
         grid.change { if (it.pinned?.quoteId == quote) it.copy(pinned = null) else it }
-
-        if (published) {
-            content.quoteDeleted(quote)
-            grid.edited()
-        }
+        grid.edited()
     }
 
     /**
@@ -175,23 +152,16 @@ internal class QuoteEdits(
         }
 
         scope.launch {
-            quotes.changed.collect { quote ->
+            quotes.changed.collect { change ->
+                if (change.deleted) deleted(change.id) else reprint(change.id)
+
+                // Numbered pages shift after a deletion.
                 grid.saved.refresh()
-                reprint(quote)
             }
         }
 
         scope.launch {
-            content.changes.filterIsInstance<PostChange.Published>().collect { (post) ->
-                val quote = post.content?.quoteId ?: return@collect
-
-                grid.saved.change { items -> items.map { if (it.quoteId == quote) it.copy(postId = post.id) else it } }
-                grid.published.change { items ->
-                    if (items.any { it.postId == post.id }) items else listOf(QuoteTile.of(post)) + items
-                }
-
-                grid.edited()
-            }
+            content.changes.filterIsInstance<PostChange.Published>().collect { grid.markPublished(it.post) }
         }
     }
 }

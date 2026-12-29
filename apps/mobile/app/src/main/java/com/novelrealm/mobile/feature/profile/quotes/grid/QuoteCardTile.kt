@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.color.NrPigment
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -95,7 +96,7 @@ internal data class TileEvents(
 internal fun QuoteCardTile(tile: QuoteTile, look: TileLook, events: TileEvents, modifier: Modifier = Modifier) {
     val forget by rememberUpdatedState(events.onForget)
     val label = tile.passage.reference.resolve()
-    val openLabel = stringResource(R.string.profile_quote_open_description)
+    val openLabel = stringResource(R.string.common_open_quote)
 
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(NrSocialGeometry.QUOTE_RATIO)
         .clip(NrShape.medium).semantics { selected = look.selected }
@@ -170,7 +171,8 @@ private fun QuoteFace(tile: QuoteTile, card: QuoteCard, label: String) {
 private fun TextQuote(tile: QuoteTile, label: String) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(NrSpace.md)
         .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.SpaceBetween) {
-        NrText(NrTextRole.Secondary, stringResource(R.string.profile_quote_text, tile.passage.original),
+        NrText(NrTextRole.Secondary, stringResource(R.string.profile_quote_text,
+            tile.passage.original.onRunningLines()),
             options = NrTextOptions(fontStyle = FontStyle.Italic, maxLines = FALLBACK_LINES,
                 overflow = TextOverflow.Ellipsis))
         NrText(NrTextRole.Meta, label)

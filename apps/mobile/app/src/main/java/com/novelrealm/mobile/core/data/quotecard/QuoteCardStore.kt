@@ -35,11 +35,6 @@ class QuoteCardStore internal constructor(root: File, cache: File, private val l
         else archive.copy(drafts = archive.drafts + (key to card))
     }
 
-    /** Moves the card of a passage and its draft to the key of its quote, once the server has kept the quote. */
-    fun rekey(from: String, to: String): CardArchive = change { archive ->
-        archive.copy(cards = archive.cards.moved(from, to), drafts = archive.drafts.moved(from, to))
-    }
-
     fun remember(look: CardLook, ratio: CardRatio): CardArchive =
         change { it.copy(lastLook = look, lastRatio = ratio) }
 
@@ -87,7 +82,7 @@ class QuoteCardStore internal constructor(root: File, cache: File, private val l
             }
         }
 
-        /** The key of a card whose quote is not kept yet: its novel, chapter and text. */
+        /** The key of a card without a known quote: its novel, chapter and text. */
         fun passageKey(novelId: Long, chapter: Int, original: String): String =
             "passage/${digest("$novelId/$chapter/$original")}"
 
@@ -97,12 +92,6 @@ class QuoteCardStore internal constructor(root: File, cache: File, private val l
             MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
     }
-}
-
-private fun Map<String, QuoteCard>.moved(from: String, to: String): Map<String, QuoteCard> {
-    val card = this[from] ?: return this
-
-    return this - from + (to to card)
 }
 
 /** An unreadable file is set aside as `.bad` rather than lost, and the forge starts from an empty archive. */

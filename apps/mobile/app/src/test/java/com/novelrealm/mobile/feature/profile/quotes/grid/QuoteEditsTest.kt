@@ -43,14 +43,15 @@ class QuoteEditsTest {
         ApiResult.Success(ProfileSlice(listOf(tile), null))
     }
 
-    private fun edits(feed: SocialFeedApi = unusedApi()): QuoteEdits {
+    private fun edits(feed: SocialFeedApi = unusedApi(), saved: ProfilePager<QuoteTile> = pager,
+        posts: ProfilePager<QuoteTile> = pager): QuoteEdits {
         val publications = SocialPublicationRepository(unusedApi(), unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi())
 
-        pager.load(true)
+        saved.load(true)
 
         return QuoteEdits(scope, content, quotes,
-            QuoteGrid(local, { change -> local.update(change) }, pager, pager))
+            QuoteGrid(local, { change -> local.update(change) }, saved, posts))
     }
 
     @Test
@@ -116,13 +117,32 @@ class QuoteEditsTest {
     }
 
     @Test
+    fun deletingInTheReaderClearsThePinAndBothListsEvenIfTheRefreshFails() = runTest {
+        val published = tile.copy(id = 82, postId = 82, saved = false)
+        val posts = ProfilePager(scope, QuoteTile::id) { ApiResult.Success(ProfileSlice(listOf(published), null)) }
+        val saved = ProfilePager(scope, QuoteTile::id) { ApiResult.Error(null, "offline") }
+        val edits = edits(saved = saved, posts = posts)
+        posts.load(true)
+        saved.change { listOf(tile) }
+        local.update { it.copy(pinned = published) }
+        edits.follow {}
+
+        quotes.delete(tile.id)
+
+        assertNull(local.value.pinned)
+        assertEquals(emptyList<QuoteTile>(), posts.page.value.items)
+        assertEquals(emptyList<QuoteTile>(), saved.page.value.items)
+        scope.cancel()
+    }
+
+    @Test
     fun aQuoteKeptFromAChapterReadsTheSavedQuotesAgainAndPrintsItsTilesAnew() = runTest {
         val reprinted = mutableListOf<Long>()
         val edits = edits()
 
         edits.follow { reprinted += it }
         api.onCreate = { chapterId, _ -> quote(10, 3, chapterId) }
-        quotes.create(9, CreateQuoteRequest(blockIndex = 0, endOffset = 4, startOffset = 0))
+        quotes.keep(9, CreateQuoteRequest(blockIndex = 0, endOffset = 4, startOffset = 0))
 
         assertEquals(2, reads)
         assertEquals(listOf(10L), reprinted)

@@ -38,8 +38,6 @@ class ProfileContentRepository(
 
     suspend fun withdraw(postId: Long) = publications.withdrawPost(postId)
 
-    fun quoteDeleted(quoteId: Long) = publications.announce(PostChange.Detached(SocialPostKind.QUOTE, quoteId))
-
     suspend fun pin(postId: Long) = safeApiCall { profiles.pin(PinnedPostRequest(postId)) }
 
     suspend fun unpin() = safeApiCall { profiles.unpin() }
