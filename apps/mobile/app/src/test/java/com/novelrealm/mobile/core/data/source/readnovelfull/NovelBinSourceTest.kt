@@ -94,6 +94,18 @@ class NovelBinSourceTest {
     }
 
     @Test
+    fun aRowThatNamesItsNovelAtTheOtherAddressOfTheSiteGivesTheOneAddressOfTheNovel() = runTest {
+        val listing = recorded("novelbin/popular.html")
+        val renamed = listing.replace("novelbin.com/b/the-copper-lantern\"", "novelbin.com/book/the-copper-lantern\"")
+
+        val page = source(SiteStub { SiteAnswer(renamed) }).getPopularNovel(1)
+
+        assertTrue(renamed != listing)
+        assertEquals("/b/the-copper-lantern", page.novels.first().url)
+        assertEquals(source(SiteStub { SiteAnswer(listing) }).getPopularNovel(1).novels, page.novels)
+    }
+
+    @Test
     fun aCoverSavedAtTheDeadHostOfImagesIsReadAtItsSisterHost() {
         val source = source(SiteStub(::recordedSite))
 
@@ -243,6 +255,16 @@ class NovelBinSourceTest {
         assertEquals(listOf(NOVEL), site.paths)
         assertEquals(listOf(NOVEL), page.novels.map { it.url })
         assertEquals("The Lantern Ledger", page.novels.single().title)
+    }
+
+    @Test
+    fun theOtherAddressOfANovelPastedInTheSearchOpensTheSameNovel() = runTest {
+        val site = SiteStub(::recordedSite)
+
+        val page = source(site).getSearchNovel(1, "https://novelbin.com/book/$SLUG", FilterList())
+
+        assertEquals(listOf(NOVEL), site.paths)
+        assertEquals(listOf(NOVEL), page.novels.map { it.url })
     }
 
     @Test
