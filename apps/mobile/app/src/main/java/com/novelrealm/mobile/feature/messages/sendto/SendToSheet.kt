@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,12 +25,18 @@ import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.field.NrInlineField
 import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
 import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
-import com.novelrealm.mobile.core.designsystem.field.NrSearchEvents
-import com.novelrealm.mobile.core.designsystem.field.NrSearchField
 import com.novelrealm.mobile.core.designsystem.field.rememberDraftFieldState
+import com.novelrealm.mobile.core.designsystem.keyboard.NrFieldFocus
+import com.novelrealm.mobile.core.designsystem.keyboard.NrSheetField
+import com.novelrealm.mobile.core.designsystem.keyboard.nrFieldFocus
+import com.novelrealm.mobile.core.designsystem.keyboard.rememberFieldFocus
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
+import com.novelrealm.mobile.core.designsystem.sheet.NrSheetForm
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.sheet.NrSheetTitle
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetSteps
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -37,45 +45,57 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerToggle
+import com.novelrealm.mobile.core.ui.composer.LengthBudget
+import com.novelrealm.mobile.core.ui.sendto.QuoteShareActions
+import com.novelrealm.mobile.core.ui.sendto.QuoteShareContent
+import com.novelrealm.mobile.core.ui.sendto.SendStart
 import com.novelrealm.mobile.feature.messages.sharing.CardDisplay
 import com.novelrealm.mobile.feature.messages.sharing.MessageAttachment
 import com.novelrealm.mobile.feature.messages.sharing.MessageCardNavigation
-import com.novelrealm.mobile.core.ui.composer.LengthBudget
 
 private const val NOTE_LINES = 3
 
+/** What the sheet shows, whole: it stays as it was while the sheet slides away, once the item is let go. */
+internal class SendToView(val state: SendToUiState, val cards: MessageCardNavigation, val share: QuoteShareActions)
+
+/** « Partager » a quote and « Envoyer » are one sheet: a person or the search takes the first on to the second. */
 @Composable
-internal fun SendToSheet(state: SendToUiState, cards: MessageCardNavigation, onAction: (SendToAction) -> Unit,
-    onDismiss: () -> Unit) {
-    val item = state.item ?: return
-    val sendLabel = stringResource(R.string.messages_send_label)
+internal fun SendToSheet(view: SendToView, onAction: (SendToAction) -> Unit, exit: NrSheetExit) {
+    val state = view.state
+    val sharing = state.start is SendStart.Destinations
+    val title = stringResource(if (sharing) R.string.common_share else R.string.messages_send_label)
+    val focus = key(sharing) { rememberFieldFocus(NrSheetField.Search.takeIf { state.start == SendStart.Search }) }
 
-    NrSheet(NrSheetSpec(sendLabel, initiallyExpanded = true, allowPartial = false), onDismiss) {
-        RecipientGrid(state, onAction, Modifier.weight(1f, fill = false)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = NrSpace.sm),
-                verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
-                MessageAttachment(item, CardDisplay(cards))
-                RecipientSearch(state.query) { onAction(SendToAction.Search(it)) }
-            }
+    NrSheet(NrSheetSpec(title, allowPartial = false, titled = false), exit) {
+        NrSheetSteps(sharing) { destinations ->
+            if (destinations) {
+                val faces = remember(state.recents, state.people, state.closed) { state.faces() }
+
+                Column { QuoteShareContent(faces, view.share, exit.close) }
+            } else SendForm(view, focus, onAction, exit)
         }
-
-        if (state.picked.isNotEmpty()) SendFooter(state, onAction)
     }
 }
 
 @Composable
-private fun RecipientSearch(query: String, search: (String) -> Unit) {
-    val field = rememberDraftFieldState(query)
+private fun SendForm(view: SendToView, focus: NrFieldFocus, onAction: (SendToAction) -> Unit,
+    exit: NrSheetExit) {
+    val state = view.state
+    val item = state.item ?: return
 
-    NrSearchField(field.value, NrSearchEvents(
-        stringResource(R.string.messages_mailbox_search_description),
-        { field.edit(it)?.let(search) }),
-        Modifier.fillMaxWidth())
+    NrSheetForm(header = { NrSheetTitle(stringResource(R.string.messages_send_label), exit) }, footer = {
+        if (state.picked.isNotEmpty()) SendFooter(state, focus, onAction)
+    }) {
+        RecipientGrid(state, focus, onAction) {
+            MessageAttachment(item, CardDisplay(view.cards), Modifier.padding(horizontal = NrSpace.sm))
+        }
+    }
 }
 
 /** The note, what the people picked will meet, and « Envoyer ». */
 @Composable
-private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
+private fun SendFooter(state: SendToUiState, focus: NrFieldFocus,
+    onAction: (SendToAction) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val note = rememberDraftFieldState(state.note)
     val reachLine = state.reachLine()?.resolve()
@@ -96,7 +116,7 @@ private fun SendFooter(state: SendToUiState, onAction: (SendToAction) -> Unit) {
             verticalAlignment = Alignment.CenterVertically) {
             NrInlineField(note.value, { edited ->
                 note.edit(edited)?.let { onAction(SendToAction.Note(it)) }
-            }, spec, Modifier.weight(1f).padding(vertical = NrSpace.md))
+            }, spec, Modifier.weight(1f).padding(vertical = NrSpace.md).nrFieldFocus(focus, NrSheetField.Note))
 
             NrSpoilerToggle(state.spoiler) { onAction(SendToAction.ToggleSpoiler) }
         }

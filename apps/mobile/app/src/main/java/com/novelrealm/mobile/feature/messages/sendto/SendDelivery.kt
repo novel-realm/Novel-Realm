@@ -1,15 +1,20 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
+import com.novelrealm.client.model.MessageKind
+import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.messageoutbox.of
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
+import com.novelrealm.mobile.core.designsystem.count.namesAndOthers
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.ui.error.toUiText
+import com.novelrealm.mobile.core.ui.sendto.Recipient
+import com.novelrealm.mobile.core.ui.sendto.SendItem
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -53,4 +58,58 @@ private fun ApiResult.Error.deliveryError(): UiText = catalogueText() ?: when (c
     HTTP_FORBIDDEN -> CLOSED
     TOO_MANY_REQUESTS -> UiText.Resource(R.string.messages_feedback_too_many_requests)
     else -> toUiText()
+}
+
+internal fun SendItem.draft(): MessageDraft = when (this) {
+    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card)
+    is SendItem.Post -> MessageDraft(kind = MessageKind.POST, post = post)
+}
+
+internal fun SendToUiState.buttonLabel(): UiText = when {
+    sending -> UiText.Resource(R.string.messages_send_progress)
+    failed.isNotEmpty() -> UiText.Resource(R.string.messages_send_retry)
+    picked.size > 1 -> UiText.Plural(R.plurals.messages_send_many, picked.size)
+    else -> UiText.Resource(R.string.messages_send_label)
+}
+
+internal fun SendToUiState.reachLine(): UiText? {
+    val requests = picked.filter { it.request && !sent(it) }
+
+    return when {
+        requests.isEmpty() -> null
+        picked.size == 1 -> UiText.Resource(R.string.messages_send_request_one)
+        else -> UiText.Resource(R.string.messages_send_request_many, listOf(names(requests)))
+    }
+}
+
+internal fun SendToUiState.failureLine(): UiText? = failureOf(failed, deliveries)
+
+private fun failureOf(failed: List<Recipient>, deliveries: Map<Long, Delivery>): UiText? {
+    val reason = failed.firstNotNullOfOrNull { deliveries[it.id]?.error } ?: return null
+
+    return UiText.Resource(R.string.messages_send_failed, listOf(names(failed), reason))
+}
+
+/** How the item went to [people]: whom it did not reach comes first, then that it waits for the network. */
+internal fun receiptOf(people: List<Recipient>, deliveries: Map<Long, Delivery>): SendReceipt {
+    val theirs = people.mapNotNull { deliveries[it.id] }
+    val failure = failureOf(people.filter { deliveries[it.id]?.error != null }, deliveries)
+    val message = when {
+        failure != null -> failure
+        theirs.any { it.waiting } -> UiText.Resource(R.string.messages_send_receipt_waiting)
+        people.size > 1 -> UiText.Plural(R.plurals.messages_send_receipt_many, people.size)
+        else -> UiText.Resource(R.string.messages_send_receipt_one)
+    }
+
+    return SendReceipt(message, people.singleOrNull()?.let { deliveries[it.id]?.conversationId },
+        holds = theirs.any { it.conversationId != null })
+}
+
+private fun names(people: List<Recipient>): UiText =
+    namesAndOthers(people.map { UiText.Raw(it.pseudo) }, people.size)
+
+private fun MessageShareResponse.kind(): MessageKind = when {
+    quoteId != null -> MessageKind.QUOTE
+    chapterId != null -> MessageKind.CHAPTER
+    else -> MessageKind.NOVEL
 }
