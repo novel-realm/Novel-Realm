@@ -29,13 +29,17 @@ fun LoadMoreEffect(listState: LazyListState, key: Any?, onLoadMore: () -> Unit) 
 /** Asks for the next page once the grid shows one of its last items. */
 @Composable
 @NonRestartableComposable
-fun LoadMoreEffect(gridState: LazyGridState, onLoadMore: () -> Unit) = LoadMoreEffect(gridState, 0, onLoadMore)
+fun LoadMoreEffect(gridState: LazyGridState, onLoadMore: () -> Unit) =
+    LoadMoreEffect(gridState, 0, onLoadMore = onLoadMore)
 
+/** A page can arrive while the grid still reports just the loading footer of the previous layout. */
 @Composable
-fun LoadMoreEffect(gridState: LazyGridState, itemCount: Int, onLoadMore: () -> Unit) =
-    LoadMoreEffect(onLoadMore, itemCount) {
+fun LoadMoreEffect(gridState: LazyGridState, itemCount: Int, key: Int = itemCount, onLoadMore: () -> Unit) =
+    LoadMoreEffect(onLoadMore, key) {
         val layout = gridState.layoutInfo
-        isNearEnd(lastVisible = layout.visibleItemsInfo.lastOrNull()?.index, total = layout.totalItemsCount)
+        val total = maxOf(itemCount, layout.totalItemsCount)
+
+        isNearEnd(lastVisible = layout.visibleItemsInfo.lastOrNull()?.index, total = total)
     }
 
 @Composable

@@ -52,7 +52,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrEmojiType
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.ui.count.compactCount
+import com.novelrealm.mobile.core.designsystem.count.compactCount
 import com.novelrealm.mobile.core.ui.emoji.palette.QUICK_REACTION_COUNT
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
@@ -133,13 +133,20 @@ private fun pickSlot(slot: QuickSlot, haptics: NrHaptics, palette: ReactionPalet
 }
 
 @Composable
+@ReadOnlyComposable
+internal fun reactionActionLabel(mine: Boolean, name: String): String {
+    val description = if (mine) R.string.ui_reaction_remove_description else R.string.ui_reaction_add_description
+
+    return stringResource(description, name)
+}
+
+@Composable
 private fun QuickSlotButton(slot: QuickSlot, index: Int, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, label = "quickPress")
     val entrance = rememberStaggeredEntrance(index)
-    val description = if (slot.mine) R.string.ui_reaction_remove_description else R.string.ui_reaction_add_description
-    val label = stringResource(description, slot.name)
+    val label = reactionActionLabel(slot.mine, slot.name)
 
     Box(
         modifier = Modifier

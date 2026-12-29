@@ -38,6 +38,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +50,10 @@ class NrScreenGateTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    /** Android keeps the keyboard mode a test asked for, and the tests that follow would no longer swipe a row. */
+    @After
+    fun returnToTouch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
 
     @Test
     fun aBusyButtonKeepsItsNameAndTheBookmarkExposesItsCheckedState() {

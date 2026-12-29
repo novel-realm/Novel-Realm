@@ -1452,19 +1452,17 @@ LANGUAGE sql STABLE AS $$
     LEFT JOIN passage_annotation q ON q.id = p.quote_id
     LEFT JOIN review v ON v.id = p.review_id
     CROSS JOIN LATERAL (SELECT CASE WHEN n.reply_id IS NULL THEN coalesce(p.body, '') ELSE coalesce(nullif(r.body, ''), 'GIF') END AS words) excerpt
-    WHERE p.id = n.post_id AND (r.id IS NOT NULL OR n.kind IN ('FOLLOWED_POST', 'POST_MENTION'))
+    WHERE p.id = n.post_id AND (r.id IS NOT NULL OR n.kind IN ('FOLLOWED_POST', 'POST_MENTION', 'POST_LIKE'))
         AND spoiler_excerpt_open(n.user_id, coalesce(r.author_id, p.author_id), p.chapter_id,
             CASE WHEN r.id IS NULL THEN social_post_marked(p.is_spoiler, q.spoiler, v.spoiler) ELSE r.spoiler END)
 $$;
 
--- A member contributes once even with several emoji and a positive vote on the same comment.
+-- The vote for is the heart of a comment under a post. An emoji put there stands behind no line.
 CREATE OR REPLACE FUNCTION social_comment_contributors(n social_notice) RETURNS SETOF bigint
 LANGUAGE sql STABLE AS $$
-    SELECT u.id FROM users u JOIN (
-        SELECT user_id FROM comment_reaction WHERE source_kind = 'POST_COMMENT' AND source_id = n.reply_id
-        UNION SELECT user_id FROM comment_vote WHERE source_kind = 'POST_COMMENT' AND source_id = n.reply_id AND value > 0
-    ) actors ON actors.user_id = u.id
-    WHERE u.deleted_at IS NULL AND u.id <> n.user_id
+    SELECT u.id FROM comment_vote v JOIN users u ON u.id = v.user_id
+    WHERE v.source_kind = 'POST_COMMENT' AND v.source_id = n.reply_id AND v.value > 0
+        AND u.deleted_at IS NULL AND u.id <> n.user_id
 $$;
 
 CREATE OR REPLACE FUNCTION social_comment_reactors(n social_notice) RETURNS SETOF bigint
@@ -1772,5 +1770,6 @@ INSERT INTO schema_migration (name) VALUES
     ('2026-12-27_51_follow_alerts.sql'),
     ('2026-12-27_52_post_edits.sql'),
     ('2026-12-27_53_post_comments.sql'),
-    ('2026-12-27_54_message_spoilers.sql')
+    ('2026-12-27_54_message_spoilers.sql'),
+    ('2026-12-29_55_answer_hearts.sql')
 ON CONFLICT (name) DO NOTHING;

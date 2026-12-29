@@ -57,8 +57,11 @@ class ReaderPreferences(preferenceStore: PreferenceStore) {
     val inTextReactions: Preference<Boolean> =
         preferenceStore.getBoolean(SyncedPreferenceKey.IN_TEXT_REACTIONS.key, defaults.inTextReactions)
 
+    val inTextQuotes: Preference<Boolean> =
+        preferenceStore.getBoolean(SyncedPreferenceKey.IN_TEXT_QUOTES.key, defaults.inTextQuotes)
+
     private val all: List<Preference<*>> = listOf(fontSize, lineHeight, paragraphGap, font, justify, theme,
-        keepScreenOn, fullscreen, margin, inTextComments, inTextReactions)
+        keepScreenOn, fullscreen, margin, inTextComments, inTextReactions, inTextQuotes)
 
     /** Every setting now, each held within its range whatever another device wrote. */
     fun settings(): ReaderSettings = ReaderSettings(
@@ -73,6 +76,7 @@ class ReaderPreferences(preferenceStore: PreferenceStore) {
         margin = margin.get().coerceIn(ReaderSettings.MARGIN_RANGE.toIntRange()),
         inTextComments = inTextComments.get(),
         inTextReactions = inTextReactions.get(),
+        inTextQuotes = inTextQuotes.get(),
     )
 
     /** [settings] now, then at each change of one of them. */
@@ -95,6 +99,7 @@ class ReaderPreferences(preferenceStore: PreferenceStore) {
         margin.setIfChanged(value.margin)
         inTextComments.setIfChanged(value.inTextComments)
         inTextReactions.setIfChanged(value.inTextReactions)
+        inTextQuotes.setIfChanged(value.inTextQuotes)
     }
 
     fun update(transform: (ReaderSettings) -> ReaderSettings) = set(transform(settings()))

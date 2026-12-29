@@ -4,6 +4,7 @@ import android.util.Log
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.messages.MessageFolderConverter
 import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
+import com.novelrealm.mobile.core.data.quotecreation.QuoteCreations
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.sheetreport.DecimalNumberSerializer
 import com.novelrealm.mobile.core.data.session.TokenStore
@@ -86,6 +87,7 @@ internal class AppNetwork(
                 ),
             )
             .addInterceptor(CacheFallbackInterceptor())
+            .addInterceptor(QuoteCreations)
             .addInterceptor(HttpLoggingInterceptor().apply {
                 level = httpLoggingLevel(BuildConfig.DEBUG, bodyLogRequested())
             })

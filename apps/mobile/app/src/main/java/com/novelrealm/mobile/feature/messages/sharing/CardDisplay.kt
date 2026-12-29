@@ -57,7 +57,7 @@ internal fun MessageAttachment(item: SendItem, display: CardDisplay, modifier: M
                 display.cards.printQuote(share, display.mine, display.signature, width)
             })
 
-            PrintedQuoteCard(words, share.card?.design?.ratio, media, frame)
+            PrintedQuoteCard(words, display.cards.previewRatio ?: share.card?.design?.ratio, media, frame)
         }
 
         return

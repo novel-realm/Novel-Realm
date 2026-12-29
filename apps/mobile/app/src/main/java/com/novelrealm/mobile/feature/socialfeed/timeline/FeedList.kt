@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingHeaderState
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
@@ -28,6 +29,7 @@ import com.novelrealm.mobile.core.ui.activity.PostSkeleton
 import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.postcaption.postVeil
 import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeaderHeight
+import com.novelrealm.mobile.feature.socialfeed.likes.PressedHeart
 import com.novelrealm.mobile.feature.socialfeed.menu.PostCommands
 import com.novelrealm.mobile.feature.socialfeed.menu.PostLinks
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
@@ -40,7 +42,8 @@ import com.novelrealm.mobile.feature.socialfeed.suggestions.SuggestionLinks
 
 internal data class FeedPage(val state: FeedUiState, val list: LazyListState, val header: NrHidingHeaderState)
 
-internal class FeedRowHooks(val links: PostLinks, val send: (FeedAction) -> Unit, val menu: (Long) -> Unit)
+internal class FeedRowHooks(val links: PostLinks, val send: (FeedAction) -> Unit,
+    val showLikes: (PressedHeart) -> Unit, val menu: (Long) -> Unit)
 
 @Composable
 internal fun FeedList(page: FeedPage, posts: List<SocialPostResponse>, hooks: FeedRowHooks) {
@@ -133,6 +136,7 @@ private fun FeedPost(post: SocialPostResponse, revealed: Boolean, hooks: FeedRow
         hooks.links.events(post, PostCommands(
             reveal = { hooks.send(FeedAction.Reveal(post)) },
             react = { hooks.send(FeedAction.React(post)) },
+            showLikes = { id, count -> hooks.showLikes(PressedHeart(LikesTarget.Post(id), count, revealed)) },
             open = { open(false) },
             reply = { open(true) },
             menu = { hooks.menu(post.id) },

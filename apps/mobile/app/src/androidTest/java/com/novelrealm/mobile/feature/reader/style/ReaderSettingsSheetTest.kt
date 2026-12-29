@@ -45,15 +45,15 @@ class ReaderSettingsSheetTest {
         changeSlider(R.string.reader_settings_margins_label, 32f)
         listOf(R.string.reader_settings_justify_label, R.string.reader_settings_keep_screen_on_label,
             R.string.reader_settings_fullscreen_label, R.string.reader_settings_inline_comments_label,
-            R.string.reader_settings_paragraph_reactions_label).forEach { resourceId ->
-
+            R.string.reader_settings_paragraph_reactions_label, R.string.reader_settings_inline_quotes_label,
+        ).forEach { resourceId ->
             val label = appText(resourceId)
             compose.onNodeWithText(label).performScrollTo().performClick()
         }
 
         val expected = ReaderSettings(fontSize = 22, lineHeight = 2f, paragraphGap = 1.8f,
             font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.SEPIA, keepScreenOn = false,
-            fullscreen = false, margin = 32, inTextComments = false, inTextReactions = false)
+            fullscreen = false, margin = 32, inTextComments = false, inTextReactions = false, inTextQuotes = false)
         compose.runOnIdle { assertEquals(expected, preferences) }
 
         val resetLabel = appText(R.string.reader_settings_reset_label)

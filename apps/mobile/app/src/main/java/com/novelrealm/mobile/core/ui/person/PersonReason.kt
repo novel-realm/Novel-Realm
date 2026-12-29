@@ -13,6 +13,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapSpec
 import com.novelrealm.mobile.core.designsystem.avatar.NrOverlapStack
+import com.novelrealm.mobile.core.designsystem.count.namesAndOthers
+import com.novelrealm.mobile.core.designsystem.count.pairOrFirst
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -54,16 +56,10 @@ internal fun PersonReason.text(): UiText = when (this) {
 }
 
 private fun followedBy(reason: PersonReason.FollowedBy): UiText {
-    val first = reason.faces.firstOrNull()?.pseudo.orEmpty()
-    val second = reason.faces.getOrNull(1)?.pseudo
-    val others = reason.count - 1
+    val total = reason.count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    val named = reason.faces.pairOrFirst(total).map { UiText.Raw(it.pseudo) }
 
-    return when {
-        others <= 0 -> UiText.Resource(R.string.ui_person_followed_one_label, listOf(first))
-        others == 1L && second != null -> UiText.Resource(R.string.ui_person_followed_two_label, listOf(first, second))
-        else -> UiText.Plural(R.plurals.ui_person_other_followers_count, others.coerceAtMost(Int.MAX_VALUE.toLong())
-            .toInt(), listOf(first, others))
-    }
+    return UiText.Resource(R.string.ui_person_followed_by_label, listOf(namesAndOthers(named, total)))
 }
 
 @Composable

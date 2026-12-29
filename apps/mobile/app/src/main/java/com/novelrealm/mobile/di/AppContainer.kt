@@ -29,8 +29,6 @@ import com.novelrealm.client.api.PassageCommentApi
 import com.novelrealm.client.api.PassageMentionApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.PushDeviceApi
-import com.novelrealm.client.api.QuoteApi
-import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.client.api.ReactionFrequencyApi
 import com.novelrealm.client.api.ReleaseApi
 import com.novelrealm.client.api.ReviewApi
@@ -101,7 +99,6 @@ import com.novelrealm.mobile.core.data.novelpage.NovelInteractors
 import com.novelrealm.mobile.core.data.novelpage.NovelPages
 import com.novelrealm.mobile.core.data.novelpage.NovelRemote
 import com.novelrealm.mobile.core.data.passage.PassageRepository
-import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.data.profile.MemberAlertsRepository
@@ -409,7 +406,8 @@ class AppContainer(context: Context) {
             retrofit.create(ChapterCommentFeedbackApi::class.java))
     }
 
-    val quoteRepository by lazy { QuoteRepository(retrofit.create<QuoteApi>(), retrofit.create<QuoteCardApi>()) }
+    val quoteRepository by lazy { buildQuoteRepository() }
+
     val cardDesignRepository by lazy {
         CardDesignRepository(quoteRepository, StoredCards(cardMediaRepository, sessionStore), appScope)
     }
@@ -431,8 +429,9 @@ class AppContainer(context: Context) {
 
     private val socialFeed by lazy { retrofit.create(SocialFeedApi::class.java) }
     val composer: PublishingGraph by lazy {
+        // The cards open when a post leaves, not here: their quotes follow the posts of this graph.
         PublishingGraph(appContext, retrofit, socialFeed, appScope, sessionStore,
-            OutboxSteps(cardDesignRepository::ensure, communityBooks.links::await))
+            OutboxSteps({ cardDesignRepository.ensure(it) }, communityBooks.links::await))
     }
 
     val postViewer by lazy { buildPostViewer() }

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
@@ -89,8 +90,10 @@ internal fun DiscussionEditor(uiState: DiscussionUiState, events: DiscussionEven
         ComposerInputRow(uiState, events, focus)
     }
 
-    if (uiState.gifPickerOpen) GifPickerPanel(uiState.picker, { onAction(DiscussionAction.Picker(it)) },
-        onPick = { onAction(DiscussionAction.AttachGif(it)) }, onClose = { onAction(DiscussionAction.CloseGifPicker) })
+    NrSheetPresence(Unit.takeIf { uiState.gifPickerOpen }, { onAction(DiscussionAction.CloseGifPicker) }) { _, exit ->
+        GifPickerPanel(uiState.picker, { onAction(DiscussionAction.Picker(it)) },
+            { onAction(DiscussionAction.AttachGif(it)) }, exit)
+    }
 }
 
 internal fun DiscussionUiState.backAction(): DiscussionAction = when {

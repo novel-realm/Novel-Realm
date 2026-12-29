@@ -4,6 +4,7 @@ import com.novelrealm.client.model.NovelQuoteCountResponse
 import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.data.passage.quotePage
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.ui.attachment.drawer.QuoteUse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -15,7 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -166,12 +166,11 @@ class QuoteDrawerStateTest {
     }
 
     @Test
-    fun aPublishedQuoteCanStillBeSentInAMessage() {
+    fun aPublishedQuoteIsNotPublishedAgainButStillOpensAndGoesInAMessage() {
         val saved = quote(1, 15, 9)
         val published = saved.copy(publishedPostId = 87)
 
-        assertFalse(published.canAttach(publishing = true))
-        assertTrue(published.canAttach(publishing = false))
-        assertTrue(saved.canAttach(publishing = true))
+        assertEquals(listOf(QuoteUse.SEND, QuoteUse.OPEN), QuoteUse.entries.filter { it.accepts(published) })
+        assertEquals(QuoteUse.entries, QuoteUse.entries.filter { it.accepts(saved) })
     }
 }

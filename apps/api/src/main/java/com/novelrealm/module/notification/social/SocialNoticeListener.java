@@ -23,17 +23,16 @@ class SocialNoticeListener {
 
     private static final String RETURNING = " RETURNING user_id AS recipient_id, id, seq, kind";
 
-    private static final String COMMENT_REACTIONS = """
+    private static final String COMMENT_HEARTS = """
             n.kind = 'POST_COMMENT_REACTION' AND n.reply_id IN (
-                SELECT source_id FROM comment_reaction WHERE source_kind = 'POST_COMMENT' AND user_id = :user
-                UNION SELECT source_id FROM comment_vote WHERE source_kind = 'POST_COMMENT' AND user_id = :user AND value > 0)
+                SELECT source_id FROM comment_vote WHERE source_kind = 'POST_COMMENT' AND user_id = :user AND value > 0)
             """;
 
     /** Keep live replies to the post and groups to which others still contribute. */
     private static final String ACTED_ALONE = """
             DELETE FROM social_notice n WHERE (n.actor_id = :user AND n.kind NOT IN ('POST_REPLY', 'POST_LIKE', 'POST_COMMENT_REACTION'))
                 OR (n.kind = 'FOLLOWED_REPLY' AND n.post_id IN (SELECT id FROM social_post WHERE author_id = :user))
-                OR (""" + COMMENT_REACTIONS + """
+                OR (""" + COMMENT_HEARTS + """
                     AND NOT EXISTS (SELECT FROM social_comment_contributors(n)))
                 OR (n.kind = 'POST_LIKE' AND n.id IN (SELECT notice_id FROM social_reaction WHERE user_id = :user)
                     AND NOT EXISTS (SELECT 1 FROM social_reaction r JOIN users u ON u.id = r.user_id
@@ -43,7 +42,7 @@ class SocialNoticeListener {
             SELECT user_id FROM social_notice WHERE actor_id = :user
             UNION SELECT n.user_id FROM social_notice n JOIN social_post p ON p.id = n.post_id
                 WHERE n.kind = 'FOLLOWED_REPLY' AND p.author_id = :user
-            UNION SELECT n.user_id FROM social_notice n WHERE (""" + COMMENT_REACTIONS + """
+            UNION SELECT n.user_id FROM social_notice n WHERE (""" + COMMENT_HEARTS + """
                 )
             UNION SELECT n.user_id FROM social_reaction r JOIN social_notice n ON n.id = r.notice_id WHERE r.user_id = :user
             """;

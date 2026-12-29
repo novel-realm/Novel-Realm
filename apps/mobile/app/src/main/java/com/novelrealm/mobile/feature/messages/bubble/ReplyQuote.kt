@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.novelrealm.client.model.ReplyResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -52,7 +53,7 @@ private val Tuck = NrSocialGeometry.replyInset
 internal fun ReplyResponse.previewWords(): String = when {
     removed -> stringResource(R.string.messages_bubble_quote_removed_message)
     spoilerHidden -> stringResource(R.string.ui_preview_spoiler_hidden)
-    else -> excerpt ?: stringResource(R.string.messages_bubble_quote_default_message)
+    else -> excerpt?.onRunningLines() ?: stringResource(R.string.messages_bubble_quote_default_message)
 }
 
 /**

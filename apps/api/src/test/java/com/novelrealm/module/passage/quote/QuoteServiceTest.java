@@ -18,8 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.novelrealm.module.account.directory.CreationReceiptService;
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
@@ -58,7 +60,8 @@ class QuoteServiceTest {
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
     private final FixedLocators locators = new FixedLocators();
     private final QuoteService service = new QuoteService(quoteRepository, chapterCatalog, novelCatalog, userDirectory,
-            mock(QuoteCardService.class), locators.service(), mock(ApplicationEventPublisher.class));
+            mock(QuoteCardService.class), locators.service(), new CreationReceiptService(mock(JdbcClient.class)),
+            mock(ApplicationEventPublisher.class));
 
     @BeforeEach
     void signIn() {
@@ -72,7 +75,7 @@ class QuoteServiceTest {
     void keepsTheTextTheAppSelectedWithTheAnchorOfItsBlock() {
         ArgumentCaptor<PassageAnnotationEntity> saved = ArgumentCaptor.forClass(PassageAnnotationEntity.class);
 
-        QuoteResponse response = service.create(EMAIL, CHAPTER_ID, oneBlock(" drew her blade. ")).quote();
+        QuoteResponse response = service.create(EMAIL, CHAPTER_ID, null, oneBlock(" drew her blade. ")).quote();
 
         verify(quoteRepository).save(saved.capture());
         assertThat(saved.getValue().anchor()).isEqualTo(new Anchor(CHAPTER_ID, 1, BLADE, OPENING, null));
@@ -89,7 +92,7 @@ class QuoteServiceTest {
         CreateQuoteRequest twoBlocks = new CreateQuoteRequest(1, 4, 5, 2, "drew her blade.\n\nSteel", BLADE, OPENING,
                 STEEL, RANGE);
 
-        QuoteResponse response = service.create(EMAIL, CHAPTER_ID, twoBlocks).quote();
+        QuoteResponse response = service.create(EMAIL, CHAPTER_ID, null, twoBlocks).quote();
 
         verify(quoteRepository).save(saved.capture());
         assertThat(saved.getValue().getQuoteSpan()).isEqualTo(new QuoteSpan(2, RANGE));
@@ -100,26 +103,34 @@ class QuoteServiceTest {
     void locatesTheQuoteKeptInTheEditionOfItsChapter() {
         var chapter = locators.chapter(CHAPTER_ID, NOVEL_ID, 70L);
 
-        QuoteResponse response = service.create(EMAIL, CHAPTER_ID, oneBlock("drew her blade.")).quote();
+        QuoteResponse response = service.create(EMAIL, CHAPTER_ID, null, oneBlock("drew her blade.")).quote();
 
         assertThat(response.chapterRef()).isEqualTo(chapter);
         assertThat(response.novelRef()).isEqualTo(locators.editionOf(CHAPTER_ID));
     }
 
     @Test
-    void answersTheQuoteKeptAlreadyOverTheSameRangeWithoutAddingOne() {
+    void reusesAQuoteAtTheSameOffsetsOnlyWhileTheWordsStillMatch() {
         PassageAnnotationEntity kept = PassageAnnotationEntity.quote(READER_ID,
                 new Anchor(CHAPTER_ID, 1, BLADE, OPENING, null), new Quotation(4, 19, "drew her blade.", null));
         ReflectionTestUtils.setField(kept, "id", 9L);
         when(quoteRepository.findSameRange(new QuoteRepository.QuotedRange(READER_ID, CHAPTER_ID, 1, 4, 19)))
                 .thenReturn(List.of(kept));
 
-        QuoteService.QuoteCreation creation = service.create(EMAIL, CHAPTER_ID, oneBlock("drew her blade."));
+        QuoteService.QuoteCreation creation = service.create(EMAIL, CHAPTER_ID, null, oneBlock("drew her blade."));
 
         assertThat(creation.created()).isFalse();
         assertThat(creation.quote().id()).isEqualTo(9L);
         assertThat(creation.quote().quotedText()).isEqualTo("drew her blade.");
         verify(quoteRepository, never()).save(any());
+
+        var corrected = new CreateQuoteRequest(1, 4, 19, null, "drew her sword.",
+                BlockHashes.of("She drew her sword."), OPENING, null, null);
+        var another = service.create(EMAIL, CHAPTER_ID, null, corrected);
+
+        assertThat(another.created()).isTrue();
+        assertThat(another.quote().quotedText()).isEqualTo("drew her sword.");
+        assertThat(kept.getQuotedText()).isEqualTo("drew her blade.");
     }
 
     @Test
@@ -131,7 +142,7 @@ class QuoteServiceTest {
         CreateQuoteRequest twoBlocks = new CreateQuoteRequest(1, 4, 5, 2, "drew her blade.\n\nSteel", BLADE, null,
                 STEEL, RANGE);
 
-        assertThat(service.create(EMAIL, CHAPTER_ID, twoBlocks).created()).isTrue();
+        assertThat(service.create(EMAIL, CHAPTER_ID, null, twoBlocks).created()).isTrue();
     }
 
     @Test
@@ -139,7 +150,7 @@ class QuoteServiceTest {
         CreateQuoteRequest unhashed = new CreateQuoteRequest(1, 4, 19, null, "drew her blade.", null, null, null,
                 null);
 
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, unhashed))
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, unhashed))
                 .isInstanceOfSatisfying(ApiException.class, error -> {
                     assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER);
                     assertThat(error.args()).isEqualTo(Map.of());
@@ -149,10 +160,10 @@ class QuoteServiceTest {
 
     @Test
     void refusesASelectionOfBlanksOnlyOrOneThatRunsBackwards() {
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, oneBlock("  ")))
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, oneBlock("  ")))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.SELECTION_EMPTY));
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID,
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null,
                 new CreateQuoteRequest(1, 0, 1, 0, "She", BLADE, null, null, RANGE)))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.PASSAGE_NOT_IN_CHAPTER));
@@ -161,7 +172,7 @@ class QuoteServiceTest {
 
     @Test
     void refusesATextSentWithControlCharacters() {
-        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, oneBlock("She\u0000")))
+        assertThatThrownBy(() -> service.create(EMAIL, CHAPTER_ID, null, oneBlock("She\u0000")))
                 .isInstanceOfSatisfying(ApiException.class, error ->
                         assertThat(error.code()).isEqualTo(PassageErrorKind.QUOTE_TEXT_INVALID));
         verify(quoteRepository, never()).save(any());

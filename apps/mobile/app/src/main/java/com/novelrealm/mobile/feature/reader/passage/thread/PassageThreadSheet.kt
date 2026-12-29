@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionEvents
 import com.novelrealm.mobile.core.ui.comment.discussion.backAction
@@ -26,14 +28,14 @@ private const val RESTING_HEIGHT = 0.65f
 @Composable
 internal fun PassageThreadSheet(uiState: PassageSocialUiState, palette: ReactionPalette,
     onAction: (PassageSocialAction) -> Unit) {
-    val close = { onAction(PassageSocialAction.CloseThread) }
+    val exit = rememberSheetExit { onAction(PassageSocialAction.CloseThread) }
     val state = uiState.withPendingRemovals()
     val discussion = state.discussion
     val send = { action: DiscussionAction -> onAction(PassageSocialAction.Comment(action)) }
 
-    AdaptiveSheet(onDismissRequest = close) {
+    materialAppearance().AdaptiveSheet(exit) {
         BackHandler {
-            if (discussion.composerOpen && !discussion.isSending) send(discussion.backAction()) else close()
+            if (discussion.composerOpen && !discussion.isSending) send(discussion.backAction()) else exit.leave()
         }
 
         val title = stringResource(R.string.reader_passage_title)
@@ -43,11 +45,11 @@ internal fun PassageThreadSheet(uiState: PassageSocialUiState, palette: Reaction
             } else Modifier.fillMaxHeight(RESTING_HEIGHT)
 
             val layout = DiscussionLayout.Viewport(maxHeight, pinned = {
-                ThreadSheetHeader(state.threadCommentCount, quotable = state.moved == null, onAction)
+                ThreadSheetHeader(state.threadCommentCount, quotable = state.moved == null, exit, onAction)
                 ThreadPassageNotice(state)
             })
 
-            DiscussionPanel(discussion, layout, DiscussionEvents(palette, send), frame)
+            DiscussionPanel(discussion, layout, DiscussionEvents(palette, send = send), frame)
         }
     }
 }

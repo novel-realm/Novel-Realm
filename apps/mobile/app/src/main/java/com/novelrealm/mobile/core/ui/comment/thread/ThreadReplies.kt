@@ -20,10 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -52,7 +49,6 @@ private const val CHEVRON_EXPANDED_DEGREES = 180f
 private const val CHEVRON_COLLAPSED_DEGREES = 0f
 
 private val ElbowRadius = NrSocialGeometry.replyInset
-private val ReplyElbowY = RowTopPadding + ReplyAvatarSize / 2
 private val ToggleElbowY = ActionHeight / 2
 
 /**
@@ -84,11 +80,12 @@ internal data class ReplyPaging(val total: Int, val shown: Int) {
 internal fun NrAppearance.ThreadReplies(
     root: ThreadComment,
     actions: CommentThreadActions,
-    foreground: Color,
     geometry: ThreadGeometry,
 ) {
     val appearance = this
 
+    val avatar = geometry.look.replyAvatar
+    val elbow = RowTopPadding + avatar / 2
     val shown = actions.replyCounts[root.id] ?: 0
     val paging = ReplyPaging(root.replies.size, shown.coerceAtMost(root.replies.size))
     val reducedMotion = rememberReducedMotion(owner = appearance)
@@ -102,11 +99,11 @@ internal fun NrAppearance.ThreadReplies(
             root.replies.take(paging.shown).forEachIndexed { index, reply ->
                 val last = index == paging.shown - 1 && paging.complete
 
-                Box(modifier = Modifier.railElbow(geometry, ReplyElbowY, last)) {
+                Box(modifier = Modifier.railElbow(geometry, elbow, last)) {
                     appearance.ThreadRow(
                         comment = reply,
                         replyTo = replyTargetOf(reply, root),
-                        appearance = CommentAppearance(foreground, ReplyAvatarSize, contentInset = NrSpace.none,
+                        appearance = CommentAppearance(geometry.look, avatar, contentInset = NrSpace.none,
                             editor = geometry.editor),
                         actions = actions.boundTo(reply, root),
                     )
@@ -116,35 +113,38 @@ internal fun NrAppearance.ThreadReplies(
 
         RepliesToggle(
             paging = paging,
+            weight = geometry.look.toggleWeight,
             onToggle = { actions.onShowReplies(root.id, paging.next()) },
             modifier = Modifier
-                .padding(start = geometry.textColumn, bottom = NrSpace.xs)
+                .padding(start = geometry.textColumn, bottom = geometry.look.rowEnd)
                 .then(if (paging.complete) Modifier else Modifier.railElbow(geometry, ToggleElbowY, last = true)),
         )
     }
 }
 
+/** One path with square ends: the rail is translucent, and two strokes that overlap would leave a lighter dot. */
 private fun Modifier.railElbow(geometry: ThreadGeometry, elbowY: Dp, last: Boolean): Modifier = drawBehind {
     val x = (geometry.railX - geometry.textColumn).toPx()
     val y = elbowY.toPx()
     val radius = ElbowRadius.toPx()
-    val stroke = Stroke(width = RailStroke.toPx(), cap = StrokeCap.Round)
-    val elbow = Path().apply {
+    val rail = Path().apply {
         moveTo(x, 0f)
         lineTo(x, y - radius)
         quadraticTo(x, y, x + radius, y)
         lineTo(-RailGap.toPx(), y)
+
+        if (!last) {
+            moveTo(x, y - radius)
+            lineTo(x, size.height)
+        }
     }
 
-    drawPath(elbow, color = geometry.railColor, style = stroke)
-
-    if (!last) {
-        drawLine(geometry.railColor, Offset(x, y - radius), Offset(x, size.height), RailStroke.toPx(), StrokeCap.Round)
-    }
+    drawPath(rail, color = geometry.look.railColor, style = Stroke(geometry.look.railStroke.toPx()))
 }
 
 @Composable
-private fun RepliesToggle(paging: ReplyPaging, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun RepliesToggle(paging: ReplyPaging, weight: FontWeight, onToggle: () -> Unit,
+    modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val chevronRotation by animateFloatAsState(
         targetValue = if (paging.complete) CHEVRON_EXPANDED_DEGREES else CHEVRON_COLLAPSED_DEGREES,
@@ -161,7 +161,7 @@ private fun RepliesToggle(paging: ReplyPaging, onToggle: () -> Unit, modifier: M
             .padding(end = NrSpace.md),
     ) {
         NrText(NrTextRole.Label, paging.label.resolve(),
-            options = NrTextOptions(fontWeight = FontWeight.SemiBold, color = accent))
+            options = NrTextOptions(fontWeight = weight, color = accent))
 
         Spacer(Modifier.width(NrSpace.hair))
         NrIcon(NrIconSpec(Icons.Filled.KeyboardArrowDown, null), Modifier

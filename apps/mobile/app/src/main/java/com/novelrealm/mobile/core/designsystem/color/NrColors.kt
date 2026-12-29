@@ -5,9 +5,15 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Dark
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Light
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Opacity
+import com.novelrealm.mobile.core.designsystem.tonal.contrastOf
+
+private const val SELECTION_ALPHA = 0.34f
+private const val MIN_SELECTION_CONTRAST = 1.1
+private const val MIN_TEXT_CONTRAST = 4.5
 
 @Immutable
 class NrColors(dark: Boolean, scheme: ColorScheme) {
@@ -39,4 +45,13 @@ class NrColors(dark: Boolean, scheme: ColorScheme) {
     val accentWash = accentInk.copy(alpha = Opacity.hover).compositeOver(surface)
     val overlay = Color.Black.copy(alpha = Opacity.overlay)
     val scrim = Color.Black.copy(alpha = Opacity.scrim)
+
+    /** A black or white primary can match the paper exactly, or wash out its ink through the highlight. */
+    fun selectionOn(paper: Color, text: Color): Color {
+        val selection = accentFill.copy(alpha = SELECTION_ALPHA)
+        val fill = selection.compositeOver(paper).toArgb()
+
+        return if (contrastOf(fill, paper.toArgb()) < MIN_SELECTION_CONTRAST ||
+            contrastOf(fill, text.toArgb()) < MIN_TEXT_CONTRAST) text.copy(alpha = SELECTION_ALPHA) else selection
+    }
 }

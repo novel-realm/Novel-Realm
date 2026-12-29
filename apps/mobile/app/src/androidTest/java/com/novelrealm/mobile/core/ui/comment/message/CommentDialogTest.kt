@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadFeedback
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +31,8 @@ class CommentDialogTest {
         compose.setContent {
             val row = comment.value
             val menu = rememberCommentDialogState(row.id)
-            val actions = CommentActions({}, {}, { deletions += row.id }, { edits += row.id }, {}, null)
+            val actions = CommentActions({}, {}, { deletions += row.id }, { edits += row.id },
+                ThreadFeedback.Reading(onToggle = { _, _ -> }), null)
             NovelRealmTheme {
                 CommentDialog(menu, row, actions) {
                     Button(onClick = { menu.current = CommentDialogKind.ActionMenu }) { Text(row.body) }

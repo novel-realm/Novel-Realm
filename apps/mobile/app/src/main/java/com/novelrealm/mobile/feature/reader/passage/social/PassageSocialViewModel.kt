@@ -18,12 +18,14 @@ import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PassageSocialViewModel internal constructor(
     private val chapterId: Long,
@@ -102,7 +104,9 @@ class PassageSocialViewModel internal constructor(
         val gesture = EmojiGesture(emoji, active = emoji !in current.activity[blockIndex]?.myReactions.orEmpty())
 
         viewModelScope.launch {
-            val results = passageRepository.react(chapterId, blockIndex, gesture, targets)
+            val results = withContext(NonCancellable) {
+                passageRepository.react(chapterId, blockIndex, gesture, targets)
+            }
 
             mutableUiState.update { it.afterReactions(blockIndex, emoji, results) }
         }

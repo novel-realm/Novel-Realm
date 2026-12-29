@@ -17,9 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.core.util.Consumer
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.app.notify.permission.NotificationPermissionPanel
@@ -35,15 +33,19 @@ import com.novelrealm.mobile.core.designsystem.motion.systemMotion
 import com.novelrealm.mobile.core.designsystem.seedtheme.knowImageSeed
 import com.novelrealm.mobile.core.designsystem.seedtheme.rememberImageSeed
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.surface.NrBarsLook
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.surface.NrSystemBars
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.network.resolveImageUrl
+import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.feature.auth.session.SessionNavigation
 import com.novelrealm.mobile.feature.auth.stage.AuthScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
+import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import java.net.URI
 
@@ -129,22 +131,12 @@ private fun rememberOwnSeed(banner: OwnBanner?, onSample: (String, Int?) -> Unit
 }
 
 @Composable
-internal fun AppSystemBars(dark: Boolean) {
-    val window = LocalActivity.current?.window ?: return
-    val view = LocalView.current
+internal fun AppSystemBars(dark: Boolean) = NrSystemBars(NrBarsLook(lightBackground = !dark))
 
-    DisposableEffect(window, view, dark) {
-        val bars = WindowCompat.getInsetsController(window, view)
-        val oldStatus = bars.isAppearanceLightStatusBars
-        val oldNavigation = bars.isAppearanceLightNavigationBars
-        bars.isAppearanceLightStatusBars = !dark
-        bars.isAppearanceLightNavigationBars = !dark
-
-        onDispose {
-            bars.isAppearanceLightStatusBars = oldStatus
-            bars.isAppearanceLightNavigationBars = oldNavigation
-        }
-    }
+/** Takes the bars back from a chapter, which keeps them until it has left, as soon as another screen comes in. */
+@Composable
+internal fun RouteStack.AppBarsEffect(dark: Boolean) {
+    if (top !is ReaderRoute) AppSystemBars(dark)
 }
 
 internal fun socialDestination(value: String): Any? {

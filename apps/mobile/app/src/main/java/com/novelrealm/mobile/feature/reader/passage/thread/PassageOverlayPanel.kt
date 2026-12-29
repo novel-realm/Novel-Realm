@@ -27,7 +27,6 @@ import com.novelrealm.mobile.feature.reader.page.CoverPageEffect
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
-import com.novelrealm.mobile.feature.reader.passage.text.passagesKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -48,7 +47,6 @@ internal fun BoxScope.PassageOverlayPanel(
     overlay: PassageOverlay,
     onAction: (ReaderAction) -> Unit,
     viewModel: PassageSocialViewModel = viewModel(
-        key = passagesKey(screen.chapterId),
         factory = PassageSocialViewModel.factory(screen.chapterId),
     ),
 ) {

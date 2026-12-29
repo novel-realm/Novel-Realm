@@ -18,6 +18,7 @@ import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
 internal data class PostCommands(
     val reveal: () -> Unit,
     val react: () -> Unit,
+    val showLikes: (postId: Long, count: Long) -> Unit,
     val reply: () -> Unit,
     val menu: () -> Unit,
     val open: (() -> Unit)? = null,
@@ -39,10 +40,8 @@ internal class PostLinks(
             library = novel?.let(library),
             media = { index -> navigation.media(post, index) },
             reveal = commands.reveal,
-            react = {
-                haptics.tick()
-                commands.react()
-            },
+            react = commands.react,
+            onShowLikes = commands.showLikes,
             open = commands.open,
             menu = {
                 haptics.longPress()

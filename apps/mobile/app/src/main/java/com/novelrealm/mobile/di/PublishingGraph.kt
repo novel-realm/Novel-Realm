@@ -5,6 +5,7 @@ import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.MemberSafetyApi
 import com.novelrealm.client.api.PostCommentApi
 import com.novelrealm.client.api.PostConversationApi
+import com.novelrealm.client.api.PostLikeApi
 import com.novelrealm.client.api.PostModerationApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialFeedApi
@@ -18,6 +19,7 @@ import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
 import com.novelrealm.mobile.core.data.library.toggle.BookLibrary
+import com.novelrealm.mobile.core.data.likes.LikesRepository
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
 import com.novelrealm.mobile.core.data.outbox.OutboxSteps
@@ -51,7 +53,8 @@ class PublishingGraph internal constructor(
     val feed by lazy { SocialFeedRepository(socialFeed) }
 
     internal fun discussion(composer: DiscussionComposerStore, notifications: NotificationRepository) =
-        PostDiscussionStore(retrofit.create(PostCommentApi::class.java), composer, localDrafts.open(), notifications)
+        PostDiscussionStore(retrofit.create(PostCommentApi::class.java), composer, localDrafts.open(), notifications,
+            publications.heartLocks)
 
     val publications by lazy {
         SocialPublicationRepository(socialFeed, retrofit.create(PostConversationApi::class.java),
@@ -61,6 +64,8 @@ class PublishingGraph internal constructor(
                 sessions.register(it.hiddenFromPage)
             }
     }
+
+    val likes by lazy { LikesRepository(retrofit.create(PostLikeApi::class.java), publications.heartLocks) }
 
     val repository by lazy {
         ComposerRepository(retrofit.create(ComposerApi::class.java), retrofit.create(SocialMediaApi::class.java),

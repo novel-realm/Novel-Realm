@@ -33,6 +33,7 @@ import com.novelrealm.mobile.feature.reader.style.ReaderSettingsUpdate
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
 import com.novelrealm.mobile.feature.reader.style.ReaderSlider
 import com.novelrealm.mobile.feature.reader.style.SliderSetting
+import com.novelrealm.mobile.feature.reader.style.discussionSwitches
 import com.novelrealm.mobile.feature.reader.style.labelResource
 import kotlin.math.roundToInt
 
@@ -105,14 +106,11 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
             Preference.Switch(stringResource(R.string.reader_settings_fullscreen_label), prefs.fullscreen,
                 { value -> update { it.copy(fullscreen = value) } }),
         )),
-        Preference.Group(stringResource(R.string.reader_settings_discussions_heading), listOf(
-            Preference.Switch(stringResource(R.string.reader_settings_inline_comments_label), prefs.inTextComments,
-                { value -> update { it.copy(inTextComments = value) } }),
-            Preference.Switch(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,
-                { value -> update { it.copy(inTextReactions = value) } }),
-            spoilerPreference(state, onAction),
-            Preference.Info(stringResource(R.string.reader_settings_spoiler_info)),
-        )),
+        Preference.Group(stringResource(R.string.reader_settings_discussions_heading),
+            discussionSwitches(prefs, update) + listOf(
+                spoilerPreference(state, onAction),
+                Preference.Info(stringResource(R.string.reader_settings_spoiler_info)),
+            )),
         Preference.Text(stringResource(if (reset == null) R.string.reader_settings_reset_label
             else R.string.reader_settings_reset_cancel_label),
             PreferenceOptions(enabled = reset != null || !state.isDefault), onClick = {

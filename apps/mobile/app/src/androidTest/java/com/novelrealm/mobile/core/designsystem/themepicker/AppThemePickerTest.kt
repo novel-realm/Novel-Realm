@@ -40,7 +40,9 @@ import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.sheet.DialogSystemBars
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.feature.reader.chapter.ReaderContent
+import com.novelrealm.mobile.feature.reader.chapter.ReaderNavigation
 import com.novelrealm.mobile.feature.reader.chapter.ReaderUiState
 import com.novelrealm.mobile.feature.reader.style.readerColors
 import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
@@ -163,9 +165,12 @@ class AppThemePickerTest {
         val state = ReaderUiState(isLoading = false, chapter = chapter, preferences = paper)
         val theme = PaletteOptions(ThemePalette.NORD, pureBlack = true)
         val resources = InstrumentationRegistry.getInstrumentation().targetContext
+        val navigation = ReaderNavigation(onBack = {}, palette = ReactionPalette(), onShareQuote = {},
+            attachments = { _, _ -> }, onOpenChapter = {})
+
         compose.setContent {
             NovelRealmTheme(NrAppearance(true, NrMotion.Instant, theme)) {
-                ReaderContent(state, {}, Modifier.testTag("reader"))
+                ReaderContent(state, navigation, {}, Modifier.testTag("reader"))
             }
         }
 

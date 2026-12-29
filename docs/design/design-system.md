@@ -59,6 +59,12 @@ The kit lives in the subpackages of `core/designsystem/`, one family per package
 
 The frame also carries the state of a screen. Loading, empty, error and offline phases (`NrPhase`) share it, and a refresh with retained data leaves the list visible.
 
+Use `namesAndOthers` from `core/designsystem/count` wherever a line names people or novels and counts the rest. It writes one name, two names, or one or two names and how many others, in the language of the app. Pass its result to the sentence as an argument, and let the plural of the sentence agree with the total. `pairOrFirst` picks the names for a line that gives both of two people and only the first of more, as the inbox does.
+
+`compactCount` in the same package writes a public count, short from a thousand on. Use `NrRollingCount` for one that changes while the reader looks at it, such as the votes and the reactions: its digits roll up when it grows and down when it shrinks, and nothing shows at 0.
+
+Use `onRunningLines` from `core/designsystem/excerpt` wherever only a few lines show words that a member wrote or quoted, such as a quote, a message or a bio. Their paragraphs then follow one another, so no line is spent on an empty one. `excerpt` also cuts them after a number of characters.
+
 ### Feedback on Android
 
 For a shared action, check the equivalent screen in [Mihon](https://github.com/mihonapp/mihon/tree/6770b880c8097c897ed051b7155287a0562bd3f0) before designing a new interaction. Follow the trigger through to the result, including empty selections, repeated requests and failures. Match the component, wording in each locale, timing, available actions and dismissal behaviour. Compare the result on a device with the reference screen. Keep a difference when the reading format, platform or an existing safeguard requires it and explain the reason in the feature guide.
@@ -78,23 +84,37 @@ Apply the same reference check to settings. For example, changing the User-Agent
 
 For features specific to Novel Realm, let the changed screen convey routine results. Accepting a message request, archiving a conversation or following a reader needs no success banner. Reserve a notice for an error, a retry, an action such as viewing a sent message or a chance to reverse an otherwise unrecoverable removal.
 
-Use `NrSnackbarHost` for Material 3 snackbars. The default duration is short, subject to Android accessibility settings. A prompt that waits for a decision can opt into indefinite duration and an explicit dismiss button. Each pending operation has a distinct ID. Tapping the action completes that operation with `Performed`. Dismissal and expiry both return `Dismissed`.
+Use `NrSnackbarHost` for Material 3 snackbars. The default duration is short, subject to Android accessibility settings. Use `NrNotice.timeoutMillis` for a timed action such as the five seconds to undo a quote deletion. Android may extend this window for accessibility. A prompt that waits for a decision can opt into indefinite duration and an explicit dismiss button. Each pending operation has a distinct ID. Tapping the action completes that operation with `Performed`. Dismissal and expiry both return `Dismissed`.
 
 A removal that offers **Annuler** (undo) hides its row at once and waits in `DeferredCommits`, which sends it when its notice ends. Such a notice carries `endsWithScreen`: `NrSnackbarHost` dismisses it when its screen is left or the app goes to the background, so the removal leaves the phone then. A screen that shows its own notices therefore needs no send of its own when it closes. A removal that already took something away, such as a message that waits for the network, passes `restore` to `stage`, which gives it back on **Annuler**. Give each page of a pager its own host, so that changing the page also ends the notices of the page left.
 
-A gesture drawn before the server answers, such as a like, a vote or a spoiler mark, goes through `ImmediateGestures`. It ignores a second tap on the same item until the first one came back, then keeps the answer of the server or puts the item back and says why, even when the refusal comes after the screen stopped showing the item.
+A gesture drawn before the server answers, such as a like, a vote or a spoiler mark, goes through `ImmediateGestures`. It ignores a second tap on the same item until the first one came back, then keeps the answer of the server or puts the item back and says why, even when the refusal comes after the screen stopped showing the item. When the answer is lost on the way, it sends the gesture once more before it puts the item back, since the server may have done the work.
 
 ### Menus and dialogs
 
 Use `NrMenuButton` for standard overflow buttons and `NrMenu` for a custom anchor. Both use Mihon’s 196 dp text dropdown for ordinary actions, with an offset of 8 dp horizontally and -56 dp vertically. The kit owns placement, focus, checked state and destructive colours. Keep a preview panel for actions that need context and a full screen for large type or short windows. Use `NrConfirmDialog` for a destructive decision, with optional choices inside the same dialog. The content scrolls while the Material text actions stay in view. Use the error colour for a destructive action.
 
+On a hardware keyboard, Escape dismisses the top dismissible `NrSheet` in both bottom and centred layouts. Use `Modifier.nrOverlayFocus()` for floating actions in the same window as the page. It moves keyboard focus to the actions and keeps Tab and directional navigation inside the group. Use `Modifier.nrKeyboardTarget` to expose the existing actions of a custom touch target with a visible focus ring. Use `Modifier.nrFocusRing` on an existing focus target that has no indication. The reader groups the selection toolbar and handles and uses a separate group for the quote card, whose width is capped at `NrLayout.sheetWidth`.
+
+`NrFocusMenu` lifts a preview between quick reactions and the menu of actions. Keyboard focus skips the dimmed background and the preview, including any buttons inside the copied message. The arrows move between the reactions and the menu. When restoring an open menu, the kit shows the preview in place without replaying the lift.
+
+Show a sheet through `NrSheetPresence` whenever code can close it: a button, a choice, a state that ends. It keeps the last content on screen until the sheet has slid away, and gives it an `NrSheetExit`. `close()` tells the screen at once and lets the sheet slide away behind the next page; `leave()` slides it away first, as Back does. Use `NrSheetSteps` when a choice leads to another step of the same task: the contents fade into each other and the sheet takes the height of the new one, instead of closing for another to open. A sheet never hides the status bar.
+
+Use `NrSheetActions` inside an untitled `NrSheet` for the handle and scrollable 56 dp menu rows. Its optional header holds the recipients and divider when sharing a quote. `RecipientCell` in `core/ui/sendto` uses `NrAvatarCell` for both a button in the share sheet and a checkbox with delivery status in the send grid. The buttons are 78 dp wide at normal text size, with a 64 dp face and a Meta label 6 dp below it. At larger sizes the row scrolls horizontally.
+
+Use `NrSheetForm` inside an untitled `NrSheet` for a grid between a header and an optional footer. The grid scrolls within the remaining height. When the keyboard leaves too little space, the whole form can scroll so the fields and actions keep their height. Use `NrSheetTitle` for the standard title and close button or `NrSheetHeader` for custom actions. The actions move below the title if sharing a line would cut off its text.
+
+For a form that changes windows, keep the draft and `rememberFieldFocus` above the sheet. Bind each editor with `Modifier.nrFieldFocus` and its `NrSheetField` key. The attachment drawer and the send form keep the active editor when a resize replaces the window or lazy grid. A bottom sheet resumes its content once it is in place. A field that opens the keyboard through `nrFieldFocus` or `FocusWhenResumed` waits until then so Back closes the keyboard first.
+
 Use `NrCoverBar` in `core/designsystem/appbar` over a scrolling cover. The bar starts clear, fills when the list moves and shows the title after one bar height. The novel and post pages pass the same list state to the bar and the content. A fixed side-by-side layout omits the list state and keeps the title visible.
+
+Use `Modifier.readWhenReady` to focus text when an overlay has entered or to return to the paragraph that opened it. The reader waits for the quote card to settle before requesting focus and exposes dismissal on the words. A heart that opens a list of likes and a message badge that opens a list of reactions use the modifier and opening action of `rememberSheetAnchor` to return focus when the sheet closes.
 
 The selection bar accepts menu actions directly. In the library it replaces navigation and waits 300 ms for the navigation bar to leave, as in Mihon. Chapter actions expand from the bottom immediately. When motion is reduced or disabled, both bars appear immediately. Holding an action reveals its label for one second or longer if requested by Android accessibility settings.
 
 Choose the text role with `NrTextRole`. `NrText` preserves links and spans in annotated text and marks heading roles for accessibility. Use `NrInlineField` for search, notes, posts and messages embedded in another surface. The message overload keeps the selection and input method composition in the caller's draft. Use `NrTextField` for labelled form fields. `NrSlider` and `NrSeekBar` share keyboard and accessibility actions with the platform controls.
 
-Use `NrSpace` for spacing and the named dimensions of the relevant family for covers, touch targets, reader margins and reaction cells. A surface normally takes a role from `NrSurfaceRole`. A custom surface supplies both background and foreground in `NrSurfaceTint`. Fixed colours for artwork and masks live in `NrPigment`, and the four reader palettes live in `NrPaper`.
+Use `NrSpace` for spacing and the named dimensions of the relevant family for covers, touch targets, reader margins and reaction cells. A surface normally takes a role from `NrSurfaceRole`. A custom surface supplies both background and foreground in `NrSurfaceTint`. `Modifier.overlapping(by)` lays a piece over the foot of the one above it, as the avatar of a profile on its banner and the reactions of a message on its bubble, and `Modifier.ringed(color)` cuts a round piece out of what it covers with a ring in the colour of the page. Fixed colours for artwork and masks live in `NrPigment`, and the four reader palettes live in `NrPaper`. The reader uses `NrColors.selectionOn` for the highlight and its handles. It keeps the accent at 34% opacity unless the highlight disappears into the paper or the text falls below 4.5 to 1 contrast. In either case the paper’s own ink replaces the accent.
 
 Use `NrLayout.rowPadding` for standard rows and the actions immediately above or below a list. Settings items share their own inset. A tappable card can supply a `clickLabel` through `NrSurfaceSpec` so its visible content and accessible action share one target.
 
@@ -103,7 +123,10 @@ Use `NrLayout.rowPadding` for standard rows and the actions immediately above or
 | Labelled tool in a composer | `NrToolButton` with a null `checked` value for a button or a Boolean for a switch |
 | Action over a picture or quotation | `NrPillButton` with `NrPillStyle.Overlay` for a label or `NrMediaButton` with `NrMediaPlacement.Thumbnail`, `Grid` or `Card` for a corner icon with a 48 dp target |
 | Choose a colour or picture | `NrSwatch` with `enabled = false` to lock a choice or `dimmed = true` to keep a retry available |
+| Named actions laid over the passage they act on | `NrActionPill` with an `NrPillItem` for each, the main one `highlighted` |
 | Open a conversation profile or the next chapter | `NrSurface` with the action label and the appropriate palette |
+
+`NrActionPill` in `core/designsystem/actionpill` is the thin bar the reader shows above a selection. It is 56 dp high: 4 dp all around its 48 dp touch targets, of which a press lights 40 dp. The names fit the width given to the pill: its sides tighten first, then the names move under their icons, then each action takes its own line, so that a name shows whole on a 320 dp phone with text at twice its size. The caller chooses the place and the width. A `note` appears under the actions, such as the reason one of them is refused.
 
 Around the frame, the other families group by purpose. Actions are `NrButton` (primary, secondary, tonal, text and destructive), `NrIconButton` with its checked state, pills, choice rows and segments, menus and the long-press lift; buttons keep their accessible name while busy. Content is drawn by `NrText`, `NrIcon`, `NrSurface`, avatars, badges, rows, grids, charts, skeletons and the spoiler veil. Fields, editors and the preference screens adapted from Mihon serve the settings and the composers, and bars, tabs, pagers and sheets build the chrome. Book identity, account identity and discussion belong to the shared components of `core/ui`, which [The Android app](../architecture/mobile.md#the-shared-core) describes.
 
@@ -119,13 +142,19 @@ On a member’s profile, `NrOutlinedIconButton` and the compact `FollowPill` use
 
 The 40 dp avatar, name and time sit 14 dp from the top. Words and attachments span the width inside 16 dp margins. The book heading follows the caption and precedes any review text. A quote uses its printed card in place of the book heading. The card, photo grid and GIF reserve their height before the images arrive. The GIF uses its supplied ratio between 1:2 and 3:1, or 4:3 without dimensions. A feed row with a cover keeps its drawing in a graphics layer during scroll if it is at most as tall as it is wide. Taller rows avoid allocating that extra texture.
 
+Use `NrActionPlacement.Post` and `NrActionPlacement.Reply` from `core/designsystem/social` with `NrSocialAction` and `NrHeart`. They pair a 20 dp icon and a 13 sp count on the post, or an 18 dp icon and a 12 sp count under a reply. Both use `compactCount` from `core/designsystem/count`. TalkBack gets the full count and the heart’s checked state. Pass `onShowLikes` on `ArticleEvents` and `DiscussionEvents` to receive the post or comment id and count on a long press. Only an enabled heart with a positive count offers that action. The list it opens and the list of emoji reactions draw their members with `ReactorRow` and their loading and failure with `ReactorsContent`, both in `core/ui/comment/reaction`.
+
+Use `rememberLikeGesture` and `Modifier.likeGestures` on the open article and each live comment. Pass the gesture’s burst counter to the row. Use `likeAction` on the words of an unliked post or reply to offer the same add-only gesture to a screen reader. A new like scales the small heart for 250 ms. Each double tap plays a 450 ms burst centered on that heart, even if it was already on. Reduced motion skips both animations. On a post, `ThreadFeedback.Hearts` pairs the reply and heart with 14 sp text on a 20 sp line and 32 dp faces on nested replies. Chapter and passage threads keep their reading colours, thumbs and emoji controls.
+
 The action row reserves 48 dp targets for replies, heart, send and share. Behind a veil the heart is disabled and the last two slots remain empty. The body expands in place on reveal. The profile’s **Activité** timeline uses `PostBody` and the compact `PostBookCard` inside its rail.
 
 `CompactPost` in `core/ui/activity` draws the author, time, up to three lines of caption, book and attachments in a message. The surrounding card opens the post. `PrintedQuoteCard` gives the feed, messages and expanded composer the same print size calculation and accessible text. The quote drawer and both compact composers use the same loading, image and failure states from `core/ui/attachment/quote/QuotePrint.kt`.
 
 ### Shared books and attachments
 
-`BookBackdrop` in `core/ui/bookcard` puts a cover behind any block. The content sets the size. Use `BookSurface.Novel` for the page of a novel, `Post` for the whole post including the last 46 dp of plain background under its actions, `Composer` for the expanded editor or `Message` inside a clipped card. The dark opacities are 20%, 30%, 36% and 42% respectively. In light mode all four use the novel page's 20%. In dark mode, a cover almost white as a whole comes down first (`Bitmap.softenedIfLight`), so that the small pale words over it stay readable; any other cover keeps its light. A missing cover leaves the surface plain. The [image cache](../architecture/mobile.md#offline-and-cache) keeps a small blurred copy shared by all four.
+`BookBackdrop` in `core/ui/bookcard` puts a cover behind any block. The content sets the size. Use `BookSurface.Novel` for the novel page, `Post` for the whole post including the last 46 dp of plain background under its actions, `Composer` for the expanded editor or `Message` inside a clipped card. The dark opacities are 20%, 30%, 36% and 42% respectively. `Quote` uses the post treatment on the sheet colour. Light mode uses 20% throughout. In dark mode, `Bitmap.softenedIfLight` dims almost white covers to keep small pale words readable. A missing cover leaves the surface plain. All surfaces share a small blurred copy in the [image cache](../architecture/mobile.md#offline-and-cache).
+
+`NrActionRow` in `core/designsystem/row` divides a surface into weighted buttons with a label and an optional icon. It stacks the buttons when the labels would no longer fit. In a short panel it first reduces the horizontal padding and distributes the width by the measured labels and icons. The reader uses it below the cover and up to three lines of Spectral in `ReaderQuoteCard`. A short window limits the preview to leave room for the passage. When the whole passage cannot fit above the card, the reader keeps its last line in view.
 
 `BookHeading` takes a `HeadingBook` and a `BookPlacement`. The model names the book, its cover and author, an optional chapter line and the rating when there is one. The `heading` mappers of posts and messages take the current veil reason. A chapter behind a veil shows its number alone, or the unread label when its source has no number. Pass the same reason to the body and the heading. A review keeps its stars whenever the rating is available.
 
@@ -154,6 +183,12 @@ Use `NrGlyphs.Novel` for the open book in the novel picker action. Use `NrIconBu
 
 ## Movement and touch
 
+Attach `Modifier.nrQuickScroll` from `core/designsystem/hidingheader` to a scrolling page to dismiss controls on a quick drag or fling in either direction. Set `enabled` while the controls are visible and leave the modifier in place so the drag continues after dismissal. It observes the vertical distance the page actually travels between frames and calls back above 1,860 raw pixels per second. It consumes no movement and ignores programmatic positioning and pulls against the ends of the list.
+
+Use `NrImmersiveBar` in `core/designsystem/frame` with `NrBarEdge.Top` or `NrBarEdge.Bottom`. Each bar slides its own height in 200 ms and fades in 150 ms. The quote card uses the same `NrBarEdge.Bottom.exit` with enough travel to clear its bottom margin. With reduced or disabled motion the change is immediate. The bar applies `Modifier.nrImmersiveBarPadding` after the background so it extends behind the system bars and camera cutout throughout the transition. The frame keeps banners and notices within the safe area even when the bars leave.
+
+The bars of the phone have one owner, `NrSystemBars` in `core/designsystem/surface`. The theme of the app asks for dark or light icons, then each screen with a paper of its own while it shows, and the last to ask wins. `NrBarsLook` also says which bars a screen hides. Call `NrDarkSystemBars()` on a screen that is always dark, such as the quote gallery, and `NrSystemBars` for another look. The reader asks from its own lifecycle, so its bars wait until the page has settled, and it keeps them until it has left, so they stay hidden while one chapter replaces another. `AppBarsEffect` of the root asks for those of the app again as soon as another screen comes in. Never save what a screen finds to put it back later: two screens overlap during a navigation, and a chapter opened from another one would leave the whole app without its bars.
+
 `NrMotion` follows Android's animation scale, which the app observes while it is open: at full scale the app animates, an intermediate scale gives brief fades, and zero shows each destination at once. The following table gives the durations of `NrSharedTokens.Duration`:
 
 | Token | Duration | Use |
@@ -180,6 +215,8 @@ The reader has its own ambience, independent of the theme of the app, and it is 
 | **Sépia** | `sepia` | `#F4ECD8` | `#433422` |
 | **Sombre** | `sombre` | `#17171B` | `#D6D6DB` |
 | **Noir profond** (OLED) | `oled` | `#000000` | `#BFBFC6` |
+
+The line under a saved quote uses the ink of the selected paper at 36% opacity. Its thickness is `NrLayout.hairline` and its top sits 5 dp below each baseline of a text of 17 sp, in proportion under any other size, so that it never crosses the tails of the letters.
 
 The identifiers are those the former web reader stored in the same field of the account. [Reading](../features/reading.md#reader-settings) lists the other settings of the reader.
 

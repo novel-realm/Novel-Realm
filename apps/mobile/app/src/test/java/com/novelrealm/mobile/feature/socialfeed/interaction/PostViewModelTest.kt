@@ -246,6 +246,8 @@ internal class PostViewModelTest : PostViewModelTestBase() {
 
     @Test
     fun aRefusedHeartGoesBackWithANotice() {
+        viewer.preview(post)
+        model.onAction(PostAction.Read(post.id, false))
         model.onAction(PostAction.React(post, true))
 
         assertEquals(false to 0L, model.uiState.value.post?.let { it.reacted to it.reactionCount })

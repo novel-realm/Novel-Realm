@@ -30,6 +30,7 @@ private val D10_KEYS = mapOf(
     "reader.margin" to SyncedPreferenceKey.Kind.INT,
     "inTextComments" to SyncedPreferenceKey.Kind.BOOLEAN,
     "inTextReactions" to SyncedPreferenceKey.Kind.BOOLEAN,
+    "inTextQuotes" to SyncedPreferenceKey.Kind.BOOLEAN,
     "defaultCategory" to SyncedPreferenceKey.Kind.STRING,
     "askCategory" to SyncedPreferenceKey.Kind.BOOLEAN,
     "defaultChapterFilterRead" to SyncedPreferenceKey.Kind.LONG,

@@ -19,15 +19,14 @@ private const val QUOTE_PREFIX = "quote/"
 
 /**
  * Keeps the changes as a draft on this device a moment after the last change, and saves the card when asked, under
- * [key]: the card of a passage moves to its quote's key once the quote is kept. A save also remembers the look and
- * the ratio the next new card starts from, so a draft changes nothing the profile shows, and gives the card of a
- * quote to the server, so that every member prints it as saved.
+ * [key]. A save also remembers the look and the ratio the next new card starts from, so a draft changes nothing the
+ * profile shows, and gives the card of a quote to the server, so that every member prints it as saved.
  */
 internal class CardAutosave(
     private val scope: CoroutineScope,
     private val media: CardMediaRepository,
     private val store: QuoteCardStore,
-    private var key: String,
+    private val key: String,
     private val server: CardDesignRepository,
 ) {
     private val writes = Mutex()
@@ -79,14 +78,6 @@ internal class CardAutosave(
         else if (quoteId != null) server.launch(quoteId, card)
 
         return saved
-    }
-
-    suspend fun rekey(to: String) {
-        flush()
-        writes.withLock {
-            write { store.rekey(key, to) }
-            key = to
-        }
     }
 
     /** A failed write keeps the card pending: the next change or the exit tries again. */

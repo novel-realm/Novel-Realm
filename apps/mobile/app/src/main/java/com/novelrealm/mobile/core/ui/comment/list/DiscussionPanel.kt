@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import com.novelrealm.client.model.Target
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
@@ -24,6 +26,7 @@ import com.novelrealm.mobile.core.ui.comment.discussion.replyIn
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsSheet
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsSheetActions
 import com.novelrealm.mobile.core.ui.comment.thread.CommentThreadActions
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadFeedback
 import com.novelrealm.mobile.core.ui.discussion.DiscussionError
 import com.novelrealm.mobile.core.ui.discussion.MissingCommentNotice
 import com.novelrealm.mobile.core.ui.discussion.PendingComment
@@ -66,12 +69,13 @@ internal fun DiscussionPanel(state: DiscussionUiState, layout: DiscussionLayout,
         }
     }
 
-    state.reactorsId?.let { id ->
-        val close = { events.send(DiscussionAction.Reactors(null)) }
-        ReactorsSheet(state.reactors, ReactorsSheetActions(
-            onOpenUser = { user -> close(); events.send(DiscussionAction.OpenUser(user)) },
+    val reactors = state.reactorsId?.takeIf { actions.feedback is ThreadFeedback.Reading }?.let { it to state.reactors }
+
+    NrSheetPresence(reactors, { events.send(DiscussionAction.Reactors(null)) }) { (id, details), exit ->
+        ReactorsSheet(details, ReactorsSheetActions(
+            onOpenUser = { user -> exit.close(); events.send(DiscussionAction.OpenUser(user)) },
             onRetry = { events.send(DiscussionAction.Reactors(id)) },
-            onDismiss = close,
+            exit = exit,
         ))
     }
 }
@@ -110,6 +114,12 @@ private fun DiscussionUiState.pendingPost(): PendingComment? {
 private fun DiscussionUiState.threadActions(events: DiscussionEvents): CommentThreadActions {
     val send = events.send
 
+    val feedback = if (kind == Target.REPLY) ThreadFeedback.Hearts(events.onShowLikes) else ThreadFeedback.Reading(
+        palette = events.palette,
+        onToggle = { id, emoji -> send(DiscussionAction.React(id, emoji)) },
+        onShowReactions = { send(DiscussionAction.Reactors(it)) },
+    )
+
     return CommentThreadActions(
         onReply = { target, root -> send(target.replyIn(root.id)) },
         onDelete = { comment, _ -> send(DiscussionAction.Delete(comment.id)) },
@@ -118,12 +128,10 @@ private fun DiscussionUiState.threadActions(events: DiscussionEvents): CommentTh
         onEdit = if (input != null) ({ comment, root ->
             send(DiscussionAction.StartEdit(comment, root.id.takeUnless { it == comment.id }))
         }) else null,
-        onToggleReaction = { comment, _, emoji -> send(DiscussionAction.React(comment.id, emoji)) },
-        onVote = { comment, _, value -> send(DiscussionAction.Vote(comment.id, value)) },
+        feedback = feedback,
+        onVote = { comment, _, value -> send(DiscussionAction.Vote(comment.id, value, comment.myVote != value)) },
         onHighlightShown = { send(DiscussionAction.HighlightShown) },
         gifFavorites = GifFavoriteHearts(gifFavorites) { send(DiscussionAction.ToggleGifFavorite(it)) },
-        palette = events.palette,
-        onShowReactions = { send(DiscussionAction.Reactors(it)) },
         reportKind = kind,
         replyCounts = replyCounts,
         onShowReplies = { id, shown -> send(DiscussionAction.ShowReplies(id, shown)) },

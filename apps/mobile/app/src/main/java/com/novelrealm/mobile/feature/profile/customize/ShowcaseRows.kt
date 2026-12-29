@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.excerpt.excerpt
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -35,7 +36,10 @@ internal fun ShowcaseRows(state: CustomizeUiState, navigation: CustomizeNavigati
         icon = Icons.Outlined.Bookmarks, widget = covers),
         onPreferenceClick = profile?.let { { navigation.onShowcase(it.member.id) } })
 
-    val quote = state.pinned?.content?.quotedText?.let { stringResource(R.string.profile_quote_text, excerpt(it)) }
+    val quote = state.pinned?.content?.quotedText?.let {
+        stringResource(R.string.profile_quote_text, it.excerpt(EXCERPT_LENGTH))
+    }
+
     TextPreferenceWidget(stringResource(R.string.profile_pinned_quote_title), options = PreferenceOptions(
         subtitle = quote ?: stringResource(R.string.profile_none_label),
         icon = Icons.Outlined.PushPin), onPreferenceClick = navigation.onPinned)
@@ -50,6 +54,3 @@ private fun FavoriteCovers(covers: List<Pair<String?, String>>) {
         }
     }
 }
-
-internal fun excerpt(text: String): String =
-    if (text.length <= EXCERPT_LENGTH) text else "${text.take(EXCERPT_LENGTH).trimEnd()}…"

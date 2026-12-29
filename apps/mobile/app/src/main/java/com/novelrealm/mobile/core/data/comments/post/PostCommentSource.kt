@@ -2,7 +2,6 @@ package com.novelrealm.mobile.core.data.comments.post
 
 import com.novelrealm.client.api.PostCommentApi
 import com.novelrealm.client.model.CreateChapterCommentRequest
-import com.novelrealm.client.model.ReactToCommentRequest
 import com.novelrealm.client.model.Target
 import com.novelrealm.client.model.VoteOnCommentRequest
 import com.novelrealm.mobile.core.data.comments.discussion.ANY_BLOCK
@@ -16,7 +15,9 @@ import com.novelrealm.mobile.core.data.comments.discussion.toDiscussionPage
 import com.novelrealm.mobile.core.data.comments.discussion.updateRequest
 import com.novelrealm.mobile.core.data.composer.DraftFolder
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
+import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.database.write.KeyedLocks
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import com.novelrealm.mobile.core.ui.comment.discussion.CommentOrder
@@ -30,14 +31,17 @@ internal class PostDiscussionStore(
     val composer: DiscussionComposerStore,
     val drafts: DraftFolder?,
     private val notifications: NotificationRepository,
+    private val heartLocks: KeyedLocks<LikesTarget>,
 ) {
-    fun source(postId: Long, revealed: () -> Boolean) = PostCommentSource(api, postId, notifications, revealed)
+    fun source(postId: Long, revealed: () -> Boolean) =
+        PostCommentSource(api, postId, notifications, heartLocks, revealed)
 }
 
 internal class PostCommentSource(
     private val api: PostCommentApi,
     private val postId: Long,
     private val notifications: NotificationRepository,
+    private val heartLocks: KeyedLocks<LikesTarget>,
     private val revealed: () -> Boolean,
 ) : PagedCommentSource {
     private val unread = mutableSetOf<Long>()
@@ -83,15 +87,9 @@ internal class PostCommentSource(
 
     override suspend fun delete(id: Long) = safeApiCall { api.delete(id) }
 
-    override suspend fun vote(id: Long, value: Int, active: Boolean) = safeApiCall {
-        api.vote(id, VoteOnCommentRequest(value, active), revealed())
+    override suspend fun vote(id: Long, value: Int, active: Boolean) = heartLocks.withLock(LikesTarget.Reply(id)) {
+        safeApiCall { api.vote(id, VoteOnCommentRequest(value, active), revealed()) }
     }
-
-    override suspend fun react(id: Long, emoji: String, active: Boolean) = safeApiCall {
-        api.react(id, ReactToCommentRequest(emoji, active), revealed())
-    }
-
-    override suspend fun reactors(id: Long) = safeApiCall { api.reactors(id, revealed()) }
 
     override suspend fun suggest(replyTo: Long?, query: String) = safeApiCall {
         api.suggest(postId, query, replyTo, revealed())

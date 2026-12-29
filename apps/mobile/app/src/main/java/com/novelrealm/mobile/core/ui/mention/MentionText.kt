@@ -40,25 +40,29 @@ data class MentionGestures(val onOpen: (Long) -> Unit, val onHold: (() -> Unit)?
 
 /** The [text] of a message, and the [accent] of its mentions, the one of the app unless it lies on a colour. */
 @Immutable
-data class MentionStyle(val text: TextStyle, val accent: Color = Color.Unspecified)
+data class MentionStyle(val text: TextStyle, val accent: Color = Color.Unspecified,
+    val weight: FontWeight = FontWeight.SemiBold)
 
 @Composable
 fun MentionText(text: MentionedText, style: MentionStyle, modifier: Modifier = Modifier,
     gestures: MentionGestures? = null) {
-    val annotated = text.linked(gestures, style.accent)
+    val annotated = text.linked(gestures, style)
 
     NrText(NrTextRole.Inherit, annotated, modifier.holdOverLinks(gestures?.onHold),
         NrTextOptions(style = style.text))
 }
 
 @Composable
-internal fun MentionedText.linked(gestures: MentionGestures?, color: Color = Color.Unspecified): CharSequence {
+internal fun MentionedText.linked(gestures: MentionGestures?,
+    style: MentionStyle = MentionStyle(TextStyle.Default)): CharSequence {
     if (mentions.isEmpty()) return body
 
     val onOpen = gestures?.onOpen
-    val accent = color.takeOrElse { MaterialTheme.colorScheme.primary }
+    val accent = style.accent.takeOrElse { MaterialTheme.colorScheme.primary }
 
-    return remember(this, accent, onOpen) { annotateMentions(this, accent, onOpen) }
+    return remember(this, accent, style.weight, onOpen) {
+        annotateMentions(this, SpanStyle(color = accent, fontWeight = style.weight), onOpen)
+    }
 }
 
 /**
@@ -98,11 +102,9 @@ private suspend fun AwaitPointerEventScope.consumeUntilUp() {
 
 private fun annotateMentions(
     text: MentionedText,
-    accent: Color,
+    mentionStyle: SpanStyle,
     onOpen: ((Long) -> Unit)?,
 ): AnnotatedString {
-    val mentionStyle = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)
-
     return buildAnnotatedString {
         append(text.body)
         findMentionSpans(text.body, text.mentions).forEach { span ->

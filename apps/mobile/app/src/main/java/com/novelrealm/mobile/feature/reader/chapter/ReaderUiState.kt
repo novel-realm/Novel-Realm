@@ -10,7 +10,6 @@ import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.chaptertext.SOURCE_MISSING
 import com.novelrealm.mobile.core.data.chaptertext.withText
-import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -83,6 +82,8 @@ data class ReaderUiState(
     val passage: PassageLanding? = null,
     /** The thread the route asks for, to open once: its passage is located, and its community ready, by then. */
     val thread: PassageSocialAction.OpenThread? = null,
+    /** The member's quote whose card opens once the chapter holds it: the route's, or one picked in their drawer. */
+    val askedQuoteId: Long? = null,
 ) {
     val previousChapter: Chapter? get() = viewer?.prevChapter
 
@@ -112,23 +113,12 @@ data class ReaderUiState(
     internal val openedToRead: Boolean
         get() = chapter?.id != route.chapterId || route.commentId == null && route.block == null
 
-    /** The passage [text] of the chapter as a card names it, with the server's ids; none while unlinked. */
-    fun cardPassage(text: String): CardPassage? {
-        val read = chapter
-        val link = community.link.takeIf { community.community == Community.READY }
-        val novelId = link?.serverNovelId
-
-        return if (read == null || novelId == null) null else CardPassage(text, novelId, novel?.title.orEmpty(),
-            novel?.cover, link.serverChapterNumber?.toInt() ?: 0, read.title, novel?.author,
-            sourceNumber = read.chapterNumber.takeIf { it >= 0 })
-    }
-
     /** How the page shows the community: its marks in the text wait for it to be ready. */
     fun display(style: ReaderStyle): PageDisplay {
         val ready = community.community == Community.READY
 
         return PageDisplay(style, preferences.inTextComments && ready, preferences.inTextReactions && ready,
-            community.community)
+            community.community, preferences.inTextQuotes && ready)
     }
 
     /**
@@ -148,7 +138,8 @@ data class ReaderUiState(
             novel = ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
             viewer = viewer?.takeIf { it.currChapter.id == chapter.id }, opening = opening, pulled = null,
             isBookmarked = chapter.bookmark, isRead = chapter.read, community = ChapterCommunity(Community.CONNECTING),
-            anchors = null, passage = null, thread = null)
+            anchors = null, passage = null, thread = null,
+            askedQuoteId = askedQuoteId.takeIf { chapter.id == route.chapterId })
     }
 
     /** The neighbour [action] opens, previous or next. */
@@ -165,24 +156,26 @@ data class ReaderUiState(
 
     /**
      * The passage of the route placed at [landing], its [thread] to open. A comment whose passage is gone opens its
-     * thread apart; a quote has none, and a notice added under [noticeId] says that its passage is gone.
+     * thread apart; a quote opens nothing, and a notice added under [noticeId] says that its passage is gone.
      */
     internal fun located(landing: PassageLanding?, thread: PassageSocialAction.OpenThread?, noticeId: Long) =
         copy(passage = landing, thread = thread).let {
-            if (landing is PassageLanding.Moved && route.commentId == null)
-                it.withNotice(noticeId, UiText.Resource(R.string.reader_quote_moved_notice)) else it
+            if (landing is PassageLanding.Moved && route.commentId == null) it.copy(askedQuoteId = null)
+                .withNotice(noticeId, UiText.Resource(R.string.reader_quote_moved_notice)) else it
         }
 
     internal fun withNotice(id: Long, message: UiText): ReaderUiState =
         copy(notices = notices + ReaderNotice(id, message))
 }
 
-/** The state once the page showed what [action] names, or with the notice [noticeId] of a community not ready yet. */
-internal fun ReaderUiState.heard(action: ReaderAction, noticeId: Long): ReaderUiState = when (action) {
+/** The state [action] leaves, a notice it adds taking the id [noticeId]. */
+internal fun ReaderUiState.heard(action: ReaderAction.Heard, noticeId: Long): ReaderUiState = when (action) {
     is ReaderAction.PulledShown -> if (pulled?.id == action.id) copy(pulled = null) else this
+    is ReaderAction.OpenQuote -> copy(askedQuoteId = action.quoteId)
+    is ReaderAction.Notify -> withNotice(noticeId, action.message)
     is ReaderAction.DismissNotice -> copy(notices = notices.filterNot { it.id == action.id })
     ReaderAction.CommunityPending -> withNotice(noticeId, communityNotice(community.community))
-    else -> copy(failure = null)
+    ReaderAction.DismissFailure -> copy(failure = null)
 }
 
 /** Where the page shows the chapter first: where it was left, at the passage or the discussion asked, or saved. */

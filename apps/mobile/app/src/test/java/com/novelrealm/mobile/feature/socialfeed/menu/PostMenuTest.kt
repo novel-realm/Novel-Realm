@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import com.novelrealm.client.model.PostMediaResponse
@@ -42,7 +43,7 @@ class PostMenuTest {
         val events = PostMenuEvents({}, {}, {}, {}, {}, { edits++ })
         val edit = compose.activity.getString(R.string.common_edit)
 
-        screen.show { PostMenuSheet(post.value, null, events) {} }
+        screen.show { PostMenuSheet(post.value, null, events, rememberSheetExit {}) }
 
         compose.onNodeWithText(edit).performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.feed_copy_text_label)).assertIsDisplayed()
@@ -68,7 +69,7 @@ class PostMenuTest {
         val events = PostMenuEvents({}, {}, {}, {}, {}, {}, download = {})
         val leaving = listOf(R.string.feed_copy_text_label, R.string.common_download).map(compose.activity::getString)
 
-        screen.show { PostMenuSheet(post, veil.value, events) {} }
+        screen.show { PostMenuSheet(post, veil.value, events, rememberSheetExit {}) }
 
         compose.onNodeWithText(compose.activity.getString(R.string.common_report)).assertIsDisplayed()
         leaving.forEach { compose.onNodeWithText(it).assertDoesNotExist() }

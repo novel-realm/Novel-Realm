@@ -38,15 +38,14 @@ internal class ToolbarMotion {
         }
     }
 
-    suspend fun follow(placements: Flow<ToolbarPlacement>, scroll: () -> Float, policy: NrMotion) {
+    suspend fun follow(placements: Flow<ToolbarPlacement>, policy: NrMotion) {
         placements.collectLatest { placement ->
-            val target = placement.offset + Offset(0f, scroll())
             above = placement.above
 
             if (appearance.value == 0f || !policy.decorated) {
-                position.snapTo(target)
+                position.snapTo(placement.offset)
             } else {
-                position.animateTo(target, policy.followSpring())
+                position.animateTo(placement.offset, policy.followSpring())
             }
         }
     }

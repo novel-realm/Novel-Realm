@@ -7,7 +7,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.carddesign.CardDesignRepository
 import com.novelrealm.mobile.core.data.cardprint.artwork.CardArtwork
@@ -20,17 +19,14 @@ import com.novelrealm.mobile.core.data.cardprint.export.CardExporter
 import com.novelrealm.mobile.core.data.cardprint.export.INSTAGRAM
 import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.passage.CardPassage
-import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.quotecard.CardArchive
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.PictureSource
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
-import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.resolveImageUrl
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
@@ -55,7 +51,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 private const val CARD = "card"
-private const val QUOTE_ID = "quoteId"
 private const val REWRITE = "rewrite"
 
 /**
@@ -66,7 +61,6 @@ private const val REWRITE = "rewrite"
 internal class ForgeViewModel(
     private val saved: SavedStateHandle,
     private val mediaRepository: CardMediaRepository,
-    private val quoteRepository: QuoteRepository,
     private val sessionStore: SessionStore,
     private val cardDesigns: CardDesignRepository,
 ) : ViewModel() {
@@ -89,7 +83,6 @@ internal class ForgeViewModel(
     private lateinit var sharing: ForgeSharing
     private lateinit var thumbnails: LaneThumbnails
     private var building: Job? = null
-    private var keeping: Job? = null
     private var gestureStart: QuoteCard? = null
     private var notices = 0
 
@@ -104,7 +97,7 @@ internal class ForgeViewModel(
             is ForgeAction.Looks -> looks(action.command)
             is ForgeAction.Photo -> importPhoto(action.uri)
             is ForgeAction.Send, is ForgeAction.Document -> sharing.onAction(action)
-            is ForgeAction.Retry -> if (action.target == RetryTarget.QUOTE) saveQuote() else loadPictures()
+            ForgeAction.RetryCover -> loadPictures()
             is ForgeAction.Notice -> {
                 undos.remove(action.id).takeIf { action.result == NrNoticeResult.Performed }?.invoke()
                 state.update { it.dismissed(action.id) }
@@ -130,7 +123,7 @@ internal class ForgeViewModel(
         }
 
         val passage = state.value.passage
-        val keys = CardKeys.of(passage, quoteId)
+        val keys = CardKeys.of(passage, route.quoteId)
         val given = SeedGiven(saved.get<String>(CARD)?.let { Json.decodeFromString<QuoteCard>(it) },
             route.design?.let { Json.decodeFromString<QuoteCard>(it) })
         val (card, kept) = mediaRepository.prepare {
@@ -143,8 +136,6 @@ internal class ForgeViewModel(
         rebuild()
 
         if (!archive.hinted) runCatching { mediaRepository.prepare { store.hinted() } }
-
-        if (route.anchor != null && quoteId == null) saveQuote()
 
         loadPictures()
         viewModelScope.launch { state.update { it.copy(instagram = mediaRepository.appIcon(INSTAGRAM)) } }
@@ -192,8 +183,7 @@ internal class ForgeViewModel(
 
     /**
      * Saves the card as it stands, the one the profile shows, awaiting the server before the composer; “Save”
-     * then closes the forge, at once when the card is saved already. The quote being kept is awaited first, so that the
-     * card is saved under it, which the server then receives, even once the forge has closed.
+     * then closes the forge, at once when the card is saved already.
      */
     private fun save(compose: Boolean) {
         val current = state.value
@@ -203,8 +193,6 @@ internal class ForgeViewModel(
 
         state.update { it.copy(saving = true) }
         viewModelScope.launch {
-            keeping?.join()
-
             val done = autosave.save(card, awaitServer = compose)
             state.update { it.saved(card, done, compose) }
 
@@ -279,33 +267,14 @@ internal class ForgeViewModel(
         }
     }
 
-    private fun saveQuote() {
-        val chapterId = route.chapterId ?: return
-        val anchor = route.anchor?.let { Json.decodeFromString<CreateQuoteRequest>(it) } ?: return
-
-        state.update { it.copy(quote = QuoteLink.Saving) }
-        keeping = viewModelScope.launch {
-            when (val result = quoteRepository.create(chapterId, anchor)) {
-                is ApiResult.Success -> {
-                    saved[QUOTE_ID] = result.data.id
-                    state.update { it.copy(quote = QuoteLink.Saved(result.data.id, result.data.publishedPostId)) }
-                    autosave.rekey(QuoteCardStore.quoteKey(result.data.id))
-                }
-                is ApiResult.Error -> state.update { it.copy(quote = QuoteLink.Failed) }
-            }
-        }
-    }
-
-    private val quoteId: Long? get() = saved.get<Long>(QUOTE_ID) ?: route.quoteId
-
     private val text: SceneText get() = SceneText(state.value.passage, sessionStore.pseudo.value)
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                ForgeViewModel(createSavedStateHandle(), container.cardMediaRepository, container.quoteRepository,
-                    container.sessionStore, container.cardDesignRepository)
+                ForgeViewModel(createSavedStateHandle(), container.cardMediaRepository, container.sessionStore,
+                    container.cardDesignRepository)
             }
         }
     }

@@ -10,11 +10,13 @@ import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.Mailbox
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.paging.NextPage
-import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.ui.sendto.Recipient
+import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.ui.sendto.merged
+import com.novelrealm.mobile.core.ui.sendto.recipient
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.chrome.wording
 import kotlinx.coroutines.Job
@@ -30,10 +32,7 @@ import kotlinx.coroutines.launch
 private const val SEARCH_DELAY = 250L
 private const val RECENT_COUNT = 8
 
-/**
- * The « Envoyer » sheet: the people the item may go to, the pick, and the sending to each of them, which a refusal
- * leaves open for a retry. It lives as long as the activity, so its snackbar outlives the sheet.
- */
+/** Both sheets belong to one session. Choosing a destination keeps any recipient lookup in flight. */
 internal class SendToViewModel(services: ConversationServices) : ViewModel() {
     private val directory = services.directory
     private val conversationRepository = services.conversations
@@ -42,14 +41,19 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
     val uiState: StateFlow<SendToUiState> = state
     private val delivery = SendDelivery(conversationRepository, outbox)
     private var search: Job? = null
+    private var recentLoad: Job? = null
     internal val library = services.library?.create(viewModelScope) { message ->
         state.update { it.copy(receipts = it.receipts + SendReceipt(message, null, false)) }
     }
 
     fun onAction(action: SendToAction) {
         when (action) {
-            is SendToAction.Open -> if (state.value.item != action.item) open(action.item)
-            SendToAction.Close -> state.update { it.reopened(item = null) }
+            is SendToAction.Open -> open(action)
+            SendToAction.Close -> {
+                recentLoad?.cancel()
+                search?.cancel()
+                state.update { it.reopened(item = null) }
+            }
             is SendToAction.Search -> if (action.query != state.value.query) load(action.query)
             SendToAction.More -> more(retry = false)
             SendToAction.RetryMore -> more(retry = true)
@@ -68,40 +72,63 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
         state.update { if (it.sending || it.done) it else change(it) }
     }
 
-    private fun open(item: SendItem) {
-        state.update { it.reopened(item) }
-        loadRecents()
-        load("")
+    private fun open(action: SendToAction.Open) {
+        val current = state.value
+
+        if (current.item == action.item && current.start == action.start) return
+
+        if (current.item == action.item && current.start is SendStart.Destinations) {
+            state.update { it.started(action.start) }
+
+            return
+        }
+
+        recentLoad?.cancel()
+        state.update { it.reopened(action.item).started(action.start, action.draft) }
+
+        val firstPage = load(action.draft?.query.orEmpty())
+        recentLoad = loadRecents(firstPage)
     }
 
     /** The conversations the device kept stand in for the recent ones until the server answers. */
-    private fun loadRecents() = viewModelScope.launch {
+    private fun loadRecents(firstPage: Job) = viewModelScope.launch {
         if (state.value.recents.isEmpty()) {
             val kept = conversationRepository.currentCache?.inbox()?.rows.orEmpty().recipients().take(RECENT_COUNT)
 
+            ensureActive()
             state.update { if (it.recents.isEmpty()) it.copy(recents = kept) else it }
         }
 
         val chats = conversationRepository.list(Mailbox.Inbox, limit = RECENT_COUNT).dataOrNull() ?: return@launch
+        ensureActive()
+
         val recents = chats.items.recipients()
+        val closed = chats.items.filter { it.readOnly }.mapTo(mutableSetOf()) { it.member.id }
 
-        state.update { it.copy(recents = recents).withFreshPicks() }
+        state.update { it.copy(recents = recents, closed = closed).withFreshPicks() }
 
-        val details = recents.map { async { directory.candidate(it.id).dataOrNull() } }.awaitAll()
-            .filterNotNull().associateBy { it.member.id }
-        state.update { current ->
-            val known = current.recents.map { row -> details[row.id]?.let { row.copy(reach = it.reach) } ?: row }
+        // Show recent conversations immediately, then reuse permissions only from this search.
+        firstPage.join()
 
-            current.copy(recents = known).withFreshPicks()
-        }
+        val people = state.value.takeIf { search == firstPage && it.error == null }?.people.orEmpty()
+        val details = recents.map { row ->
+            async {
+                val reach = people.firstOrNull { it.id == row.id }?.reach
+                    ?: directory.candidate(row.id).dataOrNull()?.reach
+
+                row.copy(reach = reach ?: row.reach)
+            }
+        }.awaitAll()
+
+        state.update { it.copy(recents = details).withFreshPicks() }
     }
 
     /** People followed before typing; while typing, the conversations found first, then everyone else found. */
-    private fun load(query: String) {
+    private fun load(query: String): Job {
         search?.cancel()
         state.update { it.searching(query) }
 
-        search = viewModelScope.launch {
+        return viewModelScope.launch {
             if (query.isNotBlank()) delay(SEARCH_DELAY)
 
             val chats = async { if (query.isBlank()) null else conversationRepository.list(Mailbox.Inbox, query) }
@@ -120,7 +147,7 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
                 }
                 is ApiResult.Error -> state.update { it.searchFailed(page.wording()) }
             }
-        }
+        }.also { search = it }
     }
 
     private fun more(retry: Boolean) {
@@ -151,7 +178,7 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
 
         state.update {
             it.copy(picked = if (person.id in it.pickedIds) it.picked.filterNot { row -> row.id == person.id }
-                else it.picked + person)
+                else it.picked + person).withFreshPicks()
         }
     }
 
@@ -195,21 +222,6 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
     }
 }
 
-/** The sheet on [item], or closed on none, with the people already known and what is still to be said. */
-private fun SendToUiState.reopened(item: SendItem?) =
-    SendToUiState(item = item, recents = recents, people = people.takeIf { found.isBlank() }.orEmpty(),
-        receipts = receipts)
-
-private fun SendToUiState.searching(query: String): SendToUiState {
-    val kept = if (query.isBlank() == this.query.isBlank()) people else emptyList()
-
-    return copy(query = query, people = kept, nextPage = NextPage(), loading = true, error = null)
-}
-
-/** The rows of another search would pass for the answer to this one. */
-private fun SendToUiState.searchFailed(reason: UiText) =
-    copy(people = if (found == query) people else emptyList(), loading = false, error = reason)
-
 /** The people of the conversations that still take a message. */
 private fun List<DirectConversationResponse>.recipients(): List<Recipient> = filterNot { it.readOnly }
     .map { Recipient(it.member.id, it.member.pseudo, it.member.avatarUrl, it.id, it.knownReach()) }
@@ -218,26 +230,4 @@ private fun List<DirectConversationResponse>.recipients(): List<Recipient> = fil
 private fun DirectConversationResponse.knownReach(): MessagingReach? = when (status) {
     ConversationStatus.INCOMING_REQUEST, ConversationStatus.OUTGOING_REQUEST -> MessagingReach.PENDING
     else -> null
-}
-
-/**
- * The people picked take the reach the lists learned of them since: one who turns out to be out of reach is let go.
- * Once the item reached a person their pick stays as it was, or their own request, now pending, would drop it.
- */
-internal fun SendToUiState.withFreshPicks(): SendToUiState {
-    val known = (recents + people).filter { it.reach != null }.associateBy { it.id }
-
-    return copy(picked = picked.map { person ->
-        known[person.id]?.takeUnless { sent(person) || sending }
-            ?.let { it.copy(conversationId = it.conversationId ?: person.conversationId) } ?: person
-    }.filter { it.enabled })
-}
-
-/** The conversations found keep their place first, with the reach the people found say of them. */
-internal fun merged(found: List<Recipient>, people: List<Recipient>): List<Recipient> {
-    val byId = people.associateBy { it.id }
-    val first = found.map { chat -> byId[chat.id]?.copy(conversationId = chat.conversationId) ?: chat }
-    val listed = first.mapTo(mutableSetOf()) { it.id }
-
-    return first + people.filterNot { it.id in listed }
 }

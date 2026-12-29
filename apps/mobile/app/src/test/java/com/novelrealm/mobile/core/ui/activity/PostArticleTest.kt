@@ -4,10 +4,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
@@ -61,6 +64,63 @@ class PostArticleTest {
         words.performTouchInput { longClick(Offset(10f, height / 2f)) }
 
         compose.runOnIdle { assertEquals(listOf(12L) to 1, opened to holds) }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun doubleTappingSelectableWordsOnlyAddsAHeartOnTheOpenedPost() {
+        val post = mutableStateOf(socialPost(7, text = "An arrival"))
+        val taps = mutableListOf<String>()
+        val feed = events.copy(react = {
+            taps += "heart"
+            post.value = post.value.copy(reacted = true, reactionCount = 1)
+        }, open = { taps += "open" })
+
+        val opened = mutableStateOf(false)
+
+        compose.setContent {
+            NovelRealmTheme { PostArticle(post.value, if (opened.value) feed.copy(open = null) else feed) }
+        }
+
+        val text = compose.onNodeWithText("An arrival", useUnmergedTree = true)
+        text.performTouchInput { doubleClick() }
+        compose.runOnIdle { assertEquals(listOf("open", "open"), taps) }
+        opened.value = true
+
+        repeat(2) {
+            text.performTouchInput {
+                click()
+                advanceEventTime(100)
+                click()
+            }
+        }
+
+        compose.runOnIdle { assertEquals(listOf("open", "open", "heart"), taps) }
+
+        val actions = SemanticsActions.CustomActions
+        val caption = compose.onNode(SemanticsMatcher.keyIsDefined(actions))
+        caption.assertDoesNotExist()
+
+        post.value = post.value.copy(reacted = false, reactionCount = 0)
+
+        val like = caption.fetchSemanticsNode().config[actions].single()
+
+        assertEquals(context.getString(R.string.ui_post_like_description), like.label)
+        compose.runOnIdle { like.action() }
+        caption.assertDoesNotExist()
+        assertEquals(listOf("open", "open", "heart", "heart"), taps)
+    }
+
+    @Test
+    fun aBookInsideAnOpenedPostKeepsItsOwnTaps() {
+        val post = socialPost(7, text = "A book").copy(book = book)
+        val taps = mutableListOf<String>()
+        val opened = events.copy(open = null, book = { taps += "book" }, react = { taps += "heart" })
+
+        compose.setContent { NovelRealmTheme { PostArticle(post, opened) } }
+
+        compose.onNodeWithText(book.title).performTouchInput { doubleClick() }
+        compose.runOnIdle { assertEquals(listOf("book", "book"), taps) }
     }
 
     @Test

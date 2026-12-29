@@ -78,6 +78,19 @@ class RouteStackTest {
     }
 
     @Test
+    fun everyMoveSkipsAScreenClosedUnderTheOthers() {
+        listOf(Page(1), Search, Page(2)).forEach(stack::push)
+        stack.replaceAt(2, null)
+
+        stack.popTo(Search::class)
+        stack.pushSingleTop(Page(3))
+        assertEquals(listOf(StackPlace(0, Start), StackPlace(1, Page(1)), StackPlace(3, Page(3))), stack.places)
+
+        stack.popTo(Page::class, inclusive = true)
+        assertEquals(listOf(Start, Page(1)), stack.routes)
+    }
+
+    @Test
     fun anEntryKeepsItsHandleUntilItLeavesTheStack() {
         stack.push(Page(1))
         stack.handleOf(1)["key"] = "value"

@@ -44,7 +44,11 @@ public class CommentFeedbackService {
 
         CommentReactionsResponse after = reactions.toggle(target.kind(), target.messageId(), readerId, emoji);
         boolean added = EmojiValidator.sanitize(emoji).filter(after.myReactions()::contains).isPresent();
-        changed(readerId, target, added);
+
+        // Under a post only a heart tells the author, and the vote for is that heart.
+        if (target.kind() != SourceKind.POST_COMMENT) {
+            changed(readerId, target, added);
+        }
 
         return after;
     }

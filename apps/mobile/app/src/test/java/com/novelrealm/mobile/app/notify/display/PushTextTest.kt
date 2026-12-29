@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.notify.display
 
+import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
@@ -67,26 +68,34 @@ class PushTextTest {
     }
 
     @Test
-    fun groupedReactionsNameTheLatestReactorAndCountTheOthers() {
-        val reaction = REPLY.copy(kind = "REACTION")
+    fun aHeartSaysTheSentenceOfTheInboxOverTheWordsItIsOn() {
+        val heart = inboxNotice("social-21", "POST_COMMENT_REACTION").copy(postId = 14, replyId = 30, eventCount = 3)
+        val bobAndOthers = UiText.Plural(R.plurals.common_name_and_others, 2, listOf(UiText.Raw("Bob"), 2))
 
-        assertEquals(UiText.Resource(R.string.inbox_notice_reaction_one_headline, listOf(UiText.Raw("Bob"))),
-            text(reaction).title)
-        assertEquals(UiText.Plural(R.plurals.inbox_notice_reaction_many_headline, 1,
-            listOf(UiText.Raw("Bob"), 1)), text(reaction.copy(eventCount = 2)).title)
-        assertEquals(UiText.Plural(R.plurals.inbox_notice_reaction_many_headline, 4,
-            listOf(UiText.Raw("Bob"), 4)),
-            text(reaction.copy(eventCount = 5)).title)
+        assertEquals(PushText(UiText.Plural(R.plurals.inbox_notice_comment_like_headline, 3, listOf(bobAndOthers)),
+            UiText.Raw("Un passage")), text(heart))
+        assertEquals(PushText(UiText.Plural(R.plurals.inbox_notice_post_like_headline, 3, listOf(bobAndOthers)),
+            UiText.Raw("Un passage")), text(heart.copy(kind = "POST_LIKE", replyId = null)))
     }
 
     @Test
-    fun theLikesOfAPostNameTheLatestAndCountTheOthers() {
-        val like = REPLY.copy(kind = "POST_LIKE")
+    fun aHeartOfTwoPeopleNamesThemBoth() {
+        val ana = SocialActorResponse(avatarUrl = null, id = 15, pseudo = "Ana")
+        val hearts = inboxNotice("social-21", "POST_COMMENT_REACTION").copy(postId = 14, replyId = 30, eventCount = 2,
+            secondActor = ana)
 
-        assertEquals(UiText.Resource(R.string.notification_post_like_title, listOf(UiText.Raw("Bob"))),
-            text(like).title)
-        assertEquals(UiText.Plural(R.plurals.inbox_notice_like_many_headline, 1,
-            listOf(UiText.Raw("Bob"), 1)), text(like.copy(eventCount = 2)).title)
+        assertEquals(UiText.Plural(R.plurals.inbox_notice_comment_like_headline, 2, listOf(
+            UiText.Resource(R.string.common_names_pair, listOf(UiText.Raw("Bob"), UiText.Raw("Ana"))))),
+            text(hearts).title)
+    }
+
+    @Test
+    fun aReactionToACommentOfAChapterSaysWhereTheCommentIs() {
+        val reaction = text(REPLY.copy(kind = "REACTION"))
+
+        assertEquals(UiText.Plural(R.plurals.inbox_notice_reaction_headline, 1, listOf(UiText.Raw("Bob"))),
+            reaction.title)
+        assertEquals(text(REPLY).body, reaction.body)
     }
 
     @Test
@@ -97,7 +106,6 @@ class PushTextTest {
             "POST_MENTION" to R.string.notification_post_mention_title,
             "POST_COMMENT_REPLY" to R.string.inbox_notice_reply_headline,
             "POST_COMMENT_MENTION" to R.string.notification_post_comment_mention_title,
-            "POST_COMMENT_REACTION" to R.string.inbox_notice_reaction_one_headline,
         )
 
         titles.forEach { (kind, title) ->

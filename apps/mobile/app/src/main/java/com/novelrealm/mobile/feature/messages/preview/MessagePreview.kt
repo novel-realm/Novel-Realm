@@ -8,6 +8,7 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messagecache.readOnly
+import com.novelrealm.mobile.core.designsystem.excerpt.excerpt
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
@@ -16,18 +17,11 @@ import com.novelrealm.mobile.core.ui.novel.chapterLine
 import com.novelrealm.mobile.feature.messages.conversation.messageVeil
 
 private const val PREVIEW_LENGTH = 72
-private val Blanks = Regex("\\s+")
 
 internal fun DirectMemberResponse.avatar() = AvatarIdentity.of(id, pseudo, avatarUrl, deleted)
 
-/** One line of a message: its blanks folded, cut at [PREVIEW_LENGTH] code points with an ellipsis. */
-internal fun String.messageExcerpt(): String {
-    val line = replace(Blanks, " ").trim()
-
-    if (line.codePointCount(0, line.length) <= PREVIEW_LENGTH) return line
-
-    return line.substring(0, line.offsetByCodePoints(0, PREVIEW_LENGTH)) + "…"
-}
+/** The one line of a message in the mailbox. */
+internal fun String.messageExcerpt(): String = excerpt(PREVIEW_LENGTH)
 
 /** What a message says on one line, without who sent it. */
 internal fun DirectMessageResponse.preview(veil: NrVeilReason? = messageVeil(mine = false)): UiText {

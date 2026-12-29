@@ -18,6 +18,7 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.core.ui.noticequeue.notices
+import com.novelrealm.mobile.feature.socialfeed.interaction.withHeartToggled
 import com.novelrealm.mobile.feature.socialfeed.paging.merging
 
 /** The page after the posts shown: nothing asked, on its way, or failed, which the end of the list says. */
@@ -100,9 +101,7 @@ private fun FeedUiState.edit(id: Long, change: (SocialPostResponse) -> SocialPos
 }
 
 /** The heart of [id] as the member just tapped it, before the server answers. */
-internal fun FeedUiState.toggledHeart(id: Long): FeedUiState = edit(id) {
-    it.copy(reacted = !it.reacted, reactionCount = (it.reactionCount + if (it.reacted) -1 else 1).coerceAtLeast(0))
-}
+internal fun FeedUiState.toggledHeart(id: Long): FeedUiState = edit(id) { it.withHeartToggled() }
 
 internal fun FeedUiState.hearted(id: Long, reacted: Boolean, count: Long): FeedUiState =
     edit(id) { it.copy(reacted = reacted, reactionCount = count) }

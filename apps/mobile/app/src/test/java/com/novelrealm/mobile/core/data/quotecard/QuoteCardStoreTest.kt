@@ -14,9 +14,8 @@ class QuoteCardStoreTest {
     private val card = QuoteCard(CardLook(CardTemplateId.LUEUR), CardRatio.STORY)
 
     @Test
-    fun theCardOfAPassageMovesToItsQuoteAndTheOldStylesAreDropped() {
-        store.write("passage/abc", card)
-        store.rekey("passage/abc", QuoteCardStore.quoteKey(4))
+    fun openingTheStoreKeepsItsCardsAndDropsTheOldStyles() {
+        store.write(QuoteCardStore.quoteKey(4), card)
 
         val archive = store.open()
 
@@ -64,15 +63,14 @@ class QuoteCardStoreTest {
     }
 
     @Test
-    fun aDraftEqualToTheSavedCardIsNoDraftAndDraftsMoveToTheirQuote() {
-        store.write("passage/abc", card)
-        store.draft("passage/abc", card)
+    fun aDraftEqualToTheSavedCardIsNoDraftAndAnotherLeavesThatCardAsItWas() {
+        store.write("quote/9", card)
+        store.draft("quote/9", card)
 
         assertEquals(emptyMap<String, QuoteCard>(), store.open().drafts)
 
         val draft = card.copy(rewrite = "Autre")
-        store.draft("passage/abc", draft)
-        store.rekey("passage/abc", QuoteCardStore.quoteKey(9))
+        store.draft("quote/9", draft)
 
         assertEquals(mapOf("quote/9" to draft), store.open().drafts)
         assertEquals(mapOf("quote/9" to card), store.open().cards)

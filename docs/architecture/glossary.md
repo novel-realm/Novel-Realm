@@ -23,6 +23,7 @@ The following table lists the terms in alphabetical order:
 | Follow | **Suivre**; the lists **Abonnés** and **Abonnements**; **Demandes d’abonnement** for a private profile | `social_follow`, `social.follow`, `MemberFollowEvent` | One member following another. A member with a private profile accepts each follower first. |
 | Forge | **La Forge** | `feature/quote/forge` | The editor of the app in which a member designs a quote card. |
 | GIF | **GIF** | `discussion.gif`, `discussion.giffavorite`, `gif_favorite` | An animated image found through KLIPY, which the API proxies, and attached to a comment or a message. A member keeps favourite GIFs. |
+| Heart | **J’aime** | `social_reaction`, `comment_vote` of value 1 on a `POST_COMMENT`, `social.like`, the kinds `POST_LIKE` and `POST_COMMENT_REACTION` of `social_notice` | What a member puts on a post, or on a comment under it, to say they like it. |
 | History | **Historique** | `RecentsTab.History`, `reading.history`, `feature/history` | The chapters a member read, most recent first. It is a page of the **Récents** tab in the app. |
 | Ingestion | **Ingestion**, the former admin page of the web site | none | The part of the API that mirrored novels and chapters from chikari.moe into the database, until the local-first rebuild removed it. |
 | Library | **Bibliothèque** | `TopLevelDestination.Library`, `module/library`, `feature/library` | The novels a member follows, sorted by reading status and by shelf. |
@@ -42,7 +43,7 @@ The following table lists the terms in alphabetical order:
 | Push notification | none | `notification.push`, `notification.device`, `push_device`, `FcmPushAdapter`, `app/notify` | A notification sent to the phone through Firebase Cloud Messaging, even with the app closed. |
 | Quote | **Citation** | `passage_annotation` of kind `QUOTE`, `passage.quote` | A passage a member saves, with its text copied so that it outlives a later ingestion of the chapter. |
 | Quote card | **Carte de citation** | `quote_card`, `passage.quotecard`, `feature/quote` | An image designed from a quote, to keep or to share. |
-| Reaction | **Réactions** | `comment_reaction`, `passage_annotation` of kind `REACTION`, `social_reaction`, `dm_reaction`, the notification type `REACTION` | An emoji put on a comment, a passage, a post or a message. |
+| Reaction | **Réactions** | `comment_reaction`, `passage_annotation` of kind `REACTION`, `dm_reaction`, the notification type `REACTION` | An emoji put on a comment, a passage or a message. A post takes hearts instead: see Heart. |
 | Reading status | **À lire**, **En cours**, **En pause**, **Terminé** | `ReadingStatus`: `PLAN_TO_READ`, `READING`, `PAUSED`, `COMPLETED` | Where a member stands with a novel of their library. |
 | Recents | **Récents** | `TopLevelDestination.Recents`, `app/recents` | The tab that holds **Nouveautés** and **Historique**, and opens on **Nouveautés**. |
 | Release | none | `module/release`, the releases of GitHub | A published version of the app, whose APK the server points to. |
@@ -56,7 +57,7 @@ The following table lists the terms in alphabetical order:
 | Spoiler gate | **Masquer les spoilers**, with **Selon ma lecture**, **Toujours** and **Jamais** | the SQL function `spoiler_open`, `social_preference.spoiler_mode`, `SpoilerMode` (`READING`, `ALWAYS`, `NEVER`) | The [chapter decision](../features/reading.md#the-spoiler-gate) based on authorship, the viewer’s library, progress and preference. |
 | Update prompt | **Mise à jour disponible**, **Mise à jour requise** | `GET /api/releases/latest`, `app/update`, `APP_MINIMUM_VERSION` | The dialog of the app that offers the latest published APK, or requires it below the minimum version the server serves. |
 | Updates | **Nouveautés** | `RecentsTab.Updates`, `reading.updates`, `feature/updates` | The new chapters of the novels of the library, most recent first. |
-| Vote | none | `comment_vote`, `discussion.vote` | A vote for or against a comment, worth 1 or -1. |
+| Vote | none | `comment_vote`, `discussion.vote` | A vote for or against a comment, worth 1 or -1. Under a post, the vote for is a heart. |
 | Work | **Roman** | `novels`, `NovelDetailResponse` with its `editions` | A novel as members know it, whatever source publishes it: its sheet (title, author, description, cover, genres, status), its reviews and its place in libraries. The API keeps the name novel for it, and its editions hold the chapters. |
 
 ## Modules and features

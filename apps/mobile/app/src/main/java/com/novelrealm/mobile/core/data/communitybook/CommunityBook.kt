@@ -2,6 +2,8 @@ package com.novelrealm.mobile.core.data.communitybook
 
 import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.NovelRefResponse
+import com.novelrealm.client.model.QuoteAnchorResponse
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.sheetreport.DecimalNumberSerializer
 import java.math.BigDecimal
 import kotlinx.serialization.Serializable
@@ -28,8 +30,8 @@ data class SiteNovel(val source: String, val address: String, val title: String,
 
 /**
  * A chapter of [novel] the community names: the server's [serverChapterId] and its locator [ref] when the payload
- * carried one, the passage [block] and the [commentId] to show, where the passage was written ([anchor]), and whether
- * the discussion under the chapter opens.
+ * carried one, the passage [block] and the [commentId] to show, where the passage was written ([anchor]), whether the
+ * discussion under the chapter opens, and the member's own quote whose card opens on the passage ([quoteId]).
  */
 @Serializable
 data class CommunityChapter(
@@ -40,7 +42,18 @@ data class CommunityChapter(
     val commentId: Long? = null,
     val anchor: String? = null,
     val openComments: Boolean = false,
+    val quoteId: Long? = null,
 ) : CommunityBook
+
+/** The chapter a quote was taken from, at its passage; [quoteId] opens the card of a quote of the member's own too. */
+fun QuoteAnchorResponse.quotedChapter(quoteId: Long? = null): CommunityChapter = CommunityChapter(
+    novel = CommunityNovel(novelId, novelRef),
+    serverChapterId = chapterId,
+    ref = chapterRef,
+    block = blockIndex,
+    anchor = StoredAnchor.of(this).encode(),
+    quoteId = quoteId,
+)
 
 /** Where a book of the community opens on the phone: a local novel, or a local chapter at the place asked. */
 sealed interface OpenedBook {
@@ -52,12 +65,13 @@ sealed interface OpenedBook {
         val commentId: Long? = null,
         val anchor: String? = null,
         val openComments: Boolean = false,
+        val quoteId: Long? = null,
     ) : OpenedBook
 }
 
 /** The chapter [chapterId] of the phone at the place [chapter] asks for. */
 internal fun CommunityChapter.openedAt(chapterId: Long): OpenedBook =
-    OpenedBook.Chapter(chapterId, block, commentId, anchor, openComments)
+    OpenedBook.Chapter(chapterId, block, commentId, anchor, openComments, quoteId)
 
 internal val bookRefJson = Json {
     ignoreUnknownKeys = true

@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.publication
 
+import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.data.session.AccountKey
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SocialReportRequest
 import com.novelrealm.client.model.ReportReason
+import com.novelrealm.mobile.core.database.write.KeyedLocks
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
@@ -69,6 +71,9 @@ class SocialPublicationRepository(
     internal val reportReceipts = ReportReceipts()
     internal val hiddenFromPage = HiddenPosts()
 
+    /** A heart holds its target until the server answers: a list of likes asked meanwhile waits and counts it. */
+    internal val heartLocks = KeyedLocks<LikesTarget>()
+
     /** Post changes across tabs and the detail page, including edits awaiting confirmation. */
     val changes: SharedFlow<PostChange> = mutableChanges.asSharedFlow()
 
@@ -83,8 +88,8 @@ class SocialPublicationRepository(
         if (result is ApiResult.Success) announce(PostChange.Replied(id, result.data.replyCount))
     }
 
-    suspend fun postReaction(id: Long, remove: Boolean, reveal: Boolean) = safeApiCall {
-        if (remove) postConversation.removeReaction(id) else postConversation.react(id, reveal)
+    suspend fun postReaction(id: Long, remove: Boolean, reveal: Boolean) = heartLocks.withLock(LikesTarget.Post(id)) {
+        safeApiCall { if (remove) postConversation.removeReaction(id) else postConversation.react(id, reveal) }
     }.also { result ->
         if (result is ApiResult.Success) {
             announce(PostChange.Reacted(id, result.data.reacted, result.data.reactionCount))

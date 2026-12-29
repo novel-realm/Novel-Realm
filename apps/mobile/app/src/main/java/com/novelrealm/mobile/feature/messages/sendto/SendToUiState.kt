@@ -1,33 +1,14 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
-import com.novelrealm.client.model.MessageKind
-import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.client.model.MessagingCandidateResponse
-import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messageoutbox.MESSAGE_LIMIT
-import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
-import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.paging.NextPage
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.ui.sendto.Recipient
+import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.ui.sendto.merged
 import java.util.UUID
-
-/** The message the item makes, as the server will keep it. */
-internal fun SendItem.draft(): MessageDraft = when (this) {
-    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card)
-    is SendItem.Post -> MessageDraft(kind = MessageKind.POST, post = post)
-}
-
-/** A person the item may go to; [reach] stays null until the server said what a first message would meet. */
-internal data class Recipient(val id: Long, val pseudo: String, val avatarUrl: String?,
-    val conversationId: Long? = null, val reach: MessagingReach? = null) {
-    val enabled get() = reach != MessagingReach.CLOSED && !pending
-    val pending get() = reach == MessagingReach.PENDING
-    val request get() = reach == MessagingReach.REQUEST
-}
-
-internal fun MessagingCandidateResponse.recipient() = Recipient(member.id, member.pseudo, member.avatarUrl,
-    conversationId, reach)
+import kotlinx.serialization.Serializable
 
 internal data class Delivery(
     val conversationId: Long? = null,
@@ -47,10 +28,12 @@ internal data class SendReceipt(val message: UiText, val conversationId: Long?, 
 /** [people] are those [found], which stay while the member types the next search. */
 internal data class SendToUiState(
     val item: SendItem? = null,
+    val start: SendStart = SendStart.Grid,
     val query: String = "",
     val found: String = "",
     val recents: List<Recipient> = emptyList(),
     val people: List<Recipient> = emptyList(),
+    val closed: Set<Long> = emptySet(),
     val nextPage: NextPage = NextPage(),
     val loading: Boolean = true,
     val error: UiText? = null,
@@ -82,9 +65,22 @@ internal data class SendToUiState(
     fun waiting(person: Recipient): Boolean = sent(person) && deliveries[person.id]?.waiting == true
 }
 
+@Serializable
+internal data class SendDraft(val picked: List<Recipient>, val query: String, val note: String, val spoiler: Boolean)
+
+/** Restore only the recipients still checked whose delivery has not reached the outbox. */
+internal fun SendToUiState.unsentDraft(): SendDraft? {
+    if (start is SendStart.Destinations) return null
+
+    val unsent = if (sending || done) emptyList() else picked.filterNot(::sent)
+
+    return SendDraft(unsent, query, note, spoiler)
+}
+
 internal sealed interface SendToAction {
     /** The sheet opens on [item], or comes back after a rotation with its pick. */
-    data class Open(val item: SendItem) : SendToAction
+    data class Open(val item: SendItem, val start: SendStart = SendStart.Grid, val draft: SendDraft? = null) :
+        SendToAction
 
     /** The sheet closed: what it was sending goes on, and says how it ended in [SendToUiState.receipts]. */
     data object Close : SendToAction
@@ -106,67 +102,49 @@ internal sealed interface SendToAction {
  * elsewhere stay in sight at the start, so a search never hides a check, and a person picked shows as picked.
  */
 internal fun SendToUiState.rows(): List<Recipient> {
-    val listed = (if (query.isBlank()) recents + people else people).distinctBy { it.id }
+    val listed = (if (query.isBlank()) merged(recents, people) else people).filterNot { it.id in closed }
     val shown = listed.mapTo(mutableSetOf()) { it.id }
     val picks = picked.associateBy { it.id }
 
     return picked.filterNot { it.id in shown } + listed.map { picks[it.id] ?: it }
 }
 
-internal fun SendToUiState.buttonLabel(): UiText = when {
-    sending -> UiText.Resource(R.string.messages_send_progress)
-    failed.isNotEmpty() -> UiText.Resource(R.string.messages_send_retry)
-    picked.size > 1 -> UiText.Plural(R.plurals.messages_send_many, picked.size)
-    else -> UiText.Resource(R.string.messages_send_label)
+private const val FACE_COUNT = 4
+
+internal fun SendToUiState.faces() = rows().take(FACE_COUNT)
+
+internal fun SendToUiState.started(start: SendStart, draft: SendDraft? = null): SendToUiState {
+    val person = (start as? SendStart.Pick)?.person
+
+    return copy(start = start, picked = draft?.picked ?: listOfNotNull(person), note = draft?.note.orEmpty(),
+        spoiler = draft?.spoiler == true).withFreshPicks()
 }
 
-/** The reach line of New message, for the people picked whose message will wait in their requests. */
-internal fun SendToUiState.reachLine(): UiText? {
-    val requests = picked.filter { it.request && !sent(it) }
+internal fun SendToUiState.reopened(item: SendItem?) =
+    SendToUiState(item = item, recents = recents, people = people.takeIf { found.isBlank() }.orEmpty(),
+        closed = closed, receipts = receipts)
 
-    return when {
-        requests.isEmpty() -> null
-        picked.size == 1 -> UiText.Resource(R.string.messages_send_request_one)
-        else -> UiText.Resource(R.string.messages_send_request_many, listOf(names(requests)))
-    }
-}
-
-internal fun SendToUiState.failureLine(): UiText? = failureOf(failed, deliveries)
-
-private fun failureOf(failed: List<Recipient>, deliveries: Map<Long, Delivery>): UiText? {
-    val reason = failed.firstNotNullOfOrNull { deliveries[it.id]?.error } ?: return null
-
-    return UiText.Resource(R.string.messages_send_failed, listOf(names(failed), reason))
-}
-
-/** How the item went to [people]: whom it did not reach comes first, then that it waits for the network. */
-internal fun receiptOf(people: List<Recipient>, deliveries: Map<Long, Delivery>): SendReceipt {
-    val theirs = people.mapNotNull { deliveries[it.id] }
-    val failure = failureOf(people.filter { deliveries[it.id]?.error != null }, deliveries)
-    val message = when {
-        failure != null -> failure
-        theirs.any { it.waiting } -> UiText.Resource(R.string.messages_send_receipt_waiting)
-        people.size > 1 -> UiText.Plural(R.plurals.messages_send_receipt_many, people.size)
-        else -> UiText.Resource(R.string.messages_send_receipt_one)
+/** The first letter keeps the faces shown whose name holds it: a friend is found before the server answers. */
+internal fun SendToUiState.searching(query: String): SendToUiState {
+    val kept = when {
+        query.isBlank() == this.query.isBlank() -> people
+        query.isBlank() -> emptyList()
+        else -> merged(recents, people).filter { it.pseudo.contains(query.trim(), ignoreCase = true) }
     }
 
-    return SendReceipt(message, people.singleOrNull()?.let { deliveries[it.id]?.conversationId },
-        holds = theirs.any { it.conversationId != null })
+    return copy(query = query, people = kept, nextPage = NextPage(), loading = true, error = null)
 }
 
-private const val NAMED = 2
+/** The rows of another search would pass for the answer to this one. */
+internal fun SendToUiState.searchFailed(reason: UiText) =
+    copy(people = if (found == query) people else emptyList(), loading = false, error = reason)
 
-private fun names(people: List<Recipient>): UiText = when {
-    people.size == 1 -> UiText.Raw(people.single().pseudo)
-    people.size == NAMED -> UiText.Resource(R.string.messages_send_names_two,
-        listOf(people[0].pseudo, people[1].pseudo))
-    else -> UiText.Plural(R.plurals.messages_send_names_many, people.size - NAMED,
-        listOf(people[0].pseudo, people[1].pseudo, people.size - NAMED))
-}
+/** A request just delivered turns pending. Its check must survive the change of reach. */
+internal fun SendToUiState.withFreshPicks(): SendToUiState {
+    val known = merged(recents, people).filter { it.reach != null }.associateBy { it.id }
 
-/** The kind of message the card makes: a quote, a chapter, else the novel. */
-private fun MessageShareResponse.kind(): MessageKind = when {
-    quoteId != null -> MessageKind.QUOTE
-    chapterId != null -> MessageKind.CHAPTER
-    else -> MessageKind.NOVEL
+    return copy(picked = picked.map { person ->
+        known[person.id]?.takeUnless { sent(person) || sending }
+            ?.let { it.copy(conversationId = it.conversationId ?: person.conversationId) } ?: person
+    }.filter { sending || sent(it) || (it.enabled && it.id !in closed) })
 }

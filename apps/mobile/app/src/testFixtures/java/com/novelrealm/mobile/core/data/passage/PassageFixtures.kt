@@ -2,13 +2,16 @@ package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.ChapterActivityResponse
+import com.novelrealm.client.model.ChapterQuoteResponse
 import com.novelrealm.client.model.EmojiTallyResponse
 import com.novelrealm.client.model.PageResponseQuoteResponse
 import com.novelrealm.client.model.PassageActivityResponse
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.client.model.PassageReactionResponse
+import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.core.data.anchor.AnchorTrio
+import com.novelrealm.mobile.core.data.anchor.blockHash
 
 private const val CREATED_AT = "2026-01-01T00:00:00Z"
 private const val QUOTE_PAGE_SIZE = 20
@@ -112,6 +115,38 @@ fun quote(id: Long, novelId: Long, chapterId: Long, quotedText: String = ""): Qu
     novelRef = null,
 )
 
+/** [quote] as the server lists it in its chapter, on the paragraph [blockIndex], where [paragraph] first says it. */
+fun chapterQuote(quote: QuoteResponse, blockIndex: Int, paragraph: String): ChapterQuoteResponse {
+    val start = paragraph.indexOf(quote.quotedText)
+
+    return ChapterQuoteResponse(
+        blockIndex = blockIndex,
+        endBlockIndex = null,
+        endOffset = start + quote.quotedText.length,
+        nextHash = null,
+        prevHash = null,
+        quote = quote,
+        rangeHash = null,
+        startOffset = start,
+        textHash = blockHash(paragraph),
+    )
+}
+
+/** Where the server keeps a quote of [chapterId], a chapter of the novel 7 without a locator, on one paragraph. */
+fun quoteAnchor(chapterId: Long, blockIndex: Int, textHash: String): QuoteAnchorResponse = QuoteAnchorResponse(
+    alive = true,
+    blockCount = 1,
+    blockIndex = blockIndex,
+    chapterId = chapterId,
+    chapterRef = null,
+    nextHash = null,
+    novelId = 7,
+    novelRef = null,
+    prevHash = null,
+    rangeHash = null,
+    textHash = textHash,
+)
+
 fun quotePage(
     content: List<QuoteResponse> = emptyList(),
     page: Int = 0,
@@ -124,3 +159,5 @@ fun quotePage(
     totalElements = totalElements,
     totalPages = totalPages,
 )
+
+internal fun QuoteRepository.inChapter(id: Long) = inChapter(id) { it }

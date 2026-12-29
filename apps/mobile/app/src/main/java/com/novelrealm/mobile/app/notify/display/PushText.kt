@@ -2,20 +2,17 @@ package com.novelrealm.mobile.app.notify.display
 
 import com.novelrealm.client.model.SocialNoticeResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.inbox.noticeHeadline
 import com.novelrealm.mobile.core.data.inbox.chapterLabel
+import com.novelrealm.mobile.core.data.inbox.headlineOf
 import com.novelrealm.mobile.core.data.inbox.publicationPreview
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
 data class PushText(val title: UiText, val body: UiText?)
 
 internal fun pushTextOf(message: PushMessage): PushText {
-    val row = message.notice
-    val actor = if (row.actorDeleted) UiText.Resource(R.string.common_deleted_account_label)
-        else row.actorPseudo?.takeIf(String::isNotBlank)?.let(UiText::Raw)
-    val title = row.noticeHeadline(listOfNotNull(actor), row.eventCount)
+    val notice = message.notice
 
-    return PushText(title.text, row.publicationPreview() ?: placeOf(row))
+    return PushText(headlineOf(listOf(notice)).text, notice.publicationPreview() ?: placeOf(notice))
 }
 
 /** Keeps the novel title as content while localizing the chapter label. */

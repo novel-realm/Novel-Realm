@@ -24,6 +24,7 @@ enum class SyncedPreferenceKey(val key: String, val kind: Kind) {
     READER_MARGIN("reader.margin", Kind.INT),
     IN_TEXT_COMMENTS("inTextComments", Kind.BOOLEAN),
     IN_TEXT_REACTIONS("inTextReactions", Kind.BOOLEAN),
+    IN_TEXT_QUOTES("inTextQuotes", Kind.BOOLEAN),
 
     /** The uuid of the category a novel joins when it enters the library, empty for the default category. */
     DEFAULT_CATEGORY("defaultCategory", Kind.STRING),

@@ -67,5 +67,6 @@ class BookOpenerViewModelTest {
         assertEquals(ReaderRoute.discussion(9), OpenedBook.Chapter(9, openComments = true).route())
         assertEquals(ReaderRoute(9, commentId = NO_COMMENT), ReaderRoute.discussion(9))
         assertEquals(ReaderRoute(9), OpenedBook.Chapter(9).route())
+        assertEquals(ReaderRoute(9, 2, quoteId = 6), OpenedBook.Chapter(9, 2, quoteId = 6).route())
     }
 }

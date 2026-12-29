@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.passage
 
-import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.QuoteResponse
@@ -10,16 +9,13 @@ import com.novelrealm.mobile.core.data.carddesign.toDesign
 import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 
 /**
- * Where a quote card comes from: a quote already kept ([quoteId], and [postId] once published), or a selection of the
- * reader, whose quote the card editor keeps itself from [chapterId] and [anchor]. [design] is the card the server
- * keeps for the quote, drawn on the photo at [photoUrl] when it has one.
+ * Where a quote card comes from: a kept quote, by [quoteId], and by [postId] once published. [design] is the card the
+ * server keeps for the quote, drawn on the photo at [photoUrl] when it has one.
  */
 data class CardSource(
     val passage: CardPassage,
     val quoteId: Long? = null,
     val postId: Long? = null,
-    val chapterId: Long? = null,
-    val anchor: CreateQuoteRequest? = null,
     val design: QuoteCard? = null,
     val photoUrl: String? = null,
     val cardUpdatedAt: String? = null,
@@ -48,7 +44,7 @@ data class CardSource(
             saved(it, share.quoteId, null, share.card)
         }
 
-        private fun saved(passage: CardPassage, quote: Long?, post: Long?, card: QuoteCardResponse?) =
+        internal fun saved(passage: CardPassage, quote: Long?, post: Long?, card: QuoteCardResponse?) =
             CardSource(passage, quote, post, design = card?.design?.toCard(), photoUrl = card?.photoUrl,
                 cardUpdatedAt = card?.updatedAt)
     }

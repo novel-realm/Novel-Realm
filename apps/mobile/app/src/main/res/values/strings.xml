@@ -56,6 +56,7 @@
     <!-- Shares an item in a direct message. -->
     <string name="common_send_in_message">Send in a message</string>
     <string name="common_open_novel">Open novel</string>
+    <string name="common_open_quote">Open quote</string>
     <string name="common_remove_favorite">Remove from favorites</string>
     <string name="common_offline_title">Offline</string>
     <string name="common_no_results_empty">No results found</string>
@@ -95,6 +96,18 @@
     <string name="common_novel_label">Novel</string>
     <!-- A post of the Feed. -->
     <string name="common_post_label">Post</string>
+    <!-- Two names, alone or as the subject of a sentence. Each one is a member’s name or the title of a novel. -->
+    <string name="common_names_pair">%1$s and %2$s</string>
+    <!-- One name and how many others, alone or as the subject of a sentence. %1$s: a member’s name. -->
+    <plurals name="common_name_and_others">
+        <item quantity="one">%1$s and %2$d other</item>
+        <item quantity="other">%1$s and %2$d others</item>
+    </plurals>
+    <!-- Two names and how many others. %1$s and %2$s: members’ names or titles of novels. -->
+    <plurals name="common_names_pair_and_others">
+        <item quantity="one">%1$s, %2$s and %3$d other</item>
+        <item quantity="other">%1$s, %2$s and %3$d others</item>
+    </plurals>
 
     <!-- error -->
 
@@ -223,6 +236,7 @@
     <string name="ui_post_unlike_description">Unlike</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_post_like_description">Like</string>
+    <string name="ui_show_likes_description">See who liked this</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_post_expand_image_description">Enlarge image</string>
     <string name="ui_post_show_more_label">Show more</string>
@@ -485,6 +499,7 @@
     <string name="ui_attachment_quote_filter_description">Filter by novel</string>
     <string name="ui_attachment_quote_book_label">%1$s · %2$s</string>
     <string name="ui_attachment_quote_label">%1$s · ch. %2$s · %3$s</string>
+    <string name="ui_attachment_quote_yesterday_label">Yesterday</string>
     <string name="ui_attachment_published_label">Already published</string>
     <string name="ui_chapter_whole_novel_label">Whole novel</string>
     <string name="ui_card_placeholder">Your quote</string>
@@ -502,19 +517,12 @@
     <!-- %1$s is the title, shown in italics. -->
     <string name="ui_person_also_reads_label">Also reads %1$s</string>
     <string name="ui_person_active_label">Active this month</string>
-    <!-- %1$s is the member’s name. -->
-    <string name="ui_person_followed_one_label">Followed by %1$s</string>
-    <!-- %1$s and %2$s are member names. -->
-    <string name="ui_person_followed_two_label">Followed by %1$s and %2$s</string>
+    <!-- %1$s: one name, two names, or a name and how many others. -->
+    <string name="ui_person_followed_by_label">Followed by %1$s</string>
     <!-- %1$d is the number of shared novels. -->
     <plurals name="ui_person_shared_count">
         <item quantity="one">%1$d novel in common</item>
         <item quantity="other">%1$d novels in common</item>
-    </plurals>
-    <!-- %1$s is the first member’s name, %2$d the number of others. -->
-    <plurals name="ui_person_other_followers_count">
-        <item quantity="one">Followed by %1$s and %2$d other</item>
-        <item quantity="other">Followed by %1$s and %2$d others</item>
     </plurals>
     <!-- Spoken by TalkBack. -->
     <string name="ui_person_private_description">Private profile</string>
@@ -622,7 +630,6 @@
     <string name="notification_dm_request_title">New message request</string>
     <string name="notification_dm_accepted_title">%1$s accepted your message request</string>
     <string name="notification_dm_reaction_title">%1$s reacted to your message</string>
-    <string name="notification_post_like_title">%1$s liked your post</string>
     <string name="notification_post_reply_title">%1$s replied to your post</string>
     <string name="notification_channel_direct_title">Direct messages</string>
     <string name="notification_channel_social_title">Comment replies</string>
@@ -1039,6 +1046,9 @@
     <string name="feed_post_deleted_message">Post deleted</string>
     <string name="feed_review_deleted_message">Review deleted</string>
     <string name="feed_like_failed_message">Couldn’t save your like.</string>
+    <!-- Title of the list of members who liked a post or a reply. %1$d is their count. -->
+    <string name="feed_likes_title">Likes · %1$d</string>
+    <string name="feed_likes_load_error_message">Couldn’t load likes</string>
     <string name="feed_copy_text_label">Copy text</string>
     <!-- Spoken by TalkBack on the post actions button. -->
     <string name="feed_post_actions_description">Post actions</string>
@@ -1064,7 +1074,7 @@
     <!-- Notice of a post opened from a notification whose reply could not be reached. -->
     <string name="feed_published_view_label">View post</string>
     <string name="feed_publish_retry_label">Try publishing again</string>
-    <string name="feed_publish_to_feed_label">Publish to Feed</string>
+    <string name="feed_publish_to_feed_label">Post to the feed</string>
     <string name="feed_empty_first_post">Be the first to post</string>
     <!-- State shown at the end of the Following tab. -->
     <!-- State for a post waiting to be sent. -->
@@ -1127,38 +1137,31 @@
     <string name="inbox_notice_mark_read_label">Mark as read</string>
     <!-- Spoken by TalkBack when the notice has not been read. -->
     <string name="inbox_notice_unread_state">Unread</string>
-    <!-- Spoken by TalkBack on the member link. -->
-    <string name="inbox_notice_open_profile_description">View profile</string>
     <!-- Fallback actor in a notification headline. -->
     <string name="inbox_notice_someone_name">Someone</string>
     <!-- Headline of a reply notification. %1$s is the actor’s name. -->
     <string name="inbox_notice_reply_headline">%1$s replied to your comment</string>
     <!-- Headline of a mention notification. %1$s is the actor’s name. -->
     <string name="inbox_notice_mention_headline">%1$s mentioned you</string>
-    <!-- Headline of a single reaction notification. %1$s is the actor’s name. -->
-    <string name="inbox_notice_reaction_one_headline">%1$s reacted to your comment</string>
-    <!-- Headline of two named reactions. Both arguments are actor names. -->
-    <string name="inbox_notice_reaction_two_headline">%1$s and %2$s reacted to your comment</string>
-    <!-- Headline of grouped reactions. %1$s is the latest actor; %2$d is the number of others. -->
-    <plurals name="inbox_notice_reaction_many_headline">
-        <item quantity="one">%1$s and %2$d other reacted to your comment</item>
-        <item quantity="other">%1$s and %2$d others reacted to your comment</item>
+    <!-- Headline of the reactions to a comment on a chapter, for one or several people. %1$s: one name, two names, or a name and how many others. -->
+    <plurals name="inbox_notice_reaction_headline">
+        <item quantity="one">%1$s reacted to your comment</item>
+        <item quantity="other">%1$s reacted to your comment</item>
     </plurals>
-    <!-- Headline of a single new follower. %1$s is the actor’s name. -->
-    <string name="inbox_notice_follower_one_headline">%1$s followed you</string>
-    <!-- Headline of two named new followers. Both arguments are actor names. -->
-    <string name="inbox_notice_follower_two_headline">%1$s and %2$s followed you</string>
-    <!-- Headline of grouped new followers. %1$s is the latest actor; %2$d is the number of others. -->
-    <plurals name="inbox_notice_follower_many_headline">
-        <item quantity="one">%1$s and %2$d other followed you</item>
-        <item quantity="other">%1$s and %2$d others followed you</item>
+    <!-- Headline of the hearts on a comment of a post, for one or several people. %1$s: one name, two names, or a name and how many others. -->
+    <plurals name="inbox_notice_comment_like_headline">
+        <item quantity="one">%1$s liked your comment</item>
+        <item quantity="other">%1$s liked your comment</item>
     </plurals>
-    <!-- Headline of two named likes of a post. Both arguments are actor names. -->
-    <string name="inbox_notice_like_two_headline">%1$s and %2$s liked your post</string>
-    <!-- Headline of grouped likes of a post. %1$s is the latest actor; %2$d is the number of others. -->
-    <plurals name="inbox_notice_like_many_headline">
-        <item quantity="one">%1$s and %2$d other liked your post</item>
-        <item quantity="other">%1$s and %2$d others liked your post</item>
+    <!-- Headline of the hearts on a post, for one or several people. %1$s: one name, two names, or a name and how many others. -->
+    <plurals name="inbox_notice_post_like_headline">
+        <item quantity="one">%1$s liked your post</item>
+        <item quantity="other">%1$s liked your post</item>
+    </plurals>
+    <!-- Headline of the new followers, one or several. %1$s: one name, two names, or a name and how many others. -->
+    <plurals name="inbox_notice_follower_headline">
+        <item quantity="one">%1$s followed you</item>
+        <item quantity="other">%1$s followed you</item>
     </plurals>
     <!-- Headline of a follow request. %1$s is the actor’s name. -->
     <string name="inbox_notice_request_headline">%1$s wants to follow you</string>
@@ -1315,11 +1318,6 @@
     <string name="member_not_following_anyone_empty">You aren’t following anyone</string>
     <!-- %1$s: the member’s display name. -->
     <string name="member_not_followed_by_member_empty">%1$s isn’t following anyone</string>
-    <!-- A request row label. %1$s: the names of the requesters; %2$d: the number of other requesters. -->
-    <plurals name="member_request_names_and_others">
-        <item quantity="one">%1$s and %2$d other</item>
-        <item quantity="other">%1$s and %2$d others</item>
-    </plurals>
     <!-- A request row label. %1$d: the number of follow requests sent. -->
     <plurals name="member_sent_requests_count">
         <item quantity="one">%1$d request sent</item>
@@ -1330,8 +1328,6 @@
         <item quantity="one">%1$d pending request</item>
         <item quantity="other">%1$d pending requests</item>
     </plurals>
-    <!-- %1$s: the first group of requester names; %2$s: the last requester name. -->
-    <string name="member_request_names_pair">%1$s and %2$s</string>
     <string name="member_view_requests_description">View requests</string>
     <!-- Search field hint. -->
     <string name="member_search_readers_hint">Search for readers</string>
@@ -1382,8 +1378,6 @@
     <string name="messages_bubble_reply_peer_to_own">%1$s replied to their message</string>
     <string name="messages_share_novel_label">Novel</string>
     <string name="messages_share_post_unavailable_message">Post unavailable</string>
-    <!-- Spoken by TalkBack on the member row. -->
-    <string name="messages_conversation_view_profile_description">View profile</string>
     <!-- Spoken by TalkBack while the member is typing. -->
     <string name="messages_conversation_typing_state">typing…</string>
     <!-- Spoken by TalkBack when the conversation is muted. -->
@@ -1473,7 +1467,6 @@
     <string name="messages_mailbox_report_label">Report</string>
     <string name="messages_mailbox_block_label">Block</string>
     <string name="messages_mailbox_mark_read_label">Mark as read</string>
-    <string name="messages_mailbox_view_profile_label">View profile</string>
     <string name="messages_mailbox_delete_label">Delete conversation</string>
     <string name="messages_mailbox_archive_label">Archive</string>
     <string name="messages_mailbox_unarchive_label">Unarchive</string>
@@ -1513,11 +1506,6 @@
     <string name="messages_send_failed">Not sent to %1$s · %2$s</string>
     <string name="messages_send_closed">Doesn’t accept your messages</string>
     <string name="messages_send_note_hint">Add a message</string>
-    <!-- A quote shared as the whole preview. %1$s is member provided text. -->
-    <!-- %1$s and %2$s are member handles. -->
-    <string name="messages_send_names_two">%1$s and %2$s</string>
-    <!-- %1$s and %2$s are member handles; %3$d is the count of additional members. -->
-    <plurals name="messages_send_names_many"><item quantity="one">%1$s, %2$s and %3$d other</item><item quantity="other">%1$s, %2$s and %3$d others</item></plurals>
     <string name="messages_send_view">View</string>
     <string name="messages_preview_novel_label">Novel</string>
     <!-- Spoken by TalkBack on the add attachment button. -->
@@ -1574,10 +1562,6 @@
     <plurals name="messages_start_followers"><item quantity="one">%1$d follower</item><item quantity="other">%1$d followers</item></plurals>
     <!-- %1$s is the localized month and year. -->
     <string name="messages_start_since">Since %1$s</string>
-    <!-- Novel titles are member visible content. -->
-    <string name="messages_start_two_titles">%1$s and %2$s</string>
-    <!-- Novel titles are content; %3$d is the number of additional novels. -->
-    <plurals name="messages_start_many_titles"><item quantity="one">%1$s, %2$s and %3$d other</item><item quantity="other">%1$s, %2$s and %3$d others</item></plurals>
     <!-- Number of shared novels. %1$d is the count. -->
     <plurals name="messages_start_common_novels"><item quantity="one">%1$d novel in common</item><item quantity="other">%1$d novels in common</item></plurals>
     <!-- %1$s is the member’s handle. -->
@@ -1783,15 +1767,10 @@
         <item quantity="one">%1$d following</item>
         <item quantity="other">%1$d following</item>
     </plurals>
-    <!-- A profile link. %1$s: one follower the viewer follows. -->
-    <string name="profile_known_followers_single">You also follow %1$s</string>
-    <!-- A profile link. %1$s: first name; %2$s: second name. -->
-    <string name="profile_known_followers_pair">You also follow %1$s and %2$s</string>
-    <!-- A profile link. %1$s: names already displayed; %2$d: other followers the viewer follows. -->
-    <plurals name="profile_known_followers_with_others">
-        <item quantity="one">You also follow %1$s and %2$d other</item>
-        <item quantity="other">You also follow %1$s and %2$d others</item>
-    </plurals>
+    <!-- A profile link to the followers the viewer follows too. %1$s: one name or two. -->
+    <string name="profile_known_followers_label">You also follow %1$s</string>
+    <!-- The same link when there are more of them. %1$s: one name or two, then how many others. -->
+    <string name="profile_known_followers_with_others">You also follow %1$s</string>
     <string name="profile_accent_banner_label">Banner colors</string>
     <string name="profile_accent_none_label">No accent</string>
     <string name="profile_accent_crimson_label">Crimson</string>
@@ -1936,8 +1915,6 @@
     <string name="profile_preview_notice">Preview: your profile as other members see it</string>
     <string name="profile_title">Profile</string>
     <string name="profile_unavailable">Profile unavailable</string>
-    <!-- TalkBack action on a quote card. -->
-    <string name="profile_quote_open_description">Open quote</string>
     <!-- TalkBack label for the actions available on a quote card. -->
     <string name="profile_quote_actions_description">Quote actions</string>
     <string name="profile_quote_card_description">Quote card</string>
@@ -1976,7 +1953,6 @@
     <!-- %1$s: novel title. -->
     <string name="profile_showcase_replace_description">Replace %1$s</string>
     <string name="profile_shelf_empty">Category is empty</string>
-    <string name="profile_quote_share_failed">Couldn’t share the card.</string>
     <string name="profile_quote_pin_failed">Couldn’t pin the quote.</string>
     <string name="profile_quote_removed_message">Quote deleted</string>
     <string name="profile_quote_withdrawn_message">Post removed</string>
@@ -2014,8 +1990,6 @@
     <!-- Snackbar message after an image is saved from the quote gallery. -->
     <!-- Snackbar message when an image from the quote gallery could not be saved. -->
     <string name="quote_gallery_save_failed_message">Couldn’t save the image. Free up some space and try again.</string>
-    <!-- Snackbar message when a quote card could not be shared. -->
-    <string name="quote_gallery_share_failed_message">Couldn’t share the card.</string>
     <!-- Snackbar message after a quote card style is saved. -->
     <!-- Snackbar message after a saved quote card style is removed. -->
     <string name="quote_style_removed_message">Style removed</string>
@@ -2023,6 +1997,8 @@
     <string name="quote_photo_open_failed_message">Couldn’t open this photo.</string>
     <!-- Snackbar message when the quote card could not be saved. -->
     <string name="quote_card_save_failed_message">Couldn’t save the card.</string>
+    <!-- Snackbar message when a quote card could not be shared. -->
+    <string name="quote_card_share_failed_message">Couldn’t share the card.</string>
     <!-- Snackbar message after an image is saved. -->
     <!-- Snackbar message after an image is saved to the gallery. -->
     <!-- Snackbar message after an image is copied. -->
@@ -2067,8 +2043,6 @@
     <string name="quote_backdrop_cover_color_three_label">Cover color 3</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_backdrop_auto_label">Automatic</string>
-    <!-- Status shown in the quote editor when the quote could not be saved. -->
-    <string name="quote_card_not_saved_message">Quote not saved</string>
     <!-- Instruction below the card for moving and resizing text. -->
     <string name="quote_arrange_drag_hint">Drag text, pinch to resize</string>
     <!-- Short label in the quote card editor. -->
@@ -2099,6 +2073,8 @@
     <string name="quote_share_view_label">View</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_share_more_label">More</string>
+    <string name="quote_share_search_label">Search</string>
+    <string name="quote_share_other_label">Other app</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_signature_chapter_label">Chapter</string>
     <!-- Short label in the quote card editor. -->
@@ -2274,14 +2250,13 @@
     <string name="reader_quote_moved_notice">The quoted passage is no longer in the chapter: the text changed since.</string>
     <!-- Accessibility description read by TalkBack. -->
     <string name="reader_orphan_comments_description">Open the comments without a passage</string>
-    <!-- Short label or message in the reader. -->
-    <string name="reader_quote_saved_message">Quote saved</string>
-    <!-- Short label or message in the reader. -->
-    <string name="reader_quote_create_card_label">Create a card</string>
+    <string name="reader_quote_customize_label">Customize</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_quote_previous_word_action">Previous word</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_quote_next_word_action">Next word</string>
+    <!-- TalkBack action on a paragraph that holds a kept quote. %1$s: the words of the quote. -->
+    <string name="reader_quote_open_action">Open quote. %1$s</string>
     <!-- Accessibility description read by TalkBack. -->
     <string name="reader_quote_selection_start_description">Selection start</string>
     <!-- Accessibility description read by TalkBack. -->
@@ -2350,6 +2325,7 @@
     <string name="reader_settings_inline_comments_label">Comments in the text</string>
     <!-- Label for paragraph reaction setting. -->
     <string name="reader_settings_paragraph_reactions_label">Reactions under paragraphs</string>
+    <string name="reader_settings_inline_quotes_label">Quotes in the text</string>
     <!-- Label for the hide spoilers setting. -->
     <string name="reader_settings_hide_spoilers_label">Hide spoilers</string>
     <string name="reader_settings_spoiler_info">This setting applies to unread chapters. Content marked Spoiler stays hidden.</string>

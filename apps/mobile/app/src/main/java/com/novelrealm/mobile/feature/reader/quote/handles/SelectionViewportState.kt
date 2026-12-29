@@ -57,17 +57,10 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
         return quote.layout.caret(point, boundary)?.let { SelectionHandle(boundary, it.translate(-documentOrigin)) }
     }
 
-    fun center(): Offset? {
-        val start = handle(QuoteBoundary.START)?.caret
-        val end = handle(QuoteBoundary.END)?.caret
-
-        return if (start == null || end == null) null else bounds.topLeft + (start.center + end.center) / 2f
-    }
-
     fun begin(finger: Offset, radius: Float, touchRadius: Float): Boolean {
         val range = quote.range
 
-        if (range == null || quote.uiState.isSaving) return false
+        if (range == null) return false
 
         val handles = QuoteBoundary.entries.mapNotNull(::handle).filter { it.target(radius,
             touchRadius, bounds)?.contains(finger) == true }
@@ -97,7 +90,7 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
     fun paragraphUnder(finger: Offset): Pair<Int, Offset>? = quote.layout.paragraphUnder(documentOrigin + finger)
 
     fun selectWordAt(finger: Offset): Boolean {
-        val under = paragraphUnder(finger).takeUnless { quote.uiState.isSaving } ?: return false
+        val under = paragraphUnder(finger) ?: return false
 
         return quote.selectWord(under.first, under.second)
     }

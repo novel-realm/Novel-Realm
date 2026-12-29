@@ -141,6 +141,27 @@ class QuoteRangeTest {
     }
 
     @Test
+    fun aQuoteStartsAndStopsWithItsWordsWhateverSpacesAndEmptyParagraphsTheHandlesTook() {
+        val spaced = listOf("Il pleut. ", " ", " Sur  la mer. ")
+        val whole = QuoteRange(QuotePosition(0, 0), QuotePosition(2, spaced[2].length))
+
+        assertEquals(word, QuoteRange.inBlock(1, 3, 7).aroundWords(blocks))
+        assertEquals(word, word.aroundWords(blocks))
+        assertEquals(QuoteRange(whole.start, QuotePosition(2, spaced[2].length - 1)), whole.aroundWords(spaced))
+        assertEquals(QuoteRange.inBlock(2, 1, 4),
+            QuoteRange(QuotePosition(0, 9), QuotePosition(2, 6)).aroundWords(spaced))
+    }
+
+    @Test
+    fun aSelectionOfSpacesOrOfATextThatChangedStaysAsItIs() {
+        val space = QuoteRange.inBlock(1, 3, 4)
+        val outside = QuoteRange.inBlock(1, 3, 40)
+
+        assertEquals(space, space.aroundWords(blocks))
+        assertEquals(outside, outside.aroundWords(blocks))
+    }
+
+    @Test
     fun aRestoredSelectionRequiresBothParagraphsAndOffsetsToStillExist() {
         val range = QuoteRange(QuotePosition(0, 3), QuotePosition(2, 2))
         assertTrue(range.fits(blocks))

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDarkSystemBars
+import com.novelrealm.mobile.core.designsystem.surface.NrHiddenBars
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
@@ -50,7 +52,6 @@ import com.novelrealm.mobile.feature.quote.ambient.ForgeAmbient
 import com.novelrealm.mobile.feature.quote.gallery.chrome.GalleryActions
 import com.novelrealm.mobile.feature.quote.gallery.chrome.GalleryEffects
 import com.novelrealm.mobile.feature.quote.gallery.chrome.GalleryTopBar
-import com.novelrealm.mobile.feature.quote.gallery.chrome.StatusBarShown
 import com.novelrealm.mobile.feature.quote.gallery.chrome.rememberGallerySave
 import com.novelrealm.mobile.feature.quote.gallery.page.GalleryPage
 import com.novelrealm.mobile.feature.quote.gallery.page.PageEvents
@@ -72,6 +73,8 @@ internal fun GalleryScreen(navigation: GalleryNavigation, modifier: Modifier = M
         val item = latest.value.current
         val command = (action as? GalleryAction.Run)?.command
 
+        if (action is GalleryAction.Show) navigation.onPage(action.index)
+
         when {
             action == GalleryAction.Close -> navigation.onBack()
             command == GalleryCommand.SAVE -> save()
@@ -84,7 +87,6 @@ internal fun GalleryScreen(navigation: GalleryNavigation, modifier: Modifier = M
         }
     }
 
-    NrDarkSystemBars()
     GalleryEffects(state, viewModel::onAction)
     NovelRealmTheme(materialAppearance().inTheDark()) {
         NrSurface(NrSurfaceSpec(shape = NrShape.none, tint = NrSurfaceTint(NrPigment.black, colors.ink)),
@@ -107,7 +109,7 @@ internal fun GalleryContent(state: GalleryUiState, onAction: (GalleryAction) -> 
     var width by remember { mutableIntStateOf(0) }
 
     PrintRequests(pager.currentPage, width, onAction)
-    StatusBarShown(chromeShown)
+    GalleryBars(chromeShown)
 
     Box(modifier.fillMaxSize()) {
         GalleryRoom(state, pager.currentPage, Modifier.fillMaxSize().graphicsLayer { alpha = 1f - drop.progress() })
@@ -136,6 +138,12 @@ internal fun GalleryContent(state: GalleryUiState, onAction: (GalleryAction) -> 
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility))
     }
 }
+
+/** The status bar follows the chrome: hidden with it, a swipe from the edge shows it a moment. */
+@Composable
+@NonRestartableComposable
+private fun GalleryBars(chromeShown: Boolean) =
+    NrDarkSystemBars(if (chromeShown) NrHiddenBars.NONE else NrHiddenBars.STATUS)
 
 /** Once the pager has a [width], the prints of the viewer: all of them at each width, and the [page] shown. */
 @Composable

@@ -7,7 +7,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -31,9 +31,15 @@ import kotlin.math.roundToInt
 internal const val HEADING_ITEMS = 1
 
 private const val FULL_PERCENT = 100
-private const val NO_ANCHOR = -1
 
 private const val LAST_OFFSET = OFFSET_SCALE - 1
+
+private const val KEPT_BLOCK = "block"
+private const val KEPT_OFFSET = "offset"
+private const val KEPT_BELOW = "below"
+private const val KEPT_WIDTH = "width"
+private const val KEPT_HEIGHT = "height"
+private const val KEPT_SHIFT = "shift"
 
 /**
  * The type of the page, which lays its paragraphs out: [measurer] measures them as `BasicText` draws them, with
@@ -93,6 +99,8 @@ class ChapterList internal constructor(
         get() = listSize.takeIf { it.width > 0 && it.height > 0 } ?: type?.estimate ?: IntSize.Zero
 
     private val textWidth: Int get() = (size.width - 2 * (type?.inset ?: 0)).coerceAtLeast(1)
+
+    internal val lineSize get() = IntSize(textWidth, type?.lineHeight?.roundToInt() ?: 0)
 
     internal fun gapAbove(block: Int): Int = if (block > 0) type?.gap ?: 0 else 0
 
@@ -237,24 +245,24 @@ class ChapterList internal constructor(
     }
 
     companion object {
-        /**
-         * Keeps the visit of the page across a rotation or the death of the process: whether it took its place, and
-         * its first line on screen, which the recreated page shows again whatever the width of its new window. Under
-         * the text, in the discussion, it keeps how far down the end of the chapter it was.
-         */
-        internal fun saver(blocks: List<String>): Saver<ChapterList, Any> = listSaver(
+        internal fun saver(blocks: List<String>): Saver<ChapterList, Any> = mapSaver(
             save = { page ->
-                val anchor = page.topAnchor()
+                if (!page.visit.initialized) return@mapSaver emptyMap()
 
-                if (!page.visit.initialized) emptyList()
-                else listOf(anchor?.block ?: NO_ANCHOR, anchor?.offset ?: 0, page.belowText() ?: NO_ANCHOR)
+                val anchor = page.topAnchor()
+                val (index, offset) = page.target(anchor)
+                val top = page.state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset
+
+                mapOf(KEPT_BLOCK to anchor?.block, KEPT_OFFSET to anchor?.offset, KEPT_BELOW to page.belowText(),
+                    KEPT_WIDTH to page.lineSize.width, KEPT_HEIGHT to page.lineSize.height,
+                    KEPT_SHIFT to (top?.let { -it - offset } ?: 0))
             },
             restore = { values ->
-                val anchor = values.takeIf { it.size > 2 && it[0] != NO_ANCHOR }?.let { TextAnchor(it[0], it[1]) }
-                val below = values.getOrNull(2)?.takeIf { it != NO_ANCHOR }
+                val anchor = (values[KEPT_BLOCK] as? Int)?.let { TextAnchor(it, values[KEPT_OFFSET] as? Int ?: 0) }
+                val line = IntSize(values[KEPT_WIDTH] as? Int ?: 0, values[KEPT_HEIGHT] as? Int ?: 0)
+                val kept = PageOpening.Kept(anchor, values[KEPT_BELOW] as? Int, line, values[KEPT_SHIFT] as? Int ?: 0)
 
-                ChapterList(LazyListState(), blocks,
-                    ReaderPageVisit(PageOpening.Kept(anchor, below), initialized = values.isNotEmpty()))
+                ChapterList(LazyListState(), blocks, ReaderPageVisit(kept, initialized = true))
             },
         )
     }
@@ -265,15 +273,17 @@ private fun ChapterList.belowText(): Int? =
     state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index >= endItem }?.let { -it.offset }
 
 /** Shows [anchor] at the top from the next layout, the first one included. */
-internal fun ChapterList.requestScrollTo(anchor: TextAnchor?) {
+internal fun ChapterList.requestScrollTo(anchor: TextAnchor?, shift: Int = 0) {
     val (index, offset) = target(anchor)
 
-    state.requestScrollToItem(index, offset)
+    state.requestScrollToItem(index, offset + shift)
 }
 
 /** Shows the page where it was left, from the next layout, the first one included. */
-internal fun ChapterList.requestScrollTo(kept: PageOpening.Kept) =
-    if (kept.below == null) requestScrollTo(kept.anchor) else state.requestScrollToItem(endItem, kept.below)
+internal fun ChapterList.requestScrollTo(kept: PageOpening.Kept) {
+    if (kept.below != null) state.requestScrollToItem(endItem, kept.below)
+    else requestScrollTo(kept.anchor, if (kept.lineSize == lineSize) kept.shift else 0)
+}
 
 /** The item and its scroll offset that bring [position] to the top of the list, the heading for the start. */
 internal fun ChapterList.target(position: ChapterPosition): Pair<Int, Int> {

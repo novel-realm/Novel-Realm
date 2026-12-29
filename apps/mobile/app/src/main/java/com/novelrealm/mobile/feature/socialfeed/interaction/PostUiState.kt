@@ -28,8 +28,15 @@ data class PostUiState(
     val open get() = post != null && removed == null && veil == null
 }
 
-internal fun PostUiState.hearted(reacted: Boolean, count: Long): PostUiState =
-    copy(post = post?.copy(reacted = reacted, reactionCount = count), notice = null)
+/** The post with its heart as the member's tap leaves it, before the server answers. */
+internal fun SocialPostResponse.withHeartToggled(): SocialPostResponse =
+    copy(reacted = !reacted, reactionCount = (reactionCount + if (reacted) -1 else 1).coerceAtLeast(0))
+
+internal fun PostUiState.hearted(id: Long, reacted: Boolean, count: Long, message: UiText? = null): PostUiState {
+    if (post?.id != id || post.deleted || removed != null) return this
+
+    return copy(post = post.copy(reacted = reacted, reactionCount = count), notice = message)
+}
 
 internal fun PostUiState.withPendingRemovals(): PostUiState {
     val shown = if (post != null && (discussion.isLoading || discussion.error != null)) {

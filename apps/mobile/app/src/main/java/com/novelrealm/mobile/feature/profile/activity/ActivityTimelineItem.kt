@@ -33,6 +33,7 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -45,7 +46,7 @@ import com.novelrealm.mobile.core.ui.activity.PostBookCard
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
 import com.novelrealm.mobile.core.ui.activity.PostModerationLabel
 import com.novelrealm.mobile.core.ui.activity.editLabel
-import com.novelrealm.mobile.core.ui.count.compactCount
+import com.novelrealm.mobile.core.designsystem.count.compactCount
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import com.novelrealm.mobile.core.ui.postcaption.PostVeil
 import com.novelrealm.mobile.core.ui.postcaption.postVeil
@@ -79,7 +80,9 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
     var choosing by rememberSaveable(post.id) { mutableStateOf(false) }
     val menu: (() -> Unit)? = if (events.author == null) null else ({ choosing = true })
 
-    if (choosing && events.author != null) AuthorPostSheet(post, events.author) { choosing = false }
+    NrSheetPresence(events.author.takeIf { choosing }, { choosing = false }) { author, exit ->
+        AuthorPostSheet(post, author, exit)
+    }
 
     Box(modifier.fillMaxWidth().combinedClickable(onLongClick = menu,
         onLongClickLabel = stringResource(R.string.ui_post_actions_description), onClick = { events.onOpen(revealed) })

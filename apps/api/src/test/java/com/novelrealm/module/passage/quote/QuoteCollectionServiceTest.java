@@ -1,15 +1,21 @@
 package com.novelrealm.module.passage.quote;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,9 +24,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
 import com.novelrealm.module.catalog.chapter.ChapterLookupService;
+import com.novelrealm.module.catalog.chapter.ChapterNotFoundException;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.LocatorServiceTest.FixedLocators;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
@@ -28,8 +36,19 @@ import com.novelrealm.module.catalog.novel.NovelResponse;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
 import com.novelrealm.module.passage.quote.QuoteRepository.ChapterQuoteCountProjection;
+import com.novelrealm.module.passage.quote.QuoteRepository.PublishedQuoteProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.QuoteSearch;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardLook;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardPicture;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardPictureSource;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardRatio;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardSignature;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardTemplate;
+import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardTint;
+import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
 import com.novelrealm.module.passage.quotecard.QuoteCardService;
 
 class QuoteCollectionServiceTest {
@@ -38,23 +57,33 @@ class QuoteCollectionServiceTest {
     private static final long READER_ID = 3L;
     private static final long NOVEL_ID = 7L;
     private static final long OTHER_NOVEL_ID = 8L;
+    private static final QuoteCardRequest DESIGN = new QuoteCardRequest(QuoteCardRequest.SCHEMA,
+            new CardLook(CardTemplate.PAGE, CardTint.AUTO, null, null, null), CardRatio.PORTRAIT,
+            new CardPicture(CardPictureSource.COVER, null, null, 1), new CardSignature(true, true, false),
+            null, null, null, null);
 
     private final QuoteRepository quoteRepository = mock(QuoteRepository.class);
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
+    private final QuoteCardService quoteCards = mock(QuoteCardService.class);
     private final FixedLocators locators = new FixedLocators();
     private final QuoteCollectionService service =
             new QuoteCollectionService(quoteRepository, chapterCatalog, novelCatalog, userDirectory,
-                    mock(QuoteCardService.class), locators.service());
+                    quoteCards, locators.service());
 
     @BeforeEach
     void signIn() {
         when(userDirectory.requireIdByEmail(EMAIL)).thenReturn(READER_ID);
-        when(chapterCatalog.chaptersByIds(anyCollection())).thenReturn(Map.of(
-                1L, new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", java.time.Instant.EPOCH),
-                2L, new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", "/c/1", java.time.Instant.EPOCH),
-                3L, new ChapterResponse(3L, OTHER_NOVEL_ID, OTHER_NOVEL_ID, 1, "Other", "/c/1", java.time.Instant.EPOCH)));
+        when(chapterCatalog.chaptersByIds(anyCollection())).thenAnswer(call -> {
+            Collection<Long> ids = call.getArgument(0);
+
+            return Stream.of(new ChapterResponse(1L, NOVEL_ID, NOVEL_ID, 1, "One", "/c/1", Instant.EPOCH),
+                            new ChapterResponse(2L, NOVEL_ID, NOVEL_ID, 2, "Two", "/c/1", Instant.EPOCH),
+                            new ChapterResponse(3L, OTHER_NOVEL_ID, OTHER_NOVEL_ID, 1, "Other", "/c/1", Instant.EPOCH))
+                    .filter(chapter -> ids.contains(chapter.id()))
+                    .collect(Collectors.toMap(ChapterResponse::id, Function.identity()));
+        });
         when(novelCatalog.currentWorkIds(anyCollection())).thenAnswer(call -> List.copyOf(call.getArgument(0)));
         when(novelCatalog.novelsByIds(anyCollection())).thenReturn(Map.of(
                 NOVEL_ID, novel(NOVEL_ID, "Blades"), OTHER_NOVEL_ID, novel(OTHER_NOVEL_ID, "Seas")));
@@ -97,6 +126,48 @@ class QuoteCollectionServiceTest {
         assertThat(page.getContent()).extracting(QuoteResponse::novelRef)
                 .containsExactly(locators.editionOf(1L), locators.editionOf(3L), locators.editionOf(1L));
         assertThat(locators.lookups()).isOne();
+    }
+
+    @Test
+    void givesEachQuoteOfAChapterWithItsPlaceItsPublicationAndItsCardInOneLookup() {
+        var chapter = locators.chapter(1L, NOVEL_ID, 70L);
+        var card = new QuoteCardResponse(DESIGN, null, Instant.EPOCH);
+        when(quoteRepository.findInChapter(READER_ID, 1L)).thenReturn(List.of(
+                kept(9L, new Anchor(1L, 0, "first", null, "second"), new Quotation(4, 9, "blade", null)),
+                kept(10L, new Anchor(1L, 1, "second", "first", "third"),
+                        new Quotation(6, 5, "rang.\n\nSteel", new QuoteSpan(2, "range")))));
+        when(quoteRepository.findPublications(READER_ID, List.of(9L, 10L))).thenReturn(List.of(publication(10L, 55L)));
+        when(quoteCards.cards(List.of(9L, 10L))).thenReturn(Map.of(9L, card));
+
+        List<ChapterQuoteResponse> quotes = service.listInChapter(EMAIL, 1L);
+
+        assertThat(quotes).extracting(ChapterQuoteResponse::blockIndex, ChapterQuoteResponse::startOffset,
+                        ChapterQuoteResponse::endOffset, ChapterQuoteResponse::endBlockIndex,
+                        ChapterQuoteResponse::textHash, ChapterQuoteResponse::prevHash,
+                        ChapterQuoteResponse::nextHash, ChapterQuoteResponse::rangeHash)
+                .containsExactly(tuple(0, 4, 9, null, "first", null, "second", null),
+                        tuple(1, 6, 5, 2, "second", "first", "third", "range"));
+        assertThat(quotes).extracting(ChapterQuoteResponse::quote)
+                .extracting(QuoteResponse::id, QuoteResponse::quotedText, QuoteResponse::publishedPostId,
+                        QuoteResponse::card, QuoteResponse::chapterRef)
+                .containsExactly(tuple(9L, "blade", null, card, chapter),
+                        tuple(10L, "rang.\n\nSteel", 55L, null, chapter));
+        assertThat(locators.lookups()).isOne();
+    }
+
+    @Test
+    void answersNoQuoteForAChapterTheReaderQuotedNothingFrom() {
+        when(quoteRepository.findInChapter(READER_ID, 1L)).thenReturn(List.of());
+
+        assertThat(service.listInChapter(EMAIL, 1L)).isEmpty();
+        assertThat(locators.lookups()).isZero();
+    }
+
+    @Test
+    void refusesTheQuotesOfAnUnknownChapter() {
+        when(chapterCatalog.requireChapter(99L)).thenThrow(new ChapterNotFoundException(99L));
+
+        assertThatThrownBy(() -> service.listInChapter(EMAIL, 99L)).isInstanceOf(ChapterNotFoundException.class);
     }
 
     @Test
@@ -160,6 +231,27 @@ class QuoteCollectionServiceTest {
     private static PassageAnnotationEntity quoteIn(long chapterId) {
         return PassageAnnotationEntity.quote(
                 READER_ID, new Anchor(chapterId, 0, "hash", null, null), new Quotation(0, 4, "Text", null));
+    }
+
+    private static PassageAnnotationEntity kept(long id, Anchor anchor, Quotation quotation) {
+        PassageAnnotationEntity quote = PassageAnnotationEntity.quote(READER_ID, anchor, quotation);
+        ReflectionTestUtils.setField(quote, "id", id);
+
+        return quote;
+    }
+
+    private static PublishedQuoteProjection publication(long quoteId, long postId) {
+        return new PublishedQuoteProjection() {
+            @Override
+            public Long getQuoteId() {
+                return quoteId;
+            }
+
+            @Override
+            public Long getPostId() {
+                return postId;
+            }
+        };
     }
 
     private static NovelResponse novel(long id, String title) {

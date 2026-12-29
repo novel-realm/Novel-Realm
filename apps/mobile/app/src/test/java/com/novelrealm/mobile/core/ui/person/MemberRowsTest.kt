@@ -22,6 +22,8 @@ class MemberRowsTest {
         faces = listOf(MemberFaceResponse(null, 1, "Marc"), MemberFaceResponse(null, 2, "Ilyas")), kind = kind,
         novelCount = count, novels = listOf(NovelFaceResponse(null, 9, null, "Dune")))
 
+    private fun followedBy(names: UiText) = UiText.Resource(R.string.ui_person_followed_by_label, listOf(names))
+
     @Test
     fun aFollowerNotFollowedBackGetsFollowBackAndTheViewersOwnRowNoPill() {
         assertEquals(FollowRelation.FollowBack, member(MemberRelationStatus.NONE, followsYou = true).followRelation())
@@ -51,9 +53,10 @@ class MemberRowsTest {
             reason(SuggestionKind.SHARED_NOVELS, 3).toPersonReason()?.text())
         assertEquals(listOf("Dune"),
             (reason(SuggestionKind.SHARED_NOVELS, 1).toPersonReason()?.text() as UiText.Resource).args)
-        assertEquals(UiText.Resource(R.string.ui_person_followed_two_label, listOf("Marc", "Ilyas")),
+        assertEquals(followedBy(UiText.Resource(R.string.common_names_pair,
+            listOf(UiText.Raw("Marc"), UiText.Raw("Ilyas")))),
             reason(SuggestionKind.FOLLOWED_BY, 2).toPersonReason()?.text())
-        assertEquals(UiText.Plural(R.plurals.ui_person_other_followers_count, 4, listOf("Marc", 4L)),
+        assertEquals(followedBy(UiText.Plural(R.plurals.common_name_and_others, 4, listOf(UiText.Raw("Marc"), 4))),
             reason(SuggestionKind.FOLLOWED_BY, 5).toPersonReason()?.text())
         assertNull(reason(SuggestionKind.FOLLOWS_YOU, 0).toPersonReason())
     }

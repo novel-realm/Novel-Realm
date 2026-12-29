@@ -23,6 +23,8 @@ import com.novelrealm.mobile.core.data.chaptertext.ReaderRepository
 import com.novelrealm.mobile.core.data.chaptertext.ReaderSources
 import com.novelrealm.mobile.core.data.history.HistoryRepository
 import com.novelrealm.mobile.core.data.history.UpsertHistory
+import com.novelrealm.mobile.core.data.link.ChapterLink
+import com.novelrealm.mobile.core.data.link.LinkRepository
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
@@ -167,6 +169,14 @@ class ReaderTestbed private constructor(
     fun download(novelUrl: String, url: String, content: String) {
         downloadedTexts.file(CachedChapter(READER_FAMILY, url), novelUrl).apply { parentFile?.mkdirs() }
             .writeText(content)
+    }
+
+    /** The server knows [chapter] as [serverChapterId], a chapter of its novel [serverNovelId]. */
+    suspend fun link(chapter: Chapter, serverNovelId: Long, serverChapterId: Long) {
+        val links = LinkRepository(database.handler)
+
+        links.setNovelIds(chapter.novelId, serverNovelId, null)
+        links.setChapterLinks(listOf(ChapterLink(chapter.id, serverChapterId, 1)))
     }
 
     /** The reader opened on the chapter [chapterId], signed in or out as [session] is. */

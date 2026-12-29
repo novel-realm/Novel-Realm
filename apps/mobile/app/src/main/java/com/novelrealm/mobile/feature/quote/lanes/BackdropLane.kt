@@ -40,7 +40,6 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.feature.quote.forge.CoverStatus
 import com.novelrealm.mobile.feature.quote.forge.ForgeAction
-import com.novelrealm.mobile.feature.quote.forge.RetryTarget
 import com.novelrealm.mobile.feature.quote.stage.StageContext
 
 /** A swatch of the background tool: its spec, what it draws and what its tap does. */
@@ -102,7 +101,7 @@ private fun coverChoice(swatches: PictureSwatches, cover: ImageBitmap?): Backdro
         swatches.guard {
             when {
                 coverless -> swatches.reject()
-                failed -> context.onAction(ForgeAction.Retry(RetryTarget.COVER))
+                failed -> context.onAction(ForgeAction.RetryCover)
                 else -> context.onAction(ForgeAction.Edit(CardEdit.Picture(PictureSource.COVER, null)))
             }
         }

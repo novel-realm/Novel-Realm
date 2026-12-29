@@ -24,6 +24,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
 import com.novelrealm.mobile.core.designsystem.badge.NrBadge
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgeSpec
+import com.novelrealm.mobile.core.designsystem.count.namesAndOthers
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -37,24 +38,13 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
-private const val NAMED = 2
-
 /** Names the requesters when requests arrived, otherwise returns the number of requests sent. */
 internal fun requestsLine(summary: FollowRequestSummaryResponse): UiText {
     if (summary.received == 0L) {
         return UiText.Plural(R.plurals.member_sent_requests_count, summary.sent.toInt())
     }
 
-    val names = summary.faces.take(NAMED).map { it.pseudo }
-    val others = summary.received - names.size
-
-    return when {
-        others <= 0 && names.size > 1 -> UiText.Resource(R.string.member_request_names_pair,
-            listOf(names.dropLast(1).joinToString(", "), names.last()))
-        others <= 0 -> UiText.Raw(names.joinToString(", "))
-        else -> UiText.Plural(R.plurals.member_request_names_and_others, others.toInt(),
-            listOf(names.joinToString(", "), others.toInt()))
-    }
+    return namesAndOthers(summary.faces.map { UiText.Raw(it.pseudo) }, summary.received.toInt())
 }
 
 /** The first row of the owner's Followers tab while requests wait, received or sent: it opens them. */

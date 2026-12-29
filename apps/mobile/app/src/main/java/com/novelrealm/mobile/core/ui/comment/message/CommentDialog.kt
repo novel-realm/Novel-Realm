@@ -2,7 +2,6 @@ package com.novelrealm.mobile.core.ui.comment.message
 
 import android.content.ClipData
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
@@ -13,7 +12,6 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,7 +25,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
@@ -41,11 +38,17 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
+import com.novelrealm.mobile.core.designsystem.social.NrLikeGesture
+import com.novelrealm.mobile.core.designsystem.social.likeAction
+import com.novelrealm.mobile.core.designsystem.social.likeGestures
+import com.novelrealm.mobile.core.designsystem.social.rememberLikeGesture
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.ui.comment.actions.DISLIKE
+import com.novelrealm.mobile.core.ui.comment.actions.LIKE
 import com.novelrealm.mobile.core.ui.comment.reaction.QuickReactions
-import com.novelrealm.mobile.core.ui.comment.reaction.reactionTarget
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionTarget
@@ -57,15 +60,17 @@ import kotlinx.coroutines.launch
 internal enum class CommentDialogKind { ActionMenu, EmojiPicker }
 
 @Stable
-internal class CommentDialogState {
+internal class CommentDialogState(val like: NrLikeGesture) {
     var current by mutableStateOf<CommentDialogKind?>(null)
     var reactionsOpen by mutableStateOf(false)
-    var likeBursts by mutableIntStateOf(0)
 }
 
 @Composable
-internal fun rememberCommentDialogState(commentId: Long): CommentDialogState =
-    remember(commentId) { CommentDialogState() }
+internal fun rememberCommentDialogState(commentId: Long): CommentDialogState {
+    val like = rememberLikeGesture(commentId)
+
+    return remember(like) { CommentDialogState(like) }
+}
 
 @Composable
 internal fun CommentDialogState.openActions(): () -> Unit {
@@ -104,19 +109,21 @@ internal fun NrAppearance.CommentDialog(menu: CommentDialogState, comment: Threa
         reports.open(ReportTarget(actions.reportKind, comment.id, author, comment.pseudo.orEmpty()))
     }, Icons.Outlined.Flag)
 
-    val target = comment.reactionTarget(actions.onToggleReaction)
-    val strip = actions.onToggleReaction?.let { menu.quickReactions(actions.palette, target) }
+    val reading = actions.reading?.takeIf { it.onToggle != null }
+    val strip = reading?.let { menu.quickReactions(it.palette, it.reactions(comment)) }
     val close = { menu.current = null }
 
     // The message stays composed under the picker: leaving it out emptied its place in the list behind the sheet.
     this@CommentDialog.NrMenu(NrMenuSpec(menu.current == CommentDialogKind.ActionMenu, items, title,
         preview = strip), onDismissRequest = close, anchor = anchor)
 
-    if (menu.current == CommentDialogKind.EmojiPicker) {
-        this@CommentDialog.EmojiPickerSheet(actions.palette, target.copy(onPick = { emoji ->
+    if (menu.current == CommentDialogKind.EmojiPicker && reading != null) {
+        val target = reading.reactions(comment)
+
+        this@CommentDialog.EmojiPickerSheet(reading.palette, target.copy(onPick = { emoji ->
             close()
             target.onPick(emoji)
-        }), onDismiss = close)
+        }), rememberSheetExit(close))
     }
 }
 
@@ -139,7 +146,6 @@ private fun CommentDialogState.quickReactions(
     )
 }
 
-/** Reacting sits on top of the menu and both thumbs on the message itself, so the list keeps the rest only. */
 internal fun commentMenuItems(comment: ThreadComment, actions: CommentActions, label: (Int) -> String,
     copy: () -> Unit): List<NrMenuItemSpec> =
     buildList {
@@ -170,32 +176,27 @@ internal data class CommentGestures(
  */
 @Composable
 internal fun CommentDialogState.gestures(comment: ThreadComment, actions: CommentActions): CommentGestures {
-    val haptics = rememberNrHaptics()
-    val like = actions.onVote?.let { vote ->
-        {
-            if (comment.myVote <= 0) vote(1)
-            likeBursts++
-            haptics.confirm()
-        }
-    }
+    val liked = comment.myVote == LIKE
+    val doubleTap = actions.onVote?.let { vote -> like.doubleTap(liked) { vote(LIKE) } }
+    val heart = if (actions.reading == null) likeAction(liked, doubleTap) else null
 
     return CommentGestures(
         onLongPress = openActions(),
-        onDoubleTap = like,
-        accessibilityActions = accessibilityActions(actions),
+        onDoubleTap = doubleTap,
+        accessibilityActions = accessibilityActions(actions) + listOfNotNull(heart),
     )
 }
 
 @Composable
 private fun CommentDialogState.accessibilityActions(actions: CommentActions): List<CustomAccessibilityAction> =
     buildList {
-        actions.onVote?.let { vote ->
-            add(CustomAccessibilityAction(stringResource(R.string.ui_vote_like_description)) { vote(1); true })
-            add(CustomAccessibilityAction(stringResource(R.string.ui_vote_dislike_description)) { vote(-1); true })
+        actions.onVote?.takeIf { actions.reading != null }?.let { vote ->
+            add(CustomAccessibilityAction(stringResource(R.string.ui_vote_like_description)) { vote(LIKE); true })
+            add(CustomAccessibilityAction(stringResource(R.string.ui_vote_dislike_description)) { vote(DISLIKE); true })
         }
 
         add(CustomAccessibilityAction(stringResource(R.string.ui_comment_reply_label)) { actions.onReply(); true })
-        actions.onToggleReaction?.let {
+        actions.reading?.onToggle?.let {
             add(CustomAccessibilityAction(stringResource(R.string.ui_comment_react_label)) {
                 reactionsOpen = true
                 true
@@ -207,9 +208,7 @@ private fun CommentDialogState.accessibilityActions(actions: CommentActions): Li
 @Composable
 internal fun Modifier.commentGestures(gestures: CommentGestures, press: (Boolean) -> Unit): Modifier {
     val currentOnLongPress by rememberUpdatedState(gestures.onLongPress)
-    val currentOnDoubleTap by rememberUpdatedState(gestures.onDoubleTap)
     val menuLabel = stringResource(R.string.ui_comment_actions_description)
-    val listensToDoubleTap = gestures.onDoubleTap != null
 
     return if (gestures.onLongPress == null) this else {
         focusable().semantics {
@@ -220,17 +219,7 @@ internal fun Modifier.commentGestures(gestures: CommentGestures, press: (Boolean
 
             if (menu) currentOnLongPress?.invoke()
             menu
-        }.pointerInput(listensToDoubleTap) {
-            detectTapGestures(
-                onPress = {
-                    press(true)
-                    tryAwaitRelease()
-                    press(false)
-                },
-                onDoubleTap = if (listensToDoubleTap) ({ currentOnDoubleTap?.invoke() }) else null,
-                onLongPress = { currentOnLongPress?.invoke() },
-            )
-        }
+        }.likeGestures(gestures.onDoubleTap, gestures.onLongPress, press)
     }
 }
 

@@ -6,12 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
+import com.novelrealm.mobile.core.data.cardprint.thumbnail.printRequest
+import com.novelrealm.mobile.core.data.cardprint.thumbnail.shareQuote
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.data.quotecard.CardRatio
 import com.novelrealm.mobile.core.ui.attachment.quote.QuotePrinter
 import com.novelrealm.mobile.core.ui.avatar.identity
-import com.novelrealm.mobile.feature.quote.forge.ForgeNavigation
 import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryNavigation
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
 
@@ -21,26 +24,34 @@ import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
  * it, from this device for the member's own posts, else from the design the server keeps, else on La Forge's default
  * card; [export] shares and saves a post's card or images as the viewer does.
  */
-class CardPrinting(media: CardMediaRepository, val account: String?) {
+class CardPrinting(private val media: CardMediaRepository, val account: String?, private val signature: () -> String?) {
     val export = GalleryNavigation.PostExport(media, account)
-    private val own = ForgeNavigation.sourcePrinter(media, account)
-    private val others = ForgeNavigation.sourcePrinter(media, null)
+    private val own = QuoteThumbnails.create(media, account)
+    private val others = QuoteThumbnails.create(media, null)
 
-    internal val print: suspend (DraftCard, Int) -> Bitmap? = { draft, width -> own(draft.source, null, width) }
+    internal suspend fun share(source: CardSource) = media.shareQuote(own, source, signature())
 
-    internal val printQuote: QuotePrinter = { quote, width -> own(CardSource.of(quote), null, width) }
+    internal val print: suspend (DraftCard, Int) -> Bitmap? = { draft, width ->
+        own.print(draft.source.printRequest(null, width))
+    }
 
-    internal val printMessage: suspend (MessageShareResponse, Boolean, String?, Int) -> Bitmap? =
-        { share, mine, signature, width ->
+    internal val printQuote: QuotePrinter = { quote, width ->
+        own.print(CardSource.of(quote).printRequest(null, width))
+    }
+
+    internal fun messagePrinter(preview: CardRatio?): suspend (MessageShareResponse, Boolean, String?, Int) -> Bitmap? =
+        { share, mine, sender, width ->
             val printer = if (mine) own else others
 
-            CardSource.of(share)?.let { printer(it, signature, width) }
+            CardSource.of(share)?.let { printer.print(it.printRequest(sender, width, preview)) }
         }
 
     val printPost: suspend (SocialPostResponse, Int) -> Bitmap? = { post, width ->
         val printer = if (post.mine) own else others
 
-        CardSource.of(post)?.let { source -> printer(source, post.author.identity.pseudo, width) }
+        CardSource.of(post)?.let { source ->
+            printer.print(source.printRequest(post.author.identity.pseudo, width))
+        }
     }
 }
 

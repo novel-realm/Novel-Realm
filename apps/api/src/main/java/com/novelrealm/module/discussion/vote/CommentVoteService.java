@@ -127,7 +127,7 @@ public class CommentVoteService {
             voteRepository.delete(existing);
         } else {
             policy.record(existing.getUserId(), CommunityPolicyService.Action.REACTION);
-            existing.setValue(type.value());
+            existing.switchTo(type.value());
         }
     }
 

@@ -23,6 +23,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -36,11 +37,11 @@ import com.novelrealm.mobile.core.ui.novel.CoverFrame
 import com.novelrealm.mobile.core.ui.novel.NovelCover
 
 @Composable
-internal fun NovelDrawer(state: NovelDrawerState, pick: (SelectedNovel) -> Unit, dismiss: () -> Unit) {
+internal fun NovelDrawer(state: NovelDrawerState, pick: (SelectedNovel) -> Unit, exit: NrSheetExit) {
     val search = state.search
     val field = DrawerSearch(stringResource(R.string.ui_attachment_novel_hint), search.query, search::update)
 
-    AttachmentSheet(stringResource(R.string.ui_attachment_novel_title), field, dismiss) {
+    AttachmentSheet(stringResource(R.string.ui_attachment_novel_title), field, exit) {
         val groups = search.rows
 
         when {

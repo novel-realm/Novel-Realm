@@ -28,6 +28,7 @@ import com.novelrealm.mobile.core.data.messages.MessageUuidSerializer
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.data.messages.ConversationServices
+import com.novelrealm.mobile.core.ui.sendto.Recipient
 import com.novelrealm.mobile.core.ui.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences

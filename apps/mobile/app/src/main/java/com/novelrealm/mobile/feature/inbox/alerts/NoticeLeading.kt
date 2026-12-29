@@ -1,8 +1,6 @@
 package com.novelrealm.mobile.feature.inbox.alerts
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
@@ -21,9 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import com.novelrealm.mobile.R
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.designsystem.avatar.NrAvatarSize
@@ -34,16 +33,19 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.ringed
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens.Accents
 import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
+import com.novelrealm.mobile.core.ui.avatar.profileLabel
+import com.novelrealm.mobile.core.ui.avatar.profileLink
 
 private val NoticeLeadingSize = NrAvatarSize.list
 private val StackedSize = NrSocialGeometry.compactAvatar
 private val BadgeSize = NrSize.iconCompact
 private val BadgeIconSize = NrSocialGeometry.badgeGlyph
-private val BadgeRing = NrLayout.focusStroke
+private val RingWidth = NrLayout.focusStroke
 
 /**
  * The leading slot of a row: who acted, with the kind of the event on its corner. The
@@ -63,19 +65,22 @@ internal fun NoticeLeading(group: NoticeGroup, events: NoticeEvents, ring: Color
 
 @Composable
 private fun ActorAvatar(actor: AvatarIdentity?, openMember: (Long) -> Unit) {
-    val member = actor?.userId
-    val viewProfileLabel = stringResource(R.string.inbox_notice_open_profile_description)
-    val open = if (member == null) Modifier else
-        Modifier.clickable(role = Role.Button, onClickLabel = viewProfileLabel) { openMember(member) }
+    val identity = actor ?: AvatarIdentity(null, null, null)
+    val member = identity.userId
+    val label = identity.profileLabel()
+    val open = if (member == null) Modifier else Modifier.profileLink(identity) { openMember(member) }.semantics {
+        role = Role.Button
+        contentDescription = label
+    }
 
-    UserAvatar(actor ?: AvatarIdentity(null, null, null), NoticeLeadingSize, open)
+    UserAvatar(identity, NoticeLeadingSize, open)
 }
 
-/** Two of the people, the latest in front, as Instagram stacks the likes of a post. */
+/** Two of the people, the latest in front inside the [ring], as Instagram stacks the likes of a post. */
 @Composable
 private fun BoxScope.AvatarStack(actors: List<AvatarIdentity>, ring: Color) {
     UserAvatar(actors[1], StackedSize, Modifier.align(Alignment.TopStart))
-    UserAvatar(actors[0], StackedSize, Modifier.align(Alignment.BottomEnd).border(BadgeRing, ring, NrShape.circle))
+    UserAvatar(actors[0], StackedSize, Modifier.align(Alignment.BottomEnd).offset(RingWidth, RingWidth).ringed(ring))
 }
 
 @Composable
@@ -83,8 +88,7 @@ private fun BoxScope.KindBadge(kind: NoticeKind, ring: Color) {
     val (icon, fill) = badgeOf(kind)
 
     Box(Modifier.align(Alignment.BottomEnd).offset(NrSpace.xs, NrSpace.xs).size(BadgeSize)
-        .border(BadgeRing, ring, NrShape.circle)
-        .background(fill, NrShape.circle), contentAlignment = Alignment.Center) {
+        .ringed(ring).background(fill, NrShape.circle), contentAlignment = Alignment.Center) {
         NrIcon(NrIconSpec(icon, null), Modifier.size(BadgeIconSize), tint = materialColors().onMedia)
     }
 }

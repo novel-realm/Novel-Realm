@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import androidx.lifecycle.ViewModelStore
+import com.novelrealm.client.model.CommentReactionsResponse
 import com.novelrealm.client.model.CommentVotesResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
 import com.novelrealm.client.model.PassageCommentResponse
@@ -34,6 +36,7 @@ import org.junit.Test
 
 private const val CHAPTER_ID = 7L
 private const val BLOCK = 3
+private const val FIRE = "🔥"
 private val OFFLINE_MESSAGE = UiText.Resource(R.string.error_network_unreachable_message)
 
 class PassageSocialViewModelVoteTest {
@@ -62,10 +65,10 @@ class PassageSocialViewModelVoteTest {
     @Test
     fun aSecondTapWaitsForTheVoteOnItsWayAndTheNextVoteClearsTheFailure() = runTest {
         val refused = CompletableDeferred<Unit>()
-        var sent = 0
+        val sent = mutableListOf<Pair<Long, Int>>()
         thread = listOf(comment(1))
-        passageCommentApi.onVoteOnComment = { _, _ ->
-            sent++
+        passageCommentApi.onVoteOnComment = { id, body ->
+            sent += id to body.value
             refused.await()
 
             throw IOException("offline")
@@ -73,17 +76,18 @@ class PassageSocialViewModelVoteTest {
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        repeat(2) { viewModel.dispatch(DiscussionAction.Vote(1, 1)) }
+        repeat(2) { viewModel.dispatch(DiscussionAction.Vote(1, 1, active = true)) }
         assertEquals(1, viewModel.uiState.value.discussion.threads.single().myVote)
+        assertEquals(listOf(1L to 1), sent)
 
         refused.complete(Unit)
 
-        assertEquals(1, sent)
+        assertEquals(listOf(1L to 1, 1L to 1), sent)
         assertEquals(listOf(comment(1)).map { it.toThreadComment() }, viewModel.uiState.value.discussion.threads)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.discussion.actionError)
 
         passageCommentApi.onVoteOnComment = { id, body -> CommentVotesResponse(id, 0, 1, body.value) }
-        viewModel.dispatch(DiscussionAction.Vote(1, 1))
+        viewModel.dispatch(DiscussionAction.Vote(1, 1, active = true))
 
         assertEquals(1, viewModel.uiState.value.discussion.threads.single().myVote)
         assertNull(viewModel.uiState.value.discussion.actionError)
@@ -102,11 +106,45 @@ class PassageSocialViewModelVoteTest {
 
         val viewModel = viewModel()
         viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
-        viewModel.dispatch(DiscussionAction.Vote(1, 1))
-        viewModel.dispatch(DiscussionAction.Vote(2, 1))
+        viewModel.dispatch(DiscussionAction.Vote(1, 1, active = true))
+        viewModel.dispatch(DiscussionAction.Vote(2, 1, active = true))
         accepted.complete(Unit)
 
         assertEquals(listOf(1, 0), viewModel.uiState.value.discussion.threads.map { it.myVote })
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.discussion.actionError)
+    }
+
+    @Test
+    fun aReactionAndAnEditStillWaitingForTheNetworkAreSentOnceTheNextChapterHasOpened() = runTest {
+        val connected = CompletableDeferred<Unit>()
+        val chapter = ViewModelStore()
+        val mine = commentBy(1, userId = 7, pseudo = "Margaux", mine = true)
+        val sent = mutableListOf<String>()
+
+        thread = listOf(mine)
+        passageCommentApi.onReactToComment = { id, body ->
+            connected.await()
+            sent += body.emoji
+            CommentReactionsResponse(id, listOf(body.emoji), emptyList())
+        }
+
+        passageCommentApi.onUpdate = { _, body ->
+            connected.await()
+            sent += body.body
+            mine.copy(body = body.body)
+        }
+
+        val viewModel = viewModel()
+
+        chapter.put("passages", viewModel)
+        viewModel.onAction(PassageSocialAction.OpenThread(BLOCK))
+        viewModel.dispatch(DiscussionAction.React(1, FIRE))
+        viewModel.dispatch(DiscussionAction.StartEdit(mine.toThreadComment(), rootId = 1))
+        viewModel.dispatch(DiscussionAction.ChangeDraft("Corrected"))
+        viewModel.dispatch(DiscussionAction.Send)
+        chapter.clear()
+        connected.complete(Unit)
+
+        assertEquals(listOf(FIRE, "Corrected"), sent)
     }
 }

@@ -44,7 +44,7 @@ class SyncSettingValidator {
     static final Set<String> SYNCED_PREFERENCES = Set.of("themeMode", "appTheme", "pureBlack",
             "reader.themeId", "reader.fontId", "reader.fontSize", "reader.lineHeight", "reader.paragraphGap",
             "reader.justify", "reader.keepScreenOn", "reader.fullscreen", "reader.margin", "inTextComments",
-            "inTextReactions", "defaultCategory", "askCategory", "defaultChapterFilterRead",
+            "inTextReactions", "inTextQuotes", "defaultCategory", "askCategory", "defaultChapterFilterRead",
             "defaultChapterFilterDownloaded", "defaultChapterFilterBookmarked", "defaultChapterSort",
             "defaultChapterDisplay", "defaultChapterSortDirection");
 

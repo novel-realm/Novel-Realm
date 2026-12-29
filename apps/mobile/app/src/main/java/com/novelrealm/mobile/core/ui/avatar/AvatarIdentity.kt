@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.designsystem.text.resolve
 
 @Immutable
 data class AvatarIdentity(
@@ -27,10 +29,22 @@ data class AvatarIdentity(
 val SocialActorResponse.identity: AvatarIdentity
     get() = AvatarIdentity.of(id, pseudo, avatarUrl, deleted)
 
+val AvatarIdentity.name: UiText?
+    get() = if (deleted) UiText.Resource(R.string.common_deleted_account_label)
+        else pseudo?.takeIf(String::isNotBlank)?.let(UiText::Raw)
+
 @Composable
 @ReadOnlyComposable
-fun AvatarIdentity.displayName(): String =
-    if (deleted) stringResource(R.string.common_deleted_account_label) else pseudo.orEmpty()
+fun AvatarIdentity.displayName(): String = name?.resolve().orEmpty()
+
+/** What a screen reader says of the member's face where it opens their profile. */
+@Composable
+@ReadOnlyComposable
+fun AvatarIdentity.profileLabel(): String = when {
+    deleted -> displayName()
+    pseudo == null -> stringResource(R.string.ui_comment_profile_description)
+    else -> stringResource(R.string.ui_comment_member_profile_description, pseudo)
+}
 
 @Composable
 @ReadOnlyComposable

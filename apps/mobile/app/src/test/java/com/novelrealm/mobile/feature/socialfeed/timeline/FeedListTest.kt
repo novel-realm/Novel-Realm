@@ -4,15 +4,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.designsystem.hidingheader.rememberNrHidingHeaderState
+import com.novelrealm.mobile.feature.socialfeed.likes.PressedHeart
 import com.novelrealm.mobile.feature.socialfeed.menu.rememberPostLinks
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
@@ -117,5 +122,27 @@ class FeedListTest {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.feed_abandon_post_description))
             .assertIsDisplayed()
         compose.onNodeWithText(unreachable).assertIsDisplayed()
+    }
+
+    @Test
+    fun holdingTheHeartOfAPostAsksWhoLikedItUnlessNobodyDid() {
+        val liked = socialPost(2, text = "The ending").copy(reactionCount = 3)
+        val state = FeedUiState(posts = listOf(liked, socialPost(1, text = "Alone")), loaded = true)
+        val navigation = FeedNavigation({}, {}, {}, {}, {}, { _, _ -> })
+        val pressed = mutableListOf<PressedHeart>()
+        val compose = screen.compose
+
+        screen.show {
+            val page = FeedPage(state, rememberLazyListState(), rememberNrHidingHeaderState(100f))
+
+            FeedList(page, state.posts, FeedRowHooks(rememberPostLinks(navigation, null) {}, {}, pressed::add) {})
+        }
+
+        val hearts = compose.onAllNodesWithContentDescription(
+            compose.activity.getString(R.string.ui_post_like_description))
+        hearts[0].performTouchInput { longClick() }
+        hearts[1].performTouchInput { longClick() }
+
+        assertEquals(listOf(PressedHeart(LikesTarget.Post(2), count = 3, revealed = false)), pressed)
     }
 }

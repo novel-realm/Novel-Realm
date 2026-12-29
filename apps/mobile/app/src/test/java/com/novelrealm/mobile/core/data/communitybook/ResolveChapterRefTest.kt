@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.communitybook
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.data.catalog.chapterRefResponse
 import com.novelrealm.mobile.core.data.catalog.novelRefResponse
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
@@ -8,6 +9,7 @@ import com.novelrealm.mobile.core.data.communitypick.SeededNovel
 import com.novelrealm.mobile.core.data.communitypick.linkChapter
 import com.novelrealm.mobile.core.data.communitypick.linkNovel
 import com.novelrealm.mobile.core.data.communitypick.readNovel
+import com.novelrealm.mobile.core.data.passage.quoteAnchor
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import kotlinx.coroutines.test.runTest
@@ -48,6 +50,19 @@ class ResolveChapterRefTest {
 
         assertEquals(OpenedBook.Chapter(tides.chapter(2).id, 4, null, null, false), opener.open(chapter(702, 2,
             block = 4)))
+    }
+
+    @Test
+    fun aQuoteOpensItsChapterWhereItWasWrittenWithTheCardOfAQuoteOfTheMember() = runTest {
+        val opener = opener()
+        fixture.linkChapter(tides.chapter(2).id, 702)
+
+        val anchor = quoteAnchor(702, blockIndex = 4, textHash = "a1b2")
+        val written = StoredAnchor(4, "a1b2").encode()
+
+        assertEquals(OpenedBook.Chapter(tides.chapter(2).id, 4, anchor = written), opener.open(anchor.quotedChapter()))
+        assertEquals(OpenedBook.Chapter(tides.chapter(2).id, 4, anchor = written, quoteId = 6),
+            opener.open(anchor.quotedChapter(quoteId = 6)))
     }
 
     @Test

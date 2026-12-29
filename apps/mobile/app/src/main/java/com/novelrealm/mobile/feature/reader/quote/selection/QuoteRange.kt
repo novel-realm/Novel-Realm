@@ -38,7 +38,7 @@ data class QuoteRange(val start: QuotePosition, val end: QuotePosition) {
 
     fun textIn(blocks: List<String>): String = buildString {
         for (index in start.block..end.block) {
-            if (index > start.block) append("\n\n")
+            if (index > start.block) append(PARAGRAPH_BREAK)
 
             val offsets = offsetsIn(index, blocks[index].length)
             append(blocks[index], offsets.first, offsets.last + 1)
@@ -113,15 +113,22 @@ internal fun QuoteRange.toRequest(anchors: ChapterAnchors?): CreateQuoteRequest 
 }
 
 /** The words of the range, its paragraphs apart, without the spaces that open or close the selection. */
-private fun QuoteRange.quotedText(blocks: List<String>): String = (start.block..end.block).joinToString(
-    separator = PARAGRAPH_BREAK,
-) { index ->
-    val offsets = offsetsIn(index, blocks[index].length)
-    val part = blocks[index].substring(offsets.first, offsets.last + 1)
-    val opened = if (index == start.block) part.trimStart(::isServerWhitespace) else part
+internal fun QuoteRange.quotedText(blocks: List<String>): String = textIn(blocks).trim(::isServerWhitespace)
 
-    if (index == end.block) opened.trimEnd(::isServerWhitespace) else opened
+/** The range of [quotedText], so that the line and the highlight of a quote start and stop with its words. */
+internal fun QuoteRange.aroundWords(blocks: List<String>): QuoteRange {
+    val letters = if (fits(blocks)) lettersIn(blocks) else emptyList()
+    val last = letters.lastOrNull() ?: return this
+
+    return QuoteRange(letters.first(), last.copy(offset = last.offset + 1))
 }
+
+private fun QuoteRange.lettersIn(blocks: List<String>): List<QuotePosition> =
+    (start.block..end.block).flatMap { block ->
+        val text = blocks[block]
+
+        offsetsIn(block, text.length).filterNot { isServerWhitespace(text[it]) }.map { QuotePosition(block, it) }
+    }
 
 /**
  * Whether the server takes [text] as the words of a quote: not blank, within the limit, and with no control character

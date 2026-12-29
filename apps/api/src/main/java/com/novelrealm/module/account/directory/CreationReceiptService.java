@@ -34,7 +34,7 @@ public class CreationReceiptService {
     }
 
     public enum Operation {
-        CHAPTER_COMMENT, PASSAGE_COMMENT, POST_REPLY, POST_COMMENT
+        CHAPTER_COMMENT, PASSAGE_COMMENT, POST_REPLY, POST_COMMENT, QUOTE
     }
 
     /** The target id belongs to the request, so reusing a key in another discussion is a conflict. */

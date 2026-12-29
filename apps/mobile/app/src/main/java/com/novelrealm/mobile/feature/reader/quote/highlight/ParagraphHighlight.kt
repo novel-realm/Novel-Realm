@@ -14,10 +14,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.TextLayoutResult
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-import com.novelrealm.mobile.feature.reader.quote.motion.QuoteMotion
+import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 
-private const val HIGHLIGHT_ALPHA = 0.34f
-private const val PULSE_GAIN = 1.1f
 private const val REVEAL_SCALE = 0.55f
 private val HorizontalPadding = NrSpace.hair
 
@@ -25,7 +23,7 @@ private val LineInset = NrLayout.hairline
 private val CornerSize = NrSpace.xs
 
 internal class ParagraphHighlight(
-    val motion: QuoteMotion,
+    val quote: QuoteSelectionState,
     val layout: () -> TextLayoutResult?,
     val offsets: () -> IntRange,
     val origin: () -> Offset?,
@@ -43,7 +41,7 @@ internal fun Modifier.selectionHighlight(highlight: ParagraphHighlight, color: C
     val layout = if (offsets.isEmpty()) null else highlight.layout()
     val boxes = if (layout == null) emptyList() else lineBoxes(layout, offsets)
 
-    val glide = Snapshot.withoutReadObservation { highlight.motion.level.decorated }
+    val glide = Snapshot.withoutReadObservation { highlight.quote.motion.level.decorated }
     highlight.tween.retarget(boxes, System.nanoTime(), glide)
 
     val paint = HighlightPaint(color, Offset(HorizontalPadding.toPx(), -LineInset.toPx()), CornerSize.toPx())
@@ -54,14 +52,15 @@ internal fun Modifier.selectionHighlight(highlight: ParagraphHighlight, color: C
 }
 
 private fun DrawScope.drawBoxes(highlight: ParagraphHighlight, paint: HighlightPaint) {
-    val motion = highlight.motion
+    val motion = highlight.quote.motion
+    val kept = highlight.quote.keptQuotes.card != null
     val now = System.nanoTime()
 
     if (highlight.tween.gliding(now)) motion.followGlide()
 
-    val reveal = motion.reveal.value
+    val reveal = if (kept) 1f else motion.reveal.value
     val grown = reveal.coerceIn(0f, 1f)
-    val alpha = HIGHLIGHT_ALPHA * motion.presence.value * (1f + PULSE_GAIN * motion.pulse.value) * grown
+    val alpha = if (kept) 1f else motion.presence.value * grown
 
     if (alpha <= 0f) return
 

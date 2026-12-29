@@ -22,6 +22,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrOutlinedIconButton
 import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 
 @Composable
 internal fun ProfileBell(name: String, level: FollowAlerts?, busy: Boolean, select: (FollowAlerts) -> Unit) {
@@ -40,9 +41,9 @@ internal fun ProfileBell(name: String, level: FollowAlerts?, busy: Boolean, sele
         NrOutlinedIconButton(NrIconButtonSpec(label, icon, state = status), { choosing = true },
             Modifier.semantics { current?.let { stateDescription = it } })
 
-        if (choosing && level != null) {
-            AlertsSheet(name, level, { choosing = false }) {
-                choosing = false
+        NrSheetPresence(level.takeIf { choosing }, { choosing = false }) { shown, exit ->
+            AlertsSheet(name, shown, exit) {
+                exit.close()
                 select(it)
             }
         }

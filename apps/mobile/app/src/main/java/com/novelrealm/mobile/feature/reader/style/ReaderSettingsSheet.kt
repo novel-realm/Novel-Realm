@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import com.novelrealm.mobile.core.preference.reader.ReaderFont
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.preference.reader.ReaderTheme
@@ -49,6 +50,7 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.preferencescreen.PreferenceRow
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
@@ -78,14 +80,15 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: R
     onReset: () -> Unit, onDismiss: () -> Unit) {
     val appearance = this
     val title = stringResource(R.string.reader_style_title)
+    val exit = rememberSheetExit(onDismiss)
 
     BoxWithConstraints {
         val limit = maxHeight * MAX_SHEET_FRACTION
-        appearance.AdaptiveSheet(onDismiss) {
+        appearance.AdaptiveSheet(exit) {
             Column(Modifier.fillMaxWidth().heightIn(max = limit).semantics { paneTitle = title }) {
                 AppBar(title, options = AppBarOptions(windowInsets = WindowInsets(0), actions = {
                     NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Outlined.Close),
-                        onDismiss, owner = appearance)
+                        { exit.leave() }, owner = appearance)
                 }))
 
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -162,7 +165,7 @@ private fun ReaderSwitches(prefs: ReaderSettings, update: ReaderSettingsUpdate) 
     ListGroupHeader(stringResource(R.string.reader_settings_screen_heading))
     ReaderDisplaySwitches(prefs, update)
     ListGroupHeader(stringResource(R.string.reader_settings_discussions_heading))
-    ReaderDiscussionSwitches(prefs, update)
+    discussionSwitches(prefs, update).forEach { PreferenceRow(it, highlighted = false) }
 }
 
 @Composable
@@ -177,12 +180,4 @@ internal fun ReaderDisplaySwitches(prefs: ReaderSettings, update: ReaderSettings
         { value -> update { it.copy(keepScreenOn = value) } })
     SwitchPreferenceWidget(stringResource(R.string.reader_settings_fullscreen_label), prefs.fullscreen,
         { value -> update { it.copy(fullscreen = value) } })
-}
-
-@Composable
-internal fun ReaderDiscussionSwitches(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
-    SwitchPreferenceWidget(stringResource(R.string.reader_settings_inline_comments_label), prefs.inTextComments,
-        { value -> update { it.copy(inTextComments = value) } })
-    SwitchPreferenceWidget(stringResource(R.string.reader_settings_paragraph_reactions_label), prefs.inTextReactions,
-        { value -> update { it.copy(inTextReactions = value) } })
 }

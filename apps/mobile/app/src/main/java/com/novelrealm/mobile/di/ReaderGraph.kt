@@ -6,11 +6,13 @@ import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
 import com.novelrealm.mobile.core.data.chaptercache.ChapterTextLoader
 import com.novelrealm.mobile.core.data.chaptercache.DownloadedTexts
+import com.novelrealm.mobile.core.data.chapterquotes.ChapterQuoteStore
 import com.novelrealm.mobile.core.data.chaptertext.ChapterPreparation
 import com.novelrealm.mobile.core.data.chaptertext.ProgressPreferences
 import com.novelrealm.mobile.core.data.chaptertext.ProgressWrites
@@ -24,10 +26,34 @@ import com.novelrealm.mobile.core.data.discussion.GifRepository
 import com.novelrealm.mobile.core.data.download.manager.Downloads
 import com.novelrealm.mobile.core.data.download.manager.ReaderDownloads as DownloadsOfReader
 import com.novelrealm.mobile.core.data.novel.Novel
+import com.novelrealm.mobile.core.data.passage.QuoteRepository
+import com.novelrealm.mobile.core.data.publication.PostChange
+import com.novelrealm.mobile.core.data.quotecreation.QuoteSubmissions
 import com.novelrealm.mobile.core.ui.readertext.ReaderTextWarmup
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.merge
+import retrofit2.create
+
+internal fun AppContainer.buildQuoteRepository(): QuoteRepository {
+    val posts = socialPublicationRepository
+    val cache = ChapterQuoteStore(database.handler, sessionStore::userId, network.json,
+        quoteReads(foreground.entries, posts.changes))
+
+    // The composer needs these quotes for its cards: it is asked for its drafts once both exist.
+    val submissions = QuoteSubmissions { composer.localDrafts }
+
+    return QuoteRepository(network.retrofit.create(), network.retrofit.create(), cache, submissions) { id ->
+        posts.announce(PostChange.Detached(SocialPostKind.QUOTE, id))
+    }
+}
+
+/** The open chapter reads its quotes again when the app comes back, and when one may have gained or lost its post. */
+internal fun quoteReads(entries: Flow<Int>, posts: Flow<PostChange>): Flow<Any> =
+    merge(entries, posts.filter { it is PostChange.Published || it is PostChange.Withdrawn })
 
 /**
  * The reader's pieces, each made when first used: the texts read from the downloads, the cache or the sites, the

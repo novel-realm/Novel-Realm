@@ -228,21 +228,22 @@ class PostViewModel internal constructor(
 
     /** The heart changes on the tap; the server's answer sets the count, or the heart goes back with a notice. */
     private fun react(action: PostAction.React) {
-        val before = state.value.post ?: action.post
+        val page = state.value
+        val before = page.post?.takeIf { page.open && !it.deleted && page.deleting.isEmpty() } ?: return
 
-        if (before.deleted) return
+        if (before.id != action.post.id || before.reacted != action.post.reacted) return
 
         hearts.run(before.id, ImmediateGesture(
             show = {
-                val count = (before.reactionCount + if (before.reacted) -1 else 1).coerceAtLeast(0)
-                state.update { it.copy(post = before).hearted(!before.reacted, count) }
+                val after = before.withHeartToggled()
+                state.update { it.hearted(before.id, after.reacted, after.reactionCount) }
             },
             undo = { _ ->
-                state.update { it.hearted(before.reacted, before.reactionCount)
-                    .copy(notice = UiText.Resource(R.string.feed_like_failed_message)) }
+                val message = UiText.Resource(R.string.feed_like_failed_message)
+                state.update { it.hearted(before.id, before.reacted, before.reactionCount, message) }
             },
             send = { posts.postReaction(before.id, before.reacted, action.reveal) },
-        )) { answer -> state.update { it.hearted(answer.reacted, answer.reactionCount) } }
+        )) { answer -> state.update { it.hearted(before.id, answer.reacted, answer.reactionCount) } }
     }
 
     private suspend fun moderate(action: PostAction.Moderate): ApiResult<*> {

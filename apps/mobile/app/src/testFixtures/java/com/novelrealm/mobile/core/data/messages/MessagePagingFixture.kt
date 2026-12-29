@@ -22,6 +22,7 @@ import java.io.IOException
 
 /** Two overlapping pages of recipients or conversations, with a connection failure on the second page. */
 class MessagePagingFixture {
+    val requestedMembers = mutableListOf<Long>()
     val cursors = mutableListOf<String?>()
     var chats = emptyList<DirectConversationResponse>()
     var beforeFirst: suspend () -> Unit = {}
@@ -41,7 +42,11 @@ class MessagePagingFixture {
             return CursorPageResponseMessagingCandidateResponse(items, next)
         }
 
-        override suspend fun candidate(memberId: Long) = throw IOException("offline")
+        override suspend fun candidate(memberId: Long): MessagingCandidateResponse {
+            requestedMembers += memberId
+
+            throw IOException("offline")
+        }
     }
 
     private val inbox = object : DirectConversationApi by unusedApi<DirectConversationApi>() {

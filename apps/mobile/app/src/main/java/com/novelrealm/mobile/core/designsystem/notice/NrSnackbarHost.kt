@@ -4,6 +4,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -35,8 +37,9 @@ import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
-/** Material owns presentation, accessibility and expiry. The queue associates the result with one operation. */
+/** Material owns presentation and default expiry. The queue associates the result with one operation. */
 @Composable
 fun NrSnackbarHost(queue: NrNoticeQueue, modifier: Modifier = Modifier, motion: NrMotion = platformMotion()) {
     val host = remember { SnackbarHostState() }
@@ -56,7 +59,8 @@ fun NrSnackbarHost(queue: NrNoticeQueue, modifier: Modifier = Modifier, motion: 
         val message = notice.message.resolve()
         val action = notice.actionLabel?.resolve()
 
-        val duration = if (notice.indefinite) SnackbarDuration.Indefinite else SnackbarDuration.Short
+        val duration = if (notice.indefinite || notice.timeoutMillis != null) SnackbarDuration.Indefinite
+            else SnackbarDuration.Short
 
         LaunchedEffect(notice, message, action) {
             val result = host.showSnackbar(message, action, withDismissAction = notice.withDismissAction,
@@ -69,8 +73,22 @@ fun NrSnackbarHost(queue: NrNoticeQueue, modifier: Modifier = Modifier, motion: 
     }
 
     SnackbarHost(host, modifier) { data ->
+        ExpiryEffect(data, host, notice?.timeoutMillis)
         Snackbar(data, Modifier.noticeSwipe(motion, data::dismiss),
             actionOnNewLine = LocalDensity.current.fontScale > 1f)
+    }
+}
+
+@Composable
+private fun ExpiryEffect(data: SnackbarData, host: SnackbarHostState, timeout: Long?) {
+    val accessibility = LocalAccessibilityManager.current
+
+    LaunchedEffect(data, timeout) {
+        if (timeout != null && host.currentSnackbarData === data) {
+            delay(accessibility?.calculateRecommendedTimeoutMillis(timeout, containsText = true,
+                containsControls = data.visuals.actionLabel != null) ?: timeout)
+            data.dismiss()
+        }
     }
 }
 

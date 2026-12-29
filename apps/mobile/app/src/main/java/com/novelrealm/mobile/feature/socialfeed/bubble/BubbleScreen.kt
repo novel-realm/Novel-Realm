@@ -21,6 +21,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.designsystem.surface.NrBarsLook
+import com.novelrealm.mobile.core.designsystem.surface.NrSystemBars
+import com.novelrealm.mobile.core.designsystem.theme.materialDark
 import com.novelrealm.mobile.feature.socialfeed.bubblemotion.BubbleSurface
 import com.novelrealm.mobile.feature.socialfeed.bubblemotion.rememberBubbleMotion
 import com.novelrealm.mobile.feature.socialfeed.writing.BubbleEditor
@@ -58,6 +61,9 @@ internal fun BubbleScreen(navigation: BubbleNavigation, depth: Int, model: Bubbl
     val blocked = state.active || motion.progress > 0f
 
     SideEffect { dock.blocked = blocked }
+
+    EditorBars(state.active)
+
     PublicationEffect(state, dock, navigation)
 
     if (dock.visible || blocked) {
@@ -69,6 +75,12 @@ internal fun BubbleScreen(navigation: BubbleNavigation, depth: Int, model: Bubbl
     }
 
     BubbleSheets(state, send, navigation)
+}
+
+/** A chapter read in full screen has no status bar: the keyboard would draw its own strip where the bar goes. */
+@Composable
+private fun EditorBars(active: Boolean) {
+    if (active) NrSystemBars(NrBarsLook(lightBackground = !materialDark()))
 }
 
 /** Redraw the post as the edit closes. Resume polling only when the page can take input again. */

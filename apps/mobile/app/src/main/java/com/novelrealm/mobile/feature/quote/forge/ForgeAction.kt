@@ -37,7 +37,7 @@ internal sealed interface ForgeAction {
 
     /** The file the reader chose to save the card in, on Android 8 and 9 without the storage permission. */
     data class Document(val uri: Uri?) : ForgeAction
-    data class Retry(val target: RetryTarget) : ForgeAction
+    data object RetryCover : ForgeAction
     data class Notice(val id: String, val result: NrNoticeResult) : ForgeAction
     data class Consumed(val event: ForgeEvent) : ForgeAction
     /** Saves the card as it stands: the profile shows it, and the drafts kept on the way are done with. */

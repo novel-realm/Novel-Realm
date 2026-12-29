@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.avatar.displayName
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsDetails
 import com.novelrealm.mobile.core.ui.comment.reaction.ReactorsSheet
@@ -97,7 +100,7 @@ internal fun rememberCopy(): (String) -> Unit {
 }
 
 /** What the sheet serves, the field or the reactions, may close while it is open. */
-private fun ConversationUiState.closes(overlay: ConversationOverlay?) = when (overlay) {
+private fun ConversationUiState.closes(overlay: ConversationOverlay) = when (overlay) {
     ConversationOverlay.Attach, is ConversationOverlay.Share, ConversationOverlay.Gif -> !canWrite
     is ConversationOverlay.Emoji -> !canReact
     else -> false
@@ -120,31 +123,50 @@ internal fun CloseOnRefusedBlock(refusals: Int, close: () -> Unit) {
 
 @Composable
 internal fun ConversationSheets(state: ConversationUiState, overlay: OverlayState, events: BubbleEvents) {
-    val open = overlay.current
+    val open = overlay.current?.takeUnless(state::closes)
 
+    CloseOnRefusedBlock(state.refusedBlocks) { overlay.close() }
+    // What « + » offers slides away while the drawer of the choice comes.
+    NrSheetPresence(open.takeIf { it == ConversationOverlay.Attach }, overlay::close) { shown, exit ->
+        ConversationSheet(OpenSheet(shown, overlay, exit), state, events)
+    }
+
+    NrSheetPresence(open.takeIf { it != ConversationOverlay.Attach }, overlay::close) { shown, exit ->
+        ConversationSheet(OpenSheet(shown, overlay, exit), state, events)
+    }
+
+
+    if (open == null || open == ConversationOverlay.Gif) MessageReportSheet(state, events.send) {
+        overlay.open(ConversationOverlay.Block)
+    }
+}
+
+/** The sheet on screen, which can outlive the [overlay] that opened it by the time it slides away. */
+private class OpenSheet(val shown: ConversationOverlay, val overlay: OverlayState, val exit: NrSheetExit)
+
+@Composable
+private fun ConversationSheet(sheet: OpenSheet, state: ConversationUiState, events: BubbleEvents) {
     val send = events.send
-    val close = { overlay.close() }
-
-    CloseOnRefusedBlock(state.refusedBlocks, close)
-
-    if (state.closes(open)) return
+    val open = sheet.shown
+    val overlay = sheet.overlay
+    val exit = sheet.exit
 
     when (open) {
         ConversationOverlay.Info, ConversationOverlay.Block -> ConversationInfoSheet(state,
             if (open == ConversationOverlay.Block) InfoStep.Block else if (state.reportStep != null) InfoStep.Report
             else InfoStep.Menu, InfoSheetEvents(send, { step -> overlay.open(stepOverlay(step)) },
-                { state.chat?.member?.id?.let(events.nav.onMember) }, events.nav.onSettings, close))
+                { state.chat?.member?.id?.let(events.nav.onMember) }, events.nav.onSettings, exit))
         ConversationOverlay.Attach -> AttachSheet(state.gifAvailable, { kind ->
             if (kind == null) overlay.open(ConversationOverlay.Gif) else overlay.open(ConversationOverlay.Share(kind))
-        }, close)
+        }, exit)
         is ConversationOverlay.Share -> ShareBookPanel(open.kind, state.draft,
             ShareBookEvents(events.nav.attachments, { share ->
                 send(share)
-                close()
-            }, close))
-        is ConversationOverlay.Emoji -> MessageEmojiSheet(state, open.messageId, events, close)
-        is ConversationOverlay.Reactors -> MessageReactorsSheet(state, open.messageId, events, close)
-        else -> MessageReportSheet(state, send) { overlay.open(ConversationOverlay.Block) }
+                exit.close()
+            }, exit))
+        is ConversationOverlay.Emoji -> MessageEmojiSheet(state, open.messageId, events, exit)
+        is ConversationOverlay.Reactors -> MessageReactorsSheet(state, open.messageId, events, exit)
+        ConversationOverlay.Gif -> Unit
     }
 }
 
@@ -152,26 +174,26 @@ private fun stepOverlay(step: InfoStep) = if (step == InfoStep.Block) Conversati
     else ConversationOverlay.Info
 
 @Composable
-private fun MessageEmojiSheet(state: ConversationUiState, id: Long, events: BubbleEvents, close: () -> Unit) {
+private fun MessageEmojiSheet(state: ConversationUiState, id: Long, events: BubbleEvents, exit: NrSheetExit) {
     val message = state.messages.firstOrNull { it.id == id } ?: return
     val peer = state.chat?.member ?: return
 
-    EmojiPickerSheet(events.nav.palette, ReactionTarget(message.reactionCounts(peer.id), onPick = {
+    materialAppearance().EmojiPickerSheet(events.nav.palette, ReactionTarget(message.reactionCounts(peer.id), onPick = {
         events.send(ConversationAction.React(message, it))
-        close()
-    }), close)
+        exit.close()
+    }), exit)
 }
 
 @Composable
-private fun MessageReactorsSheet(state: ConversationUiState, id: Long, events: BubbleEvents, close: () -> Unit) {
+private fun MessageReactorsSheet(state: ConversationUiState, id: Long, events: BubbleEvents, exit: NrSheetExit) {
     val message = state.messages.firstOrNull { it.id == id } ?: return
     val peer = state.chat?.member ?: return
 
     val meLabel = stringResource(com.novelrealm.mobile.R.string.messages_bubble_you_label)
     ReactorsSheet(ReactorsDetails(message.reactors(peer, state.author, meLabel)), ReactorsSheetActions({ member ->
-        close()
+        exit.close()
         events.nav.onMember(member)
-    }, {}, close, canOpen = { !state.readOnly || it != peer.id }))
+    }, {}, exit, canOpen = { !state.readOnly || it != peer.id }))
 }
 
 /** The report of one message, from its long press, as a sheet of its own. */

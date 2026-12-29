@@ -4,6 +4,7 @@ import com.novelrealm.client.model.CommonNovelsResponse
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MemberRelationStatus
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.count.namesAndOthers
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Instant
 import java.time.ZoneId
@@ -35,14 +36,5 @@ internal fun startContext(profile: MemberProfileResponse, zone: ZoneId, locale: 
 internal fun commonCount(count: Long): UiText = UiText.Plural(R.plurals.messages_start_common_novels, count.toInt())
 
 /** « Shadow Slave », « Shadow Slave et Kill the Sun », « Shadow Slave, Kill the Sun et 3 autres ». */
-internal fun commonTitles(common: CommonNovelsResponse): UiText {
-    val titles = common.novels.map { it.title }
-    val others = common.count - 2
-
-    return when {
-        titles.size <= 1 -> UiText.Raw(titles.firstOrNull().orEmpty())
-        common.count == 2L -> UiText.Resource(R.string.messages_start_two_titles, listOf(titles[0], titles[1]))
-        else -> UiText.Plural(R.plurals.messages_start_many_titles, others.toInt(),
-            listOf(titles[0], titles[1], others.toInt()))
-    }
-}
+internal fun commonTitles(common: CommonNovelsResponse): UiText =
+    namesAndOthers(common.novels.map { UiText.Raw(it.title) }, common.count.toInt())

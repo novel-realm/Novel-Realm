@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -125,7 +126,7 @@ private fun QuoteTile(quote: SocialPostResponse, chosen: Boolean, enabled: Boole
         CompositionLocalProvider(LocalContentColor provides colors.onMedia) {
             Column(Modifier.fillMaxSize().padding(NrSpace.md), verticalArrangement = Arrangement.SpaceBetween) {
                 NrText(NrTextRole.Secondary,
-                    stringResource(R.string.profile_quote_text, quote.content?.quotedText.orEmpty()),
+                    stringResource(R.string.profile_quote_text, quote.content?.quotedText.orEmpty().onRunningLines()),
                     options = NrTextOptions(maxLines = QUOTE_LINES, overflow = TextOverflow.Ellipsis))
                 NrText(NrTextRole.Meta, stringResource(R.string.profile_pinned_quote_book_label,
                     quote.book?.title.orEmpty(), chapter),

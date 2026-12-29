@@ -32,6 +32,10 @@ import com.novelrealm.mobile.core.designsystem.gesture.compactTouchTarget
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.social.NrActionPlacement.Reply
+import com.novelrealm.mobile.core.designsystem.social.NrHeart
+import com.novelrealm.mobile.core.designsystem.social.NrHeartSpec
+import com.novelrealm.mobile.core.designsystem.social.NrSocialAction
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -53,7 +57,6 @@ internal data class CommentActionRowSpec(
     val onVote: ((value: Int) -> Unit)?,
     val onReply: (() -> Unit)?,
     val reactions: ReactionSlot? = null,
-    /** Raised by each double tap on the message, to pop a thumb over the like button. */
     val likeBursts: Int = 0,
 )
 
@@ -80,6 +83,24 @@ internal fun NrAppearance.CommentActionRow(spec: CommentActionRowSpec, modifier:
         }
 
         spec.reactions?.let { slot -> ReactAction(slot, ink.idle) }
+    }
+}
+
+@Composable
+internal fun ReplyActionRow(spec: CommentActionRowSpec, onShowLikes: ((Long, Long) -> Unit)?) {
+    val comment = spec.comment
+    val heart = NrHeartSpec(comment.myVote == LIKE, comment.likeCount, spec.likeBursts)
+
+    FlowRow(Modifier.padding(top = NrSpace.hair).offset(x = -ActionPadding),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(NrSize.touch - ActionHeight)) {
+        spec.onReply?.let { reply ->
+            Reply.NrSocialAction(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.ui_comment_reply_label),
+                0, reply)
+        }
+
+        Reply.NrHeart(heart, spec.onVote?.let { vote -> { vote(LIKE) } },
+            onShowLikes?.let { show -> { show(comment.id, comment.likeCount) } })
     }
 }
 

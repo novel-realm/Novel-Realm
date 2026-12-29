@@ -140,7 +140,7 @@ private fun tileEvents(context: TileContext, state: ProfileQuotesUiState,
     val actions = mutableListOf<CustomAccessibilityAction>()
     quoteCommands(tile.facts(pinned)).forEach { actions += it.accessibilityAction(pick) }
 
-    val target = NrLiftTarget(cardKey(tile, pinned), stringResource(R.string.profile_quote_open_description),
+    val target = NrLiftTarget(cardKey(tile, pinned), stringResource(R.string.common_open_quote),
         { onAction(click) }, stringResource(R.string.profile_quote_actions_description), actions)
 
     return TileEvents(

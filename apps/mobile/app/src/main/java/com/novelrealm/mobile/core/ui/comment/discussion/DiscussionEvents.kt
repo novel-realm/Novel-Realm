@@ -15,7 +15,11 @@ import com.novelrealm.mobile.core.ui.composer.ComposerBarContent
 import com.novelrealm.mobile.core.ui.composer.ComposerPrompt
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 
-internal data class DiscussionEvents(val palette: ReactionPalette, val send: (DiscussionAction) -> Unit)
+internal data class DiscussionEvents(
+    val palette: ReactionPalette,
+    val onShowLikes: ((commentId: Long, count: Long) -> Unit)? = null,
+    val send: (DiscussionAction) -> Unit,
+)
 
 @Composable
 internal fun DiscussionPrompt(uiState: DiscussionUiState, events: DiscussionEvents, modifier: Modifier = Modifier) {

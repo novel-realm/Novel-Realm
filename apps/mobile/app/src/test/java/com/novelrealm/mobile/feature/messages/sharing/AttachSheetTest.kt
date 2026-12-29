@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -23,7 +24,7 @@ class AttachSheetTest {
     fun aLandscapePhoneOffersTheLastAttachmentWithoutDraggingTheSheet() {
         var opened = false
 
-        compose.setContent { NovelRealmTheme { AttachSheet(true, { opened = it == null }, {}) } }
+        compose.setContent { NovelRealmTheme { AttachSheet(true, { opened = it == null }, rememberSheetExit {}) } }
 
         compose.onNodeWithText("GIF").assertIsDisplayed().performClick()
 

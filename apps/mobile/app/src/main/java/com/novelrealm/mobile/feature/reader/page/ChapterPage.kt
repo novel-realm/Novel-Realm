@@ -33,9 +33,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import com.novelrealm.mobile.feature.reader.passage.text.ChapterTextPanel
 import com.novelrealm.mobile.feature.reader.passage.text.wordCount
@@ -53,7 +55,8 @@ data class PageDisplay(
     val style: ReaderStyle,
     val showInTextComments: Boolean,
     val showInTextReactions: Boolean,
-    val community: Community = Community.READY,
+    val community: Community,
+    val showInTextQuotes: Boolean,
 )
 
 /**
@@ -63,6 +66,25 @@ data class PageDisplay(
  * text reads alike in all of them.
  */
 enum class Community { READY, CONNECTING, DELAYED, CHAPTER_DELAYED, REFUSED, OFF }
+
+/** Where the page shows its chapter first. */
+sealed interface PageOpening {
+    /** At its top, its heading on screen. */
+    data object Top : PageOpening
+
+    /** At the position kept for it, on this phone or another. */
+    data class Saved(val position: ChapterPosition) : PageOpening
+
+    /** [shift] keeps a partial line in place until the text reflows. [below] locates a discussion under the text. */
+    data class Kept(val anchor: TextAnchor?, val below: Int? = null, val lineSize: IntSize = IntSize.Zero,
+        val shift: Int = 0) : PageOpening
+
+    /** At a passage, just under the top bar. */
+    data class Passage(val block: Int) : PageOpening
+
+    /** At the discussion under the chapter. */
+    data object Discussion : PageOpening
+}
 
 data class ChapterPageContent(
     val chapter: ChapterText,

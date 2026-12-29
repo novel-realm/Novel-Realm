@@ -74,7 +74,7 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Screen | Route | Opened from |
 |---|---|---|
 | Novel | `NovelRoute` | A cover in the library, Recents, a post or a profile, the title of the reader, and, with `fromSource`, in the browse of a source or in the global search |
-| Reader | `ReaderRoute` | A novel, the continue action of the library, Recents, or a notification about a chapter or a comment |
+| Reader | `ReaderRoute` | A novel, the continue action of the library, Recents, a notification about a chapter or a comment, or, from the reader itself, a quote of another chapter |
 | Reviews | `ReviewsRoute` | A novel |
 | Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
 | Global search | `GlobalSearchRoute` | The bar of the Sources page of Explorer, or the title or the author on the novel of a site |

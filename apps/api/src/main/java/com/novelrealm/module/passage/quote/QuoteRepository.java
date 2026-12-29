@@ -16,7 +16,7 @@ import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationKind;
 
 /**
- * The quotes of the readers, the annotations of kind {@code QUOTE}. The listings carry no {@code order by}: the
+ * The quotes of the readers, the annotations of kind {@code QUOTE}. The paged listing carries no {@code order by}: the
  * {@link Pageable} brings it, and an order written here would come first and silence it.
  */
 interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
@@ -65,6 +65,15 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
             """)
     List<ChapterQuoteCountProjection> countQuotesByChapter(@Param("userId") Long userId);
 
+    @Query("""
+            select a from PassageAnnotationEntity a
+            where a.userId = :userId
+              and a.chapterId = :chapterId
+              and a.kind = com.novelrealm.module.passage.annotation.PassageAnnotationKind.QUOTE
+            order by a.blockIndex, a.startOffset, a.id
+            """)
+    List<PassageAnnotationEntity> findInChapter(@Param("userId") Long userId, @Param("chapterId") Long chapterId);
+
     /**
      * The publications of these quotes by their reader, read from the table of the social module: that module depends on
      * this one, so the reverse goes through the database, never through its code.
@@ -76,7 +85,7 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
             """)
     List<PublishedQuoteProjection> findPublications(@Param("userId") Long userId, @Param("quoteIds") Collection<Long> quoteIds);
 
-    /** The quotes of a reader over exactly this range, the end block compared by the caller: at most one in practice. */
+    /** The quotes of a reader over exactly this range, whose end block and words the caller compares. */
     @Query("""
             select a from PassageAnnotationEntity a
             where a.userId = :#{#range.userId()}

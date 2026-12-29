@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +40,7 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceTint
+import com.novelrealm.mobile.core.designsystem.surface.overlapping
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -113,7 +113,7 @@ private fun HeroBand(header: ProfileHeader, style: ProfileHeroStyle, bannerHeigh
     val moving = platformMotion() == NrMotion.Full
 
     Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg), verticalAlignment = Alignment.Top) {
-        Box(Modifier.raised(AVATAR_SIZE / 2).graphicsLayer {
+        Box(Modifier.overlapping(AVATAR_SIZE / 2).graphicsLayer {
             if (!moving) return@graphicsLayer
 
             val progress = (style.scrolled() / (bannerHeight - AVATAR_SIZE / 2).toPx()).coerceIn(0f, 1f)
@@ -135,14 +135,6 @@ private fun HeroBand(header: ProfileHeader, style: ProfileHeroStyle, bannerHeigh
             style.actions?.invoke(this)
         }
     }
-}
-
-/** Draws the content [by] higher than its place and gives the band below only what is left of its height. */
-private fun Modifier.raised(by: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val shift = by.roundToPx()
-
-    layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
 }
 
 private val LOCAL_SCHEMES = listOf("android.resource://", "content://", "file://")

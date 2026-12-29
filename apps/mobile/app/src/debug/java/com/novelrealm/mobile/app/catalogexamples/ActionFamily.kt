@@ -6,23 +6,30 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.app.catalog.CatalogFamily
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.designsystem.actionpill.NrActionPill
+import com.novelrealm.mobile.core.designsystem.actionpill.NrPillItem
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconButton
 import com.novelrealm.mobile.core.designsystem.badge.NrBadgedIconSpec
 import com.novelrealm.mobile.core.designsystem.button.FloatingButtonSpec
@@ -50,6 +57,8 @@ import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+
+private val NarrowRoom = 240.dp
 
 internal val ActionFamily = CatalogFamily("Boutons") {
     val appearance = this
@@ -79,8 +88,25 @@ internal val ActionFamily = CatalogFamily("Boutons") {
                 owner = appearance)
         }
 
+        PassageActions(enabled = state == NrButtonStatus.Ready, toggle)
         SocialActions()
         EditorActions()
+    }
+}
+
+/** The same actions in the room they ask for, then in a narrower one. */
+@Composable
+private fun PassageActions(enabled: Boolean, onAction: () -> Unit) {
+    val actions = listOf(
+        NrPillItem("Citer", Icons.Rounded.FormatQuote, onAction, enabled, highlighted = true),
+        NrPillItem("Commenter", Icons.Outlined.ChatBubbleOutline, onAction),
+        NrPillItem("Copier", Icons.Outlined.ContentCopy, onAction),
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+        NrText(NrTextRole.Section, "Actions sur un passage")
+        NrActionPill(actions)
+        NrActionPill(actions, Modifier.widthIn(max = NarrowRoom))
     }
 }
 

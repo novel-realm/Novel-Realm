@@ -38,8 +38,8 @@ class ChapterAnchors(val content: String) {
         if (anchor.blockCount <= 1 || rangeHash == null) return resolve(anchor.blockIndex, anchor.trio)
 
         val width = anchor.blockCount
-        val start = (0..hashes.size - width)
-            .filter { hashes[it] == anchor.textHash && rangeHashOf(it, it + width - 1) == rangeHash }
+        val start = indexesByHash[anchor.textHash].orEmpty()
+            .filter { it <= hashes.size - width && rangeHashOf(it, it + width - 1) == rangeHash }
             .minByOrNull { abs(it - anchor.blockIndex) }
 
         return start?.let(AnchorResolution::Exact) ?: AnchorResolution.Orphan

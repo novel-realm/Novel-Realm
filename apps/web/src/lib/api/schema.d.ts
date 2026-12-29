@@ -681,7 +681,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["Quote_listInChapter"];
         put?: never;
         post: operations["Quote_create"];
         delete?: never;
@@ -2178,6 +2178,22 @@ export interface paths {
         patch: operations["PostComment_update"];
         trace?: never;
     };
+    "/api/social/comments/{id}/likes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PostLike_ofComment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social/comments/{id}/reactions": {
         parameters: {
             query?: never;
@@ -2525,6 +2541,22 @@ export interface paths {
         put: operations["PostModeration_hide"];
         post?: never;
         delete: operations["PostModeration_unhide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social/posts/{id}/likes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PostLike_ofPost"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3020,6 +3052,21 @@ export interface components {
             /** Format: int64 */
             chapterId: number;
             kind: components["schemas"]["SourceKind"];
+        };
+        ChapterQuoteResponse: {
+            /** Format: int32 */
+            blockIndex: number;
+            /** Format: int32 */
+            endBlockIndex: number | null;
+            /** Format: int32 */
+            endOffset: number;
+            nextHash: string | null;
+            prevHash: string | null;
+            quote: components["schemas"]["QuoteResponse"];
+            rangeHash: string | null;
+            /** Format: int32 */
+            startOffset: number;
+            textHash: string;
         };
         ChapterRefResponse: {
             address: string;
@@ -3521,6 +3568,15 @@ export interface components {
             minimumVersion: string | null;
             notesUrl: string | null;
             version: string | null;
+        };
+        LikerResponse: {
+            /** @default false */
+            authorDeleted: boolean;
+            avatarUrl: string | null;
+            mine: boolean;
+            pseudo: string;
+            /** Format: int64 */
+            userId: number;
         };
         LoginRequest: {
             /** Format: email */
@@ -4144,6 +4200,17 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        PageResponseLikerResponse: {
+            content: components["schemas"]["LikerResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         PageResponseMyCommentResponse: {
             content: components["schemas"]["MyCommentResponse"][];
             /** Format: int32 */
@@ -4712,6 +4779,7 @@ export interface components {
             replyId: number | null;
             /** Format: int64 */
             reviewId?: number | null;
+            secondActor?: components["schemas"]["SocialActorResponse"] | null;
             /** Format: int64 */
             seq: number;
         };
@@ -5358,6 +5426,7 @@ export type ChapterCommentResponse = components['schemas']['ChapterCommentRespon
 export type ChapterInsightListResponse = components['schemas']['ChapterInsightListResponse'];
 export type ChapterInsightResponse = components['schemas']['ChapterInsightResponse'];
 export type ChapterLiveResponse = components['schemas']['ChapterLiveResponse'];
+export type ChapterQuoteResponse = components['schemas']['ChapterQuoteResponse'];
 export type ChapterRefResponse = components['schemas']['ChapterRefResponse'];
 export type CommentCountResponse = components['schemas']['CommentCountResponse'];
 export type CommentReactionsResponse = components['schemas']['CommentReactionsResponse'];
@@ -5426,6 +5495,7 @@ export type InsightSearchResponse = components['schemas']['InsightSearchResponse
 export type Kind = components['schemas']['Kind'];
 export type LanguageInsightResponse = components['schemas']['LanguageInsightResponse'];
 export type LatestReleaseResponse = components['schemas']['LatestReleaseResponse'];
+export type LikerResponse = components['schemas']['LikerResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
 export type MemberAction = components['schemas']['MemberAction'];
@@ -5483,6 +5553,7 @@ export type NovelSheetResponse = components['schemas']['NovelSheetResponse'];
 export type OverviewResponse = components['schemas']['OverviewResponse'];
 export type OverviewTodoResponse = components['schemas']['OverviewTodoResponse'];
 export type PageResponseChapterCommentResponse = components['schemas']['PageResponseChapterCommentResponse'];
+export type PageResponseLikerResponse = components['schemas']['PageResponseLikerResponse'];
 export type PageResponseMyCommentResponse = components['schemas']['PageResponseMyCommentResponse'];
 export type PageResponseNotificationResponse = components['schemas']['PageResponseNotificationResponse'];
 export type PageResponseQuoteResponse = components['schemas']['PageResponseQuoteResponse'];
@@ -7578,10 +7649,50 @@ export interface operations {
             };
         };
     };
-    Quote_create: {
+    Quote_listInChapter: {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                chapterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterQuoteResponse"][];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Quote_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 chapterId: number;
             };
@@ -12483,6 +12594,48 @@ export interface operations {
             };
         };
     };
+    PostLike_ofComment: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseLikerResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     PostComment_reactors: {
         parameters: {
             query?: {
@@ -13561,6 +13714,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    PostLike_ofPost: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseLikerResponse"];
+                };
             };
             /** @description Not authenticated */
             401: {

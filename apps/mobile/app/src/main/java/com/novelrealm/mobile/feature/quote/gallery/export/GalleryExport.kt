@@ -3,7 +3,8 @@ package com.novelrealm.mobile.feature.quote.gallery.export
 import android.content.Intent
 import android.net.Uri
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
-import com.novelrealm.mobile.core.data.cardprint.thumbnail.ThumbnailRequest
+import com.novelrealm.mobile.core.data.cardprint.thumbnail.printRequest
+import com.novelrealm.mobile.core.data.cardprint.thumbnail.shareQuote
 import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.data.quotecard.CardShipment
 import com.novelrealm.mobile.core.network.resolveImageUrl
@@ -16,7 +17,10 @@ import java.io.IOException
  */
 internal class GalleryExport(private val media: CardMediaRepository, private val thumbnails: QuoteThumbnails) {
     /** The share sheet of [item], null when it could not be prepared. */
-    suspend fun share(item: GalleryItem): Intent? = attempt { shipment(item)?.let { media.share(it) } }
+    suspend fun share(item: GalleryItem): Intent? = when (item) {
+        is GalleryItem.Card -> media.shareQuote(thumbnails, item.source(), item.signature)
+        is GalleryItem.Image -> attempt { shipment(item)?.let { media.share(it) } }
+    }
 
     /** Saves [item] in the gallery, or in the [document] chosen on Android 8 and 9; false when it could not. */
     suspend fun save(item: GalleryItem, document: Uri?): Boolean = attempt {
@@ -53,7 +57,6 @@ internal class GalleryExport(private val media: CardMediaRepository, private val
 
     companion object {
         /** The print of [card], [width] pixels wide, from the design of its author. */
-        fun request(card: GalleryItem.Card, width: Int) = ThumbnailRequest(card.passage, width, card.signature,
-            card.quoteId, design = card.design, photoUrl = card.photoUrl)
+        fun request(card: GalleryItem.Card, width: Int) = card.source().printRequest(card.signature, width)
     }
 }

@@ -58,7 +58,7 @@ class ChapterCommentsViewModelFeedbackTest {
         val viewModel = viewModel()
         repeat(2) {
             viewModel.dispatch(DiscussionAction.React(commentId = 21, emoji = "🔥"))
-            viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1))
+            viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1, active = it == 0))
         }
 
         assertEquals(listOf(true, false), emojis)

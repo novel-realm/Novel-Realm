@@ -1,23 +1,31 @@
 package com.novelrealm.mobile.feature.reader.quote.creation
 
-import com.novelrealm.client.model.QuoteResponse
-import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
+import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
+import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
+import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuotes
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 
 data class ChapterQuoteUiState(
     val selection: QuoteRange? = null,
-    val isSaving: Boolean = false,
     val error: UiText? = null,
-    val confirmation: UiText? = null,
-    val savedQuote: QuoteResponse? = null,
-    /** Why the spoiler mark of [savedQuote] went back, said in place of [confirmation]. */
-    val markError: UiText? = null,
+    val removals: List<PendingCommit<KeptQuote>> = emptyList(),
+    val failure: NrNotice? = null,
+    val keptQuotes: KeptQuotes = KeptQuotes(),
 ) {
-    val said: UiText? get() = markError ?: confirmation
+    /** The card of [quote] takes the place of the selection. */
+    internal fun withCard(quote: KeptQuote, fresh: Boolean): ChapterQuoteUiState =
+        copy(selection = null, error = null, keptQuotes = keptQuotes.withCard(quote, fresh))
 }
 
-internal fun ChapterQuoteUiState.confirming(quote: QuoteResponse, error: UiText? = null) =
-    copy(confirmation = UiText.Resource(R.string.reader_quote_saved_message), savedQuote = quote, markError = error)
+internal fun ChapterQuoteUiState.after(action: ChapterQuoteAction.OnPage): ChapterQuoteUiState = when (action) {
+    is ChapterQuoteAction.Select ->
+        copy(selection = action.range, error = null, keptQuotes = keptQuotes.withoutCard())
+    ChapterQuoteAction.Cancel -> copy(selection = null, error = null)
+    is ChapterQuoteAction.OpenCard -> withCard(action.quote, fresh = false)
+    ChapterQuoteAction.CloseCard -> copy(keptQuotes = keptQuotes.withoutCard())
+    is ChapterQuoteAction.RequestDestination -> copy(keptQuotes = keptQuotes.withDestination(action.destination))
+}
 
 internal data class QuoteChapter(val id: Long, val blocks: List<String>)

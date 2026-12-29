@@ -119,7 +119,7 @@ class ReaderSettingsViewModelTest {
         val store = ReaderPreferences(InMemoryPreferenceStore())
         val before = ReaderSettings(fontSize = 23, lineHeight = 2.1f, paragraphGap = 1.8f,
             font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.OLED, keepScreenOn = false,
-            fullscreen = false, margin = 32, inTextComments = false, inTextReactions = true)
+            fullscreen = false, margin = 32, inTextComments = false, inTextReactions = true, inTextQuotes = false)
         store.set(before)
 
         val model = ReaderSettingsViewModel(store, members(), base)

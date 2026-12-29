@@ -42,6 +42,7 @@
     <string name="common_view_profile">Voir le profil</string>
     <string name="common_send_in_message">Envoyer en message</string>
     <string name="common_open_novel">Ouvrir le roman</string>
+    <string name="common_open_quote">Ouvrir la citation</string>
     <string name="common_remove_favorite">Retirer des favoris</string>
     <string name="common_offline_title">Hors connexion</string>
     <string name="common_no_results_empty">Aucun résultat trouvé</string>
@@ -64,6 +65,17 @@
     <string name="common_reviews_title">Avis</string>
     <string name="common_novel_label">Roman</string>
     <string name="common_post_label">Publication</string>
+    <string name="common_names_pair">%1$s et %2$s</string>
+    <plurals name="common_name_and_others">
+        <item quantity="one">%1$s et %2$d autre</item>
+        <item quantity="many">%1$s et %2$d autres</item>
+        <item quantity="other">%1$s et %2$d autres</item>
+    </plurals>
+    <plurals name="common_names_pair_and_others">
+        <item quantity="one">%1$s, %2$s et %3$d autre</item>
+        <item quantity="many">%1$s, %2$s et %3$d autres</item>
+        <item quantity="other">%1$s, %2$s et %3$d autres</item>
+    </plurals>
 
     <!-- error -->
 
@@ -162,6 +174,7 @@
     <string name="ui_comment_reply_label">Répondre</string>
     <string name="ui_post_unlike_description">Retirer le j’aime</string>
     <string name="ui_post_like_description">J’aime</string>
+    <string name="ui_show_likes_description">Voir qui a aimé</string>
     <string name="ui_post_expand_image_description">Agrandir l’image</string>
     <string name="ui_post_show_more_label">Afficher plus</string>
     <string name="ui_post_expand_description">Afficher tout le texte</string>
@@ -381,6 +394,7 @@
     <string name="ui_attachment_quote_filter_description">Filtrer par roman</string>
     <string name="ui_attachment_quote_book_label">%1$s · %2$s</string>
     <string name="ui_attachment_quote_label">%1$s · ch. %2$s · %3$s</string>
+    <string name="ui_attachment_quote_yesterday_label">hier</string>
     <string name="ui_attachment_published_label">Déjà publiée</string>
     <string name="ui_chapter_whole_novel_label">Roman entier</string>
     <string name="ui_card_placeholder">Votre citation</string>
@@ -393,17 +407,11 @@
     <string name="ui_person_follows_you_label">Vous suit</string>
     <string name="ui_person_also_reads_label">Lit aussi %1$s</string>
     <string name="ui_person_active_label">Actif ce mois-ci</string>
-    <string name="ui_person_followed_one_label">Suivi par %1$s</string>
-    <string name="ui_person_followed_two_label">Suivi par %1$s et %2$s</string>
+    <string name="ui_person_followed_by_label">Suivi par %1$s</string>
     <plurals name="ui_person_shared_count">
         <item quantity="one">%1$d roman en commun</item>
         <item quantity="many">%1$d romans en commun</item>
         <item quantity="other">%1$d romans en commun</item>
-    </plurals>
-    <plurals name="ui_person_other_followers_count">
-        <item quantity="one">Suivi par %1$s et %2$d autre</item>
-        <item quantity="many">Suivi par %1$s et %2$d autres</item>
-        <item quantity="other">Suivi par %1$s et %2$d autres</item>
     </plurals>
     <string name="ui_person_private_description">Profil privé</string>
     <string name="ui_gif_add_favorite_label">Ajouter aux favoris</string>
@@ -495,7 +503,6 @@
     <string name="notification_dm_request_title">Nouvelle invitation par message</string>
     <string name="notification_dm_accepted_title">%1$s a accepté votre invitation par message</string>
     <string name="notification_dm_reaction_title">%1$s a réagi à votre message</string>
-    <string name="notification_post_like_title">%1$s a aimé votre publication</string>
     <string name="notification_post_reply_title">%1$s a répondu à votre publication</string>
     <string name="notification_channel_direct_title">Messages privés</string>
     <string name="notification_channel_social_title">Réponses aux commentaires</string>
@@ -880,6 +887,8 @@
     <string name="feed_post_deleted_message">Publication supprimée</string>
     <string name="feed_review_deleted_message">Avis supprimé</string>
     <string name="feed_like_failed_message">Impossible d’enregistrer votre j’aime.</string>
+    <string name="feed_likes_title">J’aime · %1$d</string>
+    <string name="feed_likes_load_error_message">Impossible de charger les j’aime</string>
     <string name="feed_copy_text_label">Copier le texte</string>
     <string name="feed_post_actions_description">Actions de la publication</string>
     <string name="feed_pin_profile_label">Épingler au profil</string>
@@ -946,29 +955,28 @@
     <string name="inbox_notice_mark_unread_label">Marquer comme non lue</string>
     <string name="inbox_notice_mark_read_label">Marquer comme lue</string>
     <string name="inbox_notice_unread_state">Non lue</string>
-    <string name="inbox_notice_open_profile_description">Voir le profil</string>
     <string name="inbox_notice_someone_name">Quelqu’un</string>
     <string name="inbox_notice_reply_headline">%1$s a répondu à votre commentaire</string>
     <string name="inbox_notice_mention_headline">%1$s vous mentionne</string>
-    <string name="inbox_notice_reaction_one_headline">%1$s a réagi à votre commentaire</string>
-    <string name="inbox_notice_reaction_two_headline">%1$s et %2$s ont réagi à votre commentaire</string>
-    <plurals name="inbox_notice_reaction_many_headline">
-        <item quantity="one">%1$s et %2$d autre ont réagi à votre commentaire</item>
-        <item quantity="many">%1$s et %2$d autres ont réagi à votre commentaire</item>
-        <item quantity="other">%1$s et %2$d autres ont réagi à votre commentaire</item>
+    <plurals name="inbox_notice_reaction_headline">
+        <item quantity="one">%1$s a réagi à votre commentaire</item>
+        <item quantity="many">%1$s ont réagi à votre commentaire</item>
+        <item quantity="other">%1$s ont réagi à votre commentaire</item>
     </plurals>
-    <string name="inbox_notice_follower_one_headline">%1$s vous suit</string>
-    <string name="inbox_notice_follower_two_headline">%1$s et %2$s vous suivent</string>
-    <plurals name="inbox_notice_follower_many_headline">
-        <item quantity="one">%1$s et %2$d autre vous suivent</item>
-        <item quantity="many">%1$s et %2$d autres vous suivent</item>
-        <item quantity="other">%1$s et %2$d autres vous suivent</item>
+    <plurals name="inbox_notice_comment_like_headline">
+        <item quantity="one">%1$s a aimé votre commentaire</item>
+        <item quantity="many">%1$s ont aimé votre commentaire</item>
+        <item quantity="other">%1$s ont aimé votre commentaire</item>
     </plurals>
-    <string name="inbox_notice_like_two_headline">%1$s et %2$s ont aimé votre publication</string>
-    <plurals name="inbox_notice_like_many_headline">
-        <item quantity="one">%1$s et %2$d autre ont aimé votre publication</item>
-        <item quantity="many">%1$s et %2$d autres ont aimé votre publication</item>
-        <item quantity="other">%1$s et %2$d autres ont aimé votre publication</item>
+    <plurals name="inbox_notice_post_like_headline">
+        <item quantity="one">%1$s a aimé votre publication</item>
+        <item quantity="many">%1$s ont aimé votre publication</item>
+        <item quantity="other">%1$s ont aimé votre publication</item>
+    </plurals>
+    <plurals name="inbox_notice_follower_headline">
+        <item quantity="one">%1$s vous suit</item>
+        <item quantity="many">%1$s vous suivent</item>
+        <item quantity="other">%1$s vous suivent</item>
     </plurals>
     <string name="inbox_notice_request_headline">%1$s souhaite vous suivre</string>
     <string name="inbox_notice_accepted_headline">%1$s a accepté votre demande d’abonnement</string>
@@ -1085,11 +1093,6 @@
     <string name="member_no_followers_for_member_empty">%1$s n’a pas encore d’abonné</string>
     <string name="member_not_following_anyone_empty">Vous ne suivez personne</string>
     <string name="member_not_followed_by_member_empty">%1$s ne suit personne</string>
-    <plurals name="member_request_names_and_others">
-        <item quantity="one">%1$s et %2$d autre</item>
-        <item quantity="many">%1$s et %2$d autres</item>
-        <item quantity="other">%1$s et %2$d autres</item>
-    </plurals>
     <plurals name="member_sent_requests_count">
         <item quantity="one">%1$d demande envoyée</item>
         <item quantity="many">%1$d demandes envoyées</item>
@@ -1100,7 +1103,6 @@
         <item quantity="many">%1$d demandes en attente</item>
         <item quantity="other">%1$d demandes en attente</item>
     </plurals>
-    <string name="member_request_names_pair">%1$s et %2$s</string>
     <string name="member_view_requests_description">Voir les demandes</string>
     <string name="member_search_readers_hint">Rechercher des lecteurs</string>
     <string name="member_suggestions_for_you_title">Suggestions pour vous</string>
@@ -1138,7 +1140,6 @@
     <string name="messages_bubble_reply_peer_to_own">%1$s a répondu à son message</string>
     <string name="messages_share_novel_label">Roman</string>
     <string name="messages_share_post_unavailable_message">Publication indisponible</string>
-    <string name="messages_conversation_view_profile_description">Voir le profil</string>
     <string name="messages_conversation_typing_state">écrit…</string>
     <string name="messages_conversation_muted_state">En sourdine</string>
     <string name="messages_conversation_info_description">Infos de la conversation</string>
@@ -1205,7 +1206,6 @@
     <string name="messages_mailbox_report_label">Signaler</string>
     <string name="messages_mailbox_block_label">Bloquer</string>
     <string name="messages_mailbox_mark_read_label">Marquer comme lu</string>
-    <string name="messages_mailbox_view_profile_label">Voir le profil</string>
     <string name="messages_mailbox_delete_label">Supprimer la conversation</string>
     <string name="messages_mailbox_archive_label">Archiver</string>
     <string name="messages_mailbox_unarchive_label">Désarchiver</string>
@@ -1238,8 +1238,6 @@
     <string name="messages_send_failed">Non envoyé à %1$s · %2$s</string>
     <string name="messages_send_closed">N’accepte pas vos messages</string>
     <string name="messages_send_note_hint">Ajouter un message</string>
-    <string name="messages_send_names_two">%1$s et %2$s</string>
-    <plurals name="messages_send_names_many"><item quantity="one">%1$s, %2$s et %3$d autre</item><item quantity="many">%1$s, %2$s et %3$d autres</item><item quantity="other">%1$s, %2$s et %3$d autres</item></plurals>
     <string name="messages_send_view">Voir</string>
     <string name="messages_preview_novel_label">Roman</string>
     <string name="messages_attachment_add_description">Joindre</string>
@@ -1282,8 +1280,6 @@
     <string name="messages_start_following">Dans vos abonnements</string>
     <plurals name="messages_start_followers"><item quantity="one">%1$d abonné</item><item quantity="many">%1$d abonnés</item><item quantity="other">%1$d abonnés</item></plurals>
     <string name="messages_start_since">depuis %1$s</string>
-    <string name="messages_start_two_titles">%1$s et %2$s</string>
-    <plurals name="messages_start_many_titles"><item quantity="one">%1$s, %2$s et %3$d autre</item><item quantity="many">%1$s, %2$s et %3$d autres</item><item quantity="other">%1$s, %2$s et %3$d autres</item></plurals>
     <plurals name="messages_start_common_novels"><item quantity="one">%1$d roman en commun</item><item quantity="many">%1$d romans en commun</item><item quantity="other">%1$d romans en commun</item></plurals>
     <string name="messages_start_outgoing_request">Demande envoyée. %1$s verra votre message dans ses demandes.</string>
     <string name="messages_start_closed_member">%1$s n’accepte pas de messages pour le moment.</string>
@@ -1453,13 +1449,8 @@
         <item quantity="many">%1$d abonnements</item>
         <item quantity="other">%1$d abonnements</item>
     </plurals>
-    <string name="profile_known_followers_single">Suivi par %1$s</string>
-    <string name="profile_known_followers_pair">Suivi par %1$s et %2$s</string>
-    <plurals name="profile_known_followers_with_others">
-        <item quantity="one">Suivi par %1$s et %2$d autre que vous suivez</item>
-        <item quantity="many">Suivi par %1$s et %2$d autres que vous suivez</item>
-        <item quantity="other">Suivi par %1$s et %2$d autres que vous suivez</item>
-    </plurals>
+    <string name="profile_known_followers_label">Suivi par %1$s</string>
+    <string name="profile_known_followers_with_others">Suivi par %1$s que vous suivez</string>
     <string name="profile_accent_banner_label">Couleurs de la bannière</string>
     <string name="profile_accent_none_label">Aucune</string>
     <string name="profile_accent_crimson_label">Cramoisi</string>
@@ -1582,7 +1573,6 @@
     <string name="profile_preview_notice">Aperçu : votre profil tel que le voient les membres</string>
     <string name="profile_title">Profil</string>
     <string name="profile_unavailable">Profil indisponible</string>
-    <string name="profile_quote_open_description">Ouvrir la citation</string>
     <string name="profile_quote_actions_description">Actions de la citation</string>
     <string name="profile_quote_card_description">Carte de citation</string>
     <string name="profile_quote_text">« %1$s »</string>
@@ -1610,7 +1600,6 @@
     <string name="profile_showcase_replace_prompt">Choisissez le roman que « %1$s » remplace.</string>
     <string name="profile_showcase_replace_description">Remplacer %1$s</string>
     <string name="profile_shelf_empty">Catégorie vide</string>
-    <string name="profile_quote_share_failed">Impossible de partager la carte.</string>
     <string name="profile_quote_pin_failed">Impossible d’épingler la citation.</string>
     <string name="profile_quote_removed_message">Citation supprimée</string>
     <string name="profile_quote_withdrawn_message">Publication retirée</string>
@@ -1634,10 +1623,10 @@
     <string name="quote_gallery_book_chapter_label">%1$s · Ch. %2$s</string>
     <string name="quote_gallery_position_label">%1$d / %2$d</string>
     <string name="quote_gallery_save_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
-    <string name="quote_gallery_share_failed_message">Impossible de partager la carte.</string>
     <string name="quote_style_removed_message">Style retiré</string>
     <string name="quote_photo_open_failed_message">Impossible d’ouvrir cette photo.</string>
     <string name="quote_card_save_failed_message">Impossible d’enregistrer la carte.</string>
+    <string name="quote_card_share_failed_message">Impossible de partager la carte.</string>
     <string name="quote_share_image_write_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
     <string name="quote_forge_save_saved_label">Enregistrée</string>
     <string name="quote_forge_save_saved_state">Carte enregistrée</string>
@@ -1658,7 +1647,6 @@
     <string name="quote_backdrop_cover_color_two_label">Couleur de la couverture 2</string>
     <string name="quote_backdrop_cover_color_three_label">Couleur de la couverture 3</string>
     <string name="quote_backdrop_auto_label">Automatique</string>
-    <string name="quote_card_not_saved_message">Citation non enregistrée</string>
     <string name="quote_arrange_drag_hint">Glissez un texte, pincez pour sa taille</string>
     <string name="quote_arrange_reset_label">Réinitialiser la disposition</string>
     <string name="quote_letter_edit_label">Modifier le texte</string>
@@ -1674,6 +1662,8 @@
     <string name="quote_share_gallery_label">Galerie</string>
     <string name="quote_share_view_label">Voir</string>
     <string name="quote_share_more_label">Plus</string>
+    <string name="quote_share_search_label">Chercher</string>
+    <string name="quote_share_other_label">Autre application</string>
     <string name="quote_signature_chapter_label">Chapitre</string>
     <string name="quote_signature_author_label">Auteur</string>
     <string name="quote_signature_me_label">Moi</string>
@@ -1773,10 +1763,10 @@
     <string name="reader_community_off_notice">Discussion indisponible pour l’instant : le serveur n’a pas pu ajouter ce chapitre. La lecture continue.</string>
     <string name="reader_quote_moved_notice">Le passage cité n’est plus dans le chapitre : le texte a changé depuis.</string>
     <string name="reader_orphan_comments_description">Ouvrir les commentaires sans passage</string>
-    <string name="reader_quote_saved_message">Citation enregistrée</string>
-    <string name="reader_quote_create_card_label">Créer une carte</string>
+    <string name="reader_quote_customize_label">Personnaliser</string>
     <string name="reader_quote_previous_word_action">Mot précédent</string>
     <string name="reader_quote_next_word_action">Mot suivant</string>
+    <string name="reader_quote_open_action">Ouvrir la citation. %1$s</string>
     <string name="reader_quote_selection_start_description">Début de la sélection</string>
     <string name="reader_quote_selection_end_description">Fin de la sélection</string>
     <string name="reader_quote_toolbar_passage_label">Passage</string>
@@ -1812,6 +1802,7 @@
     <string name="reader_settings_discussions_heading">Discussions</string>
     <string name="reader_settings_inline_comments_label">Commentaires dans le texte</string>
     <string name="reader_settings_paragraph_reactions_label">Réactions sous les paragraphes</string>
+    <string name="reader_settings_inline_quotes_label">Citations dans le texte</string>
     <string name="reader_settings_hide_spoilers_label">Masquer les spoilers</string>
     <string name="reader_settings_spoiler_info">Ce réglage concerne les chapitres non lus. Les contenus marqués Spoiler restent masqués.</string>
     <string name="reader_settings_reset_label">Rétablir les réglages par défaut</string>

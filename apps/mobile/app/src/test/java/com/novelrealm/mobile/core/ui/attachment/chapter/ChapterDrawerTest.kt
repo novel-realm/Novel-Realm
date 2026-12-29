@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentRequest
@@ -46,7 +47,7 @@ class ChapterDrawerTest {
         var picked: SelectedChapter? = null
         val request = AttachmentRequest.Chapters(1, null) { picked = it }
 
-        compose.setContent { NovelRealmTheme { ChapterDrawer(state, request) {} } }
+        compose.setContent { NovelRealmTheme { ChapterDrawer(state, request, rememberSheetExit {}) } }
         testScheduler.advanceUntilIdle()
 
         assertEquals(ink("Tower"), ink("Forest"))

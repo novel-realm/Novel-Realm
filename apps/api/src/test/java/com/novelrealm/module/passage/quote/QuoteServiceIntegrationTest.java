@@ -1,6 +1,7 @@
 package com.novelrealm.module.passage.quote;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,6 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.novelrealm.PostgresContainerConfiguration;
 import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
+import com.novelrealm.platform.web.ApiException;
+import com.novelrealm.platform.web.ErrorKind;
 
 /**
  * The photo of a quote card goes only once the deletion of its quote commits (#198): each deletion runs in a
@@ -39,6 +42,11 @@ import com.novelrealm.module.passage.annotation.AnchorRequestTest.BlockHashes;
 class QuoteServiceIntegrationTest {
 
     private static final Path UPLOADS = Path.of("build/test-uploads");
+    private static final QuoteListRequest EVERY_QUOTE = new QuoteListRequest(null, null, null, 0, 0, 20, null);
+    private static final String DESIGN = """
+            {"schema": 2, "look": {"template": "PAGE", "tint": "AUTO"}, "ratio": "PORTRAIT",
+             "picture": {"source": "PHOTO", "zoom": 1}, "signature": {"chapterTitle": true, "author": true, "reader": false}}
+            """;
 
     @Autowired private JdbcClient jdbc;
     @Autowired private QuoteService quotes;
@@ -93,6 +101,25 @@ class QuoteServiceIntegrationTest {
     }
 
     @Test
+    void aQuoteOfTheChapterComesWithItsCardAndItsPostUntilItIsDeleted() {
+        jdbc.sql("UPDATE quote_card SET design = ? WHERE quote_id = ?").params(DESIGN, quote).update();
+        long post = jdbc.sql("""
+                INSERT INTO social_post(author_id, kind, novel_id, chapter_id, quote_id) VALUES (?, 'QUOTE', ?, ?, ?)
+                RETURNING id
+                """).params(member, novel, chapter, quote).query(Long.class).single();
+
+        assertThat(collection.listInChapter(email, chapter)).singleElement().satisfies(kept -> {
+            assertThat(kept.quote()).isEqualTo(collection.list(email, EVERY_QUOTE).getContent().getFirst());
+            assertThat(kept.quote().publishedPostId()).isEqualTo(post);
+            assertThat(kept.quote().card()).isNotNull();
+        });
+
+        quotes.delete(email, quote);
+
+        assertThat(collection.listInChapter(email, chapter)).isEmpty();
+    }
+
+    @Test
     void aLookbackLongerThanTheHistoryOfTheLibraryIncludesEveryQuote() {
         var history = new QuoteListRequest(null, null, null, Integer.MAX_VALUE, 0, 20, null);
 
@@ -133,7 +160,7 @@ class QuoteServiceIntegrationTest {
                     .mapToObj(attempt -> CompletableFuture.supplyAsync(() -> {
                         await(start);
 
-                        return quotes.create(email, chapter, selection).created();
+                        return quotes.create(email, chapter, null, selection).created();
                     }, pool))
                     .toList();
             start.countDown();
@@ -148,6 +175,28 @@ class QuoteServiceIntegrationTest {
         assertThat(created).containsOnlyOnce(true);
         assertThat(jdbc.sql("SELECT count(*) FROM passage_annotation WHERE chapter_id = ? AND start_offset = 4")
                 .param(chapter).query(Long.class).single()).isOne();
+    }
+
+    @Test
+    void aSaveSentAgainUnderItsKeyIsStillTheOneThatCreatedTheQuoteAndNeverBringsItBack() {
+        var selection = new CreateQuoteRequest(0, 4, 7, null, "ret", BlockHashes.of("Secret line"), null, null, null);
+        var saved = quotes.create(email, chapter, "first", selection);
+        var again = quotes.create(email, chapter, "first", selection);
+        var later = quotes.create(email, chapter, "later", selection);
+
+        assertThat(List.of(saved, again, later)).extracting(creation -> creation.quote().id())
+                .containsOnly(saved.quote().id());
+        assertThat(List.of(saved, again, later)).extracting(QuoteService.QuoteCreation::created)
+                .containsExactly(true, true, false);
+
+        quotes.delete(email, saved.quote().id());
+
+        assertThatThrownBy(() -> quotes.create(email, chapter, "first", selection))
+                .isInstanceOfSatisfying(ApiException.class,
+                        gone -> assertThat(gone.code()).isEqualTo(ErrorKind.Platform.RESOURCE_GONE));
+        assertThat(collection.listInChapter(email, chapter)).extracting(kept -> kept.quote().id())
+                .containsExactly(quote);
+        assertThat(quotes.create(email, chapter, "later", selection).created()).isTrue();
     }
 
     @Test

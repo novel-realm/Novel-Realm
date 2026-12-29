@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.novelrealm.client.model.BlockActivityResponse
 import com.novelrealm.client.model.GifAvailabilityResponse
@@ -30,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -157,5 +159,25 @@ class PassageSocialViewModelTest {
 
         viewModel.onAction(PassageSocialAction.ReactionErrorShown)
         assertNull(viewModel.uiState.value.reactionError)
+    }
+
+    @Test
+    fun aReactionStillWaitingForTheNetworkIsSentOnceTheNextChapterHasOpened() = runTest {
+        val connected = CompletableDeferred<Unit>()
+        val chapter = ViewModelStore()
+        val viewModel = viewModel()
+
+        chapter.put("passages", viewModel)
+        passageActivityApi.onReact = { body ->
+            connected.await()
+            reactions += body
+            reaction
+        }
+
+        viewModel.onAction(PassageSocialAction.ReactToBlock(BLOCK, FIRE))
+        chapter.clear()
+        connected.complete(Unit)
+
+        assertEquals(listOf(ReactToPassageRequest(BLOCK, FIRE, active = true)), reactions)
     }
 }

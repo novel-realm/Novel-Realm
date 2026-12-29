@@ -12,9 +12,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -42,9 +45,11 @@ private const val POST_ZOOM = 1.07f
 private const val COMPOSER_ZOOM = 1.16f
 private const val MESSAGE_ZOOM = 1.10f
 
-enum class BookSurface(internal val opacity: Float, internal val fade: Float, internal val zoom: Float) {
+enum class BookSurface(internal val opacity: Float, internal val fade: Float, internal val zoom: Float,
+    internal val plain: Dp = 0.dp) {
     Novel(NOVEL_OPACITY, 1f, 1f),
-    Post(POST_OPACITY, 1f, POST_ZOOM),
+    Post(POST_OPACITY, 1f, POST_ZOOM, 46.dp),
+    Quote(Post.opacity, Post.fade, Post.zoom, Post.plain),
     Composer(COMPOSER_OPACITY, COMPOSER_FADE, COMPOSER_ZOOM),
     Message(MESSAGE_OPACITY, MESSAGE_FADE, MESSAGE_ZOOM),
 }
@@ -53,7 +58,12 @@ enum class BookSurface(internal val opacity: Float, internal val fade: Float, in
 @Composable
 fun BookBackdrop(cover: Any?, surface: BookSurface, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val base = if (surface == BookSurface.Composer) colors.surfaceContainerHighest else colors.background
+    val base = when (surface) {
+        BookSurface.Composer -> colors.surfaceContainerHighest
+        BookSurface.Quote -> colors.surfaceContainerHigh
+        else -> colors.background
+    }
+
     val model = coverData(cover)
     val dark = materialDark()
     val opacity = if (dark) surface.opacity else BookSurface.Novel.opacity
@@ -71,9 +81,13 @@ fun BookBackdrop(cover: Any?, surface: BookSurface, modifier: Modifier = Modifie
     }
 }
 
+// Retain the composed cover during a scroll, without allocating a large texture for tall posts.
+internal fun Modifier.cacheBookRow(): Modifier = graphicsLayer {
+    compositingStrategy = if (size.height <= size.width) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}
+
 private fun Modifier.fade(surface: BookSurface, color: Color) = clipToBounds().drawWithCache {
-    val plain = if (surface == BookSurface.Post) 46.dp.toPx() else 0f
-    val end = (size.height * surface.fade - plain).coerceAtLeast(1f)
+    val end = (size.height * surface.fade - surface.plain.toPx()).coerceAtLeast(1f)
     val fade = Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), endY = end)
 
     onDrawWithContent {

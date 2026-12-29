@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.network
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.net.ConnectException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -70,6 +71,23 @@ class CacheFallbackInterceptorTest {
         assertThrows(ConnectException::class.java) { client(folder.newFolder()).get(server.url) }
     }
 
+    @Test
+    fun aWebPageInPlaceOfTheAnswerIsAFailureOfTheNetwork() {
+        val client = client(folder.newFolder())
+        val api = OneAnswerServer(KEPT)
+        client.get(api.url).close()
+        api.close()
+
+        val portal = OneAnswerServer("no-store", type = "text/html; charset=utf-8", port = api.port)
+        assertEquals(CHAPTER, client.get(api.url).use { it.body.string() })
+        portal.close()
+
+        val deletion = OneAnswerServer("no-store", type = "text/html")
+        val request = Request.Builder().url(deletion.url).delete().build()
+        assertThrows(IOException::class.java) { client.newCall(request).execute() }
+        deletion.close()
+    }
+
     /** A gzipped chapter takes half the room of a plain one, so the 5 MiB of the app hold twice as many. */
     @Test
     fun theCacheKeepsTheAnswerAsItArrivedCompressed() {
@@ -96,18 +114,20 @@ class CacheFallbackInterceptorTest {
 }
 
 /** Answers the first connection with [CHAPTER] under [cacheControl] and a weak ETag, and closes it. */
-private class OneAnswerServer(cacheControl: String, gzipped: Boolean = false) : Closeable {
+private class OneAnswerServer(cacheControl: String, gzipped: Boolean = false, type: String = "application/json",
+    port: Int = 0) : Closeable {
 
-    private val socket = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    private val socket = ServerSocket(port, 1, InetAddress.getLoopbackAddress())
 
-    val url = "http://127.0.0.1:${socket.localPort}/api/chapters/7"
+    val port = socket.localPort
+    val url = "http://127.0.0.1:${this.port}/api/chapters/7"
 
     private val answering: Thread
 
     init {
         val body = if (gzipped) gzip(CHAPTER) else CHAPTER.toByteArray()
         val lines = listOfNotNull("HTTP/1.1 200 OK", "Cache-Control: $cacheControl", "ETag: W/\"7\"",
-            "Content-Encoding: gzip".takeIf { gzipped }, "Content-Type: application/json",
+            "Content-Encoding: gzip".takeIf { gzipped }, "Content-Type: $type",
             "Content-Length: ${body.size}", "Connection: close")
         val head = lines.joinToString("") { "$it\r\n" } + "\r\n"
 

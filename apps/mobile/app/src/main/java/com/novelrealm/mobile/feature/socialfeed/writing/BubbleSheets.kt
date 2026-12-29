@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentRequest
+import com.novelrealm.mobile.core.ui.attachment.drawer.QuoteUse
 import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerPanel
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleAction
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
@@ -37,14 +39,12 @@ internal fun BubbleSheets(state: BubbleUiState, send: (BubbleAction) -> Unit, na
                 }
             }
         }
-        BubbleSheet.Cards -> AttachmentRequest.Quotes(publishing = true) { send(BubbleAction.PickCard(it)) }
-        BubbleSheet.Gif -> {
-            GifPickerPanel(state.picker, { send(BubbleAction.Picker(it)) }, { send(BubbleAction.PickGif(it)) }, close)
-
-            return
-        }
-        null -> null
+        BubbleSheet.Cards -> AttachmentRequest.Quotes(QuoteUse.PUBLISH) { send(BubbleAction.PickCard(it)) }
+        BubbleSheet.Gif, null -> null
     }
 
-    if (request != null) navigation.attachments(request, close)
+    NrSheetPresence(request, close) { shown, exit -> navigation.attachments(shown, exit) }
+    NrSheetPresence(BubbleSheet.Gif.takeIf { it == state.sheet }, close) { _, exit ->
+        GifPickerPanel(state.picker, { send(BubbleAction.Picker(it)) }, { send(BubbleAction.PickGif(it)) }, exit)
+    }
 }

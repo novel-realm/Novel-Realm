@@ -43,14 +43,13 @@ public class NotificationService {
             spoiler_excerpt_open(:viewer, CASE WHEN n.type = 'REACTION' THEN n.user_id ELSE n.actor_id END,
                 n.chapter_id, comment_marked(n.comment_kind, n.comment_id))""";
 
-    /** Who a notification {@code n} names: for reactions the latest of those who still show, else anyone of them. */
-    public static final String SHOWN_ACTOR = """
-            CASE WHEN n.type = 'REACTION' THEN (SELECT reactor FROM notification_reactors(n.id, n.user_id) reactor
-                ORDER BY reactor = n.actor_id DESC, reactor LIMIT 1) ELSE n.actor_id END""";
-    /** How many people a notification {@code n} is about. */
+    /**
+     * The people a notification {@code n} is about, the one it names first: for reactions the latest of those who still
+     * show, else anyone of them.
+     */
     public static final String PEOPLE = """
-            CASE WHEN n.type = 'REACTION' THEN (SELECT CAST(count(*) AS integer) FROM notification_reactors(n.id, n.user_id))
-                ELSE 1 END""";
+            CASE WHEN n.type = 'REACTION' THEN ARRAY(SELECT reactor FROM notification_reactors(n.id, n.user_id) reactor
+                ORDER BY reactor = n.actor_id DESC, reactor) ELSE ARRAY[n.actor_id] END""";
 
     /**
      * A notification whose comment the team hid leaves the bell until the comment is back. Its columns are named alone:

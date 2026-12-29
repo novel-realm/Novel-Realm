@@ -36,7 +36,7 @@ import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewMode
  */
 @Composable
 internal fun ColumnScope.OrphanedCommentsPanel(chapterId: Long, foreground: Color, modifier: Modifier = Modifier,
-    viewModel: PassageSocialViewModel = viewModel(key = passagesKey(chapterId),
+    viewModel: PassageSocialViewModel = viewModel(
         factory = PassageSocialViewModel.factory(chapterId))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val count = state.withPendingRemovals().orphanedComments

@@ -35,6 +35,11 @@ object NrLayout {
 
 /** Page gestures and selection effects have their own physical dimensions, independent of text scaling. */
 object NrReadingGeometry {
+    val quoteCover = 56.dp
+    val quoteGap = 14.dp
+    val quoteClearance = 200.dp
+    val quoteLineGap = 28.dp
+    val quoteCeiling = NrSize.twoLineRow
     val swipeThreshold = 96.dp
     val swipeTravel = 140.dp
     val touchedLineHalfHeight = 14.dp
@@ -44,6 +49,7 @@ object NrReadingGeometry {
     val bloomStart = NrSpace.xl
     val bloomEnd = 220.dp
     val pageDistance = 64.dp
+    val selectionBarDrop = 64.dp
     val sideColumn = 360.dp
     val widePage = 600.dp
 

@@ -61,6 +61,9 @@ enum class NrMotion {
     fun <T> returnSpring(): AnimationSpec<T> =
         if (decorated) spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium) else snap()
 
+    /** A surface that takes another height, as a sheet at its next step, without passing it. */
+    fun <T> resizeSpring(): FiniteAnimationSpec<T> = if (decorated) settleSpring() else snap()
+
     companion object {
         fun fromScale(scale: Float): NrMotion = when {
             scale <= 0f -> Instant

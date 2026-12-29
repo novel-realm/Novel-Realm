@@ -326,7 +326,7 @@ class ChapterCommentsViewModelTest {
 
         viewModel.uiState.test {
             viewModel.dispatch(DiscussionAction.React(commentId = 21, emoji = "🔥"))
-            viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = -1))
+            viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = -1, active = true))
 
             val root = expectMostRecentItem().threads.single()
             assertEquals(listOf(ThreadReaction("🔥", 1, true)), root.replies.single().reactions)
@@ -355,22 +355,23 @@ class ChapterCommentsViewModelTest {
     @Test
     fun aSecondTapWaitsForTheVoteOnItsWay() = runTest {
         val refused = CompletableDeferred<Unit>()
-        var sent = 0
+        val sent = mutableListOf<Pair<Long, Int>>()
         pages = listOf(listOf(AnsweredRoot))
-        feedbackApi.onVote = { _, _ ->
-            sent++
+        feedbackApi.onVote = { id, body ->
+            sent += id to body.value
             refused.await()
 
             throw IOException("offline")
         }
 
         val viewModel = viewModel()
-        repeat(2) { viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1)) }
+        repeat(2) { viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1, active = true)) }
         assertEquals(1, viewModel.uiState.value.threads.single().myVote)
+        assertEquals(listOf(2L to 1), sent)
 
         refused.complete(Unit)
 
-        assertEquals(1, sent)
+        assertEquals(listOf(2L to 1, 2L to 1), sent)
         assertEquals(listOf(AnsweredRoot).map { it.toThreadComment() }, viewModel.uiState.value.threads)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)
     }
@@ -385,7 +386,7 @@ class ChapterCommentsViewModelTest {
         }
 
         val viewModel = viewModel()
-        viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1))
+        viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1, active = true))
         failure = IOException("offline")
         viewModel.dispatch(DiscussionAction.React(commentId = 2, emoji = "🔥"))
         accepted.complete(Unit)
@@ -400,7 +401,7 @@ class ChapterCommentsViewModelTest {
 
         val viewModel = viewModel()
         failure = IOException("offline")
-        viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1))
+        viewModel.dispatch(DiscussionAction.Vote(commentId = 2, value = 1, active = true))
 
         viewModel.dispatch(DiscussionAction.StartNewThread)
         assertEquals(OFFLINE_MESSAGE, viewModel.uiState.value.actionError)

@@ -18,6 +18,7 @@ import com.novelrealm.mobile.core.designsystem.choice.NrRadioRow
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetHandle
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetSpec
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
@@ -34,10 +35,10 @@ private enum class Choice(val level: FollowAlerts, @param:StringRes val title: I
 internal fun FollowAlerts.alertTitle(): Int? = Choice.entries.firstOrNull { it.level == this }?.title
 
 @Composable
-internal fun AlertsSheet(name: String, level: FollowAlerts, dismiss: () -> Unit, select: (FollowAlerts) -> Unit) {
+internal fun AlertsSheet(name: String, level: FollowAlerts, exit: NrSheetExit, select: (FollowAlerts) -> Unit) {
     val title = stringResource(R.string.profile_alerts_title)
 
-    NrSheet(NrSheetSpec(title, initiallyExpanded = true, allowPartial = false, titled = false), dismiss) {
+    NrSheet(NrSheetSpec(title, initiallyExpanded = true, allowPartial = false, titled = false), exit) {
         NrSheetHandle()
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = NrSpace.lg)) {
             NrText(NrTextRole.Subhead, title, Modifier.padding(horizontal = NrSpace.xl),

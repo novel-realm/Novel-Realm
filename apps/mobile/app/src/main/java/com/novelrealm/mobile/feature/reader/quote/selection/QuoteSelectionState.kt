@@ -5,26 +5,28 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteAction
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteUiState
+import com.novelrealm.mobile.feature.reader.quote.highlight.ChapterQuoteLines
+import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.motion.QuoteMotion
+import kotlinx.coroutines.flow.StateFlow
 
 @Stable
 class QuoteSelectionState(
     val blocks: List<String>,
     state: State<ChapterQuoteUiState>,
     val onAction: (ChapterQuoteAction) -> Unit,
-    internal val createCard: (String, QuoteRange) -> Unit,
 ) {
-    constructor(blocks: List<String>, state: State<ChapterQuoteUiState>, onAction: (ChapterQuoteAction) -> Unit) :
-        this(blocks, state, onAction, { _, _ -> })
-
     val uiState by state
+    val keptQuotes by derivedStateOf { uiState.keptQuotes }
+    internal val lines = ChapterQuoteLines { keptQuotes }
     internal val layout = ChapterTextLayout(blocks.size)
     internal val range by derivedStateOf { uiState.selection?.takeIf { it.fits(blocks) } }
     val active by derivedStateOf { range != null }
@@ -64,20 +66,19 @@ class QuoteSelectionState(
     }
 
     fun clear() = onAction(ChapterQuoteAction.Cancel)
+
+    fun openCard(quote: KeptQuote) = onAction(ChapterQuoteAction.OpenCard(quote))
+
+    fun closeCard() = onAction(ChapterQuoteAction.CloseCard)
 }
 
 @Composable
 internal fun rememberQuoteSelectionState(
     blocks: List<String>,
-    uiState: ChapterQuoteUiState,
+    uiState: StateFlow<ChapterQuoteUiState>,
     onAction: (ChapterQuoteAction) -> Unit,
-    onCreateCard: (String, QuoteRange) -> Unit,
 ): QuoteSelectionState {
-    val state = rememberUpdatedState(uiState)
+    val state = key(uiState) { uiState.collectAsStateWithLifecycle() }
 
-    val currentCard by rememberUpdatedState(onCreateCard)
-
-    return remember(blocks, onAction) {
-        QuoteSelectionState(blocks, state, onAction) { text, range -> currentCard(text, range) }
-    }
+    return remember(blocks, state, onAction) { QuoteSelectionState(blocks, state, onAction) }
 }

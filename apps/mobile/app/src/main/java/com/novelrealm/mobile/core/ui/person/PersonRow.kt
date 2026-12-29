@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.button.NrPillButton
 import com.novelrealm.mobile.core.designsystem.button.NrPillSize
 import com.novelrealm.mobile.core.designsystem.button.NrPillSpec
 import com.novelrealm.mobile.core.designsystem.button.NrPillStyle
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.designsystem.gesture.NrPressActions
 import com.novelrealm.mobile.core.designsystem.gesture.nrPress
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
@@ -178,10 +179,8 @@ fun RequestAnswerPills(busy: Boolean, answer: (accept: Boolean) -> Unit, modifie
     }
 }
 
-private val Whitespace = Regex("\\s+")
-
-/** A bio on the lines it is given: its runs of blanks, newlines included, fold into one space. */
-internal fun String.foldedBio(): String? = trim().replace(Whitespace, " ").takeIf { it.isNotEmpty() }
+/** A bio on the lines it is given, null when it says nothing. */
+internal fun String.foldedBio(): String? = onRunningLines().takeIf { it.isNotEmpty() }
 
 private const val NAME_WIDTH = 0.6f
 private const val LINE_WIDTH = 0.4f

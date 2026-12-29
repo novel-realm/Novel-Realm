@@ -2,34 +2,41 @@ package com.novelrealm.mobile.app.sendto
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.app.cardprinter.cardPrinting
 import com.novelrealm.mobile.app.cardprinter.messageCards
 import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.notice.rootNoticePlace
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
-import com.novelrealm.mobile.core.data.communitybook.bookRefJson
-import com.novelrealm.mobile.core.designsystem.notice.NrNoticeTop
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.asRoute
+import com.novelrealm.mobile.core.ui.sendto.QuoteShareActions
 import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.ui.sendto.SendToForm
+import com.novelrealm.mobile.core.ui.sendto.launchShare
 import com.novelrealm.mobile.feature.messages.sendto.SendToNavigation
 import com.novelrealm.mobile.feature.messages.sendto.SendToScreen
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
+import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-internal val SendItemSaver = Saver<SendItem?, String>(
-    save = { item -> item?.let { bookRefJson.encodeToString<SendItem>(it) } },
-    restore = { bookRefJson.decodeFromString<SendItem>(it) },
-)
-
-/** The item a screen asked to send, kept while the sheet is up, across a rotation too. */
-@Composable
-internal fun rememberSending(): MutableState<SendItem?> =
-    rememberSaveable(stateSaver = SendItemSaver) { mutableStateOf(null) }
+private const val COVER_WAIT = 1_000L
 
 /**
  * A tab of a profile and a post of the Fil ask for the « Envoyer » sheet as they ask for a route, and for a book of the
@@ -50,13 +57,69 @@ internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit, bo
  * for it changed; over the tabs, the snackbar rises above their bar.
  */
 @Composable
-internal fun BoxScope.SendToLayer(item: SendItem?, stack: RouteStack, notices: NrNoticeTop,
-    onClose: () -> Unit) {
-    val cards = messageCards { route ->
-        onClose()
+internal fun BoxScope.SendToLayer(sending: Sending, stack: RouteStack, host: BubbleNavigation.Host,
+    notify: (String) -> Unit) {
+    val request = sending.request
+    val cards = messageCards(request?.previewRatio) { route ->
+        sending.close()
         stack.push(route)
     }
 
-    SendToScreen(item, SendToNavigation(cards, onClose) { route -> stack.push(route.asRoute()) },
-        rootNoticePlace(stack, notices))
+    val post = (request?.start as? SendStart.Destinations)?.postId
+    val share = QuoteShareActions(sending::choose, feed = {
+        if (post != null) stack.push(PostRoute(post))
+        else request?.quote()?.let { host.open(BubbleNavigation.Card(it)) }
+    }, other = { request?.let(sending::export) }, published = post != null)
+
+    val navigation = SendToNavigation(cards, share, sending::close) { route -> stack.push(route.asRoute()) }
+
+    SendToScreen(sending.form(stack), navigation, rootNoticePlace(stack, host.dock.notices))
+
+    ShareCardEffect(sending, stack, notify)
+}
+
+@Composable
+private fun Sending.form(stack: RouteStack): SendToForm? {
+    val active = request ?: return null
+    val pages = stack.places
+    val origin = rememberSaveable(active) { pages.last().contentKey }
+
+    if (pages.none { it.contentKey == origin }) SideEffect { close() }
+
+    return SendToForm(active, covered = pages.last().contentKey != origin)
+}
+
+@Composable
+private fun ShareCardEffect(sending: Sending, stack: RouteStack, notify: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val card = sending.printing ?: return
+    val printer = cardPrinting()
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val report by rememberUpdatedState(notify)
+    val failure by rememberUpdatedState(stringResource(R.string.quote_card_share_failed_message))
+
+    LaunchedEffect(card) {
+        val origin = stack.top
+        val intent = printer.share(card.source)
+
+        lifecycle.withResumed {
+            if (!sending.finish(card)) return@withResumed
+
+            if (origin != stack.top) sending.close()
+            else if (intent == null) {
+                sending.close()
+                report(failure)
+            } else {
+                context.launchShare(intent)
+                scope.launch { sending.closeOnceCovered(lifecycle) }
+            }
+        }
+    }
+}
+
+/** Waits for the other app to come over this one, or for the time it should have taken. */
+private suspend fun Sending.closeOnceCovered(lifecycle: Lifecycle) {
+    withTimeoutOrNull(COVER_WAIT) { lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) } }
+    close()
 }

@@ -1,10 +1,8 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -13,11 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,23 +20,25 @@ import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeQueue
+import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
+import com.novelrealm.mobile.core.ui.backstack.KeyedPanels
 import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
+import com.novelrealm.mobile.core.ui.noticequeue.notices
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
+import com.novelrealm.mobile.feature.reader.overlay.ReaderPageArea
+import com.novelrealm.mobile.feature.reader.overlay.barsShown
+import com.novelrealm.mobile.feature.reader.overlay.readerEscape
 import com.novelrealm.mobile.feature.reader.page.ChapterKeys
-import com.novelrealm.mobile.feature.reader.page.ChapterPage
-import com.novelrealm.mobile.feature.reader.page.ChapterPageContent
 import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
 import com.novelrealm.mobile.feature.reader.page.PassageFocus
@@ -54,26 +51,25 @@ import com.novelrealm.mobile.feature.reader.page.ReaderLoading
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
 import com.novelrealm.mobile.feature.reader.page.Reflow
-import com.novelrealm.mobile.feature.reader.page.readerPageInsets
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlay
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
+import com.novelrealm.mobile.feature.reader.quote.card.QuoteCardPanel
+import com.novelrealm.mobile.feature.reader.quote.collection.QuoteCollectionPanel
+import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteAction
 import com.novelrealm.mobile.feature.reader.quote.creation.QuoteChapter
-import com.novelrealm.mobile.feature.reader.quote.creation.QuoteConfirmationBanner
 import com.novelrealm.mobile.feature.reader.quote.creation.QuotePanel
-import com.novelrealm.mobile.feature.reader.quote.selection.toRequest
+import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.quote.toolbar.QuoteSelectionPanel
 import com.novelrealm.mobile.feature.reader.readtime.onEachTouch
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
-import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipe
-import com.novelrealm.mobile.feature.reader.swipe.ChapterSwipeLayout
-import com.novelrealm.mobile.feature.reader.swipe.SwipeDirection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private const val FULL_PERCENT = 100
+private const val QUOTE_UNDO_MILLIS = 5_000L
 
 @Composable
 fun ReaderScreen(
@@ -84,23 +80,27 @@ fun ReaderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    appearance.ReaderContent(
-        uiState = uiState,
-        palette = navigation.palette,
-        onAction = { action ->
-            when (action) {
-                ReaderAction.Back -> navigation.onBack()
-                is ReaderAction.CreateCard -> navigation.onCreateCard(action.source)
-                is ReaderAction.OpenUser -> navigation.onOpenUser(action.userId)
-                ReaderAction.SendTo -> uiState.chapterShare()?.let(navigation.onSendTo)
-                    ?: uiState.chapter?.let { viewModel.onAction(ReaderAction.CommunityPending) }
-                is ReaderAction.OpenNovel -> navigation.onOpenNovel(action.novelId)
-                is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url)
-                else -> viewModel.onAction(action)
-            }
-        },
-        modifier = modifier,
-    )
+    KeyedPanels(uiState.socialChapterId) {
+        appearance.ReaderContent(
+            uiState = uiState,
+            navigation = navigation,
+            onAction = { action ->
+                when (action) {
+                    ReaderAction.Back -> navigation.onBack()
+                    is ReaderAction.CreateCard -> navigation.onCreateCard(action.source)
+                    is ReaderAction.ShareQuote -> navigation.onShareQuote(action.source)
+                    is ReaderAction.OpenUser -> navigation.onOpenUser(action.userId)
+                    ReaderAction.SendTo -> uiState.chapterShare()?.let(navigation.onSendTo)
+                        ?: uiState.chapter?.let { viewModel.onAction(ReaderAction.CommunityPending) }
+                    is ReaderAction.OpenNovel -> navigation.onOpenNovel(action.novelId)
+                    is ReaderAction.OpenChapter -> navigation.onOpenChapter(action.chapter)
+                    is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url)
+                    else -> viewModel.onAction(action)
+                }
+            },
+            modifier = modifier,
+        )
+    }
 }
 
 /**
@@ -110,9 +110,9 @@ fun ReaderScreen(
 @Composable
 internal fun NrAppearance.ReaderContent(
     uiState: ReaderUiState,
+    navigation: ReaderNavigation,
     onAction: (ReaderAction) -> Unit,
     modifier: Modifier = Modifier,
-    palette: ReactionPalette = ReactionPalette(),
 ) {
     val chapter = uiState.chapter
     val blocks = remember(chapter?.content) { chapter?.content?.let(::readerBlocks).orEmpty() }
@@ -122,17 +122,14 @@ internal fun NrAppearance.ReaderContent(
         PassageFocus(uiState.requestedBlock, uiState.discussionComment)
     }
 
-    QuotePanel(QuoteChapter(chapterId, blocks), onCreateCard = { text, range ->
-        val passage = uiState.cardPassage(text)
-
-        if (chapterId == NO_CHAPTER_ID || passage == null) onAction(ReaderAction.CommunityPending)
-        else onAction(ReaderAction.CreateCard(CardSource(passage, chapterId = chapterId,
-            anchor = range.toRequest(uiState.anchors))))
-    }) { quote ->
-        val screen = rememberReaderScreenState(ChapterKeys(pageKey, chapterId), quote, focus, palette)
+    QuotePanel(QuoteChapter(chapterId, blocks)) { quote ->
+        val screen = rememberReaderScreenState(ChapterKeys(pageKey, chapterId), quote, focus, navigation.palette)
         val scope = rememberCoroutineScope()
 
-        ReaderSurface(uiState, screen, { action -> screen.act(action, scope, onAction) }, modifier)
+        Box(modifier) {
+            ReaderSurface(uiState, screen) { action -> screen.act(action, scope, onAction) }
+            QuoteCollectionPanel(screen, navigation.attachments, onAction)
+        }
     }
 }
 
@@ -141,6 +138,7 @@ private fun ReaderScreenState.act(action: ReaderAction, scope: CoroutineScope, o
     when (action) {
         ReaderAction.ToggleSettings -> chrome.toggleSettings()
         ReaderAction.CloseSettings -> chrome.closeSettings()
+        ReaderAction.OpenQuotes -> chrome.openQuotes()
         is ReaderAction.Quote -> quote.selectParagraph(action.blockIndex)
         is ReaderAction.Seek -> scope.launch { seek(action.fraction) }
         is ReaderAction.UpdatePreferences, ReaderAction.ResetPreferences -> {
@@ -156,12 +154,11 @@ private fun NrAppearance.ReaderSurface(
     uiState: ReaderUiState,
     screen: ReaderScreenState,
     onAction: (ReaderAction) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val style = rememberReaderStyle(uiState.preferences, this)
 
     ReaderEffect(uiState, screen, onAction, dark)
-    Box(modifier.fillMaxSize().onEachTouch { onAction(ReaderAction.Moved) }) {
+    Box(Modifier.fillMaxSize().readerEscape(screen).onEachTouch { onAction(ReaderAction.Moved) }) {
         ReaderFrame(uiState, screen, style, onAction)
 
         if (uiState.chapter != null) ReaderOverlayPanel(uiState, screen, onAction, style)
@@ -179,7 +176,7 @@ private fun ReaderFrame(
 ) {
     val failure = uiState.failure?.let { failureMessage(it, onAction) }
     val phase = readerPhase(uiState, failure)
-    val visible = screen.chrome.barsVisible && !screen.quote.presented
+    val visible = screen.barsShown
     val bars = ReaderBarsContent(uiState.novel?.title ?: uiState.chapter?.displayTitle?.resolve().orEmpty(),
         chapterSubtitle(uiState), uiState.isBookmarked, uiState.hasPrevious, uiState.hasNext,
         MaterialTheme.colorScheme.surface, uiState.pageUrl, uiState.novel?.id)
@@ -201,7 +198,8 @@ private fun ReaderFrame(
     )
 
     val feedback = NrScreenFeedback(if (phase is NrPhase.Loading) NrPhase.Content else phase,
-        banner = failure.takeIf { phase == NrPhase.Content }, notices = readerNotices(uiState, onAction),
+        banner = failure.takeIf { phase == NrPhase.Content }, notices = readerNotices(uiState, screen.quote, onAction),
+        bottomObstruction = with(LocalDensity.current) { screen.visibleCardHeight.toDp() },
         appearance = style.appearance)
     NrScreen(frame, feedback) { style.appearance.ReaderFrameContent(uiState, screen, style, onAction) }
 }
@@ -230,47 +228,20 @@ private fun NrAppearance.ReaderFrameContent(
     }
 
     if (screen.quote.presented) {
-        QuoteSelectionPanel(screen, uiState.display(style).showInTextComments, owner = appearance)
+        QuoteSelectionPanel(screen, uiState.display(style).showInTextComments, style)
     }
 }
 
-private fun readerNotices(uiState: ReaderUiState, onAction: (ReaderAction) -> Unit): NrNoticeQueue {
+private fun readerNotices(uiState: ReaderUiState, quote: QuoteSelectionState,
+    onAction: (ReaderAction) -> Unit): NrNoticeQueue {
     val entries = uiState.notices.map { NrNotice(it.id.toString(), it.message) }
+    val removals = quote.uiState.removals.notices().map { it.copy(timeoutMillis = QUOTE_UNDO_MILLIS) }
 
-    return NrNoticeQueue(entries) { id, _ -> onAction(ReaderAction.DismissNotice(id.toLong())) }
-}
+    return NrNoticeQueue(removals + entries + listOfNotNull(quote.uiState.failure)) { id, result ->
+        val readerId = id.toLongOrNull()
 
-@Composable
-private fun NrAppearance.ReaderPageArea(
-    uiState: ReaderUiState,
-    screen: ReaderScreenState,
-    style: ReaderStyle,
-    onAction: (ReaderAction) -> Unit,
-) {
-    val chapter = uiState.chapter ?: return
-    val tap = { if (screen.quote.active) screen.quote.clear() else screen.chrome.toggleBars() }
-    val barsLabel = stringResource(if (screen.chrome.barsVisible) R.string.reader_bar_hide_controls_description
-        else R.string.reader_bar_show_controls_description)
-
-    this.ChapterSwipeLayout(
-        swipe = ChapterSwipe(
-            enabled = !screen.chrome.pageCovered && !screen.quote.active,
-            previous = uiState.previousChapter, next = uiState.nextChapter, foreground = style.foreground,
-            onOpen = { onAction(if (it == SwipeDirection.PREVIOUS) ReaderAction.OpenPrevious
-                else ReaderAction.OpenNext) },
-        ),
-        state = screen.swipe,
-        modifier = Modifier.pointerInput(screen) { detectTapGestures(onTap = { tap() }) }.semantics {
-            customActions = listOf(CustomAccessibilityAction(barsLabel) { screen.chrome.toggleBars(); true })
-        },
-    ) { offset ->
-        ChapterPage(
-            content = ChapterPageContent(chapter, uiState.nextChapter, uiState.display(style), uiState.isRead,
-                uiState.preferences.fullscreen, uiState.opening(screen)),
-            screen = screen, onAction = onAction,
-            modifier = Modifier.fillMaxSize().then(offset).windowInsetsPadding(readerPageInsets(
-                uiState.preferences.fullscreen)),
-        )
+        if (readerId != null) onAction(ReaderAction.DismissNotice(readerId))
+        else quote.onAction(ChapterQuoteAction.NoticeEnded(id, result == NrNoticeResult.Performed))
     }
 }
 
@@ -294,8 +265,7 @@ private fun BoxScope.ReaderOverlayPanel(
 
     PassageOverlayPanel(screen, PassageOverlay(uiState.thread, appearance.motion), onAction)
 
-    QuoteConfirmationBanner(quote = screen.quote, policy = appearance.motion,
-        onCreateCard = { onAction(ReaderAction.CreateCard(CardSource.of(it))) })
+    QuoteCardPanel(screen, uiState, appearance.motion, onAction)
 }
 
 /** The card a message carries for the chapter read; none while its community is not ready. */

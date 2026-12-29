@@ -8,13 +8,19 @@ import org.junit.Test
 class ProfileCountersTest {
     @Test
     fun theLineNamesTwoFollowersAndCountsTheOthersTheViewerFollows() {
-        assertEquals(UiText.Resource(R.string.profile_known_followers_single, listOf("Lea")),
+        val lea = UiText.Raw("Lea")
+        val marc = UiText.Raw("Marc")
+
+        assertEquals(UiText.Resource(R.string.profile_known_followers_label, listOf(lea)),
             knownLine(listOf("Lea"), 1))
-        assertEquals(UiText.Resource(R.string.profile_known_followers_pair, listOf("Lea", "Marc")),
+        assertEquals(UiText.Resource(R.string.profile_known_followers_label,
+            listOf(UiText.Resource(R.string.common_names_pair, listOf(lea, marc)))),
             knownLine(listOf("Lea", "Marc"), 2))
-        assertEquals(UiText.Plural(R.plurals.profile_known_followers_with_others, 1, listOf("Lea, Marc", 1)),
+        assertEquals(UiText.Resource(R.string.profile_known_followers_with_others,
+            listOf(UiText.Plural(R.plurals.common_names_pair_and_others, 1, listOf(lea, marc, 1)))),
             knownLine(listOf("Lea", "Marc", "Ilyas"), 3))
-        assertEquals(UiText.Plural(R.plurals.profile_known_followers_with_others, 5, listOf("Lea, Marc", 5)),
+        assertEquals(UiText.Resource(R.string.profile_known_followers_with_others,
+            listOf(UiText.Plural(R.plurals.common_names_pair_and_others, 5, listOf(lea, marc, 5)))),
             knownLine(listOf("Lea", "Marc", "Ilyas"), 7))
     }
 }

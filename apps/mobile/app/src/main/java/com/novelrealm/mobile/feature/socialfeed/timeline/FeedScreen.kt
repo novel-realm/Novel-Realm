@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -35,6 +36,7 @@ import com.novelrealm.mobile.core.designsystem.notice.reportsTo
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
 import com.novelrealm.mobile.core.designsystem.report.NrReportSheet
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.ui.block.BlockMemberDialog
 import com.novelrealm.mobile.core.ui.postcaption.postVeil
@@ -46,6 +48,8 @@ import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeader
 import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeaderHeight
 import com.novelrealm.mobile.feature.socialfeed.chrome.FeedHeaderSpec
 import com.novelrealm.mobile.feature.socialfeed.chrome.FeedRefreshEffect
+import com.novelrealm.mobile.feature.socialfeed.likes.LikesPanel
+import com.novelrealm.mobile.feature.socialfeed.likes.PressedHeart
 import com.novelrealm.mobile.feature.socialfeed.menu.PostLibraryDialog
 import com.novelrealm.mobile.feature.socialfeed.menu.PostLinks
 import com.novelrealm.mobile.feature.socialfeed.menu.PostMenuEvents
@@ -117,28 +121,31 @@ private fun BarEffects(list: LazyListState, header: NrHidingHeaderState, bottomB
 @Composable
 internal fun FeedContent(page: FeedPage, links: PostLinks, send: (FeedAction) -> Unit) {
     var menu by remember { mutableStateOf<Long?>(null) }
-    val hooks = remember(links, send) { FeedRowHooks(links, send) { menu = it } }
+    var likes by rememberSerializable { mutableStateOf<PressedHeart?>(null) }
+    val hooks = remember(links, send) { FeedRowHooks(links, send, { likes = it }) { menu = it } }
 
     val state = page.state
     val posts = remember(state.posts, state.removed, state.silenced, state.deleting, state.revealed) { state.visible }
-    val sheet = menu != null || state.reporting != null || state.blocking != null
+    val sheet = menu != null || likes != null || state.reporting != null || state.blocking != null
 
     SideEffect(sheet) { if (sheet) page.header.show() }
 
     FeedList(page, posts, hooks)
 
-    menu?.let { id ->
-        val post = posts.firstOrNull { it.id == id && !it.deleted }
+    val chosen = menu?.let { id -> posts.firstOrNull { it.id == id && !it.deleted } }
 
-        SideEffect(post == null) { if (post == null) menu = null }
+    SideEffect(chosen == null) { if (chosen == null) menu = null }
 
-        if (post != null) PostMenuSheet(post, post.postVeil(id in state.revealed), PostMenuEvents(
+    NrSheetPresence(chosen, { menu = null }) { post, exit ->
+        PostMenuSheet(post, post.postVeil(post.id in state.revealed), PostMenuEvents(
             delete = { send(FeedAction.Delete(post)) }, hide = { send(FeedAction.Hide(post)) },
             mute = { send(FeedAction.Mute(post)) }, report = { send(FeedAction.AskReport(post)) },
             block = { send(FeedAction.AskBlock(post)) }, pin = { send(FeedAction.Pin(post)) },
             edit = { links.navigation.editPost(post) }, download = { links.sharing.save(post) },
-        )) { menu = null }
+        ), exit)
     }
+
+    NrSheetPresence(likes, { likes = null }) { heart, exit -> LikesPanel(heart, links.navigation.member, exit) }
 
     FeedSheets(state, send)
 }

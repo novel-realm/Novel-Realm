@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.profile.quotes.panel
 
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
@@ -14,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.core.designsystem.lift.NrLiftMenu
@@ -24,6 +22,7 @@ import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
+import com.novelrealm.mobile.core.ui.sendto.ShareEffect
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabFrame
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -90,24 +89,13 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
 @Composable
 private fun QuoteEffects(args: ProfileTabArgs, state: ProfileQuotesUiState, current: Boolean,
     onAction: (ProfileQuotesAction) -> Unit) {
-    val context = LocalContext.current
     val act by rememberUpdatedState(onAction)
     val changed by rememberUpdatedState(args.navigation.onChanged)
 
     SideEffect(args.member.pinnedPostId) { act(ProfileQuotesAction.PinnedChanged(args.member.pinnedPostId)) }
     SideEffect(state.edits) { if (state.edits > 0) changed() }
     SideEffect(current) { if (!current) act(ProfileQuotesAction.ClearSelection) }
-    SideEffect(state.send) {
-        val intent = state.send ?: return@SideEffect
-
-        try {
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Unit
-        }
-
-        act(ProfileQuotesAction.ShareStarted)
-    }
+    ShareEffect(state.send) { act(ProfileQuotesAction.ShareStarted) }
 }
 
 /**

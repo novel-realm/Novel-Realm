@@ -13,11 +13,12 @@ import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.platform.web.ApiException;
 
 @Service
-class PostCommentAccessService {
+public class PostCommentAccessService {
 
-    record Reader(String email, boolean reveal) {}
+    public record Reader(String email, boolean reveal) {}
 
-    record Place(long viewer, long post, long owner, boolean removesOthers) {}
+    /** A removed post stays open for the comments under it. */
+    public record Place(long viewer, long post, long owner, boolean removesOthers, boolean removed) {}
 
     record Removal(long viewer, long post, long owner, boolean admin) {}
 
@@ -36,12 +37,12 @@ class PostCommentAccessService {
         this.policy = policy;
     }
 
-    long postOf(long id) {
+    public long postOf(long id) {
         return jdbc.sql("SELECT post_id FROM social_reply WHERE id = ?").param(id)
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
     }
 
-    Place open(Reader reader, long post, boolean writing) {
+    public Place open(Reader reader, long post, boolean writing) {
         long viewer = access.viewer(reader.email());
 
         if (writing) {
@@ -49,7 +50,8 @@ class PostCommentAccessService {
         }
 
         var place = jdbc.sql("""
-                SELECT p.author_id, spoiler_open(:viewer, p.author_id, p.chapter_id) AS opened
+                SELECT p.author_id, spoiler_open(:viewer, p.author_id, p.chapter_id) AS opened,
+                    p.deleted_at IS NOT NULL AS removed
                 FROM social_post p WHERE p.id = :post AND social_post_access(:viewer, p, true)
                 """)
                 .param("viewer", viewer).param("post", post).query(Post.class)
@@ -61,7 +63,7 @@ class PostCommentAccessService {
 
         boolean removesOthers = (viewer == place.authorId() || admins.isAdmin(reader.email())) && !policy.suspended(viewer);
 
-        return new Place(viewer, post, place.authorId(), removesOthers);
+        return new Place(viewer, post, place.authorId(), removesOthers, place.removed());
     }
 
     Removal lockForRemoval(String email, long post) {
@@ -79,7 +81,7 @@ class PostCommentAccessService {
                 .query(Long.class).optional().orElseThrow(SocialAccessService::unavailable);
     }
 
-    MessagePostedEvent visit(Place place, long comment, boolean writing) {
+    public MessagePostedEvent visit(Place place, long comment, boolean writing) {
         var message = jdbc.sql("""
                 SELECT author_id, body FROM social_reply WHERE id = ? AND post_id = ? AND deleted_at IS NULL
                 """ + (writing ? " FOR SHARE" : "")).params(comment, place.post())
@@ -93,5 +95,5 @@ class PostCommentAccessService {
         return message;
     }
 
-    private record Post(long authorId, boolean opened) {}
+    private record Post(long authorId, boolean opened, boolean removed) {}
 }

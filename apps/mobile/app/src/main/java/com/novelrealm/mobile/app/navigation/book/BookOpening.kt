@@ -38,7 +38,7 @@ internal fun OpenedBook.route(): NavKey = when (this) {
     is OpenedBook.Novel -> NovelRoute(novelId, fromSource = false)
     is OpenedBook.Chapter ->
         if (openComments && block == null) ReaderRoute.discussion(chapterId, commentId)
-        else ReaderRoute(chapterId, block, commentId, anchor)
+        else ReaderRoute(chapterId, block, commentId, anchor, quoteId)
 }
 
 /** A tap on a book of the community: each tap is a new one, even on the book tapped last. */

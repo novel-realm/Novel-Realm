@@ -4,12 +4,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.novelrealm.client.model.MentionResponse
+import com.novelrealm.client.model.Target
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.discussion.gif
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -22,6 +32,7 @@ import com.novelrealm.mobile.core.ui.comment.discussion.afterComposer
 import com.novelrealm.mobile.core.ui.comment.discussion.highlighting
 import com.novelrealm.mobile.core.ui.comment.discussion.seen
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadReaction
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
@@ -62,6 +73,86 @@ class DiscussionPanelTest {
         compose.onNodeWithText(oldest).performClick()
         compose.onNodeWithContentDescription(oldest).assertIsDisplayed()
         compose.onNodeWithContentDescription(newest).assertDoesNotExist()
+    }
+
+    @Test
+    fun aPostReplyWithEarlierReactionsOffersOnlyReplyAndHeart() {
+        val root = ThreadComment(8, 5, "Nox", null, "An answer", likeCount = 7, dislikeCount = 3, myVote = -1,
+            reactions = listOf(ThreadReaction("OK", 5, false)))
+        val state = DiscussionUiState(kind = Target.REPLY, threads = listOf(root), isLoading = false, endReached = true)
+        val actions = mutableListOf<DiscussionAction>()
+        val shown = mutableListOf<Pair<Long, Long>>()
+        val events = DiscussionEvents(ReactionPalette(), onShowLikes = { id, count -> shown += id to count }) {
+            actions += it
+        }
+
+        screen.show { DiscussionPanel(state, layout, events) }
+
+        val heart = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_post_like_description))
+        heart.assertIsOff().performTouchInput { longClick() }
+        assertEquals(listOf(8L to 7L), shown)
+        compose.onNodeWithText("7").assertIsDisplayed()
+        compose.onNodeWithText("OK", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_comment_reply_label))
+            .assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_comment_react_label))
+            .assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_vote_dislike_description))
+            .assertDoesNotExist()
+
+        val row = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNode()
+        val reply = compose.activity.getString(R.string.ui_comment_reply_label)
+        val like = compose.activity.getString(R.string.ui_post_like_description)
+        val offered = row.config[SemanticsActions.CustomActions]
+
+        assertEquals(listOf(reply, like), offered.map { it.label })
+        compose.runOnIdle { offered.last().action() }
+
+        val votes = actions.filterIsInstance<DiscussionAction.Vote>()
+
+        assertEquals(listOf(DiscussionAction.Vote(8, 1, active = true)), votes)
+    }
+
+    @Test
+    fun aMentionInsideAnAnswerStillOpensTheMember() {
+        val root = ThreadComment(8, 5, "Nox", null, "@Kaito", mentions = listOf(MentionResponse("Kaito", "Kaito", 2)))
+        val state = DiscussionUiState(kind = Target.REPLY, threads = listOf(root), isLoading = false, endReached = true)
+        val actions = mutableListOf<DiscussionAction>()
+
+        screen.show { DiscussionPanel(state, layout, DiscussionEvents(ReactionPalette()) { actions += it }) }
+
+        compose.onNodeWithText(root.body).performTouchInput { click() }
+        assertEquals(listOf(DiscussionAction.OpenUser(2)), actions.filterIsInstance<DiscussionAction.OpenUser>())
+        assertTrue(actions.none { it is DiscussionAction.Vote })
+    }
+
+    @Test
+    fun doubleTappingANestedReplyOnlyAddsAHeartToThatReply() {
+        val child = ThreadComment(2, 5, "Nox", null, "An answer", myVote = -1)
+        val root = ThreadComment(1, 4, "Jo", null, "A question", replies = listOf(child))
+        val shown = mutableStateOf(root)
+        val votes = mutableListOf<DiscussionAction.Vote>()
+        val events = DiscussionEvents(ReactionPalette()) { action ->
+            if (action is DiscussionAction.Vote) {
+                votes += action
+                shown.value = root.copy(replies = listOf(child.copy(myVote = 1, likeCount = 1)))
+            }
+        }
+
+        screen.show {
+            val state = DiscussionUiState(kind = Target.REPLY, threads = listOf(shown.value), isLoading = false,
+                endReached = true, replyCounts = mapOf(1L to 1))
+
+            DiscussionPanel(state, layout, events)
+        }
+
+        val words = compose.onNodeWithText(child.body)
+        words.assertLeftPositionInRootIsEqualTo(108.dp)
+        repeat(2) { words.performTouchInput { doubleClick() } }
+
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_post_unlike_description))
+            .assertIsDisplayed()
+        assertEquals(listOf(DiscussionAction.Vote(2, 1, active = true)), votes)
     }
 
     @Test

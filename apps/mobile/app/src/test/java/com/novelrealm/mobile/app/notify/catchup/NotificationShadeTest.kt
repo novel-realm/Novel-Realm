@@ -32,40 +32,30 @@ class NotificationShadeTest {
     }
 
     @Test
-    fun anAlertPeopleShareIsWrittenAgainOnlyOnceTheyChanged() = runTest {
-        val alerts = listOf(
-            PostedAlert("bell-1", people = 2, actorId = 7),
-            PostedAlert("bell-2", people = 2, actorId = 7),
-            PostedAlert("bell-3", people = 3, actorId = 7),
-            PostedAlert("bell-4", people = 2, actorId = 7),
-            PostedAlert("bell-5", people = 1, actorId = 7),
-            PostedAlert("bell-6"),
-        )
+    fun theUnreadAlertsThatMayHaveChangedAreReadAgainFromOnePageOrAloneWhenTheyLeftIt() = runTest {
+        val alerts = listOf("bell-1", "bell-2", "social-3").map { PostedAlert(it, mayChange = true) } +
+            PostedAlert("bell-4")
 
-        val lines = listOf(
-            inboxNotice("bell-1", "REACTION").copy(actorId = 7, eventCount = 2),
-            inboxNotice("bell-2", "REACTION").copy(actorId = 8, eventCount = 1),
-            inboxNotice("bell-3", "REACTION").copy(actorId = 7, eventCount = 2),
-            inboxNotice("bell-5", "REACTION").copy(actorId = 8, eventCount = 1),
-            inboxNotice("bell-6").copy(actorId = 7),
-        )
+        val lines = listOf(inboxNotice("bell-1", "REACTION"), inboxNotice("bell-4"))
 
         var pages = 0
         val renewed = mutableListOf<String>()
-        api.onActive = { ids -> ids - "bell-4" }
+        api.onActive = { ids -> ids - "bell-2" }
         api.onInbox = { unreadOnly, _, _ ->
             assertTrue(unreadOnly)
             pages++
             SocialInboxResponse(lines, null, lines.size.toLong())
         }
 
+        api.onTarget = { inboxNotice(it, "POST_LIKE") }
+
         val reconciled = NotificationShade(notificationRepository(api), { alerts }, dismissed::add,
             { renewed += it.id }).reconcile()
 
         assertTrue(reconciled)
         assertEquals(1, pages)
-        assertEquals(listOf(setOf("bell-4")), dismissed)
-        assertEquals(listOf("bell-2", "bell-3", "bell-5"), renewed)
+        assertEquals(listOf(setOf("bell-2")), dismissed)
+        assertEquals(listOf("bell-1", "social-3"), renewed)
     }
 
     @Test

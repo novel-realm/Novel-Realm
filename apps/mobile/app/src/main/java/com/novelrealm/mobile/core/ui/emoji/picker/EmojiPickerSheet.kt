@@ -28,6 +28,8 @@ import com.novelrealm.mobile.core.designsystem.field.NrPillSearchField
 import com.novelrealm.mobile.core.designsystem.field.NrPillSearchSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.sheet.PartialSheet
+import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
+import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import com.novelrealm.mobile.core.designsystem.spacing.NrEmojiGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -51,14 +53,15 @@ private val PickerMaxHeight = NrEmojiGeometry.pickerHeight
  */
 @Composable
 fun EmojiPickerSheet(palette: ReactionPalette, target: ReactionTarget, onDismiss: () -> Unit,
-    modifier: Modifier = Modifier) = materialAppearance().EmojiPickerSheet(palette, target, onDismiss, modifier)
+    modifier: Modifier = Modifier) =
+    materialAppearance().EmojiPickerSheet(palette, target, rememberSheetExit(onDismiss), modifier)
 
 @Composable
-fun NrAppearance.EmojiPickerSheet(palette: ReactionPalette, target: ReactionTarget, onDismiss: () -> Unit,
+fun NrAppearance.EmojiPickerSheet(palette: ReactionPalette, target: ReactionTarget, exit: NrSheetExit,
     modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
 
-    this.PartialSheet(onDismiss, expanded, modifier) {
+    this.PartialSheet(exit, expanded, modifier) {
         EmojiPicker(palette, target, onExpand = { expanded = true })
     }
 }

@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 object NrSocialGeometry {
     val avatar = 40.dp
     val compactAvatar = 28.dp
-    val badgeGlyph = 11.dp
+    val badgeGlyph = 10.dp
     val identityTile = 64.dp
     val conversationHeight = 76.dp
     val emptyPanelHeight = 240.dp
@@ -35,6 +35,7 @@ object NrSocialGeometry {
     val previewWidth = 340.dp
     val focusedWidth = 560.dp
     val countGap = 7.dp
+    val replyCountGap = 5.dp
     val nameWidth = 96.dp
     val bannerHeight = 190.dp
     val profileAvatar = 88.dp
@@ -46,6 +47,7 @@ object NrSocialGeometry {
     val entryOffset = 18.dp
     val sourceIcon = 40.dp
     val rootAvatar = 36.dp
+    val replyAvatar = 32.dp
 }
 
 object NrEmojiGeometry {
@@ -60,4 +62,7 @@ object NrEmojiGeometry {
     val tabIndicator = 18.dp
     val underline = 3.dp
     val overlap = 5.dp
+    val badgeCell = 20.dp
+    val badgeInset = 3.dp
+    val badgeOverlap = 10.dp
 }

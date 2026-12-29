@@ -14,16 +14,20 @@ internal class CardFonts(private val assets: AssetManager) {
                 .setFallback("sans-serif")
                 .build()
         } else {
-            val filename = when {
-                weight >= 500 && italic -> "MediumItalic"
-                weight >= 500 -> "Medium"
-                italic -> "Italic"
-                else -> "Regular"
-            }
-
-            Typeface.Builder(assets, "quote-cards/fonts/spectral/Spectral-$filename.ttf")
+            Typeface.Builder(assets, spectralAsset(weight, italic))
                 .setFallback("serif")
                 .build()
         }
     }
+}
+
+internal fun spectralAsset(weight: Int, italic: Boolean): String {
+    val filename = when {
+        weight >= 500 && italic -> "MediumItalic"
+        weight >= 500 -> "Medium"
+        italic -> "Italic"
+        else -> "Regular"
+    }
+
+    return "quote-cards/fonts/spectral/Spectral-$filename.ttf"
 }

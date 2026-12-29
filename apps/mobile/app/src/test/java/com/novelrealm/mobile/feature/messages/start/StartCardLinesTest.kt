@@ -45,11 +45,10 @@ class StartCardLinesTest {
         assertEquals(UiText.Plural(R.plurals.messages_start_common_novels, 1), commonCount(1))
         assertEquals(UiText.Plural(R.plurals.messages_start_common_novels, 3), commonCount(3))
         assertEquals(UiText.Raw("Dune"), commonTitles(common(1, "Dune")))
-        assertEquals(UiText.Resource(R.string.messages_start_two_titles, listOf("Dune", "Hyperion")),
+        assertEquals(UiText.Resource(R.string.common_names_pair, listOf(UiText.Raw("Dune"), UiText.Raw("Hyperion"))),
             commonTitles(common(2, "Dune", "Hyperion")))
-        assertEquals(UiText.Plural(R.plurals.messages_start_many_titles, 1, listOf("Dune", "Hyperion", 1)),
-            commonTitles(common(3, "Dune", "Hyperion", "Solaris")))
-        assertEquals(UiText.Plural(R.plurals.messages_start_many_titles, 5, listOf("Dune", "Hyperion", 5)),
+        assertEquals(UiText.Plural(R.plurals.common_names_pair_and_others, 5,
+            listOf(UiText.Raw("Dune"), UiText.Raw("Hyperion"), 5)),
             commonTitles(common(7, "Dune", "Hyperion", "Solaris")))
     }
 }

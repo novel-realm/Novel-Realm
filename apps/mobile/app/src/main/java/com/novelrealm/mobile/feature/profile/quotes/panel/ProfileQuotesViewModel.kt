@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.cardprint.thumbnail.QuoteThumbnails
-import com.novelrealm.mobile.core.data.cardprint.thumbnail.ThumbnailRequest
+import com.novelrealm.mobile.core.data.cardprint.thumbnail.shareQuote
 import com.novelrealm.mobile.core.data.paging.ListSlice
 import com.novelrealm.mobile.core.data.passage.QUOTES_PER_PAGE
 import com.novelrealm.mobile.core.data.passage.QuoteFilter
@@ -30,7 +30,6 @@ import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteEdits
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteGrid
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuotePrints
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteSpoilers
-import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -157,15 +156,10 @@ class ProfileQuotesViewModel(
     /** Shares the card as the gallery does: printed whole, in the format the owner chose, with its caption. */
     private fun share(tile: QuoteTile) {
         viewModelScope.launch {
-            val request = ThumbnailRequest(tile.passage, 0, member.pseudo, tile.quoteId)
-            val send = try {
-                thumbnails.shipment(request)?.let { media.share(it) }
-            } catch (_: IOException) {
-                null
-            }
+            val send = media.shareQuote(thumbnails, tile.source(), member.pseudo)
 
             local.update {
-                val message = UiText.Resource(R.string.profile_quote_share_failed).takeIf { send == null }
+                val message = UiText.Resource(R.string.quote_card_share_failed_message).takeIf { send == null }
                 it.copy(send = send, message = message ?: it.message)
             }
         }

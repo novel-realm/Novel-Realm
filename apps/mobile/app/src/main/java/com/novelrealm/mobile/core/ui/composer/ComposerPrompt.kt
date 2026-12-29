@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -43,7 +44,8 @@ fun ComposerPrompt(keptDraft: String?, onOpen: () -> Unit, modifier: Modifier = 
             horizontalArrangement = Arrangement.spacedBy(NrSpace.md), verticalAlignment = Alignment.CenterVertically) {
             NrIcon(NrIconSpec(Icons.Outlined.ChatBubbleOutline, size = NrSize.iconMeta))
             NrText(NrTextRole.Secondary,
-                keptDraft?.takeIf(String::isNotBlank)?.let { listOfNotNull(answered, it).joinToString(" · ") }
+                keptDraft?.onRunningLines()?.takeIf(String::isNotEmpty)
+                    ?.let { listOfNotNull(answered, it).joinToString(" · ") }
                     ?: stringResource(R.string.ui_composer_add_hint),
                 options = NrTextOptions(color = colors.onSurfaceVariant, maxLines = 2,
                     overflow = TextOverflow.Ellipsis))

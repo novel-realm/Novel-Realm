@@ -17,11 +17,9 @@ internal fun SelectableBlockText(
     style: ReaderStyle,
     modifier: Modifier = Modifier,
 ) {
-    val highlight = style.appearance.colors.accentFill
-
     BasicText(
         text = text,
         style = style.textStyle.copy(color = style.foreground),
-        modifier = modifier.selectionHighlight(selection.highlight, highlight),
+        modifier = modifier.selectionHighlight(selection.highlight, style.selection),
     )
 }

@@ -1,11 +1,16 @@
 package com.novelrealm.mobile.core.designsystem.frame
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,9 +22,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
@@ -37,6 +47,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.motion.NrBarEdge
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
@@ -56,23 +68,57 @@ internal fun NrImmersiveFrame(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val safe = WindowInsets.safeDrawing.union(WindowInsets.ime)
+    val sides = Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
 
     Box(modifier.fillMaxSize().background(frame.background)) {
         NrContentState(feedback, PaddingValues(NrSpace.none), content)
-        Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(safe.only(WindowInsetsSides
-            .Top + WindowInsetsSides.Horizontal))) {
-            if (frame.chromeVisible) frame.topBar()
-            FrameBanner(feedback)
+        // The bars include their insets in the slide and fade. With no bar, the messages still clear the system UI.
+        Column(Modifier.align(Alignment.TopCenter)) {
+            Box {
+                Spacer(Modifier.windowInsetsTopHeight(safe))
+
+                if (frame.chromeVisible) frame.topBar()
+            }
+
+            Box(sides) { FrameBanner(feedback) }
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(safe.only(WindowInsetsSides
-            .Bottom + WindowInsetsSides.Horizontal))) {
-            feedback.notices?.let { NrSnackbarHost(it, Modifier.padding(bottom = feedback.bottomObstruction),
+        Column(Modifier.align(Alignment.BottomCenter)) {
+            feedback.notices?.let { NrSnackbarHost(it, sides.padding(bottom = feedback.bottomObstruction),
                 motion = feedback.appearance?.motion ?: platformMotion()) }
 
-            if (frame.chromeVisible) frame.bottomBar()
+            Box {
+                Spacer(Modifier.windowInsetsBottomHeight(safe))
+
+                if (frame.chromeVisible) frame.bottomBar()
+            }
         }
     }
+}
+
+@Composable
+internal fun NrBarEdge.NrImmersiveBar(
+    visible: Boolean,
+    motion: NrMotion,
+    background: Color,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(visible, enter = enter(motion), exit = exit(motion)) {
+        Box(Modifier.fillMaxWidth().background(background).nrShieldPage().nrImmersiveBarPadding(this@NrImmersiveBar)) {
+            content()
+        }
+    }
+}
+
+internal fun Modifier.nrShieldPage() = pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Modifier.nrImmersiveBarPadding(edge: NrBarEdge): Modifier {
+    val side = if (edge == NrBarEdge.Top) WindowInsetsSides.Top else WindowInsetsSides.Bottom
+    val safe = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
+
+    return windowInsetsPadding(safe.only(side + WindowInsetsSides.Horizontal))
 }
 
 @Composable

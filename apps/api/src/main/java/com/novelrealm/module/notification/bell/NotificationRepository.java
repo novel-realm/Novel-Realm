@@ -217,8 +217,8 @@ interface NotificationRepository extends JpaRepository<NotificationEntity, Long>
     List<Long> findMembersToldOf(@Param("id") Long id);
 
     /** Who each line names, and how many people stand behind it. */
-    @Query(value = "SELECT n.id AS \"id\", " + NotificationService.SHOWN_ACTOR + " AS \"actorId\", "
-            + NotificationService.PEOPLE + " AS \"people\" FROM notification n WHERE n.id IN (:ids)", nativeQuery = true)
+    @Query(value = "SELECT id, people[1] AS \"actorId\", cardinality(people) AS people FROM (SELECT n.id, "
+            + NotificationService.PEOPLE + " AS people FROM notification n WHERE n.id IN (:ids)) line", nativeQuery = true)
     List<ShownActorProjection> findShownActors(@Param("ids") Collection<Long> ids);
 
     /** Whether the bell of a user announces what a member did about a comment, as it filters the lines it lists. */

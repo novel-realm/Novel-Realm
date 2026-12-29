@@ -102,6 +102,33 @@ class TappedNotices {
     fun opened(ids: Set<String>) = opening.update { it - ids }
 }
 
+/**
+ * A write of this app comes back once by the live stream and once by a push. The next change is someone else's, even
+ * with the same count: a heart taken back beside another leaves its line unread.
+ */
+private class WriteEchoes(private val now: () -> Long) {
+    @Volatile private var stream: Long? = null
+    @Volatile private var push: Long? = null
+
+    fun expect() {
+        stream = now()
+        push = stream
+    }
+
+    fun take(byStream: Boolean): Boolean {
+        val writtenAt = if (byStream) stream else push
+
+        if (byStream) stream = null else push = null
+
+        return writtenAt != null && now() - writtenAt < CHECK_INTERVAL_NANOS
+    }
+
+    fun forget() {
+        stream = null
+        push = null
+    }
+}
+
 private class NotificationReads(private val now: () -> Long, private val fetchCount: suspend () -> Long) {
     private val badge = MutableStateFlow(0L)
     val unread = badge.asStateFlow()
@@ -117,7 +144,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
 
     private val counting = Mutex()
     @Volatile private var countSentAt: Long? = null
-    @Volatile private var writtenAt: Long? = null
+    private val echoes = WriteEchoes(now)
     private val readTargets: MutableSet<Pair<SourceKind, Long>> = ConcurrentHashMap.newKeySet()
 
     /**
@@ -165,7 +192,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
             val anyRead = result.response.marked > 0
             badge.value = count
 
-            if (anyRead) writtenAt = now()
+            if (anyRead) echoes.expect()
 
             if (anyRead || countChanged) changed(localRead = anyRead)
         }
@@ -180,10 +207,16 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         optimisticCount: (Long) -> Long,
         call: suspend () -> Unit,
     ): ApiResult<Unit> = withContext(NonCancellable) {
-        // The count follows its write before anything else, for the stream's echo of the write to find it there.
-        val result = inSession({ call(); safeApiCall(fetchCount).dataOrNull() }, optimisticCount) { count ->
+        var before = badge.value
+        val optimistic = { count: Long -> optimisticCount(count).also { before = count } }
+
+        // The count follows its write before anything else, for the stream's echo of the write to find it there. A page
+        // opened with nothing to read under it changes nothing on the server, which then sends no echo.
+        val result = inSession({ call(); safeApiCall(fetchCount).dataOrNull() }, optimistic) { count ->
             count?.let(::counted)
-            writtenAt = now()
+
+            if (count != before) echoes.expect()
+
             readTargets.clear()
             changed(localRead = true)
         }
@@ -195,8 +228,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         var news = false
 
         val answer = inSession({ announced ?: fetchCount() }) { count ->
-            val echo = count == badge.value && writtenAt?.let { now() - it < CHECK_INTERVAL_NANOS } == true
-            news = !echo
+            news = count != badge.value || !echoes.take(byStream = announced != null)
             counted(count)
 
             if (news) {
@@ -211,7 +243,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
     }
 
     suspend fun refresh(localRead: Boolean) {
-        if (localRead) writtenAt = now()
+        if (localRead) echoes.expect()
 
         readTargets.clear()
         changed(localRead)
@@ -223,7 +255,7 @@ private class NotificationReads(private val now: () -> Long, private val fetchCo
         session++
         badge.value = 0
         countSentAt = null
-        writtenAt = null
+        echoes.forget()
         readTargets.clear()
     }
 
