@@ -42,6 +42,12 @@ class AnchorRepository(
      */
     fun cached(chapterId: Long): ChapterAnchors? = chapters[chapterId] ?: held[chapterId]?.get()
 
+    internal suspend fun <Row, Placed : Any> placeInChapter(
+        anchors: ChapterAnchors,
+        rows: List<Row>,
+        place: ChapterAnchors.(Row) -> Placed?,
+    ): List<Placed> = withContext(worker) { rows.mapNotNull { anchors.place(it) } }
+
     private fun keep(chapterId: Long, anchors: ChapterAnchors) {
         chapters.put(chapterId, anchors)
         held.values.removeAll { it.get() == null }

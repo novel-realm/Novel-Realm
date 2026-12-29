@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
  */
 class DatabaseHandler(
     private val profiles: ProfileDatabase,
-    private val io: CoroutineContext,
+    internal val io: CoroutineContext,
     private val signal: DirtySignal = DirtySignal.NONE,
 ) {
 
