@@ -1,6 +1,7 @@
 package com.novelrealm.module.sync.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 
@@ -44,6 +45,17 @@ class SyncServicePullTest extends SyncServiceFixtureTest {
                 .satisfies(preference -> assertThat(preference.value()).isEqualTo("\"dark\""));
         assertThat(pages.getFirst().novels()).extracting(SyncNovelPull::url).containsExactly("/saga", "/other");
         assertThat(only(pages.getFirst().novels(), "/saga").chapters()).hasSize(3);
+    }
+
+    @Test
+    void theQuotesHiddenInTheTextOnThePhoneAreHiddenOnTheTablet() {
+        new Device(PHONE).send(new Batch().preference(new SyncPreference("inTextQuotes", "false", 10)));
+
+        List<SyncResponse> pages = new Device(TABLET).pullAll();
+
+        assertThat(pages).flatExtracting(SyncResponse::preferences)
+                .extracting(SyncPreference::key, SyncPreference::value)
+                .containsExactly(tuple("inTextQuotes", "false"));
     }
 
     @Test
