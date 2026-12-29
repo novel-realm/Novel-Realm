@@ -36,10 +36,12 @@ class PostCommentRightsGateTest extends SocialFeedControllerFixtureTest {
         call(viewer, "GET", path + "/comments?reveal=true", null, 404);
         call(viewer, "POST", path + "/comments", words, 404);
         call(viewer, "GET", path + "/mention-suggestions", null, 404);
+        call(viewer, "GET", path + "/likes?reveal=true", null, 404);
         call(viewer, "GET", COMMENTS + root, null, 404);
         call(viewer, "PUT", COMMENTS + root + "/vote", Map.of("value", 1), 404);
         call(viewer, "PUT", COMMENTS + root + "/reactions", Map.of("emoji", "👍"), 404);
         call(viewer, "GET", COMMENTS + root + "/reactions", null, 404);
+        call(viewer, "GET", COMMENTS + root + "/likes?reveal=true", null, 404);
         call(viewer, "POST", "/api/community/POST_COMMENT/" + root + "/reports", Map.of("reasonCode", "SPAM"), 404);
         assertThat(get(viewer, INBOX).get("items")).isEmpty();
     }
@@ -62,6 +64,7 @@ class PostCommentRightsGateTest extends SocialFeedControllerFixtureTest {
         call(neighbor, "PUT", "/api/me/blocks/" + viewer.id(), null, 204);
 
         call(viewer, "GET", COMMENTS + second, null, 404);
+        call(viewer, "GET", COMMENTS + second + "/likes", null, 404);
         call(viewer, "PUT", COMMENTS + second + "/vote", Map.of("value", -1), 404);
         call(viewer, "POST", post + "/comments", answer, 404);
         call(viewer, "POST", "/api/community/POST_COMMENT/" + second + "/reports", Map.of("reasonCode", "SPAM"), 404);

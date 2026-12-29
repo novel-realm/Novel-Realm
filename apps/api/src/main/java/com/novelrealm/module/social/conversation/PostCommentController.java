@@ -84,12 +84,14 @@ class PostCommentController {
         comments.delete(request.getUserPrincipal().getName(), null, id);
     }
 
+    /** Kept for the app up to 1.15: a later one puts only a heart on these comments, which is a {@link #vote}. */
     @PutMapping("/comments/{id}/reactions")
     CommentReactionsResponse react(@PathVariable long id, @Valid @RequestBody ReactToCommentRequest reaction,
             @RequestParam(defaultValue = "false") boolean reveal) {
         return feedback.react(reader(reveal), id, reaction);
     }
 
+    /** Kept for the app up to 1.15, as {@link #react} is. */
     @GetMapping("/comments/{id}/reactions")
     List<ReactorResponse> reactors(@PathVariable long id, @RequestParam(defaultValue = "false") boolean reveal) {
         return feedback.reactors(reader(reveal), id);
