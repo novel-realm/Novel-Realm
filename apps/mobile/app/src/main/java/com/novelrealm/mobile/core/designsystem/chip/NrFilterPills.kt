@@ -6,15 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
+import com.novelrealm.mobile.core.designsystem.reveal.revealedWhen
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -44,17 +41,17 @@ fun <T> NrFilterPills(group: NrChoiceGroup<T>, onSelect: (T) -> Unit, modifier: 
     Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm),
         verticalAlignment = Alignment.CenterVertically) {
         group.options.forEach { option ->
-            FilterPill(option, option.id == group.selected, followSelection) { onSelect(option.id) }
+            FilterPill(option, option.id == group.selected, NrPillLook(followSelection)) { onSelect(option.id) }
         }
     }
 }
 
 @Composable
-private fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, follow: Boolean, onSelect: () -> Unit) {
+internal fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, look: NrPillLook, onSelect: () -> Unit) {
     val haptics = rememberNrHaptics()
     val count = choice.count?.takeIf { it > 0 }
+    val inset = if (look.tool) ToolInset else NrSpace.none
     val spoken = count?.let { "${choice.label}, $it" } ?: choice.label
-    val reveal = rememberPillReveal(follow, selected)
 
     FilterChip(selected, onClick = {
         if (!selected) {
@@ -62,21 +59,12 @@ private fun <T> FilterPill(choice: NrChoice<T>, selected: Boolean, follow: Boole
             onSelect()
         }
     }, label = { Text(choice.label, maxLines = 1) },
-        modifier = Modifier.bringIntoViewRequester(reveal).semantics {
+        modifier = Modifier.revealedWhen(look.follow && selected, inset).semantics {
             role = Role.RadioButton
             contentDescription = spoken
         },
-        enabled = choice.enabled, trailingIcon = count?.let { { CountPill(it) } })
-}
-
-/** Brings the chip into view each time it becomes the chosen one, when it [follow]s the choice. */
-@Composable
-private fun rememberPillReveal(follow: Boolean, selected: Boolean): BringIntoViewRequester {
-    val reveal = remember { BringIntoViewRequester() }
-
-    LaunchedEffect(follow, selected) { if (follow && selected) reveal.bringIntoView() }
-
-    return reveal
+        enabled = choice.enabled, trailingIcon = count?.let { { CountPill(it) } },
+        border = look.border(selected, choice.enabled), contentPadding = look.padding())
 }
 
 /** The count of a chip, in the accent. */
