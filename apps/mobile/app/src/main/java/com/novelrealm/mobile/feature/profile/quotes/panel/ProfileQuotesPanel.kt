@@ -22,7 +22,6 @@ import com.novelrealm.mobile.core.designsystem.lift.rememberNrLiftState
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.ui.noticequeue.removalNotices
-import com.novelrealm.mobile.core.ui.sendto.ShareEffect
 import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.profile.content.ProfileTabFrame
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
@@ -53,7 +52,7 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
             action is ProfileQuotesAction.Open -> open(args, state, action.tile)
             action is ProfileQuotesAction.Command && action.command == QuoteCommand.Publish ->
                 compose(args, action.tile)
-            action is ProfileQuotesAction.Command && action.command == QuoteCommand.Send -> send(args, action.tile)
+            action is ProfileQuotesAction.Command && action.command == QuoteCommand.Share -> share(args, action.tile)
             else -> viewModel.onAction(action)
         }
     }
@@ -84,7 +83,7 @@ fun ProfileQuotesPanel(args: ProfileTabArgs, modifier: Modifier = Modifier,
 
 /**
  * What the panel follows beside its grid: the pin the profile reports, the profile read again once its counts
- * changed, the share sheet of a card, and a selection left behind when the pager shows another tab.
+ * changed, and a selection left behind when the pager shows another tab.
  */
 @Composable
 private fun QuoteEffects(args: ProfileTabArgs, state: ProfileQuotesUiState, current: Boolean,
@@ -95,7 +94,6 @@ private fun QuoteEffects(args: ProfileTabArgs, state: ProfileQuotesUiState, curr
     SideEffect(args.member.pinnedPostId) { act(ProfileQuotesAction.PinnedChanged(args.member.pinnedPostId)) }
     SideEffect(state.edits) { if (state.edits > 0) changed() }
     SideEffect(current) { if (!current) act(ProfileQuotesAction.ClearSelection) }
-    ShareEffect(state.send) { act(ProfileQuotesAction.ShareStarted) }
 }
 
 /**
@@ -119,7 +117,7 @@ private fun QuoteLiftMenu(state: ProfileQuotesUiState, lift: NrLiftState, onActi
     }
 
     NrLiftMenu(lift, NrLiftMenuSpec(items, stringResource(R.string.profile_quote_actions_title))) {
-        LiftedQuote(tile, TileLook(state.card(tile, pinned), pinned = pinned))
+        LiftedQuote(tile, TileLook(pinned = pinned))
     }
 }
 
@@ -127,32 +125,26 @@ private fun QuoteLiftMenu(state: ProfileQuotesUiState, lift: NrLiftState, onActi
 private fun compose(args: ProfileTabArgs, tile: QuoteTile) {
     val quote = tile.quoteId ?: return
 
-    val card = DraftCard(quote, tile.source())
+    val card = DraftCard(quote, tile.source)
 
     args.navigation.open(ProfileContentNavigation.Compose(card))
 }
 
-/** “Send in a message” opens the sheet of the root on the quote's card. */
-private fun send(args: ProfileTabArgs, tile: QuoteTile) {
-    val share = tile.source().messageShare() ?: return
-
-    args.navigation.open(ProfileContentNavigation.SendTo(share))
+private fun share(args: ProfileTabArgs, tile: QuoteTile) {
+    tile.shown()?.let { args.navigation.open(ProfileContentNavigation.Share(it)) }
 }
 
 /**
- * A tap opens the cards of the grid full screen, in its order, from the one tapped: the owner may share and change
- * them, a visitor reaches their publications. The cards hidden as spoilers stay out until revealed. The cards travel
- * in the route, which the back stack saves with the activity: past [GALLERY_REACH] cards on either side of the one
- * tapped, a long grid would outgrow what Android lets an activity save.
+ * A tap opens the cards of the grid full screen, in its order, from the one tapped. The cards hidden as spoilers stay
+ * out until revealed. The cards travel in the route, which the back stack saves with the activity: past
+ * [GALLERY_REACH] cards on either side of the one tapped, a long grid would outgrow what Android lets an activity save.
  */
 private fun open(args: ProfileTabArgs, state: ProfileQuotesUiState, tile: QuoteTile) {
-    val tiles = state.ordered.filterNot { state.veil(it) != null }
+    val tiles = state.ordered.filter { state.veil(it) == null && it.shown() != null }
     val tapped = tiles.indexOf(tile).takeIf { it >= 0 } ?: return
     val from = (tapped - GALLERY_REACH).coerceAtLeast(0)
-    val member = args.member
     val cards = tiles.subList(from, (tapped + GALLERY_REACH + 1).coerceAtMost(tiles.size))
-        .map(QuoteTile::source)
+        .mapNotNull(QuoteTile::shown)
 
-    args.navigation.open(ProfileContentNavigation.QuoteGallery(cards, tapped - from,
-        member.memberId.takeIf { member.owner }, member.pseudo))
+    args.navigation.open(ProfileContentNavigation.Cards(cards, tapped - from))
 }

@@ -33,7 +33,6 @@ import com.novelrealm.mobile.feature.profile.paging.ProfilePageFooter
 import com.novelrealm.mobile.feature.profile.quotes.actions.QuoteCommand
 import com.novelrealm.mobile.feature.profile.quotes.actions.accessibilityAction
 import com.novelrealm.mobile.feature.profile.quotes.actions.quoteCommands
-import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteCard
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteCardTile
 import com.novelrealm.mobile.feature.profile.quotes.grid.QuoteTileSkeleton
 import com.novelrealm.mobile.feature.profile.quotes.grid.TileEvents
@@ -112,7 +111,7 @@ private fun LazyGridScope.quoteCards(state: ProfileQuotesUiState, onAction: (Pro
     lift: NrLiftState) {
     items(state.ordered, key = { cardKey(it, it == state.pinned) }) { tile ->
         val pinned = tile == state.pinned
-        val look = TileLook(state.card(tile, pinned), tile.key in state.selection, pinned, state.veil(tile),
+        val look = TileLook(tile.key in state.selection, pinned, state.veil(tile),
             state.page.revealErrors[tile.id])
         val events = tileEvents(TileContext(tile, pinned, lift), state, onAction)
 
@@ -144,17 +143,9 @@ private fun tileEvents(context: TileContext, state: ProfileQuotesUiState,
         { onAction(click) }, stringResource(R.string.profile_quote_actions_description), actions)
 
     return TileEvents(
-        onPrint = { onAction(ProfileQuotesAction.Print(tile, it, pinned)) },
-        onForget = { onAction(ProfileQuotesAction.Forget(tile, pinned)) },
         onClick = { onAction(click) },
         lift = TileLift(context.lift, target).takeIf { state.owner && !state.selecting },
     )
-}
-
-internal fun ProfileQuotesUiState.card(tile: QuoteTile, pinned: Boolean): QuoteCard {
-    val key = cardKey(tile, pinned)
-
-    return QuoteCard(cards[key], key in unprinted)
 }
 
 private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit) =
