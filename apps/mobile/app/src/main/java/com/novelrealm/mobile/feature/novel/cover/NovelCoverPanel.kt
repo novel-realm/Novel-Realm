@@ -52,7 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.asNovelCover
-import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.data.card.prints.media.CardMediaRepository
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.menu.NrMenu

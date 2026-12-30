@@ -38,13 +38,17 @@ import kotlinx.coroutines.withContext
 
 private data class License(val entry: String, val name: String)
 
-private fun notice(entry: String): License? = when {
+private val fontNotice = Regex("""assets/[^/]+/fonts/([^/]+)/(?:OFL|Copyright)\.txt""")
+
+private fun notice(entry: String): License? = licenseName(entry)?.let { name -> License(entry, name) }
+
+internal fun licenseName(entry: String): String? = when {
     entry.startsWith("META-INF/androidx/") && entry.endsWith("/LICENSE.txt") ->
-        License(entry, "AndroidX · " + entry.substringBeforeLast('/').substringAfterLast('/'))
-    entry == "assets/quote-cards/fonts/figtree/OFL.txt" -> License(entry, "Figtree")
-    entry == "assets/quote-cards/fonts/spectral/OFL.txt" -> License(entry, "Spectral")
-    entry == "assets/okhttp/NOTICE-public-suffix-list.txt" -> License(entry, "OkHttp · Public Suffix List")
-    else -> null
+        "AndroidX · " + entry.substringBeforeLast('/').substringAfterLast('/')
+    entry.startsWith("assets/cards/credits/") && entry.endsWith(".txt") ->
+        entry.substringAfterLast('/').removeSuffix(".txt")
+    entry == "assets/okhttp/NOTICE-public-suffix-list.txt" -> "OkHttp · Public Suffix List"
+    else -> fontNotice.matchEntire(entry)?.groupValues?.get(1)?.replaceFirstChar(Char::titlecase)
 }
 
 @Composable
@@ -68,8 +72,11 @@ internal fun LicenseTextScreen(route: LicenseTextRoute, navigation: LicenseTextN
     val license = notice(route.entry)
     LicensePage(NrTopBarSpec(license?.name ?: stringResource(R.string.settings_license_title), navigation.onBack),
         modifier = modifier, read = { zip ->
-            val entry = license?.entry?.let(zip::getEntry) ?: throw IOException()
-            zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            val entry = license?.entry ?: throw IOException()
+            val credit = zip.readTextEntry(entry)
+
+            if (entry.endsWith("/Copyright.txt")) credit + "\n" + zip.readTextEntry("assets/cards/fonts/OFL.txt")
+            else credit
         }) { text, inset ->
 
         Column(Modifier.padding(inset).verticalScroll(rememberScrollState()).padding(NrSpace.lg)) {
@@ -100,6 +107,12 @@ private fun <T> LicensePage(bar: NrTopBarSpec, read: (ZipFile) -> T, modifier: M
     PreferencePage(bar, modifier, NrScreenFeedback(phase)) { pad ->
         result?.getOrNull()?.let { content(it, pad) }
     }
+}
+
+private fun ZipFile.readTextEntry(path: String): String {
+    val entry = getEntry(path) ?: throw IOException()
+
+    return getInputStream(entry).bufferedReader().use { it.readText() }
 }
 
 private suspend fun <T> readLicense(path: String, read: (ZipFile) -> T,
