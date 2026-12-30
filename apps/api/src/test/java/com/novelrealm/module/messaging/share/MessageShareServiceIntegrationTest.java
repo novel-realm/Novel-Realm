@@ -48,7 +48,7 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(hidden.at("/post/author").isNull()).isTrue();
         assertThat(hidden.at("/post/excerpt").isNull()).isTrue();
         assertThat(message(alice, id, "").at("/post/excerpt").asString()).isEqualTo("Privé");
-        share(bob, post, 404);
+        assertThat(share(bob, post, 404).get("code").asString()).isEqualTo("RESOURCE_UNAVAILABLE");
     }
 
     @Test
@@ -67,6 +67,21 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(message(alice, takenDown, "").at("/post/available").asBoolean()).isFalse();
         assertThat(message(alice, deleted, "").at("/post/available").asBoolean()).isFalse();
         assertThat(message(alice, deleted, "").at("/post/excerpt").isNull()).isTrue();
+    }
+
+    @Test
+    void sendingARemovedPostReportsUnavailableContent() throws Exception {
+        long erased = postByCarol("Effacé");
+        long removed = postByCarol("Supprimé");
+        long takenDown = postByCarol("Retiré");
+
+        jdbc.sql("DELETE FROM social_post WHERE id = ?").param(erased).update();
+        jdbc.sql("UPDATE social_post SET deleted_at = now(), body = NULL WHERE id = ?").param(removed).update();
+        jdbc.sql("UPDATE social_post SET hidden_at = now() WHERE id = ?").param(takenDown).update();
+
+        for (long gone : new long[] {erased, removed, takenDown}) {
+            assertThat(share(alice, gone, 404).get("code").asString()).isEqualTo("RESOURCE_UNAVAILABLE");
+        }
     }
 
     @Test

@@ -140,6 +140,15 @@ public class SocialFeedService {
         return found;
     }
 
+    /** A withdrawn post can still appear in the feed when its replies remain visible. */
+    public void requireShareable(long viewer, long post) {
+        var found = post(viewer, post, false);
+
+        if (found.takenDown() || found.deleted()) {
+            throw SocialAccessService.unavailable();
+        }
+    }
+
     public Map<Long, SocialPostResponse> posts(long viewer, List<Long> ids, boolean reveal) {
         return posts(viewer, ids, reveal, false);
     }

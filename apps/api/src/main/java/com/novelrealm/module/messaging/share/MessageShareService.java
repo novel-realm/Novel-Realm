@@ -35,11 +35,7 @@ public class MessageShareService {
     /** A post keeps only its id because every reader must still have access to the live post. */
     public @Nullable Snapshot capture(long sender, MessageKind kind, long objectId, @Nullable Long printId) {
         if (kind == MessageKind.POST) {
-            var post = feed.posts(sender, List.of(objectId), false).get(objectId);
-
-            if (post == null || post.takenDown() || post.deleted()) {
-                throw MessagingAccessService.unavailable();
-            }
+            feed.requireShareable(sender, objectId);
 
             return null;
         }
