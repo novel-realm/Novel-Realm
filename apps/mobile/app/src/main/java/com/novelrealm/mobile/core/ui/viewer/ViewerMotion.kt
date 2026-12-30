@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.feature.quote.gallery.page
+package com.novelrealm.mobile.core.ui.viewer
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -32,10 +32,12 @@ internal class Dismiss(val modifier: Modifier, private val offset: Animatable<Fl
 
 /**
  * The stage follows a finger down one for one and shrinks as it goes; released past [NrSize.expandedBar], or flung
- * down, the viewer closes, else the stage springs back. Off while [enabled] is false, when an item is zoomed in.
+ * down, the viewer closes, else the stage springs back. Off while [enabled] is false, when an item is zoomed in. A
+ * stage that goes back to the place it came from is [shown] less and less, and leaves the pull behind it on the way.
  */
 @Composable
-internal fun rememberDismiss(enabled: Boolean, motion: NrMotion, onClose: () -> Unit): Dismiss {
+internal fun rememberDismiss(enabled: Boolean, motion: NrMotion, shown: () -> Float = { 1f },
+    onClose: () -> Unit): Dismiss {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     val threshold = with(LocalDensity.current) { NrSize.expandedBar.toPx() }
@@ -50,8 +52,8 @@ internal fun rememberDismiss(enabled: Boolean, motion: NrMotion, onClose: () -> 
             if (offset.value > threshold || velocity > DISMISS_VELOCITY) onClose() else offset.animateTo(0f, back)
         })
         .graphicsLayer {
-            val scale = 1f - SHRINK * (offset.value / reach).coerceIn(0f, 1f)
-            translationY = offset.value
+            val scale = 1f - SHRINK * (offset.value / reach).coerceIn(0f, 1f) * shown()
+            translationY = offset.value * shown()
             scaleX = scale
             scaleY = scale
         }
