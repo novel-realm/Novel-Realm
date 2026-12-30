@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
+import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
+import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messagework.MessageRetries
@@ -34,15 +37,9 @@ internal data class OutboxServices(val messages: MessageRepository, val conversa
     val cards: PrintSender = PrintSender.unavailable)
 
 /**
- * The outbox lives in the application scope and writes each message to disk before its first request.
- * The messages of a conversation leave one after the other, in the order they were written, each under its own client
- * id, which the server stores once. One that fails for now holds back the next ones and goes again before them: on its
- * own, later and later while its conversation keeps failing, at once when the app opens or finds the network again,
- * which [online] tells, and through [work] once the app is closed. One that the server refuses waits for the member and
- * holds back none.
- *
- * The messages belong to the account that wrote them: when the session ends they stop leaving and wait on the device
- * for its next sign-in, so that no account sees or sends another's.
+ * The application saves each message and its client id before sending it in order within its conversation.
+ * A temporary failure holds up the queue until a retry, [online] or [work]. A refusal waits for the member
+ * and lets the next message leave. Signing out stops delivery until the same account returns.
  */
 internal class MessageOutboxRepository(
     private val scope: CoroutineScope,
@@ -55,7 +52,7 @@ internal class MessageOutboxRepository(
     private val held = AccountMessages(store)
     private val cards = services.cards
     val messages = services.messages
-    val firstMessages = FirstMessages(held, services.conversations, ::send)
+    val firstMessages = FirstMessages(services.conversations)
 
     /** Changes with each sign-out and each change of account, which a delivery started before stops at. */
     private var session = 0
@@ -75,23 +72,19 @@ internal class MessageOutboxRepository(
         scope.launch { signedIn.collect { synchronized(lock) { follow() } } }
     }
 
-    fun change(conversationId: Long, change: (UnsentMessages) -> UnsentMessages) {
-        synchronized(lock) {
-            follow()
-            held.change(conversationId, change)
-        }
+    fun change(conversationId: Long, change: (UnsentMessages) -> UnsentMessages) = synchronized(lock) {
+        follow()
+        held.change(conversationId, change)
     }
 
     /** Applies [change], such as a message more or one to try again, then sends what waits in the conversation. */
-    fun send(conversationId: Long, change: (UnsentMessages) -> UnsentMessages) {
-        synchronized(lock) {
-            follow()
-            held.change(conversationId, change)
+    fun send(conversationId: Long, change: (UnsentMessages) -> UnsentMessages) = synchronized(lock) {
+        follow()
+        held.change(conversationId, change)
 
-            if (held.of(conversationId).next != null) held.owner?.let(work::renew)
+        if (held.of(conversationId).next != null) held.owner?.let(work::renew)
 
-            deliver(conversationId)
-        }
+        deliver(conversationId)
     }
 
     /** Takes out the message [key], which no longer leaves unless [putBack] undoes it; null once it is leaving. */
@@ -127,10 +120,7 @@ internal class MessageOutboxRepository(
 
     override fun onSessionEnded() = synchronized(lock) { follow(null) }
 
-    /**
-     * Shows what the account signed in now has written, if another account held the outbox. The account is read under
-     * the lock: a sign-out clears it before calling [onSessionEnded], which then comes after any switch to the old one.
-     */
+    /** Read the account under the lock so signing out cannot race a switch back to the old account. */
     private fun follow(account: Long? = held.signedIn) {
         if (account == held.owner) return
 
@@ -150,7 +140,7 @@ internal class MessageOutboxRepository(
         val started = session
         val first = take(conversationId, started) ?: return
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            if (conversationId < 0) return@launch open(conversationId, started)
+            if (conversationId < 0) return@launch firstMessages.open(conversationId)
 
             var next: PendingMessage? = first
 
@@ -173,25 +163,6 @@ internal class MessageOutboxRepository(
 
         deliveries[conversationId] = job
         job.start()
-    }
-
-    private suspend fun open(address: Long, started: Int) {
-        val answer = firstMessages.open(address)
-
-        synchronized(lock) {
-            if (started != session) return
-
-            deliveries.remove(address)
-            firstMessages.settle(address, answer)
-
-            if (held.of(address).next == null) resends.reset(address)
-            else {
-                resends.later(address, (answer as? ApiResult.Error)?.retryAfter)
-                work.ensureFor(held)
-            }
-
-            if (answer is ApiResult.Success) deliver(answer.data)
-        }
     }
 
     /** The next message to send, marked so; null once none is left or the session that wrote it ended. */
@@ -234,63 +205,94 @@ internal class MessageOutboxRepository(
 
         goesOn
     }
-}
 
-/** Several sheets can send to one member before the server has given their conversation an id. */
-internal class FirstMessages(private val held: AccountMessages, private val conversations: ConversationRepository,
-    private val enqueue: (Long, (UnsentMessages) -> UnsentMessages) -> Unit) {
-    private val waiting = ConcurrentHashMap<String, CompletableDeferred<ApiResult<Long>?>>()
+    /** Several sheets may be waiting for the same conversation while the inbox or the profile learns its id. */
+    inner class FirstMessages(private val conversations: ConversationRepository) {
+        private val waiting = ConcurrentHashMap<String, CompletableDeferred<ApiResult<Long>?>>()
 
-    /** A null answer leaves delivery with the outbox, including when the session ended while opening. */
-    suspend fun send(member: Long, entry: PendingMessage, author: Long?): ApiResult<Long>? {
-        val answer = CompletableDeferred<ApiResult<Long>?>()
-        enqueue(-member) { queue ->
-            if (author == null || author != held.owner) {
-                answer.complete(null)
-                queue
-            } else {
-                waiting[entry.key] = answer
-                queue.with(listOf(entry))
+        /** A null answer leaves delivery with the outbox, including when the session ended while opening. */
+        suspend fun send(member: Long, entry: PendingMessage, author: Long?): ApiResult<Long>? {
+            val answer = CompletableDeferred<ApiResult<Long>?>()
+            this@MessageOutboxRepository.send(-member) { queue ->
+                if (author == null || author != account) {
+                    answer.complete(null)
+                    queue
+                } else {
+                    waiting[entry.key] = answer
+                    queue.with(listOf(entry))
+                }
+            }
+
+            return try {
+                answer.await()
+            } finally {
+                waiting.remove(entry.key)
             }
         }
 
-        return try {
-            answer.await()
-        } finally {
-            waiting.remove(entry.key)
+        fun sessionEnded() {
+            val sheets = waiting.values.toList()
+            waiting.clear()
+            sheets.forEach { it.complete(null) }
         }
-    }
 
-    fun sessionEnded() {
-        val sheets = waiting.values.toList()
-        waiting.clear()
-        sheets.forEach { it.complete(null) }
-    }
+        fun attach(chat: DirectConversationResponse, author: Long?) =
+            attach(chat.member.id, chat.id, author, chat.member.takeIf { chat.readOnly })
 
-    suspend fun open(address: Long): ApiResult<Long>? {
-        if (!held.saved()) return null
+        fun attach(member: Long, id: Long, author: Long?, closed: DirectMemberResponse? = null) = synchronized(lock) {
+            val address = -member
 
-        currentCoroutineContext().ensureActive()
+            if (address !in unsent.value || author != held.signedIn || author != account) return@synchronized
 
-        return conversations.open(-address).map { it.id }
-            .takeUnless { it is ApiResult.Error && it.code == HTTP_UNAUTHORIZED }
-    }
+            deliveries.remove(address)?.cancel()
+            settle(address, ApiResult.Success(id), closed)
+        }
 
-    /** Only a sheet still waiting can take a failure back. Restored messages retry through the outbox. */
-    fun settle(address: Long, answer: ApiResult<Long>?) {
-        val sheets = held.of(address).leavingKeys.mapNotNull { key -> waiting.remove(key)?.let { key to it } }.toMap()
+        suspend fun open(address: Long) {
+            val opening = currentCoroutineContext()[Job]
+            val answer = request(address)
 
-        when (answer) {
-            is ApiResult.Success -> held.opened(address, answer.data)
-            is ApiResult.Error -> held.change(address) { queue ->
-                val kept = queue.without(sheets.keys)
+            synchronized(lock) {
+                if (deliveries[address] !== opening) return
 
-                if (answer.isTransient) kept.markedLeaving(PendingMessage::postponed)
-                else kept.markedLeaving { it.refused(answer) }
+                deliveries.remove(address)
+                settle(address, answer)
             }
-            null -> held.change(address) { it.markedLeaving(PendingMessage::postponed) }
         }
 
-        sheets.values.forEach { it.complete(answer) }
+        private suspend fun request(address: Long): ApiResult<Long>? {
+            if (!held.saved()) return null
+
+            currentCoroutineContext().ensureActive()
+
+            return conversations.open(-address).map { it.id }
+                .takeUnless { it is ApiResult.Error && it.code == HTTP_UNAUTHORIZED }
+        }
+
+        private fun settle(address: Long, answer: ApiResult<Long>?, closed: DirectMemberResponse? = null) {
+            val first = held.of(address)
+            val sheets = first.leavingKeys.mapNotNull { key -> waiting.remove(key)?.let { key to it } }.toMap()
+
+            when (answer) {
+                is ApiResult.Success -> held.opened(address, answer.data, closed)
+                is ApiResult.Error -> held.change(address) { queue ->
+                    val kept = queue.without(sheets.keys)
+
+                    if (answer.isTransient) kept.markedLeaving(PendingMessage::postponed)
+                    else kept.markedLeaving { it.refused(answer) }
+                }
+                null -> held.change(address) { it.markedLeaving(PendingMessage::postponed) }
+            }
+
+            sheets.values.forEach { it.complete(answer) }
+
+            if (held.of(address).next == null) resends.reset(address)
+            else {
+                resends.later(address, (answer as? ApiResult.Error)?.retryAfter)
+                work.ensureFor(held)
+            }
+
+            if (answer is ApiResult.Success && closed == null && first.next != null) deliver(answer.data)
+        }
     }
 }

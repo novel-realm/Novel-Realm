@@ -15,7 +15,9 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.messageoutbox.FakeMessageServer
+import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
+import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.messageoutbox.write
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.data.messages.MessagingLiveRepository
@@ -77,6 +79,20 @@ class MailboxScreenTest {
         compose.onNodeWithContentDescription(chat.member.pseudo, substring = true).performClick()
 
         assertEquals(chat, opened)
+    }
+
+    @Test
+    fun aConversationStartedByTheOtherMemberShowsTheFirstShareRefusedOnThisPhone() {
+        val unsent = text(R.string.messages_status_unsent)
+        val refused = PendingMessage.from(MessageDraft("First")).refused()
+        outbox.change(-chat.member.id) { it.with(listOf(refused)) }
+        pages.chats = listOf(chat)
+
+        show(MailboxFilter.All)
+
+        compose.onNodeWithContentDescription(unsent, substring = true).assertIsDisplayed()
+        assertEquals(listOf(refused), outbox.unsent.value.getValue(chat.id).pending)
+        assertEquals(setOf(chat.id), outbox.unsent.value.keys)
     }
 
     @Test
@@ -145,7 +161,7 @@ class MailboxScreenTest {
 
     private fun show(filter: MailboxFilter): Map<MailboxFilter, MailboxViewModel> {
         val lists = MailboxFilter.entries.associateWith {
-            MailboxViewModel(pages.conversations, live, pages.messages, pages.directory,
+            MailboxViewModel(pages.conversations, live, outbox, pages.directory,
                 SavedStateHandle(mapOf("filter" to it.name)))
         }
 

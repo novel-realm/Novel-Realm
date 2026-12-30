@@ -72,7 +72,7 @@ internal class ConversationViewModel(
             }
         }
 
-        viewModelScope.launch { outbox.follow(state.mapNotNull { it.chat?.id }.first()) }
+        viewModelScope.launch { outbox.follow(state.mapNotNull { it.chat }.first()) }
 
         viewModelScope.launch {
             discussion.gifFavorites().collect { favorites ->

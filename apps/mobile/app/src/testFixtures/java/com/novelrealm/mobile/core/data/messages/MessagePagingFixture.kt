@@ -77,7 +77,6 @@ class MessagePagingFixture {
     val directory = MessageDirectoryRepository(candidates, unusedApi(), relationships, unusedApi(), session,
         MemberRepository(unusedApi(), unusedApi()))
     val conversations = ConversationRepository(inbox)
-    val messages = MessageRepository(unusedApi(), unusedApi())
 
     private suspend fun <T> page(rows: List<T>, cursor: String?): Pair<List<T>, String?> {
         cursors += cursor

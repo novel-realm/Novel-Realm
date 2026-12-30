@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.messages.draft
 
+import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.client.model.MessagingStreamResponse
@@ -35,11 +36,13 @@ import kotlinx.coroutines.launch
 internal class ConversationOutbox(private val updates: ConversationUpdates,
     private val outbox: MessageOutboxRepository,
     private val refresh: suspend (Set<MessagingStreamResponse>) -> Unit) {
+    private val author = outbox.account
     private var lastSentKey: String? = null
     val account get() = outbox.account
 
-    /** Shows what the conversation [id] kept, then what becomes of it, for as long as the screen lives. */
-    suspend fun follow(id: Long): Unit = coroutineScope {
+    /** Shows what [chat] kept, then what becomes of it, for as long as the screen lives. */
+    suspend fun follow(chat: DirectConversationResponse): Unit = coroutineScope {
+        val id = chat.id
         launch {
             outbox.outcomes.filter { it.conversationId == id }.collect { outcome ->
                 if (outcome is SendOutcome.Declined) giveBack(outcome.keys) else updates.hear(outcome)
@@ -48,6 +51,8 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
                 launch { refresh(stored?.let { changeTo(id, it.id) }.orEmpty()) }
             }
         }
+
+        outbox.firstMessages.attach(chat, author)
 
         // A cached withdrawal can restore the draft before the network answers. Type into that same draft.
         outbox.change(id) { it.reopened(updates.snapshot()) }

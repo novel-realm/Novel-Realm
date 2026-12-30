@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.decoded
@@ -123,10 +124,11 @@ internal class AccountMessages(private val store: MessageOutboxStore) {
     }
 
     /** Move the first messages in one snapshot so a restart sees either address with the same keys. */
-    fun opened(address: Long, conversationId: Long) {
+    fun opened(address: Long, conversationId: Long, closed: DirectMemberResponse?) {
         val conversation = of(conversationId).with(of(address).pending)
+        val moved = if (closed == null) conversation else conversation.closed(closed)
 
-        replace(state.value - address + (conversationId to conversation))
+        replace(state.value - address + (conversationId to moved))
     }
 
     private fun replace(after: Map<Long, UnsentMessages>) {

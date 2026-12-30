@@ -27,6 +27,7 @@ internal class SendDelivery(private val outbox: MessageOutboxRepository) {
         val chat = from.conversationId ?: person.conversationId
 
         if (chat != null) {
+            outbox.firstMessages.attach(person.id, chat, parcel.account)
             outbox.send(chat) { if (parcel.account == outbox.account) it.with(listOf(entry)) else it }
 
             return receipt(chat, entry)
