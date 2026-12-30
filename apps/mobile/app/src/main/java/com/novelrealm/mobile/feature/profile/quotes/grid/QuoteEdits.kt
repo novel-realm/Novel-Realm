@@ -9,10 +9,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isGone
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.noticequeue.DeferredCommits
-import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteSegment
 import com.novelrealm.mobile.feature.profile.quotes.panel.QuoteTile
-import com.novelrealm.mobile.feature.profile.quotes.panel.pinning
-import com.novelrealm.mobile.feature.profile.quotes.panel.unpinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
@@ -50,7 +47,7 @@ internal class QuoteEdits(
         }
 
         scope.launch {
-            val post = (content.post(postId, preview) as? ApiResult.Success)?.data ?: return@launch
+            val post = (content.quote(postId, preview) as? ApiResult.Success)?.data ?: return@launch
 
             if (pinnedPost != postId || grid.published.isHidden(postId) ||
                 post.content?.quoteId?.let(grid.saved::isHidden) == true) return@launch
@@ -66,17 +63,15 @@ internal class QuoteEdits(
         val before = state.value.pinned
 
         pinnedPost = postId
-        grid.change { it.pinning(tile) }
+        grid.change { it.copy(pinned = tile) }
         scope.launch { confirmPin(content.pin(postId), before) }
     }
 
     fun unpin() {
         val before = state.value.pinned ?: return
-        val list = if (state.value.segment == QuoteSegment.All) grid.saved else grid.published
-        val home = list.page.value.items.firstOrNull { it.postId == before.postId }
 
         pinnedPost = null
-        grid.change { it.unpinned(home) }
+        grid.change { it.copy(pinned = null) }
         scope.launch { confirmPin(content.unpin(), before) }
     }
 
@@ -143,17 +138,16 @@ internal class QuoteEdits(
 
     /**
      * A quote published through the composer gets its globe, and its card first among the published ones. A quote
-     * kept from a chapter, or whose card was saved, reads the saved quotes again, and [reprint] prints its tiles anew:
-     * the grid stays composed behind La Forge.
+     * kept from a chapter, or whose card was saved, reads the saved quotes again.
      */
-    fun follow(reprint: (Long) -> Unit) {
+    fun follow() {
         scope.launch {
             content.changes.filterIsInstance<PostChange.Withdrawn>().collect { withdrawn(it.id) }
         }
 
         scope.launch {
             quotes.changed.collect { change ->
-                if (change.deleted) deleted(change.id) else reprint(change.id)
+                if (change.deleted) deleted(change.id)
 
                 // Numbered pages shift after a deletion.
                 grid.saved.refresh()
