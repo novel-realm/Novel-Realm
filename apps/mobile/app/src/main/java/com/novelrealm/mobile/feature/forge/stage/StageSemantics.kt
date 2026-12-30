@@ -37,11 +37,13 @@ private const val GROWTH = 0.1f
 
 @Composable
 internal fun Modifier.stageSemantics(state: ForgeUiState, onAction: (ForgeAction) -> Unit): Modifier {
+    // Accessibility can retain the previous action after the card bitmap changes.
+    val view = state.view
     val name = stringResource(R.string.forge_card_description, state.sentence)
-    val touch = stringResource(if (state.view.alone) R.string.forge_tools_show_action else R.string.forge_alone_action)
+    val touch = stringResource(if (view.alone) R.string.forge_tools_show_action else R.string.forge_alone_action)
     val steps = nudges(state, onAction)
     val toggle = {
-        onAction(ForgeAction.Show(state.view.toggleTools()))
+        onAction(ForgeAction.Show(view.toggleTools()))
         true
     }
 
@@ -49,7 +51,7 @@ internal fun Modifier.stageSemantics(state: ForgeUiState, onAction: (ForgeAction
         contentDescription = name
         onClick(touch, toggle)
         customActions = steps.values.toList()
-    }.cardKeys(state.view.alone) { key ->
+    }.cardKeys(view.alone) { key ->
         when (key) {
             Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter -> toggle
             Key.Equals, Key.NumPadAdd -> steps[Key.Plus]?.action

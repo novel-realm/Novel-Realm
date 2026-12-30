@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.forge.stage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -39,6 +40,7 @@ import com.novelrealm.mobile.feature.forge.edit.WordEdit
 import com.novelrealm.mobile.feature.forge.editor.ForgeAction
 import com.novelrealm.mobile.feature.forge.editor.ForgeStage
 import com.novelrealm.mobile.feature.forge.editor.ForgeUiState
+import com.novelrealm.mobile.feature.forge.tile.CardTiles
 import com.novelrealm.mobile.feature.forge.view.ForgeLayer
 import com.novelrealm.mobile.feature.forge.view.ForgeTab
 import com.novelrealm.mobile.feature.forge.view.ForgeView
@@ -48,6 +50,7 @@ import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.unusedApi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -98,6 +101,25 @@ class StageSemanticsTest {
         card.performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf(ForgeAction.Show(background.aloneOnScreen())), actions)
+    }
+
+    @Test
+    fun replacingTheDrawingKeepsTheSameScreenReaderToggle() {
+        val passage = CardPassage("My words", 3, "Dracula", null, 9, "The letter")
+        val stage = mutableStateOf(ForgeStage(pressedCard(passage.original)))
+        val state = ForgeUiState(passage, object : CardTiles by unusedApi() {}, background,
+            work = CardWork(CardDraft(CardRecipe())))
+
+        compose.setContent {
+            Box(Modifier.fillMaxSize().stageSemantics(state.copy(stage = stage.value)) { actions += it })
+        }
+
+        val card = compose.onNodeWithContentDescription("Your card: ${passage.original}")
+        val toggle = requireNotNull(card.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+
+        compose.runOnIdle { stage.value = ForgeStage(pressedCard(passage.original)) }
+
+        assertSame(toggle, card.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
     }
 
     @Test
