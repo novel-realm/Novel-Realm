@@ -3,6 +3,7 @@ package com.novelrealm.module.sync.cover;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import java.awt.image.BufferedImage;
@@ -121,10 +122,7 @@ class SyncCoverServiceTest {
     @Test
     void refusesANewCoverPastTheQuotaAndTakesAgainOneItHolds() {
         covers.upload(EMAIL, COVER_HASH, image(PNG));
-        jdbc.sql("""
-                INSERT INTO member_cover (user_id, sha256, path)
-                SELECT :user, lpad(to_hex(n), 64, '0'), '/uploads/sync-covers/none' FROM generate_series(1, 499) n
-                """).param("user", reader).update();
+        addOtherCovers();
         byte[] another = png(5);
 
         assertThatCode(() -> covers.upload(EMAIL, COVER_HASH, image(PNG))).doesNotThrowAnyException();
@@ -132,6 +130,30 @@ class SyncCoverServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting(exception -> ((ApiException) exception).code().name())
                 .isEqualTo("SYNC_COVER_QUOTA_REACHED");
+    }
+
+    @Test
+    void theSameCoverFromAnotherDeviceCanTakeTheLastSlotDuringTheUpload() {
+        addOtherCovers();
+        doAnswer(call -> {
+            jdbc.sql("INSERT INTO member_cover (user_id, sha256, path) VALUES (?, ?, '/uploads/sync-covers/first.png')")
+                    .params(reader, COVER_HASH).update();
+
+            return null;
+        }).when(users).lockWriter(reader);
+
+        covers.upload(EMAIL, COVER_HASH, image(PNG));
+
+        assertThat(coversOf(reader)).isEqualTo(500);
+        assertThat(jdbc.sql("SELECT path FROM member_cover WHERE user_id = ? AND sha256 = ?")
+                .params(reader, COVER_HASH).query(String.class).single()).isEqualTo("/uploads/sync-covers/first.png");
+    }
+
+    private void addOtherCovers() {
+        jdbc.sql("""
+                INSERT INTO member_cover (user_id, sha256, path)
+                SELECT :user, lpad(to_hex(n), 64, '0'), '/uploads/sync-covers/none' FROM generate_series(1, 499) n
+                """).param("user", reader).update();
     }
 
     @Test

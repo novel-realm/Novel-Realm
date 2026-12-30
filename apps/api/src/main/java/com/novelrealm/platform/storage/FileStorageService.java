@@ -6,13 +6,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.novelrealm.platform.storage.ImageEncodingService.EncodedImage;
@@ -30,9 +34,11 @@ public class FileStorageService {
     static final String PUBLIC_PREFIX = "/uploads/";
 
     private final Path root;
+    private final TransactionOperations transactions;
 
-    FileStorageService(@Value("${app.upload-dir:uploads}") String uploadDirectory) {
+    FileStorageService(@Value("${app.upload-dir:uploads}") String uploadDirectory, TransactionOperations transactions) {
         this.root = Paths.get(uploadDirectory).toAbsolutePath().normalize();
+        this.transactions = transactions;
     }
 
     /**
@@ -55,7 +61,7 @@ public class FileStorageService {
         var image = ImageUploadValidator.read(file, maximumMegabytes);
 
         if (!image.extension.equals("webp")) {
-            ImageUploadValidator.decode(image.bytes, null);
+            ImageEncodingService.checkDecodable(image.bytes);
         }
 
         return storeBytes(image.bytes, owner, "sync-covers", image.extension);
@@ -126,6 +132,21 @@ public class FileStorageService {
         UploadCleanupListener.afterRollback(() -> UploadCleanupListener.deleteQuietly(file));
 
         return PUBLIC_PREFIX + directory + "/" + fileName;
+    }
+
+    /** A file written before its transaction needs cleanup even if the database cannot start the write. */
+    public <T> T attach(String path, Supplier<T> write) {
+        try {
+            return Objects.requireNonNull(transactions.execute(status -> {
+                UploadCleanupListener.afterRollback(() -> deleteIfLocal(path));
+
+                return write.get();
+            }));
+        } catch (CannotCreateTransactionException failure) {
+            deleteIfLocal(path);
+
+            throw failure;
+        }
     }
 
     /**

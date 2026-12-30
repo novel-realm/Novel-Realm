@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.concurrent.Semaphore;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -40,10 +41,18 @@ public final class ImageEncodingService {
     }
 
     private static EncodedImage encode(byte[] upload, @Nullable BiConsumer<Integer, Integer> dimensions, int edge) {
+        return withTurn(() -> encode(ImageUploadValidator.decode(upload, dimensions), edge));
+    }
+
+    static void checkDecodable(byte[] upload) {
+        withTurn(() -> ImageUploadValidator.decode(upload, null));
+    }
+
+    private static <T> T withTurn(Supplier<T> work) {
         TURNS.acquireUninterruptibly();
 
         try {
-            return encode(ImageUploadValidator.decode(upload, dimensions), edge);
+            return work.get();
         } finally {
             TURNS.release();
         }

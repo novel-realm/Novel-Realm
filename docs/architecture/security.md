@@ -159,7 +159,7 @@ A member who no longer wants to see a post hides it for themselves with `PUT /ap
 
 ## Uploads
 
-The shared pipeline in `platform.storage` checks signatures and dimensions in `ImageUploadValidator`, re-encodes public pictures with `ImageEncodingService` and stores files through `FileStorageService`. Four pictures are decoded at a time, and those of a card or a post before their transaction opens, so a burst of large pictures exhausts neither the memory nor the database connections. Spring caps a multipart request at 8 MB per file and 17 MB in all so a quote card can carry a print and a source photo together.
+The shared pipeline in `platform.storage` checks signatures and dimensions in `ImageUploadValidator`, re-encodes public pictures with `ImageEncodingService` and stores files through `FileStorageService`. The API decodes up to four uploads at a time before opening the write transaction. For avatars, banners and personal covers it also writes the file before taking the member's row lock. Under the lock it reads the picture to replace or checks the cover quota. A refused upload or a duplicate cover leaves no extra file. Spring caps a multipart request at 8 MB per file and 17 MB in all so a quote card can carry a print and a source photo together.
 
 | Image | Endpoint module | Limit | Folder of the uploads | Stored as |
 |---|---|---|---|---|

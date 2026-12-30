@@ -56,7 +56,6 @@ public class SyncCoverService {
      *     {@code SYNC_COVER_QUOTA_REACHED} when the member holds {@value #MAX_COVERS} covers already, and the codes
      *     of an upload that is not a JPEG, PNG or WebP image of at most {@value #MAX_MEGABYTES} MB
      */
-    @Transactional
     void upload(String email, String sha256, MultipartFile image) {
         String hash = sha256.toLowerCase(Locale.ROOT);
 
@@ -65,21 +64,29 @@ public class SyncCoverService {
         }
 
         long userId = users.requireIdByEmail(email);
-        users.lockWriter(userId);
 
         if (covers.pathOf(userId, hash).isPresent()) {
             return;
         }
 
+        String path = files.storeCover(image, userId, MAX_MEGABYTES);
+
+        if (!files.attach(path, () -> insert(userId, hash, path))) {
+            files.deleteAfterCommit(path);
+        }
+    }
+
+    private boolean insert(long userId, String hash, String path) {
+        users.lockWriter(userId);
+
         if (covers.countOfMember(userId) >= MAX_COVERS) {
+            // Another device may have taken the final slot with this same image.
+            if (covers.pathOf(userId, hash).isPresent()) return false;
+
             throw new ApiException(SyncErrorKind.SYNC_COVER_QUOTA_REACHED);
         }
 
-        String path = files.storeCover(image, userId, MAX_MEGABYTES);
-
-        if (!covers.insert(userId, hash, path)) {
-            files.deleteAfterCommit(path);
-        }
+        return covers.insert(userId, hash, path);
     }
 
     /**

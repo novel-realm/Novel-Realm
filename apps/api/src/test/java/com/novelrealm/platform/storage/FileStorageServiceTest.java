@@ -2,6 +2,9 @@ package com.novelrealm.platform.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -20,6 +23,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -60,11 +65,12 @@ class FileStorageServiceTest {
 
     private Path uploads;
     private FileStorageService storage;
+    private final TransactionOperations transactions = mock(TransactionOperations.class);
 
     @BeforeEach
     void createStorage() {
         uploads = workspace.resolve("uploads");
-        storage = new FileStorageService(uploads.toString());
+        storage = new FileStorageService(uploads.toString(), transactions);
     }
 
     @AfterEach
@@ -198,6 +204,16 @@ class FileStorageServiceTest {
         storage.deleteAfterCommit(publicUrl);
 
         assertThat(stored(publicUrl)).doesNotExist();
+    }
+
+    @Test
+    void aFileWrittenBeforeTheTransactionIsRemovedIfItCannotStart() {
+        String avatar = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
+        var unavailable = new CannotCreateTransactionException("Connection refused");
+        when(transactions.execute(any())).thenThrow(unavailable);
+
+        assertThatThrownBy(() -> storage.attach(avatar, () -> avatar)).isSameAs(unavailable);
+        assertThat(stored(avatar)).doesNotExist();
     }
 
     @Test
