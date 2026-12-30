@@ -512,6 +512,7 @@
     <!-- %1$s is the novel title, %2$s the source chapter number. -->
     <string name="ui_card_reference_label">%1$s, chapter %2$s</string>
     <string name="ui_card_share_caption">“%1$s” — %2$s</string>
+    <string name="card_style_default_name">My style %1$d</string>
     <string name="ui_card_clipboard_label">Quote card</string>
     <string name="ui_person_follows_you_label">Follows you</string>
     <!-- %1$s is the title, shown in italics. -->
@@ -2087,8 +2088,81 @@
     <string name="quote_stage_portrait_label">Switch to 9:16</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_stage_shorten_label">Shorten</string>
+
+    <!-- forge -->
+
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tab_style_label">Style</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tab_ground_label">Background</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tab_text_label">Text</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tab_signature_label">Signature</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tab_format_label">Format</string>
+    <!-- In place of « Save » once the card has nothing left to save. -->
+    <string name="forge_saved_label">Saved</string>
+    <!-- The value the card finds by itself. -->
+    <string name="forge_auto_label">Auto</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_color_label">Color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_dialog_confirm_label">OK</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_sentence_label">For this quote</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_mine_label">My styles</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_mix_label">Shuffle</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_all_label">See all</string>
+    <!-- Keeps the look of the card as a style of the member. -->
+    <string name="forge_style_keep_label">Keep</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_styles_title">Styles</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_styles_ours_title">Novel Realm styles</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_great_sky_label">Big sky</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_page_label">The page</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_etching_label">Etching</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_monochrome_label">Monochrome</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_annotated_label">Annotated</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_half_label">Half</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_poster_label">Poster</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_system_label">System</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_strips_label">Strips</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_book_label">The book</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_silence_label">Silence</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_menu_action">Style options</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_rename_label">Rename</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_name_label">Name</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_first_on_label">Always start with it</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_first_off_label">Stop starting with it</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_send_label">Send to a friend</string>
+    <!-- %1$s: the name of a style. -->
+    <string name="forge_style_first_on_message">Your next cards will start from “%1$s”</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_first_off_message">Your cards start from Big sky again</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_style_deleted_message">Style deleted</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_ground_picture_label">Picture</string>
     <!-- La Forge, the editor of a quote card. -->
@@ -2200,6 +2274,16 @@
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_frame_etching_help">The etching already has its frame.</string>
     <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_text_voice_label">Font</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_text_size_label">Size and place</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_text_mark_label">Highlight</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_text_decor_label">Decor</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_text_phrase_label">Quote</string>
+    <!-- La Forge, the editor of a quote card. -->
     <string name="forge_voice_roman_label">Roman</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_voice_tender_label">Tender</string>
@@ -2222,6 +2306,14 @@
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_face_capitals_label">Capitals</string>
     <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_align_left_label">Left</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_align_center_label">Center</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_align_right_label">Right</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_align_wide_label">Wide</string>
+    <!-- La Forge, the editor of a quote card. -->
     <string name="forge_place_top_label">Top</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_place_middle_label">Middle</string>
@@ -2238,6 +2330,8 @@
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_pen_eraser_label">Erase</string>
     <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_mark_help">Touch a word on the card, or slide over several.</string>
+    <!-- La Forge, the editor of a quote card. -->
     <string name="forge_decor_page_label">The page</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_decor_drop_cap_label">Drop cap</string>
@@ -2252,6 +2346,18 @@
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_decor_ink_label">Ink</string>
     <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_phrase_shorten_label">Shorten</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_phrase_shorten_help">Slide over the words to keep.</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_phrase_correct_label">Edit</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_phrase_correct_title">Edit the quote</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_phrase_field_description">The quote</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_phrase_restore_label">Restore all</string>
+    <!-- La Forge, the editor of a quote card. -->
     <string name="forge_credit_title_label">Title</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_credit_chapter_label">Chapter</string>
@@ -2259,6 +2365,60 @@
     <string name="forge_credit_author_label">Author</string>
     <!-- La Forge, the editor of a quote card. -->
     <string name="forge_credit_reader_label">Your name</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_signature_left_label">Left</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_signature_center_label">Centered</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_signature_ends_label">Both ends</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_signature_under_label">Under the words</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_signature_seal_label">Seal</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_signature_none_label">None</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_note_hint">Your words on the card, if you like</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_format_post_label">Post · 4:5</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_format_square_label">Square · 1:1</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_format_story_label">Story · 9:16</string>
+    <!-- %1$s: the sentence of the card. -->
+    <string name="forge_card_description">Your card: %1$s</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_alone_action">Show the card alone</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tools_show_action">Back to the tools</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_move_up_action">Move up</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_move_down_action">Move down</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_move_left_action">Move left</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_move_right_action">Move right</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_size_up_action">Enlarge</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_size_down_action">Reduce</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_word_mark_action">Mark this word</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_word_from_action">Keep from this word</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_word_until_action">Keep up to this word</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_card_failed_message">This card could not be opened</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_photo_failed_message">This photo could not be opened</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_save_failed_message">The card could not be saved</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_share_failed_message">The card could not be prepared</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_download_done_message">Picture saved to your gallery</string>
     <!-- Short label in the quote card editor. -->
     <string name="forge_pen_sample">words</string>
 
