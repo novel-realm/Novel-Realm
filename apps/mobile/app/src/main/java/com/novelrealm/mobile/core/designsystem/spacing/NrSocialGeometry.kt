@@ -26,6 +26,7 @@ object NrSocialGeometry {
     const val QUOTE_RATIO = 4f / 5f
     val quoteTile = 140.dp
     val pinnedQuoteTile = 160.dp
+    val shortScreenHeight = 480.dp
     val suggestionsWidth = 104.dp
     val nameHeight = 14.dp
     val lineGap = 6.dp
