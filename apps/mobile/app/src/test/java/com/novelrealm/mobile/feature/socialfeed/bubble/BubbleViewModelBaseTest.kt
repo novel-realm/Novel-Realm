@@ -115,7 +115,7 @@ internal open class BubbleViewModelBaseTest {
         return BubbleNavigation.Review(9, DraftReview(serverNovelId = 30, rating = 4, body = "A slow start"))
     }
 
-    protected fun model(entry: BubbleNavigation.Entry = BubbleNavigation.Feed): BubbleViewModel {
+    protected fun model(entry: BubbleNavigation.Entry? = BubbleNavigation.Feed): BubbleViewModel {
         val composer = object : ComposerApi by unusedApi<ComposerApi>() {
             override suspend fun context() = ComposerContextResponse(
                 SuggestedChapter(90, 9, null, null, 3, null, "Les Marées d'Ardent"), null, true, null, accepted)
@@ -130,6 +130,8 @@ internal open class BubbleViewModelBaseTest {
                 linked
             }), CardSource::of)
 
-        return BubbleViewModel(repository, drafts(), outbox, sources).apply { onAction(BubbleAction.Start(entry)) }
+        return BubbleViewModel(repository, drafts(), outbox, sources).apply {
+            if (entry != null) onAction(BubbleAction.Start(entry))
+        }
     }
 }

@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -26,6 +28,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+private const val THREAD = "passageThread"
+
+/** The reader's entry keeps the open thread. The member's folder keeps the text of each reply. */
+internal class PassageThreadStore(val drafts: DraftFolder?, private val saved: SavedStateHandle) {
+    @Serializable
+    private data class SavedThread(val chapterId: Long, val thread: PassageSocialAction.OpenThread)
+
+    fun take(chapterId: Long): PassageSocialAction.OpenThread? {
+        val previous = saved.remove<String>(THREAD) ?: return null
+
+        return Json.decodeFromString<SavedThread>(previous).takeIf { it.chapterId == chapterId }?.thread
+    }
+
+    fun keep(chapterId: Long, thread: PassageSocialAction.OpenThread) {
+        saved[THREAD] = Json.encodeToString(SavedThread(chapterId, thread))
+    }
+
+    fun close() {
+        saved.remove<String>(THREAD)
+    }
+}
 
 class PassageSocialViewModel internal constructor(
     private val chapterId: Long,
@@ -33,7 +59,7 @@ class PassageSocialViewModel internal constructor(
     updates: DiscussionUpdatesRepository,
     composerStore: DiscussionComposerStore,
     private val anchorRepository: AnchorRepository,
-    folder: DraftFolder? = null,
+    private val recovery: PassageThreadStore? = null,
 ) : ViewModel() {
 
     /** The hashes of the paragraphs, which the reader computes before it shows the community and holds meanwhile. */
@@ -50,7 +76,7 @@ class PassageSocialViewModel internal constructor(
         change -> mutableUiState.update { it.copy(discussion = change(it.discussion)) }
     }
 
-    private val discussion = Discussion(source, host, composerStore, folder)
+    private val discussion = Discussion(source, host, composerStore, recovery?.drafts)
 
     init {
         addCloseable { passageRepository.activities.keep(chapterId, mutableUiState.value.chapterActivity()) }
@@ -61,6 +87,9 @@ class PassageSocialViewModel internal constructor(
                 loadActivity()
                 ANY_BLOCK in changed || uiState.value.threadBlock in changed
             }
+
+            // The reader's entry outlives its chapter. Wait for the chapter's server id before taking its thread.
+            recovery?.take(chapterId)?.let(::openThread)
         }
     }
 
@@ -71,6 +100,7 @@ class PassageSocialViewModel internal constructor(
             PassageSocialAction.CelebrationShown -> mutableUiState.update { it.copy(celebration = null) }
             is PassageSocialAction.OpenThread -> openThread(action)
             PassageSocialAction.CloseThread -> {
+                recovery?.close()
                 discussion.close()
                 mutableUiState.update { it.copy(threadBlock = null, moved = null, landed = null) }
             }
@@ -114,6 +144,8 @@ class PassageSocialViewModel internal constructor(
 
     private fun openThread(action: PassageSocialAction.OpenThread) {
         val block = action.blockIndex
+        recovery?.keep(chapterId, action)
+
         mutableUiState.update { it.copy(threadBlock = block, moved = action.moved, landed = action.landed) }
 
         val field = passageField(block, anchors.anchorOf(block)?.textHash, ::loadActivity) { delta ->
@@ -134,7 +166,7 @@ class PassageSocialViewModel internal constructor(
                 container.discussionStores.create(this) { composer ->
                     PassageSocialViewModel(chapterId, container.passageRepository,
                         container.discussionUpdates, composer, container.anchorRepository,
-                        container.composer.localDrafts.open())
+                        PassageThreadStore(container.composer.localDrafts.open(), createSavedStateHandle()))
                 }
             }
         }

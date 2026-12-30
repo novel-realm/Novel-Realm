@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostSources
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
+import kotlinx.serialization.Serializable
 
 /** The shell lends the bubble its drawers. Opening it never changes the back stack. */
 class BubbleNavigation(
@@ -15,12 +16,12 @@ class BubbleNavigation(
 ) {
     class Host(internal val dock: BubbleDock, internal val dismiss: () -> Unit, val open: (Entry) -> Unit)
 
-    sealed interface Entry
-    data object Feed : Entry
-    data class Card(val card: DraftCard) : Entry
-    data class Review(val id: Long, val review: DraftReview) : Entry
-    data class Edit(val post: SocialPostResponse) : Entry
-    data class Outbox(val key: String) : Entry
+    @Serializable sealed interface Entry
+    @Serializable data object Feed : Entry
+    @Serializable data class Card(val card: DraftCard) : Entry
+    @Serializable data class Review(val id: Long, val review: DraftReview) : Entry
+    @Serializable data class Edit(val post: SocialPostResponse) : Entry
+    @Serializable data class Outbox(val key: String) : Entry
 }
 
 internal suspend fun BubbleNavigation.Entry.attach(draft: PostDraft, sources: PostSources): PostDraft = when (this) {

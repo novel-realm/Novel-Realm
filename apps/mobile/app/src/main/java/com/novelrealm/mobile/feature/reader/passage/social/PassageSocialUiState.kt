@@ -6,11 +6,13 @@ import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionUiState
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
+import kotlinx.serialization.Serializable
 
 /**
  * Passages gone from the text of the chapter, by their [anchors] as stored, whose comments show apart with what they
  * kept of the text, [excerpt], when one of them names it.
  */
+@Serializable
 data class MovedPassage(val anchors: List<StoredAnchor>, val excerpt: String? = null)
 
 data class PassageSocialUiState(

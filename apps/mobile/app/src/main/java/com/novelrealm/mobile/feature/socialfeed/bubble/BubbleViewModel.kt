@@ -55,11 +55,16 @@ internal class BubbleViewModel(
         }
     }
 
-    private fun open(entry: BubbleNavigation.Entry) {
+    private fun open(action: BubbleAction.Start) {
+        if (action.owner != null && action.owner != drafts.owner) return
+
         if (state.value.active || state.value.encoding || state.value.publishing) return
 
+        val entry = action.entry
+
         members.forget()
-        state.value = BubbleUiState(active = true, author = sources.avatar())
+        state.value = BubbleUiState(active = true, author = sources.avatar(), full = action.full, entry = entry,
+            owner = drafts.owner)
         opening = viewModelScope.launch {
             launch {
                 val context = composer.context().dataOrNull()
@@ -80,10 +85,13 @@ internal class BubbleViewModel(
                 else -> entry.attach(drafts.load() ?: PostDraft(), sources)
             } ?: return@launch close()
 
-            if (entry is BubbleNavigation.Card || entry is BubbleNavigation.Review) drafts.save(draft)
+            // Once attached, the card or review belongs to the draft. Replaying the share could undo its removal.
+            val resume = if (entry is BubbleNavigation.Card || entry is BubbleNavigation.Review) {
+                drafts.save(draft)
+                BubbleNavigation.Feed
+            } else entry
 
-            state.update { it.copy(draft = draft, ready = true, correcting = entry is BubbleNavigation.Outbox,
-                original = (entry as? BubbleNavigation.Edit)?.post) }
+            state.update { it.copy(draft = draft, ready = true, entry = resume, sheet = action.sheet) }
         }
     }
 
@@ -91,7 +99,7 @@ internal class BubbleViewModel(
         val current = state.value
 
         when {
-            action is BubbleAction.Start -> open(action.entry)
+            action is BubbleAction.Start -> open(action)
             action == BubbleAction.Settled -> {
                 if (!current.active && !current.encoding && !current.publishing) state.value = BubbleUiState()
             }

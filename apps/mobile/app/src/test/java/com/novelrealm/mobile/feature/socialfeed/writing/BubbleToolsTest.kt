@@ -242,7 +242,7 @@ class BubbleToolsTest {
         val draft = PostDraft(text = "Thanks @Ka")
         val options = MentionSuggestionsUiState("Ka", listOf(MentionSuggestionResponse(null, 2, "Kaito", null)))
         val state = BubbleUiState(draft, suggestions = options, active = true, ready = true, full = true,
-            original = socialPost(9, text = "Thanks").copy(mine = true))
+            entry = BubbleNavigation.Edit(socialPost(9, text = "Thanks").copy(mine = true)))
         val motion = BubbleMotion().apply { progress = 3f }
 
         compose.setContent { NovelRealmTheme { BubbleEditor(state, motion, {}, navigation) } }
