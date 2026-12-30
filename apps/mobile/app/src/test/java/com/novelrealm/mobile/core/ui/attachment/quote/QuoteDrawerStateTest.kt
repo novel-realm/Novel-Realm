@@ -8,6 +8,7 @@ import com.novelrealm.mobile.core.ui.attachment.drawer.QuoteUse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,11 +25,11 @@ class QuoteDrawerStateTest {
 
     @Test
     fun pagingAndFilteringLeavePreviouslyDisplayedQuotesIntact() = runTest {
-        val state = QuoteDrawerState(this, { selection, page ->
+        val state = QuoteDrawerState(this, QuoteReads({ selection, page ->
             val (id, pages) = if (selection.query.isEmpty()) 1L + page to 2 else 2L to 1
 
             ApiResult.Success(quotePage(listOf(quote(id, 15, 9)), page, pages.toLong(), pages))
-        }, { ApiResult.Success(emptyList()) })
+        }, { ApiResult.Success(emptyList()) }, { emptyFlow() }))
 
         advanceUntilIdle()
 
@@ -51,7 +52,7 @@ class QuoteDrawerStateTest {
     @Test
     fun aFailedSecondPageKeepsTheFirstAndRetryContinuesPastOverlappingEntries() = runTest {
         val requests = mutableListOf<Int>()
-        val state = QuoteDrawerState(this, { _, page ->
+        val state = QuoteDrawerState(this, QuoteReads({ _, page ->
             requests += page
 
             if (requests.size == 2) ApiResult.Error(null, "offline")
@@ -64,7 +65,7 @@ class QuoteDrawerStateTest {
 
                 ApiResult.Success(quotePage(ids.map { quote(it, 15, 9) }, page, 42, 3))
             }
-        }, { ApiResult.Success(emptyList()) })
+        }, { ApiResult.Success(emptyList()) }, { emptyFlow() }))
 
         advanceUntilIdle()
         state.next()
@@ -93,10 +94,10 @@ class QuoteDrawerStateTest {
     @Test
     fun selectedNovelsReplaceTheResultsImmediatelyAndResetKeepsTheWords() = runTest {
         val requests = mutableListOf<Pair<QuoteSelection, Int>>()
-        val state = QuoteDrawerState(this, { filter, page ->
+        val state = QuoteDrawerState(this, QuoteReads({ filter, page ->
             requests += filter to page
             ApiResult.Success(quotePage(listOf(quote(1L + page, 15, 9)), page, 2, 2))
-        }, { ApiResult.Success(emptyList()) })
+        }, { ApiResult.Success(emptyList()) }, { emptyFlow() }))
 
         advanceUntilIdle()
         state.next()
@@ -123,13 +124,13 @@ class QuoteDrawerStateTest {
 
     @Test
     fun aLateResponseCannotAppendToADifferentSearch() = runTest {
-        val state = QuoteDrawerState(this, { filter, page ->
+        val state = QuoteDrawerState(this, QuoteReads({ filter, page ->
             if (filter.query.isEmpty()) withContext(NonCancellable) { delay(1_000) }
 
             val id = if (filter.query.isEmpty()) 1L else 2L
 
             ApiResult.Success(quotePage(listOf(quote(id, 15, 9)), page, 1, 1))
-        }, { ApiResult.Success(emptyList()) })
+        }, { ApiResult.Success(emptyList()) }, { emptyFlow() }))
 
         runCurrent()
         state.search("newer")
@@ -142,11 +143,11 @@ class QuoteDrawerStateTest {
     @Test
     fun theNovelsOfTheFilterRetryIndependentlyOfTheCardsAndLoadOnlyOnce() = runTest {
         var calls = 0
-        val state = QuoteDrawerState(this, { _, _ ->
+        val state = QuoteDrawerState(this, QuoteReads({ _, _ ->
             ApiResult.Success(quotePage(listOf(quote(1, 15, 9)), 0, 1, 1))
         }, {
             if (++calls == 1) ApiResult.Error(null, "offline") else ApiResult.Success(listOf(dracula))
-        })
+        }, { emptyFlow() }))
 
         state.filters()
         state.filters()

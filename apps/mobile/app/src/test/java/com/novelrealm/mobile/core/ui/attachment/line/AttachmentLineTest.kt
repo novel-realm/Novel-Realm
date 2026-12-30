@@ -3,8 +3,9 @@ package com.novelrealm.mobile.core.ui.attachment.line
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -15,9 +16,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
-import com.novelrealm.mobile.core.ui.attachment.quote.QuotePrint
 import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
-import com.novelrealm.mobile.core.ui.novel.attachmentChapterLine
+import com.novelrealm.mobile.core.ui.card.picture.CardFace
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
@@ -71,17 +71,31 @@ class AttachmentLineTest {
     }
 
     @Test
-    fun aQuoteStillNamesTheChapterAndCanBeRemovedWhileItPrints() {
+    fun aQuoteStillNamesTheChapterAndCanBeRemoved() {
         val removed = mutableListOf<Attachment>()
-        val quote = Attachment.Quote("Dracula", attachmentChapterLine("", 2, short = false), QuotePrint.Printing)
+        val quote = Attachment.Quote(CardFace("Verse one", "Dracula", 2.0, cover = null, image = null))
 
         compose.setContent {
             NovelRealmTheme { AttachmentLine(quote, AttachmentPlace.Bubble, { removed += quote }) }
         }
 
+        compose.onNodeWithContentDescription(quote.card.words).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.common_chapter_number, "2")).assertIsDisplayed()
         compose.onNodeWithContentDescription(context.getString(R.string.feed_remove_card_description)).performClick()
         compose.runOnIdle { assertEquals(listOf(quote), removed) }
+    }
+
+    @Test
+    fun theQuoteInAMessageDraftSaysItsSentenceOnceAlongsideTheTitle() {
+        val quote = Attachment.Quote(CardFace("Verse two", "Dracula", 3.0, cover = null, image = null))
+
+        compose.setContent {
+            NovelRealmTheme { AttachmentLine(quote, AttachmentPlace.Message, {}) }
+        }
+
+        compose.onNodeWithContentDescription(quote.card.words).assertIsDisplayed()
+        compose.onNodeWithText(quote.card.novel)
+            .assertTextEquals(quote.card.novel, context.getString(R.string.common_chapter_number, "3"))
     }
 
     @Test
