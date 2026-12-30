@@ -67,6 +67,8 @@ The [post bubble](../features/social.md#posts-and-the-feed) sits over the active
 
 System back, the predictive gesture included, closes the topmost transient element first, as in Mihon: the keyboard, then a menu, a sheet or a dialog, then a search or a selection, and only then the screen. Back on a tab other than the library goes back to the library, and back on the library leaves the app. The shell and the page of a novel stay composed under the screens opened over them (`RetainedDisplay` in `core/ui/navigation/`); while covered they only keep their composition, so their back handlers, and the one of the tabs' back stack (`StartedNavDisplay`), give back up to the screen shown.
 
+A screen slides in from the side and back slides it out. One that brings its own motion passes `over` to `screen` with the time it takes, and the screen under it stays in sight meanwhile. La Forge opened from the reader grows out of the small card of the quote this way, and goes back to it. The reader, La Forge, a card in full screen and the gallery fill the phone with a ground of their own, so the strips of the app's states, offline or downloaded only, do not show over them.
+
 ## Screens above the shell
 
 Every other screen opens full screen above the shell, so it has no bottom bar and the shell comes back as it was when the screen closes. The following table lists the first-level screens and where they open from:
@@ -86,7 +88,9 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Search for readers | `ReaderSearchRoute` | The search of the Fil's bar and **Voir tout** on the readers suggested in the Fil, under a profile or in a list of followed members |
 | Public profile | `PublicProfileRoute` | A member's name or avatar anywhere, and the search for readers |
 | Post | `PostRoute` | The feed, a profile or a link |
-| Forge | `ForgeRoute` | A passage selected in the reader, to make a quote card |
+| Quote card | `CardRoute` | A card in the feed, a post, a message, a profile or **Mes citations** |
+| Forge | `ForgeRoute` | **Personnaliser** on the quote card of the reader, or on a card of one's own in full screen |
+| Photo gallery | `GalleryRoute` | A photo attached to a post, starting with the one tapped |
 | Messages | `MailboxRoute`, `ConversationRoute`, `NewMessageRoute` | The feed, a profile, a shared post or a message notification |
 | Inbox | `InboxRoute` | The bell of any tab, or the stack of its notifications in the shade |
 | Settings | `SettingsRoute` and its sub-screens | The profile |
