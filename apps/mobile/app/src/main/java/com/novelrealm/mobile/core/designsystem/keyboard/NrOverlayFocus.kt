@@ -54,8 +54,9 @@ internal fun Modifier.nrFocusRing(ink: Color): Modifier {
 
 /** Give a custom touch target keyboard access to its existing accessibility actions. */
 @Composable
-internal fun Modifier.nrKeyboardTarget(ink: Color, action: (Key) -> (() -> Boolean)?): Modifier {
-    if (LocalInputModeManager.current.inputMode != InputMode.Keyboard) return this
+internal fun Modifier.nrKeyboardTarget(ink: Color, alwaysFocusable: Boolean = false,
+    action: (Key) -> (() -> Boolean)?): Modifier {
+    if (!alwaysFocusable && LocalInputModeManager.current.inputMode != InputMode.Keyboard) return this
 
     return nrFocusRing(ink).onKeyEvent { event ->
         val run = action(event.key) ?: return@onKeyEvent false

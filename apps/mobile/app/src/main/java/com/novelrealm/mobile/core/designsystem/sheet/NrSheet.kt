@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
@@ -52,6 +53,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.NrSharedTokens
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+
+private val HANDLED_TITLE = 14.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +82,12 @@ internal fun NrAppearance.NrSheet(sheet: NrSheetSpec, exit: NrSheetExit, modifie
     val anchors = SheetAnchors(sheet.dismissible, sheet.allowPartial, sheet.initiallyExpanded)
     this.AdaptiveSheetSurface(exit, anchors, modifier) {
         Column(Modifier.fillMaxWidth().semantics { paneTitle = sheet.title }) {
-            if (sheet.titled) NrSheetTitle(sheet.title, exit.takeIf { sheet.dismissible })
+            val leaving = exit.takeIf { sheet.dismissible }
+
+            when {
+                sheet.handled -> HandledTitle(sheet.title, leaving)
+                sheet.titled -> NrSheetTitle(sheet.title, leaving)
+            }
 
             content()
         }
@@ -92,6 +100,12 @@ internal fun NrSheetTitle(title: String, exit: NrSheetExit?) {
         if (exit != null) NrIconButton(NrIconButtonSpec(stringResource(R.string.common_close), Icons.Rounded.Close),
             { exit.leave() })
     }
+}
+
+@Composable
+private fun HandledTitle(title: String, exit: NrSheetExit?) = Box {
+    Box(Modifier.padding(NrSpace.xs, HANDLED_TITLE, NrSpace.xs, NrSpace.none)) { NrSheetTitle(title, exit) }
+    Column(Modifier.fillMaxWidth()) { NrSheetHandle() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
