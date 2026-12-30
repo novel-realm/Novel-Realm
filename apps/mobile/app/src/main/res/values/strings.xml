@@ -7,6 +7,7 @@
     <string name="common_cancel">Cancel</string>
     <!-- Snackbar action that reverts what was just done. Keep it short. -->
     <string name="common_undo">Undo</string>
+    <string name="common_redo">Redo</string>
     <string name="common_delete">Delete</string>
     <string name="common_deleted_account_label">Deleted account</string>
     <string name="common_close">Close</string>
@@ -187,6 +188,29 @@
         <item quantity="one">%1$d character left</item>
         <item quantity="other">%1$d characters left</item>
     </plurals>
+    <!-- Spoken by TalkBack: the way to any color. -->
+    <string name="kit_color_pick_description">Pick a color</string>
+    <!-- Spoken by TalkBack: leaves the free picker for the row of colors. -->
+    <string name="kit_color_back_description">Back to colors</string>
+    <!-- Spoken by TalkBack: a plane of every shade of one hue. -->
+    <string name="kit_color_shade_label">Shade</string>
+    <!-- Spoken by TalkBack. %1$d and %2$d: percentages. -->
+    <string name="kit_color_shade_state">Vividness %1$d%%, lightness %2$d%%</string>
+    <!-- Spoken by TalkBack: the four ways to move over the plane of shades. -->
+    <string name="kit_color_vivid_action">More vivid</string>
+    <string name="kit_color_pale_action">Paler</string>
+    <string name="kit_color_light_action">Lighter</string>
+    <string name="kit_color_dark_action">Darker</string>
+    <string name="kit_color_hue_label">Hue</string>
+    <!-- Spoken by TalkBack. %1$d: from 0 to 360. -->
+    <plurals name="kit_color_hue_state">
+        <item quantity="one">%1$d degree</item>
+        <item quantity="other">%1$d degrees</item>
+    </plurals>
+    <!-- The colors picked last. -->
+    <string name="kit_color_recent_label">Recent</string>
+    <!-- Spoken by TalkBack. %1$d: 1 for the last color picked. -->
+    <string name="kit_color_recent_description">Recent color %1$d</string>
     <string name="kit_theme_default_label">Default</string>
     <string name="kit_theme_dynamic_label">Dynamic</string>
     <string name="kit_theme_from_banner_label">From banner</string>
@@ -248,6 +272,19 @@
     <string name="ui_card_quote_description">“%1$s”</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_card_unavailable_description">Card unavailable</string>
+    <!-- TalkBack description of a quote card. %1$s: who quoted it. %2$s: the novel and its chapter. %3$s: the words. -->
+    <string name="ui_card_member_description">Quote by %1$s, from %2$s: %3$s</string>
+    <!-- TalkBack description of a quote card. %1$s: the novel and its chapter. %2$s: the words. -->
+    <string name="ui_card_description">Quote from %1$s: %2$s</string>
+    <!-- Button that opens La Forge, the editor of quote cards. -->
+    <string name="ui_card_customize_label">Customize</string>
+    <!-- Title of the member’s own quote card shown full screen. -->
+    <string name="ui_card_mine_label">Your card</string>
+    <!-- Button that keeps the style of someone else’s quote card in the member’s own styles. -->
+    <string name="ui_card_keep_style_label">Keep this style</string>
+    <!-- The same button once the style is kept. -->
+    <string name="ui_card_style_kept_label">Style kept</string>
+    <!-- Spoken by TalkBack. -->
     <string name="ui_image_unavailable_description">Image unavailable</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_composer_gif_description">Attached GIF</string>
@@ -265,7 +302,7 @@
     <!-- Spoken by TalkBack. -->
     <string name="ui_download_failed_state">Download failed</string>
     <string name="ui_download_now_label">Download now</string>
-    <!-- Spoken by TalkBack. -->
+    <!-- Button once an image is saved, and spoken by TalkBack for a chapter. -->
     <string name="ui_download_complete_state">Downloaded</string>
     <string name="ui_crop_unreadable_message">Couldn’t open image</string>
     <!-- Shown under the image, which stays open. -->
@@ -505,10 +542,14 @@
     <string name="ui_card_placeholder">Your quote</string>
     <!-- %1$d is the current card, %2$d the total. -->
     <string name="ui_card_page_label">Card %1$d / %2$d</string>
+    <!-- %1$s is the member’s name. -->
+    <string name="ui_card_chosen_by_label">Selected by %1$s</string>
+    <!-- %1$d is the current card, %2$d the total. -->
     <!-- %1$s is the novel title credited on an adapted quote. -->
     <string name="ui_card_adapted_label">After %1$s</string>
     <!-- %1$s is the member’s name. -->
-    <string name="ui_card_chosen_by_label">Selected by %1$s</string>
+    <string name="ui_card_by_label">by %1$s</string>
+    <!-- %1$s is the member’s name. -->
     <!-- %1$s is the novel title, %2$s the source chapter number. -->
     <string name="ui_card_reference_label">%1$s, chapter %2$s</string>
     <string name="ui_card_share_caption">“%1$s” — %2$s</string>
@@ -1061,6 +1102,8 @@
     <string name="feed_block_member_label">Block %1$s</string>
     <string name="feed_share_failed_message">Couldn’t share the post.</string>
     <string name="feed_save_image_failed_message">Couldn’t save the image. Free up some space and try again.</string>
+    <string name="ui_post_share_failed_message">Couldn’t share the post.</string>
+    <string name="ui_image_download_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <string name="feed_no_share_target_message">No apps can receive this post.</string>
     <!-- %1$s: the shared post text. %2$s: the author’s name. -->
     <string name="feed_share_post_text">%1$s — %2$s on Novel Realm</string>
@@ -2074,6 +2117,15 @@
     <string name="quote_share_view_label">View</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_share_more_label">More</string>
+
+    <!-- quote -->
+
+    <!-- Image label with its book and chapter. %1$s: the book title; %2$s: the chapter number. -->
+    <string name="gallery_book_chapter_label">%1$s · Ch. %2$s</string>
+    <!-- Position in the gallery. %1$d: current item; %2$d: item count. -->
+    <string name="gallery_position_label">%1$d / %2$d</string>
+    <!-- Snackbar message when a quote card could not be shared. -->
+    <string name="ui_card_share_failed_message">Couldn’t share the card.</string>
     <string name="quote_share_search_label">Search</string>
     <string name="quote_share_other_label">Other app</string>
     <!-- Short label in the quote card editor. -->
@@ -3181,6 +3233,11 @@
         <item quantity="one">A quote can’t exceed %1$d character.</item>
         <item quantity="other">A quote can’t exceed %1$d characters.</item>
     </plurals>
+    <string name="error_api_card_style_name">Choose a name of 1 to 24 characters.</string>
+    <string name="error_api_card_style_limit">You can keep up to 60 styles.</string>
+    <string name="error_api_card_style_not_found">Style not found.</string>
+    <string name="error_api_quote_print_image">Use a JPEG 1080 pixels wide and 1080, 1350 or 1920 pixels high.</string>
+    <string name="error_api_quote_print_not_found">Card not found.</string>
     <string name="error_api_quote_not_found">Quote not found.</string>
     <string name="error_api_block_required">A block is required.</string>
     <string name="error_api_block_index_invalid">Invalid block index.</string>

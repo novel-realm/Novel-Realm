@@ -5,6 +5,7 @@
     <string name="common_retry">Réessayer</string>
     <string name="common_cancel">Annuler</string>
     <string name="common_undo">Annuler</string>
+    <string name="common_redo">Rétablir</string>
     <string name="common_delete">Supprimer</string>
     <string name="common_deleted_account_label">Compte supprimé</string>
     <string name="common_close">Fermer</string>
@@ -135,6 +136,21 @@
         <item quantity="many">%1$d caractères restants</item>
         <item quantity="other">%1$d caractères restants</item>
     </plurals>
+    <string name="kit_color_pick_description">Choisir une couleur</string>
+    <string name="kit_color_back_description">Revenir aux couleurs</string>
+    <string name="kit_color_shade_label">Nuance</string>
+    <string name="kit_color_shade_state">Vivacité %1$d %%, clarté %2$d %%</string>
+    <string name="kit_color_vivid_action">Plus vif</string>
+    <string name="kit_color_pale_action">Plus pâle</string>
+    <string name="kit_color_light_action">Plus clair</string>
+    <string name="kit_color_dark_action">Plus sombre</string>
+    <string name="kit_color_hue_label">Teinte</string>
+    <plurals name="kit_color_hue_state">
+        <item quantity="one">%1$d degré</item>
+        <item quantity="other">%1$d degrés</item>
+    </plurals>
+    <string name="kit_color_recent_label">Dernières</string>
+    <string name="kit_color_recent_description">Dernière couleur %1$d</string>
     <string name="kit_theme_default_label">Par défaut</string>
     <string name="kit_theme_dynamic_label">Dynamique</string>
     <string name="kit_theme_from_banner_label">À partir de la bannière</string>
@@ -181,6 +197,12 @@
     <string name="ui_card_open_description">Ouvrir la carte</string>
     <string name="ui_card_quote_description">« %1$s »</string>
     <string name="ui_card_unavailable_description">Carte indisponible</string>
+    <string name="ui_card_member_description">Citation de %1$s, tirée de %2$s : %3$s</string>
+    <string name="ui_card_description">Citation tirée de %1$s : %2$s</string>
+    <string name="ui_card_customize_label">Personnaliser</string>
+    <string name="ui_card_mine_label">Votre carte</string>
+    <string name="ui_card_keep_style_label">Garder ce style</string>
+    <string name="ui_card_style_kept_label">Style gardé</string>
     <string name="ui_image_unavailable_description">Image indisponible</string>
     <string name="ui_composer_gif_description">GIF joint</string>
     <string name="ui_composer_remove_gif_description">Retirer le GIF</string>
@@ -401,6 +423,8 @@
     <string name="ui_card_page_label">Carte %1$d / %2$d</string>
     <string name="ui_card_adapted_label">D’après %1$s</string>
     <string name="ui_card_chosen_by_label">Choisi par %1$s</string>
+    <string name="ui_card_by_label">par %1$s</string>
+    <!-- %1$s is the member’s name. -->
     <string name="ui_card_reference_label">%1$s, chapitre %2$s</string>
     <string name="ui_card_share_caption">« %1$s » — %2$s</string>
     <string name="card_style_default_name">Mon style %1$d</string>
@@ -898,6 +922,8 @@
     <string name="feed_block_member_label">Bloquer %1$s</string>
     <string name="feed_share_failed_message">Impossible de partager la publication.</string>
     <string name="feed_save_image_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
+    <string name="ui_post_share_failed_message">Impossible de partager la publication.</string>
+    <string name="ui_image_download_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
     <string name="feed_no_share_target_message">Aucune application ne peut recevoir cette publication.</string>
     <string name="feed_share_post_text">%1$s — %2$s sur Novel Realm</string>
     <string name="feed_report_post_title">Signaler la publication</string>
@@ -1663,6 +1689,12 @@
     <string name="quote_share_gallery_label">Galerie</string>
     <string name="quote_share_view_label">Voir</string>
     <string name="quote_share_more_label">Plus</string>
+
+    <!-- quote -->
+
+    <string name="gallery_book_chapter_label">%1$s · Ch. %2$s</string>
+    <string name="gallery_position_label">%1$d / %2$d</string>
+    <string name="ui_card_share_failed_message">Impossible de partager la carte.</string>
     <string name="quote_share_search_label">Chercher</string>
     <string name="quote_share_other_label">Autre application</string>
     <string name="quote_signature_chapter_label">Chapitre</string>
@@ -2446,6 +2478,11 @@
         <item quantity="many">Une citation ne peut pas dépasser %1$d caractères</item>
         <item quantity="other">Une citation ne peut pas dépasser %1$d caractères</item>
     </plurals>
+    <string name="error_api_card_style_name">Choisissez un nom de 1 à 24 caractères.</string>
+    <string name="error_api_card_style_limit">Vous pouvez garder jusqu’à 60 styles.</string>
+    <string name="error_api_card_style_not_found">Style introuvable.</string>
+    <string name="error_api_quote_print_image">Choisissez un JPEG de 1080 pixels de large et de 1080, 1350 ou 1920 pixels de haut.</string>
+    <string name="error_api_quote_print_not_found">Carte introuvable.</string>
     <string name="error_api_quote_not_found">Citation introuvable</string>
     <string name="error_api_block_required">Le bloc est obligatoire</string>
     <string name="error_api_block_index_invalid">Index de bloc invalide</string>
