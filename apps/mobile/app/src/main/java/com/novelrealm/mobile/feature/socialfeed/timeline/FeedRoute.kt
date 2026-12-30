@@ -1,11 +1,13 @@
 package com.novelrealm.mobile.feature.socialfeed.timeline
 
 import android.content.Intent
-import android.graphics.Bitmap
+import android.net.Uri
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleDock
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
@@ -25,9 +27,9 @@ data class FeedNavigation(
     val media: (SocialPostResponse, Int) -> Unit,
     val correct: (String) -> Unit = {},
     val editPost: (SocialPostResponse) -> Unit = {},
-    val printCard: suspend (SocialPostResponse, Int) -> Bitmap? = { _, _ -> null },
+    val shareCard: (ShownCard) -> Unit = {},
     val share: suspend (SocialPostResponse) -> Intent? = { null },
-    val save: suspend (SocialPostResponse) -> Boolean = { false },
+    val save: suspend (SocialPostResponse, Uri?) -> UiText? = { _, _ -> null },
     val send: (SocialPostResponse) -> Unit = {},
     val message: (Long) -> Unit = {},
     val bell: () -> NotificationBellSpec? = { null },

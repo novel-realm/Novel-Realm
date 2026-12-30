@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.socialfeed.writing
 
-import android.graphics.Bitmap
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,16 +8,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.carddesign.toWire
-import com.novelrealm.mobile.core.data.composer.DraftCard
+import com.novelrealm.mobile.core.data.card.shown.face
 import com.novelrealm.mobile.core.data.composer.attachment
 import com.novelrealm.mobile.core.data.composer.heading
 import com.novelrealm.mobile.core.designsystem.placeholder.NrSkeletonBlock
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -27,8 +26,6 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.activity.MediaGrid
 import com.novelrealm.mobile.core.ui.activity.PostGif
-import com.novelrealm.mobile.core.ui.activity.PostMediaActions
-import com.novelrealm.mobile.core.ui.activity.PrintedQuoteCard
 import com.novelrealm.mobile.core.ui.activity.imagesRatio
 import com.novelrealm.mobile.core.ui.attachment.line.AttachedPhoto
 import com.novelrealm.mobile.core.ui.attachment.line.Attachment
@@ -36,18 +33,17 @@ import com.novelrealm.mobile.core.ui.attachment.line.AttachmentLine
 import com.novelrealm.mobile.core.ui.attachment.line.AttachmentPlace
 import com.novelrealm.mobile.core.ui.attachment.line.PhotoAttachment
 import com.novelrealm.mobile.core.ui.attachment.line.RemoveBadge
-import com.novelrealm.mobile.core.ui.attachment.line.attachedQuote
 import com.novelrealm.mobile.core.ui.bookcard.BookHeading
 import com.novelrealm.mobile.core.ui.bookcard.BookPlacement
 import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
+import com.novelrealm.mobile.core.ui.card.picture.CardFace
+import com.novelrealm.mobile.core.ui.card.picture.CardPicture
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleAction
-import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleSheet
 import com.novelrealm.mobile.feature.socialfeed.bubblemotion.BubbleMotion
 
 @Composable
-internal fun BubbleAttachments(tools: BubbleTools, navigation: BubbleNavigation, frame: BubbleMotion,
-    modifier: Modifier = Modifier) {
+internal fun BubbleAttachments(tools: BubbleTools, frame: BubbleMotion, modifier: Modifier = Modifier) {
     val draft = tools.state.draft
     val full = frame.full
     val inset = NrLayout.resultPadding
@@ -62,7 +58,7 @@ internal fun BubbleAttachments(tools: BubbleTools, navigation: BubbleNavigation,
         verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
         when {
             draft.review != null -> AttachedReview(tools, full)
-            draft.card != null -> AttachedQuote(draft.card, full, navigation,
+            draft.card != null -> AttachedQuote(draft.card.source.face, full,
                 tools.remove(BubbleAction.RemoveCard))
             else -> LinkedMedia(tools, full)
         }
@@ -105,23 +101,17 @@ private fun AttachedBook(book: HeadingBook, full: Boolean, remove: (() -> Unit)?
 }
 
 @Composable
-private fun AttachedQuote(card: DraftCard, full: Boolean, navigation: BubbleNavigation, remove: (() -> Unit)?) {
-    val passage = card.passage
+private fun AttachedQuote(card: CardFace, full: Boolean, remove: (() -> Unit)?) {
+    if (!full) {
+        AttachmentLine(Attachment.Quote(card), AttachmentPlace.Bubble, remove)
 
-    key(card, navigation.printCard) {
-        val print: suspend (Int) -> Bitmap? = { navigation.printCard(card, it) }
+        return
+    }
 
-        if (full) {
-            Box(Modifier.fillMaxWidth()) {
-                PrintedQuoteCard(passage.original, card.design?.ratio?.toWire(), PostMediaActions(null, card = print))
+    Box(Modifier.fillMaxWidth()) {
+        CardPicture(card, Modifier.fillMaxWidth().clip(NrShape.medium))
 
-                if (remove != null) RemoveBadge(stringResource(R.string.feed_remove_card_description), remove)
-            }
-        } else {
-            val quote = attachedQuote(passage.novel, passage.sourceNumber, print)
-
-            AttachmentLine(quote, AttachmentPlace.Bubble, remove)
-        }
+        if (remove != null) RemoveBadge(stringResource(R.string.feed_remove_card_description), remove)
     }
 }
 

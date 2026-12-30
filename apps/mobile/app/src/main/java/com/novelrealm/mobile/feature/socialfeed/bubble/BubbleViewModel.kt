@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.store.cards.card
 import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostSources
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
@@ -119,6 +121,14 @@ internal class BubbleViewModel(
             }
             is BubbleAction.Open -> state.update { it.copy(sheet = action.sheet) }
             is BubbleAction.Resize -> state.update { it.copy(full = action.full) }
+            is BubbleAction.PickCard -> {
+                state.update { it.copy(sheet = null) }
+                viewModelScope.launch {
+                    val card = DraftCard(action.quote.id, sources.card(action.quote))
+
+                    change { state.value.attaching(card) }
+                }
+            }
             BubbleAction.Publish -> publish(current)
             BubbleAction.ClearMessage -> state.update { it.copy(message = null) }
             else -> {
@@ -253,7 +263,8 @@ internal class BubbleViewModel(
 
                     AvatarIdentity(id, face?.pseudo ?: session.pseudo.value, face?.url)
                 }, container.relationshipRepository.postSuggestions,
-                    discussion::gifPicker, PostEdits(graph.publications, books.opener::open, books.links::await))
+                    discussion::gifPicker, PostEdits(graph.publications, books.opener::open, books.links::await),
+                    container.cardStore::card)
 
                 BubbleViewModel(graph.repository, graph.openDraft(), graph.outbox, sources)
             }

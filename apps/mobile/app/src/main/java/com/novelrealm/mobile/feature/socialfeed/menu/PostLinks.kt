@@ -47,7 +47,6 @@ internal class PostLinks(
                 haptics.longPress()
                 commands.menu()
             },
-            card = { width -> navigation.printCard(post, width) },
             reply = commands.reply,
             share = { sharing.share(post) },
             send = { navigation.send(post) },

@@ -13,7 +13,6 @@ import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.heading
-import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedNovel
@@ -63,9 +62,9 @@ internal data class BubbleUiState(
     val canAddCard get() = !editing && (draft.card != null || canAddGif && draft.gif == null) && draft.reviewId == null
     val imagesAllowed get() = context?.imagesAllowed != false
 
+    fun attaching(card: DraftCard): PostDraft = if (canAddCard) draft.withCard(card) else draft
+
     fun attaching(action: BubbleAction): PostDraft = when {
-        action is BubbleAction.PickCard && canAddCard ->
-            draft.withCard(DraftCard(action.quote.id, CardSource.of(action.quote)))
         action is BubbleAction.PickGif && canAddGif -> draft.copy(gif = action.gif)
         action == BubbleAction.RemoveCard && !editing -> draft.withoutCard()
         action == BubbleAction.RemoveReview && !editing -> draft.withoutReview()

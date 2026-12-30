@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.feature.socialfeed.bubble
 
-import android.graphics.Bitmap
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftReview
@@ -8,9 +7,8 @@ import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostSources
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 
-/** The shell lends the bubble its printer and drawers. Opening it never changes the back stack. */
+/** The shell lends the bubble its drawers. Opening it never changes the back stack. */
 class BubbleNavigation(
-    val printCard: suspend (DraftCard, Int) -> Bitmap?,
     val attachments: AttachmentPanel,
     val member: (Long) -> Unit,
     val published: () -> Unit,
