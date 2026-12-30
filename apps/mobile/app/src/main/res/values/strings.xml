@@ -2087,6 +2087,180 @@
     <string name="quote_stage_portrait_label">Switch to 9:16</string>
     <!-- Short label in the quote card editor. -->
     <string name="quote_stage_shorten_label">Shorten</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_label">Color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_picture_label">Picture</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_effect_label">Effect</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_matter_label">Material</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_frame_label">Frame</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picture_cover_label">Cover</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picture_photo_label">Your photo</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picture_paintings_label">Paintings</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picture_none_label">No picture</string>
+    <!-- The picture fills the card. -->
+    <string name="forge_ground_cover_label">Full</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_fade_label">Fade</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_half_label">Half</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_etching_label">Etching</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_monochrome_label">Monochrome</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_book_label">Resting book</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_plain_label">Plain</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_glow_label">Glow</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_ground_horizon_label">Horizon</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_glow_corner_label">In the corner</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_glow_floor_label">On the ground</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_level_dim_label">Darken</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_level_blur_label">Blur</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_level_split_label">Height</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_level_strength_label">Strength</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_level_size_label">Size</string>
+    <!-- %1$d: a value from 0 to 100. -->
+    <string name="forge_level_percent_label">%1$d %%</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tint_ground_label">Ground</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tint_letters_label">Letters</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_tint_cover_help">The picture covers the whole card.</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picker_ground_title">Background color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picker_letters_title">Letter color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picker_mark_title">Line color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picker_decor_title">Decoration color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_picker_frame_title">Frame color</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_key_description">Main color of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_second_description">Second color of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_mid_description">Medium shade of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_deep_description">Dark shade of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_pale_description">Pale shade of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_light_description">White of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_dark_description">Black of the novel</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_paper_description">Paper</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_chalk_description">Chalk</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_slate_description">Slate</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_night_description">Night</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_color_last_description">Last color picked</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_matter_smooth_label">Smooth</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_matter_paper_label">Paper</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_matter_cloth_label">Canvas</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_matter_rain_label">Rain</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_matter_stars_label">Stars</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_matter_snow_label">Snow</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_frame_line_label">Line</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_frame_engraved_label">Engraved</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_frame_mount_label">Mount</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_frame_etching_help">The etching already has its frame.</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_roman_label">Roman</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_tender_label">Tender</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_elegant_label">Elegant</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_modern_label">Modern</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_poster_label">Poster</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_epic_label">Epic</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_system_label">System</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_voice_handwritten_label">Handwritten</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_face_bold_label">Bold</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_face_italic_label">Italic</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_face_capitals_label">Capitals</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_place_top_label">Top</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_place_middle_label">Middle</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_place_bottom_label">Bottom</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_pen_marker_label">Highlighter</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_pen_pen_label">Pen</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_pen_circle_label">Circled</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_pen_brush_label">Brush</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_pen_eraser_label">Erase</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_page_label">The page</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_drop_cap_label">Drop cap</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_rule_label">Rule</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_strips_label">Strips</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_relic_label">Relic</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_glass_label">Glass</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_decor_ink_label">Ink</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_credit_title_label">Title</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_credit_chapter_label">Chapter</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_credit_author_label">Author</string>
+    <!-- La Forge, the editor of a quote card. -->
+    <string name="forge_credit_reader_label">Your name</string>
+    <!-- Short label in the quote card editor. -->
+    <string name="forge_pen_sample">words</string>
 
     <!-- reader -->
 
