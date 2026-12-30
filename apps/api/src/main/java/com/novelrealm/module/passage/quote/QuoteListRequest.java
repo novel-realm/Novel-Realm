@@ -1,6 +1,9 @@
 package com.novelrealm.module.passage.quote;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -21,6 +24,10 @@ record QuoteListRequest(
         Integer size,
         @Nullable List<Long> novelIds) {
 
+    private static final String EVERY_TEXT = "%";
+    private static final String LIKE_ESCAPE = "!";
+    private static final List<String> LIKE_WILDCARDS = List.of("%", "_");
+
     static final String OLDEST_FIRST = "oldest";
     static final int DEFAULT_PAGE_SIZE = 20;
 
@@ -32,5 +39,29 @@ record QuoteListRequest(
 
     boolean oldestFirst() {
         return OLDEST_FIRST.equalsIgnoreCase(sort);
+    }
+
+    Instant since() {
+        Instant start = days > 0 ? Instant.now().minus(Duration.ofDays(days)) : Instant.EPOCH;
+
+        return start.isBefore(Instant.EPOCH) ? Instant.EPOCH : start;
+    }
+
+    /**
+     * The {@code like} pattern of a search, every text for a blank one. The wildcards of SQL are escaped, since the
+     * reader looks for these characters themselves, with {@code !}, which needs no escaping in Java nor in SQL.
+     */
+    String likePattern() {
+        if (search == null || search.isBlank()) {
+            return EVERY_TEXT;
+        }
+
+        String escaped = search.strip().toLowerCase(Locale.ROOT).replace(LIKE_ESCAPE, LIKE_ESCAPE + LIKE_ESCAPE);
+
+        for (String wildcard : LIKE_WILDCARDS) {
+            escaped = escaped.replace(wildcard, LIKE_ESCAPE + wildcard);
+        }
+
+        return EVERY_TEXT + escaped + EVERY_TEXT;
     }
 }

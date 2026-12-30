@@ -2,15 +2,19 @@ package com.novelrealm.module.passage.quote;
 
 import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.ChapterRefResponse;
-import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.NovelRefResponse;
 import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
+import com.novelrealm.module.passage.anchor.QuoteCatalogService.QuotePlace;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
-import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.print.QuoteCardProjection;
+import com.novelrealm.module.passage.quotecard.print.QuotePrintResponse;
 
 /**
  * A quote of the collection, with the text frozen when it was captured. Its anchor is not here: {@link
@@ -37,14 +41,15 @@ record QuoteResponse(
         @Nullable String novelAuthor,
         boolean spoiler,
         @Nullable NovelRefResponse novelRef,
-        @Nullable ChapterRefResponse chapterRef
+        @Nullable ChapterRefResponse chapterRef,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable QuotePrintResponse print
 ) {
     static QuoteResponse from(PassageAnnotationEntity quote, QuotePlace place) {
         return from(quote, place, null, null);
     }
 
     static QuoteResponse from(PassageAnnotationEntity quote, QuotePlace place, @Nullable Long publishedPostId,
-            @Nullable QuoteCardResponse card) {
+            @Nullable QuoteCardProjection card) {
         ChapterResponse chapter = place.chapter();
         NovelResponse novel = place.novel();
 
@@ -59,13 +64,11 @@ record QuoteResponse(
                 chapter.title(),
                 quote.getCreatedAt(),
                 publishedPostId,
-                card,
+                card == null ? null : card.card(),
                 novel.author(),
                 quote.isSpoiler(),
                 place.located().novel(novel.id(), chapter.id()),
-                place.located().chapter(chapter.id()));
+                place.located().chapter(chapter.id()),
+                card == null ? null : card.print());
     }
-
-    /** The chapter of a quote, its novel, and the locators of the page that holds it. */
-    record QuotePlace(ChapterResponse chapter, NovelResponse novel, LocatorProjection located) {}
 }

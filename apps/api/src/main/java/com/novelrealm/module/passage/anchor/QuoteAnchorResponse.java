@@ -1,4 +1,4 @@
-package com.novelrealm.module.passage.quote;
+package com.novelrealm.module.passage.anchor;
 
 import org.jspecify.annotations.Nullable;
 
@@ -6,7 +6,7 @@ import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.ChapterRefResponse;
 import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.NovelRefResponse;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.quotecard.print.PrintedPassageService.Passage;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
 
@@ -32,10 +32,10 @@ public record QuoteAnchorResponse(
         @Nullable NovelRefResponse novelRef,
         @Nullable ChapterRefResponse chapterRef
 ) {
-    static QuoteAnchorResponse of(ChapterResponse chapter, PassageAnnotationEntity quote, LocatorProjection located,
+    static QuoteAnchorResponse of(ChapterResponse chapter, Passage quote, LocatorProjection located,
             boolean showTitle) {
         Anchor anchor = quote.anchor();
-        QuoteSpan span = quote.getQuoteSpan();
+        QuoteSpan span = quote.span();
         int blockCount = span == null ? 1 : span.endBlockIndex() - anchor.blockIndex() + 1;
 
         return new QuoteAnchorResponse(true, anchor.blockIndex(), chapter.id(), chapter.novelId(),

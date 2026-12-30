@@ -50,6 +50,7 @@ class QuoteServiceIntegrationTest {
 
     @Autowired private JdbcClient jdbc;
     @Autowired private QuoteService quotes;
+    @Autowired private QuoteChangeService changes;
     @Autowired private QuoteCollectionService collection;
     @Autowired private TransactionTemplate transaction;
 
@@ -114,7 +115,7 @@ class QuoteServiceIntegrationTest {
             assertThat(kept.quote().card()).isNotNull();
         });
 
-        quotes.delete(email, quote);
+        changes.delete(email, quote);
 
         assertThat(collection.listInChapter(email, chapter)).isEmpty();
     }
@@ -189,7 +190,7 @@ class QuoteServiceIntegrationTest {
         assertThat(List.of(saved, again, later)).extracting(QuoteService.QuoteCreation::created)
                 .containsExactly(true, true, false);
 
-        quotes.delete(email, saved.quote().id());
+        changes.delete(email, saved.quote().id());
 
         assertThatThrownBy(() -> quotes.create(email, chapter, "first", selection))
                 .isInstanceOfSatisfying(ApiException.class,
@@ -202,7 +203,7 @@ class QuoteServiceIntegrationTest {
     @Test
     void aRolledBackQuoteDeletionKeepsTheCardPhoto() {
         transaction.executeWithoutResult(status -> {
-            quotes.delete(email, quote);
+            changes.delete(email, quote);
             status.setRollbackOnly();
         });
 
@@ -212,7 +213,7 @@ class QuoteServiceIntegrationTest {
 
     @Test
     void aCommittedQuoteDeletionDeletesTheCardPhoto() {
-        quotes.delete(email, quote);
+        changes.delete(email, quote);
 
         assertThat(cards()).isZero();
         assertThat(photo).doesNotExist();
@@ -238,7 +239,7 @@ class QuoteServiceIntegrationTest {
         }));
 
         holding.await(10, TimeUnit.SECONDS);
-        CompletableFuture<Void> deletion = CompletableFuture.runAsync(() -> quotes.delete(email, quote));
+        CompletableFuture<Void> deletion = CompletableFuture.runAsync(() -> changes.delete(email, quote));
         waitForABlockedStatement();
         deletionWaits.countDown();
         save.get(10, TimeUnit.SECONDS);

@@ -2,6 +2,8 @@ package com.novelrealm.module.passage.quote;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,9 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import jakarta.validation.Valid;
-
+import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
+import com.novelrealm.module.passage.anchor.QuoteAnchorService;
 import com.novelrealm.platform.web.PageResponse;
 
 /** The quotes of the signed-in reader: no user id travels in a path, so nobody reads the collection of another. */
@@ -30,8 +31,13 @@ class QuoteController {
 
     private final QuoteService quoteService;
     private final QuoteCollectionService collectionService;
+    private final QuoteAnchorService anchors;
+    private final QuoteChangeService changes;
 
-    QuoteController(QuoteService quoteService, QuoteCollectionService collectionService) {
+    QuoteController(QuoteService quoteService, QuoteCollectionService collectionService, QuoteAnchorService anchors,
+            QuoteChangeService changes) {
+        this.anchors = anchors;
+        this.changes = changes;
         this.quoteService = quoteService;
         this.collectionService = collectionService;
     }
@@ -73,25 +79,25 @@ class QuoteController {
 
     @GetMapping("/quotes/{quoteId}/anchor")
     ResponseEntity<QuoteAnchorResponse> anchor(@PathVariable Long quoteId, Authentication authentication) {
-        return ResponseEntity.ok(quoteService.resolveAnchor(authentication.getName(), quoteId));
+        return ResponseEntity.ok(anchors.resolveAnchor(authentication.getName(), quoteId));
     }
 
     /** Marks the quote as a spoiler, which veils its publication as the spoiler gate says. */
     @PutMapping("/quotes/{quoteId}/spoiler")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markSpoiler(@PathVariable Long quoteId, Authentication authentication) {
-        quoteService.markSpoiler(authentication.getName(), quoteId, true);
+        changes.markSpoiler(authentication.getName(), quoteId, true);
     }
 
     @DeleteMapping("/quotes/{quoteId}/spoiler")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unmarkSpoiler(@PathVariable Long quoteId, Authentication authentication) {
-        quoteService.markSpoiler(authentication.getName(), quoteId, false);
+        changes.markSpoiler(authentication.getName(), quoteId, false);
     }
 
     @DeleteMapping("/quotes/{quoteId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long quoteId, Authentication authentication) {
-        quoteService.delete(authentication.getName(), quoteId);
+        changes.delete(authentication.getName(), quoteId);
     }
 }

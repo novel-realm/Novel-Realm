@@ -9,62 +9,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
 import com.novelrealm.module.sync.link.MemberReadingGateTest.MemberRows;
 
-@SpringBootTest(properties = "app.admin-emails=" + WorkMergeGateTest.ADMIN)
-@AutoConfigureMockMvc
-@Import(PostgresContainerConfiguration.class)
-class WorkMergeGateTest {
+class WorkMergeGateTest extends WorkMergeFixtureGateTest {
 
-    static final String ADMIN = "curator@merge.test";
-    private static final String MERGE = "/api/admin/works/merge";
-    private static final JsonMapper JSON = JsonMapper.shared();
     // A novel completed at its site, as Mihon numbers its status.
     private static final int COMPLETED = 2;
-
-    @Autowired private JdbcClient jdbc;
-    @Autowired private MockMvc mvc;
-
-    private final List<Long> users = new ArrayList<>();
-    private final List<Long> works = new ArrayList<>();
-    private String reader;
-
-    @BeforeEach
-    void prepare() {
-        member(ADMIN);
-        reader = UUID.randomUUID().toString().substring(0, 12) + "@merge.test";
-        member(reader);
-    }
-
-    @AfterEach
-    void clean() {
-        jdbc.sql("DELETE FROM work_merge WHERE kept_novel_id IN (:ids)").param("ids", works).update();
-        Works.remove(jdbc, works);
-        jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
-    }
 
     @Test
     void theKeptWorkTakesTheEditionsAndChaptersOfTheAbsorbedWorkWhoseIdLeadsToIt() throws Exception {
@@ -184,6 +144,28 @@ class WorkMergeGateTest {
         assertThat(lookup("merge-" + kept).get("readerCount").asLong()).isOne();
     }
 
+    /** Deleting a quote leaves the copy its post holds, which names the novel of the day it left. */
+    @Test
+    void aPublishedQuoteDeletedSinceCountsForTheKeptWork() throws Exception {
+        long kept = work("Kept");
+        long absorbed = work("Absorbed");
+        long chapter = chapters(absorbed, 1).getFirst();
+        long readerId = users.getLast();
+        long quote = jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind,
+                    quoted_text, created_at)
+                VALUES (?, ?, 0, 'hash', 0, 5, 'QUOTE', 'Words', now()) RETURNING id
+                """).params(chapter, readerId).query(Long.class).single();
+        jdbc.sql("INSERT INTO social_post(author_id, kind, novel_id, chapter_id, quote_id) VALUES (?, 'QUOTE', ?, ?, ?)")
+                .params(readerId, absorbed, chapter, quote).update();
+        jdbc.sql("DELETE FROM passage_annotation WHERE id = ?").param(quote).update();
+
+        merge(ADMIN, kept, absorbed, 200);
+
+        assertThat(count("SELECT count(*) FROM insight_mark WHERE novel_id = ?", kept)).isOne();
+        jdbc.sql("DELETE FROM social_post WHERE author_id = ?").param(readerId).update();
+    }
+
     @Test
     void eachEditionOfTheKeptWorkListsItsOwnChaptersUnderTheIdsThePhonesHoldThemBy() throws Exception {
         long kept = work("Kept");
@@ -223,70 +205,8 @@ class WorkMergeGateTest {
         assertThat(code(merge(reader, other, kept, 403))).isEqualTo("ADMIN_ONLY");
     }
 
-    private JsonNode merge(String admin, long kept, long absorbed, int expected) throws Exception {
-        MockHttpServletRequestBuilder request = post(MERGE).with(csrf()).with(user(admin))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"keptNovelId\":%d,\"absorbedNovelId\":%d}".formatted(kept, absorbed));
-        String body = mvc.perform(request).andExpect(status().is(expected)).andReturn()
-                .getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        return JSON.readTree(body);
-    }
-
-    private JsonNode read(MockHttpServletRequestBuilder request) throws Exception {
-        String body = mvc.perform(request.with(user(reader))).andExpect(status().isOk()).andReturn()
-                .getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        return JSON.readTree(body);
-    }
-
-    private JsonNode lookup(String address) throws Exception {
-        return read(post("/api/sheets/lookup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"entries\":[{\"source\":\"legacy\",\"address\":\"%s\"}]}".formatted(address))).get(0);
-    }
-
-    private static List<Long> chapterIds(JsonNode edition) {
-        return edition.get("chapters").valueStream().map(chapter -> chapter.get("id").asLong()).toList();
-    }
-
     private static String code(JsonNode error) {
         return error.get("code").asString();
-    }
-
-    private long count(String query, long id) {
-        return jdbc.sql(query).param(id).query(Long.class).single();
-    }
-
-    private void member(String email) {
-        String pseudo = "merge" + UUID.randomUUID().toString().substring(0, 8);
-
-        users.add(jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
-                .params(pseudo, email).query(Long.class).single());
-        jdbc.sql("INSERT INTO social_preference(user_id, terms_accepted_at) VALUES (?, now())").param(users.getLast()).update();
-    }
-
-    /** A work and its edition. */
-    private long work(String title) {
-        long id = jdbc.sql("""
-                WITH novel AS (
-                    INSERT INTO novels (title, author, created_at, updated_at)
-                    VALUES (:title, 'Author', now(), now()) RETURNING id)
-                INSERT INTO novel_editions (novel_id, source, address, language)
-                SELECT id, 'legacy', 'merge-' || id, 'en' FROM novel RETURNING novel_id
-                """)
-                .param("title", title)
-                .query(Long.class).single();
-        works.add(id);
-
-        return id;
-    }
-
-    private List<Long> chapters(long work, int count) {
-        return jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
-                SELECT novel_id, id, number, 'Chapter ' || number, now(), '/c/' || number
-                FROM novel_editions, generate_series(1, ?) AS number WHERE novel_id = ? ORDER BY number RETURNING id
-                """).params(count, work).query((row, number) -> row.getLong("id")).list();
     }
 
     private static List<Long> concat(List<Long> first, List<Long> second) {

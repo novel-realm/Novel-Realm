@@ -15,6 +15,11 @@ import org.jspecify.annotations.Nullable;
 public record ChapterRefResponse(
         long chapterId, String address, @Nullable BigDecimal number, int ordinal, String title) {
 
+    /** Keep the current address and position when showing the chapter as it appeared on a quote. */
+    public ChapterRefResponse printed(@Nullable BigDecimal sourceNumber, @Nullable String heading) {
+        return new ChapterRefResponse(chapterId, address, sourceNumber, ordinal, heading == null ? "" : heading);
+    }
+
     /** The chapter without its title, which may give away what happens there, for a viewer who has not read it. */
     public ChapterRefResponse untitled() {
         return new ChapterRefResponse(chapterId, address, number, ordinal, "");
