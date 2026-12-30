@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.data.quotecard
+package com.novelrealm.mobile.core.data.card.prints.media
 
 import androidx.core.content.FileProvider
 
