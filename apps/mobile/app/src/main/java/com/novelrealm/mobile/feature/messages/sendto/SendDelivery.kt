@@ -7,14 +7,13 @@ import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.messageoutbox.of
-import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.designsystem.count.namesAndOthers
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -22,18 +21,26 @@ import kotlinx.coroutines.flow.map
 /** One press of « Envoyer »: the item and the note, as they go to every person picked. */
 internal class SendParcel(val draft: MessageDraft, val account: Long?)
 
-internal class SendDelivery(private val conversations: ConversationRepository,
-    private val outbox: MessageOutboxRepository) {
+internal class SendDelivery(private val outbox: MessageOutboxRepository) {
     suspend fun deliver(person: Recipient, parcel: SendParcel, from: Delivery): Delivery {
-        val chat = from.conversationId ?: person.conversationId ?: when (val opened = conversations.open(person.id)) {
-            is ApiResult.Success -> opened.data.id
-            is ApiResult.Error -> return from.copy(error = opened.deliveryError())
+        val entry = PendingMessage.from(parcel.draft)
+        val chat = from.conversationId ?: person.conversationId
+
+        if (chat != null) {
+            outbox.firstMessages.attach(person.id, chat, parcel.account)
+            outbox.send(chat) { if (parcel.account == outbox.account) it.with(listOf(entry)) else it }
+
+            return receipt(chat, entry)
         }
 
-        val entry = PendingMessage.from(parcel.draft)
+        return when (val opened = outbox.firstMessages.send(person.id, entry, parcel.account)) {
+            is ApiResult.Success -> receipt(opened.data, entry)
+            is ApiResult.Error -> from.copy(error = opened.deliveryError())
+            null -> Delivery(waiting = true)
+        }
+    }
 
-        outbox.send(chat) { if (parcel.account == outbox.account) it.with(listOf(entry)) else it }
-
+    private suspend fun receipt(chat: Long, entry: PendingMessage): Delivery {
         val left = outbox.unsent.map { unsent -> unsent.of(chat).pending.find { it.key == entry.key } }
             .first { it?.leaving != true }
 
@@ -61,7 +68,7 @@ private fun ApiResult.Error.deliveryError(): UiText = catalogueText() ?: when (c
 }
 
 internal fun SendItem.draft(): MessageDraft = when (this) {
-    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card)
+    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card, print = print)
     is SendItem.Post -> MessageDraft(kind = MessageKind.POST, post = post)
 }
 

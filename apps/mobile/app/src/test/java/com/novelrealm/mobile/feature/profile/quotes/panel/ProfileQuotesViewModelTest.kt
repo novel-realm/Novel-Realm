@@ -9,7 +9,6 @@ import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
-import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.feature.profile.content.ProfileTabKey
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -24,7 +23,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 private const val MEMBER = 7L
@@ -42,7 +40,7 @@ class ProfileQuotesViewModelTest {
             preview: Boolean?) =
             CursorPageResponseSocialPostResponse(if (preview == true) listOf(shown) else listOf(shown, takenDown), null)
 
-        override suspend fun post(id: Long, preview: Boolean?) =
+        override suspend fun profileQuote(id: Long, preview: Boolean?, reveal: Boolean?) =
             if (preview == true) throw IOException("not found") else takenDown
     }
 
@@ -56,10 +54,11 @@ class ProfileQuotesViewModelTest {
         override suspend fun memberPosts(id: Long, cursor: String?, limit: Int?, kind: List<SocialPostKind>?,
             preview: Boolean?) = CursorPageResponseSocialPostResponse(listOfNotNull(listed), null)
 
-        override suspend fun post(id: Long, preview: Boolean?) = words.copy(spoilerHidden = true, content = null)
-
-        override suspend fun reveal(id: Long): SocialPostResponse =
-            if (offline) throw IOException("offline") else served
+        override suspend fun profileQuote(id: Long, preview: Boolean?, reveal: Boolean?): SocialPostResponse = when {
+            reveal != true -> words.copy(spoilerHidden = true, content = null)
+            offline -> throw IOException("offline")
+            else -> served
+        }
     }
 
     private fun quotes(preview: Boolean) =
@@ -69,10 +68,9 @@ class ProfileQuotesViewModelTest {
     private fun visited(feed: SocialFeedApi, member: ProfileTabKey): ProfileQuotesViewModel {
         val publications = SocialPublicationRepository(feed, unusedApi(), unusedApi(), unusedApi(), unusedApi())
         val content = ProfileContentRepository(feed, publications, unusedApi(), unusedApi(), unusedApi())
-        val media = CardMediaRepository(RuntimeEnvironment.getApplication(), main.dispatcher)
 
         return ProfileQuotesViewModel(member.savedIn(SavedStateHandle()), content,
-            QuoteRepository(unusedApi(), unusedApi()), media)
+            QuoteRepository(unusedApi()), unusedApi())
     }
 
     @Test

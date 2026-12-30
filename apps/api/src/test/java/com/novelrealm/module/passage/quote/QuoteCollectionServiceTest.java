@@ -33,23 +33,25 @@ import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.LocatorServiceTest.FixedLocators;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.catalog.novel.NovelResponse;
-import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
+import com.novelrealm.module.passage.anchor.QuoteCatalogService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Anchor;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.Quotation;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity.QuoteSpan;
+import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.quote.QuoteRepository.ChapterQuoteCountProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.PublishedQuoteProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.QuoteSearch;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardLook;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardPicture;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardPictureSource;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardRatio;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardSignature;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardTemplate;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardTint;
-import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
-import com.novelrealm.module.passage.quotecard.QuoteCardService;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardLook;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardPicture;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardPictureSource;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardRatio;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardSignature;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardTemplate;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardTint;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.print.CurrentCardService;
+import com.novelrealm.module.passage.quotecard.print.QuoteCardProjection;
 
 class QuoteCollectionServiceTest {
 
@@ -66,11 +68,11 @@ class QuoteCollectionServiceTest {
     private final ChapterLookupService chapterCatalog = mock(ChapterLookupService.class);
     private final NovelCatalogService novelCatalog = mock(NovelCatalogService.class);
     private final UserDirectoryService userDirectory = mock(UserDirectoryService.class);
-    private final QuoteCardService quoteCards = mock(QuoteCardService.class);
+    private final CurrentCardService quoteCards = mock(CurrentCardService.class);
     private final FixedLocators locators = new FixedLocators();
     private final QuoteCollectionService service =
-            new QuoteCollectionService(quoteRepository, chapterCatalog, novelCatalog, userDirectory,
-                    quoteCards, locators.service());
+            new QuoteCollectionService(quoteRepository, userDirectory, quoteCards,
+                    new QuoteCatalogService(chapterCatalog, novelCatalog, locators.service()));
 
     @BeforeEach
     void signIn() {
@@ -137,7 +139,7 @@ class QuoteCollectionServiceTest {
                 kept(10L, new Anchor(1L, 1, "second", "first", "third"),
                         new Quotation(6, 5, "rang.\n\nSteel", new QuoteSpan(2, "range")))));
         when(quoteRepository.findPublications(READER_ID, List.of(9L, 10L))).thenReturn(List.of(publication(10L, 55L)));
-        when(quoteCards.cards(List.of(9L, 10L))).thenReturn(Map.of(9L, card));
+        when(quoteCards.cards(List.of(9L, 10L))).thenReturn(Map.of(9L, new QuoteCardProjection(card, null)));
 
         List<ChapterQuoteResponse> quotes = service.listInChapter(EMAIL, 1L);
 

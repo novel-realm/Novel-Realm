@@ -4,8 +4,6 @@ import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val WHITE_X = 0.95047
@@ -17,28 +15,21 @@ private const val LIGHTNESS_OFFSET = 16.0
 private const val A_SCALE = 500.0
 private const val B_SCALE = 200.0
 private const val FULL_TURN = 360.0
-private const val CHANNEL_MAX = 255.0
-private const val CHANNEL_MASK = 0xFF
-private const val RED_SHIFT = 16
-private const val GREEN_SHIFT = 8
-private const val OPAQUE = 0xFF000000.toInt()
-private const val LINEAR_KNEE = 0.04045
-private const val LINEAR_SLOPE = 12.92
-private const val GAMMA_OFFSET = 0.055
-private const val GAMMA_SCALE = 1.055
-private const val GAMMA = 2.4
-private const val ENCODED_KNEE = 0.0031308
 private const val GAMUT_SLACK = 1e-4
+
+internal interface LabComponents {
+    val l: Double
+    val a: Double
+    val b: Double
+    val chroma: Double get() = hypot(a, b)
+    val hue: Double get() = (Math.toDegrees(atan2(b, a)) + FULL_TURN) % FULL_TURN
+}
 
 /**
  * A colour in CIE L*a*b* under D65. [l] is the tone Material 3 counts contrast in, from 0 (black) to 100 (white):
  * two colours keep the contrast of their tones whatever their hue and chroma.
  */
-internal data class Lab(val l: Double, val a: Double, val b: Double) {
-    val chroma: Double get() = hypot(a, b)
-
-    val hue: Double get() = (Math.toDegrees(atan2(b, a)) + FULL_TURN) % FULL_TURN
-
+internal data class Lab(override val l: Double, override val a: Double, override val b: Double) : LabComponents {
     companion object {
         /** The rows of the sRGB to XYZ matrix, then of its inverse, for D65. */
         val TO_XYZ = listOf(
@@ -89,23 +80,9 @@ internal fun inGamut(lab: Lab): Boolean = linearOf(lab).all { it in -GAMUT_SLACK
 
 /** The opaque sRGB colour of [lab], its channels clamped into the gamut. */
 internal fun argbOf(lab: Lab): Int {
-    val (red, green, blue) = linearOf(lab).map(::encoded)
+    val (red, green, blue) = linearOf(lab)
 
-    return OPAQUE or (red shl RED_SHIFT) or (green shl GREEN_SHIFT) or blue
-}
-
-internal fun linearChannels(argb: Int): List<Double> =
-    listOf(argb shr RED_SHIFT, argb shr GREEN_SHIFT, argb).map { linear((it and CHANNEL_MASK) / CHANNEL_MAX) }
-
-private fun linear(channel: Double): Double =
-    if (channel <= LINEAR_KNEE) channel / LINEAR_SLOPE else ((channel + GAMMA_OFFSET) / GAMMA_SCALE).pow(GAMMA)
-
-private fun encoded(linear: Double): Int {
-    val clamped = linear.coerceIn(0.0, 1.0)
-    val channel = if (clamped <= ENCODED_KNEE) clamped * LINEAR_SLOPE
-        else GAMMA_SCALE * clamped.pow(1 / GAMMA) - GAMMA_OFFSET
-
-    return (channel * CHANNEL_MAX).roundToInt().coerceIn(0, CHANNEL_MASK)
+    return argbOf(red, green, blue)
 }
 
 private fun labF(ratio: Double): Double =

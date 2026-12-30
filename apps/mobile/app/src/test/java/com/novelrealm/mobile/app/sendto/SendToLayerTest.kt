@@ -3,18 +3,17 @@ package com.novelrealm.mobile.app.sendto
 import androidx.compose.runtime.saveable.SaverScope
 import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.PostBookResponse
-import com.novelrealm.mobile.core.data.cardprint.thumbnail.printRequest
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.publication.socialPost
-import com.novelrealm.mobile.core.data.quotecard.CardLook
-import com.novelrealm.mobile.core.data.quotecard.CardRatio
-import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.data.card.shown.CardAuthor
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -79,35 +78,50 @@ class SendToLayerTest {
     }
 
     @Test
-    fun thePostAndTheFullSizePrintKeepTheSavedDesignAndPhoto() {
-        val design = QuoteCard(CardLook(CardTemplateId.LUEUR), rewrite = "Rewritten")
-        val styled = source.copy(design = design, photoUrl = "/photo", cardUpdatedAt = "2026-12-21T08:00:00Z")
+    fun aPublishedOrSentQuoteKeepsThePictureItWasSharedWith() {
+        val print = CardPrint(local = "sea.png", height = 1080)
+        val shared = source.copy(print = print)
 
-        sending.share(styled)
+        sending.share(shared)
 
-        val draft = requireNotNull(restore().request?.quote())
-        assertEquals(DraftCard(17, styled), draft)
-        assertEquals(styled.printRequest("Mira", 0), draft.source.printRequest("Mira", 0))
+        val request = requireNotNull(restore().request)
+        assertEquals(print, request.quote()?.print)
+        assertEquals(print, (request.item as SendItem.Share).print)
     }
 
     @Test
-    fun onlyThePreviewFromTheQuoteSheetPrintsInASquare() {
-        sending.share(source)
-        sending.choose(Recipient(9, "Kaito", null))
+    fun aCardOfTheFilLeavesAsItsPostWhoeverMadeIt() {
+        val author = CardAuthor(2, "Kaito", null)
+
+        sending.share(ShownCard(source, CardOrigin.Post(31), author))
 
         val request = requireNotNull(restore().request)
-        val preview = source.printRequest("Mira", 800, request.previewRatio)
+        assertEquals(SendStart.Destinations(postId = 31), request.start)
+        assertEquals(31L, (request.item as SendItem.Post).post.postId)
+        assertEquals(source, request.item.picture)
+    }
 
-        assertEquals(CardRatio.SQUARE.key, preview.format)
-        assertNull(source.printRequest("Mira", 800).format)
+    @Test
+    fun theCardOfSomeoneElseInAMessageOnlyLeavesAsItsPicture() {
+        val card = ShownCard(source, CardOrigin.Message(4, 7), CardAuthor(2, "Kaito", null))
 
-        sending.send(request.item)
-        assertNull(sending.request?.previewRatio)
+        sending.share(card)
+
+        assertNull(restore().request)
+        assertEquals(source, restore().printing)
+        assertTrue(sending.finish(source))
+        assertNull(sending.pending)
+    }
+
+    @Test
+    fun onesOwnCardInAMessageLeavesAsTheirQuote() {
+        sending.share(ShownCard(source, CardOrigin.Message(4, 7)))
+
+        assertEquals(SendItem.quote(source), sending.request?.item)
     }
 
     @Test
     fun anExportCanFinishOnceAndCannotReplaceANewerShare() {
-        val card = DraftCard(17, passage)
         sending.share(source)
 
         val request = requireNotNull(sending.request)
@@ -117,7 +131,7 @@ class SendToLayerTest {
         assertEquals("The sheet waits for the other app", request, restored.request)
 
         val pending = requireNotNull(restored.printing)
-        assertEquals(card, pending)
+        assertEquals(source, pending)
         assertTrue(restored.finish(pending))
         assertFalse(restored.finish(pending))
         assertNull(restored.printing)
@@ -125,7 +139,7 @@ class SendToLayerTest {
 
         sending.share(source.copy(quoteId = 18))
 
-        assertFalse(sending.finish(card))
+        assertFalse(sending.finish(source))
         assertEquals(18L, sending.request?.quote()?.quoteId)
     }
 

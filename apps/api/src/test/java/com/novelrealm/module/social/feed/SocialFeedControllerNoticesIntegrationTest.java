@@ -108,7 +108,7 @@ class SocialFeedControllerNoticesIntegrationTest extends SocialFeedControllerFix
     }
 
     @Test
-    void aQuoteOrAReviewDeletedTakesTheLikesOfItsPostOutOfTheBellUnlessThePostHasWordsOfItsOwn() throws Exception {
+    void onlyDeletingThePostClearsTheLikesOfAFrozenQuoteOrCaptionedReview() throws Exception {
         long quote = privateQuote(chapter);
         String reviews = "/api/novels/" + novel + "/reviews";
         long review = call(author, "PUT", reviews, Map.of("body", "Good", "rating", 4), 200).get("id").asLong();
@@ -120,10 +120,14 @@ class SocialFeedControllerNoticesIntegrationTest extends SocialFeedControllerFix
 
         call(author, "DELETE", "/api/quotes/" + quote, null, 204);
 
-        assertThat(unread(author)).isOne();
-        assertThat(signalled()).containsExactly(author.id());
+        assertThat(unread(author)).isEqualTo(2);
+        assertThat(signalled()).isEmpty();
 
         call(author, "DELETE", reviews + "/me", null, 204);
+
+        assertThat(unread(author)).isEqualTo(2);
+        assertThat(signalled()).isEmpty();
+        call(author, "DELETE", POSTS + "/" + bare, null, 204);
 
         assertThat(unread(author)).isOne();
         assertThat(signalled()).containsExactly(author.id());

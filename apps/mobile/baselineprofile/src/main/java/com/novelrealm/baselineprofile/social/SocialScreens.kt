@@ -8,6 +8,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.novelrealm.baselineprofile.journey.CONTENT_TIMEOUT_MS
+import com.novelrealm.baselineprofile.journey.EDIT_PROFILE
 import com.novelrealm.baselineprofile.journey.PROFILE_QUOTES_TAB
 import com.novelrealm.baselineprofile.journey.TARGET_PACKAGE
 import com.novelrealm.baselineprofile.journey.TEXT_FIELD
@@ -34,12 +35,10 @@ private val QUOTE_TOOL: BySelector = By.desc("Citation")
 private val MY_QUOTES: BySelector = By.text("Mes citations")
 private val CLOSE: BySelector = By.desc("Fermer")
 private val QUOTE_CARD: BySelector = By.desc(Pattern.compile("(?s).{40,}"))
-private val GALLERY_COUNTER: BySelector = By.text(Pattern.compile("\\d+ / \\d+"))
-private val EDIT_CARD: BySelector = By.text("Modifier")
-private val FORGE_TEMPLATES: BySelector = By.desc("Modèle")
-private val FORGE_BACKGROUNDS: BySelector = By.desc("Fond")
-private val FORGE_DOCK: BySelector = By.desc("Disposition")
-private val EDIT_PROFILE: BySelector = By.desc("Modifier le profil")
+private val LEAVE_CARD: BySelector = By.desc("Retour")
+private val CUSTOMIZE: BySelector = By.text("Personnaliser")
+private val FORGE_TEXT: BySelector = By.text("Texte")
+private val FORGE_FORMAT: BySelector = By.text("Format")
 private val EDIT_PROFILE_TITLE: BySelector = By.text("Modifier le profil")
 private val SHOWCASE_ROW: BySelector = By.text("Romans favoris")
 private val SHOWCASE_SEARCH: BySelector = By.desc("Rechercher un roman")
@@ -54,10 +53,10 @@ private val MEMBER_ROW: BySelector = By.text(Pattern.compile("Suivre en retour|S
 private val MEMBER_SINCE: BySelector = By.text(Pattern.compile("Membre depuis .+"))
 private val MEMBER_TABS = listOf("Commentaires", "Activité", "Stats", "Citations")
 
-// Templates and backgrounds La Forge offers on every card, the last of each being where every iteration ends, so that
-// the next one starts from the same card.
-private val FORGE_TEMPLATE_CHOICES = listOf("Fenêtre", "Lueur", "Voile")
-private val FORGE_BACKGROUND_CHOICES = listOf("Papier", "Nuit", "Automatique")
+// Voices and formats La Forge offers on every card, the last of each being where every iteration ends, so that the next
+// one starts from the same card.
+private val FORGE_VOICE_CHOICES = listOf("Tendre", "Moderne", "Roman")
+private val FORGE_FORMAT_CHOICES = listOf("Carré · 1:1", "Story · 9:16", "Publication · 4:5")
 
 private const val FEED_FLINGS = 6
 private const val LIST_FLINGS = 3
@@ -112,7 +111,7 @@ fun UiDevice.browseBubble() {
 
 fun UiDevice.openGallery() {
     revealQuoteCards()
-    clickUntil(GALLERY_COUNTER, "the gallery of the quote cards") { firstQuoteCard() }
+    clickUntil(CUSTOMIZE, "the gallery of the quote cards") { firstQuoteCard() }
 }
 
 /** Drags the profile up until a quote card under its tabs shows enough of itself to take a tap. */
@@ -143,25 +142,25 @@ fun UiDevice.swipeGallery() {
 
 /** Closes the gallery for the tabs of the profile: the profile may have been dragged up past its photo to the cards. */
 fun UiDevice.closeGallery() {
-    clickUntil(PROFILE_QUOTES_TAB, "the profile after the gallery") { findObject(CLOSE) }
+    clickUntil(PROFILE_QUOTES_TAB, "the profile after the gallery") { findObject(LEAVE_CARD) }
 }
 
 /**
- * Opens La Forge on the card the gallery shows, tries its templates and its backgrounds, and leaves without saving:
+ * Opens La Forge on the card the gallery shows, tries its voices and its formats, and leaves without saving:
  * the changes stay a draft on the device.
  */
 fun UiDevice.forgeCard() {
-    clickUntil(FORGE_DOCK, "La Forge") { findObject(EDIT_CARD) }
-    chooseAll(FORGE_TEMPLATES, FORGE_TEMPLATE_CHOICES)
-    chooseAll(FORGE_BACKGROUNDS, FORGE_BACKGROUND_CHOICES)
-    clickUntil(GALLERY_COUNTER, "the gallery after La Forge") { findObject(CLOSE) }
+    clickUntil(FORGE_FORMAT, "La Forge") { findObject(CUSTOMIZE) }
+    chooseAll(FORGE_TEXT, FORGE_VOICE_CHOICES)
+    chooseAll(FORGE_FORMAT, FORGE_FORMAT_CHOICES)
+    clickUntil(CUSTOMIZE, "the gallery after La Forge") { findObject(CLOSE) }
 }
 
 private fun UiDevice.chooseAll(panel: BySelector, choices: List<String>) {
-    clickUntil(By.desc(choices.first()), "the panel of La Forge holding ${choices.first()}") { findObject(panel) }
+    clickUntil(By.text(choices.first()), "the panel of La Forge holding ${choices.first()}") { findObject(panel) }
 
     choices.forEach { choice ->
-        await(By.desc(choice), "the choice $choice of La Forge").click()
+        await(By.text(choice), "the choice $choice of La Forge").click()
         waitForIdle(CHOICE_TIMEOUT_MS)
     }
 }
@@ -253,7 +252,7 @@ fun UiDevice.browseMemberLists() {
     clickUntil(MEMBER_ROW, "the members followed") { findObject(FOLLOWING_TAB) }
     flingList("the members followed")
     pressBack()
-    await(PROFILE_QUOTES_TAB, "the profile after its member lists")
+    await(EDIT_PROFILE, "the profile after its member lists")
 }
 
 private fun UiDevice.flingList(what: String, times: Int = LIST_FLINGS) {

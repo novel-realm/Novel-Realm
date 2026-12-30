@@ -213,43 +213,91 @@ class ConversationCommandsTest {
 
     @Test
     fun twoReactionsTheServerNeverGotLeaveTheMessageAsItWas() = runTest {
-        for (order in listOf(listOf("heart", "fire"), listOf("fire", "heart"))) {
-            val api = ReactionAnswers()
-            val commands = reactable(backgroundScope, api, emptyList())
-
-            place(commands, "heart")
-            place(commands, "fire")
-            order.forEach { api.answer(it, accepted = false) }
-
-            assertEquals(emptyList<ReactionResponse>(), shown())
-        }
-    }
-
-    @Test
-    fun aRefusedReactionGivesTheMessageBackTheLastOneTheServerAccepted() = runTest {
-        for (order in listOf(listOf("heart", "fire"), listOf("fire", "heart"))) {
-            val api = ReactionAnswers()
-            val commands = reactable(backgroundScope, api, emptyList())
-
-            place(commands, "heart")
-            place(commands, "fire")
-            order.forEach { api.answer(it, accepted = it == "heart") }
-
-            assertEquals(mine("heart"), shown())
-        }
-    }
-
-    @Test
-    fun theReactionPlacedLastStaysWhateverTheOrderOfTheAnswers() = runTest {
         val api = ReactionAnswers()
         val commands = reactable(backgroundScope, api, emptyList())
 
         place(commands, "heart")
         place(commands, "fire")
+        api.answer("heart", accepted = false)
+        api.answer("fire", accepted = false)
+
+        assertEquals(emptyList<ReactionResponse>(), shown())
+    }
+
+    @Test
+    fun aRefusedReactionGivesTheMessageBackTheLastOneTheServerAccepted() = runTest {
+        val api = ReactionAnswers()
+        val commands = reactable(backgroundScope, api, emptyList())
+
+        place(commands, "heart")
+        place(commands, "fire")
+        api.answer("heart", accepted = true)
+        assertEquals(mine("fire"), shown())
+
+        api.answer("fire", accepted = false)
+
+        assertEquals(mine("heart"), shown())
+    }
+
+    @Test
+    fun theServerGetsTheReactionPlacedLastAfterItAnsweredTheFirst() = runTest {
+        val api = ReactionAnswers()
+        val commands = reactable(backgroundScope, api, emptyList())
+
+        listOf("heart", "fire", "clap", "fire").forEach { place(commands, it) }
+        assertEquals(listOf("heart"), api.asked)
+
+        api.answer("heart", accepted = true)
         api.answer("fire", accepted = true)
+
+        assertEquals(listOf("heart", "fire"), api.asked)
+        assertEquals(mine("fire"), shown())
+    }
+
+    @Test
+    fun aReactionStillReachesTheServerOnceTheConversationIsLeft() = runTest {
+        val api = ReactionAnswers()
+        val commands = reactable(backgroundScope, api, emptyList())
+        val reactions = listOf("heart", "fire").map { place(commands, it) }
+
+        reactions.forEach { it.cancel() }
+        assertEquals(listOf("heart"), api.asked)
+        api.answer("heart", accepted = true)
+        api.answer("fire", accepted = true)
+
+        assertEquals(listOf("heart", "fire"), api.asked)
+    }
+
+    @Test
+    fun tappingTheSameHeartAgainWaitsForItBeforeRemovingIt() = runTest {
+        val api = ReactionAnswers()
+        val commands = reactable(backgroundScope, api, emptyList())
+
+        repeat(2) { place(commands, "heart") }
+
+        assertTrue(shown().isEmpty())
+        assertEquals(listOf("heart"), api.asked)
         api.answer("heart", accepted = true)
 
-        assertEquals(mine("fire"), shown())
+        assertEquals(listOf("heart", null), api.asked)
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    fun aQueuedReactionNeverLeavesUnderAnotherAccount() = runTest {
+        val api = ReactionAnswers()
+        val app = MessageOutboxFixture(backgroundScope, folder.root, api)
+        val outbox = app.outbox()
+        val commands = reactable(backgroundScope, api, emptyList(), outbox)
+        place(commands, "heart")
+        place(commands, "fire")
+
+        app.account = 2
+        outbox.onSessionEnded()
+        outbox.online()
+        api.answer("heart", accepted = true)
+
+        assertEquals(listOf("heart"), api.asked)
     }
 
     @Test
@@ -268,9 +316,16 @@ class ConversationCommandsTest {
     /** A server whose answer to each emoji the test gives when it wants. */
     private class ReactionAnswers : DirectMessageApi by unusedApi<DirectMessageApi>() {
         private val answers = mutableMapOf<String, CompletableDeferred<Unit>>()
+        val asked = mutableListOf<String?>()
 
-        override suspend fun react(id: Long, messageId: Long, directReactionRequest: DirectReactionRequest) =
+        override suspend fun unreact(id: Long, messageId: Long) {
+            asked += null
+        }
+
+        override suspend fun react(id: Long, messageId: Long, directReactionRequest: DirectReactionRequest) {
+            asked += directReactionRequest.emoji
             answers.getOrPut(directReactionRequest.emoji) { CompletableDeferred() }.await()
+        }
 
         fun answer(emoji: String, accepted: Boolean) {
             val answer = answers.getValue(emoji)
@@ -284,14 +339,15 @@ class ConversationCommandsTest {
     private fun shown() = state.messages.single().reactions
 
     /** The commands of a conversation signed in as member 7, with one message received that carries [reactions]. */
-    private fun reactable(scope: CoroutineScope, api: DirectMessageApi, reactions: List<ReactionResponse>):
+    private fun reactable(scope: CoroutineScope, api: DirectMessageApi, reactions: List<ReactionResponse>,
+        outbox: MessageOutboxRepository = MessageOutboxFixture(scope, folder.root, api).outbox()):
         ConversationCommands {
         val received = PendingMessage.from(MessageDraft("Hello")).bubble(chat.id, chat.member.id)
             .copy(id = 9, reactions = reactions)
         state = ConversationUiState(chat = chat, messages = listOf(received),
             author = chat.member.copy(id = 7, pseudo = "Me"))
 
-        return commands(scope, relationships(unusedApi()) {}, MessageRepository(api, unusedApi()))
+        return commands(scope, relationships(unusedApi()) {}, MessageRepository(api, unusedApi()), outbox)
     }
 
     /** Taps [emoji] on the message as it shows, and lets the request leave. */

@@ -19,7 +19,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrSnackbarHost
 import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.sendto.QuoteShareActions
-import com.novelrealm.mobile.core.ui.sendto.SendToForm
+import com.novelrealm.mobile.core.data.sendto.SendToForm
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
 import com.novelrealm.mobile.feature.messages.sharing.MessageCardNavigation

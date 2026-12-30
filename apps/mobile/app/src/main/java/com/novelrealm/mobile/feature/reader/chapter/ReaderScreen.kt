@@ -88,6 +88,7 @@ fun ReaderScreen(
                 when (action) {
                     ReaderAction.Back -> navigation.onBack()
                     is ReaderAction.CreateCard -> navigation.onCreateCard(action.source)
+                    is ReaderAction.OpenCard -> navigation.onOpenCard(action.card)
                     is ReaderAction.ShareQuote -> navigation.onShareQuote(action.source)
                     is ReaderAction.OpenUser -> navigation.onOpenUser(action.userId)
                     ReaderAction.SendTo -> uiState.chapterShare()?.let(navigation.onSendTo)

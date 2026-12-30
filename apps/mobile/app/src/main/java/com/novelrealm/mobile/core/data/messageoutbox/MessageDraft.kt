@@ -8,6 +8,7 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReplyResponse
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.messagecache.withoutProfile
 import com.novelrealm.mobile.core.ui.mention.asWritten
 import com.novelrealm.mobile.core.ui.mention.findMentionSpans
@@ -32,6 +33,7 @@ internal data class MessageDraft(
     val mentions: List<DirectMentionResponse> = emptyList(),
     val spoiler: Boolean = false,
     val book: DraftBook? = null,
+    val print: CardPrint? = null,
 ) {
     val valid get() = (kind != MessageKind.TEXT || text.isNotBlank()) && text.codePointCount(0,
         text.length) <= MESSAGE_LIMIT
@@ -61,6 +63,7 @@ internal data class MessageDraft(
         return DirectMessageRequest(clientId, kind, gifUrl = gif?.url, gifPreviewUrl = gif?.previewUrl,
             gifId = gif?.id?.takeIf { it.isNotBlank() }, gifWidth = gif?.width, gifHeight = gif?.height,
             mentionedUserIds = mentionedIds.takeIf { it.isNotEmpty() },
+            printId = if (kind == MessageKind.QUOTE) print?.id ?: share?.print?.id else null,
             objectId = objectId, replyToId = reply?.id, text = text.trim().ifBlank { null }, spoiler = spoiler)
     }
 }

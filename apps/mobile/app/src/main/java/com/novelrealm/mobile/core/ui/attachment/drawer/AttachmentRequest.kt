@@ -19,8 +19,9 @@ sealed interface AttachmentRequest {
     /** A null chapter selects the whole novel. */
     class Chapters(val novelId: Long, val selected: Long?, val pick: (SelectedChapter?) -> Unit) : AttachmentRequest
 
-    class Quotes(val use: QuoteUse, val excluded: Set<Long> = emptySet(), val pick: (QuoteResponse) -> Unit) :
-        AttachmentRequest
+    /** The quotes of the member. A touch on the card of one, rather than on its words, may [open] it in full. */
+    class Quotes(val use: QuoteUse, val excluded: Set<Long> = emptySet(), val open: ((QuoteResponse) -> Unit)? = null,
+        val pick: (QuoteResponse) -> Unit) : AttachmentRequest
 }
 
 /** What a quote is picked for, which [label] names to a screen reader. */

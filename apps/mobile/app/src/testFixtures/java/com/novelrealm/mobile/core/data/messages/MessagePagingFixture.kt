@@ -28,6 +28,7 @@ class MessagePagingFixture {
     var beforeFirst: suspend () -> Unit = {}
     var beforeAppend: suspend () -> Unit = { throw IOException("offline") }
     var beforeUpdate: suspend () -> Unit = {}
+    var open: suspend (Long) -> DirectConversationResponse = { throw IOException("offline") }
 
     private val recipients = listOf(candidate(2, "Margaux"), candidate(3, "Kenji"))
     private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
@@ -64,7 +65,7 @@ class MessagePagingFixture {
         }
 
         override suspend fun callOpen(directConversationRequest: DirectConversationRequest) =
-            throw IOException("offline")
+            open(directConversationRequest.memberId)
 
         override suspend fun update(id: Long, preferencesRequest: PreferencesRequest): DirectConversationResponse {
             beforeUpdate()
@@ -76,7 +77,6 @@ class MessagePagingFixture {
     val directory = MessageDirectoryRepository(candidates, unusedApi(), relationships, unusedApi(), session,
         MemberRepository(unusedApi(), unusedApi()))
     val conversations = ConversationRepository(inbox)
-    val messages = MessageRepository(unusedApi(), unusedApi())
 
     private suspend fun <T> page(rows: List<T>, cursor: String?): Pair<List<T>, String?> {
         cursors += cursor

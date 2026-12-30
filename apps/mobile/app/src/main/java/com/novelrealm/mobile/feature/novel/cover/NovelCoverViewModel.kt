@@ -22,8 +22,8 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.novelpage.NovelPageRepository
-import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
-import com.novelrealm.mobile.core.data.quotecard.CardShipment
+import com.novelrealm.mobile.core.data.card.prints.media.CardMediaRepository
+import com.novelrealm.mobile.core.data.card.prints.media.CardShipment
 import com.novelrealm.mobile.core.data.synccover.EditCustomCover
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText

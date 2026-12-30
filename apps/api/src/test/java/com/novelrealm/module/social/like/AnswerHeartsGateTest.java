@@ -44,7 +44,12 @@ class AnswerHeartsGateTest extends SocialFeedControllerFixtureTest {
     }
 
     @AfterEach
-    void play() throws IOException {
+    void restoreNoticeExcerpts() throws IOException {
+        play();
+        scripts.execute(Files.readString(MIGRATION.resolveSibling("2026-12-30_56_quote_prints.sql")));
+    }
+
+    private void play() throws IOException {
         scripts.execute(Files.readString(MIGRATION));
     }
 

@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.messages.mailbox
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.client.model.DirectConversationResponse
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
 import kotlinx.serialization.Serializable
@@ -13,7 +14,7 @@ data class MailboxRoute(val folder: String = "Inbox") : NavKey, TracedRoute {
 
 data class MailboxNavigation(
     val onBack: () -> Unit,
-    val onOpen: (Long) -> Unit,
+    val onOpen: (DirectConversationResponse) -> Unit,
     val onCompose: () -> Unit,
     val onSettings: () -> Unit = {},
     val onMember: (Long) -> Unit = {},

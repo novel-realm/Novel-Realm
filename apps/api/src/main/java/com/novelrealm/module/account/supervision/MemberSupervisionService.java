@@ -143,7 +143,7 @@ public class MemberSupervisionService {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT FROM users WHERE avatar_url = :url OR banner_url = :url)
                     OR EXISTS (SELECT FROM social_media WHERE url = :url AND post_id IS NOT NULL)
-                    OR EXISTS (SELECT FROM quote_card WHERE photo_url = :url)
+                    OR EXISTS (SELECT FROM quote_print WHERE :url IN (image_url, photo_url, design_photo))
                 """).param("url", url).query(Boolean.class).single();
     }
 

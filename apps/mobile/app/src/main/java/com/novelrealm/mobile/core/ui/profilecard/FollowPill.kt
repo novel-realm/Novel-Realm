@@ -27,7 +27,7 @@ fun FollowPill(spec: FollowPillSpec, onChange: () -> Unit, modifier: Modifier = 
     val width = when (spec.size) {
         NrPillSize.Dense -> Modifier.widthIn(min = NrDensePillMinWidth)
         NrPillSize.Fixed -> Modifier.widthIn(min = NrFixedPillWidth)
-        NrPillSize.Compact -> Modifier.heightIn(min = NrSocialGeometry.action)
+        else -> Modifier.heightIn(min = NrSocialGeometry.action)
     }
 
     NrPillButton(NrPillSpec(stringResource(relation.label), style, spec.busy, pressed, action, spec.size), onChange,

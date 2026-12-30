@@ -67,7 +67,7 @@ fun NrTextField(field: NrFieldModel, events: NrFieldEvents, modifier: Modifier =
         },
         enabled = field.enabled, readOnly = field.readOnly, singleLine = field.kind != NrFieldKind.Multiline,
         minLines = field.lines.first, maxLines = field.lines.last,
-        label = { Text(field.label) }, isError = field.error != null,
+        label = field.label.ifEmpty { null }?.let { { Text(it) } }, isError = field.error != null,
         supportingText = field.supportingText(),
         visualTransformation = if (password && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = field.keyboardOptions, keyboardActions = events.keyboardActions, shape = NrShape.medium,

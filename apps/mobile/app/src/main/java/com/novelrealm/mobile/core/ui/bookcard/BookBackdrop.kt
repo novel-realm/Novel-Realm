@@ -97,8 +97,8 @@ private fun Modifier.fade(surface: BookSurface, color: Color) = clipToBounds().d
 }
 
 // Coil keys a transformation by the image and requested size. All surfaces use the same size, even on rotation.
-internal fun backdropRequest(context: Context, model: Any, dark: Boolean): ImageRequest =
-    ImageRequest.Builder(context).data(model).size(THUMBNAIL_PIXELS).scale(Scale.FIT).precision(Precision.EXACT)
+internal fun backdropRequest(context: Context, model: Any, dark: Boolean, pixels: Int = THUMBNAIL_PIXELS) =
+    ImageRequest.Builder(context).data(model).size(pixels).scale(Scale.FIT).precision(Precision.EXACT)
         .allowHardware(false).transformations(if (dark) DarkCoverBlur else CoverBlur)
         .crossfade(false).build()
 

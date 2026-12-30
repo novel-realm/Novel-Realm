@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.novelrealm.mobile.core.data.cover.CoverCache
 import com.novelrealm.mobile.core.data.novel.NovelRepository
-import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
+import com.novelrealm.mobile.core.data.card.prints.media.CardMediaRepository
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK

@@ -78,7 +78,12 @@ class ChapterQuoteViewModel(
             ChapterQuoteAction.Leave -> {
                 uiState.value.removals.forEach { removals.resolve(it.notice.id, undo = false) }
                 mutableUiState.update {
-                    it.copy(selection = null, error = null, failure = null, keptQuotes = it.keptQuotes.withoutCard())
+                    it.copy(
+                        selection = null,
+                        error = null,
+                        failure = null,
+                        keptQuotes = it.keptQuotes.onCard { pageLeft() },
+                    )
                 }
             }
         }
@@ -112,7 +117,13 @@ class ChapterQuoteViewModel(
         mutableUiState.update { it.copy(keptQuotes = it.keptQuotes.withQuote(quote)).withCard(quote, fresh = true) }
 
         write {
-            when (val result = quoteRepository.keep(chapterId, request)) {
+            if (draft.cancelled) {
+                drafts.remove(quote.id)
+
+                return@write
+            }
+
+            when (val result = quoteRepository.keep(chapterId, request) { draft.cancelled }) {
                 is ApiResult.Success -> confirm(draft, result.data)
                 is ApiResult.Error -> {
                     draft.failure = result

@@ -14,7 +14,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.core.ui.sendto.merged
 import com.novelrealm.mobile.core.ui.sendto.recipient
 import com.novelrealm.mobile.di.appContainer
@@ -39,7 +39,7 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
     private val outbox = services.outbox
     private val state = MutableStateFlow(SendToUiState())
     val uiState: StateFlow<SendToUiState> = state
-    private val delivery = SendDelivery(conversationRepository, outbox)
+    private val delivery = SendDelivery(outbox)
     private var search: Job? = null
     private var recentLoad: Job? = null
     internal val library = services.library?.create(viewModelScope) { message ->

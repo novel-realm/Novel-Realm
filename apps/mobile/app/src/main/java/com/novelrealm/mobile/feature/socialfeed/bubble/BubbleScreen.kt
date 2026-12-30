@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.designsystem.surface.NrBarsLook
 import com.novelrealm.mobile.core.designsystem.surface.NrSystemBars
 import com.novelrealm.mobile.core.designsystem.theme.materialDark
@@ -35,6 +37,9 @@ internal fun BubbleScreen(navigation: BubbleNavigation, depth: Int, model: Bubbl
     content: @Composable (BubbleNavigation.Host) -> Unit) {
     val state by model.uiState.collectAsStateWithLifecycle()
     val send = remember(model) { model::onAction }
+    val restored = rememberSaveable(saver = bubbleSaver { model.uiState.value }) { RestoredBubble(null) }
+    SideEffect(restored) { restored.start?.let(send) }
+
     val currentDepth by rememberUpdatedState(depth)
     var editorDepth by rememberSaveable { mutableIntStateOf(depth) }
     val host = remember(model) {
@@ -76,6 +81,14 @@ internal fun BubbleScreen(navigation: BubbleNavigation, depth: Int, model: Bubbl
 
     BubbleSheets(state, send, navigation)
 }
+
+private class RestoredBubble(val start: BubbleAction.Start?)
+
+/** The session owns the saved opening. The editor's temporary ViewModel store leaves with the process. */
+private fun bubbleSaver(current: () -> BubbleUiState) = Saver<RestoredBubble, String>(
+    save = { current().reopening?.let { start -> bookRefJson.encodeToString(start) } },
+    restore = { RestoredBubble(bookRefJson.decodeFromString<BubbleAction.Start>(it)) },
+)
 
 /** A chapter read in full screen has no status bar: the keyboard would draw its own strip where the bar goes. */
 @Composable

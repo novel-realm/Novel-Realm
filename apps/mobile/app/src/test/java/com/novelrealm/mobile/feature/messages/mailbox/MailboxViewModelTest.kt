@@ -11,6 +11,8 @@ import com.novelrealm.client.model.PreferencesRequest
 import com.novelrealm.client.model.UnreadResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
+import com.novelrealm.mobile.core.data.messageoutbox.FakeMessageServer
+import com.novelrealm.mobile.core.data.messageoutbox.outboxFixture
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.Mailbox
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
@@ -50,7 +52,7 @@ class MailboxViewModelTest {
         val pages = MessagePagingFixture()
         pages.chats = listOf(chat, chat.copy(id = 9))
 
-        val model = MailboxViewModel(pages.conversations, live(), pages.messages, pages.directory, SavedStateHandle())
+        val model = MailboxViewModel(pages.conversations, live(), outbox(), pages.directory, SavedStateHandle())
         model.onAction(MailboxAction.Retry)
         runCurrent()
         model.onAction(MailboxAction.More)
@@ -88,7 +90,7 @@ class MailboxViewModelTest {
             override suspend fun accept(id: Long) = throw IOException("offline")
         }
 
-        val model = MailboxViewModel(ConversationRepository(api), live(), pages.messages, pages.directory,
+        val model = MailboxViewModel(ConversationRepository(api), live(), outbox(), pages.directory,
             SavedStateHandle())
 
         model.onAction(MailboxAction.Retry)
@@ -125,7 +127,7 @@ class MailboxViewModelTest {
         }
 
         val conversations = ConversationRepository(api)
-        val model = MailboxViewModel(conversations, live(), pages.messages, pages.directory, SavedStateHandle())
+        val model = MailboxViewModel(conversations, live(), outbox(), pages.directory, SavedStateHandle())
         model.onAction(MailboxAction.Retry)
         runCurrent()
 
@@ -155,7 +157,7 @@ class MailboxViewModelTest {
         }
 
         val cache = MessagingCacheStore(folder.root, { 7L }, Json, mainDispatcherRule.dispatcher)
-        val model = MailboxViewModel(ConversationRepository(api, cache), live(), pages.messages, pages.directory,
+        val model = MailboxViewModel(ConversationRepository(api, cache), live(), outbox(), pages.directory,
             SavedStateHandle())
 
         model.onAction(MailboxAction.Retry)
@@ -183,7 +185,7 @@ class MailboxViewModelTest {
                 cursor: String?, limit: Int?) = response.await()
         }
 
-        val model = MailboxViewModel(ConversationRepository(api, cache), live(), pages.messages, pages.directory,
+        val model = MailboxViewModel(ConversationRepository(api, cache), live(), outbox(), pages.directory,
             SavedStateHandle())
 
         model.onAction(MailboxAction.Retry)
@@ -195,6 +197,8 @@ class MailboxViewModelTest {
 
         assertNull(cache.inbox())
     }
+
+    private fun TestScope.outbox() = outboxFixture(folder.root, FakeMessageServer()).outbox()
 
     private fun TestScope.live(): MessagingLiveRepository {
         val api = object : MessagingStreamApi by unusedApi<MessagingStreamApi>() {

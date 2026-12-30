@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
 import com.novelrealm.mobile.core.data.composer.decoded
@@ -41,6 +42,10 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
         val account = owner ?: return emptyMap()
 
         return unwritten[account] ?: drafts.stored(account, FILE_NAME)?.let(::read).orEmpty()
+    }
+
+    fun waitingCards(owner: Long) = load(owner).values.flatMap { messages ->
+        listOfNotNull(messages.draft.print, messages.stash?.print) + messages.pending.mapNotNull { it.draft.print }
     }
 
     fun save(owner: Long, unsent: Map<Long, UnsentMessages>): Deferred<Boolean?> {
@@ -115,8 +120,18 @@ internal class AccountMessages(private val store: MessageOutboxStore) {
         val unsent = change(before.of(conversationId))
         val after = if (unsent == UnsentMessages()) before - conversationId else before + (conversationId to unsent)
 
-        if (after == before) return
+        if (after != before) replace(after)
+    }
 
+    /** Move the first messages in one snapshot so a restart sees either address with the same keys. */
+    fun opened(address: Long, conversationId: Long, closed: DirectMemberResponse?) {
+        val conversation = of(conversationId).with(of(address).pending)
+        val moved = if (closed == null) conversation else conversation.closed(closed)
+
+        replace(state.value - address + (conversationId to moved))
+    }
+
+    private fun replace(after: Map<Long, UnsentMessages>) {
         writing = owner?.let { store.save(it, after) }
         state.value = after
     }

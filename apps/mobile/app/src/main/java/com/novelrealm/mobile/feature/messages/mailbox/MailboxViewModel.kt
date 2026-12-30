@@ -12,6 +12,7 @@ import com.novelrealm.client.model.EventKind
 import com.novelrealm.client.model.MessagingStreamResponse
 import com.novelrealm.client.model.ReportReason
 import com.novelrealm.mobile.core.data.messagecache.CachedInbox
+import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
@@ -47,7 +48,7 @@ private const val FILTER = "filter"
 internal class MailboxViewModel(
     private val repository: ConversationRepository,
     private val liveRepository: MessagingLiveRepository,
-    messageRepository: MessageRepository,
+    private val outbox: MessageOutboxRepository,
     directoryRepository: MessageDirectoryRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
@@ -60,7 +61,8 @@ internal class MailboxViewModel(
     private var depth = 1
     private val writes = Mutex()
     private val cache = repository.currentCache
-    private val requests = MailboxRequests(MailboxRequestRepositories(repository, messageRepository,
+    private val account = outbox.account
+    private val requests = MailboxRequests(MailboxRequestRepositories(repository, outbox.messages,
         directoryRepository), viewModelScope, { state.value }) { change -> state.update(change) }
     private val cacheable get() = filter == MailboxFilter.All && state.value.query.isEmpty()
 
@@ -93,14 +95,17 @@ internal class MailboxViewModel(
         load()
         stream?.cancel()
         stream = viewModelScope.launch {
-            launch { liveRepository.bursts.collect { load() } }
+            launch { liveRepository.bursts().collect { load() } }
             liveRepository.events.collect(::receive)
         }
     }
 
     private fun showCached() {
         if (state.value.lacksRows && cacheable) viewModelScope.launch {
-            cache?.inbox()?.let { cached -> state.update { it.standingIn(cached) } }
+            cache?.inbox()?.let { cached ->
+                cached.rows.forEach { outbox.firstMessages.attach(it, account) }
+                state.update { it.standingIn(cached) }
+            }
         }
     }
 
@@ -155,6 +160,7 @@ internal class MailboxViewModel(
     private suspend fun loaded(page: CursorPageResponseDirectConversationResponse, more: Boolean) {
         if (more) depth++
 
+        page.items.forEach { outbox.firstMessages.attach(it, account) }
         state.update { it.loaded(more, page.items, page.nextCursor) }
 
         val unread = if (more) null else liveRepository.unread().dataOrNull()
@@ -197,7 +203,7 @@ internal class MailboxViewModel(
             val saved = createSavedStateHandle().apply { set(FILTER, filter.name) }
 
             MailboxViewModel(container.conversationRepository, container.messagingLiveRepository,
-                container.messageRepository, container.messageDirectoryRepository, saved)
+                container.messageOutbox, container.messageDirectoryRepository, saved)
         } }
     }
 }

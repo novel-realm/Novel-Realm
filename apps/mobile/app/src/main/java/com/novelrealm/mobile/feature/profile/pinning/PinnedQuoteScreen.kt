@@ -22,20 +22,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
+import com.novelrealm.mobile.core.data.card.shown.face
+import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -49,17 +47,11 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.designsystem.theme.materialColors
-import com.novelrealm.mobile.core.network.resolveImageUrl
-import com.novelrealm.mobile.core.ui.bookcard.displayNumber
+import com.novelrealm.mobile.core.ui.card.picture.CardPicture
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
-import com.novelrealm.mobile.core.ui.novel.chapterReference
 import com.novelrealm.mobile.feature.profile.overview.accountFeedback
 
-private const val QUOTE_LINES = 6
 private val TILE_MIN = NrSocialGeometry.pinnedQuoteTile
 
 @Composable
@@ -114,25 +106,10 @@ private fun NoneTile(chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
 
 @Composable
 private fun QuoteTile(quote: SocialPostResponse, chosen: Boolean, enabled: Boolean, choose: () -> Unit) {
-    val colors = materialColors()
-    val chapter = quote.book?.displayNumber?.let {
-        " · ${chapterReference("", it).resolve()}"
-    }.orEmpty()
+    val card = remember(quote) { CardSource.tile(quote).face }
 
-    Box(Modifier.tile(chosen, enabled, choose).background(colors.surfaceRaised)) {
-        AsyncImage(resolveImageUrl(quote.book?.coverImageUrl), null, Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.scrim, colors.overlay))))
-        CompositionLocalProvider(LocalContentColor provides colors.onMedia) {
-            Column(Modifier.fillMaxSize().padding(NrSpace.md), verticalArrangement = Arrangement.SpaceBetween) {
-                NrText(NrTextRole.Secondary,
-                    stringResource(R.string.profile_quote_text, quote.content?.quotedText.orEmpty().onRunningLines()),
-                    options = NrTextOptions(maxLines = QUOTE_LINES, overflow = TextOverflow.Ellipsis))
-                NrText(NrTextRole.Meta, stringResource(R.string.profile_pinned_quote_book_label,
-                    quote.book?.title.orEmpty(), chapter),
-                    options = NrTextOptions(maxLines = 2, overflow = TextOverflow.Ellipsis))
-            }
-        }
+    Box(Modifier.tile(chosen, enabled, choose)) {
+        CardPicture(card, Modifier.fillMaxSize(), ratio = NrSocialGeometry.QUOTE_RATIO)
 
         if (chosen) ChosenMark()
     }

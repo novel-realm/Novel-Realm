@@ -26,7 +26,6 @@ import com.novelrealm.mobile.feature.messages.thread.ConversationCommands
 import com.novelrealm.mobile.feature.messages.thread.ConversationHistory
 import com.novelrealm.mobile.feature.messages.thread.ConversationSignals
 import com.novelrealm.mobile.feature.messages.thread.ConversationUpdates
-import com.novelrealm.mobile.feature.messages.thread.changeTo
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +52,7 @@ internal class ConversationViewModel(
     private val memberId: Long = saved["memberId"] ?: 0
     private val history = ConversationHistory(updates, services.conversations, services.outbox.messages,
         ConversationAddress(saved["conversationId"] ?: 0, memberId))
+    private val cached = viewModelScope.launch { history.cached() }
     private val signals = ConversationSignals(updates, services.conversations, viewModelScope)
     private val outbox = ConversationOutbox(updates, services.outbox, ::refresh)
     private val commands = ConversationCommands(updates, services.outbox.messages, services.directory,
@@ -72,7 +72,7 @@ internal class ConversationViewModel(
             }
         }
 
-        viewModelScope.launch { outbox.follow(state.mapNotNull { it.chat?.id }.first()) }
+        viewModelScope.launch { outbox.follow(state.mapNotNull { it.chat }.first()) }
 
         viewModelScope.launch {
             discussion.gifFavorites().collect { favorites ->
@@ -99,7 +99,7 @@ internal class ConversationViewModel(
             is ConversationAction.ResolveNotice -> resolveNotice(action)
             is ConversationAction.ToggleGifFavorite ->
                 discussion.toggleGifFavorite(action.gif) { refusal -> notify(refusal.wording()) }
-            ConversationAction.AnchorOpened, ConversationAction.FieldFocused, ConversationAction.Jumped,
+            ConversationAction.FieldFocused, ConversationAction.Jumped,
             ConversationAction.DeleteConversation, is ConversationAction.RevealTime ->
                 state.update { it.settled(action) }
             else -> interact(action)
@@ -119,13 +119,7 @@ internal class ConversationViewModel(
             is ConversationAction.Mute -> preferences(PreferencesRequest(muted = action.value))
             is ConversationAction.Pin -> preferences(PreferencesRequest(pinned = action.value))
             is ConversationAction.Archive -> preferences(PreferencesRequest(archived = action.value))
-            else -> viewModelScope.launch {
-                commands.run(action)
-
-                if (action is ConversationAction.React) state.value.chat?.let { chat ->
-                    refresh(changeTo(chat.id, action.message.id))
-                }
-            }
+            else -> viewModelScope.launch { commands.run(action) }
         }
     }
 
@@ -142,10 +136,9 @@ internal class ConversationViewModel(
         signals.resume()
         stream?.cancel()
         stream = viewModelScope.launch {
-            history.cached()
             launch { refresh() }
             launch {
-                live.bursts.collect { burst ->
+                live.bursts(updates.reactionChanges).collect { burst ->
                     val changes = burst.filterTo(mutableSetOf()) { it.concerns(state.value.chat?.id) }
 
                     if (changes.isNotEmpty()) refresh(changes)
@@ -163,6 +156,7 @@ internal class ConversationViewModel(
     }
 
     private suspend fun refresh(changes: Set<MessagingStreamResponse> = emptySet()) {
+        cached.join()
         history.refresh(changes)
         outbox.reconcile()
         loadPeer(changes.any { it.kind == EventKind.CONVERSATION || it.kind == EventKind.REFRESH })

@@ -110,7 +110,7 @@ class MessageShareServiceCardsTest extends MessageShareServiceFixtureTest {
     }
 
     @Test
-    void aQuoteUsesTheFeedDesignAndRetainsOnlyItsSnapshotOnceDeleted() throws Exception {
+    void aSharedQuoteRetainsItsDesignAndAnchorAfterDeletion() throws Exception {
         long quote = quote();
         var design = Map.of("schema", 2, "look", Map.of("template", "VOILE", "tint", "PAPER"), "ratio", "PORTRAIT",
                 "picture", Map.of("source", "COVER", "zoom", 1), "rewrite", "Danger",
@@ -135,7 +135,8 @@ class MessageShareServiceCardsTest extends MessageShareServiceFixtureTest {
 
         api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
         var snapshot = message(bob, id, "?reveal=true");
-        assertThat(snapshot.at("/share/card").isMissingNode()).isTrue();
+        assertThat(snapshot.at("/share/card")).isEqualTo(card);
+        assertThat(message(bob, id, "/anchor?reveal=true").at("/textHash").asString()).isNotEmpty();
         assertThat(snapshot.at("/share/quoteText").asString()).isEqualTo("Secret");
     }
 

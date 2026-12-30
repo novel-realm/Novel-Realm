@@ -6,7 +6,6 @@ import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
@@ -46,9 +45,8 @@ internal fun AppContainer.buildQuoteRepository(): QuoteRepository {
     // The composer needs these quotes for its cards: it is asked for its drafts once both exist.
     val submissions = QuoteSubmissions { composer.localDrafts }
 
-    return QuoteRepository(network.retrofit.create(), network.retrofit.create(), cache, submissions) { id ->
-        posts.announce(PostChange.Detached(SocialPostKind.QUOTE, id))
-    }
+    return QuoteRepository(network.retrofit.create(), cache, submissions,
+        received = { cards.current.received(it) }, onDeleted = { cards.current.removed(it) })
 }
 
 /** The open chapter reads its quotes again when the app comes back, and when one may have gained or lost its post. */

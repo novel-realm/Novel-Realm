@@ -7,15 +7,8 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
-import coil3.imageLoader
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.request.bitmapConfig
 import coil3.size.Precision
-import coil3.size.Scale
-import coil3.toBitmap
+import com.novelrealm.mobile.core.data.image.softwareImage
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -32,10 +25,7 @@ import kotlinx.coroutines.withContext
 class DraftImageEncoder(private val context: Context, private val folder: File,
     private val worker: CoroutineDispatcher) {
     suspend fun encode(uri: Uri): DraftImage? {
-        val request = ImageRequest.Builder(context).data(uri).size(MAX_EDGE, MAX_EDGE).scale(Scale.FIT)
-            .precision(Precision.INEXACT).allowHardware(false).bitmapConfig(Bitmap.Config.ARGB_8888)
-            .memoryCachePolicy(CachePolicy.DISABLED).build()
-        val decoded = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+        val decoded = context.softwareImage(uri, MAX_EDGE, Precision.INEXACT) ?: return null
 
         return withContext(worker) {
             try {

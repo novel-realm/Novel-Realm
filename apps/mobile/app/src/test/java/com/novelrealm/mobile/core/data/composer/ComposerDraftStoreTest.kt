@@ -2,10 +2,10 @@ package com.novelrealm.mobile.core.data.composer
 
 import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.GifResponse
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.passage.CardPassage
-import com.novelrealm.mobile.core.data.quotecard.CardLook
-import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,8 +33,9 @@ class ComposerDraftStoreTest {
     fun theQuoteKeepsItsChapterThroughTheDraftAndTheQueue() = runTest {
         val chapter = ChapterRefResponse("half", 12, "4.5".toBigDecimal(), 6, "Half")
         val passage = CardPassage("Words", 3, "Book", null, 6, chapter.title, chapterRef = chapter)
-        val design = QuoteCard(CardLook(CardTemplateId.VOILE), rewrite = "A different line")
-        val draft = PostDraft(card = DraftCard(7, passage, design, "photo.jpg"))
+        val recipe = CardRecipe(words = CardText(rewrite = "A different line"))
+        val print = CardPrint(recipe = recipe, photo = "photo.jpg", local = "card")
+        val draft = PostDraft(card = DraftCard(7, passage, print))
 
         store.save(draft)
 

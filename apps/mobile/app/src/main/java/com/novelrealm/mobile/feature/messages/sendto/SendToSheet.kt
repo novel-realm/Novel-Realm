@@ -48,7 +48,7 @@ import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerToggle
 import com.novelrealm.mobile.core.ui.composer.LengthBudget
 import com.novelrealm.mobile.core.ui.sendto.QuoteShareActions
 import com.novelrealm.mobile.core.ui.sendto.QuoteShareContent
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.feature.messages.sharing.CardDisplay
 import com.novelrealm.mobile.feature.messages.sharing.MessageAttachment
 import com.novelrealm.mobile.feature.messages.sharing.MessageCardNavigation
@@ -87,7 +87,7 @@ private fun SendForm(view: SendToView, focus: NrFieldFocus, onAction: (SendToAct
         if (state.picked.isNotEmpty()) SendFooter(state, focus, onAction)
     }) {
         RecipientGrid(state, focus, onAction) {
-            MessageAttachment(item, CardDisplay(view.cards), Modifier.padding(horizontal = NrSpace.sm))
+            MessageAttachment(item, CardDisplay(view.cards, ratio = 1f), Modifier.padding(horizontal = NrSpace.sm))
         }
     }
 }

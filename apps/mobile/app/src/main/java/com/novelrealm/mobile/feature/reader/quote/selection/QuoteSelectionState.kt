@@ -70,6 +70,8 @@ class QuoteSelectionState(
     fun openCard(quote: KeptQuote) = onAction(ChapterQuoteAction.OpenCard(quote))
 
     fun closeCard() = onAction(ChapterQuoteAction.CloseCard)
+
+    fun leaveCard() = onAction(ChapterQuoteAction.LeaveCard)
 }
 
 @Composable

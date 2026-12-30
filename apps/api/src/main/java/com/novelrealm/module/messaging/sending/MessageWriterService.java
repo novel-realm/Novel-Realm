@@ -79,10 +79,10 @@ public class MessageWriterService {
         long id = jdbc.sql("""
                 INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, body, is_spoiler, gif_url, gif_preview_url,
                     gif_id, gif_width, gif_height, reply_to_id,
-                    novel_id, chapter_id, quote_id, block_index, novel_title, chapter_number, cover_url, quote_text, post_id)
+                    novel_id, chapter_id, quote_id, block_index, novel_title, chapter_number, cover_url, quote_text, post_id, print_id)
                 VALUES (:conversation, :sender, :client, :fingerprint, :kind, :body, :spoiler, :gif, :gifPreview,
                     :gifId, :gifWidth, :gifHeight, :reply,
-                    :novel, :chapter, :quote, :block, :title, :number, :cover, :excerpt, :post) RETURNING id
+                    :novel, :chapter, :quote, :block, :title, :number, :cover, :excerpt, :post, :print) RETURNING id
                 """).param("conversation", conversation).param("sender", viewer).param("client", clientId).param("fingerprint", fingerprint)
                 .param("kind", content.kind().name()).param("body", content.text()).param("spoiler", content.spoiler())
                 .param("reply", content.reply())
@@ -93,7 +93,7 @@ public class MessageWriterService {
                 .param("quote", share == null ? null : share.quoteId()).param("block", share == null ? null : share.blockIndex())
                 .param("title", share == null ? null : share.novelTitle()).param("number", share == null ? null : share.chapterNumber())
                 .param("cover", share == null ? null : share.coverUrl()).param("excerpt", share == null ? null : share.quoteText())
-                .param("post", content.kind() == MessageKind.POST ? content.object() : null)
+                .param("print", content.printId()).param("post", content.kind() == MessageKind.POST ? content.object() : null)
                 .query(Long.class).single();
 
         linkMentions(id, viewer, content.text(), content.mentions());

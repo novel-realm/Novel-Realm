@@ -7,7 +7,6 @@ import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.network.ApiResult
-import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_GONE
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
@@ -140,6 +139,6 @@ class QuoteSubmissionsTest {
     private fun TestScope.phone(): QuoteRepository {
         val drafts = LocalDraftStore(backgroundScope, { folder.root }) { account }
 
-        return QuoteRepository(api, unusedApi(), submissions = QuoteSubmissions { drafts })
+        return QuoteRepository(api, submissions = QuoteSubmissions { drafts })
     }
 }

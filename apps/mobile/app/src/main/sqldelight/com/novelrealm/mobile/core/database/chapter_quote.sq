@@ -12,9 +12,6 @@ SELECT body FROM chapter_quote WHERE server_chapter_id = :chapterId;
 idsInChapter:
 SELECT id FROM chapter_quote WHERE server_chapter_id = :chapterId;
 
-byId:
-SELECT * FROM chapter_quote WHERE id = :id;
-
 keep:
 INSERT OR REPLACE INTO chapter_quote(id, server_chapter_id, body) VALUES (:id, :chapterId, :body);
 

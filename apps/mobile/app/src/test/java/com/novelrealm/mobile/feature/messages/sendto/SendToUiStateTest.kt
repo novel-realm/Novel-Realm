@@ -11,8 +11,8 @@ import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred

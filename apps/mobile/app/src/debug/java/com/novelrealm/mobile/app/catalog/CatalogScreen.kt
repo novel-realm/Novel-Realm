@@ -28,6 +28,7 @@ import com.novelrealm.mobile.app.catalogcontrols.MemberFamily
 import com.novelrealm.mobile.app.catalogcontrols.MenuFamily
 import com.novelrealm.mobile.app.catalogcontrols.OverlayControlsFamily
 import com.novelrealm.mobile.app.catalogcontrols.PickerFamily
+import com.novelrealm.mobile.app.catalogeditor.EditorFamily
 import com.novelrealm.mobile.app.catalogexamples.ActionFamily
 import com.novelrealm.mobile.app.catalogexamples.ChoiceFamily
 import com.novelrealm.mobile.app.catalogexamples.NavigationFamily
@@ -69,7 +70,7 @@ internal val families = listOf(
     GeometryFamily, MotionFamily, HapticFamily, NavigationFamily, FieldFamily, ChoiceFamily, PickerFamily,
     MenuFamily, OverlayControlsFamily, GestureFamily, ListFamily, NovelFamily, HeadingFamily,
     MemberFamily, DetailFamily,
-    FeedbackFamily, OverlayFamily,
+    FeedbackFamily, OverlayFamily, EditorFamily,
 )
 
 @Composable

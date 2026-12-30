@@ -53,7 +53,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 8MB
-      max-request-size: 9MB
+      max-request-size: 17MB
 
   mail:
     host: smtp.gmail.com

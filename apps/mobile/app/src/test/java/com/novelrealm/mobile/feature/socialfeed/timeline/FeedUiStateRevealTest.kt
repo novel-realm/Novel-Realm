@@ -40,7 +40,7 @@ class FeedUiStateRevealTest {
         val veiled = review.copy(content = null, spoilerHidden = true)
         val marker = review.withoutPublication().copy(replyCount = 1)
         val withdrawn = FeedUiState(posts = listOf(veiled)).applied(PostChange.Withdrawn(7, marker))
-        val detached = FeedUiState(posts = listOf(review)).applied(PostChange.Detached(SocialPostKind.REVIEW, 24))
+        val detached = FeedUiState(posts = listOf(review)).applied(PostChange.ReviewDetached(24))
 
         assertEquals(withdrawn, withdrawn.revealing(veiled, review))
         assertEquals(detached, detached.revealing(veiled, review))

@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.client.model.QuoteResponse
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
@@ -37,7 +39,9 @@ internal fun NrAppearance.QuoteCollectionPanel(
         val removed = retain(screen.keys) { kept.hidden }
         val excluded = remember(removed, kept.quotes) { removed.filterTo(mutableSetOf()) { kept.byId(it) == null } }
 
-        attachments(AttachmentRequest.Quotes(QuoteUse.OPEN, excluded) { quote ->
+        val open: (QuoteResponse) -> Unit = { onAction(ReaderAction.OpenCard(ShownCard.of(it))) }
+
+        attachments(AttachmentRequest.Quotes(QuoteUse.OPEN, excluded, open) { quote ->
             exit.close()
 
             if (screen.keptQuotes.byId(quote.id) != null) onAction(ReaderAction.OpenQuote(quote.id))

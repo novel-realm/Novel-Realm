@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -40,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 internal val testNavigation = ConversationNavigation({}, {}, {}, {}, {},
-    MessageCardNavigation({ _, _, _, _ -> null }, { _, _ -> null }, { error("No library") }), { _, _ -> })
+    MessageCardNavigation({ error("No library") }, { null }), { _, _ -> })
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -143,6 +144,28 @@ class ConversationScreenTest {
         assertNull(ConversationExit.Blocked.pendingRemoval(3))
         assertEquals(ConversationRemoval(3, refuse = false), ConversationExit.Delete.pendingRemoval(3))
         assertEquals(ConversationRemoval(3, refuse = true), ConversationExit.Refuse.pendingRemoval(3))
+    }
+
+    @Test
+    fun theInboxMemberShowsWhileLoadingWithoutEnablingConversationActions() {
+        val peer = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Margaux")
+        val navigation = testNavigation.copy(preview = peer)
+        val state = mutableStateOf(ConversationUiState())
+        val compose = screen.compose
+        val title = compose.activity.getString(R.string.messages_conversation_title)
+        val info = compose.activity.getString(R.string.messages_conversation_info_description)
+
+        screen.show { ConversationContent(state.value, navigation) {} }
+
+        compose.onNodeWithText(peer.pseudo, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(title).assertDoesNotExist()
+        compose.onNodeWithContentDescription(info).assertDoesNotExist()
+
+        compose.runOnIdle { state.value = ConversationUiState(loading = false, error = UiText.Raw("Unavailable")) }
+
+        compose.onNodeWithText(peer.pseudo, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.onNodeWithText("Unavailable").assertIsDisplayed()
     }
 
     @Test

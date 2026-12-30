@@ -29,10 +29,10 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.sendto.QuoteShareActions
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendRequest
-import com.novelrealm.mobile.core.ui.sendto.SendStart
-import com.novelrealm.mobile.core.ui.sendto.SendToForm
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendRequest
+import com.novelrealm.mobile.core.data.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendToForm
 import com.novelrealm.mobile.feature.messages.sharing.MessageCardNavigation
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
@@ -109,17 +109,17 @@ class SendToScreenTest {
 
     @Test
     fun aSearchGivesThePeopleTheRoomOfTheItem() {
-        val preview = text(R.string.ui_card_unavailable_description)
+        val preview = "A passage"
 
         compose.setContent { NovelRealmTheme { SendTo(SendRequest(item)) } }
-        compose.onNodeWithContentDescription(preview).assertExists()
+        compose.onNodeWithContentDescription(preview, substring = true).assertExists()
 
         compose.runOnIdle { models.single().onAction(SendToAction.Search("Kai")) }
-        compose.onNodeWithContentDescription(preview).assertDoesNotExist()
+        compose.onNodeWithContentDescription(preview, substring = true).assertDoesNotExist()
         compose.onNodeWithText("Kai").assertIsDisplayed()
 
         compose.runOnIdle { models.single().onAction(SendToAction.Search("")) }
-        compose.onNodeWithContentDescription(preview).assertExists()
+        compose.onNodeWithContentDescription(preview, substring = true).assertExists()
     }
 
     @Test
@@ -179,7 +179,7 @@ class SendToScreenTest {
     @Composable
     private fun SendTo(request: SendRequest, share: QuoteShareActions = QuoteShareActions({}, {}, {})) {
         val form = SendToForm(request, covered.value)
-        val cards = MessageCardNavigation({ _, _, _, _ -> null }, { _, _ -> null }, { error("no library") })
+        val cards = MessageCardNavigation({ error("no library") }, { null })
         val navigation = SendToNavigation(cards, share, {}, {})
 
         SendToScreen(form, navigation, viewModel = viewModel(rememberViewModelStoreOwner()) {

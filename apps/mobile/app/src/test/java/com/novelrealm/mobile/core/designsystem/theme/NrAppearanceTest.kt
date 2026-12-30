@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.designsystem.button.dangerIconPalette
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.PaletteOptions
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.ThemePalette
 import com.novelrealm.mobile.core.designsystem.colorscheme.system.fixedColorScheme
+import com.novelrealm.mobile.core.designsystem.colorscheme.system.room
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -78,6 +79,17 @@ class NrAppearanceTest(private val dark: Boolean) {
             val scheme = fixedColorScheme(theme, true)
 
             assertEquals(scheme.onSurface to scheme.onSurfaceVariant, room.colors.ink to room.colors.inkMuted)
+        }
+    }
+
+    @Test
+    fun whatIsChosenInADarkRoomReadsInEveryTheme() {
+        for (theme in ThemePalette.entries) {
+            val scheme = fixedColorScheme(theme, dark = true).room()
+
+            assertContrast(scheme.onSecondaryContainer, scheme.secondaryContainer)
+            assertContrast(scheme.onSurfaceVariant, scheme.background)
+            assertContrast(scheme.primary, scheme.background, minimum = 3f)
         }
     }
 

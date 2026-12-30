@@ -17,7 +17,6 @@ import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +36,6 @@ class ProfileQuotesTabTest {
     private val veiled = shown.copy(passage = shown.passage.copy(original = ""), spoilerHidden = true)
     private val state = mutableStateOf(ProfileQuotesUiState(page = ProfilePage(listOf(veiled), loading = false,
         revealErrors = mapOf(veiled.id to ApiResult.Error(null, "offline")))))
-    private val actions = mutableListOf<ProfileQuotesAction>()
 
     @Test
     fun aQuoteThatCouldNotBeRevealedSaysWhyUnderItsVeilInEveryFontSize() {
@@ -47,7 +45,7 @@ class ProfileQuotesTabTest {
 
         screen.show {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, size.floatValue)) {
-                ProfileQuotesTab(state.value, { actions += it })
+                ProfileQuotesTab(state.value, {})
             }
         }
 
@@ -64,21 +62,4 @@ class ProfileQuotesTabTest {
             assertTrue("half the tile at most at $scale", error.height <= error.bottom / 2)
         }
     }
-
-    @Test
-    fun aQuoteWhoseWordsArriveAsksForItsCardAgain() {
-        screen.show { ProfileQuotesTab(state.value, { actions += it }) }
-        compose.waitForIdle()
-        assertEquals(listOf(veiled), prints())
-
-        compose.runOnIdle {
-            state.value = ProfileQuotesUiState(page = ProfilePage(listOf(shown), loading = false),
-                unprinted = setOf(cardKey(shown, pinned = false)))
-        }
-
-        compose.waitForIdle()
-        assertEquals(listOf(veiled, shown), prints())
-    }
-
-    private fun prints() = actions.filterIsInstance<ProfileQuotesAction.Print>().map { it.tile }
 }

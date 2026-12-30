@@ -12,8 +12,8 @@ import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
 import com.novelrealm.module.messaging.composition.MessageKind;
-import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
-import com.novelrealm.module.passage.quote.QuoteService;
+import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
+import com.novelrealm.module.passage.anchor.QuoteAnchorService;
 import com.novelrealm.module.social.feed.SocialFeedService;
 import com.novelrealm.platform.web.ApiException;
 
@@ -22,10 +22,10 @@ public class MessageShareService {
 
     private final NovelCatalogService novels;
     private final ChapterLookupService chapters;
-    private final QuoteService quotes;
+    private final QuoteAnchorService quotes;
     private final SocialFeedService feed;
 
-    MessageShareService(NovelCatalogService novels, ChapterLookupService chapters, QuoteService quotes, SocialFeedService feed) {
+    MessageShareService(NovelCatalogService novels, ChapterLookupService chapters, QuoteAnchorService quotes, SocialFeedService feed) {
         this.novels = novels;
         this.chapters = chapters;
         this.quotes = quotes;
@@ -33,13 +33,9 @@ public class MessageShareService {
     }
 
     /** A post keeps only its id because every reader must still have access to the live post. */
-    public @Nullable Snapshot capture(long sender, MessageKind kind, long objectId) {
+    public @Nullable Snapshot capture(long sender, MessageKind kind, long objectId, @Nullable Long printId) {
         if (kind == MessageKind.POST) {
-            var post = feed.posts(sender, List.of(objectId), false).get(objectId);
-
-            if (post == null || post.takenDown() || post.deleted()) {
-                throw MessagingAccessService.unavailable();
-            }
+            feed.requireShareable(sender, objectId);
 
             return null;
         }
@@ -50,20 +46,19 @@ public class MessageShareService {
             return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null);
         }
 
-        var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId) : null;
-        var anchor = quote == null ? null : quote.anchor();
-        var chapter = chapters.requireChapter(anchor == null ? objectId : anchor.chapterId());
+        var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId, printId) : null;
+        var chapter = chapters.requireChapter(quote == null ? objectId : quote.chapterId());
         var novel = novels.requireNovel(chapter.novelId());
         String excerpt = quote == null ? null : quote.text();
 
         return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
-                anchor == null ? null : objectId, anchor != null && anchor.alive() ? anchor.blockIndex() : null, excerpt);
+                quote == null ? null : objectId, quote == null ? null : quote.blockIndex(), excerpt);
     }
 
     public record Snapshot(long novelId, String novelTitle, @Nullable String coverUrl, @Nullable Long chapterId,
             @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText) {}
 
-    public QuoteAnchorResponse anchor(long owner, @Nullable MessageShareResponse share, boolean reveal) {
+    public QuoteAnchorResponse anchor(long message, @Nullable MessageShareResponse share, boolean reveal) {
         if (share != null && share.spoilerHidden()) {
             throw new ApiException(MessagingErrorKind.SHARED_QUOTE_HIDDEN);
         }
@@ -72,7 +67,7 @@ public class MessageShareService {
             throw MessagingAccessService.unavailable();
         }
 
-        return quotes.resolveAnchor(owner, share.quoteId(), reveal || !share.spoiler());
+        return quotes.messageAnchor(message, reveal || !share.spoiler());
     }
 
     public Map<Long, MessagePostResponse> posts(long viewer, List<PostShare> requested, boolean reveal, boolean preview) {

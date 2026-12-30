@@ -69,10 +69,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
 class BubbleToolsTest {
     @get:Rule val compose = createComposeRule()
-    private val navigation = BubbleNavigation({ _, _ -> null }, { _, _ -> }, {}) {}
+    private val navigation = BubbleNavigation({ _, _ -> }, {}) {}
 
     @Test
-    fun anUnavailableQuoteInTheExpandedComposerStopsLoadingAndCanBeRemoved() {
+    fun aQuoteWithoutACardShowsItsWordsInTheExpandedComposerAndCanBeRemoved() {
         val context = RuntimeEnvironment.getApplication()
         val motion = BubbleMotion().apply { progress = 3f }
         val passage = CardPassage("The night", 3, "Dracula", null, 2, "Arrival")
@@ -80,10 +80,9 @@ class BubbleToolsTest {
         val sent = mutableListOf<BubbleAction>()
         val tools = BubbleTools(state, { sent += it }, {}) {}
 
-        compose.setContent { NovelRealmTheme { BubbleAttachments(tools, navigation, motion) } }
+        compose.setContent { NovelRealmTheme { BubbleAttachments(tools, motion) } }
 
-        compose.onNodeWithContentDescription(context.getString(R.string.ui_card_unavailable_description))
-            .assertIsDisplayed()
+        compose.onNodeWithContentDescription("The night", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription(context.getString(R.string.feed_remove_card_description)).performClick()
         assertEquals(listOf<BubbleAction>(BubbleAction.RemoveCard), sent)
     }
@@ -120,7 +119,7 @@ class BubbleToolsTest {
             NovelRealmTheme {
                 val tools = BubbleTools(state.value, {}, {}, {})
 
-                BubbleAttachments(tools, navigation, motion, Modifier.testTag("preview"))
+                BubbleAttachments(tools, motion, Modifier.testTag("preview"))
             }
         }
 
@@ -243,7 +242,7 @@ class BubbleToolsTest {
         val draft = PostDraft(text = "Thanks @Ka")
         val options = MentionSuggestionsUiState("Ka", listOf(MentionSuggestionResponse(null, 2, "Kaito", null)))
         val state = BubbleUiState(draft, suggestions = options, active = true, ready = true, full = true,
-            original = socialPost(9, text = "Thanks").copy(mine = true))
+            entry = BubbleNavigation.Edit(socialPost(9, text = "Thanks").copy(mine = true)))
         val motion = BubbleMotion().apply { progress = 3f }
 
         compose.setContent { NovelRealmTheme { BubbleEditor(state, motion, {}, navigation) } }

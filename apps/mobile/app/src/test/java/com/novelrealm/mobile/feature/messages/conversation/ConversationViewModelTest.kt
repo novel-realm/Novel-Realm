@@ -281,17 +281,29 @@ class ConversationViewModelTest {
     }
 
     @Test
-    fun aReactionToTheLastMessageReadsTheNewestPageOnly() {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aReactionReadsOnlyTheNewestPageOnceWithOrWithoutItsLiveEvent() = runTest(main.dispatcher) {
         thread = (3L..5L).map { received.copy(id = it) }
 
         val model = opened()
+        model.onAction(ConversationAction.Start)
         repeat(2) { model.onAction(ConversationAction.Older) }
         assertEquals(thread, model.uiState.value.messages)
 
         asked.clear()
         model.onAction(ConversationAction.React(thread.last(), "heart"))
+        connection.emit(LiveSignal.Received(ServerSentEvent("messaging",
+            """{"conversationId":8,"expiresAt":null,"kind":"UPDATED","messageId":5,"typing":null}""")))
+        advanceTimeBy(1.seconds)
 
         assertEquals(listOf<Long?>(null), asked)
+        assertEquals(thread.map { it.id }, model.uiState.value.messages.map { it.id })
+
+        model.onAction(ConversationAction.React(thread.last(), "heart"))
+        advanceTimeBy(1.seconds)
+        model.onAction(ConversationAction.Stop)
+
+        assertEquals(listOf<Long?>(null, null), asked)
         assertEquals(thread.map { it.id }, model.uiState.value.messages.map { it.id })
     }
 

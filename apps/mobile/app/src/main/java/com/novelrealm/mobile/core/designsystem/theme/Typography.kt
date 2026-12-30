@@ -27,6 +27,20 @@ val Typography.header: TextStyle
     @Composable @ReadOnlyComposable get() = bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.SemiBold)
 
+/** The labels of an editor, set tighter than those of a page: its parts, its tiles, its tools and its two actions. */
+val Typography.segment: TextStyle
+    get() = labelLarge.copy(fontSize = 13.sp, letterSpacing = 0.sp)
+
+val Typography.tileName: TextStyle
+    get() = labelMedium.copy(letterSpacing = 0.sp)
+
+val Typography.toolName: TextStyle
+    get() = labelMedium.copy(letterSpacing = TOOL_SPACING)
+
+val Typography.largeAction: TextStyle
+    get() = labelLarge.copy(fontSize = 15.sp)
+
+private val TOOL_SPACING = 0.3.sp
 private val POST_SIZE = 15.sp
 private val POST_LINE = 20.sp
 private val FOCUS_SIZE = 17.sp

@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.ui.attachment.line
 
-import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -29,12 +33,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
-import com.novelrealm.mobile.core.ui.attachment.quote.QUOTE_THUMBNAIL_WIDTH
-import com.novelrealm.mobile.core.ui.attachment.quote.QuoteImage
-import com.novelrealm.mobile.core.ui.attachment.quote.QuotePrint
-import com.novelrealm.mobile.core.ui.attachment.quote.rememberQuotePrint
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
 import com.novelrealm.mobile.core.ui.avatar.UserAvatar
 import com.novelrealm.mobile.core.ui.avatar.displayName
@@ -43,6 +42,8 @@ import com.novelrealm.mobile.core.ui.bookcard.BookStars
 import com.novelrealm.mobile.core.ui.bookcard.ChapterSelection
 import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
 import com.novelrealm.mobile.core.ui.bookcard.RemoveAttachment
+import com.novelrealm.mobile.core.ui.card.picture.CardFace
+import com.novelrealm.mobile.core.ui.card.picture.CardPicture
 import com.novelrealm.mobile.core.ui.gif.AnimatedGif
 import com.novelrealm.mobile.core.ui.gif.GifBadge
 import com.novelrealm.mobile.core.ui.gif.GifSource
@@ -61,7 +62,7 @@ sealed interface Attachment {
             else R.string.feed_remove_review_description
     }
 
-    data class Quote(val title: String, val chapter: UiText, val print: QuotePrint) : Attachment {
+    data class Quote(val card: CardFace) : Attachment {
         override val removeLabel get() = R.string.feed_remove_card_description
     }
 
@@ -75,13 +76,6 @@ sealed interface Attachment {
 }
 
 @Composable
-internal fun attachedQuote(title: String, chapter: Number?, print: suspend (Int) -> Bitmap?): Attachment.Quote {
-    val thumbnail = rememberQuotePrint(QUOTE_THUMBNAIL_WIDTH, print)
-
-    return Attachment.Quote(title, chapterLine("", chapter), thumbnail)
-}
-
-@Composable
 fun AttachmentLine(item: Attachment, place: AttachmentPlace, onRemove: (() -> Unit)?, modifier: Modifier = Modifier) {
     val frame = if (place == AttachmentPlace.Message) {
         Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, NrShape.large).padding(NrSpace.sm)
@@ -90,12 +84,12 @@ fun AttachmentLine(item: Attachment, place: AttachmentPlace, onRemove: (() -> Un
     Row(modifier.fillMaxWidth().then(frame), horizontalArrangement = Arrangement.spacedBy(NrSpace.md),
         verticalAlignment = Alignment.CenterVertically) {
         AttachmentPicture(item, place)
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = item is Attachment.Quote) {}) {
             when (item) {
                 is Attachment.Book -> AttachedBook(item)
                 is Attachment.Quote -> {
-                    AttachmentTitle(item.title)
-                    AttachmentDetail(item.chapter.resolve())
+                    AttachmentTitle(item.card.novel)
+                    AttachmentDetail(chapterLine("", item.card.chapter).resolve())
                 }
                 is Attachment.Post -> {
                     AttachmentTitle(stringResource(R.string.common_post_label))
@@ -118,9 +112,13 @@ private fun AttachmentPicture(item: Attachment, place: AttachmentPlace) {
         is Attachment.Book -> AttachedCover(item.book, place)
         is Attachment.Quote -> {
             val size = if (small) DpSize(52.dp, 65.dp) else DpSize(58.dp, 72.dp)
-            val picture = Modifier.size(size).clip(NrShape.small)
 
-            QuoteImage(item.print, null, picture)
+            val picture = Modifier.size(size).clip(NrShape.small).clearAndSetSemantics {
+                contentDescription = item.card.words
+                role = Role.Image
+            }
+
+            CardPicture(item.card, picture, ratio = size.width / size.height)
         }
         is Attachment.Gif -> {
             Box(Modifier.size(104.dp, 72.dp).clip(NrShape.medium)) {

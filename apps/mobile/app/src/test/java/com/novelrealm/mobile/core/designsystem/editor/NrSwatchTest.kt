@@ -25,23 +25,23 @@ class NrSwatchTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun savingLocksTheProfilePaletteWhileAFadedPictureStillOffersRetry() {
+    fun onlyEnabledProfileSwatchesAcceptATap() {
         val brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val palette = NrSwatchSpec("Palette", selected = true, palette = brush, enabled = false)
-        val picture = NrSwatchSpec("Photo", dimmed = true, picture = true)
+        val other = palette.copy(description = "Other", selected = false, enabled = true)
         val events = mutableListOf<String>()
 
         compose.setContent {
             NovelRealmTheme {
                 Row {
                     NrSwatch(palette, { events += "save" }) {}
-                    NrSwatch(picture, { events += "retry" }) {}
+                    NrSwatch(other, { events += "select" }) {}
                 }
             }
         }
 
         compose.onNodeWithContentDescription("Palette").assertIsNotEnabled().assertIsSelected()
-        compose.onNodeWithContentDescription("Photo").assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(listOf("retry"), events) }
+        compose.onNodeWithContentDescription("Other").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf("select"), events) }
     }
 }

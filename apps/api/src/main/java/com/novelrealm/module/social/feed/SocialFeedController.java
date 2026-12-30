@@ -44,6 +44,12 @@ class SocialFeedController {
         return preview ? feed.preview(auth.getName(), id) : feed.post(auth.getName(), id, false);
     }
 
+    @GetMapping("/social/posts/{id}/profile-quote")
+    SocialPostResponse profileQuote(@PathVariable long id, @RequestParam(defaultValue = "false") boolean preview,
+            @RequestParam(defaultValue = "false") boolean reveal, Authentication auth) {
+        return feed.profileQuote(auth.getName(), id, preview, reveal);
+    }
+
     @PostMapping("/social/posts/{id}/reveal")
     SocialPostResponse reveal(@PathVariable long id, Authentication auth) {
         return feed.post(auth.getName(), id, true);

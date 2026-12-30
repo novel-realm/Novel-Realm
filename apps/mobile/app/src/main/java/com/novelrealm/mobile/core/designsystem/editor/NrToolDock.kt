@@ -1,70 +1,85 @@
 package com.novelrealm.mobile.core.designsystem.editor
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.label.rememberFittedLabel
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import com.novelrealm.mobile.core.designsystem.theme.toolName
 
-private val PILL_WIDTH = NrSize.field
-private val PILL_HEIGHT = NrSpace.section
+private val PILL = DpSize(60.dp, 32.dp)
 
 /**
- * The tools of an editor in one row of icons without labels. The open tool sits in a pill that slides from one icon
- * to the next; [selected] is null when no tool is open.
+ * The tools of an editor in one row, each an icon over its name. A pill slides to the [selected] tool.
+ * The names shrink together when one would not fit its place.
  */
 @Composable
-fun NrToolDock(items: List<NrToolItem>, selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val appearance = materialAppearance()
-    val colors = appearance.colors
+fun NrToolDock(items: List<NrToolItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = materialAppearance().motion
 
     BoxWithConstraints(modifier) {
         val slot = maxWidth / items.size
-        val pillX = animateDpAsState(slot * (selected ?: 0) + (slot - PILL_WIDTH) / 2,
-            appearance.motion.controlSpring(), label = "dock pill")
-        val pillAlpha = animateFloatAsState(if (selected == null) 0f else 1f, appearance.motion.effect(),
-            label = "dock pill alpha")
+        val names = rememberFittedLabel(items.map { it.name }, slot - NrSpace.xs, MaterialTheme.typography.toolName)
+        val pillX = animateDpAsState(slot * selected + (slot - PILL.width) / 2, motion.controlSpring(),
+            label = "dock pill")
 
-        Box(Modifier.align(Alignment.CenterStart).offset { IntOffset(pillX.value.roundToPx(), 0) }
-            .graphicsLayer { alpha = pillAlpha.value }
-            .size(PILL_WIDTH, PILL_HEIGHT).background(colors.surfaceRaised, NrShape.pill))
-        Row(Modifier.fillMaxSize().selectableGroup()) {
+        Box(Modifier.offset { IntOffset(pillX.value.roundToPx(), 0) }
+            .size(PILL).background(scheme.secondaryContainer, NrShape.pill))
+        Row(Modifier.selectableGroup()) {
             items.forEachIndexed { index, item ->
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(NrSize.touch).clip(NrShape.circle)
-                        .selectable(index == selected, role = Role.Tab) { onSelect(index) }
-                        .semantics { contentDescription = item.description },
-                        contentAlignment = Alignment.Center) {
-                        Icon(item.icon, null, Modifier.size(NrSize.iconAction),
-                            tint = if (index == selected) colors.ink else colors.inkMuted)
-                    }
-                }
+                Tool(item, index == selected, names, Modifier.weight(1f).heightIn(min = NrSize.field)
+                    .selectable(index == selected, role = Role.Tab) { onSelect(index) })
             }
         }
     }
 }
 
-/** A tool of a [NrToolDock]: an icon and what it says to a screen reader. */
-data class NrToolItem(val description: String, val icon: ImageVector)
+@Composable
+private fun Tool(item: NrToolItem, open: Boolean, style: TextStyle, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+
+    Column(modifier, Arrangement.spacedBy(NrSpace.xs), Alignment.CenterHorizontally) {
+        Box(Modifier.size(PILL), Alignment.Center) {
+            NrIcon(NrIconSpec(item.icon),
+                tint = if (open) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
+        }
+
+        NrText(NrTextRole.Inherit, item.name, options = NrTextOptions(
+            if (open) scheme.onSurface else scheme.onSurfaceVariant, maxLines = 1,
+            fontWeight = if (open) FontWeight.Bold else null, style = style))
+    }
+}
+
+/** A tool of a [NrToolDock]: its name and its icon. */
+@Immutable
+data class NrToolItem(val name: String, val icon: ImageVector)

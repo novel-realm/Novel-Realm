@@ -1,35 +1,39 @@
 package com.novelrealm.mobile.core.ui.activity
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.core.graphics.createBitmap
 import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.PostGifResponse
 import com.novelrealm.client.model.PostMediaResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.shown.asArticle
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.ui.favorite.BookLibraryAction
 import com.novelrealm.mobile.core.ui.postcaption.postVeil
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +61,7 @@ class PostArticleTest {
         var holds = 0
         val actions = events.copy(member = opened::add, menu = { holds++ })
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, actions) } }
+        compose.setContent { NovelRealmTheme { PostArticle(post.asArticle(), actions) } }
 
         val words = compose.onNodeWithText("@Ada", useUnmergedTree = true)
         words.performTouchInput { click(Offset(10f, height / 2f)) }
@@ -79,7 +83,7 @@ class PostArticleTest {
         val opened = mutableStateOf(false)
 
         compose.setContent {
-            NovelRealmTheme { PostArticle(post.value, if (opened.value) feed.copy(open = null) else feed) }
+            NovelRealmTheme { PostArticle(post.value.asArticle(), if (opened.value) feed.copy(open = null) else feed) }
         }
 
         val text = compose.onNodeWithText("An arrival", useUnmergedTree = true)
@@ -117,7 +121,7 @@ class PostArticleTest {
         val taps = mutableListOf<String>()
         val opened = events.copy(open = null, book = { taps += "book" }, react = { taps += "heart" })
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, opened) } }
+        compose.setContent { NovelRealmTheme { PostArticle(post.asArticle(), opened) } }
 
         compose.onNodeWithText(book.title).performTouchInput { doubleClick() }
         compose.runOnIdle { assertEquals(listOf("book", "book"), taps) }
@@ -129,7 +133,7 @@ class PostArticleTest {
         var holds = 0
         val actions = events.copy(open = null, menu = { holds++ })
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, actions) } }
+        compose.setContent { NovelRealmTheme { PostArticle(post.asArticle(), actions) } }
 
         compose.onNodeWithText("Arrival", useUnmergedTree = true).performTouchInput { longClick() }
 
@@ -146,7 +150,9 @@ class PostArticleTest {
         val actions = events.copy(reveal = { revealed.value = true }, library = BookLibraryAction.Add { added = true })
         val stars = context.resources.getQuantityString(R.plurals.ui_rating_stars_count, 4, 4, 5)
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, actions, veil = post.postVeil(revealed.value)) } }
+        compose.setContent {
+            NovelRealmTheme { PostArticle(post.asArticle(), actions, veil = post.postVeil(revealed.value)) }
+        }
 
         compose.onNodeWithText("Last night").assertDoesNotExist()
         compose.onNodeWithText("The ending").assertDoesNotExist()
@@ -165,37 +171,30 @@ class PostArticleTest {
     }
 
     @Test
-    fun aMarkedCardIsPrintedOnlyWhenRevealedAndReplacesTheProtectedChapterHeading() {
+    fun aMarkedCardShowsOnlyOnceRevealedAndReplacesTheProtectedChapterHeading() {
         val caption = socialPost(1, kind = SocialPostKind.QUOTE, text = "My pick")
         val post = caption.copy(spoiler = true, book = book.copy(chapterId = 3, chapterNumber = 3,
             chapterTitle = "The castle"), content = caption.content?.copy(quotedText = "An opening"))
         val revealed = mutableStateOf(false)
-        val widths = mutableListOf<Int>()
-        val print = CompletableDeferred<Unit>()
-        val actions = events.copy(reveal = { revealed.value = true }, card = {
-            widths += it
-            print.await()
-            createBitmap(8, 10)
-        })
+        val actions = events.copy(reveal = { revealed.value = true })
+        val card = "An opening"
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, actions, veil = post.postVeil(revealed.value)) } }
+        compose.setContent {
+            NovelRealmTheme {
+                Box(Modifier.verticalScroll(rememberScrollState())) {
+                    PostArticle(post.asArticle(), actions, veil = post.postVeil(revealed.value))
+                }
+            }
+        }
 
         compose.onNodeWithText("The castle", substring = true).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.common_chapter_number, "3")).assertIsDisplayed()
         compose.onNodeWithText("Dracula").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(emptyList<Int>(), widths) }
+        compose.onNodeWithContentDescription(card, substring = true).assertDoesNotExist()
 
         compose.onNodeWithText(context.getString(R.string.kit_spoiler_reveal_label)).performClick()
 
-        val loading = context.getString(R.string.kit_loading_state)
-        val slot = compose.onNodeWithContentDescription(loading).fetchSemanticsNode().size
-        print.complete(Unit)
-
-        val label = context.getString(R.string.ui_card_quote_description, "An opening")
-        val card = compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode()
-
-        assertEquals(slot, card.size)
-        assertEquals(listOf(card.size.width.coerceAtMost(1080)), widths)
+        compose.onNodeWithContentDescription(card, substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Dracula").assertDoesNotExist()
     }
 
@@ -205,7 +204,7 @@ class PostArticleTest {
         val expand = context.getString(R.string.ui_post_show_more_label)
         var opened = false
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, events.copy(open = { opened = true })) } }
+        compose.setContent { NovelRealmTheme { PostArticle(post.asArticle(), events.copy(open = { opened = true })) } }
 
         compose.onNodeWithText(context.getString(R.string.feed_post_moderated_message)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.kit_spoiler_reveal_label)).assertDoesNotExist()
@@ -224,7 +223,9 @@ class PostArticleTest {
         val suffix = " · " + context.getString(R.string.ui_comment_edited_label)
         val media = context.getString(R.string.ui_composer_gif_description)
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, actions, veil = post.postVeil(revealed.value)) } }
+        compose.setContent {
+            NovelRealmTheme { PostArticle(post.asArticle(), actions, veil = post.postVeil(revealed.value)) }
+        }
 
         compose.onNodeWithText(suffix, substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription(media).assertDoesNotExist()
@@ -241,7 +242,7 @@ class PostArticleTest {
         val post = socialPost(1, text = "An introduction")
         val profile = context.getString(R.string.common_view_profile)
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, events) } }
+        compose.setContent { NovelRealmTheme { PostArticle(post.asArticle(), events) } }
 
         val actions = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
 
@@ -256,7 +257,7 @@ class PostArticleTest {
         val actions = events.copy(open = { taps += "post" }, author = { taps += "profile" })
         val suffix = context.getString(R.string.ui_comment_edited_label)
 
-        compose.setContent { NovelRealmTheme { PostArticle(post, actions) } }
+        compose.setContent { NovelRealmTheme { PostArticle(post.asArticle(), actions) } }
 
         compose.onNodeWithText(suffix, substring = true).performTouchInput { click() }
         compose.onNodeWithText(post.author.pseudo).performTouchInput { click() }
@@ -276,7 +277,7 @@ class PostArticleTest {
         compose.setContent {
             val content = post.content?.copy(media = pictures.take(count.intValue))
 
-            NovelRealmTheme { PostArticle(post.copy(content = content), actions) }
+            NovelRealmTheme { PostArticle(post.copy(content = content).asArticle(), actions) }
         }
 
         for (size in 1..4) {

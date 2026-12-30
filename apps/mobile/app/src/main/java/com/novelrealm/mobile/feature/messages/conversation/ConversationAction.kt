@@ -1,14 +1,15 @@
 package com.novelrealm.mobile.feature.messages.conversation
 
-import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReportReason
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.messageoutbox.DraftBook
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
+import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
 import java.util.UUID
 
 internal sealed interface ConversationAction {
@@ -22,7 +23,6 @@ internal sealed interface ConversationAction {
     data object CancelContext : ConversationAction
     data object ToggleSpoiler : ConversationAction
     data object ClearAttachment : ConversationAction
-    data object AnchorOpened : ConversationAction
     data object FieldFocused : ConversationAction
     data object Jumped : ConversationAction
     data object Block : ConversationAction
@@ -32,8 +32,9 @@ internal sealed interface ConversationAction {
     data class Text(val value: String) : ConversationAction
     data class Gif(val gif: GifResponse) : ConversationAction
     data class ToggleGifFavorite(val gif: GifResponse) : ConversationAction
-    data class Share(val kind: MessageKind, val card: MessageShareResponse, val book: DraftBook? = null) :
-        ConversationAction
+    data class Share(val kind: MessageKind, val card: MessageShareResponse, val book: DraftBook? = null,
+        val print: CardPrint? = null) : ConversationAction
+
     /** Mentions [member], whose name [text] now holds in place of the « @ » being typed. */
     data class Mention(val member: DirectMemberResponse, val text: String) : ConversationAction
     data class Reply(val message: DirectMessageResponse) : ConversationAction
@@ -47,7 +48,6 @@ internal sealed interface ConversationAction {
     data object DismissReport : ConversationAction
     data class Report(val reason: ReportReason) : ConversationAction
     data class Reveal(val id: Long) : ConversationAction
-    data class Anchor(val id: Long) : ConversationAction
     data class RevealTime(val id: Long) : ConversationAction
     data class JumpToReply(val id: Long) : ConversationAction
     data class Mute(val value: Boolean) : ConversationAction

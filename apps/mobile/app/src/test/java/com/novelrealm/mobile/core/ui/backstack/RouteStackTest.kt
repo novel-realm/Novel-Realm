@@ -120,6 +120,26 @@ class RouteStackTest {
     }
 
     @Test
+    fun twoQuickTouchesOpenTheirScreenOnceEvenWhileItIsReadAhead() = runTest {
+        val read = CompletableDeferred<Any?>()
+        val stack = preparedStack(read)
+
+        stack.pushOnce(Page(1))
+        stack.pushOnce(Page(1))
+        read.complete(null)
+        runCurrent()
+        stack.pushOnce(Page(1))
+
+        assertEquals(listOf(Start, Page(1)), stack.routes)
+
+        stack.pushOnce(Page(2))
+        runCurrent()
+        RoutePreparation.register(null)
+
+        assertEquals(listOf(Start, Page(1), Page(2)), stack.routes)
+    }
+
+    @Test
     fun aRouteWhoseScreenReadsTooLongOpensAfterTheBudgetUnlessTheMemberWentBack() = runTest {
         val prepared = preparedStack(CompletableDeferred())
 

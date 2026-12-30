@@ -6,6 +6,11 @@ import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.SocialMediaResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.anchor.refusal
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.composer.DraftCard
+import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.communitypick.SeededNovel
@@ -23,6 +28,7 @@ import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.testing.unusedApi
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
@@ -100,6 +106,50 @@ class OutboxDeliveryTest {
 
     private fun book(tides: SeededNovel) = DraftBook("Les Marées", localNovelId = tides.novel.id,
         localChapterId = tides.chapter(3).id, chapterNumber = 3.0)
+
+    @Test
+    fun thePostWaitsForItsPictureAndUsesTheReturnedId() = runTest {
+        val card = DraftCard(42, CardPassage("Rain", 1, "Story", null, 7, ""), print = CardPrint(local = "file"))
+        val post = PostDraft(card = card)
+        var result: ApiResult<Long?> = ApiResult.Error(null, "offline")
+        val upload = OutboxSteps(cards = { quoteId, print ->
+            steps += "$quoteId/${print.local}"
+            result
+        })
+
+        val servers = OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications(), upload)
+
+        OutboxDelivery(post, servers, track).run()
+        assertEquals(emptyList<CreateSocialPostRequest>(), requests)
+
+        result = ApiResult.Success(33L)
+        OutboxDelivery(post, servers, track).run()
+
+        assertEquals(listOf("42/file", "42/file", "post"), steps)
+        assertEquals(33L, requests.single().printId)
+    }
+
+    @Test
+    fun aPrintThatExpiredInTheQueueIsSentAgainWithTheSameAttachment() = runTest {
+        val print = CardPrint(id = 33, recipe = CardRecipe(), local = "kept")
+        val post = PostDraft(card = DraftCard(42, CardPassage("Rain", 1, "Story", null, 7, ""), print))
+        val upload = OutboxSteps(cards = { quoteId, original ->
+            assertEquals(print, original)
+            steps += "$quoteId/${original.local}"
+
+            ApiResult.Success(90L)
+        })
+
+        val servers = OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications(), upload)
+        refusals += refusal(HTTP_NOT_FOUND, "QUOTE_PRINT_NOT_FOUND")
+
+        OutboxDelivery(post, servers, track).run()
+
+        assertEquals(listOf("post", "42/kept", "post"), steps)
+        assertEquals(listOf(33L, 90L), requests.map { it.printId })
+        assertEquals(listOf(post.key, post.key), keys)
+        assertEquals(1, published.size)
+    }
 
     @Test
     fun aPostOnANovelOfThePhoneFlushesTheSyncThenLinksItThenPublishesByTheServersIds() = runTest {

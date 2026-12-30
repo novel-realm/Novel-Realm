@@ -129,6 +129,10 @@ Every deployment also takes a backup once the site is closed, when the database 
 
 > [!WARNING]
 > Migration 50 removes the four-argument `spoiler_open`, `social_review_open` and `social_post.review_gate`. If the images of a release before it start against the migrated database, the session probe can still pass while the feed, profile comments, passage anchors, rating summaries, notifications and direct messages fail. A deployment that fails puts the backup back by itself. To go back across this migration by hand, [restore the backup taken immediately before it](../runbooks/restore-a-backup.md) first, then start the matching release, and check an authenticated feed and inbox as well as the session probe.
+>
+> Migration 56 moves the picture, the words and the veil of a shared quote to `quote_print` and drops `dm_message.quote_spoiler`. An API image from before it cannot read or write a direct message on the migrated database, while the session probe still passes. The same rule holds: restore the backup taken immediately before it, then start the matching release.
+
+An Android update can reach a phone while the API still runs the version before migration 56. That API answers `404 RESOURCE_NOT_FOUND` for the new print and style endpoints. The phone retries saved cards, styles and messages automatically after deployment. If publication was interrupted, the author can retry the pending post from the feed. A specific `QUOTE_NOT_FOUND` still means the quote is gone.
 
 The deployment runs `tools/tasks/db/migrate` from the requested tag. The first upgrade from migration 49 runs every file once more and records its name in `schema_migration`. This last replay still runs migration 28, which can remove notices for hidden comments. Keep the pre-upgrade backup. Later deployments run only missing files.
 

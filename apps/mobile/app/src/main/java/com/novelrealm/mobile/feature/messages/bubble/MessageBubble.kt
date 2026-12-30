@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.IntSize
 import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenu
 import com.novelrealm.mobile.core.designsystem.focusmenu.NrFocusMenuSpec
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
@@ -64,8 +65,8 @@ import com.novelrealm.mobile.core.ui.emoji.reaction.QuickReactionStrip
 import com.novelrealm.mobile.core.ui.emoji.reaction.reactionActionLabel
 import com.novelrealm.mobile.core.ui.gif.GifFavoriteHearts
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
-import com.novelrealm.mobile.feature.messages.conversation.cardVeil
 import com.novelrealm.mobile.feature.messages.conversation.ConversationNavigation
+import com.novelrealm.mobile.feature.messages.conversation.cardVeil
 import com.novelrealm.mobile.feature.messages.preview.accessibilityBody
 import com.novelrealm.mobile.feature.messages.preview.accessibilitySender
 import com.novelrealm.mobile.feature.messages.reaction.MessageReactionBadge
@@ -81,6 +82,8 @@ internal data class BubbleItem(val message: DirectMessageResponse, val mine: Boo
     val timeShown: Boolean = false, val flashing: Boolean = false, val revealed: Boolean = false,
     val canUnsend: Boolean = true, val canHide: Boolean = true, val canRetry: Boolean = true,
     val canRework: Boolean = false, val canReact: Boolean = canReply, val outgoing: Boolean = false,
+    /** The picture of the card on its way, until the server answers with its own. */
+    val print: CardPrint? = null,
     private val live: Boolean = false) {
     private val present get() = !message.removed && message.id > 0
     val announce get() = live && present && !revealed && message.editedAt == null

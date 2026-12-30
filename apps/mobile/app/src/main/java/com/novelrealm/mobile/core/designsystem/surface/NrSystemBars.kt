@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,7 +31,7 @@ data class NrBarsLook(
 fun NrSystemBars(look: NrBarsLook) {
     val bars = rememberScreenBars() ?: return
 
-    SideEffect(bars, look) { bars.ask(look) }
+    SideEffect(bars, look, LocalConfiguration.current) { bars.ask(look) }
     DisposableEffect(bars) { onDispose { bars.leave() } }
 }
 

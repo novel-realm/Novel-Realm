@@ -46,18 +46,19 @@ object AppLocale {
     }
 
     /**
-     * [base] in the app's language when the system does not apply it already, that is the choice below Android 13.
-     * For `attachBaseContext` and for the contexts of the notifications and the workers, which no activity carries.
+     * Android can load the English fallback strings but still choose quantities with the phone's plural rules.
+     * Give the activity, notifications and workers the language of the strings in that case too.
      */
     fun wrap(base: Context): Context {
-        val tag = forced(base)
-
         applyDefault(base)
 
-        if (tag == null) return base
+        val chosen = forced(base)
+        val locales = base.resources.configuration.locales
 
-        val configuration = Configuration(base.resources.configuration)
-            .apply { setLocales(LocaleList(Locale.forLanguageTag(tag))) }
+        if (chosen == null && locales[0].language in SUPPORTED) return base
+
+        val tag = chosen ?: supportedLanguage(locales.toLanguageTags())
+        val configuration = Configuration().apply { setLocale(Locale.forLanguageTag(tag)) }
 
         return base.createConfigurationContext(configuration)
     }

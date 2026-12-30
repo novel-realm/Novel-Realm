@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Style
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,9 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.cardprint.printing.spectralAsset
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
 import com.novelrealm.mobile.core.designsystem.excerpt.onRunningLines
+import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.keyboard.nrOverlayFocus
 import com.novelrealm.mobile.core.designsystem.keyboard.readWhenReady
 import com.novelrealm.mobile.core.designsystem.row.NrActionCell
@@ -97,10 +96,9 @@ internal fun ReaderQuoteCard(content: QuoteCardContent, actions: QuoteCardAction
 private fun QuoteWords(content: QuoteCardContent, close: () -> Unit, modifier: Modifier = Modifier) {
     val assets = LocalContext.current.assets
     val style = remember(assets) {
-        val weight = FontWeight.Medium
-        val font = Font(spectralAsset(weight.weight, italic = false), assets, weight)
+        val font = Font("reader/fonts/spectral/Spectral-Medium.ttf", assets, FontWeight.Medium)
 
-        TextStyle(fontFamily = FontFamily(font), fontWeight = weight, fontSize = WordsSize,
+        TextStyle(fontFamily = FontFamily(font), fontWeight = FontWeight.Medium, fontSize = WordsSize,
             lineHeight = WordsHeight, letterSpacing = WordsTracking)
     }
 
@@ -126,8 +124,8 @@ private fun QuoteActions(fresh: Boolean, actions: QuoteCardActions) {
 
     NrActionRow(listOf(
         remove,
-        NrActionCell(stringResource(R.string.reader_quote_customize_label), colors.ink, actions.customize,
-            Icons.Outlined.Style, CUSTOMIZE_WEIGHT),
+        NrActionCell(stringResource(R.string.ui_card_customize_label), colors.ink, actions.customize,
+            NrGlyphs.QuoteCard, CUSTOMIZE_WEIGHT),
         NrActionCell(stringResource(R.string.common_share), colors.accentInk, actions.share,
             Icons.Outlined.Share, SHARE_WEIGHT),
     ))

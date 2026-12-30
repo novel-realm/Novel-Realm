@@ -13,7 +13,6 @@ import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.DraftReview
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.heading
-import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedNovel
@@ -23,6 +22,7 @@ import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerAction
 import com.novelrealm.mobile.core.ui.gifpicker.picker.GifPickerUiState
 import com.novelrealm.mobile.core.ui.mention.findMentionSpans
 import com.novelrealm.mobile.core.ui.mentionpicker.MentionSuggestionsUiState
+import kotlinx.serialization.Serializable
 
 internal enum class BubbleSheet { Book, Cards, Chapter, Gif }
 
@@ -42,9 +42,13 @@ internal data class BubbleUiState(
     val full: Boolean = false,
     val publishing: Boolean = false,
     val published: Boolean = false,
-    val correcting: Boolean = false,
-    val original: SocialPostResponse? = null,
+    val entry: BubbleNavigation.Entry = BubbleNavigation.Feed,
+    val owner: String? = null,
 ) {
+    val reopening get() = if (active) BubbleAction.Start(entry, full, sheet, owner) else null
+    val correcting = ready && entry is BubbleNavigation.Outbox
+    val original: SocialPostResponse? = if (ready) (entry as? BubbleNavigation.Edit)?.post else null
+
     val stage get() = when {
         !active -> BubbleStage.Disc
         full -> BubbleStage.Full
@@ -63,9 +67,9 @@ internal data class BubbleUiState(
     val canAddCard get() = !editing && (draft.card != null || canAddGif && draft.gif == null) && draft.reviewId == null
     val imagesAllowed get() = context?.imagesAllowed != false
 
+    fun attaching(card: DraftCard): PostDraft = if (canAddCard) draft.withCard(card) else draft
+
     fun attaching(action: BubbleAction): PostDraft = when {
-        action is BubbleAction.PickCard && canAddCard ->
-            draft.withCard(DraftCard(action.quote.id, CardSource.of(action.quote)))
         action is BubbleAction.PickGif && canAddGif -> draft.copy(gif = action.gif)
         action == BubbleAction.RemoveCard && !editing -> draft.withoutCard()
         action == BubbleAction.RemoveReview && !editing -> draft.withoutReview()
@@ -85,7 +89,9 @@ internal data class BubbleUiState(
 }
 
 internal sealed interface BubbleAction {
-    data class Start(val entry: BubbleNavigation.Entry) : BubbleAction
+    @Serializable
+    data class Start(val entry: BubbleNavigation.Entry, val full: Boolean = false, val sheet: BubbleSheet? = null,
+        val owner: String? = null) : BubbleAction
     data object Settled : BubbleAction
     data class Picker(val action: GifPickerAction) : BubbleAction
     data class Write(val text: String, val mentions: Map<Long, String>? = null,

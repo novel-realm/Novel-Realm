@@ -7,18 +7,19 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.sendto.Sending
 import com.novelrealm.mobile.app.shell.ShellRoute
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.ui.backstack.EntryHandles
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
-import com.novelrealm.mobile.feature.quote.forge.ForgeRoute
-import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
+import com.novelrealm.mobile.feature.card.CardRoute
+import com.novelrealm.mobile.feature.forge.editor.ForgeRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
-import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -36,7 +37,7 @@ class CardNavigationTest {
 
     private val api = FakeQuoteApi()
     private val sending = Sending()
-    private val quotes = QuoteRepository(api, unusedApi())
+    private val quotes = QuoteRepository(api)
     private val stack = RouteStack(mutableListOf<NavKey>(ShellRoute), EntryHandles())
     private val passage = CardPassage("The sea.", 3, "Dracula", null, 9, "The letter")
     private val card = CardSource(passage, quoteId = 5, postId = 8)
@@ -61,13 +62,13 @@ class CardNavigationTest {
     @Test
     fun theGalleryKeepsTheCardSwipedToAndThenMovesToItsNeighbour() {
         follow(gallery(first, card, last), editor)
-        stack.handleOf(1)[GALLERY_PAGE] = 2
+        stack.handleOf(1)[CARD_PAGE] = 2
 
         delete(4)
         assertEquals(gallery(card, last).copy(index = 1), stack.places[1].route)
         assertEquals(editor, stack.places[2].route)
 
-        stack.handleOf(1)[GALLERY_PAGE] = 0
+        stack.handleOf(1)[CARD_PAGE] = 0
         delete(5)
         stack.pop()
         assertEquals(gallery(last), stack.top)
@@ -144,5 +145,6 @@ class CardNavigationTest {
         compose.waitForIdle()
     }
 
-    private fun gallery(vararg cards: CardSource) = GalleryRoute.cards(cards.toList(), 0, 7, "Mira")
+    private fun gallery(vararg cards: CardSource) =
+        CardRoute.of(cards.map { ShownCard(it, CardOrigin.Quote(checkNotNull(it.quoteId))) })
 }

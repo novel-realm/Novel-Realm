@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.api.QuoteApi
-import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.mobile.core.data.quotecreation.QuoteCreations
 import com.novelrealm.mobile.core.network.dataOrNull
@@ -97,6 +96,6 @@ class QuoteRepositoryTest {
                 .addInterceptor { server.intercept(it).newBuilder().code(code).build() }.build())
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
-        return QuoteRepository(retrofit.create(QuoteApi::class.java), retrofit.create(QuoteCardApi::class.java))
+        return QuoteRepository(retrofit.create(QuoteApi::class.java))
     }
 }

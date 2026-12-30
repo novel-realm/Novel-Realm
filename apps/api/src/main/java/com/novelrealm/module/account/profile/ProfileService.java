@@ -1,5 +1,6 @@
 package com.novelrealm.module.account.profile;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -110,37 +111,43 @@ class ProfileService {
         user.replacePassword(passwordEncoder.encode(request.newPassword()));
     }
 
-    @Transactional
     UserResponse replaceImage(String email, ProfileImageKind kind, MultipartFile file) {
-        UserEntity user = lockedOwnUser(email);
-        String previous = kind.urlOf(user);
-        policy.record(user.getId(), CommunityPolicyService.Action.PROFILE);
-        kind.setUrl(user, fileStorageService.storeImage(file, user.getId(), kind.directory(), kind.maximumMegabytes()));
+        Long owner = ownUser(email).getId();
+        String path = fileStorageService.storeImage(file, owner, kind.directory(), kind.maximumMegabytes());
 
-        if (previous != null) {
-            fileStorageService.deleteAfterCommit(previous);
-        }
+        return fileStorageService.attach(path, () -> {
+            UserEntity user = lockedOwnUser(email);
 
-        return ownResponse(user);
+            if (!owner.equals(user.getId())) {
+                throw new UserNotFoundException(owner);
+            }
+
+            policy.record(owner, CommunityPolicyService.Action.PROFILE);
+
+            return setImage(user, kind, path);
+        });
     }
 
     @Transactional
     UserResponse removeImage(String email, ProfileImageKind kind) {
-        UserEntity user = lockedOwnUser(email);
+        return setImage(lockedOwnUser(email), kind, null);
+    }
+
+    private UserResponse setImage(UserEntity user, ProfileImageKind kind, @Nullable String path) {
         String previous = kind.urlOf(user);
 
         if (previous != null) {
             fileStorageService.deleteAfterCommit(previous);
         }
 
-        kind.setUrl(user, null);
+        kind.setUrl(user, path);
 
         return ownResponse(user);
     }
 
     /**
      * Keep the author of shared content. Flush before the synchronous listeners so they see a deleted account,
-     * then preserve exactly the files still attached to its publications.
+     * then preserve exactly the files still attached to its messages and publications.
      */
     @Transactional
     void deleteAccount(String email) {

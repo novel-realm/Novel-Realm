@@ -29,7 +29,7 @@ class CaseThreadService {
                     AND (a.id = :thread OR a.parent_id = :thread)
                 UNION ALL
                 SELECT p.id, p.author_id, true, :kind = 'POST', coalesce(nullif(p.body, ''), v.body, q.quoted_text)
-                FROM social_post p LEFT JOIN review v ON v.id = p.review_id LEFT JOIN passage_annotation q ON q.id = p.quote_id
+                FROM social_post p LEFT JOIN review v ON v.id = p.review_id LEFT JOIN quote_print q ON q.id = p.print_id
                 WHERE :kind IN ('POST', 'REPLY') AND p.id = :thread
                 UNION ALL
                 SELECT y.id, y.author_id, false, :kind = 'REPLY' AND y.id = :target, nullif(y.body, '')

@@ -66,9 +66,6 @@ class ProfileActivityViewModel(handle: SavedStateHandle, private val content: Pr
             }
             else -> pager.change { items -> items.after(change).filterNot { it.deleted } }
         }
-
-        // A quote's remaining caption joins Activity for the first time once its card leaves the grid.
-        if (member.owner && change is PostChange.Detached && change.kind == SocialPostKind.QUOTE) pager.refresh()
     }
 
     fun onAction(action: ProfileActivityAction) {

@@ -31,6 +31,7 @@ import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -144,9 +145,10 @@ class QuoteDrawerTest {
 
     @Composable
     private fun Drawer(page: suspend (QuoteSelection, Int) -> PageResponseQuoteResponse) = NovelRealmTheme {
-        val drawer = rememberQuoteDrawerState({ selection, number -> ApiResult.Success(page(selection, number)) },
-            { ApiResult.Success(listOf(NovelQuoteCountResponse(3, 15, null, "Dracula"))) })
+        val drawer = rememberQuoteDrawerState(QuoteReads({ selection, number ->
+            ApiResult.Success(page(selection, number))
+        }, { ApiResult.Success(listOf(NovelQuoteCountResponse(3, 15, null, "Dracula"))) }, { emptyFlow() }))
 
-        QuoteDrawer(drawer, AttachmentRequest.Quotes(QuoteUse.OPEN) {}, { _, _ -> null }, rememberSheetExit {})
+        QuoteDrawer(drawer, AttachmentRequest.Quotes(QuoteUse.OPEN) {}, rememberSheetExit {})
     }
 }

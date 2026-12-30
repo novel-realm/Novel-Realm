@@ -18,7 +18,6 @@ import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
-import com.novelrealm.mobile.testing.unusedApi
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,7 +45,7 @@ class QuotePanelTest {
     private val words = QuoteRange.inBlock(0, 3, 9)
 
     private fun viewModelOf(chapterId: Long) =
-        ChapterQuoteViewModel(chapterId, QuoteRepository(api, unusedApi()), anchors)
+        ChapterQuoteViewModel(chapterId, QuoteRepository(api), anchors)
 
     @Test
     fun theServerIdArrivingAfterThePageBindsBothLinesAndCardToTheLinkedChapter() {

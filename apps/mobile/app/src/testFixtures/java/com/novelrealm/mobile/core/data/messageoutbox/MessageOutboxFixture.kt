@@ -3,7 +3,9 @@ package com.novelrealm.mobile.core.data.messageoutbox
 import com.novelrealm.client.api.DirectMessageApi
 import com.novelrealm.client.model.DirectMessageRequest
 import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
 import com.novelrealm.mobile.core.data.composer.LocalDraftStore
+import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messagework.MessageWork
 import com.novelrealm.mobile.testing.unusedApi
@@ -60,8 +62,10 @@ internal class MessageOutboxFixture(private val scope: CoroutineScope, root: Fil
 
     fun store() = MessageOutboxStore(drafts) { account }
 
-    fun outbox(store: MessageOutboxStore = store()) =
-        MessageOutboxRepository(scope, store, MessageRepository(server, unusedApi()), work)
+    fun outbox(store: MessageOutboxStore = store(), cards: PrintSender = PrintSender.unavailable,
+        conversations: ConversationRepository = ConversationRepository(unusedApi())) =
+        MessageOutboxRepository(scope, store,
+            OutboxServices(MessageRepository(server, unusedApi()), conversations, cards), work)
 }
 
 /** In the background of the test, which would otherwise never end while a message still waits. */

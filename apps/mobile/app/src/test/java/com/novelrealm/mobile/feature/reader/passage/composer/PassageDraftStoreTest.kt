@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.reader.passage.composer
 
+import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.PassageCommentResponse
 import com.novelrealm.mobile.core.data.account.userRepository
@@ -24,6 +25,7 @@ import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.comment.discussion.replySnippet
+import com.novelrealm.mobile.feature.reader.passage.social.PassageThreadStore
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 import com.novelrealm.mobile.feature.reader.passage.social.dispatch
@@ -70,9 +72,30 @@ class PassageDraftStoreTest {
 
     private fun updates() = DiscussionUpdatesRepository(chapterLiveRepository(), notificationRepository())
 
-    private fun passage(drafts: DraftFolder?) = PassageSocialViewModel(CHAPTER_ID,
-        PassageRepository(FakePassageActivityApi(), passageApi), updates(), composer(),
-        AnchorRepository(FakeAnnotationAnchorApi()), drafts)
+    private fun passage(drafts: DraftFolder?, saved: SavedStateHandle = SavedStateHandle()) =
+        PassageSocialViewModel(CHAPTER_ID, PassageRepository(FakePassageActivityApi(), passageApi),
+            updates(), composer(), AnchorRepository(FakeAnnotationAnchorApi()), PassageThreadStore(drafts, saved))
+
+    @Test
+    fun theReopenedParagraphRecoversTheReplyAndItsText() = runTest {
+        val drafts = LocalDraftStore(backgroundScope, { folder.root }) { 10L }
+        val saved = SavedStateHandle()
+        val paul = passageComment(id = 33L, body = "Paul")
+        thread = listOf(paul)
+
+        val before = passage(drafts.open(), saved)
+        before.onAction(PassageSocialAction.OpenThread(BLOCK))
+        before.replyTo(paul)
+        before.dispatch(DiscussionAction.ChangeDraft("One more thing"))
+        runCurrent()
+
+        val after = passage(drafts.open(), saved)
+        runCurrent()
+
+        assertEquals(BLOCK, after.uiState.value.threadBlock)
+        assertEquals(paul.id, after.uiState.value.discussion.reply?.toCommentId)
+        assertEquals("One more thing", after.uiState.value.discussion.draft)
+    }
 
     @Test
     fun eachPersonAnsweredOnAPassageKeepsTheirOwnTextAfterARestart() = runTest {

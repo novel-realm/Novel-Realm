@@ -3,7 +3,6 @@ package com.novelrealm.mobile.core.data.messagework
 import com.novelrealm.mobile.core.data.messageoutbox.AUTHOR
 import com.novelrealm.mobile.core.data.messageoutbox.FakeMessageServer
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
-import com.novelrealm.mobile.core.data.messageoutbox.deliverAll
 import com.novelrealm.mobile.core.data.messageoutbox.outboxFixture
 import com.novelrealm.mobile.core.data.messageoutbox.stored
 import com.novelrealm.mobile.core.data.messageoutbox.write

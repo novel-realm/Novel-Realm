@@ -100,6 +100,28 @@ class DirectMessageTakedownServiceIntegrationTest {
                 .params(message, answer).query(Long.class).single()).isEqualTo(2);
     }
 
+    @Test
+    void aRemovedQuoteKeepsItsPrintToComeBackWithIt() throws Exception {
+        var rows = new Rows(jdbc);
+        long chapter = rows.chapter(rows.novel("Tides", "royalroad", 1), 1);
+        long quote = jdbc.sql("""
+                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind,
+                    quoted_text, created_at)
+                VALUES (?, ?, 0, 'hash', 0, 9, 'QUOTE', 'High tide', now()) RETURNING id
+                """).params(chapter, sender).query(Long.class).single();
+        long sent = sent(sender, """
+                {"clientId": "%s", "kind": "QUOTE", "objectId": %d}
+                """.formatted(UUID.randomUUID(), quote));
+        var before = api.get(sender, messages);
+        assertThat(before.toString()).contains("High tide");
+
+        assertThat(takedowns.hide(sent)).isTrue();
+        assertThat(api.get(sender, messages).toString()).doesNotContain("High tide");
+
+        takedowns.restore(sent);
+        assertThat(api.get(sender, messages)).isEqualTo(before);
+    }
+
     private void withdraw(long member, long id) throws Exception {
         assertThat(api.call(member, "DELETE", messages + "/" + id + "/everyone", null).status()).isEqualTo(204);
     }
@@ -110,9 +132,13 @@ class DirectMessageTakedownServiceIntegrationTest {
     }
 
     private long send(long member, String text, @Nullable Long repliedTo) throws Exception {
-        var answered = api.call(member, "POST", messages, """
+        return sent(member, """
                 {"clientId": "%s", "kind": "TEXT", "text": "%s", "replyToId": %s}
                 """.formatted(UUID.randomUUID(), text, repliedTo));
+    }
+
+    private long sent(long member, String body) throws Exception {
+        var answered = api.call(member, "POST", messages, body);
         assertThat(answered.status()).as(answered.body()).isEqualTo(201);
 
         return answered.json().get("id").asLong();

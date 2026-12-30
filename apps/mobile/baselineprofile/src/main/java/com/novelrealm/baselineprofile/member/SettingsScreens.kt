@@ -31,7 +31,7 @@ enum class SettingsPage(
     About(By.text("À propos"), By.text("Licences open source")),
 
     BlockedMembers(By.text("Membres bloqués"), BLOCKED_MEMBERS),
-    Licenses(By.text("Licences open source"), By.text("Spectral")),
+    Licenses(By.text("Licences open source"), By.text("An Eruption of Vesuvius")),
     LicenseText(By.text("AndroidX · annotation"), By.textContains("Apache License"), scrolls = true),
 }
 

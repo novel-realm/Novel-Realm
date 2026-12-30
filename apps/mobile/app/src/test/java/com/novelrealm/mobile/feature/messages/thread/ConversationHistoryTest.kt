@@ -365,6 +365,20 @@ class ConversationHistoryTest {
     }
 
     @Test
+    fun aPostRemovedByModerationLosesItsCardInAnOpenConversationEvenFarFromTheEnd() = runTest {
+        val history = scrolledBack()
+        val shared = openPost.copy(id = 1)
+        val removed = shared.copy(post = post.copy(available = false, excerpt = null, bookTitle = null))
+        state = state.copy(messages = listOf(shared) + page.drop(1), revealed = setOf(shared.id))
+        page = listOf(removed) + page.drop(1)
+
+        history.refresh(setOf(changed(EventKind.UPDATED, shared.id)))
+
+        assertEquals(removed, state.messages.first())
+        assertEquals(emptySet<Long>(), state.revealed)
+    }
+
+    @Test
     fun moreNewMessagesThanAPageHoldsLeaveNoHole() = runTest {
         val history = scrolledBack()
         page = page + (7L..9L).map { ordinary.copy(id = it) }

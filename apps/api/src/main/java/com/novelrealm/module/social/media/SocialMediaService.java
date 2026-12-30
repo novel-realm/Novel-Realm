@@ -3,18 +3,17 @@ package com.novelrealm.module.social.media;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.novelrealm.module.account.directory.CommunityPolicyService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.platform.storage.FileStorageService;
+import com.novelrealm.platform.storage.ImageEncodingService.EncodedImage;
 
 @Service
 @Transactional
 class SocialMediaService {
 
     static final String DIRECTORY = "posts";
-    static final int MAXIMUM_MEGABYTES = 8;
 
     private final JdbcClient jdbc;
     private final SocialAccessService access;
@@ -29,13 +28,12 @@ class SocialMediaService {
         this.storage = storage;
     }
 
-    /** Whatever the client sent, the stored image is a fresh JPEG: no metadata, no location, at most 2 048 px. */
-    SocialMediaResponse upload(String email, MultipartFile file) {
+    /** The stored image is a fresh JPEG, whatever the client sent: no metadata, no location, at most 2 048 px. */
+    SocialMediaResponse upload(String email, EncodedImage image) {
         long owner = access.viewer(email);
         access.lockMembers(owner, owner);
         limits.record(owner, CommunityPolicyService.Action.IMAGE);
 
-        var image = storage.readEncodedImage(file, MAXIMUM_MEGABYTES);
         String url = storage.storeBytes(image.jpeg(), owner, DIRECTORY, "jpg");
         long id = jdbc.sql("""
                 INSERT INTO social_media(owner_id, url, width, height, colour) VALUES (?, ?, ?, ?, ?) RETURNING id

@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.card.shown.asArticle
 import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingHeaderState
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
@@ -143,7 +144,7 @@ private fun FeedPost(post: SocialPostResponse, revealed: Boolean, hooks: FeedRow
         ))
     }
 
-    PostArticle(post, events, modifier, post.postVeil(revealed))
+    PostArticle(remember(post) { post.asArticle() }, events, modifier, post.postVeil(revealed))
 }
 
 /**

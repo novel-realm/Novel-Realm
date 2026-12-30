@@ -20,28 +20,29 @@ import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
-/** The native slider handles keyboard steps, RTL dragging and the accessibility set-progress action. */
+internal val NrSliderThumb = NrSpace.lg
+
+/**
+ * The native slider handles keyboard steps, RTL dragging and the accessibility set-progress action. [onSettle] says
+ * that the finger or the key has left.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NrSlider(
     spec: NrSliderSpec,
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    onSettle: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val accent = if (spec.enabled) colors.primary else colors.outline
     val fraction = ((spec.value - spec.range.start) / (spec.range.endInclusive - spec.range.start)).coerceIn(0f, 1f)
-    // The value stays the caller's: the slider reports a drag through onValueChange and shows what comes back.
-    val state = remember(spec.steps, spec.range) { SliderState(steps = spec.steps, trackRange = spec.range) }
-    state.value = spec.value
 
     Slider(
-        state = state, onValueChange = onChange, enabled = spec.enabled,
-        modifier = modifier.semantics(mergeDescendants = true) {
-            contentDescription = spec.label
-            stateDescription = spec.valueLabel
-        }.fillMaxWidth().height(NrSize.touch),
-        thumb = { Box(Modifier.size(NrSpace.lg).background(accent, NrShape.circle)) },
+        state = rememberSliderState(spec), onValueChange = onChange, enabled = spec.enabled,
+        onValueChangeFinished = onSettle,
+        modifier = modifier.sliderTarget(spec),
+        thumb = { Box(Modifier.size(NrSliderThumb).background(accent, NrShape.circle)) },
         track = {
             Box(Modifier.fillMaxWidth().height(NrSpace.xs).clip(NrShape.pill).background(colors.outlineVariant)) {
                 Box(Modifier.fillMaxWidth(fraction).height(NrSpace.xs).background(accent))
@@ -49,6 +50,22 @@ internal fun NrSlider(
         },
     )
 }
+
+/** The value stays the caller's: the slider reports a drag through onValueChange and shows what comes back. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberSliderState(spec: NrSliderSpec): SliderState {
+    val state = remember(spec.steps, spec.range) { SliderState(steps = spec.steps, trackRange = spec.range) }
+    state.value = spec.value
+
+    return state
+}
+
+/** What a slider says to a screen reader, on a target as tall as a finger. */
+internal fun Modifier.sliderTarget(spec: NrSliderSpec): Modifier = semantics(mergeDescendants = true) {
+    contentDescription = spec.label
+    stateDescription = spec.valueLabel
+}.fillMaxWidth().height(NrSize.touch)
 
 /** Playback and reading positions have a continuous 0..1 range and a live value supplied by the page. */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -41,12 +41,8 @@ sealed interface PostChange {
         override fun remaining(post: SocialPostResponse): SocialPostResponse? = null
     }
 
-    data class Detached(val kind: SocialPostKind, val sourceId: Long) : Removal {
-        override fun matches(post: SocialPostResponse): Boolean = when (kind) {
-            SocialPostKind.QUOTE -> post.content?.quoteId == sourceId
-            SocialPostKind.REVIEW -> post.content?.reviewId == sourceId
-            else -> false
-        }
+    data class ReviewDetached(val sourceId: Long) : Removal {
+        override fun matches(post: SocialPostResponse) = post.content?.reviewId == sourceId
 
         override fun remaining(post: SocialPostResponse): SocialPostResponse? {
             val words = post.content?.takeIf { !it.text.isNullOrBlank() }

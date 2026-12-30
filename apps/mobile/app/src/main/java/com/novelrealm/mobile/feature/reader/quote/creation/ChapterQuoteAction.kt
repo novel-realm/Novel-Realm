@@ -16,6 +16,9 @@ sealed interface ChapterQuoteAction {
 
     data object CloseCard : OnPage
 
+    /** The card leaves for the destination that was asked of it. */
+    data object LeaveCard : OnPage
+
     data class RequestDestination(val destination: QuoteDestination) : OnPage
 
     data object Save : ChapterQuoteAction

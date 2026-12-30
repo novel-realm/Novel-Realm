@@ -4,8 +4,8 @@ import com.novelrealm.mobile.core.data.messageoutbox.MESSAGE_LIMIT
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.core.ui.sendto.merged
 import java.util.UUID
 import kotlinx.serialization.Serializable

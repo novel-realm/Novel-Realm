@@ -31,7 +31,7 @@ import org.junit.Test
 class QuoteEditsTest {
     private val deleted = mutableListOf<Long>()
     private val api = FakeQuoteApi().apply { onDelete = { deleted += it } }
-    private val quotes = QuoteRepository(api, unusedApi())
+    private val quotes = QuoteRepository(api)
     private var reads = 0
     private val tile = QuoteTile(9, CardPassage("Le monde se tait.", 3, "Shadow Slave", null, 9, "Wishful Thinking"),
         quoteId = 9, postId = null, saved = true)
@@ -58,7 +58,7 @@ class QuoteEditsTest {
     fun aPinArrivingAfterTheQuoteWasHiddenOnlyReturnsOnUndo() {
         val waiting = CompletableDeferred<Unit>()
         val feed = object : SocialFeedApi by unusedApi() {
-            override suspend fun post(id: Long, preview: Boolean?) =
+            override suspend fun profileQuote(id: Long, preview: Boolean?, reveal: Boolean?) =
                 socialPost(id, kind = SocialPostKind.QUOTE).also { waiting.await() }
         }
 
@@ -125,7 +125,7 @@ class QuoteEditsTest {
         posts.load(true)
         saved.change { listOf(tile) }
         local.update { it.copy(pinned = published) }
-        edits.follow {}
+        edits.follow()
 
         quotes.delete(tile.id)
 
@@ -136,16 +136,14 @@ class QuoteEditsTest {
     }
 
     @Test
-    fun aQuoteKeptFromAChapterReadsTheSavedQuotesAgainAndPrintsItsTilesAnew() = runTest {
-        val reprinted = mutableListOf<Long>()
+    fun aQuoteKeptFromAChapterReadsTheSavedQuotesAgain() = runTest {
         val edits = edits()
 
-        edits.follow { reprinted += it }
+        edits.follow()
         api.onCreate = { chapterId, _ -> quote(10, 3, chapterId) }
         quotes.keep(9, CreateQuoteRequest(blockIndex = 0, endOffset = 4, startOffset = 0))
 
         assertEquals(2, reads)
-        assertEquals(listOf(10L), reprinted)
         scope.cancel()
     }
 }

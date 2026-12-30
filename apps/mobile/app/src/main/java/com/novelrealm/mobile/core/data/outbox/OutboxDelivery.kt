@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.outbox
 
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.card.prints.delivery.withPrint
 import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.network.ApiResult
@@ -42,8 +43,6 @@ internal class OutboxDelivery(
     suspend fun run() {
         val uploaded = upload(draft)?.takeIf { track.holds() } ?: return
 
-        uploaded.card?.let { servers.steps.cards(it.quoteId) }
-
         val book = uploaded.book?.takeIf { uploaded.card == null && it.localNovelId > 0 }
         val link = book?.let { servers.steps.links(it.localNovelId, it.veilingChapterId) }
 
@@ -54,9 +53,28 @@ internal class OutboxDelivery(
         if (track.holds()) publish(uploaded, link?.book)
     }
 
+    private suspend fun send(post: PostDraft, link: LinkedBook?): ApiResult<SocialPostResponse> {
+        val card = post.card
+        val print = card?.print ?: return servers.publications.publishPost(post.key, post.request(link))
+
+        if (print.id == null) progress(0f)
+
+        return servers.steps.cards.withPrint(card.quoteId, print) { ready ->
+            val prepared = post.copy(card = card.copy(print = ready))
+
+            if (ready != print) {
+                progress(1f)
+                track.uploaded(prepared)
+            }
+
+            if (track.holds()) servers.publications.publishPost(post.key, prepared.request())
+            else ApiResult.Error(null, "Session ended")
+        }
+    }
+
     /** The server drops an image that no post took within a day: the files kept here then go once more. */
     private suspend fun publish(post: PostDraft, link: LinkedBook?) {
-        val first = servers.publications.publishPost(post.key, post.request(link))
+        val first = send(post, link)
 
         if (first !is ApiResult.Error || first.reason != "IMAGE_EXPIRED") return settle(first)
 

@@ -79,9 +79,9 @@ private fun QuoteCardEffect(screen: ReaderScreenState, onAction: (ReaderAction) 
         screen.chrome.hideBars()
 
         val target = card.destination ?: return@SideEffect
-        val source = card.quote.source() ?: return@SideEffect
+        val source = card.quote.source ?: return@SideEffect
 
-        screen.quote.closeCard()
+        screen.quote.leaveCard()
         onAction(when (target) {
             QuoteDestination.Customize -> ReaderAction.CreateCard(source)
             QuoteDestination.Share -> ReaderAction.ShareQuote(source)

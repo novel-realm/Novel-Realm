@@ -49,7 +49,7 @@ import com.novelrealm.mobile.core.ui.paging.LoadMoreEffect
 import com.novelrealm.mobile.core.ui.paging.NextPageFooter
 import com.novelrealm.mobile.core.ui.sendto.Recipient
 import com.novelrealm.mobile.core.ui.sendto.RecipientCell
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.feature.messages.chrome.NewSearchEffect
 
 private val CELL = NrAvatarSize.card + NrSpace.xxl

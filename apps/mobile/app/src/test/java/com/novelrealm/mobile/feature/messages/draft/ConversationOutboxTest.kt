@@ -67,7 +67,7 @@ internal open class ConversationOutboxTestBase {
     protected fun opened(): ConversationOutbox {
         val updates = ConversationUpdates({ state }) { state = it(state) }
         val screen = ConversationOutbox(updates, messages) { refreshed += it }
-        scope.launch { screen.follow(chat.id) }
+        scope.launch { screen.follow(chat) }
 
         return screen
     }

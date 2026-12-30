@@ -8,9 +8,9 @@ A post can contain up to 1,000 characters and one attachment. The attachment can
 
 Publishing and attaching images follow the [community rules and limits](../architecture/security.md#community-contributions) from the first day of membership. `GET /api/social/composer` says whether the member accepted the rules and may attach an image; its three suggestions stay null, for the apps already installed that expect their fields.
 
-On Android, tap the quill in the bottom corner of the feed to write. The button widens into a field above the keyboard. Typing or attaching something reveals the tools and **Publier**. Drag up or tap **Agrandir** to see the whole post. **Réduire** brings it back above the feed. The keyboard can close while the post stays open. Back or a tap outside the bubble returns to the same place and keeps the draft. While writing, the feed stays still. With a keyboard, Tab and Shift+Tab move between controls, Escape dismisses the suggestions or the bubble, and Ctrl+Enter publishes.
+On Android, tap the quill in the bottom corner of the feed to write. The button widens into a field above the keyboard. Typing or attaching something reveals the tools and **Publier**. Drag up or tap **Agrandir** to see the whole post. **Réduire** brings it back above the feed. The keyboard can close while the post stays open. Back or a tap outside the bubble returns to the same place and keeps the draft. If Android stops the app in the background while the bubble is open, returning to the app reopens the same draft, edit or failed post. While writing, the feed stays still. With a keyboard, Tab and Shift+Tab move between controls, Escape dismisses the suggestions or the bubble, and Ctrl+Enter publishes.
 
-**Publier** in La Forge, including a passage quoted in the reader, the profile’s quote action and **Publier dans le Fil** on a review open the same bubble over the current screen. The post outbox opens it with **Modifier**. Publishing from any of these places returns to the top of the feed, where the post or its outbox row appears.
+Choose **Partager** on your quote, then **Publier dans le Fil**. The same bubble opens over the reader, La Forge or the card viewer. **Publier dans le Fil** on a review also opens it. The post outbox opens it with **Modifier**. Publishing from any of these places returns to the top of the feed, where the post or its outbox row appears.
 
 In the small bubble, an attachment takes one line under the words. Tap **Roman entier** to choose a chapter. The full view shows the heading and cover background, the review with its stars and text, the printed quote or the photo grid. The cross removes the item. **Spoiler** marks the post. Photos, a GIF, a quote and a review are mutually exclusive. A quote or review supplies its own book. Tools that cannot apply are dimmed.
 
@@ -22,7 +22,7 @@ On Android, press and hold your post in the feed, on its page or in **Activité*
 
 The post composer and [direct messages](messaging.md#shared-posts-and-quotes) share three attachment drawers in `core/ui/attachment`. The novel drawer lists the last five books read, then the rest of the library in title order. Search also finds books opened without adding them. A tap links the whole novel. The chapter drawer opens near the reader's place and keeps the whole novel available during a search. It uses the list on the phone when available and requests the server list otherwise. Its filters and sort order last only while the drawer is open.
 
-The quote drawer shows the member's cards as printed by La Forge. It searches the words and titles and pages through all matches. Choosing novels in the filter narrows the results immediately. Linking a novel in the composer leaves this filter alone. A published quote is labelled and remains available to share in a message. The menu of the reader opens the same drawer, where a tap [leads to the sentence in its chapter](reading.md#passage-anchors).
+The quote drawer shows the member's cards as printed by La Forge. It searches the words and titles and pages through all matches. Choosing novels in the filter narrows the results immediately. Linking a novel in the composer leaves this filter alone. A published quote is labelled and remains available to share in a message. The reader’s **Mes citations** opens the same drawer. Tap a thumbnail to open the [full card](community.md#a-card-alone-on-the-screen) or the words to [go to the passage](reading.md#passage-anchors).
 
 `POST /api/social/posts` publishes a post under an `Idempotency-Key` header, the key of the draft on the device. The API keeps a receipt of each key in `social_post_receipt`, with a fingerprint of the request, so that a retry after a lost answer returns the post already published instead of a second one. A key replayed with another content answers `409`, and a key whose post was deleted since answers `410`. [The post outbox](#the-post-outbox) shows how the app relies on this.
 
@@ -44,7 +44,7 @@ A refresh of the feed reads it again from its first page, at most 60 posts down,
 
 Each post behind [the spoiler gate](reading.md#the-spoiler-gate) or marked **Spoiler** keeps its own row. The author, novel, chapter number and rating remain visible. The words, images and chapter title stay hidden until **Afficher**. A single tap reveals both kinds of spoiler, asking the server only when it withheld content. The writer sees their own post. For an unnumbered chapter the label reads **Un chapitre que vous n’avez pas lu** (a chapter you have not read).
 
-In the feed, profile activity and on the post page, **modifié** appears beside the original publication time after an edit. A GIF uses its preview when animations are off. A novel opens from its heading. **Ajouter à la bibliothèque** uses Explorer’s category choices and duplicate checks. A review follows the book and stars. La Forge prints a quote at the width of the post, in its author’s chosen proportions. **Afficher plus** expands long text in place. The opened post shows the full text. Hold your own caption for **Copier le texte** or select text in another member’s caption.
+In the feed, profile activity and on the post page, **modifié** appears beside the original publication time after an edit. A GIF uses its preview when animations are off. A novel opens from its heading. **Ajouter à la bibliothèque** uses Explorer’s category choices and duplicate checks. A review follows the book and stars. A quote shows the print kept by the post at its original aspect ratio. Tap it to open the full card. **Afficher plus** expands long text in place. The opened post shows the full text. Hold your own caption for **Copier le texte** or select text in another member’s caption.
 
 The Activity tab keeps its timeline and shares the feed’s image grid and spoiler veil. Tapping an image opens the same gallery at the selected image, which shows a spinner while the image loads and a broken picture when it cannot. A veiled post keeps its discussion and reply bar hidden until the reader reveals it. A tap on the comment button waits for that reveal before scrolling to the discussion.
 
@@ -60,9 +60,11 @@ An administrator can move a misplaced spoiler to a chapter of its novel (`PUT /a
 
 ## Replies and reactions
 
-Removing a review or quote also removes its attachment from the feed. A separate caption remains a post with its own likes and replies. The API returns the original kind and sets `attachmentDeleted` so the app can label the missing attachment. A withdrawn quote leaves the profile grid and loses its pin. The discussion keeps its original audience, chapter link and the last mark of the attachment.
+A quote post keeps the print selected at publication, including the passage, its chapter, the words and any image. Send `quoteId` and optionally `printId` to publish one of the author's prints for that quote. Without a print id the server takes the current card, or records a plain quote. Only one post can use a given saved quote. Changing the card or deleting the private quote leaves the post, its pin, replies and likes intact. The spoiler mark follows the quote until deletion, then keeps its last value. The [passage](reading.md#passage-anchors) remains available through `GET /api/social/posts/{id}/anchor`.
 
-When the author withdraws the whole post, or removing an attachment leaves no caption, the post loses its contents and likes. A reader who can see a reply still sees the thread in the feed, with a neutral placeholder (`deleted`) instead of the original post. Replies remain open. The placeholder disappears with the last visible reply and never appears as a publication on the author's profile. Removing a post alone leaves the original review or saved quote intact.
+Removing a review detaches it from the feed. A separate caption remains a post with its own likes and replies. The API returns the original kind and sets `attachmentDeleted` so the app can label the missing review. The discussion keeps its original audience, chapter link and the last mark of the review.
+
+When the author withdraws the whole post, or removing a review leaves no caption, the post loses its contents and likes. A reader who can see a reply still sees the thread in the feed, with a neutral placeholder (`deleted`) instead of the original post. Replies remain open. The placeholder disappears with the last visible reply and never appears as a publication on the author's profile. Removing a post alone leaves the original review or saved quote intact.
 
 Anyone who can read the post can join its [discussion](community.md#post-comments) after accepting the community terms, within the usual comment limits. New comments inherit the audience of the post, even when their author has a private profile. [Replies protected before the migration](../architecture/data.md#feed) keep their additional audience check. A block, mute or report that hides a root also hides the replies under it. The feed's `replyCount` counts exactly the live messages the reader would see in the open discussion.
 
@@ -121,7 +123,7 @@ While a profile is visible, the app checks its header, follow status and access 
 
 The Android profile editor stores unfinished pseudo, bio and customization changes on the device under the signed-in account. Saving or explicitly discarding a draft clears the corresponding changes. Drafts stay on the phone after a sign-out and come back at the next sign-in, unless the member asks to remove the data of the phone. Unsaved avatar and banner files are outside this recovery path.
 
-The pinned quote, which the grid shows apart from its pages, uses the same reveal as the other posts. When a reveal request fails, the app keeps the veil and shows the reason below it so the reader can try again.
+The profile grid shows every card whole in cells of the same shape, a square or a story one over its own blurred picture. It reads the current card with `GET /api/members/{id}/posts?kind=QUOTE`. The pin and a revealed tile use `GET /api/social/posts/{id}/profile-quote` with optional `preview` and `reveal`. Both fall back to the published print after the quote is deleted. The feed, individual post and links sent in conversations always show the published print. A failed reveal leaves the veil in place.
 
 The publication count in the profile header matches the notes and reviews visible to that visitor in **Activité**. Quotes have their own tab. The count excludes withdrawn threads and posts the visitor hid or reported. A post taken down by moderation counts only for its author.
 
@@ -179,7 +181,8 @@ sequenceDiagram
     Outbox->>Drafts: save(draft with the media id)
   end
   opt The post carries a quote card the server lacks
-    Outbox->>API: PUT /api/quotes/{quoteId}/card
+    Outbox->>API: POST /api/quotes/{quoteId}/card/prints
+    API-->>Outbox: Print id for the post
   end
   opt The post names a novel of the phone
     Outbox->>API: Sync flush, then the expedited link of the novel

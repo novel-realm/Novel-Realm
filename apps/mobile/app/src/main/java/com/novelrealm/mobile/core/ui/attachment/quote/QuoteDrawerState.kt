@@ -15,11 +15,13 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.attachment.drawer.QuoteUse
 import com.novelrealm.mobile.core.ui.attachment.drawer.rememberDrawer
+import com.novelrealm.mobile.core.ui.card.picture.CardFace
 import com.novelrealm.mobile.core.ui.error.toUiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -28,18 +30,27 @@ private const val SEARCH_DELAY_MS = 220L
 @Serializable
 internal data class QuoteSelection(val query: String = "", val novels: Set<Long> = emptySet())
 
+/** Where the drawer reads the quotes of the member, and their [cards], which a phone may have before the server. */
+internal class QuoteReads(
+    val page: suspend (QuoteSelection, Int) -> ApiResult<PageResponseQuoteResponse>,
+    val counts: suspend () -> ApiResult<List<NovelQuoteCountResponse>>,
+    val cards: (List<QuoteResponse>) -> Flow<Map<Long, CardFace>>,
+)
+
 @Stable
 internal class QuoteDrawerState(
     private val scope: CoroutineScope,
-    private val page: suspend (QuoteSelection, Int) -> ApiResult<PageResponseQuoteResponse>,
-    private val counts: suspend () -> ApiResult<List<NovelQuoteCountResponse>>,
+    private val reads: QuoteReads,
     initial: QuoteSelection = QuoteSelection(),
 ) {
     private var request: Job? = null
     private var counting: Job? = null
+    private var following: Job? = null
     private var more = true
 
     var quotes by mutableStateOf<List<QuoteResponse>>(emptyList())
+        private set
+    var cards by mutableStateOf<Map<Long, CardFace>>(emptyMap())
         private set
     var selection by mutableStateOf(initial)
         private set
@@ -73,7 +84,7 @@ internal class QuoteDrawerState(
 
         countError = null
         counting = scope.launch {
-            when (val result = counts()) {
+            when (val result = reads.counts()) {
                 is ApiResult.Success -> novels = result.data
                 is ApiResult.Error -> countError = result.toUiText()
             }
@@ -94,6 +105,7 @@ internal class QuoteDrawerState(
         request?.cancel()
         selection = filter
         nextPage = 0
+        following?.cancel()
         quotes = emptyList()
         load(typing)
     }
@@ -108,12 +120,12 @@ internal class QuoteDrawerState(
         request = scope.launch {
             if (typing) delay(SEARCH_DELAY_MS)
 
-            val answer = page(filter, number)
+            val answer = reads.page(filter, number)
             ensureActive()
 
             when (answer) {
                 is ApiResult.Success -> {
-                    quotes = (quotes + answer.data.content).distinctBy { it.id }
+                    show((quotes + answer.data.content).distinctBy { it.id })
                     nextPage = number + 1
                     more = nextPage < answer.data.totalPages
                 }
@@ -123,15 +135,20 @@ internal class QuoteDrawerState(
             loading = false
         }
     }
+
+    private fun show(read: List<QuoteResponse>) {
+        quotes = read
+        following?.cancel()
+        following = scope.launch { reads.cards(read).collect { cards = it } }
+    }
 }
 
 internal fun QuoteUse.accepts(quote: QuoteResponse) = this != QuoteUse.PUBLISH || quote.publishedPostId == null
 
 @Composable
-internal fun rememberQuoteDrawerState(page: suspend (QuoteSelection, Int) -> ApiResult<PageResponseQuoteResponse>,
-    counts: suspend () -> ApiResult<List<NovelQuoteCountResponse>>): QuoteDrawerState {
+internal fun rememberQuoteDrawerState(reads: QuoteReads): QuoteDrawerState {
     var saved by rememberSerializable { mutableStateOf(QuoteSelection()) }
-    val drawer = rememberDrawer { QuoteDrawerState(it, page, counts, saved) }
+    val drawer = rememberDrawer { QuoteDrawerState(it, reads, saved) }
 
     SideEffect(drawer.selection) { saved = drawer.selection }
 

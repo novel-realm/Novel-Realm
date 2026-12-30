@@ -10,8 +10,8 @@ import org.junit.Test
 class NavigationBarTest {
     @Test
     fun labelsShareTheAvailableWidthAndNeverMeasureBelowZero() {
-        assertEquals(68.dp, navigationLabelWidth(360.dp, 5))
-        assertEquals(176.dp, navigationLabelWidth(540.dp, 3))
+        assertEquals(64.dp, navigationLabelWidth(360.dp, 5))
+        assertEquals(172.dp, navigationLabelWidth(540.dp, 3))
         assertEquals(0.dp, navigationLabelWidth(0.dp, 0))
     }
 

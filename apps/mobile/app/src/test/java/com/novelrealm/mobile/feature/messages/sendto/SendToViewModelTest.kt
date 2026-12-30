@@ -29,7 +29,7 @@ import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
@@ -324,12 +324,14 @@ class SendToViewModelTest {
         val conversations = ConversationRepository(retrofit.create(DirectConversationApi::class.java))
 
         return SendToViewModel(ConversationServices(directory, conversations,
-            outbox(retrofit.create(DirectMessageApi::class.java))))
+            outbox(retrofit.create(DirectMessageApi::class.java), conversations)))
     }
 
     /** Its writes to the disk can end after the test, when [Dispatchers.Main] is no longer set. */
-    private fun outbox(api: DirectMessageApi) =
-        MessageOutboxFixture(CoroutineScope(mainDispatcherRule.dispatcher), folder.root, api).outbox()
+    private fun outbox(api: DirectMessageApi,
+        conversations: ConversationRepository = ConversationRepository(unusedApi())) =
+        MessageOutboxFixture(CoroutineScope(mainDispatcherRule.dispatcher), folder.root, api)
+            .outbox(conversations = conversations)
 
     /**
      * Answers the lists with empty pages, opens conversation 100 + the member's id, and records each write as

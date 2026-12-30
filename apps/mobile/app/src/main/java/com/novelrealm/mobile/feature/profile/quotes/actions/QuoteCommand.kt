@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.profile.quotes.actions
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
@@ -24,7 +23,6 @@ enum class QuoteCommand(@StringRes val label: Int, val icon: ImageVector, val de
     Unpin(R.string.profile_quote_unpin_label, Icons.Outlined.PushPin),
     Publish(R.string.profile_quote_publish_label, Icons.Outlined.Public),
     Withdraw(R.string.profile_quote_withdraw_label, Icons.Outlined.PublicOff),
-    Send(R.string.common_send_in_message, Icons.AutoMirrored.Outlined.Send),
     MarkSpoiler(R.string.profile_quote_mark_spoiler_label, Icons.Outlined.VisibilityOff),
     UnmarkSpoiler(R.string.profile_quote_unmark_spoiler_label, Icons.Outlined.Visibility),
     Share(R.string.common_share, Icons.Outlined.Share),
@@ -40,13 +38,12 @@ data class QuoteFacts(val published: Boolean, val pinned: Boolean, val quote: Bo
 
 /**
  * The actions of a quote, in the order of its menu. Only a publication can be pinned, as the profile pins a post: an
- * unpublished quote offers “Publish” in its place, and no pin it could not take. A message carries only a quote the
- * owner still has.
+ * unpublished quote offers “Publish” in its place, and no pin it could not take.
  */
 fun quoteCommands(facts: QuoteFacts): List<QuoteCommand> = buildList {
     addAll(publishingCommands(facts))
 
-    if (facts.quote) addAll(keptQuoteCommands(facts))
+    if (facts.quote) add(if (facts.spoiler) QuoteCommand.UnmarkSpoiler else QuoteCommand.MarkSpoiler)
 
     add(QuoteCommand.Share)
     add(QuoteCommand.Select)
@@ -67,10 +64,6 @@ private fun publishingCommands(facts: QuoteFacts): List<QuoteCommand> = listOfNo
         else -> null
     },
 )
-
-/** What only a quote the owner still has offers: sending it in a message, marking it a spoiler or not. */
-private fun keptQuoteCommands(facts: QuoteFacts): List<QuoteCommand> =
-    listOf(QuoteCommand.Send, if (facts.spoiler) QuoteCommand.UnmarkSpoiler else QuoteCommand.MarkSpoiler)
 
 @Composable
 fun QuoteCommand.menuItem(onPick: (QuoteCommand) -> Unit): NrMenuItemSpec =

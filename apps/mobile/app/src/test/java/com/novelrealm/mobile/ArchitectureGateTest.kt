@@ -20,7 +20,10 @@ private val ALLOWED = mapOf(
     "core" to emptySet(),
 )
 
-private val CORE_CONCERNS = setOf("network", "sitenetwork", "data", "database", "designsystem", "ui", "preference")
+private val CORE_CONCERNS = setOf(
+    "network", "sitenetwork", "data", "database", "designsystem", "ui", "preference", "carddraw",
+)
+
 private val APP_SEES_OF_A_FEATURE = listOf("Route", "Navigation", "Screen")
 private val GENERATED_APIS = listOf("$CLIENT.api", "$CLIENT.infrastructure")
 private val HTTP_LIBRARIES = listOf("retrofit2", "okhttp3")
@@ -107,8 +110,8 @@ class ArchitectureGateTest {
     }
 
     @Test
-    fun dataAndNetworkHoldNoCompose() {
-        val refused = importsRefused(listOf("core.data", "core.network", "core.sitenetwork")) {
+    fun dataNetworkAndCardDrawingHoldNoCompose() {
+        val refused = importsRefused(listOf("core.data", "core.network", "core.sitenetwork", "core.carddraw")) {
             inPackage(it, "androidx.compose")
         }
 
@@ -124,7 +127,10 @@ class ArchitectureGateTest {
 
     @Test
     fun theDesignSystemKnowsNothingOfTheProduct() {
-        val product = listOf("$ROOT.core.data", "$ROOT.core.network", "$ROOT.core.sitenetwork", "$ROOT.core.ui", CLIENT)
+        val product = listOf(
+            "$ROOT.core.data", "$ROOT.core.network", "$ROOT.core.sitenetwork",
+            "$ROOT.core.ui", "$ROOT.core.carddraw", CLIENT,
+        )
 
         assertEquals(emptyList<String>(), importsRefused(listOf("core.designsystem")) { reachesAny(it, product) })
     }
@@ -147,14 +153,16 @@ class ArchitectureGateTest {
 
     @Test
     fun onlyTheDataLayerAndTheContainerUseTheGeneratedApis() {
-        val places = listOf("app", "feature", "core.network", "core.sitenetwork", "core.designsystem", "core.ui")
+        val places = listOf(
+            "app", "feature", "core.network", "core.sitenetwork", "core.designsystem", "core.ui", "core.carddraw",
+        )
 
         assertEquals(emptyList<String>(), importsRefused(places) { reachesAny(it, GENERATED_APIS) })
     }
 
     @Test
     fun onlyNetworkDataAndTheContainerUseRetrofitAndOkHttp() {
-        val places = listOf("app", "feature", "core.designsystem", "core.ui")
+        val places = listOf("app", "feature", "core.designsystem", "core.ui", "core.carddraw")
 
         assertEquals(emptyList<String>(), importsRefused(places) { reachesAny(it, HTTP_LIBRARIES) })
     }

@@ -80,7 +80,7 @@ internal fun BubbleEditor(state: BubbleUiState, motion: BubbleMotion, send: (Bub
         keyboard?.show()
     }
 
-    val content = Writing(tools, text, motion, navigation)
+    val content = Writing(tools, text, motion)
     val cover = state.draft.review?.cover ?: state.bookCard?.cover
 
     BookBackdrop(cover.takeIf { motion.full }, BookSurface.Composer, Modifier.alpha(motion.contentAlpha)) {
@@ -88,8 +88,7 @@ internal fun BubbleEditor(state: BubbleUiState, motion: BubbleMotion, send: (Bub
     }
 }
 
-private class Writing(val tools: BubbleTools, val text: BubbleText, val motion: BubbleMotion,
-    val navigation: BubbleNavigation) {
+private class Writing(val tools: BubbleTools, val text: BubbleText, val motion: BubbleMotion) {
     val showTools get() = motion.writing > 0f
     val controlsHeight get() = NrSize.field + (if (tools.state.editing) NrSize.field else NrSpace.none) +
         (if (motion.full) NrSize.field else NrSpace.none)
@@ -160,7 +159,7 @@ private fun WritingBody(content: Writing, narrow: Boolean, modifier: Modifier = 
 
     Column(modifier) {
         AuthorAndText(content.tools, content.text, motion)
-        BubbleAttachments(content.tools, content.navigation, motion,
+        BubbleAttachments(content.tools, motion,
             Modifier.padding(start = NrLayout.resultPadding + indent).revealedBy { motion.writing })
     }
 }

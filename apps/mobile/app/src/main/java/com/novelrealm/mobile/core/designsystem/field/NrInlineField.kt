@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.field
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,7 +8,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -20,7 +18,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
-import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
@@ -31,6 +28,8 @@ import com.novelrealm.mobile.core.designsystem.theme.postWords
 
 sealed interface NrInlineKind {
     data object Search : NrInlineKind
+    /** A few words on one line. */
+    data object Line : NrInlineKind
     data object Notes : NrInlineKind
     data class Post(val full: Boolean, val readOnly: Boolean,
         val layout: (TextLayoutResult) -> Unit = {}) : NrInlineKind
@@ -51,17 +50,17 @@ fun NrInlineField(value: String, onChange: (String) -> Unit, spec: NrInlineField
 @Composable
 fun NrInlineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, spec: NrInlineFieldSpec,
     modifier: Modifier = Modifier) {
-    val search = spec.kind == NrInlineKind.Search
+    val oneLine = spec.kind == NrInlineKind.Search || spec.kind == NrInlineKind.Line
     val message = spec.kind as? NrInlineKind.Message
     val post = spec.kind as? NrInlineKind.Post
     val colors = materialAppearance().colors
     val style = inlineStyle(spec.kind, value.text.isEmpty())
-    val alignment = if (search || message != null) Alignment.CenterStart else Alignment.TopStart
-    val maxLines = if (search) 1 else message?.maxLines ?: Int.MAX_VALUE
+    val alignment = if (oneLine || message != null) Alignment.CenterStart else Alignment.TopStart
+    val maxLines = if (oneLine) 1 else message?.maxLines ?: Int.MAX_VALUE
     val labelled = modifier.semantics { contentDescription = spec.hint }
     val actions = spec.onSearch?.let { submit -> KeyboardActions(onSearch = { submit() }) } ?: KeyboardActions.Default
 
-    BasicTextField(value, onChange, labelled, enabled = message?.enabled ?: true, singleLine = search,
+    BasicTextField(value, onChange, labelled, enabled = message?.enabled ?: true, singleLine = oneLine,
         onTextLayout = post?.layout ?: {},
         readOnly = post?.readOnly == true, visualTransformation = spec.transformation, maxLines = maxLines,
         cursorBrush = SolidColor(colors.accentInk),
@@ -85,6 +84,7 @@ private fun inlineStyle(kind: NrInlineKind, empty: Boolean): TextStyle {
 
     return when {
         kind is NrInlineKind.Message && kind.compact -> type.bodyMedium
+        kind == NrInlineKind.Line -> type.post
         kind !is NrInlineKind.Post -> type.bodyLarge
         kind.full -> type.postWords
         empty -> type.post
@@ -94,13 +94,7 @@ private fun inlineStyle(kind: NrInlineKind, empty: Boolean): TextStyle {
 
 private fun NrInlineKind.keyboardOptions() = when (this) {
     NrInlineKind.Search -> KeyboardOptions(imeAction = ImeAction.Search)
+    NrInlineKind.Line -> KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
     NrInlineKind.Notes, is NrInlineKind.Post, is NrInlineKind.Message ->
         KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-}
-
-/** Text input for a canvas that draws its own selection and caret. */
-@Composable
-fun NrCanvasInput(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier) {
-    BasicTextField(value, onChange, modifier.size(NrSpace.hair).alpha(0f),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
 }

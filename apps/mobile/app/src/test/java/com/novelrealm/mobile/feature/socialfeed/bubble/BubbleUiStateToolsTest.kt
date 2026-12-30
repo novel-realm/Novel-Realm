@@ -2,15 +2,12 @@ package com.novelrealm.mobile.feature.socialfeed.bubble
 
 import com.novelrealm.client.model.ComposerContextResponse
 import com.novelrealm.client.model.GifResponse
-import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.carddesign.toDesign
-import com.novelrealm.mobile.core.data.passage.quote
-import com.novelrealm.mobile.core.data.quotecard.CardLook
-import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
-import org.junit.Assert.assertNotEquals
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.PostDraft
+import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,18 +17,12 @@ import org.junit.Test
 
 internal class BubbleUiStateToolsTest : BubbleUiStateFixture() {
     @Test
-    fun changingTheDesignOnAnotherDeviceChangesThePreviewButKeepsThePublicationRequest() {
-        val saved = quote(7, 9, 3, "Ship at dawn")
-        val design = QuoteCard(CardLook(CardTemplateId.VOILE), rewrite = "Ship at night")
-        val changed = saved.copy(card = QuoteCardResponse(design.toDesign(), "saved.jpg", saved.createdAt))
+    fun aQuoteIsPublishedWithThePictureItWasPickedWith() {
+        val print = CardPrint(local = "sea.png")
+        val picked = DraftCard(7, CardSource.of(quote(7, 9, 3, "Ship at dawn")).live(print))
         val state = BubbleUiState(PostDraft())
-        val first = state.attaching(BubbleAction.PickCard(saved))
-        val second = state.attaching(BubbleAction.PickCard(changed))
 
-        assertEquals(first.request(), second.request())
-        assertNotEquals(first.card, second.card)
-        assertEquals(design, second.card?.source?.design)
-        assertEquals("saved.jpg", second.card?.source?.photoUrl)
+        assertEquals(print, state.attaching(picked).card?.print)
     }
 
     @Test

@@ -6,11 +6,15 @@ import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 
 sealed interface ReaderAction {
     data object Back : ReaderAction
 
     data class CreateCard(val source: CardSource) : ReaderAction
+
+    /** The card of one of the member's quotes, in full. */
+    data class OpenCard(val card: ShownCard) : ReaderAction
 
     data class ShareQuote(val source: CardSource) : ReaderAction
 

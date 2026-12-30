@@ -238,7 +238,7 @@ private fun LazyItemScope.MailboxEmpty(page: MailboxPage) {
 
 private fun rowEvents(page: MailboxPage, chat: DirectConversationResponse) =
     MailboxRowEvents(
-        open = { page.nav.onOpen(chat.id) },
+        open = { page.nav.onOpen(chat) },
         change = { page.send(MailboxAction.Change(chat, it)) },
         markRead = { page.send(MailboxAction.MarkRead(chat)) },
         profile = { page.nav.onMember(chat.member.id) },

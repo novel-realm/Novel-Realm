@@ -1,7 +1,11 @@
 package com.novelrealm.module.account.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,7 +15,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -28,11 +34,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
@@ -54,7 +63,7 @@ class ProfileServiceIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JdbcClient jdbc;
     @Autowired private ProfileService profiles;
-    @Autowired private FileStorageService storage;
+    @MockitoSpyBean private FileStorageService storage;
     @Autowired private TransactionTemplate transaction;
 
     private final List<Path> written = new ArrayList<>();
@@ -138,6 +147,52 @@ class ProfileServiceIntegrationTest {
         assertThat(avatarUrl()).isEqualTo(first);
         assertThat(stored(first)).as("the file the row still names").exists();
         assertThat(stored(second[0])).as("the file of the rolled-back change").doesNotExist();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"avatar", "banner", "cover"})
+    void readsAndStoresThePictureOutsideTheWriteTransaction(String kind) throws Exception {
+        var reads = new ArrayList<Boolean>();
+        var writes = new ArrayList<Boolean>();
+        doAnswer(call -> {
+            writes.add(TransactionSynchronizationManager.isActualTransactionActive());
+
+            return tracked((String) call.callRealMethod());
+        }).when(storage).storeBytes(any(), eq(member), any(), any());
+
+        byte[] bytes = image("png");
+        boolean cover = kind.equals("cover");
+        var file = new MockMultipartFile(cover ? "image" : "file", bytes) {
+            @Override
+            public byte[] getBytes() throws IOException {
+                reads.add(TransactionSynchronizationManager.isActualTransactionActive());
+
+                return super.getBytes();
+            }
+        };
+
+        var request = cover ? multipart(HttpMethod.PUT, "/api/sync/covers/{hash}", sha256(bytes))
+                : multipart("/api/users/me/{kind}", kind);
+
+        mvc.perform(request.file(file).with(user(email))).andExpect(status().is2xxSuccessful());
+
+        assertThat(writes).containsExactly(false);
+        assertThat(reads).isNotEmpty().containsOnly(false);
+    }
+
+    @Test
+    void aRefusedPictureLeavesOnlyThePreviousFile() throws Exception {
+        String first = tracked(profiles.replaceImage(email, ProfileImageKind.AVATAR, png()).avatarUrl());
+        jdbc.sql("UPDATE social_preference SET terms_accepted_at = NULL WHERE user_id = ?").param(member).update();
+
+        mvc.perform(multipart("/api/users/me/avatar").file(png()).with(user(email)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("COMMUNITY_TERMS_REQUIRED"));
+
+        assertThat(avatarUrl()).isEqualTo(first);
+
+        try (var avatars = Files.newDirectoryStream(UPLOADS.resolve("avatars"), "u" + member + "-*")) {
+            assertThat(avatars).containsExactly(stored(first));
+        }
     }
 
     @Test
@@ -237,6 +292,10 @@ class ProfileServiceIntegrationTest {
 
     private static byte[] jpeg() {
         return image("jpg");
+    }
+
+    private static String sha256(byte[] bytes) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
     private static byte[] image(String format) {

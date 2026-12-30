@@ -2,7 +2,9 @@ package com.novelrealm.module.account.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -16,6 +18,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -153,15 +156,16 @@ class ProfileServiceTest {
     void replacingTheAvatarStoresTheNewFileAndDeletesTheOldOne() {
         user.setAvatarUrl(OLD_AVATAR);
         MockMultipartFile file = new MockMultipartFile("file", new byte[] {1});
-        when(fileStorageService.storeImage(file, 1L, "avatars", 2)).thenReturn("/uploads/avatars/new.png");
+        storedImage(file, "avatars", 2);
 
         UserResponse response = service.replaceImage(EMAIL, ProfileImageKind.AVATAR, file);
 
         assertThat(response.avatarUrl()).isEqualTo("/uploads/avatars/new.png");
         assertThat(user.getAvatarUrl()).isEqualTo("/uploads/avatars/new.png");
-        InOrder lockFirst = inOrder(userRepository);
-        lockFirst.verify(userRepository).lockWriterByEmail(EMAIL);
-        lockFirst.verify(userRepository).findByEmail(EMAIL);
+        InOrder order = inOrder(userRepository, fileStorageService);
+        order.verify(fileStorageService).storeImage(file, 1L, "avatars", 2);
+        order.verify(userRepository).lockWriterByEmail(EMAIL);
+        order.verify(userRepository).findByEmail(EMAIL);
         verify(fileStorageService).deleteAfterCommit(OLD_AVATAR);
     }
 
@@ -169,7 +173,7 @@ class ProfileServiceTest {
     void replacingTheBannerStoresTheNewFileAndDeletesTheOldOne() {
         user.setBannerUrl(OLD_BANNER);
         MockMultipartFile file = new MockMultipartFile("file", new byte[] {1});
-        when(fileStorageService.storeImage(file, 1L, "banners", 4)).thenReturn("/uploads/banners/new.png");
+        storedImage(file, "banners", 4);
 
         UserResponse response = service.replaceImage(EMAIL, ProfileImageKind.BANNER, file);
 
@@ -210,6 +214,12 @@ class ProfileServiceTest {
         verify(events).publishEvent(new AccountDeletedEvent(1L));
         verify(fileStorageService).deleteUnpublishedAfterCommit(1L, files);
         verifyNoMoreInteractions(fileStorageService);
+    }
+
+    private void storedImage(MockMultipartFile file, String directory, int limit) {
+        String path = "/uploads/" + directory + "/new.png";
+        when(fileStorageService.storeImage(file, 1L, directory, limit)).thenReturn(path);
+        when(fileStorageService.attach(eq(path), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(1).get());
     }
 
     private UserEntity signedIn(UserEntity signedIn) {

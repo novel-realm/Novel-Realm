@@ -30,10 +30,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -128,11 +130,12 @@ class MessagingLiveRepository(
     }.shareIn(scope, SharingStarted.WhileSubscribed(KEEP_AFTER_LAST_COLLECTOR.inWholeMilliseconds))
 
     val events = updates.map { it.event }
-    internal val sessionBursts = updates.filter { it.event.kind != EventKind.TYPING }.inBursts(QUIET_PERIOD)
+    private val refreshes = updates.filter { it.event.kind != EventKind.TYPING }
+    internal val sessionBursts = refreshes.inBursts(QUIET_PERIOD)
 
-    /** What changed according to [events], gathered so that several changes in a row are read again once. */
-    val bursts: Flow<Set<MessagingStreamResponse>> =
-        sessionBursts.map { burst -> burst.mapTo(mutableSetOf()) { it.event } }
+    /** Groups this screen's [local] changes with their live events, whichever arrives first. */
+    fun bursts(local: Flow<MessagingStreamResponse> = emptyFlow()): Flow<Set<MessagingStreamResponse>> =
+        merge(refreshes.map { it.event }, local).inBursts(QUIET_PERIOD)
 
     /**
      * The unread counts. Every collector of [events] asks for them on the same event: a call that finds one on its way,

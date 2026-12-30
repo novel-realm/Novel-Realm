@@ -231,6 +231,40 @@
         ],
         "type": "string"
       },
+      "CardCredits": {
+        "properties": {
+          "author": {
+            "type": "boolean"
+          },
+          "chapter": {
+            "type": "boolean"
+          },
+          "chapterTitle": {
+            "default": false,
+            "nullable": true,
+            "type": "boolean"
+          },
+          "note": {
+            "maxLength": 40,
+            "minLength": 0,
+            "type": "string"
+          },
+          "reader": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "author",
+          "chapter",
+          "note",
+          "reader",
+          "title"
+        ],
+        "type": "object"
+      },
       "CardFamily": {
         "enum": [
           "SERIF",
@@ -334,6 +368,68 @@
         ],
         "type": "object"
       },
+      "CardMark": {
+        "properties": {
+          "end": {
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pen": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "start": {
+            "format": "int32",
+            "maximum": 499,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "end",
+          "pen",
+          "start"
+        ],
+        "type": "object"
+      },
+      "CardMoves": {
+        "properties": {
+          "creditX": {
+            "format": "int32",
+            "maximum": 1080,
+            "minimum": -1080,
+            "type": "integer"
+          },
+          "creditY": {
+            "format": "int32",
+            "maximum": 1920,
+            "minimum": -1920,
+            "type": "integer"
+          },
+          "textX": {
+            "format": "int32",
+            "maximum": 1080,
+            "minimum": -1080,
+            "type": "integer"
+          },
+          "textY": {
+            "format": "int32",
+            "maximum": 1920,
+            "minimum": -1920,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "creditX",
+          "creditY",
+          "textX",
+          "textY"
+        ],
+        "type": "object"
+      },
       "CardPicture": {
         "properties": {
           "focusX": {
@@ -406,6 +502,272 @@
         ],
         "type": "string"
       },
+      "CardRecipe": {
+        "properties": {
+          "credits": {
+            "$ref": "#/components/schemas/CardCredits"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CardRecipeLook"
+          },
+          "moved": {
+            "$ref": "#/components/schemas/CardMoves"
+          },
+          "picture": {
+            "$ref": "#/components/schemas/CardRecipePicture"
+          },
+          "ratio": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "schema": {
+            "format": "int32",
+            "maximum": 3,
+            "minimum": 3,
+            "type": "integer"
+          },
+          "words": {
+            "$ref": "#/components/schemas/CardText"
+          }
+        },
+        "required": [
+          "credits",
+          "look",
+          "moved",
+          "picture",
+          "ratio",
+          "schema",
+          "words"
+        ],
+        "type": "object"
+      },
+      "CardRecipeLook": {
+        "properties": {
+          "accent": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "align": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "blur": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "capitals": {
+            "type": "boolean"
+          },
+          "decor": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dim": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "frame": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "frameColor": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "glow": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "ground": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "ink": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "italic": {
+            "type": "boolean"
+          },
+          "mark": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "markStrength": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "matter": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "matterStrength": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "place": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "selfMarks": {
+            "type": "boolean"
+          },
+          "signature": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "size": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "format": "float",
+            "maximum": 2,
+            "minimum": 0.5,
+            "type": "number"
+          },
+          "split": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "format": "float",
+            "maximum": 0.68,
+            "minimum": 0.34,
+            "nullable": true,
+            "type": "number"
+          },
+          "style": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "tint": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "voice": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "accent",
+          "align",
+          "blur",
+          "bold",
+          "capitals",
+          "decor",
+          "dim",
+          "frame",
+          "frameColor",
+          "glow",
+          "ground",
+          "ink",
+          "italic",
+          "mark",
+          "markStrength",
+          "matter",
+          "matterStrength",
+          "place",
+          "selfMarks",
+          "signature",
+          "size",
+          "split",
+          "style",
+          "tint",
+          "voice"
+        ],
+        "type": "object"
+      },
+      "CardRecipePicture": {
+        "properties": {
+          "painting": {
+            "maxLength": 64,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "panX": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "panY": {
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "source": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "zoom": {
+            "format": "int32",
+            "maximum": 80,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "painting",
+          "panX",
+          "panY",
+          "source",
+          "zoom"
+        ],
+        "type": "object"
+      },
+      "CardRecipeRange": {
+        "properties": {
+          "end": {
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "start": {
+            "format": "int32",
+            "maximum": 499,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "end",
+          "start"
+        ],
+        "type": "object"
+      },
       "CardSignature": {
         "properties": {
           "author": {
@@ -425,6 +787,67 @@
         ],
         "type": "object"
       },
+      "CardStyleRequest": {
+        "properties": {
+          "clientId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CardRecipeLook"
+          },
+          "name": {
+            "maxLength": 24,
+            "minLength": 0,
+            "type": "string"
+          },
+          "painting": {
+            "maxLength": 64,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "look",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CardStyleResponse": {
+        "properties": {
+          "first": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CardRecipeLook"
+          },
+          "name": {
+            "type": "string"
+          },
+          "painting": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "id",
+          "look",
+          "name",
+          "painting"
+        ],
+        "type": "object"
+      },
       "CardTemplate": {
         "enum": [
           "VOILE",
@@ -434,6 +857,42 @@
           "PAGE"
         ],
         "type": "string"
+      },
+      "CardText": {
+        "properties": {
+          "kept": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CardRecipeRange"
+              }
+            ],
+            "nullable": true
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/CardMark"
+            },
+            "maxItems": 40,
+            "minItems": 0,
+            "type": "array"
+          },
+          "rewrite": {
+            "maxLength": 500,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          },
+          "unmarked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kept",
+          "marks",
+          "rewrite",
+          "unmarked"
+        ],
+        "type": "object"
       },
       "CardTint": {
         "enum": [
@@ -1362,6 +1821,13 @@
             "nullable": true,
             "type": "integer"
           },
+          "printId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
           "quoteId": {
             "exclusiveMinimum": true,
             "format": "int64",
@@ -1856,6 +2322,13 @@
             "type": "array"
           },
           "objectId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "printId": {
             "exclusiveMinimum": true,
             "format": "int64",
             "minimum": 0,
@@ -2427,6 +2900,18 @@
                 "args": [],
                 "status": 400
               },
+              "CARD_STYLE_LIMIT": {
+                "args": [],
+                "status": 409
+              },
+              "CARD_STYLE_NAME": {
+                "args": [],
+                "status": 400
+              },
+              "CARD_STYLE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
               "CASE_NOT_OPEN": {
                 "args": [],
                 "status": 404
@@ -3016,6 +3501,14 @@
               "QUOTE_NOVEL_MISMATCH": {
                 "args": [],
                 "status": 400
+              },
+              "QUOTE_PRINT_IMAGE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_PRINT_NOT_FOUND": {
+                "args": [],
+                "status": 404
               },
               "QUOTE_TEXT_INVALID": {
                 "args": [],
@@ -3450,6 +3943,18 @@
                 "args": [],
                 "status": 400
               },
+              "CARD_STYLE_LIMIT": {
+                "args": [],
+                "status": 409
+              },
+              "CARD_STYLE_NAME": {
+                "args": [],
+                "status": 400
+              },
+              "CARD_STYLE_NOT_FOUND": {
+                "args": [],
+                "status": 404
+              },
               "CASE_NOT_OPEN": {
                 "args": [],
                 "status": 404
@@ -4039,6 +4544,14 @@
               "QUOTE_NOVEL_MISMATCH": {
                 "args": [],
                 "status": 400
+              },
+              "QUOTE_PRINT_IMAGE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_PRINT_NOT_FOUND": {
+                "args": [],
+                "status": 404
               },
               "QUOTE_TEXT_INVALID": {
                 "args": [],
@@ -5833,6 +6346,14 @@
           },
           "novelTitle": {
             "type": "string"
+          },
+          "print": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePrintResponse"
+              }
+            ],
+            "nullable": true
           },
           "quoteId": {
             "format": "int64",
@@ -7736,6 +8257,14 @@
             },
             "type": "array"
           },
+          "print": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePrintResponse"
+              }
+            ],
+            "nullable": true
+          },
           "quoteId": {
             "format": "int64",
             "nullable": true,
@@ -7946,6 +8475,31 @@
           "previewKind",
           "sentAt",
           "spoilerHidden"
+        ],
+        "type": "object"
+      },
+      "PrintUpload": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "image": {
+            "format": "binary",
+            "type": "string"
+          },
+          "photo": {
+            "format": "binary",
+            "nullable": true,
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/CardRecipe"
+          }
+        },
+        "required": [
+          "current",
+          "image",
+          "recipe"
         ],
         "type": "object"
       },
@@ -8173,6 +8727,51 @@
         ],
         "type": "object"
       },
+      "QuotePrintResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "height": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/CardRecipe"
+          },
+          "selectedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "width": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "createdAt",
+          "height",
+          "id",
+          "imageUrl",
+          "photoUrl",
+          "recipe",
+          "width"
+        ],
+        "type": "object"
+      },
       "QuoteResponse": {
         "properties": {
           "card": {
@@ -8232,6 +8831,14 @@
           },
           "novelTitle": {
             "type": "string"
+          },
+          "print": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuotePrintResponse"
+              }
+            ],
+            "nullable": true
           },
           "publishedPostId": {
             "format": "int64",
@@ -11196,6 +11803,26 @@
         ],
         "type": "object"
       },
+      "UpdateCardStyleRequest": {
+        "properties": {
+          "clientId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "first": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 24,
+            "minLength": 0,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UpdateChapterCommentRequest": {
         "properties": {
           "body": {
@@ -11499,6 +12126,18 @@
               "CANNOT_REPORT_OWN_POST": {
                 "args": [],
                 "status": 400
+              },
+              "CARD_STYLE_LIMIT": {
+                "args": [],
+                "status": 409
+              },
+              "CARD_STYLE_NAME": {
+                "args": [],
+                "status": 400
+              },
+              "CARD_STYLE_NOT_FOUND": {
+                "args": [],
+                "status": 404
               },
               "CASE_NOT_OPEN": {
                 "args": [],
@@ -12089,6 +12728,14 @@
               "QUOTE_NOVEL_MISMATCH": {
                 "args": [],
                 "status": 400
+              },
+              "QUOTE_PRINT_IMAGE": {
+                "args": [],
+                "status": 400
+              },
+              "QUOTE_PRINT_NOT_FOUND": {
+                "args": [],
+                "status": 404
               },
               "QUOTE_TEXT_INVALID": {
                 "args": [],
@@ -14494,6 +15141,192 @@
         "security": [],
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/card-styles": {
+      "get": {
+        "operationId": "CardStyle_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CardStyleResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "CardStyle"
+        ]
+      },
+      "post": {
+        "operationId": "CardStyle_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardStyleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardStyleResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "CardStyle"
+        ]
+      }
+    },
+    "/api/card-styles/{id}": {
+      "delete": {
+        "operationId": "CardStyle_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "CardStyle"
+        ]
+      },
+      "patch": {
+        "operationId": "CardStyle_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardStyleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardStyleResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "CardStyle"
         ]
       }
     },
@@ -20947,6 +21780,67 @@
         ]
       }
     },
+    "/api/quotes/{quoteId}/card/prints": {
+      "post": {
+        "operationId": "QuotePrint_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quoteId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotePrintResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "QuotePrint"
+        ]
+      }
+    },
     "/api/quotes/{quoteId}/spoiler": {
       "delete": {
         "operationId": "Quote_unmarkSpoiler",
@@ -22929,6 +23823,68 @@
         },
         "tags": [
           "PostComment"
+        ]
+      }
+    },
+    "/api/social/posts/{id}/profile-quote": {
+      "get": {
+        "operationId": "SocialFeed_profileQuote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reveal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPostResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "SocialFeed"
         ]
       }
     },

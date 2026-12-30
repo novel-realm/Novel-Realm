@@ -4,14 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
@@ -31,6 +35,22 @@ fun NrDialog(title: String, onDismissRequest: (() -> Unit)?, modifier: Modifier 
 
     BasicAlertDialog(onDismissRequest = { onDismissRequest?.invoke() }, properties = properties) {
         NrDialogPane(title, modifier, content)
+    }
+}
+
+/** What a dialog to write in is for, and how far it stands from the edges. */
+data class NrWritingFrame(val title: String, val side: Dp)
+
+/** A dialog to write in: it takes the width of the screen but for the two sides of its [frame]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NrWritingDialog(frame: NrWritingFrame, onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
+    content: @Composable () -> Unit) {
+    val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+    BasicAlertDialog(onDismissRequest, modifier.widthIn(max = screen - frame.side * 2),
+        DialogProperties(usePlatformDefaultWidth = false)) {
+        NrDialogPane(frame.title, content = content)
     }
 }
 

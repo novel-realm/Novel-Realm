@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.store.cards.card
 import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
+import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostSources
 import com.novelrealm.mobile.core.data.discussion.DiscussionComposerStore
@@ -53,11 +55,16 @@ internal class BubbleViewModel(
         }
     }
 
-    private fun open(entry: BubbleNavigation.Entry) {
+    private fun open(action: BubbleAction.Start) {
+        if (action.owner != null && action.owner != drafts.owner) return
+
         if (state.value.active || state.value.encoding || state.value.publishing) return
 
+        val entry = action.entry
+
         members.forget()
-        state.value = BubbleUiState(active = true, author = sources.avatar())
+        state.value = BubbleUiState(active = true, author = sources.avatar(), full = action.full, entry = entry,
+            owner = drafts.owner)
         opening = viewModelScope.launch {
             launch {
                 val context = composer.context().dataOrNull()
@@ -78,10 +85,13 @@ internal class BubbleViewModel(
                 else -> entry.attach(drafts.load() ?: PostDraft(), sources)
             } ?: return@launch close()
 
-            if (entry is BubbleNavigation.Card || entry is BubbleNavigation.Review) drafts.save(draft)
+            // Once attached, the card or review belongs to the draft. Replaying the share could undo its removal.
+            val resume = if (entry is BubbleNavigation.Card || entry is BubbleNavigation.Review) {
+                drafts.save(draft)
+                BubbleNavigation.Feed
+            } else entry
 
-            state.update { it.copy(draft = draft, ready = true, correcting = entry is BubbleNavigation.Outbox,
-                original = (entry as? BubbleNavigation.Edit)?.post) }
+            state.update { it.copy(draft = draft, ready = true, entry = resume, sheet = action.sheet) }
         }
     }
 
@@ -89,7 +99,7 @@ internal class BubbleViewModel(
         val current = state.value
 
         when {
-            action is BubbleAction.Start -> open(action.entry)
+            action is BubbleAction.Start -> open(action)
             action == BubbleAction.Settled -> {
                 if (!current.active && !current.encoding && !current.publishing) state.value = BubbleUiState()
             }
@@ -119,6 +129,14 @@ internal class BubbleViewModel(
             }
             is BubbleAction.Open -> state.update { it.copy(sheet = action.sheet) }
             is BubbleAction.Resize -> state.update { it.copy(full = action.full) }
+            is BubbleAction.PickCard -> {
+                state.update { it.copy(sheet = null) }
+                viewModelScope.launch {
+                    val card = DraftCard(action.quote.id, sources.card(action.quote))
+
+                    change { state.value.attaching(card) }
+                }
+            }
             BubbleAction.Publish -> publish(current)
             BubbleAction.ClearMessage -> state.update { it.copy(message = null) }
             else -> {
@@ -253,7 +271,8 @@ internal class BubbleViewModel(
 
                     AvatarIdentity(id, face?.pseudo ?: session.pseudo.value, face?.url)
                 }, container.relationshipRepository.postSuggestions,
-                    discussion::gifPicker, PostEdits(graph.publications, books.opener::open, books.links::await))
+                    discussion::gifPicker, PostEdits(graph.publications, books.opener::open, books.links::await),
+                    container.cardStore::card)
 
                 BubbleViewModel(graph.repository, graph.openDraft(), graph.outbox, sources)
             }

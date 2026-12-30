@@ -35,20 +35,7 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
 
     @Modifying
     @Query(nativeQuery = true, value = """
-            DELETE FROM quote_card c USING passage_annotation a
-            WHERE c.quote_id = a.id AND a.user_id = :member
-              AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.quote_id = a.id)
-            """)
-    void deleteUnpublishedCards(@Param("member") Long member);
-
-    @Modifying
-    @Query(nativeQuery = true, value = """
-            DELETE FROM passage_annotation a
-            WHERE a.user_id = :member AND a.kind IN ('HIGHLIGHT', 'QUOTE')
-              AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.quote_id = a.id)
-              AND NOT EXISTS (SELECT 1 FROM dm_message m
-                              WHERE m.sender_id = :member AND m.kind = 'QUOTE'
-                                AND m.quote_id = a.id AND m.removed_at IS NULL)
+            DELETE FROM passage_annotation WHERE user_id = :member AND kind IN ('HIGHLIGHT', 'QUOTE')
             """)
     void deletePrivateAnnotations(@Param("member") Long member);
 

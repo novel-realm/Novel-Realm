@@ -15,7 +15,8 @@ import com.novelrealm.module.catalog.locator.LocatorProjection;
 import com.novelrealm.module.catalog.locator.NovelRefResponse;
 import com.novelrealm.module.discussion.mention.MentionResponse;
 import com.novelrealm.module.discussion.message.GifUrlValidator.GifAttachment;
-import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.print.QuotePrintResponse;
 import com.novelrealm.platform.stream.InboxClient;
 
 /**
@@ -61,22 +62,21 @@ public record SocialPostResponse(long id, SocialPostKind kind, SocialActorRespon
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable BigDecimal chapterSourceNumber) {
 
         PostBookResponse located(LocatorProjection locators, boolean open, boolean titled) {
-            var chapter = locators.chapter(chapterId, titled);
+            var chapter = open ? locators.chapter(chapterId) : null;
+            var heading = titled ? chapterTitle : null;
 
             return new PostBookResponse(novelId, title, coverImageUrl, chapterId, chapterNumber,
-                    titled ? chapterTitle : null, author, locators.novel(novelId, chapterId), open ? chapter : null,
-                    chapterUnnumbered, chapter == null ? null : chapter.number());
+                    heading, author, locators.novel(novelId, chapterId),
+                    chapter == null ? null : chapter.printed(chapterSourceNumber, heading), chapterUnnumbered, chapterSourceNumber);
         }
     }
 
-    /**
-     * The author's words, the quote or the review the post is about, read live, and its images in order. {@code card}
-     * is the card the author designed for the quote, read live too, null while they designed none.
-     */
+    /** The caption, its mentions and media, and the selected quote print or the live review. */
     public record PostContentResponse(@Nullable String text, @Nullable String quotedText, @Nullable String reviewText,
             @Nullable Integer rating, @Nullable Long quoteId, @Nullable Long reviewId, List<PostMediaResponse> media,
             @Nullable QuoteCardResponse card, @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable PostGifResponse gif,
-            List<MentionResponse> mentions) {
+            List<MentionResponse> mentions,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable QuotePrintResponse print) {
 
         // Android 1.13 renders only media. A GIF supplies its own still for image-only views.
         public PostContentResponse {

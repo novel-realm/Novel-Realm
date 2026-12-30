@@ -13,7 +13,6 @@ import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.di.quoteReads
-import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -45,7 +44,7 @@ class ChapterQuoteStoreTest {
     private val request = CreateQuoteRequest(blockIndex = 2, startOffset = 0, endOffset = WORDS.length,
         textHash = row.textHash, text = WORDS)
 
-    private fun repository(db: DatabaseFixture) = QuoteRepository(api, unusedApi(),
+    private fun repository(db: DatabaseFixture) = QuoteRepository(api,
         ChapterQuoteStore(db.handler, { account }, Json, quoteReads(entries, posts))) { gone += it }
 
     @Test

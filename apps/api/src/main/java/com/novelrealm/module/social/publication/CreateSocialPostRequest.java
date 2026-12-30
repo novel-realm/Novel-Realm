@@ -32,7 +32,8 @@ public record CreateSocialPostRequest(
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @Size(max = 500, message = "{COMMENT_GIF_URL_TOO_LONG}") String gifPreviewUrl,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @Size(max = 100, message = "{GIF_ID_TOO_LONG}") String gifId,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @PositiveOrZero(message = "{GIF_SIZE_INVALID}") Integer gifWidth,
-        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @PositiveOrZero(message = "{GIF_SIZE_INVALID}") Integer gifHeight) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @PositiveOrZero(message = "{GIF_SIZE_INVALID}") Integer gifHeight,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @Positive(message = "{SOCIAL_ID_INVALID}") Long printId) {
 
     @Nullable GifAttachment gif() {
         return GifAttachment.attached(gifUrl, gifPreviewUrl)

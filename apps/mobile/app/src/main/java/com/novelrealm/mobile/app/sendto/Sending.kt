@@ -10,11 +10,12 @@ import androidx.compose.runtime.setValue
 import com.novelrealm.mobile.core.data.communitybook.bookRefJson
 import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.passage.CardSource
-import com.novelrealm.mobile.core.data.quotecard.CardRatio
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendRequest
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendRequest
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -22,9 +23,12 @@ internal sealed interface PendingShare {
     @Serializable
     data class Sheet(val request: SendRequest) : PendingShare
 
-    /** The [card] on its way to another app. Its sheet stays open, so that the picture takes shape behind it. */
+    /**
+     * The [card] on its way to another app. Its sheet stays open, so that the picture takes shape behind it; a card
+     * that can go nowhere else has none.
+     */
     @Serializable
-    data class Export(val card: DraftCard, val request: SendRequest) : PendingShare
+    data class Export(val card: CardSource, val request: SendRequest? = null) : PendingShare
 }
 
 @Stable
@@ -45,10 +49,26 @@ internal class Sending(initial: PendingShare? = null) {
         pending = PendingShare.Sheet(SendRequest(item))
     }
 
+    /** A quote of the member's own: their friends, the Fil and the other apps. */
     fun share(source: CardSource) {
-        val card = source.messageShare() ?: return
+        val item = SendItem.quote(source) ?: return
 
-        pending = PendingShare.Sheet(SendRequest(SendItem.Share(card), SendStart.Destinations(source.postId)))
+        pending = PendingShare.Sheet(SendRequest(item, SendStart.Destinations(source.postId)))
+    }
+
+    /**
+     * A card shown in full, whoever made it. One of a post leaves as that post, even when its quote is gone; someone
+     * else's in a message was sent to this member alone, and only its picture leaves.
+     */
+    fun share(card: ShownCard) {
+        val origin = card.origin
+
+        when {
+            origin is CardOrigin.Post -> pending = PendingShare.Sheet(
+                SendRequest(SendItem.card(origin.id, card), SendStart.Destinations(origin.id)))
+            card.shareable -> share(card.source)
+            else -> pending = PendingShare.Export(card.source)
+        }
     }
 
     fun choose(person: Recipient?) {
@@ -60,16 +80,16 @@ internal class Sending(initial: PendingShare? = null) {
     }
 
     fun export(request: SendRequest) {
-        val card = request.quote() ?: return
+        val card = request.item.picture ?: return
 
         pending = PendingShare.Export(card, request)
     }
 
     /** Whether the picture of [card] is still awaited. Its sheet stays open until the other app covers it. */
-    fun finish(card: DraftCard): Boolean {
+    fun finish(card: CardSource): Boolean {
         val export = (pending as? PendingShare.Export)?.takeIf { it.card == card } ?: return false
 
-        pending = PendingShare.Sheet(export.request)
+        pending = export.request?.let(PendingShare::Sheet)
 
         return true
     }
@@ -79,15 +99,10 @@ internal class Sending(initial: PendingShare? = null) {
     }
 }
 
-internal val SendRequest.previewRatio: CardRatio?
-    get() = if (start != SendStart.Grid && item is SendItem.Share && item.card.quoteId != null) CardRatio.SQUARE
-        else null
-
 internal fun SendRequest.quote(): DraftCard? {
-    val card = (item as? SendItem.Share)?.card
-    val id = card?.quoteId ?: return null
+    val source = (item as? SendItem.Share)?.picture ?: return null
 
-    return CardSource.of(card)?.let { DraftCard(id, it) }
+    return source.quoteId?.let { DraftCard(it, source) }
 }
 
 internal val SendingSaver = Saver<Sending, String>(

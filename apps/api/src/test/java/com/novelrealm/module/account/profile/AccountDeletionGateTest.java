@@ -91,6 +91,7 @@ class AccountDeletionGateTest {
         assertThat(references).containsExactlyInAnyOrder(
                 "novel_editions.reported_by", "work_merge.merged_by", "chapters.reported_by",
                 "review.user_id", "chapter_comment.user_id", "passage_annotation.user_id",
+                "card_style.owner_id", "quote_print.owner_id",
                 "comment_mention.mentioned_user_id", "comment_reaction.user_id", "comment_vote.user_id",
                 "gif_favorite.user_id", "notification.user_id", "notification.actor_id", "push_device.user_id",
                 "social_preference.user_id", "social_showcase.user_id", "social_follow.follower_id",

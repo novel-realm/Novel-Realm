@@ -1,27 +1,21 @@
 package com.novelrealm.mobile.feature.messages.sharing
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.novelrealm.client.model.CardRatio
-import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.data.library.toggle.BookLibrary
 import com.novelrealm.mobile.core.ui.favorite.BookLibraryAction
 import com.novelrealm.mobile.core.ui.favorite.FavoriteDialog
 import com.novelrealm.mobile.core.ui.favorite.FavoriteEvents
 
+/** What the book of a message offers beside its title: to keep it in the library. */
 @Immutable
 data class MessageCardNavigation(
-    val printQuote: suspend (MessageShareResponse, Boolean, String?, Int) -> Bitmap?,
-    val printPost: suspend (SocialPostResponse, Int) -> Bitmap?,
     val events: (BookLibrary) -> FavoriteEvents,
     val library: (CommunityNovel) -> BookLibraryAction? = { null },
-    val previewRatio: CardRatio? = null,
 )
 
 @Composable

@@ -1,0 +1,59 @@
+package com.novelrealm.mobile.feature.forge.view
+
+import com.novelrealm.mobile.core.data.card.recipe.CardPen
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ForgeViewTest {
+    private val view = ForgeView()
+
+    @Test
+    fun backClosesWhatIsOnTopFirst() {
+        val covered = view.opened(ForgeTab.TEXT).aloneOnScreen().copy(layer = ForgeLayer.Styles)
+        val alone = requireNotNull(covered.back())
+        val tools = requireNotNull(alone.back())
+
+        assertTrue(alone.alone && alone.layer == null)
+        assertEquals(view.opened(ForgeTab.TEXT), tools)
+        assertNull(tools.back())
+    }
+
+    @Test
+    fun theRingStandsOnWhatTheToolChanges() {
+        assertNull(view.held)
+        assertEquals(CardPiece.PICTURE, view.opened(ForgeTab.GROUND).held)
+        assertEquals(CardPiece.TEXT, view.opened(ForgeTab.TEXT).held)
+        assertNull(view.paged(TextPage.MARK).held)
+        assertEquals(CardPiece.SIGNATURE, view.opened(ForgeTab.SIGNATURE).held)
+        assertNull(view.opened(ForgeTab.TEXT).aloneOnScreen().held)
+    }
+
+    @Test
+    fun aTabComesBackOnThePageItWasLeftOn() {
+        val left = view.paged(TextPage.DECOR).opened(ForgeTab.STYLE)
+
+        assertEquals(TextPage.DECOR, left.opened(ForgeTab.TEXT).textPage)
+    }
+
+    @Test
+    fun theWordsAreTakenOneByOneOnTheirPagesOnly() {
+        assertTrue(view.paged(TextPage.MARK).byWord)
+        assertFalse(view.paged(TextPage.MARK).shortening)
+        assertTrue(view.paged(TextPage.PHRASE).shortening)
+        assertFalse(view.paged(TextPage.PHRASE).opened(ForgeTab.GROUND).byWord)
+        assertFalse(view.paged(TextPage.PHRASE).aloneOnScreen().shortening)
+    }
+
+    @Test
+    fun theEditorComesBackWhereItWasWithNothingOverTheTools() {
+        val left = view.paged(TextPage.MARK).copy(pen = null, layer = ForgeLayer.Paintings)
+        val back = Json.decodeFromString<ForgeView>(Json.encodeToString(left))
+
+        assertEquals(left.copy(layer = null), back)
+        assertEquals(CardPen.MARKER, Json.decodeFromString<ForgeView>("{}").pen)
+    }
+}

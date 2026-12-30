@@ -30,31 +30,41 @@ class FeedUiStateTest {
             reactionCount = 3, replyCount = 2)
         val state = FeedUiState(posts = listOf(reviewed), revealed = mapOf(reviewed.id to reviewed))
 
-        val updated = state.applied(PostChange.Detached(SocialPostKind.REVIEW, 24))
+        val updated = state.applied(PostChange.ReviewDetached(24))
 
         assertEquals(listOf(post.copy(attachmentDeleted = true, reactionCount = 3, replyCount = 2)), updated.visible)
         assertEquals(emptyMap<Long, SocialPostResponse>(), updated.revealed)
     }
 
     @Test
-    fun aDeletedQuoteWithoutACaptionLeavesOnlyItsDiscussionAndNoFormerReaderDetails() {
+    fun removingAReviewWithTheSameIdLeavesThePublishedQuoteIntact() {
         val original = socialPost(7, kind = SocialPostKind.QUOTE, text = "")
         val quote = original.copy(content = original.content?.copy(quotedText = "Opening", quoteId = 24),
             reacted = true, reactionCount = 3, replyCount = 2)
         val state = FeedUiState(posts = listOf(quote))
-        val change = PostChange.Detached(SocialPostKind.QUOTE, 24)
+
+        assertEquals(listOf(quote), state.applied(PostChange.ReviewDetached(24)).visible)
+    }
+
+    @Test
+    fun aDeletedReviewWithoutACaptionLeavesOnlyItsDiscussionAndNoFormerReaderDetails() {
+        val original = socialPost(7, kind = SocialPostKind.REVIEW, text = "")
+        val post = original.copy(content = original.content?.copy(reviewText = "Opening", reviewId = 24),
+            reacted = true, reactionCount = 3, replyCount = 2)
+        val state = FeedUiState(posts = listOf(post))
+        val change = PostChange.ReviewDetached(24)
 
         val marker = state.applied(change).visible.single()
 
         assertEquals(true, marker.deleted)
         assertEquals(true, marker.attachmentDeleted)
-        assertEquals(SocialPostKind.QUOTE, marker.kind)
+        assertEquals(SocialPostKind.REVIEW, marker.kind)
         assertEquals(2L, marker.replyCount)
         assertEquals(0L, marker.reactionCount)
         assertEquals(null, marker.content)
         assertEquals("", marker.author.pseudo)
         assertEquals(emptyList<SocialPostResponse>(),
-            FeedUiState(posts = listOf(quote.copy(replyCount = 0))).applied(change).visible)
+            FeedUiState(posts = listOf(post.copy(replyCount = 0))).applied(change).visible)
     }
 
     @Test

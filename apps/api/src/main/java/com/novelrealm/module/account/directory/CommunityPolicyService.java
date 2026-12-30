@@ -106,6 +106,13 @@ public class CommunityPolicyService {
         count(member, action);
     }
 
+    /** Private cards share the upload budget. Publishing or sending one checks the community terms separately. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordCardUpload(long member) {
+        requireNotSuspended(member);
+        count(member, Action.IMAGE);
+    }
+
     /** Counts a reaction or a follow the member takes back with those they give, whether or not they are suspended. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordWithdrawal(long member, Action action) {

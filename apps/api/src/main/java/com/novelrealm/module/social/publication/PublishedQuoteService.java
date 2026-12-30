@@ -4,8 +4,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
-import com.novelrealm.module.passage.quote.QuoteService;
+import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
+import com.novelrealm.module.passage.anchor.QuoteAnchorService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialFeedService;
@@ -16,9 +16,9 @@ class PublishedQuoteService {
 
     private final SocialAccessService access;
     private final SocialFeedService feed;
-    private final QuoteService quotes;
+    private final QuoteAnchorService quotes;
 
-    PublishedQuoteService(SocialAccessService access, SocialFeedService feed, QuoteService quotes) {
+    PublishedQuoteService(SocialAccessService access, SocialFeedService feed, QuoteAnchorService quotes) {
         this.access = access;
         this.feed = feed;
         this.quotes = quotes;
@@ -37,6 +37,6 @@ class PublishedQuoteService {
             throw SocialAccessService.unavailable();
         }
 
-        return quotes.resolveAnchor(post.author().id(), content.quoteId(), reveal || post.mine() || !post.spoiler());
+        return quotes.postAnchor(postId, reveal || post.mine() || !post.spoiler());
     }
 }

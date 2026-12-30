@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.reader.passage.social
 
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
 import com.novelrealm.mobile.core.ui.comment.discussion.DiscussionAction
+import kotlinx.serialization.Serializable
 
 sealed interface PassageSocialAction {
 
@@ -19,6 +20,7 @@ sealed interface PassageSocialAction {
      * [blockIndex], or of the passage [moved] out of the text, its index then `NO_BLOCK`. [landed] is the passage a
      * link placed on that paragraph, whose comments the thread holds even before the marks of the chapter arrive.
      */
+    @Serializable
     data class OpenThread(
         val blockIndex: Int,
         val highlight: Long? = null,

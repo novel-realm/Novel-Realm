@@ -3,10 +3,10 @@ package com.novelrealm.mobile.core.data.composer
 import com.novelrealm.client.model.CreateSocialPostRequest
 import com.novelrealm.client.model.GifResponse
 import com.novelrealm.client.model.PostMediaRequest
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.ui.attachment.line.PhotoAttachment
 import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
 import com.novelrealm.mobile.core.ui.novel.attachmentChapterLine
@@ -77,6 +77,7 @@ data class PostDraft(
             .ifEmpty { null },
         novelId = link?.serverNovelId?.takeUnless { card != null },
         quoteId = card?.quoteId,
+        printId = card?.print?.id,
         reviewId = reviewId,
         spoiler = true.takeIf { spoiler },
         text = text.trim().ifBlank { null },
@@ -114,11 +115,10 @@ data class DraftBook(
 
 /** A quote of the member, attached as its card: La Forge prints it, the server reads its text. */
 @Serializable
-data class DraftCard(val quoteId: Long, val passage: CardPassage, val design: QuoteCard? = null,
-    val photoUrl: String? = null) {
-    constructor(quoteId: Long, source: CardSource) : this(quoteId, source.passage, source.design, source.photoUrl)
+data class DraftCard(val quoteId: Long, val passage: CardPassage, val print: CardPrint? = null) {
+    constructor(quoteId: Long, source: CardSource) : this(quoteId, source.passage, source.print)
 
-    val source get() = CardSource(passage, quoteId, design = design, photoUrl = photoUrl)
+    val source get() = CardSource(passage, quoteId, print = print)
 }
 
 /**

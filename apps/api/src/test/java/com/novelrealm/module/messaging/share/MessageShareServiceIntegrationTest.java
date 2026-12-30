@@ -48,7 +48,7 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(hidden.at("/post/author").isNull()).isTrue();
         assertThat(hidden.at("/post/excerpt").isNull()).isTrue();
         assertThat(message(alice, id, "").at("/post/excerpt").asString()).isEqualTo("Privé");
-        share(bob, post, 404);
+        assertThat(share(bob, post, 404).get("code").asString()).isEqualTo("RESOURCE_UNAVAILABLE");
     }
 
     @Test
@@ -67,6 +67,21 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(message(alice, takenDown, "").at("/post/available").asBoolean()).isFalse();
         assertThat(message(alice, deleted, "").at("/post/available").asBoolean()).isFalse();
         assertThat(message(alice, deleted, "").at("/post/excerpt").isNull()).isTrue();
+    }
+
+    @Test
+    void sendingARemovedPostReportsUnavailableContent() throws Exception {
+        long erased = postByCarol("Effacé");
+        long removed = postByCarol("Supprimé");
+        long takenDown = postByCarol("Retiré");
+
+        jdbc.sql("DELETE FROM social_post WHERE id = ?").param(erased).update();
+        jdbc.sql("UPDATE social_post SET deleted_at = now(), body = NULL WHERE id = ?").param(removed).update();
+        jdbc.sql("UPDATE social_post SET hidden_at = now() WHERE id = ?").param(takenDown).update();
+
+        for (long gone : new long[] {erased, removed, takenDown}) {
+            assertThat(share(alice, gone, 404).get("code").asString()).isEqualTo("RESOURCE_UNAVAILABLE");
+        }
     }
 
     @Test
@@ -173,6 +188,9 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(message(alice, id, "/anchor").at("/chapterRef/title").asString()).isEqualTo("Chapter");
         api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
 
+        assertThat(message(bob, id, "/anchor").at("/chapterRef/title").asString()).isEmpty();
+        assertThat(message(bob, id, "/anchor?reveal=true").at("/chapterRef/title").asString()).isEqualTo("Chapter");
+        assertThat(message(alice, id, "/anchor").at("/chapterRef/title").asString()).isEqualTo("Chapter");
         var hidden = message(bob, id, "").get("share");
         assertThat(hidden.get("spoiler").asBoolean()).isTrue();
         assertThat(hidden.get("spoilerHidden").asBoolean()).isFalse();
@@ -187,7 +205,7 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
     }
 
     @Test
-    void onlyAnUnknownMarkNeedsThePrecautionaryVeilAfterQuoteDeletion() throws Exception {
+    void anUnmarkedQuoteKeepsItsPassageAndPreviewAfterDeletion() throws Exception {
         long quote = quote();
         long id = sendQuote(quote);
         api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
@@ -196,11 +214,9 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(plain.get("spoiler").asBoolean()).isFalse();
         assertThat(plain.get("quoteText").asString()).isEqualTo("Secret");
 
-        jdbc.sql("UPDATE dm_message SET quote_spoiler = NULL WHERE id = ?").param(id).update();
-
-        assertThat(message(bob, id, "").at("/share/spoiler").asBoolean()).isTrue();
-        assertThat(message(bob, id, "").at("/share/quoteText").asString()).isEqualTo("Secret");
-        assertThat(api.get(bob, MessagingApiClient.CHATS).at("/items/0/lastMessage/share/quoteText").isNull()).isTrue();
+        assertThat(message(bob, id, "/anchor").at("/chapterRef/title").asString()).isEqualTo("Chapter");
+        assertThat(api.get(bob, MessagingApiClient.CHATS).at("/items/0/lastMessage/share/quoteText").asString())
+                .isEqualTo("Secret");
     }
 
     @Test

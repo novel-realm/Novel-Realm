@@ -530,6 +530,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/card-styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardStyle_list"];
+        put?: never;
+        post: operations["CardStyle_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/card-styles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["CardStyle_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["CardStyle_update"];
+        trace?: never;
+    };
     "/api/chapters/{chapterId}/activity": {
         parameters: {
             query?: never;
@@ -2098,6 +2130,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quotes/{quoteId}/card/prints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["QuotePrint_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quotes/{quoteId}/spoiler": {
         parameters: {
             query?: never;
@@ -2578,6 +2626,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/social/posts/{id}/profile-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SocialFeed_profileQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social/posts/{id}/reaction": {
         parameters: {
             query?: never;
@@ -2885,6 +2949,15 @@ export interface components {
         };
         /** @enum {string} */
         CardAlign: "START" | "CENTER" | "END";
+        CardCredits: {
+            author: boolean;
+            chapter: boolean;
+            /** @default false */
+            chapterTitle?: boolean | null;
+            note: string;
+            reader: boolean;
+            title: boolean;
+        };
         /** @enum {string} */
         CardFamily: "SERIF" | "SANS";
         /** @enum {string} */
@@ -2907,6 +2980,23 @@ export interface components {
             template: components["schemas"]["CardTemplate"];
             tint: components["schemas"]["CardTint"];
         };
+        CardMark: {
+            /** Format: int32 */
+            end: number;
+            pen: string;
+            /** Format: int32 */
+            start: number;
+        };
+        CardMoves: {
+            /** Format: int32 */
+            creditX: number;
+            /** Format: int32 */
+            creditY: number;
+            /** Format: int32 */
+            textX: number;
+            /** Format: int32 */
+            textY: number;
+        };
         CardPicture: {
             /** Format: float */
             focusX: number | null;
@@ -2926,13 +3016,94 @@ export interface components {
         };
         /** @enum {string} */
         CardRatio: "PORTRAIT" | "STORY" | "SQUARE";
+        CardRecipe: {
+            credits: components["schemas"]["CardCredits"];
+            look: components["schemas"]["CardRecipeLook"];
+            moved: components["schemas"]["CardMoves"];
+            picture: components["schemas"]["CardRecipePicture"];
+            ratio: string;
+            /** Format: int32 */
+            schema: number;
+            words: components["schemas"]["CardText"];
+        };
+        CardRecipeLook: {
+            accent: string;
+            align: string;
+            /** Format: int32 */
+            blur: number;
+            bold: boolean;
+            capitals: boolean;
+            decor: string;
+            /** Format: int32 */
+            dim: number | null;
+            frame: string;
+            frameColor: string;
+            glow: string;
+            ground: string;
+            ink: string;
+            italic: boolean;
+            mark: string;
+            /** Format: int32 */
+            markStrength: number | null;
+            matter: string;
+            /** Format: int32 */
+            matterStrength: number;
+            place: string;
+            selfMarks: boolean;
+            signature: string;
+            /** Format: float */
+            size: number;
+            /** Format: float */
+            split: number | null;
+            style: string;
+            tint: string;
+            voice: string;
+        };
+        CardRecipePicture: {
+            painting: string | null;
+            /** Format: int32 */
+            panX: number | null;
+            /** Format: int32 */
+            panY: number | null;
+            source: string;
+            /** Format: int32 */
+            zoom: number;
+        };
+        CardRecipeRange: {
+            /** Format: int32 */
+            end: number;
+            /** Format: int32 */
+            start: number;
+        };
         CardSignature: {
             author: boolean;
             chapterTitle: boolean;
             reader: boolean;
         };
+        CardStyleRequest: {
+            /** Format: uuid */
+            clientId?: string | null;
+            first: boolean;
+            look: components["schemas"]["CardRecipeLook"];
+            name: string;
+            painting?: string | null;
+        };
+        CardStyleResponse: {
+            first: boolean;
+            /** Format: int64 */
+            id: number;
+            look: components["schemas"]["CardRecipeLook"];
+            name: string;
+            painting: string | null;
+        };
         /** @enum {string} */
         CardTemplate: "VOILE" | "FENETRE" | "LUEUR" | "CONTREJOUR" | "PAGE";
+        CardText: {
+            kept: components["schemas"]["CardRecipeRange"] | null;
+            marks: components["schemas"]["CardMark"][];
+            rewrite: string | null;
+            unmarked: boolean;
+        };
         /** @enum {string} */
         CardTint: "AUTO" | "PAPER" | "NIGHT" | "PALETTE_1" | "PALETTE_2" | "PALETTE_3";
         CaseMemberResponse: {
@@ -3184,6 +3355,8 @@ export interface components {
             /** Format: int64 */
             novelId?: number | null;
             /** Format: int64 */
+            printId?: number | null;
+            /** Format: int64 */
             quoteId?: number | null;
             /** Format: int64 */
             reviewId?: number | null;
@@ -3306,6 +3479,8 @@ export interface components {
             mentionedUserIds?: number[] | null;
             /** Format: int64 */
             objectId?: number | null;
+            /** Format: int64 */
+            printId?: number | null;
             /** Format: int64 */
             replyToId?: number | null;
             spoiler?: boolean | null;
@@ -3840,6 +4015,7 @@ export interface components {
             novelId: number;
             novelRef: components["schemas"]["NovelRefResponse"] | null;
             novelTitle: string;
+            print?: components["schemas"]["QuotePrintResponse"] | null;
             /** Format: int64 */
             quoteId: number | null;
             quoteText: string | null;
@@ -4354,6 +4530,7 @@ export interface components {
             gif?: components["schemas"]["PostGifResponse"] | null;
             media: components["schemas"]["PostMediaResponse"][];
             mentions: components["schemas"]["MentionResponse"][];
+            print?: components["schemas"]["QuotePrintResponse"] | null;
             /** Format: int64 */
             quoteId: number | null;
             quotedText: string | null;
@@ -4416,6 +4593,14 @@ export interface components {
             /** @default false */
             spoilerHidden: boolean;
         };
+        PrintUpload: {
+            current: boolean;
+            /** Format: binary */
+            image: Blob;
+            /** Format: binary */
+            photo?: Blob | null;
+            recipe: components["schemas"]["CardRecipe"];
+        };
         /** @enum {string} */
         ProfileTabKind: "QUOTES" | "COMMENTS" | "ACTIVITY" | "LIBRARY" | "STATS";
         PushDeviceRemovalRequest: {
@@ -4468,6 +4653,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        QuotePrintResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: int64 */
+            id: number;
+            imageUrl: string;
+            photoUrl: string | null;
+            recipe: components["schemas"]["CardRecipe"];
+            /** Format: date-time */
+            selectedAt?: string | null;
+            /** Format: int32 */
+            width: number;
+        };
         QuoteResponse: {
             card: components["schemas"]["QuoteCardResponse"] | null;
             /** Format: int64 */
@@ -4486,6 +4686,7 @@ export interface components {
             novelId: number;
             novelRef: components["schemas"]["NovelRefResponse"] | null;
             novelTitle: string;
+            print?: components["schemas"]["QuotePrintResponse"] | null;
             /** Format: int64 */
             publishedPostId: number | null;
             quotedText: string;
@@ -5253,6 +5454,12 @@ export interface components {
             /** Format: int64 */
             unreadCount: number;
         };
+        UpdateCardStyleRequest: {
+            /** Format: uuid */
+            clientId?: string | null;
+            first?: boolean | null;
+            name?: string | null;
+        };
         UpdateChapterCommentRequest: {
             body: string;
             mentionedUserIds?: number[] | null;
@@ -5406,16 +5613,26 @@ export type AudienceChoice = components['schemas']['AudienceChoice'];
 export type AuthProviderType = components['schemas']['AuthProviderType'];
 export type BlockActivityResponse = components['schemas']['BlockActivityResponse'];
 export type CardAlign = components['schemas']['CardAlign'];
+export type CardCredits = components['schemas']['CardCredits'];
 export type CardFamily = components['schemas']['CardFamily'];
 export type CardLayer = components['schemas']['CardLayer'];
 export type CardLayerPlacement = components['schemas']['CardLayerPlacement'];
 export type CardLook = components['schemas']['CardLook'];
+export type CardMark = components['schemas']['CardMark'];
+export type CardMoves = components['schemas']['CardMoves'];
 export type CardPicture = components['schemas']['CardPicture'];
 export type CardPictureSource = components['schemas']['CardPictureSource'];
 export type CardRange = components['schemas']['CardRange'];
 export type CardRatio = components['schemas']['CardRatio'];
+export type CardRecipe = components['schemas']['CardRecipe'];
+export type CardRecipeLook = components['schemas']['CardRecipeLook'];
+export type CardRecipePicture = components['schemas']['CardRecipePicture'];
+export type CardRecipeRange = components['schemas']['CardRecipeRange'];
 export type CardSignature = components['schemas']['CardSignature'];
+export type CardStyleRequest = components['schemas']['CardStyleRequest'];
+export type CardStyleResponse = components['schemas']['CardStyleResponse'];
 export type CardTemplate = components['schemas']['CardTemplate'];
+export type CardText = components['schemas']['CardText'];
 export type CardTint = components['schemas']['CardTint'];
 export type CaseMemberResponse = components['schemas']['CaseMemberResponse'];
 export type CaseReportResponse = components['schemas']['CaseReportResponse'];
@@ -5574,12 +5791,14 @@ export type PostShape = components['schemas']['PostShape'];
 export type PostVeilResponse = components['schemas']['PostVeilResponse'];
 export type PreferencesRequest = components['schemas']['PreferencesRequest'];
 export type PreviewResponse = components['schemas']['PreviewResponse'];
+export type PrintUpload = components['schemas']['PrintUpload'];
 export type ProfileTabKind = components['schemas']['ProfileTabKind'];
 export type PushDeviceRemovalRequest = components['schemas']['PushDeviceRemovalRequest'];
 export type PushDeviceRequest = components['schemas']['PushDeviceRequest'];
 export type QuoteAnchorResponse = components['schemas']['QuoteAnchorResponse'];
 export type QuoteCardDesign = components['schemas']['QuoteCardDesign'];
 export type QuoteCardResponse = components['schemas']['QuoteCardResponse'];
+export type QuotePrintResponse = components['schemas']['QuotePrintResponse'];
 export type QuoteResponse = components['schemas']['QuoteResponse'];
 export type ReactToCommentRequest = components['schemas']['ReactToCommentRequest'];
 export type ReactToPassageRequest = components['schemas']['ReactToPassageRequest'];
@@ -5672,6 +5891,7 @@ export type ThreadLineResponse = components['schemas']['ThreadLineResponse'];
 export type TypingRequest = components['schemas']['TypingRequest'];
 export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
 export type UnreadResponse = components['schemas']['UnreadResponse'];
+export type UpdateCardStyleRequest = components['schemas']['UpdateCardStyleRequest'];
 export type UpdateChapterCommentRequest = components['schemas']['UpdateChapterCommentRequest'];
 export type UpdatePassageCommentRequest = components['schemas']['UpdatePassageCommentRequest'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
@@ -7096,6 +7316,178 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ValidationErrorResponse"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CardStyle_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStyleResponse"][];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CardStyle_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardStyleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStyleResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CardStyle_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CardStyle_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCardStyleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStyleResponse"];
+                };
+            };
+            /** @description Invalid body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -12248,6 +12640,50 @@ export interface operations {
             };
         };
     };
+    QuotePrint_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                quoteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PrintUpload"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotePrintResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     Quote_markSpoiler: {
         parameters: {
             query?: never;
@@ -13797,6 +14233,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MentionSuggestionResponse"][];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    SocialFeed_profileQuote: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+                reveal?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPostResponse"];
                 };
             };
             /** @description Not authenticated */

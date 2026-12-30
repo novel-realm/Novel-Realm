@@ -1,16 +1,18 @@
 package com.novelrealm.mobile.feature.profile.quotes.panel
 
-import android.content.Intent
-import android.graphics.Bitmap
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.prints.image.live
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
+import com.novelrealm.mobile.core.data.card.shown.CardAuthor
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.core.ui.noticequeue.keys
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
@@ -24,7 +26,7 @@ enum class QuoteSegment { All, Published }
  * A quote of the grid. A [saved] quote, in “All”, has the quote's [id]; a publication, in “Published”,
  * the publication's. [postId] is set once the quote is published. A publication past the viewer's progress
  * arrives [spoilerHidden], without its text; a quote its owner marked as a [spoiler] stays veiled for a visitor until
- * revealed. [design] is the card the server keeps for the quote, drawn on the photo at [photoUrl] when it has one.
+ * revealed. [author] is null for the owner of the grid, who sees each card as it is now.
  */
 data class QuoteTile(
     val id: Long,
@@ -34,11 +36,11 @@ data class QuoteTile(
     val saved: Boolean,
     val spoilerHidden: Boolean = false,
     val spoiler: Boolean = false,
-    val design: QuoteCard? = null,
-    val photoUrl: String? = null,
+    val print: CardPrint? = null,
     val takenDown: Boolean = false,
-    val cardUpdatedAt: String? = null,
     val postUpdatedAt: String? = null,
+    val author: CardAuthor? = null,
+    val date: String? = null,
 ) {
     val key: String get() = if (saved) "quote/$id" else "post/$id"
     internal val revealKey = "$key/$spoiler/$postUpdatedAt"
@@ -46,8 +48,19 @@ data class QuoteTile(
     internal fun withRevealedContent(open: QuoteTile): QuoteTile =
         if (spoilerHidden && revealKey == open.revealKey) open else this
 
-    fun source() = CardSource(passage, quoteId, postId, design = design, photoUrl = photoUrl,
-        cardUpdatedAt = cardUpdatedAt)
+    val source: CardSource get() = CardSource(passage, quoteId, postId, print = print)
+
+    /** The card opened in full: a quote of the owner's own, else the publication a visitor sees. */
+    fun shown(): ShownCard? {
+        val origin = if (author == null && quoteId != null) CardOrigin.Quote(quoteId)
+            else CardOrigin.Post(postId ?: return null)
+
+        return ShownCard(source, origin, author, date)
+    }
+
+    /** With the card this phone holds of the quote, when it is newer. */
+    internal fun live(held: Map<Long, CardPrint>): QuoteTile =
+        if (quoteId == null || quoteId !in held) this else copy(print = held[quoteId].live(print))
 
     fun facts(pinned: Boolean) =
         QuoteFacts(published = postId != null, pinned = pinned, quote = quoteId != null, spoiler = spoiler)
@@ -57,37 +70,33 @@ data class QuoteTile(
             val source = CardSource.of(quote)
 
             return QuoteTile(quote.id, source.passage, source.quoteId, source.postId, saved = true,
-                spoiler = quote.spoiler, design = source.design, photoUrl = source.photoUrl,
-                cardUpdatedAt = source.cardUpdatedAt)
+                spoiler = quote.spoiler, print = source.print, date = quote.createdAt)
         }
 
         fun of(post: SocialPostResponse): QuoteTile {
             val source = CardSource.tile(post)
 
             return QuoteTile(post.id, source.passage, source.quoteId, source.postId, false, post.spoilerHidden,
-                post.spoiler, source.design, source.photoUrl, takenDown = post.mine && post.takenDown && !post.deleted,
-                cardUpdatedAt = source.cardUpdatedAt, postUpdatedAt = post.updatedAt)
+                post.spoiler, source.print, takenDown = post.mine && post.takenDown && !post.deleted,
+                postUpdatedAt = post.updatedAt, author = CardAuthor.of(post), date = post.publishedAt)
         }
     }
 }
 
 /**
  * The grid of a profile's quotes. [selection] holds the keys of the tiles picked, the pinned one included, in either
- * segment; [send] is the share sheet of a card to start once.
+ * segment.
  */
 data class ProfileQuotesUiState(
     val owner: Boolean = false,
     val segment: QuoteSegment = QuoteSegment.Published,
     val page: ProfilePage<QuoteTile> = ProfilePage(),
     val pinned: QuoteTile? = null,
-    val cards: Map<String, Bitmap> = emptyMap(),
-    val unprinted: Set<String> = emptySet(),
     val selection: Set<String> = emptySet(),
     val removals: List<PendingCommit<QuoteTile>> = emptyList(),
     /** The keys of the tiles marked as spoilers that the visitor revealed. */
     val unveiled: Set<String> = emptySet(),
     val message: UiText? = null,
-    val send: Intent? = null,
     /** Counts the edits that changed the profile's counts, which the profile then reads again. */
     val edits: Int = 0,
 ) {
@@ -120,22 +129,6 @@ data class ProfileQuotesUiState(
         NrVeilUiState(tile.spoilerHidden, tile.spoiler, owner, tile.revealKey in unveiled).reason
 }
 
-/** The pinned card becomes [tile], first of the grid, with the print its tile already has. */
-internal fun ProfileQuotesUiState.pinning(tile: QuoteTile): ProfileQuotesUiState {
-    val print = cards[cardKey(tile, pinned = false)] ?: return copy(pinned = tile)
-
-    return copy(pinned = tile, cards = cards + (cardKey(tile, pinned = true) to print))
-}
-
-/** No card is pinned any more: the one that was goes back to its place in the grid, [home], with its print. */
-internal fun ProfileQuotesUiState.unpinned(home: QuoteTile?): ProfileQuotesUiState {
-    val print = pinned?.let { cards[cardKey(it, pinned = true)] }
-
-    if (home == null || print == null) return copy(pinned = null)
-
-    return copy(pinned = null, cards = cards + (cardKey(home, pinned = false) to print))
-}
-
 /**
  * The words of [open] show without another tap, even when their author edited them since the member [asked]. The pinned
  * card, which no page of the grid holds, becomes [open] unless it changed in between.
@@ -155,8 +148,6 @@ sealed interface ProfileQuotesAction {
     /** The member came back to the tab, which reads again the cards it shows. */
     data object Returned : ProfileQuotesAction
     data class SelectSegment(val segment: QuoteSegment) : ProfileQuotesAction
-    data class Print(val tile: QuoteTile, val width: Int, val pinned: Boolean = false) : ProfileQuotesAction
-    data class Forget(val tile: QuoteTile, val pinned: Boolean = false) : ProfileQuotesAction
     data class Open(val tile: QuoteTile) : ProfileQuotesAction
     data class Toggle(val tile: QuoteTile) : ProfileQuotesAction
     data object ClearSelection : ProfileQuotesAction
@@ -171,19 +162,7 @@ sealed interface ProfileQuotesAction {
 
     /** The profile pins another post, or none, from elsewhere. */
     data class PinnedChanged(val postId: Long?) : ProfileQuotesAction
-    data object ShareStarted : ProfileQuotesAction
 }
 
-/** The prints of [keys] are dropped, to print their tiles again. */
-internal fun ProfileQuotesUiState.reprinting(keys: Set<String>): ProfileQuotesUiState =
-    copy(cards = cards - keys, unprinted = unprinted - keys)
-
-/**
- * The key of a tile's print, which changes with the card the server keeps for it: a card edited elsewhere prints
- * again rather than keep its old picture.
- */
-internal fun cardKey(tile: QuoteTile, pinned: Boolean): String {
-    val print = "${tile.key}@${tile.design.hashCode()}"
-
-    return if (pinned) "pinned/$print" else print
-}
+/** The key of a tile in the grid, where the pinned card has a place of its own. */
+internal fun cardKey(tile: QuoteTile, pinned: Boolean): String = if (pinned) "pinned/${tile.key}" else tile.key

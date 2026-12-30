@@ -16,19 +16,24 @@ import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.SafeTextValidator;
 
 public record MessageContentValidator(MessageKind kind, @Nullable String text, @Nullable GifAttachment gif,
-        @Nullable Long object, @Nullable Long reply, List<Long> mentions, boolean spoiler) {
+        @Nullable Long object, @Nullable Long reply, List<Long> mentions, boolean spoiler, @Nullable Long printId) {
 
     public static MessageContentValidator from(DirectMessageRequest request) {
         boolean isText = request.kind() == MessageKind.TEXT;
         boolean isGif = request.kind() == MessageKind.GIF;
         var mentions = mentions(request.mentionedUserIds());
 
+        if (request.printId() != null && request.kind() != MessageKind.QUOTE) {
+            throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
+        }
+
         if (isGif != (request.gifUrl() != null) || (isText || isGif) == (request.objectId() != null)) {
             throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
         }
 
         return new MessageContentValidator(request.kind(), text(request.kind(), request.text(), mentions),
-                isGif ? gifOf(request) : null, request.objectId(), request.replyToId(), mentions, Boolean.TRUE.equals(request.spoiler()));
+                isGif ? gifOf(request) : null, request.objectId(), request.replyToId(), mentions,
+                Boolean.TRUE.equals(request.spoiler()), request.printId());
     }
 
     private static GifAttachment gifOf(DirectMessageRequest request) {
@@ -77,6 +82,11 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
             // Only a mark extends the fingerprint so an outstanding retry still matches.
             if (spoiler) {
                 digest.update((byte) 1);
+            }
+
+            if (printId != null) {
+                digest.update((byte) 2);
+                digest.update(printId.toString().getBytes(StandardCharsets.UTF_8));
             }
 
             return HexFormat.of().formatHex(digest.digest());

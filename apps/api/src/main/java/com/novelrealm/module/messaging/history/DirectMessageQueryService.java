@@ -34,7 +34,8 @@ import com.novelrealm.module.messaging.share.MessageShareProjection;
 import com.novelrealm.module.messaging.share.MessageShareService;
 import com.novelrealm.module.messaging.share.MessageShareService.PostShare;
 import com.novelrealm.module.messaging.share.MessageShareService.Snapshot;
-import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
+import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
+import com.novelrealm.module.passage.quotecard.print.QuoteCardProjection;
 import com.novelrealm.platform.stream.InboxClient;
 import com.novelrealm.platform.web.CursorPageResponse;
 
@@ -50,7 +51,8 @@ public class DirectMessageQueryService {
             JOIN dm_member peer ON peer.conversation_id = m.conversation_id AND peer.user_id <> mine.user_id
             LEFT JOIN dm_settings settings ON settings.user_id = peer.user_id
             LEFT JOIN dm_settings own_settings ON own_settings.user_id = :viewer
-            LEFT JOIN quote_card qc ON qc.quote_id = m.quote_id AND NOT social_blocked(:viewer, m.sender_id)
+            LEFT JOIN quote_print shared ON shared.id = m.print_id
+            LEFT JOIN quote_print q ON q.id = shared.id AND NOT social_blocked(:viewer, m.sender_id)
             LEFT JOIN dm_message reply ON reply.id = m.reply_to_id AND NOT
             """ + MessagingAccessService.hiddenFrom("reply", ":viewer") + " WHERE " + MessagingAccessService.readableBy("mine", "peer")
             + " AND NOT " + MessagingAccessService.hiddenFrom("m", ":viewer") + "\n";
@@ -60,8 +62,9 @@ public class DirectMessageQueryService {
                 left(reply.body, 160) AS reply_excerpt,
                 reply.removed_at IS NOT NULL AS reply_removed,
                 reply.id IS NOT NULL AND reply.removed_at IS NULL AND NOT dm_preview_open(:viewer, reply) AS reply_hidden,
-                qc.design AS card_design, qc.photo_url AS card_photo, qc.updated_at AS card_updated_at,
-                dm_marked(m) AS share_marked,
+                shared.chapter_title, shared.novel_author, shared.source_number,
+                """ + QuoteCardProjection.SHARED_COLUMNS + """
+                , dm_marked(m) AS share_marked,
                 NOT spoiler_open(:viewer, m.sender_id, m.chapter_id) AS share_hidden,
                 CASE WHEN m.sender_id = :viewer THEN CASE
                     WHEN peer.state <> 'ACTIVE' OR mine.state <> 'ACTIVE' THEN 'SENT'
@@ -97,7 +100,7 @@ public class DirectMessageQueryService {
         long viewer = access.viewer(email);
         var message = one(viewer, conversation, id, reveal);
 
-        return shares.anchor(message.senderId(), message.share(), reveal || viewer == message.senderId());
+        return shares.anchor(message.id(), message.share(), reveal || viewer == message.senderId());
     }
 
     public Map<Long, DirectMessageResponse> previews(long viewer, List<Long> ids) {

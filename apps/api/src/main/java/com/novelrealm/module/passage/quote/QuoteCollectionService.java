@@ -1,17 +1,13 @@
 package com.novelrealm.module.passage.quote;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -19,20 +15,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.account.directory.UserDirectoryService;
-import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterNotFoundException;
-import com.novelrealm.module.catalog.chapter.ChapterResponse;
-import com.novelrealm.module.catalog.locator.LocatorProjection;
-import com.novelrealm.module.catalog.locator.LocatorService;
-import com.novelrealm.module.catalog.novel.NovelCatalogService;
-import com.novelrealm.module.catalog.novel.NovelResponse;
+import com.novelrealm.module.passage.anchor.QuoteCatalogService.QuotePlace;
+import com.novelrealm.module.passage.anchor.QuoteCatalogService;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.quote.QuoteRepository.ChapterQuoteCountProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.PublishedQuoteProjection;
 import com.novelrealm.module.passage.quote.QuoteRepository.QuoteSearch;
-import com.novelrealm.module.passage.quote.QuoteResponse.QuotePlace;
-import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
-import com.novelrealm.module.passage.quotecard.QuoteCardService;
+import com.novelrealm.module.passage.quotecard.print.CurrentCardService;
+import com.novelrealm.module.passage.quotecard.print.QuoteCardProjection;
 import com.novelrealm.platform.web.PageResponse;
 
 /**
@@ -42,30 +33,28 @@ import com.novelrealm.platform.web.PageResponse;
 @Service
 class QuoteCollectionService {
 
-    private static final String EVERY_TEXT = "%";
-    private static final String LIKE_ESCAPE = "!";
-    private static final List<String> LIKE_WILDCARDS = List.of("%", "_");
-
     private final QuoteRepository quoteRepository;
-    private final ChapterLookupService chapterCatalog;
-    private final NovelCatalogService novelCatalog;
     private final UserDirectoryService userDirectory;
-    private final QuoteCardService quoteCards;
-    private final LocatorService locators;
+    private final CurrentCardService quoteCards;
+    private final QuoteCatalogService catalog;
 
-    QuoteCollectionService(
-            QuoteRepository quoteRepository,
-            ChapterLookupService chapterCatalog,
-            NovelCatalogService novelCatalog,
-            UserDirectoryService userDirectory,
-            QuoteCardService quoteCards,
-            LocatorService locators) {
+    QuoteCollectionService(QuoteRepository quoteRepository, UserDirectoryService userDirectory, CurrentCardService quoteCards,
+            QuoteCatalogService catalog) {
         this.quoteRepository = quoteRepository;
-        this.chapterCatalog = chapterCatalog;
-        this.novelCatalog = novelCatalog;
         this.userDirectory = userDirectory;
         this.quoteCards = quoteCards;
-        this.locators = locators;
+        this.catalog = catalog;
+    }
+
+    QuotePlace place(long chapter) {
+        return catalog.place(chapter);
+    }
+
+    QuoteResponse response(PassageAnnotationEntity quote, QuotePlace place) {
+        var ids = List.of(quote.getId());
+        var post = publications(quote.getUserId(), ids).get(quote.getId());
+
+        return QuoteResponse.from(quote, place, post, quoteCards.cards(ids).get(quote.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +75,7 @@ class QuoteCollectionService {
     @Transactional(readOnly = true)
     List<ChapterQuoteResponse> listInChapter(String email, Long chapterId) {
         Long userId = userDirectory.requireIdByEmail(email);
-        chapterCatalog.requireChapter(chapterId);
+        catalog.requireChapter(chapterId);
 
         List<PassageAnnotationEntity> quotes = quoteRepository.findInChapter(userId, chapterId);
         Function<PassageAnnotationEntity, QuoteResponse> toResponse = toResponse(userId, quotes);
@@ -97,21 +86,13 @@ class QuoteCollectionService {
     /** Reads the books, the publications and the cards of these quotes once for all of them, never one per quote. */
     private Function<PassageAnnotationEntity, QuoteResponse> toResponse(
             Long userId, List<PassageAnnotationEntity> quotes) {
-        Map<Long, ChapterResponse> chapters = chapterCatalog.chaptersByIds(
-                quotes.stream().map(PassageAnnotationEntity::getChapterId).collect(Collectors.toSet()));
-        Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(
-                chapters.values().stream().map(ChapterResponse::novelId).distinct().toList());
+        var places = catalog.places(quotes.stream().map(PassageAnnotationEntity::getChapterId).collect(Collectors.toSet()));
         List<Long> quoteIds = quotes.stream().map(PassageAnnotationEntity::getId).toList();
         Map<Long, Long> publications = publications(userId, quoteIds);
-        Map<Long, QuoteCardResponse> cards = quoteCards.cards(quoteIds);
-        LocatorProjection located = locators.locate(chapters.values(), ChapterResponse::novelId, ChapterResponse::id);
+        Map<Long, QuoteCardProjection> cards = quoteCards.cards(quoteIds);
 
-        return quote -> {
-            ChapterResponse chapter = Objects.requireNonNull(chapters.get(quote.getChapterId()));
-            var place = new QuotePlace(chapter, Objects.requireNonNull(novels.get(chapter.novelId())), located);
-
-            return QuoteResponse.from(quote, place, publications.get(quote.getId()), cards.get(quote.getId()));
-        };
+        return quote -> QuoteResponse.from(quote, Objects.requireNonNull(places.get(quote.getChapterId())),
+                publications.get(quote.getId()), cards.get(quote.getId()));
     }
 
     private Map<Long, Long> publications(Long userId, List<Long> quoteIds) {
@@ -127,20 +108,11 @@ class QuoteCollectionService {
     @Transactional(readOnly = true)
     List<NovelQuoteCountResponse> countsByNovel(String email) {
         Long userId = userDirectory.requireIdByEmail(email);
-        List<ChapterQuoteCountProjection> countsByChapter = quoteRepository.countQuotesByChapter(userId);
-        Map<Long, ChapterResponse> chapters = chapterCatalog.chaptersByIds(
-                countsByChapter.stream().map(ChapterQuoteCountProjection::getChapterId).toList());
+        var counts = quoteRepository.countQuotesByChapter(userId).stream()
+                .collect(Collectors.toMap(ChapterQuoteCountProjection::getChapterId, ChapterQuoteCountProjection::getCount));
 
-        Map<Long, Long> countsByNovel = countsByChapter.stream().collect(Collectors.groupingBy(
-                count -> Objects.requireNonNull(chapters.get(count.getChapterId())).novelId(),
-                Collectors.summingLong(ChapterQuoteCountProjection::getCount)));
-        Map<Long, NovelResponse> novels = novelCatalog.novelsByIds(countsByNovel.keySet());
-        LocatorProjection located = locators.locate(countsByNovel.keySet(), novelId -> novelId);
-
-        return countsByNovel.entrySet().stream()
-                .map(count -> new NovelQuoteCountResponse(
-                        count.getKey(), Objects.requireNonNull(novels.get(count.getKey())).title(), count.getValue(),
-                        located.novel(count.getKey())))
+        return catalog.counts(counts).stream().map(count -> new NovelQuoteCountResponse(count.novel().id(),
+                        count.novel().title(), count.count(), count.located().novel(count.novel().id())))
                 .sorted(Comparator.comparingLong(NovelQuoteCountResponse::count).reversed()
                         .thenComparing(NovelQuoteCountResponse::novelId))
                 .toList();
@@ -153,7 +125,7 @@ class QuoteCollectionService {
             novels.add(request.novelId());
         }
 
-        var search = new QuoteSearch(userId, novelCatalog.currentWorkIds(novels), likePattern(request.search()), since(request.days()));
+        var search = new QuoteSearch(userId, catalog.currentWorkIds(novels), request.likePattern(), request.since());
 
         return quoteRepository.findQuotes(search, pageable);
     }
@@ -163,29 +135,5 @@ class QuoteCollectionService {
         Sort.Direction direction = request.oldestFirst() ? Sort.Direction.ASC : Sort.Direction.DESC;
 
         return Sort.by(direction, "created_at", "id");
-    }
-
-    private static Instant since(int days) {
-        Instant start = days > 0 ? Instant.now().minus(Duration.ofDays(days)) : Instant.EPOCH;
-
-        return start.isBefore(Instant.EPOCH) ? Instant.EPOCH : start;
-    }
-
-    /**
-     * The {@code like} pattern of a search, every text for a blank one. The wildcards of SQL are escaped, since the
-     * reader looks for these characters themselves, with {@code !}, which needs no escaping in Java nor in SQL.
-     */
-    private static String likePattern(@Nullable String search) {
-        if (search == null || search.isBlank()) {
-            return EVERY_TEXT;
-        }
-
-        String escaped = search.strip().toLowerCase(Locale.ROOT).replace(LIKE_ESCAPE, LIKE_ESCAPE + LIKE_ESCAPE);
-
-        for (String wildcard : LIKE_WILDCARDS) {
-            escaped = escaped.replace(wildcard, LIKE_ESCAPE + wildcard);
-        }
-
-        return EVERY_TEXT + escaped + EVERY_TEXT;
     }
 }

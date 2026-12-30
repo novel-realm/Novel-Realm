@@ -2,6 +2,9 @@ package com.novelrealm.mobile.feature.messages.sharing
 
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.store.cards.CardStore
+import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.data.communitypick.AwaitNovelLink
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.communitypick.linkChapter
@@ -13,8 +16,10 @@ import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedNovel
 import com.novelrealm.mobile.core.ui.bookcard.displayNumber
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.unusedApi
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -50,7 +55,7 @@ class ShareBookViewModelTest {
             }
         }, { steps += "flush" }, budget = 1.seconds)
 
-        return ShareBookViewModel(links)
+        return ShareBookViewModel(links, unusedApi())
     }
 
     @Test
@@ -65,7 +70,7 @@ class ShareBookViewModelTest {
         val card = state.card
 
         assertEquals(listOf("flush", "link"), steps)
-        assertEquals(MessageKind.CHAPTER, state.kind)
+        assertEquals(MessageKind.CHAPTER, state.chosen?.kind)
         assertEquals(listOf(70L, 703L), listOf(card?.novelId, card?.chapterId))
         assertEquals("Tides" to 3, card?.novelTitle to card?.chapterNumber)
         assertEquals("Waves", card?.chapterTitle)
@@ -101,10 +106,30 @@ class ShareBookViewModelTest {
         assertFalse(failure.linking)
         assertEquals(UiText.Resource(R.string.ui_community_link_pending), failure.error)
         assertEquals(listOf("flush", "link", "flush", "link"), steps)
-        assertEquals(MessageKind.NOVEL, retried.kind)
+        assertEquals(MessageKind.NOVEL, retried.chosen?.kind)
         assertEquals(70L, retried.card?.novelId)
         assertNull(retried.card?.chapterId)
         assertNull(retried.error)
+    }
+
+    @Test
+    fun aQuoteLeavesWithTheCardThisPhoneHoldsBeforeTheServerHasIt() = runTest {
+        val made = CardPrint(local = "sea.png")
+        val cards = object : CardStore by unusedApi() {
+            override fun card(quoteId: Long) = flowOf(made)
+        }
+
+        val model = ShareBookViewModel(AwaitNovelLink(CommunityPickRepository(DatabaseFixture.open().handler), {}, {}),
+            cards)
+
+        model.onAction(ShareBookAction.Quote(quote(17, 5, 703, "The sea withdrew.")))
+        advanceUntilIdle()
+
+        val chosen = model.uiState.value.chosen
+
+        assertEquals(MessageKind.QUOTE, chosen?.kind)
+        assertEquals(17L to 703L, chosen?.card?.quoteId to chosen?.card?.chapterId)
+        assertEquals(made, chosen?.print)
     }
 
     @Test

@@ -65,7 +65,7 @@ internal fun BookOpenerPanel(tap: BookTap?, stack: RouteStack, notify: (String) 
 
     SideEffect(state.target) {
         state.target?.let { target ->
-            stack.push(target.book.route())
+            stack.pushOnce(target.book.route())
             viewModel.onAction(BookOpenerAction.Shown(target))
         }
     }

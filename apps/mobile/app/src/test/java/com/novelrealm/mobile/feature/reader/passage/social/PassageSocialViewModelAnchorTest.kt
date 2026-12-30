@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.reader.passage.social
 
+import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.client.model.ChapterActivityResponse
 import com.novelrealm.client.model.CreatePassageCommentRequest
 import com.novelrealm.client.model.GifAvailabilityResponse
@@ -39,6 +40,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -226,7 +228,39 @@ class PassageSocialViewModelAnchorTest {
         assertEquals(1, mismatches.size)
     }
 
-    private fun viewModel(): PassageSocialViewModel {
+    @Test
+    fun theSameChapterReopensTheLinkedThreadUntilTheReaderClosesIt() = runTest {
+        val saved = SavedStateHandle()
+        val linked = StoredAnchor(BLOCK, "former")
+        val current = anchors.anchorsOf(CHAPTER_ID, TEXT).anchorAt(BLOCK)
+        viewModel(saved).onAction(PassageSocialAction.OpenThread(BLOCK, landed = linked))
+
+        val restored = viewModel(saved)
+
+        assertEquals(BLOCK, restored.uiState.value.threadBlock)
+        assertEquals(linked, restored.uiState.value.landed)
+        assertEquals(listOf(current, linked.trio, current, linked.trio), passageCommentApi.threadAnchors)
+
+        restored.onAction(PassageSocialAction.CloseThread)
+        assertNull(viewModel(saved).uiState.value.threadBlock)
+    }
+
+    @Test
+    fun theThreadOfAMissingPassageKeepsItsExcerptAndStaysWithItsChapter() = runTest {
+        val saved = SavedStateHandle()
+        val moved = MovedPassage(listOf(StoredAnchor(BLOCK, "gone")), "Delta.")
+        viewModel(saved).onAction(PassageSocialAction.OpenThread(NO_BLOCK, moved = moved))
+
+        val restored = viewModel(saved).uiState.value
+
+        assertEquals(NO_BLOCK, restored.threadBlock)
+        assertEquals(moved, restored.moved)
+        assertNull(restored.discussion.input)
+        assertNull(viewModel(saved, CHAPTER_ID + 1).uiState.value.threadBlock)
+    }
+
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle(), chapterId: Long = CHAPTER_ID):
+        PassageSocialViewModel {
         val composer = DiscussionComposerStore(
             userRepository(FakeProfileApi().apply { onMe = { throw IOException("offline") } }),
             GifRepository(FakeGifApi().apply { onAvailability = { GifAvailabilityResponse(true) } }),
@@ -238,6 +272,8 @@ class PassageSocialViewModelAnchorTest {
 
         val passages = PassageRepository(passageActivityApi, passageCommentApi, mismatchLog = mismatches::add)
 
-        return PassageSocialViewModel(CHAPTER_ID, passages, updates, composer, anchors)
+        val store = PassageThreadStore(null, saved)
+
+        return PassageSocialViewModel(chapterId, passages, updates, composer, anchors, store)
     }
 }

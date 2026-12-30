@@ -49,10 +49,17 @@ internal class QuoteSubmissions(private val drafts: () -> LocalDraftStore? = { n
     private val current: List<QuoteSubmission> get() = if (folder?.isActive() == false) emptyList() else waiting
 
     /** What to send for these words: the save still without answer under its own key, or a new one. */
-    suspend fun open(chapterId: Long, request: CreateQuoteRequest): QuoteSubmission {
+    suspend fun open(
+        chapterId: Long,
+        request: CreateQuoteRequest,
+        cancelled: () -> Boolean = { false },
+    ): QuoteSubmission {
         load()
 
-        val submission = find(chapterId, request)?.copy(state = State.Sent) ?: QuoteSubmission(chapterId, request)
+        // The reader can take it back while the account folder is opening, before cancel can find its key.
+        val state = if (cancelled()) State.Cancelled else State.Sent
+        val previous = find(chapterId, request)
+        val submission = previous?.copy(state = state) ?: QuoteSubmission(chapterId, request, state = state)
 
         edit { list -> list.filterNot { it.key == submission.key } + submission }?.await()
 

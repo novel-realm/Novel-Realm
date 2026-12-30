@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.shown.asArticle
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
@@ -110,7 +112,9 @@ private fun TimelinePublication(post: SocialPostResponse, veil: NrVeilReason?, e
         PostVeil(veil, events.onReveal)
         ProfileRevealError(revealError)
     } else {
-        Column { PostBody(post, PostMediaActions(events.onMedia, menu = events.menu, member = events.onMember)) }
+        val display = remember(post) { post.asArticle() }
+
+        Column { PostBody(display, PostMediaActions(events.onMedia, menu = events.menu, member = events.onMember)) }
     }
 }
 

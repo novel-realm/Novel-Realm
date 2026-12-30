@@ -21,7 +21,7 @@ The following table lists the terms in alphabetical order:
 | Explore | **Explorer** | `TopLevelDestination.Explore`, `feature/explore` | The tab that browses the sources of the added extensions and lists the extensions, as Mihon's Browse. |
 | Feed | **Fil** | `TopLevelDestination.Feed`, `social.feed`, `feature/socialfeed` | The tab where members read and write posts about what they read. |
 | Follow | **Suivre**; the lists **Abonnés** and **Abonnements**; **Demandes d’abonnement** for a private profile | `social_follow`, `social.follow`, `MemberFollowEvent` | One member following another. A member with a private profile accepts each follower first. |
-| Forge | **La Forge** | `feature/quote/forge` | The editor of the app in which a member designs a quote card. |
+| Forge | **La Forge** | `feature/forge` | The editor of the app in which a member designs a quote card. |
 | GIF | **GIF** | `discussion.gif`, `discussion.giffavorite`, `gif_favorite` | An animated image found through KLIPY, which the API proxies, and attached to a comment or a message. A member keeps favourite GIFs. |
 | Heart | **J’aime** | `social_reaction`, `comment_vote` of value 1 on a `POST_COMMENT`, `social.like`, the kinds `POST_LIKE` and `POST_COMMENT_REACTION` of `social_notice` | What a member puts on a post, or on a comment under it, to say they like it. |
 | History | **Historique** | `RecentsTab.History`, `reading.history`, `feature/history` | The chapters a member read, most recent first. It is a page of the **Récents** tab in the app. |
@@ -42,7 +42,9 @@ The following table lists the terms in alphabetical order:
 | Public profile | none | `social.member`, `feature/profile/visit` | The profile of a member as others see it: shared shelves, showcase, stats and posts, unless the profile is private. |
 | Push notification | none | `notification.push`, `notification.device`, `push_device`, `FcmPushAdapter`, `app/notify` | A notification sent to the phone through Firebase Cloud Messaging, even with the app closed. |
 | Quote | **Citation** | `passage_annotation` of kind `QUOTE`, `passage.quote` | A passage a member saves, with its text copied so that it outlives a later ingestion of the chapter. |
-| Quote card | **Carte de citation** | `quote_card`, `passage.quotecard`, `feature/quote` | An image designed from a quote, to keep or to share. |
+| Quote card | **Carte de citation** | `quote_card`, `passage.quotecard`, `feature/forge` | The current design of a saved quote, shown in the collection and on the profile. |
+| Quote print | **Tirage** | `quote_print`, `passage.quotecard.print` | A copy of the passage and any finished image, recipe and photo kept by a publication or message. |
+| Card style | **Style** | `card_style`, `passage.quotecard.style` | A named look and optional painting the member keeps for later cards. |
 | Reaction | **Réactions** | `comment_reaction`, `passage_annotation` of kind `REACTION`, `dm_reaction`, the notification type `REACTION` | An emoji put on a comment, a passage or a message. A post takes hearts instead: see Heart. |
 | Reading status | **À lire**, **En cours**, **En pause**, **Terminé** | `ReadingStatus`: `PLAN_TO_READ`, `READING`, `PAUSED`, `COMPLETED` | Where a member stands with a novel of their library. |
 | Recents | **Récents** | `TopLevelDestination.Recents`, `app/recents` | The tab that holds **Nouveautés** and **Historique**, and opens on **Nouveautés**. |
@@ -73,7 +75,7 @@ Each module of the API owns one subject, and the clients split that subject into
 | `library` | `library` | none |
 | `messaging` | `messages` | none |
 | `notification` | `inbox` | none |
-| `passage` | `reader`, `quote` | none |
+| `passage` | `reader`, `card`, `forge` | none |
 | `reading` | `reader`, `history`, `updates` | none |
 | `release` | none: the update prompt lives in `app/update` | `features/release/landing` |
 | `review` | `review` | none |

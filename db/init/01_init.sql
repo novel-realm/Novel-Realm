@@ -302,14 +302,130 @@ CREATE INDEX IF NOT EXISTS idx_passage_annotation_thread
 CREATE INDEX IF NOT EXISTS idx_passage_annotation_parent
     ON passage_annotation (parent_id);
 
--- The design of a quote card, so that every member prints the card its author made: the JSON La Forge saves, and the
--- photo a card drawn on a photo shows. Deleting the quote deletes its card.
+-- source_id stays on the copy after the private annotation goes away.
+CREATE TABLE IF NOT EXISTS quote_print (
+    id bigserial PRIMARY KEY,
+    owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    source_id bigint NOT NULL,
+    quote_id bigint REFERENCES passage_annotation ON DELETE SET NULL CHECK (quote_id = source_id),
+    quoted_text text NOT NULL,
+    quoted_at timestamp NOT NULL,
+    novel_id bigint NOT NULL,
+    novel_title text NOT NULL,
+    novel_author text,
+    cover_url text,
+    chapter_id bigint NOT NULL,
+    chapter_number integer,
+    chapter_title text,
+    source_number numeric,
+    block_index integer,
+    text_hash varchar(32),
+    prev_hash varchar(32),
+    next_hash varchar(32),
+    start_offset integer,
+    end_offset integer,
+    end_block_index integer,
+    quote_range_hash varchar(32),
+    spoiler boolean NOT NULL,
+    design text CHECK (length(design) <= 8192),
+    design_photo varchar(512),
+    designed_at timestamptz,
+    image_url varchar(512),
+    width integer,
+    height integer,
+    recipe jsonb CHECK (octet_length(recipe::text) <= 16384),
+    photo_url varchar(512),
+    fingerprint varchar(64),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK (num_nonnulls(image_url, width, height, recipe) IN (0, 4)),
+    CHECK (width = 1080 AND height IN (1080, 1350, 1920)),
+    UNIQUE (quote_id, fingerprint)
+);
+CREATE INDEX IF NOT EXISTS quote_print_owner ON quote_print (owner_id);
+CREATE INDEX IF NOT EXISTS quote_print_created ON quote_print (created_at);
+
+CREATE TABLE IF NOT EXISTS card_style (
+    id bigserial PRIMARY KEY,
+    owner_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+    name varchar(24) NOT NULL CHECK (btrim(name) <> ''),
+    look jsonb NOT NULL CHECK (octet_length(look::text) <= 8192),
+    painting varchar(64),
+    first boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS card_style_owner ON card_style (owner_id);
+CREATE UNIQUE INDEX IF NOT EXISTS card_style_first ON card_style (owner_id) WHERE first;
+
+-- A spoiler is protection around the print. Changes to the mark stop here once the quote is deleted.
+CREATE OR REPLACE FUNCTION quote_print_mark() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE quote_print SET spoiler = NEW.is_spoiler OR NEW.moderator_spoiler WHERE quote_id = NEW.id;
+    RETURN NEW;
+END
+$$;
+CREATE OR REPLACE TRIGGER quote_print_mark AFTER UPDATE OF is_spoiler, moderator_spoiler ON passage_annotation
+    FOR EACH ROW WHEN (NEW.kind = 'QUOTE') EXECUTE FUNCTION quote_print_mark();
+
+CREATE OR REPLACE FUNCTION capture_quote_print(source bigint, old_design text DEFAULT NULL,
+        old_photo text DEFAULT NULL, saved timestamptz DEFAULT NULL, picture text DEFAULT NULL,
+        pixels integer DEFAULT NULL, settings jsonb DEFAULT NULL, photo text DEFAULT NULL, digest text DEFAULT NULL)
+RETURNS bigint LANGUAGE sql AS $$
+    INSERT INTO quote_print (owner_id, source_id, quote_id, quoted_text, quoted_at,
+        novel_id, novel_title, novel_author, cover_url, chapter_id, chapter_number, chapter_title, source_number,
+        block_index, text_hash, prev_hash, next_hash, start_offset, end_offset, end_block_index, quote_range_hash,
+        spoiler, design, design_photo, designed_at, image_url, width, height, recipe, photo_url, fingerprint)
+    SELECT a.user_id, a.id, a.id, a.quoted_text, a.created_at,
+        n.id, n.title, n.author, n.cover_image_url, c.id, c.chapter_number, c.title, c.source_number,
+        a.block_index, a.text_hash, a.prev_hash, a.next_hash, a.start_offset, a.end_offset, a.end_block_index, a.quote_range_hash,
+        a.spoiler, old_design, old_photo, saved, picture, CASE WHEN picture IS NOT NULL THEN 1080 END, pixels, settings, photo, digest
+    FROM passage_annotation a JOIN chapters c ON c.id = a.chapter_id JOIN novels n ON n.id = c.novel_id
+    WHERE a.id = source AND a.kind = 'QUOTE'
+    RETURNING id
+$$;
+
+-- Android 1.15 saves a design and then its photo. Each save replaces the current pointer.
+CREATE OR REPLACE FUNCTION print_android_card() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.print_id := capture_quote_print(NEW.quote_id, NEW.design, NEW.photo_url, NEW.updated_at);
+    RETURN NEW;
+END
+$$;
+
 CREATE TABLE IF NOT EXISTS quote_card (
     quote_id   bigint PRIMARY KEY REFERENCES passage_annotation (id) ON DELETE CASCADE,
-    design     text NOT NULL CHECK (length(design) <= 8192),
+    print_id   bigint NOT NULL REFERENCES quote_print DEFERRABLE INITIALLY DEFERRED,
+    design     text CHECK (length(design) <= 8192),
     photo_url  varchar(512),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS quote_card_print ON quote_card (print_id);
+CREATE OR REPLACE TRIGGER print_android_card BEFORE INSERT OR UPDATE OF design, photo_url ON quote_card
+    FOR EACH ROW WHEN (NEW.design IS NOT NULL) EXECUTE FUNCTION print_android_card();
+
+-- A plain quote has no current card. It still leaves with a complete copy of the passage.
+CREATE OR REPLACE FUNCTION shared_quote_print(source bigint) RETURNS bigint
+LANGUAGE sql AS $$
+    SELECT coalesce((SELECT print_id FROM quote_card WHERE quote_id = source), capture_quote_print(source))
+$$;
+
+CREATE OR REPLACE FUNCTION bind_quote_print() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    author bigint;
+BEGIN
+    IF TG_TABLE_NAME = 'social_post' THEN
+        author := NEW.author_id;
+    ELSE
+        author := NEW.sender_id;
+    END IF;
+    NEW.print_id := coalesce(NEW.print_id, shared_quote_print(NEW.quote_id));
+    IF NOT EXISTS (SELECT FROM quote_print WHERE id = NEW.print_id AND quote_id = NEW.quote_id AND owner_id = author) THEN
+        RAISE EXCEPTION 'Invalid quote print' USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
 
 -- ──────────────── Mentions @pseudo (issue #45, §2) ──────────────────
 -- Résolues à la PUBLICATION : le texte garde « @pseudo » tel que tapé,
@@ -517,7 +633,7 @@ CREATE TABLE IF NOT EXISTS social_restriction (
     PRIMARY KEY (owner_id, member_id, kind)
 );
 
--- A post is the author's words, a free note or about a quote or a review, which it reads live; the book is optional
+-- A post carries a note, a frozen quote or a live review. The book is optional
 -- for a note, and the chapter veils it for the readers behind; is_spoiler, its author's declaration, veils it for every
 -- other member until they reveal it. hidden_at is the admin's takedown.
 CREATE TABLE IF NOT EXISTS social_post (
@@ -526,7 +642,8 @@ CREATE TABLE IF NOT EXISTS social_post (
     kind varchar(16) NOT NULL CONSTRAINT social_post_kind_check CHECK (kind IN ('NOTE', 'QUOTE', 'REVIEW')),
     novel_id bigint REFERENCES novels ON DELETE RESTRICT,
     chapter_id bigint REFERENCES chapters ON DELETE RESTRICT,
-    quote_id bigint REFERENCES passage_annotation,
+    quote_id bigint REFERENCES passage_annotation ON DELETE SET NULL,
+    print_id bigint REFERENCES quote_print DEFERRABLE INITIALLY DEFERRED,
     review_id bigint REFERENCES review,
     body text,
     rating smallint CHECK (rating BETWEEN 1 AND 5),
@@ -548,12 +665,15 @@ CREATE TABLE IF NOT EXISTS social_post (
     CONSTRAINT social_post_removed_check CHECK (
         (removed_attachment IS NULL OR (kind = 'NOTE' AND removed_attachment IN ('REVIEW', 'QUOTE')))
         AND (deleted_at IS NULL OR (kind = 'NOTE' AND body IS NULL AND rating IS NULL))),
-    CONSTRAINT social_post_shape_check CHECK ((kind = 'NOTE' AND quote_id IS NULL AND review_id IS NULL)
-        OR (kind = 'QUOTE' AND quote_id IS NOT NULL AND chapter_id IS NOT NULL AND review_id IS NULL)
-        OR (kind = 'REVIEW' AND review_id IS NOT NULL AND quote_id IS NULL)),
+    CONSTRAINT social_post_shape_check CHECK ((kind = 'NOTE' AND quote_id IS NULL AND print_id IS NULL AND review_id IS NULL)
+        OR (kind = 'QUOTE' AND print_id IS NOT NULL AND chapter_id IS NOT NULL AND review_id IS NULL)
+        OR (kind = 'REVIEW' AND review_id IS NOT NULL AND quote_id IS NULL AND print_id IS NULL)),
     CONSTRAINT social_post_book_check CHECK ((kind = 'NOTE' OR novel_id IS NOT NULL)
         AND (chapter_id IS NULL OR novel_id IS NOT NULL))
 );
+CREATE OR REPLACE TRIGGER social_post_print BEFORE INSERT ON social_post
+    FOR EACH ROW WHEN (NEW.kind = 'QUOTE') EXECUTE FUNCTION bind_quote_print();
+CREATE INDEX IF NOT EXISTS social_post_print ON social_post (print_id) WHERE print_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS social_post_feed ON social_post (published_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS social_post_author ON social_post (author_id, published_at DESC, id DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS social_post_quote_once ON social_post (quote_id) WHERE quote_id IS NOT NULL;
@@ -675,9 +795,9 @@ BEGIN
     UPDATE social_post SET
         kind = 'NOTE', removed_attachment = CASE WHEN detach THEN original.kind END,
         is_spoiler = social_post_marked(original.is_spoiler,
-            (SELECT is_spoiler FROM passage_annotation WHERE id = original.quote_id),
+            (SELECT spoiler FROM quote_print WHERE id = original.print_id),
             (SELECT spoiler FROM review WHERE id = original.review_id)),
-        quote_id = NULL, review_id = NULL, rating = NULL,
+        quote_id = NULL, print_id = NULL, review_id = NULL, rating = NULL,
         gif_url = NULL, gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
         body = CASE WHEN keep_caption THEN original.body END,
         deleted_at = CASE WHEN NOT keep_caption THEN now() END
@@ -695,20 +815,13 @@ $$;
 CREATE OR REPLACE FUNCTION social_detach_source() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    IF TG_TABLE_NAME = 'review' THEN
-        PERFORM social_withdraw_post(id, true) FROM social_post WHERE review_id = OLD.id;
-    ELSE
-        PERFORM social_withdraw_post(id, true) FROM social_post WHERE quote_id = OLD.id;
-        UPDATE dm_message SET quote_spoiler = OLD.is_spoiler WHERE quote_id = OLD.id;
-    END IF;
+    PERFORM social_withdraw_post(id, true) FROM social_post WHERE review_id = OLD.id;
     RETURN OLD;
 END
 $$;
 
 CREATE OR REPLACE TRIGGER social_detach_review BEFORE DELETE ON review
     FOR EACH ROW EXECUTE FUNCTION social_detach_source();
-CREATE OR REPLACE TRIGGER social_detach_quote BEFORE DELETE ON passage_annotation
-    FOR EACH ROW WHEN (OLD.kind = 'QUOTE') EXECUTE FUNCTION social_detach_source();
 
 -- A report is about a member, a post, or a reply under a post, which keeps its post too; removed content leaves its
 -- report with a NULL id. Detail of REPLY: db/migrations/2026-12-08_18_social_privacy.sql
@@ -992,6 +1105,7 @@ CREATE TABLE IF NOT EXISTS dm_message (
     novel_id bigint,
     chapter_id bigint,
     quote_id bigint,
+    print_id bigint REFERENCES quote_print DEFERRABLE INITIALLY DEFERRED,
     block_index integer,
     novel_title text,
     chapter_number integer,
@@ -1003,12 +1117,12 @@ CREATE TABLE IF NOT EXISTS dm_message (
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     edited_at timestamptz,
     removed_at timestamptz,
-    -- The last explicit spoiler mark of a withdrawn quote. Older messages may have lost their source before capture.
-    quote_spoiler boolean,
     UNIQUE (sender_id, client_id),
     UNIQUE (conversation_id, id),
     FOREIGN KEY (conversation_id, sender_id) REFERENCES dm_member ON DELETE CASCADE,
     FOREIGN KEY (conversation_id, reply_to_id) REFERENCES dm_message (conversation_id, id) ON DELETE CASCADE,
+    -- A quote the team removed keeps its print, for the team to bring it back whole.
+    CONSTRAINT dm_message_print_check CHECK ((quote_id IS NULL) = (print_id IS NULL)),
     CONSTRAINT dm_message_content_check CHECK (removed_at IS NOT NULL OR CASE kind
         WHEN 'TEXT' THEN body IS NOT NULL AND length(body) BETWEEN 1 AND 2000
         WHEN 'GIF' THEN gif_url IS NOT NULL
@@ -1018,6 +1132,9 @@ CREATE TABLE IF NOT EXISTS dm_message (
         WHEN 'POST' THEN post_id IS NOT NULL END)
 );
 
+CREATE OR REPLACE TRIGGER dm_message_print BEFORE INSERT ON dm_message
+    FOR EACH ROW WHEN (NEW.kind = 'QUOTE' AND NEW.removed_at IS NULL) EXECUTE FUNCTION bind_quote_print();
+CREATE INDEX IF NOT EXISTS dm_message_print ON dm_message (print_id) WHERE print_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dm_message_quote ON dm_message (quote_id) WHERE quote_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dm_message_post ON dm_message (post_id) WHERE post_id IS NOT NULL;
 
@@ -1325,12 +1442,10 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
     SELECT viewer = author OR (NOT marked AND spoiler_open(viewer, author, chapter))
 $$;
 
--- A withdrawn quote keeps its last mark. Older snapshots with no known mark stay protected.
 CREATE OR REPLACE FUNCTION dm_marked(entry dm_message) RETURNS boolean
 LANGUAGE sql STABLE AS $$
-    SELECT entry.is_spoiler OR (entry.quote_id IS NOT NULL AND coalesce(
-        (SELECT q.spoiler FROM passage_annotation q WHERE q.id = entry.quote_id AND q.kind = 'QUOTE'),
-        entry.quote_spoiler, true))
+    SELECT entry.is_spoiler OR (entry.print_id IS NOT NULL AND coalesce(
+        (SELECT q.spoiler FROM quote_print q WHERE q.id = entry.print_id), true))
 $$;
 
 -- Reply excerpts, search and alerts have no reveal action. Check a post against its current audience and attachments.
@@ -1342,7 +1457,7 @@ LANGUAGE sql STABLE AS $$
         WHEN dm_marked(entry) THEN false
         WHEN entry.kind = 'POST' THEN EXISTS (
             SELECT 1 FROM social_post p
-            LEFT JOIN passage_annotation q ON q.id = p.quote_id
+            LEFT JOIN quote_print q ON q.id = p.print_id
             LEFT JOIN review r ON r.id = p.review_id
             WHERE p.id = entry.post_id AND p.deleted_at IS NULL AND p.hidden_at IS NULL
                 AND social_post_access(viewer, p, true)
@@ -1449,7 +1564,7 @@ LANGUAGE sql STABLE AS $$
     SELECT CASE WHEN length(words) > 200 THEN left(words, 199) || '…' ELSE words END
     FROM social_post p
     LEFT JOIN social_reply r ON r.id = n.reply_id AND r.post_id = p.id
-    LEFT JOIN passage_annotation q ON q.id = p.quote_id
+    LEFT JOIN quote_print q ON q.id = p.print_id
     LEFT JOIN review v ON v.id = p.review_id
     CROSS JOIN LATERAL (SELECT CASE WHEN n.reply_id IS NULL THEN coalesce(p.body, '') ELSE coalesce(nullif(r.body, ''), 'GIF') END AS words) excerpt
     WHERE p.id = n.post_id AND (r.id IS NOT NULL OR n.kind IN ('FOLLOWED_POST', 'POST_MENTION', 'POST_LIKE'))
@@ -1695,9 +1810,9 @@ FROM (
     FROM review r WHERE coalesce(r.body, r.hidden_body) IS NOT NULL
     UNION ALL
     SELECT 'POST', p.id, p.author_id, p.published_at AT TIME ZONE 'UTC', p.novel_id, p.chapter_id, c.chapter_number,
-        p.body, social_post_marked(p.is_spoiler, q.is_spoiler, r.spoiler), coalesce(r.rating, p.rating), p.hidden_at IS NOT NULL
+        p.body, social_post_marked(p.is_spoiler, q.spoiler, r.spoiler), coalesce(r.rating, p.rating), p.hidden_at IS NOT NULL
     FROM social_post p LEFT JOIN chapters c ON c.id = p.chapter_id
-    LEFT JOIN passage_annotation q ON q.id = p.quote_id LEFT JOIN review r ON r.id = p.review_id
+    LEFT JOIN quote_print q ON q.id = p.print_id LEFT JOIN review r ON r.id = p.review_id
     WHERE p.deleted_at IS NULL
     UNION ALL
     SELECT 'REPLY', y.id, y.author_id, y.published_at AT TIME ZONE 'UTC', NULL, NULL, NULL, y.body, y.spoiler, NULL,
@@ -1712,7 +1827,13 @@ CREATE OR REPLACE VIEW insight_mark AS
 SELECT a.kind, a.user_id, u.team, c.novel_id, a.chapter_id, c.chapter_number, a.created_at::date AS day, a.created_at
 FROM passage_annotation a JOIN chapters c ON c.id = a.chapter_id
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
-WHERE a.kind IN ('REACTION', 'QUOTE') AND a.deleted_at IS NULL;
+WHERE a.kind IN ('REACTION', 'QUOTE') AND a.deleted_at IS NULL
+UNION ALL
+SELECT DISTINCT ON (q.owner_id, q.source_id) 'QUOTE'::varchar(20), q.owner_id, u.team, coalesce(c.novel_id, q.novel_id),
+    q.chapter_id, q.chapter_number, q.quoted_at::date, q.quoted_at
+FROM quote_print q JOIN users u ON u.id = q.owner_id AND u.deleted_at IS NULL LEFT JOIN chapters c ON c.id = q.chapter_id
+WHERE q.quote_id IS NULL AND (EXISTS (SELECT FROM social_post WHERE print_id = q.id)
+    OR EXISTS (SELECT FROM dm_message WHERE print_id = q.id));
 
 -- When each member last showed up, from their devices, their reading and their messages. The clock of a phone may run ahead.
 CREATE OR REPLACE VIEW insight_presence AS
@@ -1771,5 +1892,6 @@ INSERT INTO schema_migration (name) VALUES
     ('2026-12-27_52_post_edits.sql'),
     ('2026-12-27_53_post_comments.sql'),
     ('2026-12-27_54_message_spoilers.sql'),
-    ('2026-12-29_55_answer_hearts.sql')
+    ('2026-12-29_55_answer_hearts.sql'),
+    ('2026-12-30_56_quote_prints.sql')
 ON CONFLICT (name) DO NOTHING;

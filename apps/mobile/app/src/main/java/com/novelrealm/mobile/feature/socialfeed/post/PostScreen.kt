@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SocialPostResponse
+import com.novelrealm.mobile.core.data.card.shown.asArticle
 import com.novelrealm.mobile.core.data.likes.LikesTarget
 import com.novelrealm.mobile.core.designsystem.appbar.NrCoverBar
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -171,7 +172,8 @@ private fun PostThread(page: PostUiState, hooks: PostHooks, send: (PostAction) -
     }
 
     BoxWithConstraints(modifier) {
-        val article: @Composable () -> Unit = { PostArticle(post, events, veil = page.veil) }
+        val display = remember(post) { post.asArticle() }
+        val article: @Composable () -> Unit = { PostArticle(display, events, veil = page.veil) }
 
         if (page.open) {
             val top = with(LocalDensity.current) { inset.toDp() }

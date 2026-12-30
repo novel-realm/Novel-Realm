@@ -5,8 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -46,6 +46,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.ui.activity.PostMediaActions
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.gif.AnimatedGif
 import com.novelrealm.mobile.core.ui.gif.GifHeartButton
 import com.novelrealm.mobile.core.ui.gif.GifRatioCache
@@ -57,7 +59,7 @@ import com.novelrealm.mobile.core.ui.mention.MentionStyle
 import com.novelrealm.mobile.core.ui.mention.MentionText
 import com.novelrealm.mobile.core.ui.mention.MentionedText
 import com.novelrealm.mobile.core.ui.mention.asWritten
-import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import com.novelrealm.mobile.feature.messages.conversation.cardVeil
 import com.novelrealm.mobile.feature.messages.conversation.messageVeil
@@ -67,7 +69,7 @@ import com.novelrealm.mobile.feature.messages.sharing.MessageAttachment
 @Composable
 internal fun BubbleBody(item: BubbleItem, events: BubbleEvents, controls: BubbleControls) {
     val msg = item.message
-    val card = msg.share?.let(SendItem::Share) ?: msg.post?.let(SendItem::Post)
+    val card = msg.share?.let { SendItem.Share(it, item.print) } ?: msg.post?.let { SendItem.Post(it) }
     val show = item.veil == null
 
     when {
@@ -89,8 +91,9 @@ private fun AttachedBubble(item: BubbleItem, events: BubbleEvents, controls: Bub
     val withWords = !item.message.text.isNullOrBlank()
     val reason = item.message.cardVeil(item.mine, item.revealed)
     val inside = !withWords || item.veil == null
-    val signature = if (item.mine) null else item.peer.pseudo.takeUnless { item.peer.deleted }
-    val display = CardDisplay(events.nav.cards, item.mine, signature, reason, controls.reveal.takeIf { inside })
+    val open = item.message.post?.post?.let(ShownCard::of)?.let { shown -> { _: Int -> events.nav.onCard(shown) } }
+    val display = CardDisplay(events.nav.cards, reason, controls.reveal.takeIf { inside },
+        post = PostMediaActions(open, controls.hold))
     val width = Modifier.width(NrSocialGeometry.messageCardWidth)
     val gestures = if (reason == null && item.message.id > 0) {
         val keyboard = LocalSoftwareKeyboardController.current
@@ -203,7 +206,7 @@ internal fun tapMessage(item: BubbleItem, events: BubbleEvents) {
         post != null && !msg.removed -> tapPost(item, post, events)
         share == null || msg.removed -> events.send(ConversationAction.RevealTime(msg.id))
         item.veil != null -> events.send(ConversationAction.Reveal(msg.id))
-        msg.kind == MessageKind.QUOTE -> events.send(ConversationAction.Anchor(msg.id))
+        msg.kind == MessageKind.QUOTE -> ShownCard.of(msg, item.peer.takeUnless { item.mine })?.let(events.nav.onCard)
         else -> events.nav.onNovel(CommunityNovel(share.novelId, share.novelRef))
     }
 }
