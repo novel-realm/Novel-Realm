@@ -23,6 +23,15 @@ private val undecoded = UiText.Resource(R.string.error_unexpected_answer_message
 class ApiErrorTextTest {
 
     @Test
+    fun delayedCardFailuresUseTheCurrentLanguageEvenWithoutServerText() {
+        val print = ApiResult.Error(NOT_FOUND, "", reason = "QUOTE_PRINT_NOT_FOUND")
+        val style = ApiResult.Error(BAD_REQUEST, "", reason = "CARD_STYLE_LIMIT")
+
+        assertEquals(UiText.Resource(R.string.error_api_quote_print_not_found), print.toUiText())
+        assertEquals(UiText.Resource(R.string.error_api_card_style_limit), style.toUiText())
+    }
+
+    @Test
     fun undecodableAnswerAsksForAnUpdateRatherThanTheConnection() {
         val failure = ApiResult.Error(null, "Unexpected JSON token", ApiErrorKind.Decode)
 
