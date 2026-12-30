@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
+import com.novelrealm.mobile.core.designsystem.frame.NrContentState
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
@@ -36,6 +37,7 @@ import com.novelrealm.mobile.core.ui.lifecycle.ArrivalEffect
 import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 import com.novelrealm.mobile.core.ui.noticequeue.notices
 import com.novelrealm.mobile.feature.messages.bubble.BubbleEvents
+import com.novelrealm.mobile.feature.messages.chrome.aroundList
 import com.novelrealm.mobile.feature.messages.chrome.messageFeedback
 import com.novelrealm.mobile.feature.messages.draft.ComposerEvents
 import com.novelrealm.mobile.feature.messages.draft.MessageComposer
@@ -170,33 +172,26 @@ private fun ConversationFrame(state: ConversationUiState, events: BubbleEvents, 
         events.send(ConversationAction.ResolveNotice(id, result))
     }
 
-    val frame = NrFrame.Detail(conversationTopBar(state, events.nav), bottomBar = { BottomBar(state, events, bars) })
+    val peer = chat?.member ?: events.nav.preview?.takeIf { state.loading }
+    val bar = if (peer != null) null else NrTopBarSpec(
+        state.profile?.member?.pseudo ?: stringResource(R.string.messages_conversation_title), events.nav.onBack)
+    val frame = NrFrame.Detail(bar, bottomBar = { BottomBar(state, events, bars) })
+    val modifier = Modifier.drawerKeyboardPadding(bars.input.drawerInset)
 
-    NrScreen(frame, feedback.copy(notices = queue), Modifier.drawerKeyboardPadding(bars.input.drawerInset)) { pad ->
-        ConversationContent(state, events, bars, pad)
+    NrScreen(frame, feedback.aroundList().copy(notices = queue), modifier) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            if (peer != null) ConversationHeader(peer, state, events.nav, bars.info)
+
+            NrContentState(feedback, PaddingValues()) {
+                if (chat != null) {
+                    MessageTimeline(state, events, TimelineSlots { StartCard(state, events) }, Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
 private fun ConversationUiState.noticeItems(): List<NrNotice> = notices.map { it.notice } + removals.notices()
-
-@Composable
-private fun conversationTopBar(state: ConversationUiState, nav: ConversationNavigation): NrTopBarSpec? {
-    if (state.chat != null) return null
-
-    return NrTopBarSpec(state.profile?.member?.pseudo ?: stringResource(R.string.messages_conversation_title),
-        nav.onBack)
-}
-
-@Composable
-private fun ConversationContent(state: ConversationUiState, events: BubbleEvents, bars: ConversationBars,
-    pad: PaddingValues) {
-    val chat = state.chat ?: return
-
-    Column(Modifier.fillMaxSize().padding(pad)) {
-        ConversationHeader(chat, state.typing, events.nav, bars.info)
-        MessageTimeline(state, events, TimelineSlots { StartCard(state, events) }, Modifier.weight(1f))
-    }
-}
 
 @Composable
 private fun StartCard(state: ConversationUiState, events: BubbleEvents) {

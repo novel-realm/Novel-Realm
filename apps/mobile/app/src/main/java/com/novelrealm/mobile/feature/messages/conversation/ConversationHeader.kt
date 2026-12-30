@@ -15,9 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -35,12 +34,13 @@ import com.novelrealm.mobile.feature.messages.preview.avatar
 /** The bar of a conversation: the member, who types or is muted under the name, and the info button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolean, nav: ConversationNavigation,
+internal fun ConversationHeader(peer: DirectMemberResponse, state: ConversationUiState, nav: ConversationNavigation,
     onInfo: () -> Unit) {
-    val peer = chat.member
+    val chat = state.chat
     val colors = MaterialTheme.colorScheme
     val identity = peer.avatar()
-    val link = if (chat.readOnly) Modifier else Modifier.profileLink(identity) { nav.onMember(peer.id) }
+    val link = if (chat == null || state.readOnly) Modifier
+        else Modifier.profileLink(identity) { nav.onMember(peer.id) }
 
     AppBar(titleContent = {
         Row(Modifier.heightIn(min = NrSize.touch).then(link),
@@ -51,15 +51,18 @@ internal fun ConversationHeader(chat: DirectConversationResponse, typing: Boolea
                     options = NrTextOptions(maxLines = 1, overflow = TextOverflow.Ellipsis))
 
                 when {
-                    typing -> NrText(NrTextRole.Meta, stringResource(R.string.messages_conversation_typing_state),
+                    state.typing -> NrText(NrTextRole.Meta, stringResource(R.string.messages_conversation_typing_state),
                         options = NrTextOptions(color = colors.primary))
-                    chat.muted -> NrText(NrTextRole.Meta, stringResource(R.string.messages_conversation_muted_state),
+                    chat?.muted == true -> NrText(NrTextRole.Meta,
+                        stringResource(R.string.messages_conversation_muted_state),
                         options = NrTextOptions(color = colors.onSurfaceVariant))
                 }
             }
         }
     }, options = AppBarOptions(navigateUp = nav.onBack, actions = {
-        NrIconButton(NrIconButtonSpec(stringResource(R.string.messages_conversation_info_description),
-            Icons.Outlined.Info), onInfo)
+        if (chat != null) {
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.messages_conversation_info_description),
+                Icons.Outlined.Info), onInfo)
+        }
     }, windowInsets = WindowInsets(0)))
 }

@@ -52,6 +52,7 @@ class MailboxScreenTest {
     @get:Rule val folder = TemporaryFolder()
     private val compose get() = screen.compose
     private val pages = MessagePagingFixture()
+    private var opened: DirectConversationResponse? = null
     private val counts = object : MessagingStreamApi by unusedApi<MessagingStreamApi>() {
         override suspend fun unread() = UnreadResponse(0, 0, 0, 0, 0)
     }
@@ -67,6 +68,16 @@ class MailboxScreenTest {
     private val chat = DirectConversationResponse(archived = false, id = 1, lastMessage = null,
         member = DirectMemberResponse(avatarUrl = null, id = 2, pseudo = "Reader"), muted = false, pinned = false,
         status = ConversationStatus.ACTIVE, unreadCount = 0)
+
+    @Test
+    fun theSelectedRowCarriesItsMemberIntoTheConversation() {
+        pages.chats = listOf(chat)
+        show(MailboxFilter.All)
+
+        compose.onNodeWithContentDescription(chat.member.pseudo, substring = true).performClick()
+
+        assertEquals(chat, opened)
+    }
 
     @Test
     fun aFilterThatCannotLoadKeepsThePillsThatLeaveIt() {
@@ -140,7 +151,7 @@ class MailboxScreenTest {
 
         lists.forEach { (key, list) -> screen.provide(MailboxViewModel::class.java, list, "mailbox-${key.name}") }
         screen.show {
-            MailboxScreen(MailboxNavigation({}, {}, {}), filter.name, session = session)
+            MailboxScreen(MailboxNavigation({}, { opened = it }, {}), filter.name, session = session)
             MessageSessionScreen(viewModel = session)
         }
 

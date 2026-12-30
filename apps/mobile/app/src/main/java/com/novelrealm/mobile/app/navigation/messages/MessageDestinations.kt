@@ -1,8 +1,14 @@
 package com.novelrealm.mobile.app.navigation.messages
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.SavedStateHandle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import androidx.savedstate.SavedState
+import androidx.savedstate.serialization.decodeFromSavedState
+import androidx.savedstate.serialization.encodeToSavedState
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.mobile.app.attachment.AttachmentPanel
 import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
@@ -27,10 +33,25 @@ import com.novelrealm.mobile.feature.messages.settings.MessageSettingsScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
+private const val INBOX_MEMBER = "inboxMember"
+
+/** The entry keeps the inbox preview so opening the same conversation by id reuses its route. */
+internal fun RouteStack.openFromMailbox(id: Long, member: DirectMemberResponse) {
+    val route = ConversationRoute(conversationId = id)
+    pushOnce(route)
+
+    if (top == route) handleOf(routes.lastIndex)[INBOX_MEMBER] = encodeToSavedState(member)
+}
+
+internal fun SavedStateHandle.inboxMember(): DirectMemberResponse? =
+    get<SavedState>(INBOX_MEMBER)?.let { decodeFromSavedState<DirectMemberResponse>(it) }
+
 /** The messages, whose shared books open through [books], resolved on the phone's database. */
 internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, books: (CommunityBook) -> Unit) {
     screen<MailboxRoute>(stack) { nav ->
-        MailboxScreen(MailboxNavigation(nav.back, { id -> nav.navigate(ConversationRoute(conversationId = id)) },
+        MailboxScreen(MailboxNavigation(nav.back, { chat ->
+            nav.move { openFromMailbox(chat.id, chat.member) }
+        },
             { nav.navigate(NewMessageRoute) }, { nav.navigate(MessageSettingsRoute) },
             { id -> nav.navigate(PublicProfileRoute(id)) }), nav.route<MailboxRoute>().folder)
     }
@@ -46,6 +67,8 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
 
     screen<MessageSettingsRoute>(stack) { nav -> MessageSettingsScreen(MessageSettingsNavigation(nav.back)) }
     screen<ConversationRoute>(stack) { nav ->
+        val route = nav.route<ConversationRoute>()
+        val preview = remember(nav) { nav.handle.inboxMember() }
         val alerts = (LocalContext.current.applicationContext as? PushComponentsOwner)?.pushComponents
         ReactionPalettePanel { palette ->
             ConversationScreen(ConversationNavigation(nav.back, { id ->
@@ -60,7 +83,7 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
                 onPost = { post, revealed -> nav.navigate(PostRoute(post, revealed)) },
                 onLeave = { id -> alerts?.leaveConversation(id) },
                 onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) },
-                message = nav.rememberArrival(nav.route<ConversationRoute>().messageId)))
+                message = nav.rememberArrival(route.messageId), preview = preview))
         }
     }
 }

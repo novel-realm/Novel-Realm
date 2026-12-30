@@ -52,6 +52,7 @@ internal class ConversationViewModel(
     private val memberId: Long = saved["memberId"] ?: 0
     private val history = ConversationHistory(updates, services.conversations, services.outbox.messages,
         ConversationAddress(saved["conversationId"] ?: 0, memberId))
+    private val cached = viewModelScope.launch { history.cached() }
     private val signals = ConversationSignals(updates, services.conversations, viewModelScope)
     private val outbox = ConversationOutbox(updates, services.outbox, ::refresh)
     private val commands = ConversationCommands(updates, services.outbox.messages, services.directory,
@@ -135,7 +136,6 @@ internal class ConversationViewModel(
         signals.resume()
         stream?.cancel()
         stream = viewModelScope.launch {
-            history.cached()
             launch { refresh() }
             launch {
                 live.bursts(updates.reactionChanges).collect { burst ->
@@ -156,6 +156,7 @@ internal class ConversationViewModel(
     }
 
     private suspend fun refresh(changes: Set<MessagingStreamResponse> = emptySet()) {
+        cached.join()
         history.refresh(changes)
         outbox.reconcile()
         loadPeer(changes.any { it.kind == EventKind.CONVERSATION || it.kind == EventKind.REFRESH })
