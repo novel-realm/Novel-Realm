@@ -14,22 +14,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.app.cardprinter.cardPrinting
-import com.novelrealm.mobile.app.cardprinter.messageCards
+import com.novelrealm.mobile.app.export.postExport
 import com.novelrealm.mobile.app.navigation.book.openBook
+import com.novelrealm.mobile.app.navigation.messages.messageCards
 import com.novelrealm.mobile.app.notice.rootNoticePlace
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.asRoute
 import com.novelrealm.mobile.core.ui.sendto.QuoteShareActions
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendStart
-import com.novelrealm.mobile.core.ui.sendto.SendToForm
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendToForm
 import com.novelrealm.mobile.core.ui.sendto.launchShare
 import com.novelrealm.mobile.feature.messages.sendto.SendToNavigation
 import com.novelrealm.mobile.feature.messages.sendto.SendToScreen
-import com.novelrealm.mobile.feature.profile.content.ProfileContentNavigation
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import kotlinx.coroutines.flow.first
@@ -39,15 +39,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val COVER_WAIT = 1_000L
 
 /**
- * A tab of a profile and a post of the Fil ask for the « Envoyer » sheet as they ask for a route, and for a book of the
- * community, which [books] resolves on the phone's database; every other target is a route.
+ * A tab of a profile and a post of the Fil ask for the sheet of an item to send, or of a card to share, as they ask for
+ * a route, and for a book of the community, which [books] resolves on the phone's database.
  */
-internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit, books: (CommunityBook) -> Unit,
+internal fun EntryNavigator.openOrSend(target: Any, sending: Sending, books: (CommunityBook) -> Unit,
     compose: (BubbleNavigation.Entry) -> Unit) =
     when (target) {
-        is ProfileContentNavigation.SendTo -> send(SendItem.Share(target.card))
+        is ShownCard -> sending.share(target)
         is BubbleNavigation.Entry -> compose(target)
-        is SendItem -> send(target)
+        is SendItem -> sending.send(target)
         is CommunityBook -> openBook(target, books)
         else -> navigate(target)
     }
@@ -60,7 +60,7 @@ internal fun EntryNavigator.openOrSend(target: Any, send: (SendItem) -> Unit, bo
 internal fun BoxScope.SendToLayer(sending: Sending, stack: RouteStack, host: BubbleNavigation.Host,
     notify: (String) -> Unit) {
     val request = sending.request
-    val cards = messageCards(request?.previewRatio) { route ->
+    val cards = messageCards { route ->
         sending.close()
         stack.push(route)
     }
@@ -93,15 +93,15 @@ private fun Sending.form(stack: RouteStack): SendToForm? {
 private fun ShareCardEffect(sending: Sending, stack: RouteStack, notify: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val card = sending.printing ?: return
-    val printer = cardPrinting()
+    val export = postExport().cards
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val report by rememberUpdatedState(notify)
-    val failure by rememberUpdatedState(stringResource(R.string.quote_card_share_failed_message))
+    val failure by rememberUpdatedState(stringResource(R.string.ui_card_share_failed_message))
 
     LaunchedEffect(card) {
         val origin = stack.top
-        val intent = printer.share(card.source)
+        val intent = export.share(card)
 
         lifecycle.withResumed {
             if (!sending.finish(card)) return@withResumed
