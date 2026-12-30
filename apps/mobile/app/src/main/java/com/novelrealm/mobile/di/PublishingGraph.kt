@@ -11,6 +11,8 @@ import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialMediaApi
 import com.novelrealm.client.api.SocialPublicationApi
+import com.novelrealm.mobile.core.data.card.store.session.CardDevice
+import com.novelrealm.mobile.core.data.card.store.session.CardLibrary
 import com.novelrealm.mobile.core.data.comments.post.PostDiscussionStore
 import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
@@ -89,6 +91,14 @@ class PublishingGraph internal constructor(
      */
     suspend fun sweepImages(startedAt: Long) = images.sweep(startedAt, listOf(folder, draftFolders, folder))
 
+    internal fun waitingCards(id: Long) = buildList {
+        fun queuedCards() = queued.loadQueue(id.toString()).mapNotNull { it.card?.print }
+
+        addAll(queuedCards())
+        ComposerDraftStore.stored(localDrafts, id)?.card?.print?.let(::add)
+        addAll(queuedCards())
+    }
+
     internal suspend fun forget(id: Long) {
         ComposerDraftStore.pictures(localDrafts, id).forEach { it.delete() }
         localDrafts.erase(id)
@@ -102,6 +112,16 @@ class PublishingGraph internal constructor(
         PostOutboxRepository(scope, queued,
             OutboxServers(repository, publications, steps), sessions.isAuthenticated).also(sessions::register)
     }
+}
+
+internal fun AppContainer.buildCards(context: Context): CardLibrary {
+    val device = CardDevice(context, folders, cardMediaRepository, Dispatchers.IO, appScope)
+
+    return CardLibrary(device, sessionStore, network::cards).also(sessionStore::register)
+}
+
+internal fun AppContainer.startCards(startedAt: Long) = cards.start(foreground.entries, startedAt) { owner ->
+    composer.waitingCards(owner) + messageDrafts.waitingCards(owner)
 }
 
 internal fun AppContainer.buildPostViewer() = PostViewer(relationshipRepository, memberRepository,

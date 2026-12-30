@@ -12,14 +12,14 @@ import com.novelrealm.client.api.ChapterLiveApi as ChapterLiveRemoteApi
 import com.novelrealm.client.api.ChapterMentionApi
 import com.novelrealm.client.api.GifApi
 import com.novelrealm.client.api.GifFavoriteApi
-import com.novelrealm.client.api.MessagingCandidateApi
-import com.novelrealm.client.api.MemberCommentsApi
 import com.novelrealm.client.api.MemberAlertsApi
+import com.novelrealm.client.api.MemberCommentsApi
 import com.novelrealm.client.api.MemberFollowApi
 import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.api.MemberSafetyApi
-import com.novelrealm.client.api.MemberSuggestionApi
 import com.novelrealm.client.api.MemberStatsApi
+import com.novelrealm.client.api.MemberSuggestionApi
+import com.novelrealm.client.api.MessagingCandidateApi
 import com.novelrealm.client.api.MessagingSettingsApi
 import com.novelrealm.client.api.MessagingStreamApi
 import com.novelrealm.client.api.NotificationApi
@@ -35,35 +35,28 @@ import com.novelrealm.client.api.ReviewApi
 import com.novelrealm.client.api.SocialFeedApi
 import com.novelrealm.client.api.SocialInboxApi
 import com.novelrealm.mobile.BuildConfig
+import com.novelrealm.mobile.core.data.account.AuthRepository
+import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.data.account.RelationshipRepository
+import com.novelrealm.mobile.core.data.account.UserRepository
 import com.novelrealm.mobile.core.data.accountdata.AccountStores
 import com.novelrealm.mobile.core.data.accountdata.ErasureNotes
 import com.novelrealm.mobile.core.data.accountdata.LocalAccountData
 import com.novelrealm.mobile.core.data.accountdata.SignOut
-import com.novelrealm.mobile.core.data.accountdata.endSessionCutShort
 import com.novelrealm.mobile.core.data.accountdata.accountJobTag
+import com.novelrealm.mobile.core.data.accountdata.endSessionCutShort
+import com.novelrealm.mobile.core.data.anchor.AnchorRepository
+import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
+import com.novelrealm.mobile.core.data.card.prints.export.CardExport
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrints
+import com.novelrealm.mobile.core.data.card.prints.media.CardMediaRepository
+import com.novelrealm.mobile.core.data.card.prints.styles.CardStyles
+import com.novelrealm.mobile.core.data.card.shown.PlainCards
+import com.novelrealm.mobile.core.data.card.store.cards.CardStore
 import com.novelrealm.mobile.core.data.category.CategorySettings
 import com.novelrealm.mobile.core.data.cleanup.CleanupRepository
-import com.novelrealm.mobile.core.data.account.AuthRepository
-import com.novelrealm.mobile.core.data.anchor.AnchorRepository
-import com.novelrealm.mobile.core.data.account.MemberRepository
-import com.novelrealm.mobile.core.data.account.RelationshipRepository
-import com.novelrealm.mobile.core.data.account.UserRepository
-import com.novelrealm.mobile.core.data.carddesign.CardDesignRepository
-import com.novelrealm.mobile.core.data.carddesign.StoredCards
 import com.novelrealm.mobile.core.data.communitybook.CommunityBooks
 import com.novelrealm.mobile.core.data.communitybook.CommunityBooksInput
-import com.novelrealm.mobile.core.data.language.AppLanguageStore
-import com.novelrealm.mobile.core.data.library.shelf.CategoryEdits
-import com.novelrealm.mobile.core.data.library.shelf.LibraryComponent
-import com.novelrealm.mobile.core.data.library.shelf.LibraryEdits
-import com.novelrealm.mobile.core.data.library.shelf.LibraryReads
-import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateInput
-import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateInteractors
-import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateRemote
-import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdates
-import com.novelrealm.mobile.core.data.link.LinkReason
-import com.novelrealm.mobile.core.data.outbox.OutboxSteps
-import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.data.discussion.CommentRepository
 import com.novelrealm.mobile.core.data.discussion.DiscussionUpdatesRepository
 import com.novelrealm.mobile.core.data.discussion.GifFavoritesRepository
@@ -76,6 +69,16 @@ import com.novelrealm.mobile.core.data.emoji.ReactionFrequencyStore
 import com.novelrealm.mobile.core.data.emoji.ReactionPaletteRepository
 import com.novelrealm.mobile.core.data.inbox.InboxRepository
 import com.novelrealm.mobile.core.data.inbox.InboxUnreadRepository
+import com.novelrealm.mobile.core.data.language.AppLanguageStore
+import com.novelrealm.mobile.core.data.library.shelf.CategoryEdits
+import com.novelrealm.mobile.core.data.library.shelf.LibraryComponent
+import com.novelrealm.mobile.core.data.library.shelf.LibraryEdits
+import com.novelrealm.mobile.core.data.library.shelf.LibraryReads
+import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateInput
+import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateInteractors
+import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdateRemote
+import com.novelrealm.mobile.core.data.libraryupdate.work.LibraryUpdates
+import com.novelrealm.mobile.core.data.link.LinkReason
 import com.novelrealm.mobile.core.data.live.ChapterLiveRepository
 import com.novelrealm.mobile.core.data.live.FollowedChapterLiveApi
 import com.novelrealm.mobile.core.data.live.LiveStreamTap
@@ -98,13 +101,13 @@ import com.novelrealm.mobile.core.data.notification.PushStore
 import com.novelrealm.mobile.core.data.novelpage.NovelInteractors
 import com.novelrealm.mobile.core.data.novelpage.NovelPages
 import com.novelrealm.mobile.core.data.novelpage.NovelRemote
+import com.novelrealm.mobile.core.data.outbox.OutboxSteps
 import com.novelrealm.mobile.core.data.passage.PassageRepository
 import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.preferences.OwnBannerStore
 import com.novelrealm.mobile.core.data.profile.MemberAlertsRepository
 import com.novelrealm.mobile.core.data.profile.ProfileContentRepository
-import com.novelrealm.mobile.core.data.quotecard.CardMediaRepository
-import com.novelrealm.mobile.core.data.quotecard.QuoteCardStore
+import com.novelrealm.mobile.core.data.readersearch.RecentReaderStore
 import com.novelrealm.mobile.core.data.release.ReleaseRepository
 import com.novelrealm.mobile.core.data.release.ReleaseStore
 import com.novelrealm.mobile.core.data.review.ReviewRepository
@@ -167,7 +170,17 @@ class AppContainer(context: Context) {
             { composer.outbox }, { messageOutbox }))
     }
 
-    val cardMediaRepository by lazy { CardMediaRepository(appContext, Dispatchers.IO, folders) }
+    internal val cards by lazy { buildCards(appContext) }
+
+    private val printSender = PrintSender { quoteId, print -> cards.current.attach(quoteId, print) }
+
+    val cardStore: CardStore get() = cards.current.store
+    val cardPrints: CardPrints get() = cards.current.prints
+    val cardStyles: CardStyles get() = cards.current.styles
+
+    val cardMediaRepository by lazy { CardMediaRepository(appContext, Dispatchers.IO) }
+    val plainCards by lazy { PlainCards(cardMediaRepository, network.imageDecodes) }
+    val cardExport by lazy { CardExport(::cardPrints, plainCards, cardMediaRepository) }
 
     private val erasureNotes by lazy { ErasureNotes(appContext) }
 
@@ -179,26 +192,7 @@ class AppContainer(context: Context) {
 
     /** What the phone keeps of its accounts; a new store kept by account joins this list. */
     val accountData: LocalAccountData by lazy {
-        val stores = AccountStores(own = listOf(
-            { id -> database.deviceIdentity.forget(ProfileKey.Account(id)) },
-            { id -> WorkManager.getInstance(appContext).cancelAllWorkByTag(accountJobTag(id)) },
-            { id -> ownAvatarStore.forget(id) },
-            { id -> ownBannerStore.forget(id) },
-            { id -> RecentReaderStore(appContext, id).clear() },
-            { id -> GifFavoritesStore(appContext, null).forget("id/$id") },
-            { id -> ReactionFrequencyStore(appContext).forget(id) },
-            { id -> accountSettings.forget(id) },
-            { id -> composer.forget(id) },
-            { id -> messageDrafts.forget(id) },
-            { id -> QuoteCardStore.erase(cardMediaRepository.cards("id/$id")) },
-            { id -> messagingCache.forget(id) },
-            { sync.customCovers.forgetUnnamed(database.phoneDatabases) },
-        ), shared = listOf(
-            { downloads.storage.deleteAllDownloads() },
-            { downloads.storage.clearChapterCache() },
-            { database.coverCache.clear() },
-            { siteBrowsingStore.forgetSites() },
-        ))
+        val stores = accountStores(appContext, { accountSettings.forget(it) }, { messagingCache.forget(it) })
 
         LocalAccountData(erasureNotes, { database.profileFiles }, stores, { sessionStore.userId() },
             { block -> appScope.launch { sync.switcher.betweenSwitches(block) } }, Dispatchers.IO)
@@ -239,11 +233,11 @@ class AppContainer(context: Context) {
         ConversationServices(messageDirectoryRepository, conversationRepository, messageOutbox, postViewer.library)
     }
 
-    private val messageDrafts by lazy { MessageOutboxStore(composer.localDrafts, sessionStore::userId) }
+    internal val messageDrafts by lazy { MessageOutboxStore(composer.localDrafts, sessionStore::userId) }
 
     internal val messageOutbox by lazy {
         MessageOutboxRepository(appScope, messageDrafts, messageRepository, WorkManagerMessageWork(appContext),
-            sessionStore.isAuthenticated)
+            sessionStore.isAuthenticated, printSender)
             .also(sessionStore::register)
     }
 
@@ -408,10 +402,6 @@ class AppContainer(context: Context) {
 
     val quoteRepository by lazy { buildQuoteRepository() }
 
-    val cardDesignRepository by lazy {
-        CardDesignRepository(quoteRepository, StoredCards(cardMediaRepository, sessionStore), appScope)
-    }
-
     val passageRepository: PassageRepository by lazy {
         PassageRepository(passageActivityApi, passageCommentApi).also { sessionStore.register(it.activities) }
     }
@@ -431,7 +421,7 @@ class AppContainer(context: Context) {
     val composer: PublishingGraph by lazy {
         // The cards open when a post leaves, not here: their quotes follow the posts of this graph.
         PublishingGraph(appContext, retrofit, socialFeed, appScope, sessionStore,
-            OutboxSteps({ cardDesignRepository.ensure(it) }, communityBooks.links::await))
+            OutboxSteps(printSender, communityBooks.links::await))
     }
 
     val postViewer by lazy { buildPostViewer() }
@@ -544,6 +534,31 @@ class AppContainer(context: Context) {
         )
     }
 }
+
+private fun AppContainer.accountStores(
+    appContext: Context,
+    forgetSettings: suspend (Long) -> Unit,
+    forgetMessages: suspend (Long) -> Unit,
+) = AccountStores(own = listOf<suspend (Long) -> Unit>(
+    { id -> database.deviceIdentity.forget(ProfileKey.Account(id)) },
+    { id -> WorkManager.getInstance(appContext).cancelAllWorkByTag(accountJobTag(id)) },
+    { id -> ownAvatarStore.forget(id) },
+    { id -> ownBannerStore.forget(id) },
+    { id -> RecentReaderStore(appContext, id).clear() },
+    { id -> GifFavoritesStore(appContext, null).forget("id/$id") },
+    { id -> ReactionFrequencyStore(appContext).forget(id) },
+    forgetSettings,
+    { id -> composer.forget(id) },
+    { id -> messageDrafts.forget(id) },
+    { id -> cards.erase(id) },
+    forgetMessages,
+    { sync.customCovers.forgetUnnamed(database.phoneDatabases) },
+), shared = listOf(
+    { downloads.storage.deleteAllDownloads() },
+    { downloads.storage.clearChapterCache() },
+    { database.coverCache.clear() },
+    { siteBrowsingStore.forgetSites() },
+))
 
 /** What the application implements, so that a ViewModel factory finds the container without importing the app. */
 interface AppContainerOwner {

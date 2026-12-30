@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
 import com.novelrealm.mobile.core.network.LanguageInterceptor
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
 import java.io.File
+import java.io.IOException
 import java.math.BigDecimal
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -111,6 +112,17 @@ internal class AppNetwork(
     val imageFetches: CoroutineDispatcher by lazy { Dispatchers.IO.limitedParallelism(PARALLEL_IMAGE_FETCHES) }
 
     val imageDecodes: CoroutineDispatcher by lazy { Dispatchers.IO.limitedParallelism(PARALLEL_IMAGE_DECODES) }
+
+    // Check the owner after authentication. A queued upload may otherwise pick up the next session's token.
+    fun cards(current: () -> Boolean): Retrofit {
+        val client = okHttpClient.newBuilder().addInterceptor { chain ->
+            if (!current()) throw IOException("Card session ended")
+
+            chain.proceed(chain.request())
+        }.build()
+
+        return retrofit.newBuilder().client(client).build()
+    }
 
     val retrofit: Retrofit by lazy {
         Retrofit.Builder()
