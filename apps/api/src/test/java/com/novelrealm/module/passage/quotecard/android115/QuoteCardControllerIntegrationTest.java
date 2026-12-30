@@ -1,89 +1,23 @@
-package com.novelrealm.module.passage.quotecard;
+package com.novelrealm.module.passage.quotecard.android115;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
-import javax.imageio.ImageIO;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-import com.novelrealm.PostgresContainerConfiguration;
-import com.novelrealm.module.catalog.edition.CatalogueRetentionGateTest.Works;
+import com.novelrealm.module.passage.quotecard.print.QuotePrintControllerFixtureTest;
 
-@SpringBootTest(properties = "app.upload-dir=build/test-uploads")
-@AutoConfigureMockMvc
-@Import(PostgresContainerConfiguration.class)
-class QuoteCardControllerIntegrationTest {
-
-    private static final JsonMapper JSON = JsonMapper.shared();
-    private static final Path UPLOADS = Path.of("build/test-uploads");
-    private static final String QUOTED = "La mer montait sur la digue.";
-
-    @Autowired private JdbcClient jdbc;
-    @Autowired private MockMvc mvc;
-
-    private final List<Long> users = new ArrayList<>();
-    private String owner;
-    private String stranger;
-    private long novel;
-    private long quote;
-
-    @BeforeEach
-    void prepare() {
-        owner = member();
-        stranger = member();
-        novel = jdbc.sql("""
-                WITH novel AS (
-                    INSERT INTO novels(title, author, created_at, updated_at)
-                    VALUES ('Tides', 'Iris Vey', now(), now()) RETURNING id)
-                INSERT INTO novel_editions (novel_id, source, address, language)
-                SELECT id, 'legacy', 'novel-' || id, 'en' FROM novel RETURNING novel_id
-                """).query(Long.class).single();
-        long chapter = jdbc.sql("""
-                INSERT INTO chapters (novel_id, edition_id, chapter_number, title, created_at, address)
-                SELECT novel_id, id, 1, 'The dyke', now(), '/c/1'
-                FROM novel_editions WHERE novel_id = ? RETURNING id
-                """).param(novel).query(Long.class).single();
-        quote = jdbc.sql("""
-                INSERT INTO passage_annotation(chapter_id, user_id, block_index, text_hash, start_offset, end_offset, kind,
-                    quoted_text, created_at)
-                VALUES (?, ?, 0, 'hash', 0, ?, 'QUOTE', ?, now()) RETURNING id
-                """).params(chapter, users.getFirst(), QUOTED.length(), QUOTED).query(Long.class).single();
-    }
-
-    @AfterEach
-    void clean() {
-        Works.remove(jdbc, List.of(novel));
-        jdbc.sql("DELETE FROM users WHERE id IN (:ids)").param("ids", users).update();
-    }
+class QuoteCardControllerIntegrationTest extends QuotePrintControllerFixtureTest {
 
     @Test
     void theOwnerKeepsTheDesignWhichTheCollectionReturnsAndNobodyElseMayChangeIt() throws Exception {
@@ -166,37 +100,9 @@ class QuoteCardControllerIntegrationTest {
     }
 
     private JsonNode photo(int expected) throws Exception {
-        var image = new MockMultipartFile("image", "photo.png", MediaType.IMAGE_PNG_VALUE, png());
+        var image = new MockMultipartFile("image", "photo.png", MediaType.IMAGE_PNG_VALUE, image("png", 64, 48));
         var builder = multipart(HttpMethod.PUT, "/api/quotes/" + quote + "/card/photo").file(image);
 
         return exchange(builder, owner, expected);
-    }
-
-    private JsonNode exchange(AbstractMockHttpServletRequestBuilder<?> builder, String email, int expected) throws Exception {
-        String response = mvc.perform(builder.with(user(email))).andExpect(status().is(expected)).andReturn()
-                .getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        return response.isEmpty() ? JSON.nullNode() : JSON.readTree(response);
-    }
-
-    private static Path stored(String url) {
-        return UPLOADS.resolve(url.substring("/uploads/".length()));
-    }
-
-    private static byte[] png() throws IOException {
-        var bytes = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB), "png", bytes);
-
-        return bytes.toByteArray();
-    }
-
-    private String member() {
-        String pseudo = "Card" + UUID.randomUUID().toString().substring(0, 8);
-        String email = pseudo + "@example.test";
-        long id = jdbc.sql("INSERT INTO users(pseudo, email, created_at, updated_at) VALUES (?, ?, now(), now()) RETURNING id")
-                .params(pseudo, email).query(Long.class).single();
-        users.add(id);
-
-        return email;
     }
 }

@@ -1,4 +1,4 @@
-package com.novelrealm.module.passage.quotecard;
+package com.novelrealm.module.passage.quotecard.android115;
 
 import java.text.BreakIterator;
 import java.util.Comparator;
@@ -11,9 +11,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.passage.annotation.PassageErrorKind;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardLayer;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardLayerPlacement;
-import com.novelrealm.module.passage.quotecard.QuoteCardRequest.CardRange;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardLayer;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardLayerPlacement;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardRequest.CardRange;
 import com.novelrealm.platform.web.ApiException;
 
 /**

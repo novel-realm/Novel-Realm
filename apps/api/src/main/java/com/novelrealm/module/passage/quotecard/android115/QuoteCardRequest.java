@@ -1,4 +1,4 @@
-package com.novelrealm.module.passage.quotecard;
+package com.novelrealm.module.passage.quotecard.android115;
 
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.novelrealm.module.passage.quotecard;
+package com.novelrealm.module.passage.quotecard.android115;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
