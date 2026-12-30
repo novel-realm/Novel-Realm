@@ -1,6 +1,10 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
 import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.client.model.MessageKind
+import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
+import com.novelrealm.mobile.core.data.card.prints.delivery.withPrint
+import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.network.ApiResult
 import java.time.Instant
 import java.util.UUID
@@ -33,4 +37,40 @@ internal data class PendingMessage(val key: String, val draft: MessageDraft, val
         fun from(draft: MessageDraft, at: Instant = Instant.now()) =
             PendingMessage(UUID.randomUUID().toString(), draft, at.toString())
     }
+}
+
+internal suspend fun PendingMessage.send(
+    conversation: Long,
+    messages: MessageRepository,
+    cards: PrintSender,
+    remember: suspend (PendingMessage) -> Boolean,
+): ApiResult<DirectMessageResponse> {
+    val quote = draft.share?.quoteId?.takeIf { draft.kind == MessageKind.QUOTE }
+    val print = draft.print
+
+    if (quote == null || print == null) return messages.send(conversation, draft.request(clientId))
+
+    return cards.withPrint(quote, print) { ready ->
+        val sent = draft.copy(print = ready)
+
+        if (ready == print || remember(copy(draft = sent))) messages.send(conversation, sent.request(clientId))
+        else ApiResult.Error(null, "Message not stored")
+    }
+}
+
+internal suspend fun AccountMessages.remember(
+    id: Long,
+    prepared: PendingMessage,
+    lock: Any,
+    current: () -> Boolean,
+): Boolean {
+    val stillSending = { current() && of(id).next?.key == prepared.key }
+
+    synchronized(lock) {
+        if (!stillSending()) return false
+
+        change(id) { it.marked(prepared.key) { prepared } }
+    }
+
+    return saved() && synchronized(lock, stillSending)
 }

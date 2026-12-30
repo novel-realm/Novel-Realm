@@ -43,6 +43,10 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
         return unwritten[account] ?: drafts.stored(account, FILE_NAME)?.let(::read).orEmpty()
     }
 
+    fun waitingCards(owner: Long) = load(owner).values.flatMap { messages ->
+        listOfNotNull(messages.draft.print, messages.stash?.print) + messages.pending.mapNotNull { it.draft.print }
+    }
+
     fun save(owner: Long, unsent: Map<Long, UnsentMessages>): Deferred<Boolean?> {
         unwritten[owner] = unsent
 

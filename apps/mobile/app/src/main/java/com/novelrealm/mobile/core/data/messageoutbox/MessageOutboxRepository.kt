@@ -1,15 +1,17 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
 import com.novelrealm.client.model.DirectMessageResponse
+import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
 import com.novelrealm.mobile.core.data.messages.MessageRepository
+import com.novelrealm.mobile.core.data.messagework.MessageRetries
 import com.novelrealm.mobile.core.data.messagework.MessageWork
+import com.novelrealm.mobile.core.data.messagework.ensureFor
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.retryAfter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,13 +19,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
-private const val FIRST_RESEND_MILLIS = 5_000L
-private const val LAST_RESEND_MILLIS = 300_000L
 private const val OUTCOMES_BUFFER = 16
 
 /**
@@ -45,6 +42,7 @@ internal class MessageOutboxRepository(
     val messages: MessageRepository,
     private val work: MessageWork,
     signedIn: Flow<Boolean> = emptyFlow(),
+    private val cards: PrintSender = PrintSender.unavailable,
 ) : SessionScoped {
     private val lock = Any()
     private val held = AccountMessages(store)
@@ -52,7 +50,7 @@ internal class MessageOutboxRepository(
     /** Changes with each sign-out and each change of account, which a delivery started before stops at. */
     private var session = 0
     private val deliveries = mutableMapOf<Long, Job>()
-    private val resends = Resends(scope) { synchronized(lock) { deliver(it) } }
+    private val resends = MessageRetries(scope) { synchronized(lock) { deliver(it) } }
 
     /** By the id of the conversation; one with nothing unsent has no entry. */
     val unsent: StateFlow<Map<Long, UnsentMessages>> = held.unsent
@@ -158,7 +156,9 @@ internal class MessageOutboxRepository(
                 // A refresh can confirm this key or close the conversation while the disk is busy.
                 val pending = held.of(conversationId).next?.key == next.key
                 val result = next.takeIf { pending && saved }?.let { entry ->
-                    messages.send(conversationId, entry.draft.request(entry.clientId))
+                    entry.send(conversationId, messages, cards) {
+                        held.remember(conversationId, it, lock) { session == started }
+                    }
                 }
 
                 val advance = !pending || settle(conversationId, next, result, started)
@@ -209,83 +209,5 @@ internal class MessageOutboxRepository(
         if (!goesOn) deliveries.remove(conversationId)
 
         goesOn
-    }
-}
-
-/**
- * Sends what waits for [account] and returns once the server answered or could not be reached: false when some of it
- * still waits. Under another account nothing is left to do, since [account] sends its own when it signs in again.
- */
-internal suspend fun MessageOutboxRepository.deliverAll(account: Long): Boolean {
-    online()
-
-    if (this.account != account) return true
-
-    val answered = unsent.first { conversations -> conversations.values.none { it.leaving } }
-
-    return this.account != account || answered.values.all { it.next == null }
-}
-
-private fun MessageWork.ensureFor(held: AccountMessages) {
-    held.owner?.takeIf { held.waiting }?.let(::ensure)
-}
-
-/**
- * Sends the waiting messages of a conversation again, through [send], after a pause of its own: the server can hold
- * back one conversation and take the messages of another.
- */
-private class Resends(private val scope: CoroutineScope, private val send: (Long) -> Unit) {
-    private val waiting = mutableMapOf<Long, Resend>()
-
-    fun later(conversationId: Long, asked: Duration?) =
-        waiting.getOrPut(conversationId) { Resend(scope) { send(conversationId) } }.later(asked)
-
-    fun reset(conversationId: Long) {
-        waiting.remove(conversationId)?.cancel()
-    }
-
-    /** Ends the pauses the app chose; the conversations the server asked to wait for stay in theirs. */
-    fun endPauses(): Set<Long> {
-        val asked = waiting.filterValues { it.asked }.keys.toSet()
-        (waiting.keys - asked).forEach(::reset)
-
-        return asked
-    }
-
-    fun resetAll() {
-        waiting.values.forEach(Resend::cancel)
-        waiting.clear()
-    }
-}
-
-/**
- * Calls [send] after a pause that doubles up to a few minutes each time it is asked for again, and never before the
- * wait the server asked for.
- */
-private class Resend(private val scope: CoroutineScope, private val send: () -> Unit) {
-    private var job: Job? = null
-    private var pause = FIRST_RESEND_MILLIS
-
-    /** Whether the wait under way is the server's. */
-    var asked = false
-        private set
-
-    fun later(serverWait: Duration?) {
-        if (job?.isActive == true) return
-
-        val wait = maxOf(pause.milliseconds, serverWait ?: Duration.ZERO)
-
-        asked = serverWait != null
-        pause = (pause * 2).coerceAtMost(LAST_RESEND_MILLIS)
-        job = scope.launch {
-            delay(wait)
-            job = null
-            asked = false
-            send()
-        }
-    }
-
-    fun cancel() {
-        job?.cancel()
     }
 }
