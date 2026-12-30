@@ -231,10 +231,6 @@ private fun ConversationUiState.protectedBy(latest: DirectConversationResponse,
     return copy(chat = latest, messages = rows, revealed = open.mapTo(mutableSetOf()) { it.id })
 }
 
-/** What the member changed themself in [message], told as the stream tells the changes of the other member. */
-internal fun changeTo(chat: Long, message: Long): Set<MessagingStreamResponse> =
-    setOf(MessagingStreamResponse(chat, null, EventKind.UPDATED, message, null))
-
 /**
  * Whether the [rows] just read, the newest, join those shown under them and hold every message the [changes] name: the
  * older ones then stand as they are. A reconnection or a change of the conversation itself tells of no message.

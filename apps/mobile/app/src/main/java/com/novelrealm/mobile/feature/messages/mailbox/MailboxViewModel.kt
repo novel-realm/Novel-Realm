@@ -93,7 +93,7 @@ internal class MailboxViewModel(
         load()
         stream?.cancel()
         stream = viewModelScope.launch {
-            launch { liveRepository.bursts.collect { load() } }
+            launch { liveRepository.bursts().collect { load() } }
             liveRepository.events.collect(::receive)
         }
     }

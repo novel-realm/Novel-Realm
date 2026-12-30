@@ -125,10 +125,40 @@ class MessagingLiveRepositoryTest {
 
         val bursts = mutableListOf<List<EventKind>>()
 
-        backgroundScope.launch { repository.bursts.collect { burst -> bursts += burst.map { it.kind } } }
+        backgroundScope.launch { repository.bursts().collect { burst -> bursts += burst.map { it.kind } } }
         advanceTimeBy(2.seconds)
 
         assertEquals(listOf(listOf(EventKind.RECEIPT, EventKind.MESSAGE), listOf(EventKind.MESSAGE)), bursts)
+    }
+
+    @Test
+    fun aLateReactionAnswerJoinsItsLiveEventAndAnAnswerAloneRefreshesOnlyTheConversation() = runTest {
+        val change = MessagingStreamResponse(7, null, EventKind.UPDATED, 10, null)
+        val repository = repository(flow {
+            emit(LiveSignal.Received(ServerSentEvent("messaging", Json.encodeToString(change))))
+            awaitCancellation()
+        })
+
+        val answers = flow {
+            delay(100.milliseconds)
+            emit(change)
+            delay(1.seconds)
+            emit(change)
+        }
+
+        val conversation = mutableListOf<Set<MessagingStreamResponse>>()
+        val mailbox = mutableListOf<Set<MessagingStreamResponse>>()
+
+        backgroundScope.launch { repository.bursts(answers).collect { conversation += it } }
+        backgroundScope.launch { repository.bursts().collect { mailbox += it } }
+        advanceTimeBy(500.milliseconds)
+        assertEquals(listOf(setOf(change)), conversation)
+
+        repository.networkChanged(false)
+        advanceTimeBy(1.seconds)
+
+        assertEquals(listOf(setOf(change), setOf(change)), conversation)
+        assertEquals(listOf(setOf(change)), mailbox)
     }
 
     @Test

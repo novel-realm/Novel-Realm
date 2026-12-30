@@ -85,6 +85,7 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
         }
 
         complete(result) {}
+        updates.reacted(chat.id, messageId)
     }
 
     /** Puts my reaction [to] on a message that still shows [from]: a page read since then keeps the one it brought. */
