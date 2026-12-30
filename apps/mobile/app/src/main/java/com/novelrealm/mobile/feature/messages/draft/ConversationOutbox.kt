@@ -36,6 +36,7 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
     private val outbox: MessageOutboxRepository,
     private val refresh: suspend (Set<MessagingStreamResponse>) -> Unit) {
     private var lastSentKey: String? = null
+    val account get() = outbox.account
 
     /** Shows what the conversation [id] kept, then what becomes of it, for as long as the screen lives. */
     suspend fun follow(id: Long): Unit = coroutineScope {

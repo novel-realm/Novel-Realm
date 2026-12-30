@@ -19,6 +19,10 @@ import com.novelrealm.mobile.feature.messages.draft.ConversationOutbox
 import com.novelrealm.mobile.feature.messages.info.ReportStep
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * What a long press, a sheet or a snackbar does to the messages and to the member. A removal waits for its snackbar in
@@ -64,25 +68,28 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
 
     /**
      * One reaction per member: the same emoji again takes it back, another replaces it. The last one placed shows until
-     * the server has answered them all, then the last one it accepted.
+     * the server has answered them all, then the last one it accepted. The member can leave before that.
      */
-    private suspend fun react(action: ConversationAction.React) {
-        val chat = updates.snapshot().chat ?: return
+    private suspend fun react(action: ConversationAction.React) = withContext(NonCancellable) {
+        val chat = updates.snapshot().chat ?: return@withContext
+        val account = outbox.account ?: return@withContext
         val messageId = action.message.id
         val mine = action.message.reactions.firstOrNull { it.userId != chat.member.id }?.emoji
         val emoji = action.emoji.takeUnless { it == mine }
         val sent = reactions.getOrPut(messageId) { SentReactions(mine) }
-        val turn = sent.place(emoji)
 
         replaceReaction(messageId, mine, emoji)
 
-        val result = messages.react(chat.id, messageId, emoji)
-        sent.answer(turn, result is ApiResult.Success)
+        val result = sent.place(emoji) {
+            if (account == outbox.account) messages.react(chat.id, messageId, emoji) else null
+        }
 
         if (sent.answered) {
             reactions.remove(messageId)
-            replaceReaction(messageId, sent.last, sent.accepted)
+            replaceReaction(messageId, emoji, sent.accepted)
         }
+
+        if (result == null) return@withContext
 
         complete(result) {}
         updates.reacted(chat.id, messageId)
@@ -146,25 +153,29 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
     }
 }
 
-/** The reactions placed one after the other on a message that had [held], and what the server answered to each. */
-private class SentReactions(held: String?) {
-    private val placed = mutableListOf(held)
-    private var waiting = 0
-    private var acceptedTurn = 0
-    val last get() = placed.last()
-    val accepted get() = placed[acceptedTurn]
-    val answered get() = waiting == 0
+/** My reactions on a message that had [accepted]. The server gets them in the order they were placed. */
+private class SentReactions(accepted: String?) {
+    private val turns = Mutex()
+    private var latest = 0
 
-    fun place(emoji: String?): Int {
-        placed += emoji
-        waiting++
+    var answered = false
+        private set
+    var accepted = accepted
+        private set
 
-        return placed.lastIndex
-    }
+    /** Only the latest tap still waiting gets a turn, even when the member picked the same emoji twice. */
+    suspend fun place(emoji: String?, send: suspend () -> ApiResult<Unit>?): ApiResult<Unit>? {
+        val turn = ++latest
 
-    fun answer(turn: Int, accepted: Boolean) {
-        waiting--
+        return turns.withLock {
+            if (turn != latest) return@withLock null
 
-        if (accepted) acceptedTurn = maxOf(acceptedTurn, turn)
+            val result = send()
+            answered = turn == latest
+
+            if (result is ApiResult.Success) accepted = emoji
+
+            result
+        }
     }
 }
