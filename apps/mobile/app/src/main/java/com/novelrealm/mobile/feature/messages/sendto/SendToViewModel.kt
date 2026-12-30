@@ -39,7 +39,7 @@ internal class SendToViewModel(services: ConversationServices) : ViewModel() {
     private val outbox = services.outbox
     private val state = MutableStateFlow(SendToUiState())
     val uiState: StateFlow<SendToUiState> = state
-    private val delivery = SendDelivery(conversationRepository, outbox)
+    private val delivery = SendDelivery(outbox)
     private var search: Job? = null
     private var recentLoad: Job? = null
     internal val library = services.library?.create(viewModelScope) { message ->

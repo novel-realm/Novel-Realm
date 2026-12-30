@@ -1,11 +1,15 @@
 package com.novelrealm.mobile.feature.messages.sendto
 
+import com.novelrealm.client.model.ConversationStatus
+import com.novelrealm.client.model.DirectConversationResponse
+import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.refusal
 import com.novelrealm.mobile.core.data.messageoutbox.FakeMessageServer
+import com.novelrealm.mobile.core.data.messageoutbox.AUTHOR
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
@@ -45,13 +49,17 @@ class SendDeliveryTest {
     private val other = SendItem.Share(book.card.copy(novelId = 6))
     private val margaux = Recipient(2, "Margaux", null, conversationId = CHAT, reach = MessagingReach.OPEN)
     private val server = FakeMessageServer()
+    private val paging = MessagePagingFixture()
+    private val opened = DirectConversationResponse(archived = false, id = CHAT, lastMessage = null,
+        member = DirectMemberResponse(avatarUrl = null, id = margaux.id, pseudo = margaux.pseudo),
+        muted = false, pinned = false,
+        status = ConversationStatus.DRAFT, unreadCount = 0)
 
-    private val outbox by lazy {
-        MessageOutboxFixture(CoroutineScope(Dispatchers.Main), folder.root, server).outbox()
-    }
+    private val app by lazy { MessageOutboxFixture(CoroutineScope(Dispatchers.Main), folder.root, server) }
+    private val outbox by lazy { app.outbox(conversations = paging.conversations) }
 
     private val model by lazy {
-        MessagePagingFixture().let { SendToViewModel(ConversationServices(it.directory, it.conversations, outbox)) }
+        SendToViewModel(ConversationServices(paging.directory, paging.conversations, outbox))
     }
 
     private val state get() = model.uiState.value
@@ -161,6 +169,37 @@ class SendDeliveryTest {
     }
 
     @Test
+    fun theFirstCardAndItsNoteSurviveARestartWhileTheConversationOpens() {
+        val gate = CompletableDeferred<DirectConversationResponse>()
+        val asked = mutableListOf<Long>()
+        paging.open = { asked += it; gate.await() }
+        send("First", margaux.copy(conversationId = null))
+
+        assertEquals(listOf(margaux.id), asked)
+        assertTrue(state.sending)
+
+        val stored = app.store().load(AUTHOR).values.flatMap { it.pending }
+        assertEquals(listOf("First"), stored.map { it.draft.text })
+
+        app.account = null
+        outbox.onSessionEnded()
+        server.open()
+        gate.complete(opened)
+        assertTrue(server.received.isEmpty())
+
+        app.account = AUTHOR
+
+        val restarted = app.outbox(conversations = paging.conversations)
+        restarted.online()
+
+        assertEquals(listOf(margaux.id, margaux.id), asked)
+        assertEquals(stored.single().clientId, server.received.single().clientId)
+        assertEquals(5L, server.received.single().objectId)
+        assertEquals(listOf("First"), server.texts)
+        assertTrue(restarted.unsent.value.isEmpty())
+    }
+
+    @Test
     fun aPersonWithoutAConversationNeedsTheNetworkAndStaysInTheSheet() {
         model.onAction(SendToAction.Open(book))
         model.onAction(SendToAction.Toggle(margaux.copy(conversationId = null)))
@@ -170,6 +209,17 @@ class SendDeliveryTest {
         assertEquals(listOf(margaux.id), state.failed.map { it.id })
         assertNull(state.deliveries.getValue(margaux.id).conversationId)
         assertEquals(emptyList<String?>(), server.texts)
+        assertTrue(app.store().load(AUTHOR).isEmpty())
+
+        paging.open = { opened }
+        server.open()
+        outbox.online()
+        assertTrue(server.received.isEmpty())
+
+        model.onAction(SendToAction.Send)
+
+        assertEquals(5L, server.received.single().objectId)
+        assertEquals(CHAT, state.receipts.single().conversationId)
     }
 
     @Test

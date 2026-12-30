@@ -86,6 +86,7 @@ import com.novelrealm.mobile.core.data.live.OkHttpLiveStream
 import com.novelrealm.mobile.core.data.messagecache.MessagingCacheStore
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxRepository
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxStore
+import com.novelrealm.mobile.core.data.messageoutbox.OutboxServices
 import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.MessageDirectoryRepository
@@ -236,8 +237,10 @@ class AppContainer(context: Context) {
     internal val messageDrafts by lazy { MessageOutboxStore(composer.localDrafts, sessionStore::userId) }
 
     internal val messageOutbox by lazy {
-        MessageOutboxRepository(appScope, messageDrafts, messageRepository, WorkManagerMessageWork(appContext),
-            sessionStore.isAuthenticated, printSender)
+        val services = OutboxServices(messageRepository, conversationRepository, printSender)
+
+        MessageOutboxRepository(appScope, messageDrafts, services, WorkManagerMessageWork(appContext),
+            sessionStore.isAuthenticated)
             .also(sessionStore::register)
     }
 

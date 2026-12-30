@@ -119,8 +119,17 @@ internal class AccountMessages(private val store: MessageOutboxStore) {
         val unsent = change(before.of(conversationId))
         val after = if (unsent == UnsentMessages()) before - conversationId else before + (conversationId to unsent)
 
-        if (after == before) return
+        if (after != before) replace(after)
+    }
 
+    /** Move the first messages in one snapshot so a restart sees either address with the same keys. */
+    fun opened(address: Long, conversationId: Long) {
+        val conversation = of(conversationId).with(of(address).pending)
+
+        replace(state.value - address + (conversationId to conversation))
+    }
+
+    private fun replace(after: Map<Long, UnsentMessages>) {
         writing = owner?.let { store.save(it, after) }
         state.value = after
     }

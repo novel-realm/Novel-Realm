@@ -2,16 +2,23 @@ package com.novelrealm.mobile.core.data.messageoutbox
 
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
+import com.novelrealm.mobile.core.data.messages.ConversationRepository
 import com.novelrealm.mobile.core.data.messages.MessageRepository
 import com.novelrealm.mobile.core.data.messagework.MessageRetries
 import com.novelrealm.mobile.core.data.messagework.MessageWork
 import com.novelrealm.mobile.core.data.messagework.ensureFor
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.network.isTransient
+import com.novelrealm.mobile.core.network.map
 import com.novelrealm.mobile.core.network.retryAfter
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,10 +30,11 @@ import kotlinx.coroutines.launch
 
 private const val OUTCOMES_BUFFER = 16
 
+internal data class OutboxServices(val messages: MessageRepository, val conversations: ConversationRepository,
+    val cards: PrintSender = PrintSender.unavailable)
+
 /**
- * What the member writes in their conversations until the server has it, in the scope of the application and on the
- * device: neither leaving a conversation nor the end of the process loses its field or its messages.
- *
+ * The outbox lives in the application scope and writes each message to disk before its first request.
  * The messages of a conversation leave one after the other, in the order they were written, each under its own client
  * id, which the server stores once. One that fails for now holds back the next ones and goes again before them: on its
  * own, later and later while its conversation keeps failing, at once when the app opens or finds the network again,
@@ -39,20 +47,22 @@ private const val OUTCOMES_BUFFER = 16
 internal class MessageOutboxRepository(
     private val scope: CoroutineScope,
     store: MessageOutboxStore,
-    val messages: MessageRepository,
+    services: OutboxServices,
     private val work: MessageWork,
     signedIn: Flow<Boolean> = emptyFlow(),
-    private val cards: PrintSender = PrintSender.unavailable,
 ) : SessionScoped {
     private val lock = Any()
     private val held = AccountMessages(store)
+    private val cards = services.cards
+    val messages = services.messages
+    val firstMessages = FirstMessages(held, services.conversations, ::send)
 
     /** Changes with each sign-out and each change of account, which a delivery started before stops at. */
     private var session = 0
     private val deliveries = mutableMapOf<Long, Job>()
     private val resends = MessageRetries(scope) { synchronized(lock) { deliver(it) } }
 
-    /** By the id of the conversation; one with nothing unsent has no entry. */
+    /** Positive keys name conversations. Until one opens, its first messages wait under the negated member id. */
     val unsent: StateFlow<Map<Long, UnsentMessages>> = held.unsent
 
     val account: Long? get() = held.owner
@@ -62,7 +72,7 @@ internal class MessageOutboxRepository(
 
     init {
         work.ensureFor(held)
-        scope.launch { signedIn.collect { follow() } }
+        scope.launch { signedIn.collect { synchronized(lock) { follow() } } }
     }
 
     fun change(conversationId: Long, change: (UnsentMessages) -> UnsentMessages) {
@@ -115,28 +125,21 @@ internal class MessageOutboxRepository(
         }
     }
 
-    override fun onSessionEnded() {
-        synchronized(lock) { switchTo(null) }
-    }
+    override fun onSessionEnded() = synchronized(lock) { follow(null) }
 
     /**
      * Shows what the account signed in now has written, if another account held the outbox. The account is read under
      * the lock: a sign-out clears it before calling [onSessionEnded], which then comes after any switch to the old one.
      */
-    private fun follow() {
-        synchronized(lock) {
-            val signedIn = held.signedIn
+    private fun follow(account: Long? = held.signedIn) {
+        if (account == held.owner) return
 
-            if (signedIn != held.owner) switchTo(signedIn)
-        }
-    }
-
-    private fun switchTo(account: Long?) {
         deliveries.values.forEach(Job::cancel)
         deliveries.clear()
         resends.resetAll()
         session++
         held.open(account)
+        firstMessages.sessionEnded()
         work.ensureFor(held)
     }
 
@@ -147,6 +150,8 @@ internal class MessageOutboxRepository(
         val started = session
         val first = take(conversationId, started) ?: return
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            if (conversationId < 0) return@launch open(conversationId, started)
+
             var next: PendingMessage? = first
 
             while (next != null) {
@@ -168,6 +173,25 @@ internal class MessageOutboxRepository(
 
         deliveries[conversationId] = job
         job.start()
+    }
+
+    private suspend fun open(address: Long, started: Int) {
+        val answer = firstMessages.open(address)
+
+        synchronized(lock) {
+            if (started != session) return
+
+            deliveries.remove(address)
+            firstMessages.settle(address, answer)
+
+            if (held.of(address).next == null) resends.reset(address)
+            else {
+                resends.later(address, (answer as? ApiResult.Error)?.retryAfter)
+                work.ensureFor(held)
+            }
+
+            if (answer is ApiResult.Success) deliver(answer.data)
+        }
     }
 
     /** The next message to send, marked so; null once none is left or the session that wrote it ended. */
@@ -209,5 +233,64 @@ internal class MessageOutboxRepository(
         if (!goesOn) deliveries.remove(conversationId)
 
         goesOn
+    }
+}
+
+/** Several sheets can send to one member before the server has given their conversation an id. */
+internal class FirstMessages(private val held: AccountMessages, private val conversations: ConversationRepository,
+    private val enqueue: (Long, (UnsentMessages) -> UnsentMessages) -> Unit) {
+    private val waiting = ConcurrentHashMap<String, CompletableDeferred<ApiResult<Long>?>>()
+
+    /** A null answer leaves delivery with the outbox, including when the session ended while opening. */
+    suspend fun send(member: Long, entry: PendingMessage, author: Long?): ApiResult<Long>? {
+        val answer = CompletableDeferred<ApiResult<Long>?>()
+        enqueue(-member) { queue ->
+            if (author == null || author != held.owner) {
+                answer.complete(null)
+                queue
+            } else {
+                waiting[entry.key] = answer
+                queue.with(listOf(entry))
+            }
+        }
+
+        return try {
+            answer.await()
+        } finally {
+            waiting.remove(entry.key)
+        }
+    }
+
+    fun sessionEnded() {
+        val sheets = waiting.values.toList()
+        waiting.clear()
+        sheets.forEach { it.complete(null) }
+    }
+
+    suspend fun open(address: Long): ApiResult<Long>? {
+        if (!held.saved()) return null
+
+        currentCoroutineContext().ensureActive()
+
+        return conversations.open(-address).map { it.id }
+            .takeUnless { it is ApiResult.Error && it.code == HTTP_UNAUTHORIZED }
+    }
+
+    /** Only a sheet still waiting can take a failure back. Restored messages retry through the outbox. */
+    fun settle(address: Long, answer: ApiResult<Long>?) {
+        val sheets = held.of(address).leavingKeys.mapNotNull { key -> waiting.remove(key)?.let { key to it } }.toMap()
+
+        when (answer) {
+            is ApiResult.Success -> held.opened(address, answer.data)
+            is ApiResult.Error -> held.change(address) { queue ->
+                val kept = queue.without(sheets.keys)
+
+                if (answer.isTransient) kept.markedLeaving(PendingMessage::postponed)
+                else kept.markedLeaving { it.refused(answer) }
+            }
+            null -> held.change(address) { it.markedLeaving(PendingMessage::postponed) }
+        }
+
+        sheets.values.forEach { it.complete(answer) }
     }
 }
