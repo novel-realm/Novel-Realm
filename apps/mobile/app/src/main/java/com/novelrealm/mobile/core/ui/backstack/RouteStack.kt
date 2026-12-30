@@ -50,6 +50,7 @@ class RouteStack internal constructor(
 
     // The push waiting for its screen's first state: the pushes after it wait their turn behind it.
     private var waiting: Job? = null
+    private var coming: NavKey? = null
 
     val routes: List<NavKey> get() = keys
 
@@ -79,11 +80,18 @@ class RouteStack internal constructor(
             return
         }
 
+        coming = route
         waiting = scope.launch {
             before?.join()
             withTimeoutOrNull(PREPARATION_BUDGET) { preparing?.join() }
             keys.add(route)
+            coming = coming.takeUnless { it == route }
         }.apply { invokeOnCompletion { if (it != null) OpeningTrace.abandon(route) } }
+    }
+
+    /** Opens [route] unless it is on top or on its way there, as two quick touches would ask for it twice. */
+    fun pushOnce(route: NavKey) {
+        if (route != top && route != coming) push(route)
     }
 
     /** Opens [routes] over the others at once, as a tab that comes back: only the one shown opens. */
@@ -143,6 +151,7 @@ class RouteStack internal constructor(
 
         pending.cancel()
         waiting = null
+        coming = null
 
         return true
     }
