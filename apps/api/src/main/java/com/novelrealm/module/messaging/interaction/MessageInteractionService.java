@@ -123,7 +123,7 @@ public class MessageInteractionService {
                     body = NULL, is_spoiler = false, gif_url = NULL,
                     gif_preview_url = NULL, gif_id = NULL, gif_width = NULL, gif_height = NULL,
                     novel_id = NULL, chapter_id = NULL, quote_id = NULL, block_index = NULL, novel_title = NULL,
-                    chapter_number = NULL, cover_url = NULL, quote_text = NULL, quote_spoiler = NULL,
+                    chapter_number = NULL, cover_url = NULL, quote_text = NULL, print_id = NULL,
                     post_id = NULL, reply_to_id = NULL WHERE id = ?
                 """).param(id).update();
         jdbc.sql("DELETE FROM dm_mention WHERE message_id = ?").param(id).update();

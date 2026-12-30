@@ -173,6 +173,9 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(message(alice, id, "/anchor").at("/chapterRef/title").asString()).isEqualTo("Chapter");
         api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
 
+        assertThat(message(bob, id, "/anchor").at("/chapterRef/title").asString()).isEmpty();
+        assertThat(message(bob, id, "/anchor?reveal=true").at("/chapterRef/title").asString()).isEqualTo("Chapter");
+        assertThat(message(alice, id, "/anchor").at("/chapterRef/title").asString()).isEqualTo("Chapter");
         var hidden = message(bob, id, "").get("share");
         assertThat(hidden.get("spoiler").asBoolean()).isTrue();
         assertThat(hidden.get("spoilerHidden").asBoolean()).isFalse();
@@ -187,7 +190,7 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
     }
 
     @Test
-    void onlyAnUnknownMarkNeedsThePrecautionaryVeilAfterQuoteDeletion() throws Exception {
+    void anUnmarkedQuoteKeepsItsPassageAndPreviewAfterDeletion() throws Exception {
         long quote = quote();
         long id = sendQuote(quote);
         api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
@@ -196,11 +199,9 @@ class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest 
         assertThat(plain.get("spoiler").asBoolean()).isFalse();
         assertThat(plain.get("quoteText").asString()).isEqualTo("Secret");
 
-        jdbc.sql("UPDATE dm_message SET quote_spoiler = NULL WHERE id = ?").param(id).update();
-
-        assertThat(message(bob, id, "").at("/share/spoiler").asBoolean()).isTrue();
-        assertThat(message(bob, id, "").at("/share/quoteText").asString()).isEqualTo("Secret");
-        assertThat(api.get(bob, MessagingApiClient.CHATS).at("/items/0/lastMessage/share/quoteText").isNull()).isTrue();
+        assertThat(message(bob, id, "/anchor").at("/chapterRef/title").asString()).isEqualTo("Chapter");
+        assertThat(api.get(bob, MessagingApiClient.CHATS).at("/items/0/lastMessage/share/quoteText").asString())
+                .isEqualTo("Secret");
     }
 
     @Test

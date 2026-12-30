@@ -1,4 +1,4 @@
-package com.novelrealm.module.messaging.delivery;
+package com.novelrealm.module.messaging.stream;
 
 import java.util.Map;
 
@@ -8,7 +8,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-import com.novelrealm.module.passage.quote.QuoteDeletedEvent;
+import com.novelrealm.module.messaging.access.MessagingAccessService;
+import com.novelrealm.module.messaging.delivery.DirectAlertEvent;
+import com.novelrealm.module.passage.quote.QuoteMarkChangedEvent;
 import com.novelrealm.module.social.feed.PostActivityEvent;
 import com.novelrealm.module.social.follow.MemberFollowEvent;
 
@@ -16,10 +18,13 @@ import com.novelrealm.module.social.follow.MemberFollowEvent;
 @Component
 class SharedSourceListener {
 
-    private static final String UNREAD = """
-            SELECT DISTINCT r.user_id FROM dm_message m
-            JOIN dm_member r ON r.conversation_id = m.conversation_id AND r.user_id <> m.sender_id
-            WHERE m.removed_at IS NULL AND greatest(r.read_id, r.alert_after_id) < m.id
+    private static final String SHARES = """
+            SELECT r.user_id, m.conversation_id, m.id,
+                r.user_id <> m.sender_id AND greatest(r.read_id, r.alert_after_id) < m.id AS unread
+            FROM dm_message m JOIN dm_member r ON r.conversation_id = m.conversation_id
+            WHERE m.removed_at IS NULL AND NOT
+            """ + MessagingAccessService.hiddenFrom("m", "r.user_id") + """
+                AND r.state <> 'DECLINED'
                 AND (CAST(:reader AS bigint) IS NULL OR r.user_id = :reader)
                 AND\s""";
     private static final String BY_AUTHOR = "m.post_id IN (SELECT id FROM social_post WHERE author_id = :source)";
@@ -43,7 +48,7 @@ class SharedSourceListener {
     }
 
     @EventListener
-    void quoteMarked(QuoteDeletedEvent.MarkChanged event) {
+    void quoteMarked(QuoteMarkChangedEvent event) {
         refresh("m.quote_id = :source", event.quoteId(), null);
     }
 
@@ -66,7 +71,14 @@ class SharedSourceListener {
     }
 
     private void refresh(String shared, long source, @Nullable Long reader) {
-        jdbc.sql(UNREAD + shared).param("source", source).param("reader", reader).query(Long.class).list()
+        record Share(long member, long conversation, long message, boolean unread) {}
+
+        var shares = jdbc.sql(SHARES + shared).param("source", source).param("reader", reader)
+                .query((row, index) -> new Share(row.getLong(1), row.getLong(2), row.getLong(3), row.getBoolean(4))).list();
+
+        shares.forEach(share -> events.publishEvent(new MessagingEvent(share.member(), share.conversation(),
+                share.message(), MessagingEvent.EventKind.UPDATED, null)));
+        shares.stream().filter(Share::unread).map(Share::member).distinct()
                 .forEach(member -> events.publishEvent(new DirectAlertEvent(member)));
     }
 }

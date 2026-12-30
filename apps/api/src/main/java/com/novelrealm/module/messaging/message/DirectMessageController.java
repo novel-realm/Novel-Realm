@@ -24,7 +24,7 @@ import com.novelrealm.module.messaging.history.DirectMessageQueryService;
 import com.novelrealm.module.messaging.history.DirectMessageResponse;
 import com.novelrealm.module.messaging.interaction.MessageInteractionService;
 import com.novelrealm.module.messaging.sending.DirectMessageService;
-import com.novelrealm.module.passage.quote.QuoteAnchorResponse;
+import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
 
 @RestController
 @RequestMapping("/api/messaging/conversations/{id}/messages")

@@ -67,6 +67,10 @@ public record MessagePostResponse(long postId, boolean available, @Nullable Dire
             return content.media().getFirst().url();
         }
 
+        if (content.print() != null) {
+            return content.print().imageUrl();
+        }
+
         return content.card() == null ? null : content.card().photoUrl();
     }
 }

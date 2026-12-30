@@ -8,7 +8,8 @@ import org.jspecify.annotations.Nullable;
 
 import com.novelrealm.module.catalog.locator.ChapterRefResponse;
 import com.novelrealm.module.catalog.locator.NovelRefResponse;
-import com.novelrealm.module.passage.quotecard.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.android115.QuoteCardResponse;
+import com.novelrealm.module.passage.quotecard.print.QuotePrintResponse;
 
 /**
  * A share carries its message and quote marks together so an installed client can veil either one.
@@ -22,4 +23,5 @@ public record MessageShareResponse(long novelId, String novelTitle, @Nullable St
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String chapterTitle,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(defaultValue = "false") @Nullable Boolean chapterUnnumbered,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable BigDecimal chapterSourceNumber,
-        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable QuoteCardResponse card) {}
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable QuoteCardResponse card,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable QuotePrintResponse print) {}
