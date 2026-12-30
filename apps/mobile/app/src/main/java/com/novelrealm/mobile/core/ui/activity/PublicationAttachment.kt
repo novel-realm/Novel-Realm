@@ -1,17 +1,12 @@
 package com.novelrealm.mobile.core.ui.activity
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import com.novelrealm.client.model.CardRatio
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
@@ -21,15 +16,14 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
-import com.novelrealm.mobile.core.ui.attachment.quote.QuoteImage
-import com.novelrealm.mobile.core.ui.attachment.quote.QuotePrint
-import com.novelrealm.mobile.core.ui.attachment.quote.cardRatio
-import com.novelrealm.mobile.core.ui.attachment.quote.rememberQuotePrint
+import com.novelrealm.mobile.core.ui.avatar.identity
 import com.novelrealm.mobile.core.ui.bookcard.BookCardFrame
 import com.novelrealm.mobile.core.ui.bookcard.BookHeading
 import com.novelrealm.mobile.core.ui.bookcard.BookPlacement
 import com.novelrealm.mobile.core.ui.bookcard.HeadingBook
 import com.novelrealm.mobile.core.ui.bookcard.heading
+import com.novelrealm.mobile.core.ui.card.picture.CardFace
+import com.novelrealm.mobile.core.ui.card.picture.CardPicture
 import com.novelrealm.mobile.core.ui.gif.attachedGif
 import com.novelrealm.mobile.core.ui.mention.MentionGestures
 import com.novelrealm.mobile.core.ui.mention.MentionedText
@@ -71,17 +65,22 @@ fun PostBookCard(post: SocialPostResponse, veil: NrVeilReason?, open: () -> Unit
     }
 }
 
+data class PostDisplay(val post: SocialPostResponse, val card: CardFace?)
+
 @Composable
-fun PostBody(post: SocialPostResponse, events: PostMediaActions) {
+fun PostBody(display: PostDisplay, events: PostMediaActions) {
+    val post = display.post
+
     if (post.deleted) return
 
     PostWords(post, events, PostFormat.Activity)
-    PostAttachment(post, events, PostFormat.Activity)
+    PostAttachment(display, events, PostFormat.Activity)
 }
 
 @Composable
-internal fun PostAttachment(post: SocialPostResponse, events: PostMediaActions, format: PostFormat,
+internal fun PostAttachment(display: PostDisplay, events: PostMediaActions, format: PostFormat,
     modifier: Modifier = Modifier) {
+    val post = display.post
     val content = post.content ?: return
     val gap = when {
         format != PostFormat.Activity && post.kind == SocialPostKind.REVIEW -> NrSpace.md
@@ -98,7 +97,7 @@ internal fun PostAttachment(post: SocialPostResponse, events: PostMediaActions, 
             PostText(Caption(MentionedText(it, emptyList())), format, inset)
         }
 
-        post.kind == SocialPostKind.QUOTE -> PostCard(post, events, inset)
+        post.kind == SocialPostKind.QUOTE -> display.card?.let { PostCard(it, post, events, inset) }
         content.gif != null -> PostGif(content.gif.attachedGif(), inset)
         content.photos.isNotEmpty() -> PostImages(content.photos, events, format, inset)
     }
@@ -119,27 +118,9 @@ internal fun PostWords(post: SocialPostResponse, events: PostMediaActions, forma
 }
 
 @Composable
-private fun PostCard(post: SocialPostResponse, events: PostMediaActions, modifier: Modifier = Modifier) {
-    val quoted = post.content?.quotedText.orEmpty()
-    val ratio = post.content?.card?.design?.ratio
-
-    key(post.id, post.author, post.book, post.content) {
-        PrintedQuoteCard(quoted, ratio, events, modifier)
-    }
-}
-
-@Composable
-internal fun PrintedQuoteCard(quoted: String, ratio: CardRatio?, events: PostMediaActions,
+private fun PostCard(card: CardFace, post: SocialPostResponse, events: PostMediaActions,
     modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val width = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceAtMost(MAX_CARD_PX)
-        val print = rememberQuotePrint(width) { events.card?.invoke(it) }
-        val actual = (print as? QuotePrint.Printed)?.image?.let { it.width.toFloat() / it.height }
-        val box = Modifier.fillMaxWidth().aspectRatio(actual ?: cardRatio(ratio)).clip(NrShape.medium)
-            .mediaTap(stringResource(R.string.ui_card_open_description), events, 0)
+    val tap = Modifier.mediaTap(stringResource(R.string.ui_card_open_description), events, 0)
 
-        QuoteImage(print, stringResource(R.string.ui_card_quote_description, quoted), box)
-    }
+    CardPicture(card, modifier.fillMaxWidth().clip(NrShape.medium).then(tap), post.author.identity.pseudo)
 }
-
-private const val MAX_CARD_PX = 1080

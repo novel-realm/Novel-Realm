@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.ui.activity
 
-import android.graphics.Bitmap
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
@@ -73,26 +72,26 @@ data class ArticleEvents(
     val onShowLikes: ((postId: Long, count: Long) -> Unit)? = null,
     val open: (() -> Unit)? = null,
     val menu: (() -> Unit)? = null,
-    val card: (suspend (Int) -> Bitmap?)? = null,
     val reply: () -> Unit = {},
     val share: (() -> Unit)? = null,
     val send: (() -> Unit)? = null,
     val library: BookLibraryAction? = null,
     val member: (Long) -> Unit = {},
 ) {
-    val attachments = PostMediaActions(media, menu, card, member)
+    val attachments = PostMediaActions(media, menu, member)
     internal val format = if (open == null) PostFormat.Opened else PostFormat.Feed
 }
 
 @Immutable
 data class PostMediaActions(val media: ((Int) -> Unit)?, val menu: (() -> Unit)? = null,
-    val card: (suspend (Int) -> Bitmap?)? = null, val member: (Long) -> Unit = {})
+    val member: (Long) -> Unit = {})
 
 internal enum class PostFormat { Activity, Feed, Opened, Message }
 
 @Composable
-fun PostArticle(post: SocialPostResponse, events: ArticleEvents, modifier: Modifier = Modifier,
-    veil: NrVeilReason? = post.postVeil(revealed = false)) {
+fun PostArticle(display: PostDisplay, events: ArticleEvents, modifier: Modifier = Modifier,
+    veil: NrVeilReason? = display.post.postVeil(revealed = false)) {
+    val post = display.post
     val opened = events.format == PostFormat.Opened
     val like = events.rememberPostLike(post, veil)
     val cover = post.articleBook(veil)?.coverImageUrl
@@ -116,7 +115,7 @@ fun PostArticle(post: SocialPostResponse, events: ArticleEvents, modifier: Modif
                     PostModerationLabel(post, Modifier.padding(top = NrSpace.sm))
                 }
 
-                ArticleBody(post, events, veil, likeAction(post.reacted, doubleTap))
+                ArticleBody(display, events, veil, likeAction(post.reacted, doubleTap))
                 PostActionRow(post, veil, events, like?.bursts ?: 0)
             }
 
@@ -176,8 +175,9 @@ internal fun PostTime(post: SocialPostResponse, events: ArticleEvents?) {
 fun SocialPostResponse.editLabel() = if (edited) " · " + stringResource(R.string.ui_comment_edited_label) else ""
 
 @Composable
-private fun ArticleBody(post: SocialPostResponse, events: ArticleEvents, veil: NrVeilReason?,
+private fun ArticleBody(display: PostDisplay, events: ArticleEvents, veil: NrVeilReason?,
     like: CustomAccessibilityAction?) {
+    val post = display.post
     val motion = materialAppearance().motion
     val covered = remember(post.id) { veil != null }
     val resize = if (covered) Modifier.animateContentSize(motion.effect()) else Modifier
@@ -193,7 +193,7 @@ private fun ArticleBody(post: SocialPostResponse, events: ArticleEvents, veil: N
         }
 
         Column(resize.fillMaxWidth()) {
-            if (veil == null && !post.deleted) PostAttachment(post, events.attachments, events.format, ink)
+            if (veil == null && !post.deleted) PostAttachment(display, events.attachments, events.format, ink)
         }
     }
 }

@@ -9,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrText
@@ -24,10 +23,11 @@ import com.novelrealm.mobile.core.ui.bookcard.BookHeading
 import com.novelrealm.mobile.core.ui.bookcard.BookPlacement
 import com.novelrealm.mobile.core.ui.favorite.BookLibraryAction
 
-/** The [post] in small, inside a message: its author, three lines of its words, its book and what it carries. */
+/** A post in small, inside a message: its author, three lines of its words, its book and what it carries. */
 @Composable
-internal fun CompactPost(post: SocialPostResponse, media: PostMediaActions, library: BookLibraryAction?,
+internal fun CompactPost(display: PostDisplay, media: PostMediaActions, library: BookLibraryAction?,
     veil: NrVeilReason?) {
+    val post = display.post
     val author = post.author.identity
     val colors = materialAppearance().colors
 
@@ -47,6 +47,6 @@ internal fun CompactPost(post: SocialPostResponse, media: PostMediaActions, libr
                 Modifier.padding(top = NrLayout.resultPadding))
         }
 
-        if (veil == null) PostAttachment(post, media, PostFormat.Message)
+        if (veil == null) PostAttachment(display, media, PostFormat.Message)
     }
 }
