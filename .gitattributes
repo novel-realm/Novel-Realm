@@ -17,3 +17,5 @@ apps/web/src/lib/api/schema.d.ts linguist-generated
 # the contract, reviewed by the owner.
 /apps/api/openapi.json text eol=lf linguist-generated
 /apps/web/src/locales/** linguist-generated
+# The start-up profiles recorded on a phone by the module baselineprofile, never written by hand.
+/apps/mobile/app/src/release/generated/baselineProfiles/** linguist-generated
