@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.outbox
 
+import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
 import com.novelrealm.mobile.core.data.communitypick.LinkAnswer
 import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
@@ -41,13 +42,9 @@ class OutboxServers(
     val steps: OutboxSteps = OutboxSteps(),
 )
 
-/**
- * What a post needs before it leaves: the card of its quote, given to the server if it lacks it, whose failure never
- * stops the post, and the server's ids of its book, a novel of the phone and maybe one of its chapters, which [links]
- * gives once the sync was flushed and the link lane asked at once, or why the server does not name the book.
- */
+/** A post waits for the exact print in the draft and the server ids of its book. */
 class OutboxSteps(
-    val cards: suspend (Long) -> Unit = {},
+    val cards: PrintSender = PrintSender.unavailable,
     val links: suspend (novelId: Long, chapterId: Long?) -> LinkAnswer = { _, _ -> LinkAnswer(null) },
 )
 

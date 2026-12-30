@@ -5,7 +5,6 @@ import com.novelrealm.client.model.PageResponseReviewResponse
 import com.novelrealm.mobile.core.data.account.RestrictionChange
 import com.novelrealm.client.model.ReviewResponse
 import com.novelrealm.client.model.ReviewSummaryResponse
-import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.UpsertReviewRequest
 import com.novelrealm.mobile.core.data.publication.PostChange
 import com.novelrealm.mobile.core.network.ApiResult
@@ -57,7 +56,7 @@ class ReviewRepository(
             is ApiResult.Error -> reconcileRemoval(novelId, reviewId, removal)
         }
 
-        if (result is ApiResult.Success) announce(PostChange.Detached(SocialPostKind.REVIEW, reviewId))
+        if (result is ApiResult.Success) announce(PostChange.ReviewDetached(reviewId))
 
         return result
     }

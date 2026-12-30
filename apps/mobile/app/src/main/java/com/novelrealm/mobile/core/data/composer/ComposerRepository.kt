@@ -5,9 +5,11 @@ import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.ProfileApi
 import com.novelrealm.client.api.SocialMediaApi
 import com.novelrealm.client.model.MentionSuggestionResponse
+import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.UserResponse
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.gifpicker.GifPicker
+import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.publication.PostEdits
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.safeApiCall
@@ -56,6 +58,7 @@ internal class PostSources(
     val suggest: suspend (String) -> ApiResult<List<MentionSuggestionResponse>>,
     val picker: (CoroutineScope, (GifPickerUiState) -> Unit) -> GifPicker,
     val edits: PostEdits,
+    val card: suspend (QuoteResponse) -> CardSource,
 ) {
     suspend fun reviewOf(review: DraftReview): DraftReview {
         val novel = books.novelOfWork(review.serverNovelId) ?: return review

@@ -81,6 +81,9 @@ class SocialPublicationRepository(
         mutableChanges.tryEmit(change)
     }
 
+    /** Where the quote of a post was taken from, which outlives the quote itself. */
+    suspend fun anchor(postId: Long) = safeApiCall { socialPublication.anchor(postId, reveal = true) }
+
     /** Reads a post; the lists that show it learn how many replies it has now. */
     suspend fun socialPost(id: Long, reveal: Boolean) = safeApiCall {
         if (reveal) socialFeed.reveal(id) else socialFeed.post(id)

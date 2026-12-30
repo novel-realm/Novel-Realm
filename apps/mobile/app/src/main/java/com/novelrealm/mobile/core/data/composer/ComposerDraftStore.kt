@@ -67,8 +67,10 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
     }
 
     internal companion object {
+        fun stored(drafts: LocalDraftStore, owner: Long) = drafts.stored(owner, NAME)?.let(::postDraft)
+
         /** The pictures of the post [owner] was writing, for the account whose data leaves the phone. */
         fun pictures(drafts: LocalDraftStore, owner: Long): List<File> =
-            drafts.stored(owner, NAME)?.let(::postDraft)?.images.orEmpty().map { File(it.path) }
+            stored(drafts, owner)?.images.orEmpty().map { File(it.path) }
     }
 }
