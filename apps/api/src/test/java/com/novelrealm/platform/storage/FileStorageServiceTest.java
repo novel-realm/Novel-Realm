@@ -151,7 +151,7 @@ class FileStorageServiceTest {
         String publicUrl = storage.storeImage(file(PNG), 7L, AVATARS, AVATAR_MEGABYTES);
         Files.writeString(workspace.resolve("secret.txt"), "keep");
 
-        assertThat(storage.fileOf(publicUrl)).hasValueSatisfying(file -> assertThat(file).hasBinaryContent(FileStorageService.encode(PNG, 400).jpeg()));
+        assertThat(storage.fileOf(publicUrl)).hasValueSatisfying(file -> assertThat(file).hasBinaryContent(ImageEncodingService.encode(PNG, 400).jpeg()));
         assertThat(storage.fileOf("/uploads/../secret.txt")).isEmpty();
         assertThat(storage.fileOf("/uploads/avatars/missing.png")).isEmpty();
         assertThat(storage.fileOf("https://lh3.googleusercontent.com/picture")).isEmpty();
