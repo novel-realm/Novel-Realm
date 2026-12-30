@@ -21,27 +21,20 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.isSpecified
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.label.rememberFittedLabel
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
-
-private const val FIT_ATTEMPTS = 4
 
 @Composable
 fun <T> NavigationBar(items: NavigationItems<T>, modifier: Modifier = Modifier, rail: Boolean = false,
@@ -63,7 +56,7 @@ fun <T> NavigationBar(items: NavigationItems<T>, modifier: Modifier = Modifier, 
     } else {
         BoxWithConstraints(modifier.fillMaxWidth()) {
             val cell = navigationLabelWidth(maxWidth, destinations.size)
-            val fitted = rememberFittedLabel(destinations.map { it.title }, cell)
+            val fitted = rememberFittedLabel(destinations.map { it.title }, cell, MaterialTheme.typography.labelLarge)
 
             androidx.compose.material3.NavigationBar(windowInsets = windowInsets) {
                 destinations.forEach { item ->
@@ -74,55 +67,6 @@ fun <T> NavigationBar(items: NavigationItems<T>, modifier: Modifier = Modifier, 
             }
         }
     }
-}
-
-private data class FitKey(val titles: List<String>, val style: TextStyle, val width: Int, val density: Float,
-    val fontScale: Float)
-
-/**
- * The fitted label styles of the process. The bar of the tabs is composed afresh at each return from a full-screen
- * screen, and measuring its five labels again cost a few milliseconds of that frame. Composition runs on the main
- * thread only, and the keys are a handful: one per width and font scale the bar was shown at.
- */
-private val fittedLabels = HashMap<FitKey, TextStyle>()
-
-/** The label style of the bar, measured once per process for each width and font scale. */
-@Composable
-private fun rememberFittedLabel(titles: List<String>, cell: Dp): TextStyle {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val style = MaterialTheme.typography.labelLarge
-
-    return remember(titles, measurer, cell, style, density) {
-        val width = with(density) { cell.toPx() }.toInt().coerceAtLeast(1)
-
-        fittedLabels.getOrPut(FitKey(titles, style, width, density.density, density.fontScale)) {
-            measurer.fit(titles, style, width, density)
-        }
-    }
-}
-
-/**
- * The largest [style] at which every title fits [width] on one line, at the user's font scale. The letter spacing
- * shrinks with the size, or « Bibliothèque » still overflows a fifth of 360 dp at a large font scale.
- */
-private fun TextMeasurer.fit(titles: List<String>, style: TextStyle, width: Int, density: Density): TextStyle {
-    var fitted = style
-
-    repeat(FIT_ATTEMPTS) {
-        val widest = titles.maxOfOrNull { title -> measure(title, fitted, maxLines = 1, density = density).size.width }
-            ?: 0
-
-        if (widest <= width) return fitted
-
-        val ratio = width.toFloat() / widest
-        val spacing = fitted.letterSpacing.takeIf { letters -> letters.isSpecified }?.times(ratio)
-            ?: fitted.letterSpacing
-
-        fitted = fitted.copy(fontSize = fitted.fontSize * ratio, letterSpacing = spacing)
-    }
-
-    return fitted
 }
 
 @Composable
