@@ -25,6 +25,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.novelrealm.PostgresContainerConfiguration;
+import com.novelrealm.platform.storage.FileStorageService;
+import com.novelrealm.platform.storage.ImageEncodingService.EncodedImage;
 
 /**
  * The image files of the Fil follow the outcome of the transaction (#198): an upload rolled back leaves no file, and a
@@ -42,6 +44,7 @@ class MediaFilesGateTest {
     @Autowired private JdbcClient jdbc;
     @Autowired private SocialMediaService media;
     @Autowired private MediaOrphanJob orphans;
+    @Autowired private FileStorageService files;
     @Autowired private TransactionTemplate transaction;
 
     private String email;
@@ -128,7 +131,7 @@ class MediaFilesGateTest {
         return UPLOADS.resolve(url.substring(PUBLIC_PREFIX.length()));
     }
 
-    private static MockMultipartFile png() {
+    private EncodedImage png() {
         var bytes = new ByteArrayOutputStream();
 
         try {
@@ -137,6 +140,6 @@ class MediaFilesGateTest {
             throw new IllegalStateException(exception);
         }
 
-        return new MockMultipartFile("image", "picture.png", "image/png", bytes.toByteArray());
+        return files.readEncodedImage(new MockMultipartFile("image", "picture.png", "image/png", bytes.toByteArray()), 8);
     }
 }

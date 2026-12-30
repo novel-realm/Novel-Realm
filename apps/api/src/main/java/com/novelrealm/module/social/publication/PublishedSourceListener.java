@@ -5,7 +5,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-import com.novelrealm.module.passage.quote.QuoteDeletedEvent;
+import com.novelrealm.module.passage.quote.QuoteMarkChangedEvent;
 import com.novelrealm.module.review.ReviewActivityEvent;
 import com.novelrealm.module.social.feed.PostActivityEvent;
 
@@ -22,17 +22,16 @@ class PublishedSourceListener {
     }
 
     @EventListener
-    void quoteDeleted(QuoteDeletedEvent event) {
-        withdrawn("quote_id", event.ownerId(), event.quoteId());
-    }
-
-    @EventListener
     void reviewDeleted(ReviewActivityEvent.Withdrawn event) {
-        withdrawn("review_id", event.ownerId(), event.reviewId());
+        jdbc.sql("""
+                SELECT id FROM social_post WHERE author_id = ? AND deleted_at IS NULL AND nullif(btrim(body), '') IS NULL
+                    AND review_id = ?
+                """).params(event.ownerId(), event.reviewId()).query(Long.class).list()
+                .forEach(post -> events.publishEvent(new PostActivityEvent.PostWithdrawn(post)));
     }
 
     @EventListener
-    void quoteMarked(QuoteDeletedEvent.MarkChanged event) {
+    void quoteMarked(QuoteMarkChangedEvent event) {
         marked("quote_id", event.quoteId());
     }
 
@@ -44,11 +43,5 @@ class PublishedSourceListener {
     private void marked(String column, long source) {
         jdbc.sql("SELECT id FROM social_post WHERE deleted_at IS NULL AND " + column + " = ?").param(source).query(Long.class)
                 .optional().ifPresent(post -> events.publishEvent(new PostActivityEvent.PostVisibilityChanged(post, null)));
-    }
-
-    private void withdrawn(String column, long author, long source) {
-        jdbc.sql("SELECT id FROM social_post WHERE author_id = ? AND deleted_at IS NULL AND nullif(btrim(body), '') IS NULL AND "
-                + column + " = ?").params(author, source).query(Long.class).list()
-                .forEach(post -> events.publishEvent(new PostActivityEvent.PostWithdrawn(post)));
     }
 }

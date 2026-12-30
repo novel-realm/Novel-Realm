@@ -773,7 +773,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     }
 
     @Test
-    void deletingAQuoteKeepsTheCaptionAndSpoilerGateButClearsThePinAndTheCard() throws Exception {
+    void deletingAQuoteKeepsThePostAndItsPassagePinAndSpoilerGate() throws Exception {
         long quote = privateQuote(chapter);
         jdbc.sql("UPDATE passage_annotation SET is_spoiler = true WHERE id = ?").param(quote).update();
         long post = publish(author, "caption", Map.of("text", "Separate words", "quoteId", quote), 201).get("id").asLong();
@@ -788,15 +788,16 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         assertThat(get(viewer, path).get("spoiler").asBoolean()).isTrue();
         JsonNode saved = get(author, path);
         assertThat(saved.get("deleted").asBoolean()).isFalse();
-        assertThat(saved.get("attachmentDeleted").asBoolean()).isTrue();
+        assertThat(saved.get("attachmentDeleted").asBoolean()).isFalse();
         assertThat(saved.get("kind").asString()).isEqualTo("QUOTE");
         assertThat(saved.at("/content/text").asString()).isEqualTo("Separate words");
-        assertThat(saved.at("/content/quotedText").isNull()).isTrue();
-        assertThat(saved.at("/content/quoteId").isNull()).isTrue();
+        assertThat(saved.at("/content/quotedText").asString()).isEqualTo("Secret passage");
+        assertThat(saved.at("/content/quoteId").asLong()).isEqualTo(quote);
+        assertThat(get(author, path + "/anchor").get("chapterId").asLong()).isEqualTo(chapter);
         assertThat(saved.get("reactionCount").asLong()).isOne();
         assertThat(saved.get("replyCount").asLong()).isOne();
-        assertThat(get(viewer, author.profile()).get("pinnedPostId").isNull()).isTrue();
-        assertThat(get(viewer, "/api/members/" + author.id() + "/posts?kind=QUOTE").get("items").size()).isZero();
+        assertThat(get(viewer, author.profile()).get("pinnedPostId").asLong()).isEqualTo(post);
+        assertThat(get(viewer, "/api/members/" + author.id() + "/posts?kind=QUOTE").get("items").size()).isOne();
 
         call(author, "DELETE", path, null, 204);
         assertThat(get(viewer, path).get("spoilerHidden").asBoolean()).isTrue();
@@ -821,14 +822,14 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     }
 
     @Test
-    void removingAnAttachmentWithoutACaptionOrRepliesLeavesNoEmptyPost() throws Exception {
+    void aQuoteWithoutACaptionOrRepliesStillBelongsInTheFeedAfterDeletion() throws Exception {
         long quote = privateQuote(chapter);
         long post = publish(author, "unanswered", Map.of("quoteId", quote), 201).get("id").asLong();
         call(viewer, "PUT", POSTS + "/" + post + "/reaction", null, 200);
         call(author, "DELETE", "/api/quotes/" + quote, null, 204);
 
-        call(viewer, "GET", POSTS + "/" + post, null, 404);
-        assertThat(get(viewer, COMMUNITY).get("items").size()).isZero();
+        assertThat(get(viewer, POSTS + "/" + post).at("/content/quotedText").asString()).isEqualTo("Secret passage");
+        assertThat(get(viewer, COMMUNITY).get("items").size()).isOne();
     }
 
     @Test
@@ -950,7 +951,7 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
     }
 
     @Test
-    void accountDeletionKeepsPublishedCardsAndOnlyTheAnchorOfAQuoteSharedInMessages() throws Exception {
+    void accountDeletionKeepsOnlyThePrintsThatLeftInPostsOrMessages() throws Exception {
         long published = privateQuote(chapter);
         long shared = privateQuote(chapter);
         long withdrawn = privateQuote(chapter);
@@ -970,11 +971,11 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
 
         assertThat(get(viewer, POSTS + "/" + post).at("/content/card/design/look/template").asString()).isEqualTo("LUEUR");
         assertThat(jdbc.sql("SELECT id FROM passage_annotation WHERE user_id = ?").param(author.id())
-                .query(Long.class).list()).containsExactlyInAnyOrder(published, shared);
-        assertThat(jdbc.sql("SELECT is_spoiler FROM passage_annotation WHERE id = ?").param(shared)
+                .query(Long.class).list()).isEmpty();
+        assertThat(jdbc.sql("SELECT source_id FROM quote_print WHERE owner_id = ? AND quote_id IS NULL")
+                .param(author.id()).query(Long.class).list()).containsExactlyInAnyOrder(published, shared);
+        assertThat(jdbc.sql("SELECT spoiler FROM quote_print WHERE source_id = ? AND design IS NOT NULL").param(shared)
                 .query(Boolean.class).single()).isTrue();
-        assertThat(jdbc.sql("SELECT quote_id FROM quote_card WHERE quote_id IN (?, ?, ?)").params(published, shared, unshared)
-                .query(Long.class).list()).containsExactly(published);
     }
 
     private void saveDesign(long quote) throws Exception {
@@ -992,10 +993,10 @@ class SocialFeedControllerIntegrationTest extends SocialFeedControllerFixtureTes
         jdbc.sql("""
                 INSERT INTO dm_message(conversation_id, sender_id, client_id, fingerprint, kind, novel_id, chapter_id,
                                        quote_id, quote_text, removed_at)
-                SELECT ?, user_id, gen_random_uuid(), repeat('a', 64), 'QUOTE', ?, chapter_id, id, quoted_text,
+                SELECT ?, user_id, gen_random_uuid(), repeat('a', 64), 'QUOTE', ?, chapter_id, nullif(id, ?), quoted_text,
                        CASE WHEN id = ? THEN now() END
                 FROM passage_annotation WHERE id IN (?, ?)
-                """).params(conversation, novel, withdrawn, shared, withdrawn).update();
+                """).params(conversation, novel, withdrawn, withdrawn, shared, withdrawn).update();
     }
 
     private long shelf(Member member, String name) {

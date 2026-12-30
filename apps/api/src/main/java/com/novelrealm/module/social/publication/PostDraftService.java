@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
+import com.novelrealm.module.passage.quotecard.print.PrintedPassageService;
 import com.novelrealm.module.social.access.SocialAccessService;
 import com.novelrealm.module.social.access.SocialErrorKind;
 import com.novelrealm.module.social.feed.SocialPostKind;
@@ -15,7 +16,10 @@ class PostDraftService {
 
     private final JdbcClient jdbc;
 
-    PostDraftService(JdbcClient jdbc) {
+    private final PrintedPassageService prints;
+
+    PostDraftService(JdbcClient jdbc, PrintedPassageService prints) {
+        this.prints = prints;
         this.jdbc = jdbc;
     }
 
@@ -23,7 +27,7 @@ class PostDraftService {
         int attachments = (request.quoteId() == null ? 0 : 1) + (request.reviewId() == null ? 0 : 1)
                 + (request.images().isEmpty() ? 0 : 1) + (gif ? 1 : 0);
 
-        if (attachments > 1) {
+        if (attachments > 1 || (request.printId() != null && request.quoteId() == null)) {
             throw SocialAccessService.invalid(SocialErrorKind.POST_SINGLE_ATTACHMENT);
         }
 
@@ -31,6 +35,8 @@ class PostDraftService {
         Long quoteId = request.quoteId();
 
         if (quoteId != null) {
+            prints.requirePrint(author, quoteId, request.printId());
+
             return quote(author, quoteId, content);
         }
 

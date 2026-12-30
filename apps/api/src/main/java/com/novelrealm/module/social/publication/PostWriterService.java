@@ -31,13 +31,13 @@ class PostWriterService {
         var content = request.content();
         var draft = drafts.draft(author, request, gif != null);
         long post = jdbc.sql("""
-                INSERT INTO social_post(author_id, kind, novel_id, chapter_id, quote_id, review_id, body, is_spoiler,
+                INSERT INTO social_post(author_id, kind, novel_id, chapter_id, quote_id, print_id, review_id, body, is_spoiler,
                     gif_url, gif_preview_url, gif_id, gif_width, gif_height)
-                VALUES (:author, :kind, :novel, :chapter, :quote, :review, :body, :spoiler,
+                VALUES (:author, :kind, :novel, :chapter, :quote, :print, :review, :body, :spoiler,
                     :url, :preview, :provider, :width, :height) RETURNING id
                 """).param("author", author).param("kind", draft.kind().name()).param("novel", draft.novel())
                 .param("chapter", draft.chapter()).param("quote", request.quoteId()).param("review", request.reviewId())
-                .param("body", content.words()).param("spoiler", Boolean.TRUE.equals(request.spoiler()))
+                .param("print", request.printId()).param("body", content.words()).param("spoiler", Boolean.TRUE.equals(request.spoiler()))
                 .param("url", gif == null ? null : gif.url()).param("preview", gif == null ? null : gif.previewUrl())
                 .param("provider", gif == null ? null : gif.providerId()).param("width", gif == null ? null : gif.width())
                 .param("height", gif == null ? null : gif.height()).query(Long.class).single();
