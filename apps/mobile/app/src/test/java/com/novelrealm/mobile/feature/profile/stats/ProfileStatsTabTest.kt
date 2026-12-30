@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.feature.profile.stats
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import com.novelrealm.client.model.MemberStatsResponse
 import com.novelrealm.client.model.StatsDayResponse
 import com.novelrealm.client.model.StatsMonthResponse
@@ -22,6 +25,7 @@ import com.novelrealm.mobile.testing.ScreenshotRule
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +58,49 @@ class ProfileStatsTabTest {
         show(statsOf(chapters = 0, readingTimeMs = 120_000))
 
         assertShown(R.string.profile_stats_time_spent)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w360dp-h800dp-port-xxhdpi")
+    fun hundredsOfHoursFitOnOneLineBesideTheDaysRead() {
+        checkOverview(1f)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w360dp-h800dp-port-xxhdpi")
+    fun theMinutesAndCaptionStayVisibleAtDoubleFontSize() {
+        checkOverview(2f)
+    }
+
+    private fun checkOverview(fontScale: Float) {
+        screen.show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                StatsSection(text(R.string.profile_stats_overview_title)) {
+                    StatsOverview(statsOf(chapters = 42, readingTimeMs = (353 * 60 + 29) * 60_000L))
+                }
+            }
+        }
+
+        val labels = listOf(R.string.profile_stats_chapters_read, R.string.profile_stats_novels_completed,
+            R.string.profile_stats_reading_days, R.string.profile_stats_time_spent,
+            R.string.profile_stats_current_streak, R.string.profile_stats_record)
+        val heights = labels.map { screen.compose.onNodeWithText(text(it)).fetchSemanticsNode().size.height }
+        val value = layout("353 h 29 min")
+        val caption = layout(text(R.string.profile_stats_time_spent))
+
+        assertEquals(1, heights.distinct().size)
+        assertEquals(1, value.lineCount)
+        assertFalse(value.hasVisualOverflow)
+        assertEquals(caption.layoutInput.text.length, caption.getLineEnd(caption.lineCount - 1))
+        assertTrue(caption.getLineBottom(caption.lineCount - 1) <= caption.size.height)
+    }
+
+    private fun layout(value: String): TextLayoutResult {
+        val node = screen.compose.onNodeWithText(value, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+
+        return layouts.single()
     }
 
     @Test

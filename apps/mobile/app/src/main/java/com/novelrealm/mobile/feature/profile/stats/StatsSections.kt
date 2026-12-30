@@ -4,9 +4,12 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -82,10 +85,10 @@ internal fun StatsOverview(stats: MemberStatsResponse) {
         },
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+    Column(Modifier.height(IntrinsicSize.Min), verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         figures.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
-                pair.forEach { FigureTile(it, Modifier.weight(1f)) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
+                pair.forEach { FigureTile(it, Modifier.weight(1f).fillMaxHeight()) }
 
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
