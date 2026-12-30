@@ -3,15 +3,15 @@ package com.novelrealm.mobile.app.navigation.messages
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.app.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.app.attachment.AttachmentPanel
-import com.novelrealm.mobile.app.cardprinter.messageCards
 import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
+import com.novelrealm.mobile.app.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
+import com.novelrealm.mobile.feature.card.CardRoute
 import com.novelrealm.mobile.feature.messages.compose.NewMessageNavigation
 import com.novelrealm.mobile.feature.messages.compose.NewMessageRoute
 import com.novelrealm.mobile.feature.messages.compose.NewMessageScreen
@@ -51,7 +51,7 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
             ConversationScreen(ConversationNavigation(nav.back, { id ->
                 nav.navigate(PublicProfileRoute(id, fromConversation = true))
             },
-                { novel -> nav.openBook(novel, books) }, { chapter -> nav.openBook(chapter, books) },
+                { novel -> nav.openBook(novel, books) }, { card -> nav.navigate(CardRoute.of(listOf(card))) },
                 { id -> alerts?.enterConversation(id) },
                 messageCards { nav.navigate(it) },
                 palette = palette,

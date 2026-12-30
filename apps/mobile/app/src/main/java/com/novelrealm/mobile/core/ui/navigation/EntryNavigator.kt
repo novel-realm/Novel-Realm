@@ -1,5 +1,10 @@
 package com.novelrealm.mobile.core.ui.navigation
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
@@ -10,6 +15,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.metadata
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.ui.NavDisplay
 import com.novelrealm.mobile.core.ui.backstack.RouteArguments
 import com.novelrealm.mobile.core.ui.backstack.RouteArgumentsKey
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
@@ -31,8 +37,8 @@ class EntryNavigator(
 
     val back: () -> Unit = { move { pop() } }
 
-    /** Opens [route], a [NavKey], over this entry. */
-    fun navigate(route: Any) = move { push(route.asRoute()) }
+    /** Opens [route], a [NavKey], over this entry, once when two quick touches ask for it before it shows. */
+    fun navigate(route: Any) = move { pushOnce(route.asRoute()) }
 
     /** Any other change of the back stack, under the same condition. */
     fun move(change: RouteStack.() -> Unit) {
@@ -46,11 +52,17 @@ class EntryNavigator(
 /** [this] as a route of a back stack; a screen hands its navigation any target, and only routes are opened. */
 fun Any.asRoute(): NavKey = this as? NavKey ?: error("$this is not a route")
 
-/** A screen of [stack], whose content gets the [EntryNavigator] of its entry. */
+/**
+ * A screen of [stack], whose content gets the [EntryNavigator] of its entry. One that brings its own motion is [over]
+ * the screen it opens from for so many milliseconds, during which that one stays in sight; any other, at 0, slides in.
+ */
 inline fun <reified T : NavKey> EntryProviderScope<NavKey>.screen(
     stack: RouteStack,
+    noinline over: (T) -> Int = { 0 },
     noinline content: @Composable (EntryNavigator) -> Unit,
-) = entry<T>(metadata = { route -> routeMetadata(route) }) { route -> Navigated(stack, route, content) }
+) = entry<T>(metadata = { route -> routeMetadata(route) + ownMotion(over(route)) }) { route ->
+    Navigated(stack, route, content)
+}
 
 /** A dialog of [stack], over the screen under it, whose content gets the [EntryNavigator] of its entry. */
 inline fun <reified T : NavKey> EntryProviderScope<NavKey>.dialogScreen(
@@ -64,6 +76,18 @@ inline fun <reified T : NavKey> EntryProviderScope<NavKey>.dialogScreen(
 @PublishedApi
 internal inline fun <reified T : NavKey> routeMetadata(route: T): Map<String, Any> =
     metadata { put(RouteArgumentsKey, RouteArguments(route, serializer<T>())) }
+
+@PublishedApi
+internal fun ownMotion(over: Int): Map<String, Any> {
+    if (over == 0) return emptyMap()
+
+    // A screen without an exit leaves at once: a fade that changes nothing keeps it under the one that opens.
+    val opens = ContentTransform(EnterTransition.None, fadeOut(tween(over), targetAlpha = 1f), sizeTransform = null)
+    val closes = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+
+    return NavDisplay.transitionSpec { opens } + NavDisplay.popTransitionSpec { closes } +
+        NavDisplay.predictivePopTransitionSpec { closes }
+}
 
 @PublishedApi
 @Composable
