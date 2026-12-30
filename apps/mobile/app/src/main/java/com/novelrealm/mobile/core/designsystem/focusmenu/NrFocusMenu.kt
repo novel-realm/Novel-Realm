@@ -1,29 +1,17 @@
 package com.novelrealm.mobile.core.designsystem.focusmenu
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,35 +32,20 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.doOnPreDraw
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.keyboard.nrOverlayFocus
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
-import com.novelrealm.mobile.core.designsystem.theme.materialColors
 import com.novelrealm.mobile.core.designsystem.menu.MenuGeometry
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
-import com.novelrealm.mobile.core.designsystem.menu.NrMenuRow
-import com.novelrealm.mobile.core.designsystem.menu.previewMenuSurface
-import com.novelrealm.mobile.core.designsystem.surface.NrSurface
-import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
-import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import kotlin.math.roundToInt
 
-private const val CLOSED_SCALE = 0.8f
 private const val LIFTED_SCALE = 0.02f
 private const val LEAST_COPY_SHARE = 0.4f
 private const val FOCUS_MENU_GAPS = 3
@@ -125,37 +98,18 @@ fun NrFocusMenu(spec: NrFocusMenuSpec, onDismiss: () -> Unit, modifier: Modifier
 
 @Composable
 private fun FocusOverlay(frame: FocusFrame, lift: FocusLift, content: FocusContent) {
-    val progress = lift.progress
-    val actionsTitle = stringResource(R.string.kit_menu_actions_title)
-
     val (spec, dismiss, target) = content
-    val scale = materialAppearance().motion == NrMotion.Full
-    val grow = Modifier.graphicsLayer {
-        val shown = progress.value
-        alpha = shown.coerceIn(0f, 1f)
 
-        if (scale) {
-            scaleX = CLOSED_SCALE + (1 - CLOSED_SCALE) * shown
-            scaleY = scaleX
-        }
-    }
-
-    Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FocusWindow(lift, spec.header ?: stringResource(R.string.kit_menu_actions_title), dismiss) { grow ->
         val above = remember { FocusRequester() }
         val below = remember { FocusRequester() }
 
-        ClearWindowDim()
-        CoverOnceDrawn(lift)
-        Box(Modifier.fillMaxSize().semantics { paneTitle = spec.header ?: actionsTitle }) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
-                .background(materialColors().scrim)
-                .focusProperties { canFocus = false }
-                .clickable(remember { MutableInteractionSource() }, null,
-                    onClickLabel = stringResource(R.string.common_close), onClick = dismiss))
-            FocusLayout(frame, { lift.travel.value }) {
-                Box(Modifier.skipPreview(above, below)) { LiftedCopy(frame, progress, scale, target) }
-                Box(grow.focusRequester(above)) { spec.accessory?.invoke() }
-                Box(grow.focusRequester(below)) { FocusCard(spec, dismiss) }
+        FocusLayout(frame, { lift.travel.value }) {
+            Box(Modifier.skipPreview(above, below)) { LiftedCopy(frame, lift.progress, target) }
+            Box(grow.focusRequester(above)) { spec.accessory?.invoke() }
+            Box(grow.focusRequester(below)) {
+                FocusActions(FocusActionsSpec(spec.actions, spec.header), dismiss,
+                    Modifier.widthIn(MenuGeometry.previewMinWidth, MenuGeometry.previewMaxWidth))
             }
         }
     }
@@ -174,36 +128,9 @@ private fun Modifier.skipPreview(above: FocusRequester, below: FocusRequester) =
     }
 }.focusGroup()
 
-/** The dialog window only carries the overlay: the scrim fades in with it instead of the platform's dim. */
 @Composable
-private fun ClearWindowDim() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-
-    SideEffect(window) {
-        window?.setDimAmount(0f)
-        window?.setWindowAnimations(0)
-    }
-}
-
-/** The item under the overlay stays until its copy is on screen: the window of the overlay takes frames to come. */
-@Composable
-private fun CoverOnceDrawn(lift: FocusLift) {
-    val view = LocalView.current
-
-    DisposableEffect(view, lift) {
-        val covered = { view.post { lift.cover() }; Unit }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            view.viewTreeObserver.registerFrameCommitCallback(covered)
-        } else view.doOnPreDraw { covered() }
-
-        onDispose {}
-    }
-}
-
-@Composable
-private fun LiftedCopy(frame: FocusFrame, progress: Animatable<Float, *>, scale: Boolean,
-    target: @Composable () -> Unit) {
+private fun LiftedCopy(frame: FocusFrame, progress: Animatable<Float, *>, target: @Composable () -> Unit) {
+    val scale = materialAppearance().motion == NrMotion.Full
     val density = LocalDensity.current
     val width = with(density) { frame.bounds.width.toDp() }
 
@@ -277,17 +204,3 @@ private fun sideX(frame: FocusFrame, end: Boolean, width: Int, window: Int): Int
  */
 internal fun focusRoom(safeHeight: Int, other: Int, accessory: Int, gap: Int): Int =
     (safeHeight - other - accessory - gap * FOCUS_MENU_GAPS).coerceAtLeast(0)
-
-@Composable
-private fun FocusCard(spec: NrFocusMenuSpec, dismiss: () -> Unit) {
-    NrSurface(previewMenuSurface, Modifier.widthIn(MenuGeometry.previewMinWidth, MenuGeometry.previewMaxWidth)) {
-        Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(vertical = NrSpace.sm)) {
-            spec.header?.let {
-                NrText(NrTextRole.Meta, it, Modifier.padding(horizontal = NrSpace.lg, vertical = NrSpace.md),
-                    NrTextOptions(color = MaterialTheme.colorScheme.onSurfaceVariant))
-            }
-
-            spec.actions.forEach { action -> NrMenuRow(action, dismiss) }
-        }
-    }
-}
