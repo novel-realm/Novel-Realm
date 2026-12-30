@@ -10,6 +10,10 @@ object NrPigment {
     val artworkPlaceholder = Color(0x1F888888)
     val inherit = Color.Unspecified
 
+    /** Once around the hues, for the way to any colour. */
+    internal val rainbow = listOf(Color(0xFFA045D6), Color(0xFFD64545), Color(0xFFD6A045), Color(0xFF8FD645),
+        Color(0xFF45D6D1), Color(0xFF4583D6), Color(0xFFA045D6))
+
     internal val lightPaper = Color(0xFFFDFDFD)
     internal val lightInk = Color(0xFF1A1A1E)
     internal val sepiaPaper = Color(0xFFF4ECD8)

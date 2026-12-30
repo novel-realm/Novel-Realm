@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -31,9 +32,12 @@ fun NovelRealmTheme(
 fun NovelRealmTheme(appearance: NrAppearance, content: @Composable NrAppearance.() -> Unit) {
     val scheme = themeColorScheme(appearance)
     val resolved = remember(appearance, scheme) { appearance.resolved(scheme) }
-    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = appearance.motion.scheme,
-        shapes = NrShape.material, typography = Typography) {
-        resolved.content()
+
+    CompositionLocalProvider(LocalNrAppearance provides appearance) {
+        MaterialExpressiveTheme(colorScheme = scheme, motionScheme = appearance.motion.scheme,
+            shapes = NrShape.material, typography = Typography) {
+            resolved.content()
+        }
     }
 }
 

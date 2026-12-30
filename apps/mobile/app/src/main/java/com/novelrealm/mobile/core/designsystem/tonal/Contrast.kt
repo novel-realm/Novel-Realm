@@ -10,9 +10,8 @@ internal fun luminanceOf(argb: Int): Double {
 }
 
 /** The WCAG contrast ratio of two colours, from 1 to 21. */
-fun contrastOf(first: Int, second: Int): Double {
-    val lighter = maxOf(luminanceOf(first), luminanceOf(second))
-    val darker = minOf(luminanceOf(first), luminanceOf(second))
+fun contrastOf(first: Int, second: Int): Double = contrastRatio(luminanceOf(first), luminanceOf(second))
 
-    return (lighter + CONTRAST_FLARE) / (darker + CONTRAST_FLARE)
-}
+/** A sampled image can supply relative luminances directly. */
+internal fun contrastRatio(first: Double, second: Double): Double =
+    (maxOf(first, second) + CONTRAST_FLARE) / (minOf(first, second) + CONTRAST_FLARE)

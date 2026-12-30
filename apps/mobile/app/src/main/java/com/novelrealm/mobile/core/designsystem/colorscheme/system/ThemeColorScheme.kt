@@ -65,5 +65,7 @@ private fun resolvedColorScheme(context: Context, appearance: NrAppearance): Col
         else -> fixedColorScheme(choice.theme, appearance.dark)
     }
 
-    return if (appearance.dark && choice.pureBlack) scheme.pureBlack(dynamic) else scheme
+    val dressed = if (appearance.dark && choice.pureBlack) scheme.pureBlack(dynamic) else scheme
+
+    return if (appearance.darkRoom) dressed.room() else dressed
 }
