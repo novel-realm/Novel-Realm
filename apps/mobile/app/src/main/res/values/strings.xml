@@ -29,7 +29,6 @@
     <string name="common_none">None</string>
     <string name="common_reset">Reset</string>
     <string name="common_copy">Copy</string>
-    <string name="common_send">Send</string>
     <!-- Blocks a member. -->
     <string name="common_block">Block</string>
     <!-- Blocking confirmation title. %1$s: the member’s username. -->
@@ -268,10 +267,6 @@
     <string name="ui_post_expand_description">Show full text</string>
     <!-- Spoken by TalkBack. -->
     <string name="ui_card_open_description">Open card</string>
-    <!-- Spoken by TalkBack. %1$s: quote text. -->
-    <string name="ui_card_quote_description">“%1$s”</string>
-    <!-- Spoken by TalkBack. -->
-    <string name="ui_card_unavailable_description">Card unavailable</string>
     <!-- TalkBack description of a quote card. %1$s: who quoted it. %2$s: the novel and its chapter. %3$s: the words. -->
     <string name="ui_card_member_description">Quote by %1$s, from %2$s: %3$s</string>
     <!-- TalkBack description of a quote card. %1$s: the novel and its chapter. %2$s: the words. -->
@@ -539,11 +534,6 @@
     <string name="ui_attachment_quote_yesterday_label">Yesterday</string>
     <string name="ui_attachment_published_label">Already published</string>
     <string name="ui_chapter_whole_novel_label">Whole novel</string>
-    <string name="ui_card_placeholder">Your quote</string>
-    <!-- %1$d is the current card, %2$d the total. -->
-    <string name="ui_card_page_label">Card %1$d / %2$d</string>
-    <!-- %1$s is the member’s name. -->
-    <string name="ui_card_chosen_by_label">Selected by %1$s</string>
     <!-- %1$d is the current card, %2$d the total. -->
     <!-- %1$s is the novel title credited on an adapted quote. -->
     <string name="ui_card_adapted_label">After %1$s</string>
@@ -1100,8 +1090,6 @@
     <string name="feed_mute_member_label">Hide content from %1$s</string>
     <!-- %1$s: the member’s name. -->
     <string name="feed_block_member_label">Block %1$s</string>
-    <string name="feed_share_failed_message">Couldn’t share the post.</string>
-    <string name="feed_save_image_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <string name="ui_post_share_failed_message">Couldn’t share the post.</string>
     <string name="ui_image_download_failed_message">Couldn’t save the image. Free up some space and try again.</string>
     <string name="feed_no_share_target_message">No apps can receive this post.</string>
@@ -1521,7 +1509,6 @@
     <!-- Member blocked confirmation. %1$s is the member’s handle. -->
     <string name="messages_entry_request_declined_message">Request declined</string>
     <string name="messages_entry_conversation_deleted_message">Conversation deleted</string>
-    <string name="messages_thread_passage_unavailable_message">Passage unavailable</string>
     <!-- A member block confirmation. %1$s is the member’s handle. -->
     <string name="messages_bubble_deleted_message">Message deleted</string>
     <string name="messages_thread_too_old_message">Message is too old</string>
@@ -1961,11 +1948,8 @@
     <string name="profile_unavailable">Profile unavailable</string>
     <!-- TalkBack label for the actions available on a quote card. -->
     <string name="profile_quote_actions_description">Quote actions</string>
-    <string name="profile_quote_card_description">Quote card</string>
     <!-- %1$s: quote text. -->
     <string name="profile_quote_text">“%1$s”</string>
-    <!-- %1$s: quote text; %2$s: passage label. -->
-    <string name="profile_quote_image_description">%1$s. %2$s</string>
     <string name="profile_quote_pinned_label">Pinned</string>
     <string name="profile_quote_published_label">Published</string>
     <string name="profile_quote_spoiler_label">Spoiler</string>
@@ -2004,119 +1988,6 @@
     <string name="profile_pinned_quote_empty_help">Publish a quote from your quotes to pin it to your profile.</string>
     <string name="profile_pinned_quote_title">Pinned quote</string>
     <string name="profile_pinned_quote_none_label">None</string>
-    <!-- %1$s: novel title; %2$s: localized chapter label. -->
-    <string name="profile_pinned_quote_book_label">%1$s%2$s</string>
-
-    <!-- quote -->
-
-    <!-- Template names shown in the quote card editor and saved style labels. -->
-    <string name="quote_template_veil_label">Veil</string>
-    <!-- Name of a quote card template. -->
-    <string name="quote_template_window_label">Window</string>
-    <!-- Name of a quote card template. -->
-    <string name="quote_template_glow_label">Glow</string>
-    <!-- Name of a quote card template. -->
-    <string name="quote_template_backlight_label">Backlight</string>
-    <!-- Name of a quote card template. -->
-    <string name="quote_template_page_label">Page</string>
-    <!-- Spoken by TalkBack on the button that saves the current quote card style. -->
-    <string name="quote_template_save_description">Save this style</string>
-    <!-- Label for a saved quote card style. %1$d: its position in the saved styles list. -->
-    <string name="quote_template_saved_label">Saved style %1$d</string>
-    <!-- TalkBack description of a quote card image. %1$s: the novel title. -->
-    <string name="quote_gallery_quote_image_description">Quote from %1$s</string>
-    <!-- Spoken for a card image that could not be printed. -->
-    <string name="quote_gallery_card_unavailable_description">Card unavailable</string>
-    <!-- Image label with its book and chapter. %1$s: the book title; %2$s: the chapter number. -->
-    <string name="quote_gallery_book_chapter_label">%1$s · Ch. %2$s</string>
-    <!-- Position in the gallery. %1$d: current item; %2$d: item count. -->
-    <string name="quote_gallery_position_label">%1$d / %2$d</string>
-    <!-- Snackbar message after an image is saved from the quote gallery. -->
-    <!-- Snackbar message when an image from the quote gallery could not be saved. -->
-    <string name="quote_gallery_save_failed_message">Couldn’t save the image. Free up some space and try again.</string>
-    <!-- Snackbar message after a quote card style is saved. -->
-    <!-- Snackbar message after a saved quote card style is removed. -->
-    <string name="quote_style_removed_message">Style removed</string>
-    <!-- Snackbar message when the selected background photo could not be opened. -->
-    <string name="quote_photo_open_failed_message">Couldn’t open this photo.</string>
-    <!-- Snackbar message when the quote card could not be saved. -->
-    <string name="quote_card_save_failed_message">Couldn’t save the card.</string>
-    <!-- Snackbar message when a quote card could not be shared. -->
-    <string name="quote_card_share_failed_message">Couldn’t share the card.</string>
-    <!-- Snackbar message after an image is saved. -->
-    <!-- Snackbar message after an image is saved to the gallery. -->
-    <!-- Snackbar message after an image is copied. -->
-    <!-- Snackbar message when an image could not be saved because storage is unavailable. -->
-    <string name="quote_share_image_write_failed_message">Couldn’t save the image. Free up some space and try again.</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_save_saved_label">Saved</string>
-    <!-- Spoken by TalkBack on the save button. -->
-    <string name="quote_forge_save_saved_state">Card saved</string>
-    <!-- Spoken by TalkBack when the card has unsaved changes. -->
-    <string name="quote_forge_save_unsaved_state">Unsaved changes</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_tool_template_label">Template</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_tool_text_label">Text</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_tool_background_label">Background</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_tool_signature_label">Signature</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_tool_layout_label">Layout</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_forge_redo_label">Redo</string>
-    <!-- Message passed back to the screen after the quote card is saved. -->
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_retry_cover_label">Retry cover</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_cover_label">Cover</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_choose_photo_label">Choose a photo</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_photo_label">Photo</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_paper_label">Paper</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_night_label">Night</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_cover_color_one_label">Cover color 1</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_cover_color_two_label">Cover color 2</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_cover_color_three_label">Cover color 3</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_backdrop_auto_label">Automatic</string>
-    <!-- Instruction below the card for moving and resizing text. -->
-    <string name="quote_arrange_drag_hint">Drag text, pinch to resize</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_arrange_reset_label">Reset layout</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_edit_label">Edit text</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_highlight_label">Highlight words</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_trim_highlight_label">Trim passage and highlight</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_restore_label">Restore original text</string>
-    <!-- Font picker label. %1$s: the font name. -->
-    <string name="quote_letter_font_label">Font: %1$s</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_italic_label">Italic</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_align_start_label">Align start</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_align_center_label">Center</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_letter_align_end_label">Align end</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_share_story_label">Story</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_share_gallery_label">Gallery</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_share_view_label">View</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_share_more_label">More</string>
 
     <!-- quote -->
 
@@ -2128,18 +1999,6 @@
     <string name="ui_card_share_failed_message">Couldn’t share the card.</string>
     <string name="quote_share_search_label">Search</string>
     <string name="quote_share_other_label">Other app</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_signature_chapter_label">Chapter</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_signature_author_label">Author</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_signature_me_label">Me</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_rewrite_done_label">Done</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_stage_portrait_label">Switch to 9:16</string>
-    <!-- Short label in the quote card editor. -->
-    <string name="quote_stage_shorten_label">Shorten</string>
 
     <!-- forge -->
 
@@ -2636,7 +2495,6 @@
     <string name="reader_quote_moved_notice">The quoted passage is no longer in the chapter: the text changed since.</string>
     <!-- Accessibility description read by TalkBack. -->
     <string name="reader_orphan_comments_description">Open the comments without a passage</string>
-    <string name="reader_quote_customize_label">Customize</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_quote_previous_word_action">Previous word</string>
     <!-- Short label or message in the reader. -->
@@ -2729,14 +2587,6 @@
     <string name="reader_style_title">Reading settings</string>
     <!-- Heading above the reading background choices. -->
     <string name="reader_style_paper_label">Paper</string>
-    <!-- Accessibility description read by TalkBack. -->
-    <string name="reader_quote_beginning_description">Passage start</string>
-    <!-- Accessibility description read by TalkBack. -->
-    <string name="reader_quote_end_description">Passage end</string>
-    <!-- Accessibility description read by TalkBack. -->
-    <string name="reader_quote_previous_word_description">Previous word</string>
-    <!-- Accessibility description read by TalkBack. -->
-    <string name="reader_quote_next_word_description">Next word</string>
     <!-- A sample paragraph of a novel, shown in the reader settings to preview the chosen style. -->
     <string name="reader_style_preview_text">The wind rose over the ramparts, carrying the sharp smell of the coming rain. She pulled her cloak tighter and looked to the horizon, where the torches of the enemy army traced an orange line through the night.</string>
     <string name="reader_style_preview_closing_text">She knew there was little time left.</string>

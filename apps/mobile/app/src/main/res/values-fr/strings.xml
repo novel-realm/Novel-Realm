@@ -25,7 +25,6 @@
     <string name="common_none">Aucun</string>
     <string name="common_reset">Réinitialiser</string>
     <string name="common_copy">Copier</string>
-    <string name="common_send">Envoyer</string>
     <string name="common_block">Bloquer</string>
     <string name="common_block_confirm_title">Bloquer @%1$s ?</string>
     <string name="common_block_consequences_message">Vous ne vous suivrez plus et vos demandes d’abonnement seront supprimées. @%1$s ne verra plus votre profil et ne pourra plus vous écrire.</string>
@@ -195,8 +194,6 @@
     <string name="ui_post_show_more_label">Afficher plus</string>
     <string name="ui_post_expand_description">Afficher tout le texte</string>
     <string name="ui_card_open_description">Ouvrir la carte</string>
-    <string name="ui_card_quote_description">« %1$s »</string>
-    <string name="ui_card_unavailable_description">Carte indisponible</string>
     <string name="ui_card_member_description">Citation de %1$s, tirée de %2$s : %3$s</string>
     <string name="ui_card_description">Citation tirée de %1$s : %2$s</string>
     <string name="ui_card_customize_label">Personnaliser</string>
@@ -419,10 +416,7 @@
     <string name="ui_attachment_quote_yesterday_label">hier</string>
     <string name="ui_attachment_published_label">Déjà publiée</string>
     <string name="ui_chapter_whole_novel_label">Roman entier</string>
-    <string name="ui_card_placeholder">Votre citation</string>
-    <string name="ui_card_page_label">Carte %1$d / %2$d</string>
     <string name="ui_card_adapted_label">D’après %1$s</string>
-    <string name="ui_card_chosen_by_label">Choisi par %1$s</string>
     <string name="ui_card_by_label">par %1$s</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_card_reference_label">%1$s, chapitre %2$s</string>
@@ -920,8 +914,6 @@
     <string name="feed_hide_label">Masquer</string>
     <string name="feed_mute_member_label">Masquer les contenus de %1$s</string>
     <string name="feed_block_member_label">Bloquer %1$s</string>
-    <string name="feed_share_failed_message">Impossible de partager la publication.</string>
-    <string name="feed_save_image_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
     <string name="ui_post_share_failed_message">Impossible de partager la publication.</string>
     <string name="ui_image_download_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
     <string name="feed_no_share_target_message">Aucune application ne peut recevoir cette publication.</string>
@@ -1242,7 +1234,6 @@
     <string name="messages_mailbox_unpin_label">Désépingler</string>
     <string name="messages_entry_request_declined_message">Demande refusée</string>
     <string name="messages_entry_conversation_deleted_message">Conversation supprimée</string>
-    <string name="messages_thread_passage_unavailable_message">Passage indisponible</string>
     <string name="messages_bubble_deleted_message">Message supprimé</string>
     <string name="messages_thread_too_old_message">Message trop ancien</string>
     <string name="messages_status_sending">Envoi…</string>
@@ -1601,9 +1592,7 @@
     <string name="profile_title">Profil</string>
     <string name="profile_unavailable">Profil indisponible</string>
     <string name="profile_quote_actions_description">Actions de la citation</string>
-    <string name="profile_quote_card_description">Carte de citation</string>
     <string name="profile_quote_text">« %1$s »</string>
-    <string name="profile_quote_image_description">%1$s. %2$s</string>
     <string name="profile_quote_pinned_label">Épinglée</string>
     <string name="profile_quote_published_label">Publiée</string>
     <string name="profile_quote_spoiler_label">Spoiler</string>
@@ -1634,61 +1623,6 @@
     <string name="profile_pinned_quote_empty_help">Publiez une citation depuis vos citations pour l’épingler sur votre profil.</string>
     <string name="profile_pinned_quote_title">Citation épinglée</string>
     <string name="profile_pinned_quote_none_label">Aucune</string>
-    <string name="profile_pinned_quote_book_label">%1$s%2$s</string>
-
-    <!-- quote -->
-
-    <string name="quote_template_veil_label">Voile</string>
-    <string name="quote_template_window_label">Fenêtre</string>
-    <string name="quote_template_glow_label">Lueur</string>
-    <string name="quote_template_backlight_label">Contre-jour</string>
-    <string name="quote_template_page_label">Page</string>
-    <string name="quote_template_save_description">Enregistrer ce style</string>
-    <string name="quote_template_saved_label">Style enregistré %1$d</string>
-    <string name="quote_gallery_quote_image_description">Citation de %1$s</string>
-    <string name="quote_gallery_card_unavailable_description">Carte indisponible</string>
-    <string name="quote_gallery_book_chapter_label">%1$s · Ch. %2$s</string>
-    <string name="quote_gallery_position_label">%1$d / %2$d</string>
-    <string name="quote_gallery_save_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
-    <string name="quote_style_removed_message">Style retiré</string>
-    <string name="quote_photo_open_failed_message">Impossible d’ouvrir cette photo.</string>
-    <string name="quote_card_save_failed_message">Impossible d’enregistrer la carte.</string>
-    <string name="quote_card_share_failed_message">Impossible de partager la carte.</string>
-    <string name="quote_share_image_write_failed_message">Impossible d’enregistrer l’image. Libérez de l’espace puis réessayez.</string>
-    <string name="quote_forge_save_saved_label">Enregistrée</string>
-    <string name="quote_forge_save_saved_state">Carte enregistrée</string>
-    <string name="quote_forge_save_unsaved_state">Modifications non enregistrées</string>
-    <string name="quote_forge_tool_template_label">Modèle</string>
-    <string name="quote_forge_tool_text_label">Texte</string>
-    <string name="quote_forge_tool_background_label">Fond</string>
-    <string name="quote_forge_tool_signature_label">Signature</string>
-    <string name="quote_forge_tool_layout_label">Disposition</string>
-    <string name="quote_forge_redo_label">Rétablir</string>
-    <string name="quote_backdrop_retry_cover_label">Réessayer la couverture</string>
-    <string name="quote_backdrop_cover_label">Couverture</string>
-    <string name="quote_backdrop_choose_photo_label">Choisir une photo</string>
-    <string name="quote_backdrop_photo_label">Photo</string>
-    <string name="quote_backdrop_paper_label">Papier</string>
-    <string name="quote_backdrop_night_label">Nuit</string>
-    <string name="quote_backdrop_cover_color_one_label">Couleur de la couverture 1</string>
-    <string name="quote_backdrop_cover_color_two_label">Couleur de la couverture 2</string>
-    <string name="quote_backdrop_cover_color_three_label">Couleur de la couverture 3</string>
-    <string name="quote_backdrop_auto_label">Automatique</string>
-    <string name="quote_arrange_drag_hint">Glissez un texte, pincez pour sa taille</string>
-    <string name="quote_arrange_reset_label">Réinitialiser la disposition</string>
-    <string name="quote_letter_edit_label">Modifier le texte</string>
-    <string name="quote_letter_highlight_label">Surligner des mots</string>
-    <string name="quote_letter_trim_highlight_label">Couper l’extrait et surligner</string>
-    <string name="quote_letter_restore_label">Revenir au texte d’origine</string>
-    <string name="quote_letter_font_label">Police : %1$s</string>
-    <string name="quote_letter_italic_label">Italique</string>
-    <string name="quote_letter_align_start_label">Aligné au début</string>
-    <string name="quote_letter_align_center_label">Centré</string>
-    <string name="quote_letter_align_end_label">Aligné à la fin</string>
-    <string name="quote_share_story_label">Story</string>
-    <string name="quote_share_gallery_label">Galerie</string>
-    <string name="quote_share_view_label">Voir</string>
-    <string name="quote_share_more_label">Plus</string>
 
     <!-- quote -->
 
@@ -1697,12 +1631,6 @@
     <string name="ui_card_share_failed_message">Impossible de partager la carte.</string>
     <string name="quote_share_search_label">Chercher</string>
     <string name="quote_share_other_label">Autre application</string>
-    <string name="quote_signature_chapter_label">Chapitre</string>
-    <string name="quote_signature_author_label">Auteur</string>
-    <string name="quote_signature_me_label">Moi</string>
-    <string name="quote_rewrite_done_label">Terminé</string>
-    <string name="quote_stage_portrait_label">Passer en 9:16</string>
-    <string name="quote_stage_shorten_label">Raccourcir</string>
 
     <!-- forge -->
 
@@ -1964,7 +1892,6 @@
     <string name="reader_community_off_notice">Discussion indisponible pour l’instant : le serveur n’a pas pu ajouter ce chapitre. La lecture continue.</string>
     <string name="reader_quote_moved_notice">Le passage cité n’est plus dans le chapitre : le texte a changé depuis.</string>
     <string name="reader_orphan_comments_description">Ouvrir les commentaires sans passage</string>
-    <string name="reader_quote_customize_label">Personnaliser</string>
     <string name="reader_quote_previous_word_action">Mot précédent</string>
     <string name="reader_quote_next_word_action">Mot suivant</string>
     <string name="reader_quote_open_action">Ouvrir la citation. %1$s</string>
@@ -2013,10 +1940,6 @@
     <string name="reader_settings_progress_mode_never_label">Jamais</string>
     <string name="reader_style_title">Réglages de lecture</string>
     <string name="reader_style_paper_label">Papier</string>
-    <string name="reader_quote_beginning_description">Début de l’extrait</string>
-    <string name="reader_quote_end_description">Fin de l’extrait</string>
-    <string name="reader_quote_previous_word_description">Mot précédent</string>
-    <string name="reader_quote_next_word_description">Mot suivant</string>
     <string name="reader_style_preview_text">Le vent se leva sur les remparts, portant avec lui l’odeur âcre de la pluie à venir. Elle resserra sa cape et regarda l’horizon, là où les torches de l’armée ennemie traçaient une ligne orange dans la nuit.</string>
     <string name="reader_style_preview_closing_text">Elle savait qu’il ne restait plus beaucoup de temps.</string>
 
