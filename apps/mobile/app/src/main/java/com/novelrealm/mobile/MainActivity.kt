@@ -12,8 +12,8 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.novelrealm.mobile.app.attachment.AttachmentOwner
 import com.novelrealm.mobile.app.attachment.AttachmentSources
-import com.novelrealm.mobile.app.cardprinter.CardPrinting
-import com.novelrealm.mobile.app.cardprinter.CardPrintingOwner
+import com.novelrealm.mobile.app.export.PostExport
+import com.novelrealm.mobile.app.export.PostExportOwner
 import com.novelrealm.mobile.app.root.AppRootAction
 import com.novelrealm.mobile.app.root.AppRootScreen
 import com.novelrealm.mobile.app.root.AppRootViewModel
@@ -22,11 +22,12 @@ import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.core.ui.startup.FirstDrawGate
 import com.novelrealm.mobile.core.ui.startup.FirstDrawOwner
+import com.novelrealm.mobile.feature.gallery.viewer.GalleryNavigation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner, AttachmentOwner {
+class MainActivity : ComponentActivity(), FirstDrawOwner, PostExportOwner, AttachmentOwner {
 
     // The same instance as the root screen's: both ask the ViewModel store of the activity, under the default key.
     private val rootViewModel: AppRootViewModel by viewModels { AppRootViewModel.Factory }
@@ -37,7 +38,6 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner, Att
     private var gate = FirstDrawGate(held = false)
     override val firstDrawGate: FirstDrawGate get() = gate
 
-    private var printing: CardPrinting? = null
 
     // Below Android 13, and while no language is chosen, the system does not apply the app's language: the activity
     // takes it here, before its resources exist.
@@ -124,18 +124,16 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, CardPrintingOwner, Att
         get() {
             val container = checkNotNull(app).appContainer
 
-            return AttachmentSources(container.communityBooks.picks, container.novelPages, container.quoteRepository)
+            return AttachmentSources(container.communityBooks.picks, container.novelPages, container.quoteRepository,
+                container::cardStore)
         }
 
-    // Built again for the next member: the printers read and write the cards of the one they were made for.
-    override fun cardPrinting(): CardPrinting {
-        val container = checkNotNull(app).appContainer
-        val account = container.sessionStore.userId()?.let { "id/$it" }
+    override val postExport: PostExport
+        get() {
+            val container = checkNotNull(app).appContainer
 
-        return printing?.takeIf { it.account == account }
-            ?: CardPrinting(container.cardMediaRepository, account) { container.sessionStore.pseudo.value }
-                .also { printing = it }
-    }
+            return PostExport(container.cardExport, GalleryNavigation.PostExport(container.cardMediaRepository))
+        }
 
     private fun openNotification(intent: Intent) {
         pushTargetOf(intent)?.let { target -> rootViewModel.onAction(AppRootAction.OpenNotification(target)) }

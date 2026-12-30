@@ -46,6 +46,7 @@ internal fun BoxScope.RootNoticeLayer(notice: String?, stack: RouteStack, notice
     onDismiss: () -> Unit) {
     NrSnackbarHost(NrNoticeQueue(listOfNotNull(notice?.let { NrNotice("root/$it", it) })) { _, _ -> onDismiss() },
         rootNoticePlace(stack, notices))
+    CardProblemsPanel(rootNoticePlace(stack, notices))
     MessageSessionScreen(rootNoticePlace(stack, notices))
     HiddenPostsScreen(rootNoticePlace(stack, notices))
 }

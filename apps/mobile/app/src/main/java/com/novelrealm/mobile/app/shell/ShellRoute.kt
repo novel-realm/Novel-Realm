@@ -3,24 +3,24 @@ package com.novelrealm.mobile.app.shell
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.app.cardprinter.printingCards
+import com.novelrealm.mobile.app.export.exporting
+import com.novelrealm.mobile.app.navigation.card.mediaRoute
 import com.novelrealm.mobile.app.navigation.profile.profileContentRoute
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBar
 import com.novelrealm.mobile.core.designsystem.hidingheader.NrHidingBarState
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
-import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import com.novelrealm.mobile.feature.explore.migratedialog.MigrateDialogRoute
 import com.novelrealm.mobile.feature.inbox.overview.InboxRoute
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
-import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.member.lists.MemberListsRoute
 import com.novelrealm.mobile.feature.member.search.ReaderSearchRoute
 import com.novelrealm.mobile.feature.messages.conversation.ConversationRoute
 import com.novelrealm.mobile.feature.messages.mailbox.MailboxRoute
+import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
-import com.novelrealm.mobile.feature.quote.gallery.viewer.GalleryRoute
 import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
@@ -65,13 +65,14 @@ internal fun feedNavigation(open: (Any) -> Unit, post: (PostRoute) -> Unit) = Fe
     member = { open(PublicProfileRoute(it)) },
     novel = open,
     post = post,
-    media = { publication, index -> GalleryRoute.post(publication, index)?.let(open) },
+    media = { publication, index -> mediaRoute(publication, index)?.let(open) },
     localNovel = { open(NovelRoute(it, fromSource = false)) },
     migrate = { from, to -> open(MigrateDialogRoute(from, to)) },
     editCategories = { open(CategoryRoute) },
     correct = { open(BubbleNavigation.Outbox(it)) },
     editPost = { open(BubbleNavigation.Edit(it)) },
     send = { open(SendItem.post(it)) },
+    shareCard = open,
     message = { open(ConversationRoute(memberId = it)) },
 )
 
@@ -100,7 +101,7 @@ internal fun EntryProviderScope<NavKey>.feedDestinations(open: (Any) -> Unit,
     shell: (FeedNavigation) -> FeedNavigation) {
     val routes = shell(feedNavigation(open, open))
 
-    entry<FeedRoute> { FeedScreen(routes.printingCards()) }
+    entry<FeedRoute> { FeedScreen(routes.exporting()) }
 }
 
 /** How far the bar has left under the screen [top]: only the Fil's slides away with its list, as X's does. */

@@ -1,8 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile
 
-import com.novelrealm.mobile.core.ui.report.Reporting
-import com.novelrealm.mobile.core.ui.report.ReportOwner
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
@@ -32,6 +30,9 @@ import com.novelrealm.mobile.app.startup.DeferredStart
 import com.novelrealm.mobile.app.startup.TaskRestart
 import com.novelrealm.mobile.app.startup.enableStrictMode
 import com.novelrealm.mobile.app.startup.warmTextStack
+import com.novelrealm.mobile.core.data.card.prints.image.CardImageMapper
+import com.novelrealm.mobile.core.data.card.prints.work.CardWorker
+import com.novelrealm.mobile.core.data.card.shown.PlainCardFetcher
 import com.novelrealm.mobile.core.data.cleanup.CleanupWorker
 import com.novelrealm.mobile.core.data.cover.CoverFetching
 import com.novelrealm.mobile.core.data.cover.NovelCoverFetcher
@@ -40,13 +41,13 @@ import com.novelrealm.mobile.core.data.download.manager.DownloadManager
 import com.novelrealm.mobile.core.data.download.manager.Downloads
 import com.novelrealm.mobile.core.data.download.work.DownloadsOwner
 import com.novelrealm.mobile.core.data.download.work.createDownloadChannels
-import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateAction
-import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateOwner
 import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.data.language.LocalizedContext
 import com.novelrealm.mobile.core.data.language.MemberLanguageSync
-import com.novelrealm.mobile.core.data.messageoutbox.deliverAll
+import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateAction
+import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateOwner
 import com.novelrealm.mobile.core.data.messagework.MessageWorker
+import com.novelrealm.mobile.core.data.messagework.deliverAll
 import com.novelrealm.mobile.core.data.seed.SeedReading
 import com.novelrealm.mobile.core.data.seed.SeedReceiver
 import com.novelrealm.mobile.core.data.seed.SeedShelves
@@ -60,12 +61,15 @@ import com.novelrealm.mobile.core.ui.date.DateFormatOwner
 import com.novelrealm.mobile.core.ui.image.BrokenImageLog
 import com.novelrealm.mobile.core.ui.image.DuplicateImageInterceptor
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
+import com.novelrealm.mobile.core.ui.report.ReportOwner
+import com.novelrealm.mobile.core.ui.report.Reporting
 import com.novelrealm.mobile.di.AppContainer
 import com.novelrealm.mobile.di.AppContainerOwner
+import com.novelrealm.mobile.di.startCards
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.io.File
 
 private const val CROSSFADE_MILLIS = 300
 
@@ -140,6 +144,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             appContainer.sessionStore, appContainer.conversationRepository,
         ))
 
+        addFactory(CardWorker.Factory { account -> appContainer.cards.deliver(account) })
         addFactory(MessageWorker.Factory { account -> appContainer.messageOutbox.deliverAll(account) })
         addFactory(appContainer.novelPages.workerFactory)
         appContainer.libraryUpdates.workerFactory.forEach(::addFactory)
@@ -193,7 +198,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             appContainer.appScope.launch { appContainer.novelPages.followSignIn() }
             appContainer.libraryUpdates.start()
             CleanupWorker.enqueue(WorkManager.getInstance(this@NovelRealmApp))
-            appContainer.cardDesignRepository.start(appContainer.sessionStore.isAuthenticated)
+            appContainer.startCards(startedAt)
             with(appContainer) {
                 sessionStore.register(MemberLanguageSync(appScope, appLanguageStore.language) { language ->
                     userRepository.syncLanguage(language)
@@ -258,6 +263,8 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
 
         return ImageLoader.Builder(context)
             .components {
+                add(CardImageMapper { appContainer.cardPrints })
+                add(PlainCardFetcher.Factory { appContainer.plainCards })
                 add(NovelCoverFetcher.novelFactory(covers))
                 add(NovelCoverFetcher.novelCoverFactory(covers))
                 add(NovelCoverKeyer.forNovel())

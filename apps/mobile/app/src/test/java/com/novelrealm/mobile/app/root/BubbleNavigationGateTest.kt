@@ -41,7 +41,7 @@ internal class BubbleNavigationGateTest : BubbleViewModelBaseTest() {
     private val target = mutableStateOf<PushTarget?>(null)
 
     private fun startWriting() {
-        val navigation = BubbleNavigation({ _, _ -> null }, { _, _ -> }, {}) {}
+        val navigation = BubbleNavigation({ _, _ -> }, {}) {}
         val model = model(sharedReview())
         model.onAction(BubbleAction.Write("Still writing"))
         compose.setContent {
