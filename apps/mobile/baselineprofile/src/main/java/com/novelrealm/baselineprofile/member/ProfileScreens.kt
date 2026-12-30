@@ -4,6 +4,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import com.novelrealm.baselineprofile.journey.EDIT_PROFILE
 import com.novelrealm.baselineprofile.journey.LIBRARY_TAB
 import com.novelrealm.baselineprofile.journey.PROFILE_QUOTES_TAB
 import com.novelrealm.baselineprofile.journey.await
@@ -15,7 +16,6 @@ import com.novelrealm.baselineprofile.journey.openProfile
 import com.novelrealm.baselineprofile.journey.poll
 import java.util.regex.Pattern
 
-private val EDIT_PROFILE: BySelector = By.desc("Modifier le profil")
 private val EDIT_FORM: BySelector = By.text("Identité")
 private val BELL: BySelector = By.desc(Pattern.compile("Notifications(, .*)?"))
 private val UNREAD_FILTER: BySelector = By.desc("Non lues")

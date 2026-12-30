@@ -29,6 +29,7 @@ internal val EXTENSION_ADD: BySelector = By.desc("Ajouter")
 internal val BROWSE_LISTING: BySelector = By.text("Populaire")
 // The photo of the header of a profile, « Photo de profil : pseudo », and the one it opens, « Photo de profil de … ».
 internal val PROFILE_AVATAR: BySelector = By.desc(Pattern.compile("Photo de profil.*"))
+internal val EDIT_PROFILE: BySelector = By.desc("Modifier le profil")
 internal val PROFILE_QUOTES_TAB: BySelector = By.text("Citations")
 internal val NOTIFICATION_ALLOW: BySelector = By.res("com.android.permissioncontroller", "permission_allow_button")
 

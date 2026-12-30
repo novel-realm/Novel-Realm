@@ -1,11 +1,15 @@
 package com.novelrealm.mobile.core.designsystem.surface
 
+import android.content.res.Configuration
 import android.view.Window
 import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -32,14 +36,20 @@ class NrSystemBarsTest {
 
     private var app by mutableStateOf(NrBarsLook(lightBackground = true))
     private var screens by mutableStateOf(emptyList<NrBarsLook>())
+    private var width by mutableIntStateOf(320)
     private lateinit var window: Window
 
     @Before
     fun setUp() = compose.setContent {
         window = LocalActivity.current!!.window
-        NrSystemBars(app)
 
-        for (screen in screens) key(screen) { NrSystemBars(screen) }
+        val config = Configuration(LocalConfiguration.current).apply { screenWidthDp = width }
+
+        CompositionLocalProvider(LocalConfiguration provides config) {
+            NrSystemBars(app)
+
+            for (screen in screens) key(screen) { NrSystemBars(screen) }
+        }
     }
 
     @Test
@@ -61,6 +71,21 @@ class NrSystemBarsTest {
 
         compose.runOnIdle { screens = emptyList() }
         compose.runOnIdle { assertEquals(app, shown()) }
+    }
+
+    @Test
+    fun theDarkEditorRestoresItsBarIconsWhenResizingResetsThemToTheLightTheme() {
+        compose.runOnIdle { screens = listOf(forge) }
+
+        compose.runOnIdle {
+            val bars = WindowCompat.getInsetsController(window, window.decorView)
+
+            bars.isAppearanceLightStatusBars = true
+            bars.isAppearanceLightNavigationBars = true
+            width = 411
+        }
+
+        compose.runOnIdle { assertEquals(forge, shown()) }
     }
 
     private fun shown(): NrBarsLook {
