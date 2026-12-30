@@ -31,7 +31,7 @@ The table below maps each application table to its writer using the entities (`@
 | `messaging` | `dm_settings`, `dm_conversation`, `dm_member`, `dm_message`, `dm_hidden`, `dm_reaction`, `dm_mention` | [Messaging](#messaging) |
 | `moderation` | `moderation_action` | [Accounts and notifications](#accounts-and-notifications) |
 | `notification` | `notification`, `push_device`, `social_notice` | [Accounts and notifications](#accounts-and-notifications) |
-| `passage` | `passage_annotation`, `quote_card` | [Discussion and passages](#discussion-and-passages) |
+| `passage` | `passage_annotation`, `quote_card`, `quote_print`, `card_style` | [Discussion and passages](#discussion-and-passages) |
 | `release` | none: it answers from its configuration with the release the server runs | |
 | `review` | `review` | [Catalogue](#catalogue) |
 | `sync` | `member_sync_state`, `sync_batch`, `sync_device`, `member_novel`, `member_chapter`, `member_chapter_finish`, `member_reading_day`, `member_category`, `member_novel_category`, `member_history_clear`, `member_preference`, `member_cover` | [Sync](#sync) |
@@ -121,7 +121,11 @@ erDiagram
   chapter_comment |o--o{ chapter_comment : "is answered by"
   chapters ||--o{ passage_annotation : "is annotated in"
   passage_annotation |o--o{ passage_annotation : "is answered by"
-  passage_annotation ||--o| quote_card : "is printed as"
+  passage_annotation ||--o| quote_card : "has a current card"
+  passage_annotation |o--o{ quote_print : "supplied the words"
+  quote_print ||--o| quote_card : "is current for"
+  users ||--o{ card_style : "keeps"
+  users ||--o{ quote_print : "printed"
   chapter_comment ||..o{ comment_reaction : "source"
   passage_annotation ||..o{ comment_reaction : "source"
   social_reply ||..o{ comment_reaction : "source"
@@ -157,7 +161,26 @@ erDiagram
   }
   quote_card {
     bigint quote_id PK, FK
+    bigint print_id FK
     text design
+  }
+  quote_print {
+    bigint id PK
+    bigint owner_id FK
+    bigint source_id
+    bigint quote_id FK
+    text quoted_text
+    boolean spoiler
+    varchar image_url
+    jsonb recipe
+  }
+  card_style {
+    bigint id PK
+    bigint owner_id FK
+    varchar name
+    jsonb look
+    varchar painting
+    boolean first
   }
   comment_reaction {
     varchar source_kind
@@ -182,11 +205,15 @@ erDiagram
   }
 ```
 
+A saved quote can have many prints. `quote_card.print_id` selects the current one. `capture_quote_print` copies the passage and its hashes, chapter, novel and mark. A unique key on quote and fingerprint makes replaying a picture safe. `bind_quote_print` checks the owner when a post or message takes a print. It captures the passage even for a plain quote. `quote_print_mark` updates the veil on all copies while the source exists. Deletion clears the foreign key, leaving the original `source_id` for the clients and for counting a shared quote once in `insight_mark`. [Decision 0018](../decisions/0018-freeze-quotes-when-they-are-shared.md) covers retention and the one-time completion of older prints.
+
+The member lock serialises style changes with other writes from the same account. A partial unique index on `card_style.owner_id` where `first` is true permits one starting style per member.
+
 ## Feed
 
-`social_post_marked` combines the mark of the post with that of its attachment. Before a review or quote is deleted, including during a work merge, `social_detach_source` calls `social_withdraw_post` in the same transaction. The function converts the post to a note and keeps the attachment kind in `removed_attachment`. Without a separate caption it applies the same rule as withdrawing a post directly. A post with replies keeps its id, author key, chapter and effective spoiler mark for access control, and `deleted_at` marks the cleared contents. The service removes that row when the final reply is deleted. A foreign key prevents accidental removal of a post that still has replies.
+`social_post_marked` combines the mark of the post with that of its attachment. Before a review is deleted, including during a work merge, `social_detach_source` calls `social_withdraw_post` in the same transaction. The function converts the post to a note and keeps the attachment kind in `removed_attachment`. Without a separate caption it applies the same rule as withdrawing a post directly. A post with replies keeps its id, author key, chapter and effective spoiler mark for access control, and `deleted_at` marks the cleared contents. The service removes that row when the final reply is deleted. A foreign key prevents accidental removal of a post that still has replies.
 
-A post of the feed is a note, a quote or a review, its `kind`, and a check constraint ties each kind to its anchor: a quote post names its `passage_annotation` and chapter, a review post its `review`, and every post but a note names its novel. A quote or a review is posted once, which two partial unique indexes hold. Moderation hides a post by setting `hidden_at`, and a member hides a post from their own feed with `social_hidden_post`. The images of a post are uploaded before it exists, so `social_media.post_id` stays null until the post is published, and an hourly job purges the media nobody posted. `social_post_receipt` records the key of each publishing request, so that the app's outbox can send a post again without creating it twice. [The feed and members](../features/social.md) explains the feed itself.
+A post of the feed is a note, a quote or a review, its `kind`, and a check constraint ties each kind to its anchor: a quote post names its `quote_print` and chapter, a review post its `review`, and every post but a note names its novel. A quote or a review is posted once, which two partial unique indexes hold. Moderation hides a post by setting `hidden_at`, and a member hides a post from their own feed with `social_hidden_post`. The images of a post are uploaded before it exists, so `social_media.post_id` stays null until the post is published, and an hourly job purges the media nobody posted. `social_post_receipt` records the key of each publishing request, so that the app's outbox can send a post again without creating it twice. [The feed and members](../features/social.md) explains the feed itself.
 
 Migration `2026-12-19_32_social_visibility.sql` marks existing replies with `social_reply.legacy_private` when their author's profile is private at migration time, including closed private accounts. Those replies keep the additional check against the reply author's audience. The column defaults to true for writes from an older API during rollout or rollback. The current API writes false so new replies inherit the post's audience. Replaying the migration preserves these choices.
 
@@ -205,7 +232,8 @@ erDiagram
   users ||--o{ social_post : "writes"
   novels |o--o{ social_post : "anchors"
   chapters |o--o{ social_post : "anchors"
-  passage_annotation |o--o| social_post : "is posted as"
+  passage_annotation |o--o| social_post : "is posted once"
+  quote_print |o--o{ social_post : "travels with"
   review |o--o| social_post : "is posted as"
   social_post ||..o{ comment_mention : "source"
   social_post |o--o{ social_media : "shows"
@@ -223,6 +251,7 @@ erDiagram
     bigint novel_id FK
     bigint chapter_id FK
     bigint quote_id FK, UK
+    bigint print_id FK
     bigint review_id FK, UK
     varchar gif_url
     boolean moderator_anchored
@@ -348,7 +377,7 @@ erDiagram
 
 A conversation is direct or a group, though the API opens direct ones only. A direct conversation names its two members in `direct_low` and `direct_high`, the lower id first, and a unique constraint on the pair keeps one conversation per two members. Each member has a row in `dm_member`, with its state (`REQUEST` for a recipient who does not follow the sender, until they accept), its pinned, muted and archived flags and the last message it read, received and saw. A message points at its sender through `dm_member`, so only a member of the conversation can write in it, and `client_id`, unique per sender, lets the app's outbox send a message again without doubling it.
 
-A shared novel, chapter or quote carries its ids and a snapshot of the details shown in the message. A post carries only its id, so the server can check the reader's access each time. `dm_hidden` records what a member hid from their own view. `dm_settings` controls who may write and whether to show receipts and push previews. [Direct messages](../features/messaging.md) explains what remains visible after account closure.
+A shared novel, chapter or quote carries its ids and a snapshot of the details shown in the message. A quote message retains its `print_id` until withdrawn for everyone. A link to a post carries only its post id, so the server can check access and refresh the preview each time. `dm_hidden` records what a member hid from their own view. `dm_settings` controls who may write and whether to show receipts and push previews. [Direct messages](../features/messaging.md) explains what remains visible after account closure.
 
 ```mermaid
 erDiagram
@@ -358,6 +387,7 @@ erDiagram
   users ||--o{ dm_member : "takes part as"
   dm_conversation ||--o{ dm_member : "has"
   dm_member ||--o{ dm_message : "sends"
+  quote_print |o--o{ dm_message : "travels with"
   dm_message |o--o{ dm_message : "is answered by"
   dm_message ||--o{ dm_reaction : "receives"
   dm_message ||--o{ dm_mention : "mentions"
@@ -383,6 +413,7 @@ erDiagram
     bigint conversation_id FK
     bigint sender_id FK
     uuid client_id UK "unique per sender"
+    bigint print_id FK
     varchar kind "TEXT, GIF, NOVEL, CHAPTER, QUOTE or POST"
     bigint reply_to_id FK
   }

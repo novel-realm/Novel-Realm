@@ -88,7 +88,7 @@ The CORS settings of `platform.web` accept, on `/api/**` and with credentials, t
 
 Members choose which shelves, comments and statistics to share in `social_preference`. A private profile limits its posts, quotes, activity and shared shelves to its owner and approved followers. Reviews on a novel and comments on chapters and passages remain public subject to personal restrictions. New replies inherit the post's audience. [Older private replies](data.md#feed) retain an additional privacy check. A profile lookup requires an active account.
 
-`DELETE /api/users/me` removes sign-in credentials and profile details. The [historical author](data.md#accounts-and-notifications) stays attached to comments, reviews, posts, replies, reactions, votes and shared messages. A private author's [approved audience](data.md#members-and-follows) survives closure, as do blocks and the remaining readers' mutes and reports. The former member disappears from profiles, search, mention suggestions and follow actions. A reader who can still see a post may reply to it, react to it or report it.
+`DELETE /api/users/me` removes sign-in credentials, profile details, the private collection of quotes and the account’s card styles. Shared prints stay attached to their posts and messages. The [historical author](data.md#accounts-and-notifications) stays attached to comments, reviews, posts, replies, reactions, votes and shared messages. A private author's [approved audience](data.md#members-and-follows) survives closure, as do blocks and the remaining readers' mutes and reports. The former member disappears from profiles, search, mention suggestions and follow actions. A reader who can still see a post may reply to it, react to it or report it.
 
 Closing an account cannot guarantee anonymity. The author id still links contributions. Names written into messages, quoted text and details visible in shared images can identify a person. Removing a mention's profile link leaves the writer's words intact. Copies already saved by someone else are outside the server's control.
 
@@ -124,7 +124,7 @@ The first public bio, profile picture, post, share, comment, reply, review or di
 | Window | Default limits per account under `app.community.limits` |
 |---|---|
 | 60 seconds | `post` 60, `comment` 120 across threads and replies, `review` 60, `profile` 60, `message` 300, `reaction` 600, `follow` 240, `report` 120 |
-| 24 hours | `image` 500 feed uploads, `request` 100 new message requests |
+| 24 hours | `image` 500 post and quote card uploads combined, `request` 100 new message requests |
 
 ## Reports and moderation
 
@@ -159,20 +159,21 @@ A member who no longer wants to see a post hides it for themselves with `PUT /ap
 
 ## Uploads
 
-The images members upload go through `FileStorageService` of `platform.storage`. Spring caps a multipart request at 8 MB per file and 9 MB in all, then each kind of image has a limit of its own. The following table gives them:
+The shared pipeline in `platform.storage` checks signatures and dimensions in `ImageUploadValidator`, re-encodes public pictures with `ImageEncodingService` and stores files through `FileStorageService`. Four pictures are decoded at a time, and those of a card or a post before their transaction opens, so a burst of large pictures exhausts neither the memory nor the database connections. Spring caps a multipart request at 8 MB per file and 17 MB in all so a quote card can carry a print and a source photo together.
 
 | Image | Endpoint module | Limit | Folder of the uploads | Stored as |
 |---|---|---|---|---|
 | Avatar | `account.profile` | 2 MB | `avatars` | A fresh JPEG up to 400 pixels on the long edge |
 | Banner of a profile | `account.profile` | 4 MB | `banners` | A fresh JPEG up to 1500 pixels on the long edge |
 | Image of a post | `social.media` | 8 MB | `posts` | A JPEG re-encoded at 2048 pixels on its long edge at most |
+| Print of a quote | `passage.quotecard.print` | 8 MB | `quote-prints` | A re-encoded JPEG 1,080 pixels wide and 1,080, 1,350 or 1,920 pixels high |
 | Photo of a quote card | `passage.quotecard` | 8 MB | `quote-cards` | A JPEG re-encoded at 2048 pixels on its long edge at most |
 
 The API checks the signature and requires a working image decoder. The default Java runtime reads JPEG and PNG. WebP requires an ImageIO reader and fails safely when none is available. The personal cover of a novel is the exception: it is stored as it came, metadata included, and a WebP one is accepted on its signature alone, as [Sync](../features/sync.md#custom-covers) explains. A re-encoded image leaves every metadata behind, its location included, and an image of more than 50 million pixels is refused before its pixels are allocated. A file is named `u<owner>-<UUID>.<extension>`, so it can be neither guessed nor changed under its name: the API serves `/uploads/**` publicly, with a cache of one year marked immutable.
 
 After backing up the uploads and database, run one instance with `APP_IMAGES_MIGRATE=true` to convert existing local profile pictures. It scans batches of 50 members, checks each replacement, commits one image at a time and retires the old file after commit. Review the failure count and rerun after fixing unreadable files. Completed images are skipped. Unset the option for normal starts. Previously cached public copies can outlive the original file.
 
-A file follows the transaction of its row. The server deletes a new file if the write rolls back and schedules removal of a replaced file after commit. After account closure it cleans up avatars, banners, personal covers, unpublished card photos and abandoned uploads. Images attached to retained posts and photos used by their quote cards stay available, including those on private posts and posts a moderator may restore. The [scheduled purge](api.md#scheduled-work) also removes unattached post images a day after upload. `FileStorageServiceTest`, `UploadsConfigTest` and `MediaFilesGateTest` cover file handling.
+A file follows the transaction of its row. The server deletes a new file if the write rolls back and schedules removal of a replaced file after commit. After account closure it cleans up avatars, banners, personal covers, unpublished card photos and abandoned uploads. A retained post or message keeps the image of its card, including private posts and posts a moderator may restore. The source photo of a card may show more than the card does, so only its author receives its address and it leaves with their account, except the one Android 1.15 needs to draw an old design. The server withholds the image URLs and recipe whenever it withholds the quote. A report captures a separate copy of the visible print as evidence. The [scheduled purge](api.md#scheduled-work) also removes unattached post images and unused prints a day after upload. Several older prints may share the first image supplied for the quote, so cleanup checks every remaining reference before removing a file. `FileStorageServiceTest`, `UploadsConfigTest` and `MediaFilesGateTest` cover file handling.
 
 ## Request text
 
