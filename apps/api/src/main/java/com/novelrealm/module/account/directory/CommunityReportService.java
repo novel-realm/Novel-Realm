@@ -120,20 +120,21 @@ public class CommunityReportService {
         return switch (kind) {
             case CONVERSATION -> "SELECT :target AS conversation_id";
             case MESSAGE -> """
-                    SELECT kind, body, is_spoiler, gif_url, novel_title, chapter_number, quote_text, quote_spoiler, post_id, cover_url,
-                        created_at, removed_at FROM dm_message WHERE id = :target
+                    SELECT m.kind, m.body, m.is_spoiler, m.gif_url, m.novel_title, m.chapter_number, m.quote_text,
+                        q.spoiler AS quote_spoiler, q.image_url, m.post_id, m.cover_url, m.created_at, m.removed_at
+                    FROM dm_message m LEFT JOIN quote_print q ON q.id = m.print_id WHERE m.id = :target
                     """;
             case MEMBER -> "SELECT pseudo, bio, avatar_url, banner_url FROM users WHERE id = :target";
             case POST -> """
                     SELECT p.body, p.kind, p.novel_id, p.chapter_id, p.published_at, p.updated_at, p.gif_url,
                         (SELECT jsonb_agg(jsonb_build_object('userId', mentioned_user_id, 'handle', handle) ORDER BY id)
                             FROM comment_mention WHERE source_kind = 'POST' AND source_id = p.id) AS mentions,
-                        q.quoted_text, c.design, c.photo_url,
+                        q.quoted_text, q.design, q.design_photo AS photo_url, q.image_url,
                         p.is_spoiler, q.spoiler AS quote_spoiler, social_post_marked(p.is_spoiler, q.spoiler, r.spoiler) AS marked,
                         r.rating, r.body AS review, (SELECT jsonb_agg(jsonb_build_object('url', url, 'alt', alt) ORDER BY position)
                         FROM social_media WHERE post_id = p.id) AS images
-                    FROM social_post p LEFT JOIN passage_annotation q ON q.id = p.quote_id
-                    LEFT JOIN quote_card c ON c.quote_id = p.quote_id LEFT JOIN review r ON r.id = p.review_id
+                    FROM social_post p LEFT JOIN quote_print q ON q.id = p.print_id
+                    LEFT JOIN review r ON r.id = p.review_id
                     WHERE p.id = :target AND p.deleted_at IS NULL
                     """;
             case REPLY -> """

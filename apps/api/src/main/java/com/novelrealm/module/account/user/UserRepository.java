@@ -125,12 +125,18 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
             @Param("limit") int limit,
             @Param("mentioning") boolean mentioning);
 
-    /** Files still needed by publications, including private posts and those a moderator may restore. */
+    /**
+     * Files still needed by messages and publications, including private posts and those a moderator may restore. The
+     * photo behind a print served its author alone, unlike the one Android 1.15 draws on.
+     */
     @Query(value = """
             SELECT url FROM social_media WHERE owner_id = :owner AND post_id IS NOT NULL
-            UNION ALL
-            SELECT c.photo_url FROM social_post p JOIN quote_card c ON c.quote_id = p.quote_id
-            WHERE p.author_id = :owner AND c.photo_url IS NOT NULL
+            UNION
+            SELECT file.url FROM quote_print q
+            CROSS JOIN LATERAL unnest(ARRAY[q.image_url, q.design_photo]) AS file(url)
+            WHERE q.owner_id = :owner AND file.url IS NOT NULL
+                AND (EXISTS (SELECT FROM social_post WHERE print_id = q.id)
+                    OR EXISTS (SELECT FROM dm_message WHERE print_id = q.id))
             """, nativeQuery = true)
     List<String> publishedFiles(@Param("owner") Long owner);
 }

@@ -140,7 +140,7 @@ class ProfileService {
 
     /**
      * Keep the author of shared content. Flush before the synchronous listeners so they see a deleted account,
-     * then preserve exactly the files still attached to its publications.
+     * then preserve exactly the files still attached to its messages and publications.
      */
     @Transactional
     void deleteAccount(String email) {

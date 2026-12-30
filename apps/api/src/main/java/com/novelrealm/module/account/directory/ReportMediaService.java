@@ -27,40 +27,12 @@ class ReportMediaService {
     }
 
     void preserve(long report, Target kind, long target) {
-        List<String> sources = switch (kind) {
-            case POST -> jdbc.sql("""
-                    SELECT url FROM (
-                        SELECT url, position FROM social_media WHERE post_id = ?
-                        UNION ALL SELECT photo_url, 0 FROM quote_card WHERE quote_id =
-                            (SELECT quote_id FROM social_post WHERE id = ?) AND photo_url IS NOT NULL
-                    ) sources ORDER BY position
-                    """).params(target, target).query(String.class).list();
-            case MEMBER -> jdbc.sql("""
-                    SELECT avatar_url FROM users WHERE id = ? AND avatar_url IS NOT NULL
-                    UNION SELECT banner_url FROM users WHERE id = ? AND banner_url IS NOT NULL ORDER BY 1
-                    """).params(target, target).query(String.class).list();
-            default -> List.of();
-        };
-
         int position = 0;
 
-        for (String url : sources) {
+        for (String url : sources(kind, target)) {
             if (url == null || !url.startsWith("/uploads/")) continue;
 
-            if (!stored(url)) {
-                var file = files.fileOf(url);
-
-                if (file.isEmpty()) continue;
-
-                try {
-                    byte[] image = files.evidence(file.get());
-                    jdbc.sql("INSERT INTO report_image(source, jpeg) VALUES (?, ?) ON CONFLICT DO NOTHING")
-                            .params(url, image).update();
-                } catch (IOException | ApiException failure) {
-                    log.warn("Unavailable attachment for report {}", report);
-                    continue;
-                }
-            }
+            if (!stored(url) && !copy(report, url)) continue;
 
             jdbc.sql("INSERT INTO report_attachment(report_id, source, position) VALUES (?, ?, ?)")
                     .params(report, url, position++).update();
@@ -72,6 +44,47 @@ class ReportMediaService {
                         SELECT jsonb_agg(source ORDER BY position) FROM report_attachment WHERE report_id = ?
                     )) WHERE id = ?
                     """).params(report, report).update();
+        }
+    }
+
+    private List<String> sources(Target kind, long target) {
+        return switch (kind) {
+            // The feed shows the print a quote left with, the profile the card its author has since made of it.
+            case POST -> jdbc.sql("""
+                    SELECT url FROM (
+                        SELECT url, position FROM social_media WHERE post_id = ?
+                        UNION ALL SELECT coalesce(q.image_url, q.design_photo), CASE q.id WHEN p.print_id THEN 0 ELSE 1 END
+                        FROM social_post p LEFT JOIN quote_card live ON live.quote_id = p.quote_id
+                        JOIN quote_print q ON q.id IN (p.print_id, live.print_id) WHERE p.id = ?
+                    ) sources GROUP BY url ORDER BY min(position)
+                    """).params(target, target).query(String.class).list();
+            case MESSAGE -> jdbc.sql("""
+                    SELECT q.image_url FROM dm_message m JOIN quote_print q ON q.id = m.print_id
+                    WHERE m.id = ? AND q.image_url IS NOT NULL
+                    """).param(target).query(String.class).list();
+            case MEMBER -> jdbc.sql("""
+                    SELECT avatar_url FROM users WHERE id = ? AND avatar_url IS NOT NULL
+                    UNION SELECT banner_url FROM users WHERE id = ? AND banner_url IS NOT NULL ORDER BY 1
+                    """).params(target, target).query(String.class).list();
+            default -> List.of();
+        };
+    }
+
+    private boolean copy(long report, String url) {
+        var file = files.fileOf(url);
+
+        if (file.isEmpty()) return false;
+
+        try {
+            byte[] image = files.evidence(file.get());
+            jdbc.sql("INSERT INTO report_image(source, jpeg) VALUES (?, ?) ON CONFLICT DO NOTHING")
+                    .params(url, image).update();
+
+            return true;
+        } catch (IOException | ApiException failure) {
+            log.warn("Unavailable attachment for report {}", report);
+
+            return false;
         }
     }
 
