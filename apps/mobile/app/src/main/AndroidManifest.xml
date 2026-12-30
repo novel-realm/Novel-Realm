@@ -14,11 +14,6 @@
     <!-- The queue checks that the network fits its settings before it downloads, as Mihon's. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- The card editor offers the Instagram story only when the app is installed (feature/quote/sharing). -->
-    <queries>
-        <package android:name="com.instagram.android" />
-    </queries>
-
     <application
         android:name=".NovelRealmApp"
         android:allowBackup="true"
@@ -108,7 +103,7 @@
             tools:node="merge" />
 
         <provider
-            android:name=".core.data.quotecard.CardFileProvider"
+            android:name=".core.data.card.prints.media.CardFileProvider"
             android:authorities="${applicationId}.cards"
             android:exported="false"
             android:grantUriPermissions="true">
