@@ -9,7 +9,6 @@ import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MemberProfileResponse
 import com.novelrealm.client.model.MessagingCandidateResponse
 import com.novelrealm.client.model.MessagingReach
-import com.novelrealm.client.model.QuoteAnchorResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messagecache.readOnly
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
@@ -60,7 +59,6 @@ internal data class ConversationUiState(
     val gifFavorites: GifFavoriteSet = GifFavoriteSet(),
     val busy: Boolean = false,
     val exit: ConversationExit? = null,
-    val anchor: QuoteAnchorResponse? = null,
     val revealed: Set<Long> = emptySet(),
     val revealedTime: Long? = null,
     val focusField: Boolean = false,
@@ -138,7 +136,6 @@ internal fun ConversationUiState.reached(member: MessagingCandidateResponse): Co
 
 /** The state once the screen acknowledged [action], which asks nothing of the server. */
 internal fun ConversationUiState.settled(action: ConversationAction): ConversationUiState = when (action) {
-    ConversationAction.AnchorOpened -> copy(anchor = null)
     ConversationAction.FieldFocused -> copy(focusField = false)
     ConversationAction.Jumped -> copy(jumpTo = null)
     ConversationAction.DeleteConversation -> copy(exit = ConversationExit.Delete)

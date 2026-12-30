@@ -14,7 +14,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.ui.paging.NextPage
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.core.ui.sendto.merged
 import com.novelrealm.mobile.core.ui.sendto.recipient
 import com.novelrealm.mobile.di.appContainer

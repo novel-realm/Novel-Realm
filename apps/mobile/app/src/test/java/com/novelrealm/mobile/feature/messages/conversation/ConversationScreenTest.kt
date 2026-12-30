@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 internal val testNavigation = ConversationNavigation({}, {}, {}, {}, {},
-    MessageCardNavigation({ _, _, _, _ -> null }, { _, _ -> null }, { error("No library") }), { _, _ -> })
+    MessageCardNavigation({ error("No library") }, { null }), { _, _ -> })
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -1,10 +1,10 @@
 package com.novelrealm.mobile.feature.messages.conversation
 
 import androidx.navigation3.runtime.NavKey
-import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
-import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
+import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.lifecycle.Arrival
 import com.novelrealm.mobile.feature.messages.sharing.MessageCardNavigation
 import kotlinx.serialization.Serializable
@@ -18,8 +18,7 @@ data class ConversationNavigation(
     val onBack: () -> Unit,
     val onMember: (Long) -> Unit,
     val onNovel: (CommunityNovel) -> Unit,
-    /** Opens a chapter, at the passage of a quote when it carries its `StoredAnchor`, placed by the reader. */
-    val onChapter: (CommunityChapter) -> Unit,
+    val onCard: (ShownCard) -> Unit,
     val onRead: (Long) -> Unit,
     val cards: MessageCardNavigation,
     val attachments: AttachmentPanel,

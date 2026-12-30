@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.communitybook.quotedChapter
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
@@ -79,12 +78,6 @@ internal fun ConversationScreen(navigation: ConversationNavigation, modifier: Mo
     }
 
     MoveWhenResumed(state.exit != null) { state.exit?.let { leave(it, state, session, navigation.onBack) } }
-    MoveWhenResumed(state.anchor != null) {
-        state.anchor?.let {
-            viewModel.onAction(ConversationAction.AnchorOpened)
-            navigation.onChapter(it.quotedChapter())
-        }
-    }
 
     LifecycleResumeEffect(state.chat?.id) {
         val id = state.chat?.id

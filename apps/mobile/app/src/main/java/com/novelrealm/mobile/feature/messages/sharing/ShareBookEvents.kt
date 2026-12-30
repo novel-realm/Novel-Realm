@@ -6,9 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.MessageKind
-import com.novelrealm.mobile.core.data.messageoutbox.DraftBook
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
-import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.paging.NrLoadingFooter
 import com.novelrealm.mobile.core.designsystem.paging.NrPageError
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
@@ -35,26 +33,22 @@ internal fun ShareBookPanel(kind: MessageKind, draft: MessageDraft, events: Shar
         events.exit.close()
     }
 
-    when {
-        kind == MessageKind.QUOTE -> events.attachments(AttachmentRequest.Quotes(QuoteUse.SEND) { quote ->
-            val card = CardPassage.from(quote).messageShare(quote.id).copy(chapterId = quote.chapterId,
-                spoiler = quote.spoiler, card = quote.card)
+    val chosen = state.chosen
 
-            events.pick(ConversationAction.Share(MessageKind.QUOTE, card))
+    when {
+        chosen != null -> SideEffect(chosen) {
+            send(ShareBookAction.Close)
+            events.pick(chosen)
+        }
+
+        kind == MessageKind.QUOTE -> events.attachments(AttachmentRequest.Quotes(QuoteUse.SEND) {
+            send(ShareBookAction.Quote(it))
         }, exit)
 
         novel == null && kind == MessageKind.CHAPTER -> ChapterPicker(draft, events, send)
         novel == null -> events.attachments(AttachmentRequest.Novels {
             send(ShareBookAction.Link(it, null))
         }, exit)
-
-        state.card != null -> SideEffect(state.card) {
-            state.card?.let {
-                send(ShareBookAction.Close)
-                events.pick(ConversationAction.Share(state.kind, it, DraftBook(novel.novelId,
-                    state.chapter?.chapterId, state.chapter?.number)))
-            }
-        }
 
         else -> NrSheet(NrSheetSpec(novel.title), exit) {
             val error = state.error

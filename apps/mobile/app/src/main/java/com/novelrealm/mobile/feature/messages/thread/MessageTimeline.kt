@@ -113,8 +113,8 @@ private fun LazyItemScope.TimelineRow(item: TimelineItem, context: TimelineRowCo
             context.flashing == item.message.id, revealed = item.message.id in state.revealed,
             canUnsend = state.canUnsend, canHide = !state.incoming, canRetry = !state.readOnly,
             canRework = state.canWrite && state.draft.blank, canReact = state.canReact,
-            outgoing = state.canEditRequest, live = context.liveId == item.message.id), context.events,
-            modifier.padding(top = item.spacing))
+            outgoing = state.canEditRequest, print = state.printOf(item), live = context.liveId == item.message.id),
+            context.events, modifier.padding(top = item.spacing))
         is TimelineItem.Divider -> TimeDivider(item.at, context.day, modifier)
         is TimelineItem.Status -> {
             val status = if (state.readOnly && item.send == SendStatus.Failed)
@@ -126,6 +126,9 @@ private fun LazyItemScope.TimelineRow(item: TimelineItem, context: TimelineRowCo
         TimelineItem.Start -> Box(modifier) { slots.start() }
     }
 }
+
+private fun ConversationUiState.printOf(item: TimelineItem.Message) =
+    pending.firstOrNull { it.key == item.key }?.draft?.print
 
 private fun ConversationUiState.timelineInput(): TimelineInput {
     val chat = chat

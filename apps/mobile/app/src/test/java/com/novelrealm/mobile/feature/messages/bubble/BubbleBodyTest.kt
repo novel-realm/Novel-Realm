@@ -17,9 +17,10 @@ import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.publication.gifPost
 import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.date.LocalDay
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import com.novelrealm.mobile.feature.messages.conversation.testNavigation
 import com.novelrealm.mobile.feature.messages.sendto.draft
 import com.novelrealm.mobile.feature.messages.thread.SendStatus
@@ -74,7 +75,7 @@ class BubbleBodyTest {
             override fun hide() { calls += "hide" }
         }
 
-        val taps = events.copy(send = { if (it is ConversationAction.Anchor) calls += "open" })
+        val taps = events.copy(nav = nav.copy(onCard = { calls += "open" }))
 
         compose.setContent {
             NovelRealmTheme {
@@ -89,18 +90,19 @@ class BubbleBodyTest {
     }
 
     @Test
-    fun aChapterOpensItsNovelAndAQuoteOpensItsOwnAnchor() {
+    fun aChapterOpensItsNovelAndAQuoteOpensItsCard() {
         val book = MessageShareResponse(null, 3, 3, null, null, 8, null, "Tides", null, null, false, false)
         val chapter = message.copy(kind = MessageKind.CHAPTER, share = book, post = null)
         val novels = mutableListOf<CommunityNovel>()
-        val actions = mutableListOf<ConversationAction>()
-        val taps = events.copy(nav = nav.copy(onNovel = { novels += it }), send = { actions += it })
+        val cards = mutableListOf<ShownCard>()
+        val taps = events.copy(nav = nav.copy(onNovel = { novels += it }, onCard = { cards += it }))
 
         tapMessage(bubble.copy(message = chapter), taps)
-        tapMessage(bubble.copy(message = chapter.copy(kind = MessageKind.QUOTE)), taps)
+        tapMessage(bubble.copy(message = chapter.copy(kind = MessageKind.QUOTE,
+            share = book.copy(quoteId = 9, quoteText = "The tide came in."))), taps)
 
         assertEquals(listOf(CommunityNovel(8)), novels)
-        assertEquals(listOf(ConversationAction.Anchor(message.id)), actions)
+        assertEquals(CardOrigin.Message(message.conversationId, message.id), cards.single().origin)
     }
 
     @Test

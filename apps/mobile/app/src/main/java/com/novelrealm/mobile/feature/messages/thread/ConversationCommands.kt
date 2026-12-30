@@ -45,22 +45,9 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
             is ConversationAction.OpenReport -> updates.submit { it.copy(reportStep = ReportStep(action.messageId)) }
             ConversationAction.DismissReport -> updates.submit { it.copy(reportStep = null) }
             is ConversationAction.Report -> report(chat.id, action.reason)
-            is ConversationAction.Anchor -> anchor(chat.id, action.id)
             is ConversationAction.ResolveNotice ->
                 removals.resolve(action.id, action.result == NrNoticeResult.Performed)
             else -> Unit
-        }
-    }
-
-    /** Opens the passage a quote comes from, or says it is gone. */
-    private suspend fun anchor(chatId: Long, messageId: Long) {
-        val result = messages.anchor(chatId, messageId, messageId in updates.snapshot().revealed)
-
-        complete(result) { anchor ->
-            updates.submit { it.copy(anchor = anchor.takeIf { found -> found.alive }) }
-
-            if (!anchor.alive) updates.notify(ConversationNotice(
-                UiText.Resource(R.string.messages_thread_passage_unavailable_message)))
         }
     }
 

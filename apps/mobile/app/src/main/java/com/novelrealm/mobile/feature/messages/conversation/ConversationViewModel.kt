@@ -99,7 +99,7 @@ internal class ConversationViewModel(
             is ConversationAction.ResolveNotice -> resolveNotice(action)
             is ConversationAction.ToggleGifFavorite ->
                 discussion.toggleGifFavorite(action.gif) { refusal -> notify(refusal.wording()) }
-            ConversationAction.AnchorOpened, ConversationAction.FieldFocused, ConversationAction.Jumped,
+            ConversationAction.FieldFocused, ConversationAction.Jumped,
             ConversationAction.DeleteConversation, is ConversationAction.RevealTime ->
                 state.update { it.settled(action) }
             else -> interact(action)

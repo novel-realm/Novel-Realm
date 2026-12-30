@@ -48,7 +48,7 @@ internal fun UnsentMessages.composed(action: ConversationAction, current: Conver
         is ConversationAction.Gif -> copy(draft = draft.withoutAttachment().copy(kind = MessageKind.GIF,
             gif = action.gif))
         is ConversationAction.Share -> copy(draft = draft.withoutAttachment().copy(kind = action.kind,
-            share = action.card, book = action.book))
+            share = action.card, book = action.book, print = action.print))
         is ConversationAction.Mention -> copy(draft = draft.withText(action.text, action.member))
         ConversationAction.CancelContext ->
             if (draft.editingId != null) withoutEdit() else copy(draft = draft.copy(reply = null))

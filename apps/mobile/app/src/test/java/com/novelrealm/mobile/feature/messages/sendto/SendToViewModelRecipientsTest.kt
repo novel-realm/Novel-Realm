@@ -8,8 +8,8 @@ import com.novelrealm.client.model.MessagingReach
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
 import com.novelrealm.mobile.core.data.messages.ConversationServices
 import com.novelrealm.mobile.core.data.messages.MessagePagingFixture
-import com.novelrealm.mobile.core.ui.sendto.SendItem
-import com.novelrealm.mobile.core.ui.sendto.SendStart
+import com.novelrealm.mobile.core.data.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendStart
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.test.runTest

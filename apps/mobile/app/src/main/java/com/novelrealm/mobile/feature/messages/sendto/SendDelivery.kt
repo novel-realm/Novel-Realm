@@ -14,7 +14,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.ui.error.catalogueText
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.sendto.Recipient
-import com.novelrealm.mobile.core.ui.sendto.SendItem
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -61,7 +61,7 @@ private fun ApiResult.Error.deliveryError(): UiText = catalogueText() ?: when (c
 }
 
 internal fun SendItem.draft(): MessageDraft = when (this) {
-    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card)
+    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card, print = print)
     is SendItem.Post -> MessageDraft(kind = MessageKind.POST, post = post)
 }
 
