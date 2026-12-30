@@ -61,7 +61,6 @@ import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
-import com.novelrealm.mobile.testing.unusedApi
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -145,7 +144,7 @@ class QuoteToolbarTest {
 
     @Test
     fun aPassageTheServerCannotKeepYetSaysWhyUnderItsActions() {
-        val unlinked = ChapterQuoteViewModel(0, QuoteRepository(FakeQuoteApi(), unusedApi()),
+        val unlinked = ChapterQuoteViewModel(0, QuoteRepository(FakeQuoteApi()),
             AnchorRepository(FakeAnnotationAnchorApi()))
 
         unlinked.onAction(ChapterQuoteAction.Select(QuoteRange.inBlock(0, 3, 10)))

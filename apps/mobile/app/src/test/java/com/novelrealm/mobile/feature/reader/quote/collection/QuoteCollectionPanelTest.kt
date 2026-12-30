@@ -26,6 +26,7 @@ import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentRequest
 import com.novelrealm.mobile.core.ui.attachment.quote.QuoteDrawer
+import com.novelrealm.mobile.core.ui.attachment.quote.QuoteReads
 import com.novelrealm.mobile.core.ui.attachment.quote.rememberQuoteDrawerState
 import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import com.novelrealm.mobile.feature.reader.chapter.ReaderContent
@@ -34,19 +35,19 @@ import com.novelrealm.mobile.feature.reader.chapter.ReaderUiState
 import com.novelrealm.mobile.feature.reader.chapter.provideThePanels
 import com.novelrealm.mobile.feature.reader.chapter.readerNavigation
 import com.novelrealm.mobile.feature.reader.page.Community
-import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
 import com.novelrealm.mobile.feature.reader.page.chapterQuotes
 import com.novelrealm.mobile.feature.reader.page.place
 import com.novelrealm.mobile.feature.reader.page.screenState
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
+import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import com.novelrealm.mobile.testing.ScreenshotRule
-import com.novelrealm.mobile.testing.unusedApi
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,11 +124,11 @@ class QuoteCollectionPanelTest {
         quotes.onDelete = { throw IOException("Offline") }
 
         showReader { request, exit ->
-            val drawer = rememberQuoteDrawerState({ _, _ ->
+            val drawer = rememberQuoteDrawerState(QuoteReads({ _, _ ->
                 ApiResult.Success(quotePage(listOf(row), totalElements = 1, totalPages = 1))
-            }, { ApiResult.Success(emptyList()) })
+            }, { ApiResult.Success(emptyList()) }, { emptyFlow() }))
 
-            QuoteDrawer(drawer, request as AttachmentRequest.Quotes, { _, _ -> null }, exit)
+            QuoteDrawer(drawer, request as AttachmentRequest.Quotes, exit)
         }
 
         val paragraph = compose.onNodeWithText(QUOTED).fetchSemanticsNode()
@@ -147,7 +148,7 @@ class QuoteCollectionPanelTest {
     fun aRemovalTheServerConfirmsStaysOutOfTheOpenDrawer() {
         val held = chapterQuotes()
         val screen = screenState(listOf(QUOTED), held)
-        val lookup = QuoteCollectionViewModel(QuoteRepository(quotes, unusedApi()))
+        val lookup = QuoteCollectionViewModel(QuoteRepository(quotes))
         var excluded = emptySet<Long>()
 
         held.place(KeptQuote(HELD, QUOTED, QuoteRange.inBlock(0, 0, QUOTED.length)))

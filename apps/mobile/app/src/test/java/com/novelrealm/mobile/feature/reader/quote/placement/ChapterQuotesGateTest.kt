@@ -11,7 +11,6 @@ import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,7 +23,7 @@ class ChapterQuotesGateTest {
     private val anchors = AnchorRepository(FakeAnnotationAnchorApi(), main.dispatcher)
     private val api = FakeQuoteApi()
     private val viewModel by lazy {
-        ChapterQuoteViewModel(CHAPTER, QuoteRepository(api, unusedApi()), anchors)
+        ChapterQuoteViewModel(CHAPTER, QuoteRepository(api), anchors)
     }
 
     @Test

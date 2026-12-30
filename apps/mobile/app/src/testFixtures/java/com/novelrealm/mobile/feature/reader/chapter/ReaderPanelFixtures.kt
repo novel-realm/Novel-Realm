@@ -30,7 +30,6 @@ import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewMode
 import com.novelrealm.mobile.feature.reader.quote.collection.QuoteCollectionViewModel
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteViewModel
 import com.novelrealm.mobile.testing.ScreenshotRule
-import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +56,7 @@ fun ScreenshotRule.provideThePanels(
 
     val updates = DiscussionUpdatesRepository(chapterLiveRepository(scope = scope), notificationRepository())
     val anchors = AnchorRepository(FakeAnnotationAnchorApi(), UnconfinedTestDispatcher())
-    val quotes = QuoteRepository(quoteApi, unusedApi())
+    val quotes = QuoteRepository(quoteApi)
     val passages = PassageRepository(FakePassageActivityApi(), FakePassageCommentApi().apply { onThread = { thread } })
     val discussion = CommentRepository(
         FakeChapterCommentApi().apply { onList = { _, _ -> chapterCommentPage(comments) } },

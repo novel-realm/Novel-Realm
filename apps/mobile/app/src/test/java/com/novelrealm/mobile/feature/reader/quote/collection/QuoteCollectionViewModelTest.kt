@@ -7,7 +7,6 @@ import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.quoteAnchor
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -26,7 +25,7 @@ class QuoteCollectionViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
     private val api = FakeQuoteApi()
-    private val viewModel = QuoteCollectionViewModel(QuoteRepository(api, unusedApi()))
+    private val viewModel = QuoteCollectionViewModel(QuoteRepository(api))
 
     @Test
     fun theChapterOfAQuoteOpensOnceFoundAndOnlyOnce() = runTest(main.dispatcher) {

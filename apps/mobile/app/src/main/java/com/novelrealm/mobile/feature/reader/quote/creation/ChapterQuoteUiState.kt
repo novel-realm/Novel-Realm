@@ -25,7 +25,8 @@ internal fun ChapterQuoteUiState.after(action: ChapterQuoteAction.OnPage): Chapt
     ChapterQuoteAction.Cancel -> copy(selection = null, error = null)
     is ChapterQuoteAction.OpenCard -> withCard(action.quote, fresh = false)
     ChapterQuoteAction.CloseCard -> copy(keptQuotes = keptQuotes.withoutCard())
-    is ChapterQuoteAction.RequestDestination -> copy(keptQuotes = keptQuotes.withDestination(action.destination))
+    ChapterQuoteAction.LeaveCard -> copy(keptQuotes = keptQuotes.onCard { departed() })
+    is ChapterQuoteAction.RequestDestination -> copy(keptQuotes = keptQuotes.onCard { boundFor(action.destination) })
 }
 
 internal data class QuoteChapter(val id: Long, val blocks: List<String>)

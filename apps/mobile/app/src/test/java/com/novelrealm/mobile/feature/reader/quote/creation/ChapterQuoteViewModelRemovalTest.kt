@@ -1,18 +1,17 @@
 package com.novelrealm.mobile.feature.reader.quote.creation
 
-import com.novelrealm.client.model.QuoteCardResponse
+import com.novelrealm.client.model.QuotePrintResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.AnchorRepository
 import com.novelrealm.mobile.core.data.anchor.FakeAnnotationAnchorApi
-import com.novelrealm.mobile.core.data.carddesign.toDesign
+import com.novelrealm.mobile.core.data.card.prints.image.cardFields
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.passage.FakeQuoteApi
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.chapterQuote
 import com.novelrealm.mobile.core.data.passage.quote
-import com.novelrealm.mobile.core.data.quotecard.CardLook
-import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.data.quotecreation.QuoteCreations
 import com.novelrealm.mobile.core.data.quotecreation.QuoteOwner
 import com.novelrealm.mobile.core.data.session.AccountKey
@@ -21,7 +20,6 @@ import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.kept.OpenQuoteCard
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +32,11 @@ import org.junit.Test
 class ChapterQuoteViewModelRemovalTest {
     @get:Rule val main = MainDispatcherRule()
 
-    private val design = QuoteCard(CardLook(CardTemplateId.VOILE), rewrite = "Rain")
+    private val recipe = CardRecipe(words = CardText(rewrite = "Rain"))
     private val response = quote(1, 3, 7, "The rain").let {
-        it.copy(card = QuoteCardResponse(design.toDesign(), "rain.jpg", it.createdAt), publishedPostId = 8)
+        val print = QuotePrintResponse(it.createdAt, 1350, 3, "card.jpg", "rain.jpg", recipe.cardFields(), 1080)
+
+        it.copy(print = print, publishedPostId = 8)
     }
 
     private val kept = KeptQuote.of(response, QuoteRange.inBlock(0, 0, 8))
@@ -44,7 +44,7 @@ class ChapterQuoteViewModelRemovalTest {
     private val detached = mutableListOf<Long>()
     private val accounts = MutableStateFlow<AccountKey?>(AccountKey("mira"))
     private val api = FakeQuoteApi().apply { onDelete = { deleted += it } }
-    private val quotes = QuoteRepository(api, unusedApi()) { detached += it }
+    private val quotes = QuoteRepository(api) { detached += it }
     private val anchors = AnchorRepository(FakeAnnotationAnchorApi())
     private val model by lazy { ChapterQuoteViewModel(7, quotes, anchors, QuoteOwner(accounts)) }
 
@@ -172,10 +172,11 @@ class ChapterQuoteViewModelRemovalTest {
 
         model.onAction(ChapterQuoteAction.NoticeEnded(notice, undo = true))
 
-        val restored = chapter.quotes.single().source()
+        val restored = chapter.quotes.single().source
 
-        assertEquals(design, restored?.design)
-        assertEquals("rain.jpg", restored?.photoUrl)
+        assertEquals(recipe, restored?.print?.recipe)
+        assertEquals("rain.jpg", restored?.print?.photo)
+        assertEquals("card.jpg", restored?.print?.imageUrl)
         assertEquals(8L, restored?.postId)
         assertEquals(emptyList<Long>(), deleted)
         assertEquals(emptyList<Long>(), detached)

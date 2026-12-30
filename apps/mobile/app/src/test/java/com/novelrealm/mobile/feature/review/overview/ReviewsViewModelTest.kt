@@ -3,7 +3,6 @@ package com.novelrealm.mobile.feature.review.overview
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.novelrealm.client.model.ReviewResponse
-import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
 import com.novelrealm.client.model.UpsertReviewRequest
 import com.novelrealm.mobile.core.data.account.Restriction
@@ -202,7 +201,7 @@ internal class ReviewsViewModelTest : ReviewsViewModelTestBase() {
         assertEquals("Superbe", draft.myBody)
         assertNull(draft.myReview)
         assertTrue(draft.canSave)
-        assertEquals(listOf(PostChange.Detached(SocialPostKind.REVIEW, 9L)), detached)
+        assertEquals(listOf(PostChange.ReviewDetached(9L)), detached)
     }
 
     @Test

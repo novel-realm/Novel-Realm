@@ -1,8 +1,6 @@
 package com.novelrealm.mobile.feature.reader.quote.kept
 
-import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.QuoteResponse
-import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 
@@ -11,15 +9,11 @@ data class KeptQuote(
     val id: Long,
     val text: String,
     val range: QuoteRange,
-    val card: QuoteCardResponse? = null,
-    val publishedPostId: Long? = null,
-    val passage: CardPassage? = null,
+    val source: CardSource? = null,
 ) {
-    internal fun source(): CardSource? = passage?.let { CardSource.saved(it, id, publishedPostId, card) }
-
     companion object {
         fun of(quote: QuoteResponse, range: QuoteRange) =
-            KeptQuote(quote.id, quote.quotedText, range, quote.card, quote.publishedPostId, CardPassage.from(quote))
+            KeptQuote(quote.id, quote.quotedText, range, CardSource.of(quote))
     }
 }
 
@@ -27,9 +21,27 @@ enum class QuoteDestination { Customize, Share }
 
 /**
  * The card open on [quote]. [fresh] offers to take back the quote just made instead of deleting it. The [destination]
- * asked for waits until the server knows the quote.
+ * asked for waits until the server knows the quote. [awaited] is a card La Forge flies back to when it closes.
  */
-data class OpenQuoteCard(val quote: KeptQuote, val fresh: Boolean = false, val destination: QuoteDestination? = null)
+data class OpenQuoteCard(
+    val quote: KeptQuote,
+    val fresh: Boolean = false,
+    val destination: QuoteDestination? = null,
+    val awaited: Boolean = false,
+) {
+    /** The first destination asked for holds until the card leaves for it. */
+    fun boundFor(destination: QuoteDestination): OpenQuoteCard = copy(destination = this.destination ?: destination)
+
+    /**
+     * The card left for its destination. It stays open under La Forge, on a quote that is no longer the one just made;
+     * the sharing sheet takes its place.
+     */
+    fun departed(): OpenQuoteCard? =
+        if (destination == QuoteDestination.Customize) OpenQuoteCard(quote, awaited = true) else null
+
+    /** The reader left the page: the card closes, unless they are coming back to it. */
+    fun pageLeft(): OpenQuoteCard? = if (awaited) copy(awaited = false) else null
+}
 
 /**
  * The open chapter's quotes in reading order, with the [card] open on one of them. [observed] is the last list placed
@@ -85,7 +97,5 @@ data class KeptQuotes(
 
     fun withoutCard(): KeptQuotes = copy(card = null)
 
-    /** The first destination asked for holds until the card leaves for it. */
-    fun withDestination(destination: QuoteDestination): KeptQuotes =
-        copy(card = card?.copy(destination = card.destination ?: destination))
+    fun onCard(change: OpenQuoteCard.() -> OpenQuoteCard?): KeptQuotes = copy(card = card?.change())
 }

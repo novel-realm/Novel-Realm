@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.network.dataOrNull
 import com.novelrealm.mobile.core.network.isTransient
 import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 import com.novelrealm.mobile.core.ui.backstack.toRoute
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.TracedRoute
@@ -92,6 +93,7 @@ data class ReaderNavigation(
     val palette: ReactionPalette,
     val onOpenUser: (Long) -> Unit = {},
     val onCreateCard: (CardSource) -> Unit = {},
+    val onOpenCard: (ShownCard) -> Unit = {},
     /** “Send in a message” for the chapter read: the root opens its sheet over the reader. */
     val onSendTo: (MessageShareResponse) -> Unit = {},
     /** Opens the sharing sheet with the saved quote and its current design. */

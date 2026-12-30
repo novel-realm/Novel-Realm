@@ -16,7 +16,6 @@ import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuotes
 import com.novelrealm.mobile.feature.reader.quote.selection.QuotePosition
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import com.novelrealm.mobile.testing.MainDispatcherRule
-import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
@@ -59,7 +58,7 @@ class ChapterQuoteViewModelTest {
     }
 
     private val anchors = AnchorRepository(FakeAnnotationAnchorApi())
-    private val quotes = QuoteRepository(quoteApi, unusedApi())
+    private val quotes = QuoteRepository(quoteApi)
     private val viewModel by lazy { ChapterQuoteViewModel(CHAPTER_ID, quotes, anchors) }
 
     private val emptyState = ChapterQuoteUiState()
