@@ -1,16 +1,16 @@
 package com.novelrealm.mobile.feature.profile.quotes.panel
 
 import com.novelrealm.client.model.SocialPostKind
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.data.publication.socialPost
-import com.novelrealm.mobile.core.data.quotecard.CardLook
-import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.data.card.shown.CardAuthor
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
 import com.novelrealm.mobile.core.ui.noticequeue.PendingCommit
 import com.novelrealm.mobile.feature.profile.paging.ProfilePage
 import org.junit.Assert.assertEquals
@@ -143,7 +143,7 @@ class ProfileQuotesUiStateTest {
     @Test
     fun pinningMovesTheCardFirstAndOnce() {
         val tile = saved(1, postId = 9)
-        val state = ProfileQuotesUiState(page = page(saved(2, postId = null), tile)).pinning(tile)
+        val state = ProfileQuotesUiState(page = page(saved(2, postId = null), tile)).copy(pinned = tile)
 
         assertEquals(listOf(1L, 2L), state.ordered.map { it.id })
     }
@@ -151,26 +151,27 @@ class ProfileQuotesUiStateTest {
     @Test
     fun unpinningPutsTheCardBackInItsPlace() {
         val tile = saved(1, postId = 9)
-        val state = ProfileQuotesUiState(page = page(saved(2, postId = null), tile), pinned = tile).unpinned(tile)
+        val state = ProfileQuotesUiState(page = page(saved(2, postId = null), tile), pinned = tile).copy(pinned = null)
 
         assertEquals(listOf(2L, 1L), state.ordered.map { it.id })
     }
 
     @Test
-    fun aCardEditedElsewherePrintsAgainUnderANewKey() {
+    fun aCardJustMadeOnThisPhoneShowsBeforeTheServerHasIt() {
+        val made = CardPrint(local = "sea.jpg", createdAt = "2026-12-06T12:00:00Z")
         val tile = saved(1, postId = null)
-        val edited = tile.copy(design = QuoteCard(look = CardLook(CardTemplateId.VOILE)))
 
-        assertNotEquals(cardKey(tile, pinned = false), cardKey(edited, pinned = false))
-        assertEquals(cardKey(tile, pinned = false), cardKey(tile.copy(), pinned = false))
+        assertEquals(made, tile.live(mapOf(1L to made)).print)
+        assertEquals(tile, tile.live(mapOf(2L to made)))
     }
 
     @Test
-    fun reprintingForgetsOnlyTheChangedCard() {
-        val keys = listOf(saved(1, postId = null), saved(2, postId = null)).map { cardKey(it, pinned = false) }
-        val state = ProfileQuotesUiState(unprinted = keys.toSet()).reprinting(setOf(keys[0]))
+    fun theOwnerOpensTheirQuoteAndAVisitorThePublication() {
+        val author = CardAuthor(7, "Margaux", null)
 
-        assertEquals(setOf(keys[1]), state.unprinted)
+        assertEquals(CardOrigin.Quote(1), saved(1, postId = 9).shown()?.origin)
+        assertEquals(CardOrigin.Post(41), published(41).copy(author = author).shown()?.origin)
+        assertNull(published(41).copy(postId = null, author = author).shown())
     }
 
     @Test
