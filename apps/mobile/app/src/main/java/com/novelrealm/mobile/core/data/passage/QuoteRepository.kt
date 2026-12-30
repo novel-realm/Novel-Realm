@@ -1,17 +1,14 @@
 package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.api.QuoteApi
-import com.novelrealm.client.api.QuoteCardApi
 import com.novelrealm.client.model.ChapterQuoteResponse
 import com.novelrealm.client.model.CreateQuoteRequest
 import com.novelrealm.client.model.NovelQuoteCountResponse
 import com.novelrealm.client.model.PageResponseQuoteResponse
 import com.novelrealm.client.model.QuoteAnchorResponse
-import com.novelrealm.client.model.QuoteCardDesign
-import com.novelrealm.client.model.QuoteCardResponse
+import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.core.data.anchor.alsoLogMismatch
 import com.novelrealm.mobile.core.data.anchor.logAnchorMismatch
-import com.novelrealm.mobile.core.data.carddesign.CardDesignServer
 import com.novelrealm.mobile.core.data.chapterquotes.ChapterQuoteStore
 import com.novelrealm.mobile.core.data.quotecreation.QuoteCreation
 import com.novelrealm.mobile.core.data.quotecreation.QuoteCreations
@@ -29,34 +26,28 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
 
 /** The quotes of a page: the list of the server is numbered, page after page. */
 internal const val QUOTES_PER_PAGE = 20
 
-private const val JPEG = "image/jpeg"
 private const val CHANGES_BUFFER = 16
 
 internal data class QuoteChange(val id: Long, val deleted: Boolean = false)
 
 /**
  * The quotes of the member and their cards. A quote carries the anchor of its passage, which the server refuses when
- * its own text hashes otherwise: [mismatchLog] receives that refusal. [onDeleted] learns of each quote gone, removed
- * on this phone or on another, for the posts that show it.
+ * its own text hashes otherwise. Only the author's quote lists can supply a new print.
  */
 class QuoteRepository internal constructor(
     private val quoteApi: QuoteApi,
-    private val cardApi: QuoteCardApi,
     private val cache: ChapterQuoteStore? = null,
     internal val submissions: QuoteSubmissions = QuoteSubmissions(),
-    private val mismatchLog: (String) -> Unit = ::logAnchorMismatch,
+    private val received: (List<QuoteResponse>) -> Unit = {},
     onDeleted: (Long) -> Unit = {},
-) : CardDesignServer {
+) {
     private val changes = MutableSharedFlow<QuoteChange>(extraBufferCapacity = CHANGES_BUFFER)
 
-    /** A profile behind the reader or La Forge follows confirmed saves, card edits and deletions. */
+    /** A profile behind the reader or La Forge follows confirmed quote saves and deletions. */
     internal val changed: SharedFlow<QuoteChange> = changes.asSharedFlow()
 
     private val reportDeletion: suspend (Long) -> Unit = { id ->
@@ -68,7 +59,13 @@ class QuoteRepository internal constructor(
         val fetch = suspend {
             safeApiCall {
                 submissions.settle(::send)
-                quoteApi.listInChapter(chapterId)
+
+                val owner = cache?.owner
+                val rows = quoteApi.listInChapter(chapterId)
+
+                if (owner == cache?.owner) received(rows.map { it.quote })
+
+                rows
             }
         }
 
@@ -76,12 +73,16 @@ class QuoteRepository internal constructor(
             ?: flow { fetch().dataOrNull()?.let { emit(prepare(it)) } }
     }
 
-    internal suspend fun keep(chapterId: Long, request: CreateQuoteRequest): ApiResult<QuoteCreation> {
-        val first = send(submissions.open(chapterId, request))
+    internal suspend fun keep(
+        chapterId: Long,
+        request: CreateQuoteRequest,
+        cancelled: () -> Boolean = { false },
+    ): ApiResult<QuoteCreation> {
+        val first = send(submissions.open(chapterId, request, cancelled))
 
         // The quote of an answer lost earlier was shown and deleted since: these words make another one.
-        return if (first is ApiResult.Error && first.settlesSubmission) {
-            send(submissions.open(chapterId, request))
+        return if (first is ApiResult.Error && first.settlesSubmission && !cancelled()) {
+            send(submissions.open(chapterId, request, cancelled))
         } else first
     }
 
@@ -89,7 +90,7 @@ class QuoteRepository internal constructor(
     private suspend fun send(submission: QuoteSubmission): ApiResult<QuoteCreation> {
         val owner = cache?.owner
         val result = safeApiCall { QuoteCreations.keep(quoteApi, submission) }
-            .alsoLogMismatch(submission.chapterId, submission.request.blockIndex, mismatchLog)
+            .alsoLogMismatch(submission.chapterId, submission.request.blockIndex, ::logAnchorMismatch)
 
         when (result) {
             is ApiResult.Error -> if (result.writeFate == WriteFate.Refused) submissions.close(submission)
@@ -115,7 +116,9 @@ class QuoteRepository internal constructor(
      */
     suspend fun list(filter: QuoteFilter, page: Int): ApiResult<PageResponseQuoteResponse> = safeApiCall {
         submissions.settle(::send)
-        quoteApi.list(
+
+        val owner = cache?.owner
+        val result = quoteApi.list(
             novelId = filter.novelId,
             q = filter.query?.takeIf { it.isNotBlank() },
             sort = filter.sort,
@@ -124,6 +127,10 @@ class QuoteRepository internal constructor(
             size = QUOTES_PER_PAGE,
             novelIds = filter.novelIds.toList().ifEmpty { null },
         )
+
+        if (owner == cache?.owner) received(result.content)
+
+        result
     }
 
     suspend fun counts(): ApiResult<List<NovelQuoteCountResponse>> = safeApiCall {
@@ -141,7 +148,8 @@ class QuoteRepository internal constructor(
 
             if (result is ApiResult.Success || result is ApiResult.Error && result.isGone) {
                 cache?.removed(owner, quoteId)
-                reportDeletion(quoteId)
+
+                if (owner == cache?.owner) reportDeletion(quoteId)
             }
 
             result
@@ -153,26 +161,6 @@ class QuoteRepository internal constructor(
     /** Marks the quote as a spoiler, or takes the mark back; its publication follows. */
     suspend fun markSpoiler(quoteId: Long, spoiler: Boolean): ApiResult<Unit> = safeApiCall {
         if (spoiler) quoteApi.markSpoiler(quoteId) else quoteApi.unmarkSpoiler(quoteId)
-    }
-
-    override suspend fun saveCard(quoteId: Long, design: QuoteCardDesign): ApiResult<QuoteCardResponse> =
-        save(quoteId) { cardApi.save(quoteId, design) }
-
-    override suspend fun uploadCardPhoto(quoteId: Long, jpeg: ByteArray): ApiResult<QuoteCardResponse> = save(quoteId) {
-        cardApi.savePhoto(quoteId, MultipartBody.Part.createFormData("image", "photo.jpg",
-            jpeg.toRequestBody(JPEG.toMediaType())))
-    }
-
-    private suspend fun save(quoteId: Long, send: suspend () -> QuoteCardResponse): ApiResult<QuoteCardResponse> {
-        val owner = cache?.owner
-        val result = safeApiCall(send)
-
-        if (result is ApiResult.Success) {
-            cache?.savedCard(owner, quoteId, result.data)
-            changes.emit(QuoteChange(quoteId))
-        }
-
-        return result
     }
 }
 

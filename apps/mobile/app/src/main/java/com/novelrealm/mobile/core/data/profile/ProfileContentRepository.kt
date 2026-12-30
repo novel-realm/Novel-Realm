@@ -28,8 +28,13 @@ class ProfileContentRepository(
     suspend fun posts(memberId: Long, kinds: List<SocialPostKind>, cursor: String?, preview: Boolean = false) =
         safeApiCall { feed.memberPosts(memberId, cursor, kind = kinds, preview = preview) }
 
-    /** One post of a profile, with the rights [posts] reads the others with. */
-    suspend fun post(postId: Long, preview: Boolean = false) = safeApiCall { feed.post(postId, preview) }
+    /**
+     * One published quote with the card a profile shows, the one its author gives it today where the Fil keeps that of
+     * the day it was published, and with the rights [posts] reads the others with.
+     */
+    suspend fun quote(postId: Long, preview: Boolean = false) = safeApiCall { feed.profileQuote(postId, preview) }
+
+    suspend fun revealQuote(postId: Long) = safeApiCall { feed.profileQuote(postId, reveal = true) }
 
     suspend fun revealPost(postId: Long) = safeApiCall { feed.reveal(postId) }
 

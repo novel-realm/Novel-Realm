@@ -4,11 +4,7 @@ import com.novelrealm.client.model.ChapterRefResponse
 import com.novelrealm.client.model.PostBookResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.cardprint.composition.testWording
 import com.novelrealm.mobile.core.data.publication.socialPost
-import com.novelrealm.mobile.core.data.quotecard.CardLook
-import com.novelrealm.mobile.core.data.quotecard.CardTemplateId
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,18 +17,13 @@ class CardPassageTest {
         chapterTitle = ref.title, coverImageUrl = null, novelId = 9, title = "A book",
         chapterRef = ref, novelRef = null)
     private val quote = post.copy(content = post.content?.copy(quotedText = "The sea rises.", quoteId = 7), book = book)
-    private val wording = testWording
-    private val design = QuoteCard(CardLook(CardTemplateId.VOILE))
 
     @Test
     fun theCardPrintsTheSourceNumberAndKeepsThePositionForItsSavedDesign() {
         val passage = requireNotNull(CardPassage.from(quote))
 
-        val decimal = UiText.Resource(R.string.ui_chapter_decimal_label, listOf("374", "5"))
-
         assertEquals(377, passage.chapter)
-        assertEquals(wording.text(R.string.common_chapter_number, decimal),
-            wording.words(passage, design, null).details)
+        assertEquals(374.5, passage.sourceNumber)
     }
 
     @Test
@@ -68,6 +59,7 @@ class CardPassageTest {
         val unnamed = book.copy(chapterRef = null, chapterUnnumbered = true)
         val passage = requireNotNull(CardPassage.from(quote.copy(book = unnamed)))
 
-        assertEquals(wording.text(R.string.common_chapter_label), wording.words(passage, design, null).details)
+        assertNull(passage.sourceNumber)
+        assertEquals(UiText.Raw(passage.novel), passage.reference)
     }
 }

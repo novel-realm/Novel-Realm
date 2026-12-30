@@ -5,15 +5,14 @@ import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.NovelRefResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.bookcard.displayChapterNumber
 import com.novelrealm.mobile.core.ui.bookcard.displayNumber
-import com.novelrealm.mobile.core.ui.novel.chapterNumberArgument
+import com.novelrealm.mobile.core.ui.card.picture.passageReference
 import kotlinx.serialization.Serializable
 
 /**
- * The passage a quote card prints. [chapter] is the position used to find a saved design. The printed number comes
+ * The passage a quote card prints. [chapter] is the position used to find a saved draft. The printed number comes
  * from the locator, the reader or, for a draft saved without either, the position.
  */
 @Serializable
@@ -29,9 +28,7 @@ data class CardPassage(
     val chapterRef: ChapterRefResponse? = null,
     val sourceNumber: Double? = displayChapterNumber(chapterRef, chapter)?.toDouble(),
 ) {
-    val reference: UiText get() = sourceNumber?.let {
-        UiText.Resource(R.string.ui_card_reference_label, listOf(novel, chapterNumberArgument(it)))
-    } ?: UiText.Raw(novel)
+    val reference: UiText get() = passageReference(novel, sourceNumber)
 
     /** The card a message carries for the owner's quote [quoteId] of this passage. */
     fun messageShare(quoteId: Long) = MessageShareResponse(blockIndex = null, chapterId = chapterRef?.chapterId,

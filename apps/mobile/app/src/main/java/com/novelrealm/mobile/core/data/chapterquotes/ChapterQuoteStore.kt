@@ -1,10 +1,8 @@
 package com.novelrealm.mobile.core.data.chapterquotes
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.novelrealm.client.model.ChapterQuoteResponse
 import com.novelrealm.client.model.CreateQuoteRequest
-import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.core.database.Chapter_quoteQueries
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
@@ -147,12 +145,6 @@ class ChapterQuoteStore(
         } finally {
             deleting.update { Removals(it.ids - id) }
         }
-    }
-
-    internal suspend fun savedCard(owner: ProfileKey.Account?, id: Long, card: QuoteCardResponse) = edit(owner) {
-        val kept = byId(id).awaitAsOneOrNull()?.body?.let(::decode) ?: return@edit
-
-        keep(kept.copy(quote = kept.quote.copy(card = card)))
     }
 
     private suspend fun edit(started: ProfileKey.Account?, change: suspend Chapter_quoteQueries.() -> Unit) {

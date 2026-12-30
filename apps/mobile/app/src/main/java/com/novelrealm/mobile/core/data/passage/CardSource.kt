@@ -1,51 +1,42 @@
 package com.novelrealm.mobile.core.data.passage
 
 import com.novelrealm.client.model.MessageShareResponse
-import com.novelrealm.client.model.QuoteCardResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.data.carddesign.toCard
-import com.novelrealm.mobile.core.data.carddesign.toDesign
-import com.novelrealm.mobile.core.data.quotecard.QuoteCard
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.prints.image.live
+import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
+import kotlinx.serialization.Serializable
 
-/**
- * Where a quote card comes from: a kept quote, by [quoteId], and by [postId] once published. [design] is the card the
- * server keeps for the quote, drawn on the photo at [photoUrl] when it has one.
- */
+/** A quote and the print to show or attach, with an optional link to its publication. */
+@Serializable
 data class CardSource(
     val passage: CardPassage,
     val quoteId: Long? = null,
     val postId: Long? = null,
-    val design: QuoteCard? = null,
-    val photoUrl: String? = null,
-    val cardUpdatedAt: String? = null,
+    val print: CardPrint? = null,
 ) {
-    /** The send sheet prints the same saved card as the gallery, even on a device without a local design. */
-    fun messageShare(): MessageShareResponse? {
-        val id = quoteId ?: return null
-        val card = if (design != null && cardUpdatedAt != null) {
-            QuoteCardResponse(design.toDesign(), photoUrl, cardUpdatedAt)
-        } else null
+    /** With the card this phone holds, when it is newer than the one the server gave. */
+    fun live(held: CardPrint?): CardSource = copy(print = held.live(print))
 
-        return passage.messageShare(id).copy(card = card)
-    }
+    /** The share a message carries for a quote of the member's own, null while the server does not know the quote. */
+    fun messageShare(): MessageShareResponse? = quoteId?.let(passage::messageShare)
 
     companion object {
-        fun of(quote: QuoteResponse) = saved(CardPassage.from(quote), quote.id, quote.publishedPostId, quote.card)
+        fun of(quote: QuoteResponse) =
+            CardSource(CardPassage.from(quote), quote.id, quote.publishedPostId, quote.print?.toCardPrint())
 
         fun of(post: SocialPostResponse): CardSource? = CardPassage.from(post)?.let { post.source(it) }
 
         internal fun tile(post: SocialPostResponse): CardSource = post.source(CardPassage.tile(post))
 
         private fun SocialPostResponse.source(passage: CardPassage) =
-            saved(passage, content?.quoteId, id, content?.card)
+            CardSource(passage, content?.quoteId, id, content?.print?.toCardPrint())
 
-        internal fun of(share: MessageShareResponse): CardSource? = CardPassage.from(share)?.let {
-            saved(it, share.quoteId, null, share.card)
-        }
-
-        internal fun saved(passage: CardPassage, quote: Long?, post: Long?, card: QuoteCardResponse?) =
-            CardSource(passage, quote, post, design = card?.design?.toCard(), photoUrl = card?.photoUrl,
-                cardUpdatedAt = card?.updatedAt)
+        /** The card a message shares, with the [print] it leaves with while the server has not answered. */
+        internal fun of(share: MessageShareResponse, print: CardPrint? = null): CardSource? =
+            CardPassage.from(share)?.takeIf { share.quoteId != null }?.let {
+                CardSource(it, share.quoteId, print = print ?: share.print?.toCardPrint())
+            }
     }
 }

@@ -1,5 +1,6 @@
-package com.novelrealm.mobile.core.ui.sendto
+package com.novelrealm.mobile.core.data.sendto
 
+import com.novelrealm.mobile.core.ui.sendto.Recipient
 import kotlinx.serialization.Serializable
 
 @Serializable

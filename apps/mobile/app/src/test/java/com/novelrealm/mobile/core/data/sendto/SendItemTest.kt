@@ -1,4 +1,4 @@
-package com.novelrealm.mobile.core.ui.sendto
+package com.novelrealm.mobile.core.data.sendto
 
 import com.novelrealm.client.model.PostContentResponse
 import com.novelrealm.client.model.SocialPostResponse

@@ -5,7 +5,6 @@ import com.novelrealm.mobile.core.data.passage.QuoteRepository
 import com.novelrealm.mobile.core.data.passage.chapterQuote
 import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.database.DatabaseFixture
-import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -22,7 +21,7 @@ class ChapterQuoteStorePlacementTest {
         val db = DatabaseFixture.open()
         val api = FakeQuoteApi()
         val store = ChapterQuoteStore(db.handler, { 1L }, Json, flowOf(Unit))
-        val quotes = QuoteRepository(api, unusedApi(), store)
+        val quotes = QuoteRepository(api, store)
         val row = chapterQuote(quote(31, 1, 12, "sea"), 0, "The blue sea")
         val placing = CompletableDeferred<Unit>()
         val finish = CompletableDeferred<Unit>()
