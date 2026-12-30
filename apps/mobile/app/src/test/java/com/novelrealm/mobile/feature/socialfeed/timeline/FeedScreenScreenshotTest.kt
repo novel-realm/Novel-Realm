@@ -28,6 +28,7 @@ import com.novelrealm.client.model.SocialActorResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.shown.asArticle
 import com.novelrealm.mobile.core.data.account.MemberApiFixture
 import com.novelrealm.mobile.core.data.composer.ComposerRepository
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
@@ -80,7 +81,7 @@ class FeedScreenScreenshotTest {
         var replies = 0
         val events = ArticleEvents({}, {}, {}, {}, {}, reply = { replies++ }, share = {}, send = {})
 
-        screenshots.show { PostArticle(marker, events) }
+        screenshots.show { PostArticle(marker.asArticle(), events) }
 
         compose.onNodeWithText(resources.getString(R.string.feed_post_deleted_message)).assertIsDisplayed()
         compose.onNodeWithText(original.author.pseudo).assertDoesNotExist()
@@ -102,7 +103,7 @@ class FeedScreenScreenshotTest {
         var reveals = 0
         val events = ArticleEvents({}, {}, {}, { reveals++ }, {})
 
-        screenshots.show { PostArticle(marker, events) }
+        screenshots.show { PostArticle(marker.asArticle(), events) }
 
         compose.onNodeWithText(resources.getString(R.string.kit_spoiler_beyond_label)).assertIsDisplayed()
         compose.onNodeWithText(resources.getString(R.string.kit_spoiler_reveal_label)).performClick()
@@ -116,7 +117,7 @@ class FeedScreenScreenshotTest {
         val compose = screenshots.compose
         val resources = compose.activity.resources
 
-        screenshots.show { PostArticle(detached, ArticleEvents({}, {}, {}, {}, {})) }
+        screenshots.show { PostArticle(detached.asArticle(), ArticleEvents({}, {}, {}, {}, {})) }
 
         compose.onNodeWithText(resources.getString(R.string.feed_review_deleted_message)).assertIsDisplayed()
         compose.onNodeWithText("Caption").assertIsDisplayed()
@@ -132,7 +133,7 @@ class FeedScreenScreenshotTest {
         val compose = screenshots.compose
         val label = compose.activity.getString(R.string.common_deleted_account_label)
 
-        screenshots.show { PostArticle(anonymous, ArticleEvents({}, {}, {}, {}, {})) }
+        screenshots.show { PostArticle(anonymous.asArticle(), ArticleEvents({}, {}, {}, {}, {})) }
 
         compose.onNodeWithText("Chapter twelve").assertIsDisplayed()
         compose.onNodeWithText(label).assertIsDisplayed().assertHasNoClickAction()

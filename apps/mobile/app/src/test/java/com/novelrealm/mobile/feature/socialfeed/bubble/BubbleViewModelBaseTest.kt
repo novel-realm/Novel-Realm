@@ -4,14 +4,13 @@ import com.novelrealm.client.api.ComposerApi
 import com.novelrealm.client.api.SocialPublicationApi
 import com.novelrealm.client.model.ComposerContextResponse
 import com.novelrealm.client.model.CreateSocialPostRequest
-import com.novelrealm.client.model.UpdateSocialPostRequest
-import com.novelrealm.mobile.core.data.communitybook.OpenedBook
-import com.novelrealm.mobile.core.data.communitypick.LinkAnswer
-import com.novelrealm.mobile.core.data.communitypick.LinkedBook
-import com.novelrealm.mobile.core.data.publication.PostEdits
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.client.model.SuggestedChapter
+import com.novelrealm.client.model.UpdateSocialPostRequest
+import com.novelrealm.mobile.core.data.communitybook.OpenedBook
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
+import com.novelrealm.mobile.core.data.communitypick.LinkAnswer
+import com.novelrealm.mobile.core.data.communitypick.LinkedBook
 import com.novelrealm.mobile.core.data.communitypick.linkNovel
 import com.novelrealm.mobile.core.data.communitypick.readNovel
 import com.novelrealm.mobile.core.data.composer.ComposerDraftStore
@@ -23,6 +22,8 @@ import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.composer.PostSources
 import com.novelrealm.mobile.core.data.outbox.OutboxServers
 import com.novelrealm.mobile.core.data.outbox.PostOutboxRepository
+import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.data.publication.PostEdits
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.database.DatabaseFixture
@@ -127,7 +128,7 @@ internal open class BubbleViewModelBaseTest {
             PostEdits(posts, { OpenedBook.Novel(tides.novel.id) }, { _, _ ->
                 linkGate?.await()
                 linked
-            }))
+            }), CardSource::of)
 
         return BubbleViewModel(repository, drafts(), outbox, sources).apply { onAction(BubbleAction.Start(entry)) }
     }
