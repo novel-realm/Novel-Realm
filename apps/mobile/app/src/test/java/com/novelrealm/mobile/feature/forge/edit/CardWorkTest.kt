@@ -1,0 +1,76 @@
+package com.novelrealm.mobile.feature.forge.edit
+
+import com.novelrealm.mobile.core.data.card.recipe.CardGround
+import com.novelrealm.mobile.core.data.card.recipe.CardLook
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class CardWorkTest {
+    private val start = CardWork(sized(1f))
+
+    @Test
+    fun aChangeCanBeUndoneThenRedone() {
+        val changed = start.edited(sized(1.2f))
+
+        assertFalse(start.canUndo)
+        assertEquals(start.draft, changed.undone().draft)
+        assertEquals(changed.draft, changed.undone().redone().draft)
+        assertFalse(changed.undone().canUndo)
+        assertFalse(changed.undone().redone().canRedo)
+    }
+
+    @Test
+    fun aChangeAfterAnUndoForgetsWhatWasUndone() {
+        val other = start.edited(sized(1.2f)).undone().edited(sized(.8f))
+
+        assertFalse(other.canRedo)
+        assertEquals(start.draft, other.undone().draft)
+    }
+
+    @Test
+    fun fiftyStepsAreKept() {
+        val work = (1..60).fold(start) { work, step -> work.edited(sized(step / 100f)) }
+        val back = generateSequence(work) { it.undone().takeIf { _ -> it.canUndo } }.toList()
+
+        assertEquals(51, back.size)
+        assertEquals(sized(.1f), back.last().draft)
+    }
+
+    @Test
+    fun editsOfOneThreadThatFollowEachOtherAreOneStep() {
+        val typed = start.edited(sized(1.1f), "note", 1_000).edited(sized(1.2f), "note", 1_800)
+        val rested = typed.edited(sized(1.3f), "note", 2_701)
+
+        assertEquals(start.draft, typed.undone().draft)
+        assertEquals(sized(1.2f), rested.undone().draft)
+        assertEquals(sized(1.2f), typed.edited(sized(1.3f), "size", 1_900).undone().draft)
+    }
+
+    @Test
+    fun movingTheClockBackDoesNotMergeTwoSizeChanges() {
+        val first = start.edited(sized(.74f), "size", 3_601_000)
+        val second = first.edited(sized(1.29f), "size", 3_000)
+
+        assertEquals(first.draft, second.undone().draft)
+        assertEquals(second.draft, second.undone().redone().draft)
+    }
+
+    @Test
+    fun nothingChangedIsNoStep() = assertSame(start, start.edited(start.draft, "size", 5))
+
+    @Test
+    fun theLastGroundWithAPictureIsRemembered() {
+        val half = start.edited(on(CardGround.HALF))
+
+        assertEquals(CardGround.HALF, half.edited(on(CardGround.PLAIN)).edited(on(CardGround.GLOW)).ground)
+        assertEquals(CardGround.COVER, CardWork(on(CardGround.PLAIN)).ground)
+    }
+
+    private fun sized(size: Float) = CardDraft(CardRecipe(CardLook(style = "ciel", size = size)))
+
+    private fun on(ground: CardGround) = CardDraft(CardRecipe(CardLook(ground = ground)))
+}
