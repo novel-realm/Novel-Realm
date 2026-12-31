@@ -50,7 +50,6 @@ import com.novelrealm.mobile.feature.reader.page.ReaderEmptyFooter
 import com.novelrealm.mobile.feature.reader.page.ReaderLoading
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
-import com.novelrealm.mobile.feature.reader.page.Reflow
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlay
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
@@ -142,10 +141,6 @@ private fun ReaderScreenState.act(action: ReaderAction, scope: CoroutineScope, o
         ReaderAction.OpenQuotes -> chrome.openQuotes()
         is ReaderAction.Quote -> quote.selectParagraph(action.blockIndex)
         is ReaderAction.Seek -> scope.launch { seek(action.fraction) }
-        is ReaderAction.UpdatePreferences, ReaderAction.ResetPreferences -> {
-            beforeReflow = Reflow(page.topAnchor(), page.type)
-            onAction(action)
-        }
         else -> onAction(action)
     }
 }

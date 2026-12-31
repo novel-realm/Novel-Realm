@@ -75,6 +75,23 @@ class ChapterList internal constructor(
 
     internal var type by mutableStateOf<PageType?>(null)
 
+    private var originalLine: PageOpening.Kept? = null
+
+    /** Keep measuring from the original line until the list moves away from the last placement. */
+    internal fun reflow(next: PageType) {
+        if (type == next) return
+
+        val previous = originalLine?.takeIf {
+            target(it) == (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset)
+        }
+        val place = previous ?: if (type == null) null else kept()
+
+        type = next
+        originalLine = place
+
+        if (place != null) requestScrollTo(place)
+    }
+
     /** Whether the page took its opening place: a list restored after a rotation takes it again. */
     internal var placed = false
 
@@ -249,13 +266,10 @@ class ChapterList internal constructor(
             save = { page ->
                 if (!page.visit.initialized) return@mapSaver emptyMap()
 
-                val anchor = page.topAnchor()
-                val (index, offset) = page.target(anchor)
-                val top = page.state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset
+                val place = page.kept()
 
-                mapOf(KEPT_BLOCK to anchor?.block, KEPT_OFFSET to anchor?.offset, KEPT_BELOW to page.belowText(),
-                    KEPT_WIDTH to page.lineSize.width, KEPT_HEIGHT to page.lineSize.height,
-                    KEPT_SHIFT to (top?.let { -it - offset } ?: 0))
+                mapOf(KEPT_BLOCK to place.anchor?.block, KEPT_OFFSET to place.anchor?.offset, KEPT_BELOW to place.below,
+                    KEPT_WIDTH to place.lineSize.width, KEPT_HEIGHT to place.lineSize.height, KEPT_SHIFT to place.shift)
             },
             restore = { values ->
                 val anchor = (values[KEPT_BLOCK] as? Int)?.let { TextAnchor(it, values[KEPT_OFFSET] as? Int ?: 0) }
@@ -268,21 +282,31 @@ class ChapterList internal constructor(
     }
 }
 
+private fun ChapterList.kept(): PageOpening.Kept {
+    val anchor = topAnchor()
+    val (index, offset) = target(anchor)
+    val top = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset
+
+    return PageOpening.Kept(anchor, belowText(), lineSize, top?.let { -it - offset } ?: 0)
+}
+
 /** How far down the end of the chapter the screen starts, in pixels; null while a part of the text shows. */
 private fun ChapterList.belowText(): Int? =
     state.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index >= endItem }?.let { -it.offset }
 
-/** Shows [anchor] at the top from the next layout, the first one included. */
-internal fun ChapterList.requestScrollTo(anchor: TextAnchor?, shift: Int = 0) {
-    val (index, offset) = target(anchor)
-
-    state.requestScrollToItem(index, offset + shift)
-}
-
 /** Shows the page where it was left, from the next layout, the first one included. */
 internal fun ChapterList.requestScrollTo(kept: PageOpening.Kept) {
-    if (kept.below != null) state.requestScrollToItem(endItem, kept.below)
-    else requestScrollTo(kept.anchor, if (kept.lineSize == lineSize) kept.shift else 0)
+    val (index, offset) = target(kept)
+
+    state.requestScrollToItem(index, offset)
+}
+
+private fun ChapterList.target(kept: PageOpening.Kept): Pair<Int, Int> {
+    if (kept.below != null) return endItem to kept.below
+
+    val (index, offset) = target(kept.anchor)
+
+    return index to (offset + if (kept.lineSize == lineSize) kept.shift else 0)
 }
 
 /** The item and its scroll offset that bring [position] to the top of the list, the heading for the start. */

@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -131,12 +130,6 @@ private fun ReadingPositionEffect(uiState: ReaderUiState, screen: ReaderScreenSt
 
         launch { screen.followReading(opening, uiState.openedToRead) }
         screen.trackReadingPosition(chapter.id) { send(it) }
-    }
-
-    // A change of the type that leaves the page as it was, a theme, keeps no line to restore.
-    LaunchedEffect(uiState.preferences, screen) {
-        withFrameNanos { }
-        screen.beforeReflow = null
     }
 
     if (uiState.failure != null) ReadOnEffect(uiState.failure, screen, onAction)

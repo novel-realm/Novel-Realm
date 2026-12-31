@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.ui.emoji.palette.ReactionPalette
-import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.feature.reader.chapter.NO_COMMENT
 import com.novelrealm.mobile.feature.reader.passage.text.NO_BLOCK
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuotes
@@ -135,9 +134,6 @@ class PassageFocus(val requestedBlock: Int = NO_BLOCK, val discussionComment: Lo
     }
 }
 
-/** The first line on screen before a change of the type of the page, null for its top, and the type it was in. */
-internal data class Reflow(val anchor: TextAnchor?, val type: PageType?)
-
 /**
  * The state of the reader's interface for one chapter: the [blocks] of its text, the chrome, the list of the page, the
  * swipe and the passage in focus.
@@ -177,9 +173,6 @@ class ReaderScreenState internal constructor(
      * comments are asked for then, as most readings never reach them.
      */
     val discussionNear: Boolean get() = discussionTop > 0
-
-    /** The first line on screen before the type changed, kept on screen in the type that follows. */
-    internal var beforeReflow: Reflow? = null
 
     /**
      * Whether the page took its opening place, which its first composition gives it. The page keeps it, so that the

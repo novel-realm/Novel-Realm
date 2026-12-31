@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
@@ -224,6 +226,41 @@ class ReaderScreenScreenshotTest {
 
         assertEquals(listOf(false, true, false, true),
             actions.filterIsInstance<ReaderAction.Covered>().map { it.covered })
+    }
+
+    @Test
+    fun tryingSeveralTextSizesAndReturningToTheFirstKeepsTheSamePartialLine() {
+        val words = paragraphs.joinToString(" ").repeat(8)
+        val state = mutableStateOf(read.copy(chapter = read.chapter?.copy(content = words),
+            opening = ChapterPosition(0, 3953)))
+        val compose = screenshots.compose
+        screenshots.provideThePanels(NO_CHAPTER_ID)
+        screenshots.show {
+            ReaderContent(state.value, navigation, { action ->
+                if (action is ReaderAction.UpdatePreferences) {
+                    state.value = state.value.copy(preferences = action.transform(state.value.preferences))
+                }
+            })
+        }
+
+        val passage = compose.onNodeWithText(words)
+        val before = passage.fetchSemanticsNode().positionInRoot.y
+        assertTrue(before < 0f)
+
+        passage.performClick()
+        compose.onNodeWithContentDescription(text(R.string.reader_bar_settings_description)).performClick()
+        val slider = compose.onNodeWithContentDescription(text(R.string.reader_settings_text_size_label))
+
+        for (size in listOf(20f, 24f, 28f, 21f, 17f)) {
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(size) }
+            compose.waitForIdle()
+            assertEquals(size.toInt(), state.value.preferences.fontSize)
+
+            if (size == 28f) assertTrue(passage.fetchSemanticsNode().positionInRoot.y < before)
+        }
+
+        compose.onNodeWithContentDescription(text(R.string.common_close)).performClick()
+        assertEquals(before, passage.fetchSemanticsNode().positionInRoot.y)
     }
 
     @Test
