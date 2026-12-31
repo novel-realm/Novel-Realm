@@ -48,23 +48,33 @@ internal fun attachmentChapterLine(title: String, chapterNumber: Number?, short:
     if (chapterNumber == null || chapterNumber.toDouble() < 0) return chapterLine(title, null)
 
     val number = numberLabel(chapterNumber, short)
-    val heading = title.trim().withoutChapterPrefix(chapterNumber)
+    val heading = title.chapterHeading(chapterNumber)
 
     return if (heading.isEmpty()) number
     else UiText.Resource(R.string.ui_attachment_chapter_label, listOf(number, heading))
 }
 
-private fun String.withoutChapterPrefix(number: Number): String {
+internal fun String.chapterHeading(number: Number): String {
+    val title = trim()
+    val heading = title.withoutChapterPrefix(number)
+
+    return if (heading == title) title else heading.withoutChapterPrefix(number, repeated = true)
+}
+
+private fun String.withoutChapterPrefix(number: Number, repeated: Boolean = false): String {
     val match = LeadingNumber.find(this) ?: return this
     val digits = match.groupValues[1]
     val start = match.value.substringBefore(digits).trim().trimEnd('.').lowercase()
     val prefix = digits.replace(',', '.').toDoubleOrNull()?.let(::formatChapterNumber)
 
-    return if (start in ChapterPrefixes && prefix == formatChapterNumber(number)) {
-        val rest = substring(match.range.last + 1).trimStart(' ', '.', ':', '-', '–', '—')
+    if (start !in ChapterPrefixes || prefix != formatChapterNumber(number)) return this
 
-        if (start.isEmpty()) rest else rest.removePrefix("$digits:").trimStart()
-    } else this
+    val rest = substring(match.range.last + 1).trimStart()
+
+    // A bare number can belong to the title, as in "Chapter 7 - 7 Wonders".
+    if (repeated && start.isEmpty() && rest.isNotEmpty() && rest.first() !in ".:-–—") return this
+
+    return rest.trimStart(' ', '.', ':', '-', '–', '—')
 }
 
 /**

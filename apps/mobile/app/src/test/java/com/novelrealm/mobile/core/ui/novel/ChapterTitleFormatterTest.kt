@@ -89,6 +89,19 @@ class ChapterTitleFormatterTest {
     }
 
     @Test
+    fun attachmentsDropRepeatedNumbersWithDifferentSeparatorsOnlyWhenTheyMatch() {
+        val label = UiText.Resource(R.string.common_chapter_number_short, listOf("42"))
+        val expected = attachmentChapterLine("Sum of its Parts", 42)
+
+        assertEquals(expected, attachmentChapterLine("Chapter 42 - 42. Sum of its Parts", 42))
+        assertEquals(UiText.Resource(R.string.ui_attachment_chapter_label, listOf(label, "42 Wonders")),
+            attachmentChapterLine("Chapter 42 - 42 Wonders", 42))
+        assertEquals(expected, attachmentChapterLine("42: Ch. 42 — Sum of its Parts", 42))
+        assertEquals(attachmentChapterLine("42.5 Miles", 42), attachmentChapterLine("Chapter 42 - 42.5 Miles", 42))
+        assertEquals(attachmentChapterLine("420 Miles", 42), attachmentChapterLine("Chapter 42 - 420 Miles", 42))
+    }
+
+    @Test
     fun theChapterLineShowsTheNumberOnce() {
         assertEquals(UiText.Resource(R.string.common_chapter_number, listOf("7")), chapterLine(" ", CHAPTER_NUMBER))
         assertEquals(
