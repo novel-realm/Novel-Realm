@@ -38,7 +38,7 @@ data class ShownCard(
     val author: CardAuthor? = null,
     val date: String? = null,
 ) {
-    /** The member's own card, while the quote it comes from is there: they can change it and send it. */
+    /** The member's own card, while the quote it comes from is there: they can send it. */
     val shareable: Boolean get() = author == null && source.quoteId != null
 
     companion object {

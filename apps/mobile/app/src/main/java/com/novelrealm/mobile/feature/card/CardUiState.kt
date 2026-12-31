@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.card
 import android.net.Uri
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.data.card.prints.styles.matchingStyle
+import com.novelrealm.mobile.core.data.card.shown.CardOrigin
 import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -33,8 +34,8 @@ internal data class CardUiState(
         val recipe = card.source.print?.recipe
 
         return when {
-            card.shareable -> CardMiddle.CUSTOMIZE
-            recipe == null -> null
+            card.origin is CardOrigin.Quote && card.shareable -> CardMiddle.CUSTOMIZE
+            card.author == null || recipe == null -> null
             recipe.matchingStyle(styles) != null -> CardMiddle.KEPT
             else -> CardMiddle.KEEP
         }
