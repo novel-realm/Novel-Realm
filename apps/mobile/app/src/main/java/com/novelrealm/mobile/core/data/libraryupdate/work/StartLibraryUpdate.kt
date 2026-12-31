@@ -8,3 +8,7 @@ class StartLibraryUpdate(private val start: suspend (categoryId: Long?) -> Boole
 
     suspend fun await(categoryId: Long?): Boolean = start(categoryId)
 }
+
+class StartMetadataUpdate(private val start: suspend () -> Boolean) {
+    suspend fun await(): Boolean = start()
+}

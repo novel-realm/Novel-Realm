@@ -58,7 +58,6 @@ internal fun advancedSearchScreen(
     return advancedPreferences(backgroundActivity {}, state) {}
 }
 
-/** Mihon's order: the verbose logging on its own, then the background activity, the data and the network. */
 @Composable
 internal fun advancedPreferences(background: BackgroundActivity, network: AdvancedSettingsUiState,
     onAction: (AdvancedSettingsAction) -> Unit): List<Preference> = listOf(
@@ -78,6 +77,10 @@ internal fun advancedPreferences(background: BackgroundActivity, network: Advanc
             stringResource(R.string.settings_clear_database_summary)), onClick = background.onClearDatabase),
     )),
     networkPreferences(network, onAction),
+    Preference.Group(stringResource(R.string.settings_library_title), listOf(
+        Preference.Text(stringResource(R.string.settings_refresh_covers_label),
+            onClick = { onAction(AdvancedSettingsAction.RefreshCovers) }),
+    )),
 )
 
 @Composable

@@ -2121,6 +2121,7 @@
     <string name="settings_user_agent_label">Agent utilisateur par défaut</string>
     <string name="settings_user_agent_reset_label">Réinitialiser l’agent utilisateur par défaut</string>
     <string name="settings_user_agent_invalid_message">Agent utilisateur invalide</string>
+    <string name="settings_refresh_covers_label">Actualiser les couvertures de la bibliothèque</string>
     <string name="settings_verbose_logging_label">Rapports détaillés</string>
     <string name="settings_verbose_logging_summary">Inclut les requêtes aux sites et leurs vérifications Cloudflare dans les traces système (réduit les performances de l’application)</string>
     <string name="settings_restart_required_message">Nécessite un redémarrage de l’application pour prendre effet</string>
