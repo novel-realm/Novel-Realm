@@ -169,7 +169,8 @@ private fun shelvesChoice(@StringRes title: Int, setting: DownloadShelves, state
     val entries = state.shelfOptions.associate { it.key to (it.name ?: defaultName) }
 
     return Preference.MultiChoice(stringResource(title), state.keysOf(setting), entries,
-        { onAction(DownloadSettingsAction.PickShelves(setting, it)) })
+        { onAction(DownloadSettingsAction.PickShelves(setting, it)) },
+        stringResource(R.string.settings_library_update_no_shelf_label))
 }
 
 @Composable

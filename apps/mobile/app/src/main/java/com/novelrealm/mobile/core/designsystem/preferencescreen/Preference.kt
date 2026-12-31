@@ -38,9 +38,10 @@ sealed interface Preference {
         override val subtitle: String? get() = options.subtitle ?: entries[value]
     }
 
+    /** Several values picked in a dialog of checkboxes; its subtitle is their labels, or [none] without any. */
     data class MultiChoice(override val title: String, val values: Set<String>, val entries: Map<String, String>,
-        val onChange: (Set<String>) -> Unit, override val visible: Boolean = true) : Item {
-        override val subtitle: String? get() = entries.filterKeys { it in values }.values.joinToString()
+        val onChange: (Set<String>) -> Unit, val none: String, override val visible: Boolean = true) : Item {
+        override val subtitle: String get() = entries.filterKeys { it in values }.values.joinToString().ifEmpty { none }
     }
 
     data class Slider(val setting: SliderSetting, val value: Int, val onChange: (Int) -> Unit,

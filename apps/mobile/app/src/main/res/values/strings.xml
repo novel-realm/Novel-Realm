@@ -2884,6 +2884,7 @@
     <string name="settings_library_update_metadata_label">Automatically refresh metadata</string>
     <string name="settings_library_update_metadata_summary">Check for new cover and details when updating library</string>
     <string name="settings_library_update_smart_label">Smart update</string>
+    <string name="settings_library_update_smart_off_label">Disabled</string>
     <string name="settings_library_update_skip_unread_label">Skip novels with unread chapter(s)</string>
     <string name="settings_library_update_skip_completed_label">Skip novels with “Completed” status</string>
     <string name="settings_library_update_skip_unstarted_label">Skip unstarted novels</string>

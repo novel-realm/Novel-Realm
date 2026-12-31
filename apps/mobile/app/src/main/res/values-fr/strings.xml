@@ -2213,6 +2213,7 @@
     <string name="settings_library_update_metadata_label">Actualiser automatiquement les métadonnées</string>
     <string name="settings_library_update_metadata_summary">Vérifier s’il y a une nouvelle couverture ou un nouveau synopsis lors des mises à jour de la bibliothèque</string>
     <string name="settings_library_update_smart_label">Mise à jour intelligente</string>
+    <string name="settings_library_update_smart_off_label">Désactivée</string>
     <string name="settings_library_update_skip_unread_label">Exclure s’il reste des chapitres à lire</string>
     <string name="settings_library_update_skip_completed_label">Exclure si le statut est « Terminé »</string>
     <string name="settings_library_update_skip_unstarted_label">Exclure si la lecture n’a pas débuté</string>

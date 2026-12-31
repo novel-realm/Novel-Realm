@@ -24,7 +24,6 @@ object NrLayout {
     val hairline = 1.dp
     val focusStroke = 2.dp
     val resultPadding = 14.dp
-    val logoPadding = 56.dp
 
     fun pageGutter(availableWidth: Dp): Dp = when {
         availableWidth >= 840.dp -> NrSpace.section

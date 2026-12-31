@@ -14,6 +14,7 @@ import com.novelrealm.mobile.core.designsystem.theme.preferenceTitle
 import com.novelrealm.mobile.core.designsystem.preference.InfoWidget
 import com.novelrealm.mobile.core.designsystem.preference.ListPreference
 import com.novelrealm.mobile.core.designsystem.preference.ListPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preference.TogglePreference
@@ -38,8 +39,8 @@ private fun PreferenceWidget(item: Preference.Item) {
         is Preference.Switch -> SwitchPreferenceWidget(TogglePreference(item.title, item.checked, item.options),
             item.onChange)
         is Preference.Choice<*> -> ChoiceWidget(item)
-        is Preference.MultiChoice -> MultiSelectListPreferenceWidget(ListPreference(item.title, item.entries),
-            item.values, onChange = item.onChange)
+        is Preference.MultiChoice -> MultiSelectListPreferenceWidget(ListPreference(item.title, item.entries,
+            PreferenceOptions(item.subtitle)), item.values, onChange = item.onChange)
         is Preference.Slider -> BaseSliderItem(item.setting.copy(labelStyle = MaterialTheme.typography.preferenceTitle),
             item.value, item.onChange, Modifier.padding(MaterialTheme.padding.medium))
         is Preference.EditText -> EditTextPreferenceWidget(item.title, item.value, item.onChange)
