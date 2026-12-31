@@ -12,5 +12,4 @@ data class ReaderSettingsUiState(
     val preferences: ReaderSettings = ReaderSettings.DEFAULT, val resetId: Long? = null,
     val spoilers: SpoilerMode? = null,
     val spoilerError: ApiResult.Error? = null,
-    val privateReading: Boolean = false,
 )

@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.data.account.MemberRepository
-import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettingsEditor
 import com.novelrealm.mobile.core.network.ApiResult
@@ -23,15 +22,11 @@ import kotlinx.coroutines.launch
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
 /**
- * The reading comfort settings of Profile › Reading. The reader tunes the same ones from its own sheet: both go through
- * the same preferences, so the two screens agree without effort, and the sync carries the change like any other
- * synced preference. The spoiler setting lives with the member's social preferences, which the server's gate reads,
- * so that the web and the app agree.
+ * The display settings follow the reader. The account keeps the spoiler setting for both clients.
  */
 class ReaderSettingsViewModel(
     preferences: ReaderPreferences,
     private val members: MemberRepository,
-    private val base: BasePreferences,
 ) : ViewModel() {
 
     private val editor = ReaderSettingsEditor(preferences)
@@ -39,14 +34,13 @@ class ReaderSettingsViewModel(
     private var attempt: () -> Unit = ::readSpoilers
 
     val uiState: StateFlow<ReaderSettingsUiState> =
-        combine(editor.changes, spoilers, base.incognitoMode.changes()) {
-            (settings, resetId), spoiler, privateReading ->
-            ReaderSettingsUiState(settings, resetId, spoiler.mode, spoiler.error, privateReading)
+        combine(editor.changes, spoilers) { (settings, resetId), spoiler ->
+            ReaderSettingsUiState(settings, resetId, spoiler.mode, spoiler.error)
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = ReaderSettingsUiState(preferences.settings(), privateReading = base.incognitoMode.get()),
+            initialValue = ReaderSettingsUiState(preferences.settings()),
         )
 
     init {
@@ -60,8 +54,6 @@ class ReaderSettingsViewModel(
             is ReaderSettingsAction.ResolveReset -> editor.resolve(action.id, action.undo)
             is ReaderSettingsAction.Spoilers -> chooseSpoilers(action.mode)
             ReaderSettingsAction.RetrySpoilers -> attempt()
-            is ReaderSettingsAction.PrivateReading -> base.incognitoMode.set(action.enabled)
-            ReaderSettingsAction.Back -> Unit
         }
     }
 
@@ -94,8 +86,7 @@ class ReaderSettingsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                ReaderSettingsViewModel(container.readerPreferences, container.memberRepository,
-                    container.basePreferences)
+                ReaderSettingsViewModel(container.readerPreferences, container.memberRepository)
             }
         }
     }

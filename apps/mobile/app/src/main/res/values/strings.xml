@@ -2531,7 +2531,6 @@
     <string name="reader_settings_text_size_value">%1$d sp</string>
     <!-- Heading for display preferences. -->
     <string name="reader_private_label">Private reading</string>
-    <string name="reader_private_summary">Your progress, reading time and history won’t be saved. Bookmarks and social activity still work. Sites can still see requests.</string>
     <string name="reader_settings_display_heading">Display</string>
     <!-- Label for the reading background choices. -->
     <string name="reader_settings_background_label">Reading background</string>

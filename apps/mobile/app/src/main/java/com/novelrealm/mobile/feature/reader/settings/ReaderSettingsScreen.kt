@@ -83,9 +83,6 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
         stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE)
 
     return listOf(
-        Preference.Switch(stringResource(R.string.reader_private_label), state.privateReading,
-            { onAction(ReaderSettingsAction.PrivateReading(it)) },
-            PreferenceOptions(subtitle = stringResource(R.string.reader_private_summary))),
         Preference.Group(stringResource(R.string.reader_settings_display_heading), listOf(
             Preference.Choice(stringResource(R.string.reader_settings_background_label), prefs.theme,
                 ReaderTheme.entries.associateWith { stringResource(it.labelResource()) },

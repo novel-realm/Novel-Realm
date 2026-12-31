@@ -7,7 +7,6 @@ import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.preference.reader.ReaderFont
-import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.preference.reader.ReaderTheme
@@ -26,7 +25,6 @@ import java.io.IOException
 class ReaderSettingsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    private val base = BasePreferences(InMemoryPreferenceStore())
     private val sent = mutableListOf<SocialPreferencesRequest>()
     private var reading = true
 
@@ -53,23 +51,9 @@ class ReaderSettingsViewModelTest {
         showStats = false, accent = null, pinnedPostId = null, spoilers = spoilers)
 
     @Test
-    fun privateReadingSurvivesAReaderDisplayResetAndReopeningSettings() = runTest {
-        val store = ReaderPreferences(InMemoryPreferenceStore())
-        val model = ReaderSettingsViewModel(store, members(), base)
-
-        model.onAction(ReaderSettingsAction.PrivateReading(true))
-        model.onAction(ReaderSettingsAction.Reset)
-
-        val reopened = ReaderSettingsViewModel(store, members(), base)
-
-        assertEquals(true, reopened.uiState.value.privateReading)
-        assertEquals(emptyList<SocialPreferencesRequest>(), sent)
-    }
-
-    @Test
     fun theSpoilerSettingShowsTheChoiceOfTheAccountAndSavesANewOne() = runTest {
         val store = ReaderPreferences(InMemoryPreferenceStore())
-        val model = ReaderSettingsViewModel(store, members(SpoilerMode.ALWAYS), base)
+        val model = ReaderSettingsViewModel(store, members(SpoilerMode.ALWAYS))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
         assertEquals(SpoilerMode.ALWAYS, model.uiState.value.spoilers)
@@ -83,7 +67,7 @@ class ReaderSettingsViewModelTest {
     @Test
     fun aSpoilerChoiceTheServerRefusesGoesBackToTheLastOne() = runTest {
         val store = ReaderPreferences(InMemoryPreferenceStore())
-        val model = ReaderSettingsViewModel(store, members(offline = true), base)
+        val model = ReaderSettingsViewModel(store, members(offline = true))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
         model.onAction(ReaderSettingsAction.Spoilers(SpoilerMode.NEVER))
@@ -101,7 +85,7 @@ class ReaderSettingsViewModelTest {
     fun aSpoilerSettingThatCouldNotBeReadSaysWhyUntilARetryReadsIt() = runTest {
         reading = false
 
-        val model = ReaderSettingsViewModel(ReaderPreferences(InMemoryPreferenceStore()), members(), base)
+        val model = ReaderSettingsViewModel(ReaderPreferences(InMemoryPreferenceStore()), members())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
         assertNull(model.uiState.value.spoilers)
@@ -122,7 +106,7 @@ class ReaderSettingsViewModelTest {
             fullscreen = false, margin = 32, inTextComments = false, inTextReactions = true, inTextQuotes = false)
         store.set(before)
 
-        val model = ReaderSettingsViewModel(store, members(), base)
+        val model = ReaderSettingsViewModel(store, members())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
         model.onAction(ReaderSettingsAction.Reset)
@@ -140,7 +124,7 @@ class ReaderSettingsViewModelTest {
         val store = ReaderPreferences(InMemoryPreferenceStore())
         store.update { it.copy(margin = 38) }
 
-        val model = ReaderSettingsViewModel(store, members(), base)
+        val model = ReaderSettingsViewModel(store, members())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.onAction(ReaderSettingsAction.Reset)
 

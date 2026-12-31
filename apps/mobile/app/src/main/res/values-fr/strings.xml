@@ -1911,7 +1911,6 @@
     <string name="reader_settings_text_size_label">Taille du texte</string>
     <string name="reader_settings_text_size_value">%1$d sp</string>
     <string name="reader_private_label">Lecture privée</string>
-    <string name="reader_private_summary">La progression, le temps de lecture et l’historique ne sont pas enregistrés. Les signets et les interactions restent actifs. Les sites voient toujours les requêtes.</string>
     <string name="reader_settings_display_heading">Affichage</string>
     <string name="reader_settings_background_label">Fond de lecture</string>
     <string name="reader_settings_font_label">Police</string>
