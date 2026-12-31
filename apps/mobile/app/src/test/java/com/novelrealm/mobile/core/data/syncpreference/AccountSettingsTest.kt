@@ -25,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -238,6 +239,30 @@ class AccountSettingsTest {
         assertEquals("\"clair\"", saved["reader.themeId"])
         assertEquals("\"sans\"", saved["reader.fontId"])
         assertEquals(ReaderSettings.DEFAULT, reading.settings())
+    }
+
+    @Test
+    fun aResetAtTheEndOfAStreamOfEditsAlwaysReachesTheDatabase() = runTest {
+        val app = Start(backgroundScope)
+        app.signIn(READER)
+
+        val reading = ReaderPreferences(app.settings.store)
+
+        testScheduler.runCurrent()
+
+        for (size in 18..28) {
+            reading.update { it.copy(theme = ReaderTheme.SEPIA, fontSize = size) }
+            yield()
+        }
+
+        reading.set(ReaderSettings.DEFAULT)
+        testScheduler.runCurrent()
+
+        val saved = SyncedPreferenceRepository(databases.handler).getAll()
+
+        assertEquals(ReaderSettings.DEFAULT, reading.settings())
+        assertEquals("\"clair\"", saved["reader.themeId"])
+        assertEquals("17", saved["reader.fontSize"])
     }
 
     @Test

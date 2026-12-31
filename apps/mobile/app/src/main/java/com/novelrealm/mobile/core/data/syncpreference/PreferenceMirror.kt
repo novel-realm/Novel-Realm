@@ -10,11 +10,13 @@ import com.novelrealm.mobile.core.preference.account.put
 import com.novelrealm.mobile.core.preference.synced.SyncedPreferenceKey
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -58,11 +60,26 @@ class PreferenceMirror(
     private inner class ProfileChanges(private val profile: ProfileKey) {
         private val edits = MutableStateFlow(emptyMap<String, String>())
 
-        /** Resume from a fresh query after a local edit so an older snapshot cannot overwrite it. */
+        /** Read the latest batch after each write, even if another edit arrived before the observer could restart. */
         suspend fun mirror() {
-            edits.map { it.isEmpty() }.distinctUntilChanged().collectLatest { idle ->
-                if (idle) pull() else save()
+            while (currentCoroutineContext().isActive) {
+                val batch = edits.value
+
+                if (batch.isEmpty()) {
+                    pullUntilEdited()
+                } else {
+                    repository.setAll(batch)
+                    edits.update { now -> now.filter { (key, value) -> batch[key] != value } }
+                }
             }
+        }
+
+        /** Stop the old query on the first local change. Resume from a fresh snapshot after the write. */
+        private suspend fun pullUntilEdited() = coroutineScope {
+            val observer = launch { pull() }
+
+            edits.first { it.isNotEmpty() }
+            observer.cancel()
         }
 
         private suspend fun pull() {
@@ -72,15 +89,6 @@ class PreferenceMirror(
                 synchronized(this) {
                     if (edits.value.isEmpty()) files.of(profile).take(values)
                 }
-            }
-        }
-
-        private suspend fun save() {
-            while (edits.value.isNotEmpty()) {
-                val batch = edits.value
-
-                repository.setAll(batch)
-                edits.update { now -> now.filter { (key, value) -> batch[key] != value } }
             }
         }
 
