@@ -79,12 +79,46 @@ class GroundChangeTest {
     }
 
     @Test
-    fun anotherGroundKeepsTheFramingAndANewPictureStartsAfresh() {
+    fun tappingTheCoverAgainKeepsItsFramingAndTheManualChoices() {
+        val sky = CardStyle.GREAT_SKY.look
+        val look = sky.copy(ink = CardColor.PALE, place = CardPlace.TOP)
+        val framing = CardPicture(panX = 12, panY = 64, zoom = 80, chosen = true)
+        val card = CardRecipe(look, picture = framing)
+
+        val automatic = card.copy(picture = framing.copy(chosen = false))
+
+        assertEquals(card, card.picturing(CardPicture(), CardGround.COVER, sky))
+        assertEquals(card, automatic.picturing(CardPicture(), CardGround.COVER, sky))
+    }
+
+    @Test
+    fun aCoverChosenByHandOutlastsThePaintingOfAKeptStyle() {
+        val sky = CardStyle.GREAT_SKY.look
+        val painted = CardRecipe(sky).wear(sky, "vesuvius")
+        val cover = painted.picturing(CardPicture(), CardGround.COVER, sky)
+
+        assertEquals(CardPicture(chosen = true), cover.wear(sky, "vesuvius").picture)
+        assertEquals("vesuvius", CardRecipe(sky).wear(sky, "vesuvius").picture.painting)
+    }
+
+    @Test
+    fun anotherGroundKeepsTheFramingAndANewPictureKeepsOnlyTheZoom() {
         val card = CardRecipe(CardStyle.GREAT_SKY.look, picture = CardPicture(panX = 10, panY = 90, zoom = 20))
         val photo = CardPicture(PictureSource.PHOTO)
+        val painting = CardPicture(PictureSource.PAINTING, "vesuvius")
+        val pictures = listOf(CardPicture(), photo, painting)
 
         assertEquals(card.picture, card.onto(CardGround.HALF, card.look).picture)
-        assertEquals(photo, card.picturing(photo, CardGround.HALF, card.look).picture)
+
+        for (source in pictures) {
+            val framed = card.copy(picture = source.copy(zoom = 80, panX = 25, panY = 70))
+
+            for (next in pictures - source) {
+                val changed = framed.picturing(next, CardGround.HALF, card.look)
+
+                assertEquals(next.copy(chosen = true, zoom = 80), changed.picture)
+            }
+        }
     }
 
     @Test

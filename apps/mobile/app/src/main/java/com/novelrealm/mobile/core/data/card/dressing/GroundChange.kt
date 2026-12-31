@@ -18,9 +18,12 @@ internal fun CardRecipe.onto(ground: CardGround, style: CardLook): CardRecipe =
  * A painting carries the colours chosen by hand onto its ground. A cover or photo replacing a picture starts
  * with the colours of the style again.
  */
-internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, style: CardLook): CardRecipe = copy(
-    picture = picture.copy(chosen = true),
-    look = when {
+internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, style: CardLook): CardRecipe {
+    if (look.ground.pictured && picture.source == PictureSource.COVER && this.picture.source == picture.source) {
+        return copy(picture = this.picture.copy(chosen = true))
+    }
+
+    val next = when {
         !look.ground.pictured -> look.onto(ground, style)
         picture.source == PictureSource.PAINTING -> look.onto(look.ground, style)
         else -> look.copy(
@@ -28,8 +31,10 @@ internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, styl
             tint = if (look.tint == style.tint) look.tint else CardColor.AUTO,
             place = CardPlace.AUTO,
         )
-    },
-)
+    }
+
+    return copy(picture = picture.copy(chosen = true, zoom = this.picture.zoom), look = next)
+}
 
 /**
  * The look on another [ground]: what makes the [style] stays, the page around the words, the strips, the window and
