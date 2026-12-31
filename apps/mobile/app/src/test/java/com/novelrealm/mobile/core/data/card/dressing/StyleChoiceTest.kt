@@ -28,6 +28,17 @@ class StyleChoiceTest {
     }
 
     @Test
+    fun anAwakeningNoticeLeadsWithSystemEvenWithoutBrackets() {
+        val message = "Votre talent s’éveille. Il vous reste dix secondes pour choisir."
+
+        assertEquals(CardStyle.SYSTEM, SentenceShape.of(message).styles.first())
+        assertEquals(SentenceShape.SYSTEM, SentenceShape.of("Ta compétence s'éveille !"))
+        assertEquals(SentenceShape.SYSTEM, SentenceShape.of("Your skill has awakened."))
+        assertNotEquals(SentenceShape.SYSTEM, SentenceShape.of("Votre talent pour le dessin s’éveille enfin."))
+        assertNotEquals(SentenceShape.SYSTEM, SentenceShape.of("Le village s’éveille."))
+    }
+
+    @Test
     fun aMessageOfTheSystemIsKnownByItsShape() {
         listOf(
             "[You have slain a Dormant Beast.]", "【Ding! A new skill awakens】", "Level: 12", "Niveau 4 atteint.",

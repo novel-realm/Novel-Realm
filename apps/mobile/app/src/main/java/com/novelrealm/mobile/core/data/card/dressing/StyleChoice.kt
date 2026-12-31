@@ -25,7 +25,7 @@ private val LOUD_VOICES = QUIET_VOICES + listOf(CardVoice.EPIC, CardVoice.POSTER
 private val MIXED_TINTS = listOf(CardColor.AUTO, CardColor.KEY, CardColor.MID, CardColor.DEEP, CardColor.PALE,
     CardColor.PAPER, CardColor.SECOND)
 
-/** What a message of the « System » looks like: brackets, a level or a statistic, a name in capitals. */
+/** What a message of the « System » looks like: brackets, levels, statistics, awakenings, names in capitals. */
 private val SYSTEM_SIGNS = listOf(
     Regex("""[\[【<][^\]】>]*\p{L}[^\]】>]*[\]】>]"""),
     Regex(
@@ -33,6 +33,8 @@ private val SYSTEM_SIGNS = listOf(
             """[\s\u00A0\u202F]*(:|up\b|\d)""",
         RegexOption.IGNORE_CASE,
     ),
+    Regex("""\b(votre|ton|ta)\s+(talent|compétence|pouvoir|don)\s+s['’]éveille\b""", RegexOption.IGNORE_CASE),
+    Regex("""\byour\s+(talent|skill|ability|power)\s+(has\s+)?awaken(s|ed)\b""", RegexOption.IGNORE_CASE),
     Regex("""\p{Lu}{3,}([ '’-]+\p{Lu}{2,})+"""),
 )
 
