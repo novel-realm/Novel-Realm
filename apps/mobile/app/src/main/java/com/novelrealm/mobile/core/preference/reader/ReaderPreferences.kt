@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** The reading comfort settings, one preference each; all of them follow the member between devices. */
+/** The reader settings follow the member between devices except for the local volume controls. */
 class ReaderPreferences(private val preferenceStore: PreferenceStore) {
 
     private val defaults = ReaderSettings.DEFAULT
@@ -49,6 +49,10 @@ class ReaderPreferences(private val preferenceStore: PreferenceStore) {
     val fullscreen: Preference<Boolean> =
         preferenceStore.getBoolean(SyncedPreferenceKey.READER_FULLSCREEN.key, defaults.fullscreen)
 
+    private val volumeKeys = preferenceStore.getBoolean("reader_volume_keys", defaults.volumeKeys)
+    private val volumeKeysInverted =
+        preferenceStore.getBoolean("reader_volume_keys_inverted", defaults.volumeKeysInverted)
+
     val margin: Preference<Int> = preferenceStore.getInt(SyncedPreferenceKey.READER_MARGIN.key, defaults.margin)
 
     val inTextComments: Preference<Boolean> =
@@ -61,7 +65,7 @@ class ReaderPreferences(private val preferenceStore: PreferenceStore) {
         preferenceStore.getBoolean(SyncedPreferenceKey.IN_TEXT_QUOTES.key, defaults.inTextQuotes)
 
     private val all: List<Preference<*>> = listOf(fontSize, lineHeight, paragraphGap, font, justify, theme,
-        keepScreenOn, fullscreen, margin, inTextComments, inTextReactions, inTextQuotes)
+        keepScreenOn, fullscreen, volumeKeys, volumeKeysInverted, margin, inTextComments, inTextReactions, inTextQuotes)
 
     /** Every setting now, each held within its range whatever another device wrote. */
     fun settings(): ReaderSettings = ReaderSettings(
@@ -73,6 +77,8 @@ class ReaderPreferences(private val preferenceStore: PreferenceStore) {
         theme = theme.get(),
         keepScreenOn = keepScreenOn.get(),
         fullscreen = fullscreen.get(),
+        volumeKeys = volumeKeys.get(),
+        volumeKeysInverted = volumeKeysInverted.get(),
         margin = margin.get().coerceIn(ReaderSettings.MARGIN_RANGE.toIntRange()),
         inTextComments = inTextComments.get(),
         inTextReactions = inTextReactions.get(),
@@ -96,6 +102,8 @@ class ReaderPreferences(private val preferenceStore: PreferenceStore) {
         theme.setIfChanged(value.theme)
         keepScreenOn.setIfChanged(value.keepScreenOn)
         fullscreen.setIfChanged(value.fullscreen)
+        volumeKeys.setIfChanged(value.volumeKeys)
+        volumeKeysInverted.setIfChanged(value.volumeKeysInverted)
         margin.setIfChanged(value.margin)
         inTextComments.setIfChanged(value.inTextComments)
         inTextReactions.setIfChanged(value.inTextReactions)

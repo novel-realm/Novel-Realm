@@ -1926,6 +1926,10 @@
     <string name="reader_settings_screen_heading">Écran</string>
     <string name="reader_settings_keep_screen_on_label">Garder l’écran allumé</string>
     <string name="reader_settings_fullscreen_label">Plein écran</string>
+    <string name="reader_settings_navigation_heading">Navigation</string>
+    <string name="reader_settings_volume_label">Avancer avec les boutons de volume</string>
+    <string name="reader_settings_volume_summary">Volume bas pour descendre d’un écran, volume haut pour remonter.</string>
+    <string name="reader_settings_invert_volume_label">Inverser les boutons de volume</string>
     <string name="reader_settings_discussions_heading">Discussions</string>
     <string name="reader_settings_inline_comments_label">Commentaires dans le texte</string>
     <string name="reader_settings_paragraph_reactions_label">Réactions sous les paragraphes</string>

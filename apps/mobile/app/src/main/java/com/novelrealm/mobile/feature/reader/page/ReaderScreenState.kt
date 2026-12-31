@@ -194,7 +194,7 @@ class ReaderScreenState internal constructor(
     /** The reading percentage, or [UNMEASURED_PERCENT] until the page is laid out. */
     val percent: Int get() = page.percent
 
-    private val inDiscussion: Boolean by derivedStateOf { page.discussionShown(discussionTop) }
+    internal val inDiscussion: Boolean by derivedStateOf { page.discussionShown(discussionTop) }
 
     init {
         quote.layout.geometry = page

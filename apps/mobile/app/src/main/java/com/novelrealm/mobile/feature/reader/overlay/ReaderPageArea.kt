@@ -72,6 +72,9 @@ private val ReaderScreenState.pageTarget: PageTarget
         else -> PageTarget.TEXT
     }
 
+internal val ReaderScreenState.readingText: Boolean
+    get() = pageTarget == PageTarget.TEXT && !quote.presented && !inDiscussion
+
 internal fun ReaderScreenState.availableQuotes(index: Int): List<KeptQuote> =
     if (pageTarget == PageTarget.TEXT) quote.lines.inBlock(index) else emptyList()
 
@@ -131,7 +134,8 @@ internal fun NrAppearance.ReaderPageArea(
                 else ReaderAction.OpenNext) },
         ),
         state = screen.swipe,
-        modifier = Modifier.readerPageControls(screen),
+        modifier = Modifier.readerVolumeKeys(screen, uiState.preferences, style)
+            .readerPageControls(screen, uiState.preferences.volumeKeys),
     ) { offset ->
         // A reused paragraph can link one chapter's measured list to the next through its quote layout.
         key(screen.pageKey) {
@@ -155,7 +159,7 @@ internal fun Modifier.readerEscape(screen: ReaderScreenState) = onKeyEvent { eve
 }
 
 @Composable
-internal fun Modifier.readerPageControls(screen: ReaderScreenState): Modifier {
+internal fun Modifier.readerPageControls(screen: ReaderScreenState, volumeKeys: Boolean = false): Modifier {
     val label = stringResource(when {
         screen.quoteCard != null || screen.quote.active -> R.string.common_close
         screen.barsShown -> R.string.reader_bar_hide_controls_description
@@ -167,8 +171,10 @@ internal fun Modifier.readerPageControls(screen: ReaderScreenState): Modifier {
     val target = screen.pageTarget
 
     // Escape can be the first keystroke after a tap or after settings uncover the bars on a resized page.
-    SideEffect(target, touch) {
-        if (target == PageTarget.BARS || touch && target.dismissible) page.requestFocus()
+    val reading = volumeKeys && screen.readingText
+    val focusControls = target == PageTarget.BARS || touch && target.dismissible
+    SideEffect(target, touch, reading) {
+        if (reading || focusControls) page.requestFocus()
     }
 
     return focusRequester(page).semantics {

@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.reader.chapter
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -274,7 +274,7 @@ class ReaderScreenScreenshotTest {
 
         val store = screenshots.provideReaderSettings()
         screenshots.show {
-            val prefs by store.settingsChanges().collectAsState(store.settings())
+            val prefs by store.settingsChanges().collectAsStateWithLifecycle(store.settings())
 
             ReaderContent(state.copy(preferences = prefs), navigation, {})
         }
@@ -294,7 +294,10 @@ class ReaderScreenScreenshotTest {
             hasParent(hasAnyDescendant(hasText(title))))
 
         for (size in listOf(20f, 24f, 28f, 21f, 17f)) {
-            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(size - ReaderSettings.FONT_SIZE_RANGE.start) }
+            slider.performSemanticsAction(SemanticsActions.SetProgress) {
+                it(size - ReaderSettings.FONT_SIZE_RANGE.start)
+            }
+
             compose.waitForIdle()
             assertEquals(size.toInt(), store.settings().fontSize)
 

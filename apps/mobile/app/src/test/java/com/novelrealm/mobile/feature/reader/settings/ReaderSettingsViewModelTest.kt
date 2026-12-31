@@ -68,6 +68,7 @@ class ReaderSettingsViewModelTest {
     fun aSecondChoiceCannotReplaceAnUnconfirmedChoiceAsTheRollbackValue() = runTest {
         val pending = CompletableDeferred<Unit>()
         response = pending
+
         val model = ReaderSettingsViewModel(ReaderPreferences(InMemoryPreferenceStore()), members(offline = true))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
 
@@ -122,7 +123,8 @@ class ReaderSettingsViewModelTest {
         val store = ReaderPreferences(InMemoryPreferenceStore())
         val before = ReaderSettings(fontSize = 23, lineHeight = 2.1f, paragraphGap = 1.8f,
             font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.OLED, keepScreenOn = false,
-            fullscreen = false, margin = 32, inTextComments = false, inTextReactions = true, inTextQuotes = false)
+            fullscreen = false, margin = 32, volumeKeys = true, volumeKeysInverted = true,
+             inTextComments = false, inTextReactions = true, inTextQuotes = false)
         store.set(before)
 
         val model = ReaderSettingsViewModel(store, members())
@@ -162,7 +164,8 @@ internal fun ScreenshotRule.provideReaderSettings(): ReaderPreferences {
         override suspend fun preferences() = preferences(SpoilerMode.READING)
     }
 
-    provide(ReaderSettingsViewModel::class.java, ReaderSettingsViewModel(store, MemberRepository(profiles, unusedApi())))
+    val model = ReaderSettingsViewModel(store, MemberRepository(profiles, unusedApi()))
+    provide(ReaderSettingsViewModel::class.java, model)
 
     return store
 }

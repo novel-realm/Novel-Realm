@@ -92,6 +92,13 @@ internal fun readerPreferences(state: ReaderSettingsUiState, appearance: NrAppea
             Preference.Switch(stringResource(R.string.reader_settings_fullscreen_label), prefs.fullscreen,
                 { value -> update { it.copy(fullscreen = value) } }),
         )),
+        Preference.Group(stringResource(R.string.reader_settings_navigation_heading), listOf(
+            Preference.Switch(stringResource(R.string.reader_settings_volume_label), prefs.volumeKeys,
+                { value -> update { it.copy(volumeKeys = value) } },
+                PreferenceOptions(subtitle = stringResource(R.string.reader_settings_volume_summary))),
+            Preference.Switch(stringResource(R.string.reader_settings_invert_volume_label), prefs.volumeKeysInverted,
+                { value -> update { it.copy(volumeKeysInverted = value) } }, visible = prefs.volumeKeys),
+        )),
         Preference.Group(stringResource(R.string.reader_settings_discussions_heading),
             discussionSwitches(prefs, update) + listOf(
                 spoilerPreference(state, onAction),
@@ -132,6 +139,7 @@ private fun spoilerModes(): Map<SpoilerMode?, String> = mapOf(
 )
 
 /** A slider of the reader, on the positions of its steps, as the settings draw sliders. */
+@Composable
 private fun slider(setting: SliderSetting, prefs: ReaderSettings, update: ReaderSettingsUpdate):
     Preference.Slider {
     val slider = setting.slider
@@ -139,6 +147,7 @@ private fun slider(setting: SliderSetting, prefs: ReaderSettings, update: Reader
     val stepSize = (slider.range.endInclusive - slider.range.start) / intervals
     val position = ((slider.read(prefs) - slider.range.start) / stepSize).roundToInt()
 
-    return Preference.Slider(PreferenceSliderSetting(setting.label, 0..intervals, valueText = setting.valueLabel),
+    return Preference.Slider(PreferenceSliderSetting(setting.label, 0..intervals, valueText = setting.valueLabel,
+        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest),
         position, { index -> update { slider.write(it, slider.range.start + index * stepSize) } })
 }

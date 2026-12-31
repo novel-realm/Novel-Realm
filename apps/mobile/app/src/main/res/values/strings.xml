@@ -2561,6 +2561,10 @@
     <!-- Label for the full screen setting. -->
     <string name="reader_settings_fullscreen_label">Full screen</string>
     <!-- Heading for discussion preferences. -->
+    <string name="reader_settings_navigation_heading">Navigation</string>
+    <string name="reader_settings_volume_label">Volume keys</string>
+    <string name="reader_settings_volume_summary">Volume down scrolls down one screen, volume up scrolls back up.</string>
+    <string name="reader_settings_invert_volume_label">Invert volume keys</string>
     <string name="reader_settings_discussions_heading">Discussions</string>
     <!-- Label for inline chapter comments setting. -->
     <string name="reader_settings_inline_comments_label">Comments in the text</string>

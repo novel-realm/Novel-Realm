@@ -54,6 +54,8 @@ The reader overflow menu starts with the quotation mark icon and **Mes citations
 
 ## Reader controls
 
+In **Settings > Reader > Navigation** or the reading sheet, turn on **Volume keys** to scroll down with volume down and back with volume up. A tap keeps about one line in view. Hold to scroll continuously. **Invert volume keys** swaps the directions and appears only when the controls are enabled. Scrolling stops at the same boundaries as a vertical swipe. With the reader bars, comments, a selection or a panel open, the keys control sound.
+
 Long-press a sentence to select it. Keep your finger down and slide in either direction to extend or shrink the selection by whole sentences, even across paragraphs. Holding near the top or bottom scrolls the page. Lift to show **Citer** (Quote), **Commenter** (Comment) and **Copier** (Copy). Use the handles to adjust the words, or long-press elsewhere to start again. A selection longer than 500 characters can still be copied.
 
 For a selection within one paragraph, **Commenter** opens its thread even if the paragraph has no mark or the marks are hidden. The mark under a commented paragraph also opens the thread. The quote button in the thread selects the whole paragraph. Double-tap the text for emoji reactions.
@@ -171,7 +173,7 @@ A downloaded chapter is a file of plain text, named after the address of the cha
 
 ## Reader settings
 
-The reader has its own settings, independent of the theme of the app, and they are synced preferences: `ReaderPreferences` in `core/preference/reader` keeps each one under the key the server knows it by, so that the sync of a profile carries a change on the phone to the member's other devices. In the chapter sheet and in **Settings > Reader**, **Restore default settings** becomes **Cancel reset** until the next change. A reset or undo writes all the settings it changes together, even offline. Settings it leaves alone keep their previous stamps so changes from another device can still arrive. The themes of the reader page (**Clair**, **Sépia**, **Sombre**, **Noir profond**) and their colours belong to the [design system](../design/design-system.md). When a source is unavailable, its message and actions use the colours of the chosen paper. The following table gives the other settings, as `ReaderSettings` defines them:
+The reader has its own settings, independent of the app theme. `ReaderPreferences` in `core/preference/reader` syncs display and discussion preferences across devices. The two volume controls stay with the local profile because the server does not accept their keys. In the chapter sheet and in **Settings > Reader**, **Restore default settings** becomes **Cancel reset** until the next change. A reset or undo writes all the settings it changes together, even offline. Settings it leaves alone keep their previous stamps so changes from another device can still arrive. The themes of the reader page (**Clair**, **Sépia**, **Sombre**, **Noir profond**) and their colours belong to the [design system](../design/design-system.md). When a source is unavailable, its message and actions use the colours of the chosen paper. The following table gives the other settings, as `ReaderSettings` defines them:
 
 | Setting | Range | Default |
 |---|---|---|
@@ -183,6 +185,8 @@ The reader has its own settings, independent of the theme of the app, and they a
 | Justified text | on or off | off |
 | Keep the screen on (app only) | on or off | on |
 | Full screen, the bars coming back on a tap or at the end of the last chapter (app only) | on or off | on |
+| Volume keys (local) | on or off | off |
+| Invert volume keys (local) | on or off | off |
 | Comments in the text (marks under commented paragraphs) | on or off | on |
 | Reactions under paragraphs: emoji chips and the quick reaction bar | on or off | on |
 | Quotes in the text (underlines and tap to open) | on or off | on |

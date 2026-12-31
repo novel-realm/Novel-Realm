@@ -105,4 +105,5 @@ private fun <T> Segment(choice: NrChoice<T>, selected: Boolean, onSelect: () -> 
     }
 }
 
-private fun NrChoice<*>.labelStyle(base: TextStyle) = if (fontFamily == null) base else base.copy(fontFamily = fontFamily)
+private fun NrChoice<*>.labelStyle(base: TextStyle) =
+    if (fontFamily == null) base else base.copy(fontFamily = fontFamily)

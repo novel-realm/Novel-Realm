@@ -105,7 +105,8 @@ internal fun NrAppearance.ReaderSettingsSheet(state: ReaderSettingsUiState,
 @Composable
 internal fun displayChoices(prefs: ReaderSettings, update: ReaderSettingsUpdate, appearance: NrAppearance):
     List<Preference.Custom> = listOf(
-    displayChoice(stringResource(R.string.reader_settings_background_label), stringResource(prefs.theme.labelResource())) {
+    displayChoice(stringResource(R.string.reader_settings_background_label),
+        stringResource(prefs.theme.labelResource())) {
         PaperChoices(prefs.theme) { theme -> update { it.copy(theme = theme) } }
     },
     displayChoice(stringResource(R.string.reader_settings_font_label), stringResource(prefs.font.labelResource())) {
