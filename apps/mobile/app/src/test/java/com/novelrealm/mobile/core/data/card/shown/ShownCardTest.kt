@@ -39,7 +39,7 @@ class ShownCardTest {
         return card(post.copy(content = post.content?.copy(print = print)))
     }
 
-    private fun excerpt(card: ShownCard) = (SendItem.card(post.id, card) as SendItem.Post).post.excerpt
+    private fun excerpt(card: ShownCard) = SendItem.card(post.id, card.source).picture?.excerpt
 
     @Test
     fun aSharedPrintKeepsItsOwnCorrectionAndCutWithoutMovingThePassage() {
