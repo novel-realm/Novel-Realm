@@ -50,7 +50,7 @@ A block also has a hash: the first 16 hexadecimal characters of the SHA-256 of i
 
 The app computes the hash in `core/data/anchor`: `blockHash` for a block, `rangeHash` for several, and `ChapterAnchors` for every block of a chapter at once. Only the six ASCII whitespace characters count as spaces in the collapse, as Java's `\s` does, and the app collapses them with a loop, since the `\s` of Android's regular expressions also takes the Unicode spaces. A file of golden vectors, `anchor-vectors.json` in `apps/mobile/app/src/test/resources/`, produced by the Java functions of the API while it held the text, lists chapters with their blocks, block hashes and range hashes; the tests of `core/data/anchor` and `ReaderBlocksTest` read it, so that the app keeps hashing as every stored anchor was hashed.
 
-The reader overflow menu starts with **Mes citations** (my quotes), which leads [from any quote of the member to its sentence](#passage-anchors). It then opens the chapter in the app WebView or a browser and shares its public URL when the source supplies a valid web link. Sending the chapter in a Novel Realm message remains a separate action even when there is no public link.
+The reader overflow menu starts with the quotation mark icon and **Mes citations** (my quotes), which leads [from any quote of the member to its sentence](#passage-anchors). It then opens the chapter in the app WebView or a browser and shares its public URL when the source supplies a valid web link. Sending the chapter in a Novel Realm message remains a separate action even when there is no public link.
 
 ## Reader controls
 

@@ -21,6 +21,7 @@ import com.novelrealm.mobile.feature.reader.chapter.ReaderAction
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,11 @@ class ReaderBarsContentTest {
         val shown = compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
 
         assertEquals(lines, shown.map { it.config[SemanticsProperties.Text].single().text })
+
+        val quote = compose.onNodeWithText(lines.first(), useUnmergedTree = true).fetchSemanticsNode()
+        val web = compose.onNodeWithText(lines[1], useUnmergedTree = true).fetchSemanticsNode()
+
+        assertTrue(quote.boundsInRoot.left > web.boundsInRoot.left)
 
         compose.onNodeWithText(lines.first()).performClick()
         compose.waitForIdle()

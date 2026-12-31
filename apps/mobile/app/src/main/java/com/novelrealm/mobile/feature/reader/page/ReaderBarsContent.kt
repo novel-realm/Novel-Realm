@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -136,7 +137,8 @@ internal fun NrAppearance.ReaderTopBar(
 private fun ReaderOverflow(pageUrl: String?, onAction: (ReaderAction) -> Unit) {
     val context = LocalContext.current
     val items = listOfNotNull(
-        NrMenuItemSpec(stringResource(R.string.ui_attachment_quotes_title), { onAction(ReaderAction.OpenQuotes) }),
+        NrMenuItemSpec(stringResource(R.string.ui_attachment_quotes_title), { onAction(ReaderAction.OpenQuotes) },
+            Icons.Rounded.FormatQuote, showIconInDropdown = true),
         pageUrl?.let { url ->
             NrMenuItemSpec(stringResource(R.string.reader_site_open_webview_label), {
                 onAction(ReaderAction.OpenWebView(url))
