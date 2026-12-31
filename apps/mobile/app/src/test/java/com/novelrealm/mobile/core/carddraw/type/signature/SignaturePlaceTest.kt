@@ -3,12 +3,15 @@ package com.novelrealm.mobile.core.carddraw.type.signature
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.core.graphics.createBitmap
+import com.novelrealm.mobile.core.carddraw.composition.layout.CardJob
 import com.novelrealm.mobile.core.carddraw.picture.font.ForgeFonts
+import com.novelrealm.mobile.core.carddraw.press.CardMode
 import com.novelrealm.mobile.core.carddraw.press.CardPalette
 import com.novelrealm.mobile.core.carddraw.press.CardPart
 import com.novelrealm.mobile.core.carddraw.press.CardPictures
 import com.novelrealm.mobile.core.carddraw.press.CardPress
 import com.novelrealm.mobile.core.carddraw.press.CardSubject
+import com.novelrealm.mobile.core.data.card.recipe.CardCredits
 import com.novelrealm.mobile.core.data.card.recipe.CardFrame
 import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
@@ -38,6 +41,33 @@ class SignaturePlaceTest {
     private val palette = CardPalette(
         Color.BLUE, Color.CYAN, Color.BLACK, Color.GRAY, Color.WHITE, Color.WHITE, Color.BLACK,
     )
+
+    @Test
+    fun aLongCreditShortensWithoutHidingEitherNameAtTheEnds() {
+        val subject = CardSubject("A short line.", "Lord of the Mysteries", "Chapter 530",
+            author = "Cuttlefish That Loves Diving", reader = "by Mira")
+        val longAuthor = ends(subject)
+        val longReader = ends(subject.copy(author = "Nox", reader = "by Mira" + "a".repeat(80)))
+        val longChapter = ends(subject.copy(chapter = "Chapter " + "a".repeat(90), author = "Nox"))
+
+        assertTrue(longAuthor.startsWith("Chapter 530 · Cuttle"))
+        assertTrue(longAuthor.endsWith("… · by Mira"))
+        assertTrue(longReader.startsWith("Chapter 530 · Nox · by Mira"))
+        assertTrue(longChapter.endsWith("… · Nox · by Mira"))
+        assertEquals("Chapter 530 · Nox · by Mira", ends(subject.copy(author = "Nox")))
+    }
+
+    private fun ends(subject: CardSubject): String {
+        val pictures = CardPictures(null, palette, ForgeFonts(RuntimeEnvironment.getApplication().assets))
+        val look = CardLook(signature = CardSignature.ENDS)
+        val recipe = CardRecipe(look, credits = CardCredits(author = true, reader = true))
+        val job = CardJob(recipe, subject, pictures, CardMode.FULL)
+        val label = job.byline(look.voice).fit(820f, sideBySide = true, strip = false)
+
+        assertTrue(label.title.width + label.gap + label.details.width <= 820f)
+
+        return label.details.text
+    }
 
     @Test
     fun theSealKeepsItsRedOnTheDarkPictureOfALightCard() {
