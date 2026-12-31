@@ -62,7 +62,7 @@ internal fun TintRow(tint: CardTint, state: ForgeUiState, onAction: (ForgeAction
     NrColorRow(NrColorRowSpec(stringResource(tint.label), listOf(auto) + dots, worn.value),
         { onAction(ForgeAction.Edit(LookEdit.Tint(tint, CardColor(it)))) },
         {
-            val seen = NrHsv.of(Color(tint.seen(card.sheet.colors)))
+            val seen = NrHsv.of(Color(tint.seen(card.sheet.colors, state.view.pen)))
 
             onAction(ForgeAction.Show(state.view.copy(layer = ForgeLayer.Picker(tint, seen))))
         }, modifier)

@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.forge.edit
 import com.novelrealm.mobile.core.carddraw.press.CardColors
 import com.novelrealm.mobile.core.data.card.recipe.CardColor
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
+import com.novelrealm.mobile.core.data.card.recipe.CardPen
 
 private val GOLD = CardColor("#D8B36A")
 private val YELLOW = CardColor("#FFD84D")
@@ -36,10 +37,10 @@ internal enum class CardTint(val choices: List<CardColor>) {
     }
 
     /** An automatic colour depends on the picture behind the words. */
-    fun seen(colors: CardColors): Int = when (this) {
+    fun seen(colors: CardColors, pen: CardPen?): Int = when (this) {
         GROUND -> colors.ground
         LETTERS -> colors.ink
-        MARK -> colors.mark
+        MARK -> if (pen == CardPen.MARKER) colors.mark else colors.line
         DECOR -> colors.accent
         FRAME -> colors.frame
     }

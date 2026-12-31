@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import com.novelrealm.mobile.core.carddraw.press.CardColors
+import com.novelrealm.mobile.core.data.card.recipe.CardPen
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
@@ -32,6 +34,18 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
 class TintRowTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun thePickerStartsOnTheColourTheChosenPenDraws() {
+        val colors = CardColors(1, 2, 3, mark = 4, line = 5, frame = 6)
+
+        assertEquals(colors.mark, CardTint.MARK.seen(colors, CardPen.MARKER))
+
+        for (pen in listOf(CardPen.PEN, CardPen.CIRCLE, CardPen.BRUSH, CardPen.COLOR)) {
+            assertEquals(colors.line, CardTint.MARK.seen(colors, pen))
+            assertEquals(colors.ink, CardTint.LETTERS.seen(colors, pen))
+        }
+    }
 
     @Test
     fun aCardOnItsPictureOffersTheColoursOfThatPicture() {
