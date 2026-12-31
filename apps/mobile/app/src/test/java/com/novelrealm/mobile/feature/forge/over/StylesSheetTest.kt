@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.forge.over
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -84,6 +85,25 @@ class StylesSheetTest {
 
         compose.onNodeWithText("Sun set").assertIsDisplayed()
         assertTrue(actions.isEmpty())
+    }
+
+    @Test
+    fun aRestoredRenameWaitsForTheShelfBeforeDismissingAMissingStyle() {
+        val passage = CardPassage("At sea", 3, "Tides", "cover", 9, "The quay")
+        val state = mutableStateOf(ForgeUiState(passage, BlankTiles))
+        var dismissed = 0
+
+        compose.setContent {
+            NovelRealmTheme { RenameDialog("gone", StyleDesk(state.value, {})) { dismissed++ } }
+        }
+
+        compose.runOnIdle {
+            assertEquals(0, dismissed)
+
+            state.value = state.value.copy(work = CardWork(CardDraft(CardRecipe(look))))
+        }
+
+        compose.runOnIdle { assertEquals(1, dismissed) }
     }
 
     @Test

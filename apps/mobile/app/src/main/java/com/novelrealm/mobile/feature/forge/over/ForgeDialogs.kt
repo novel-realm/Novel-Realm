@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +63,7 @@ internal fun RenameDialog(id: String, desk: StyleDesk, onDismiss: () -> Unit) {
     val style = desk.state.shelf.styles.find { it.id == id }
 
     if (style == null) {
-        if (desk.state.work != null) LaunchedEffect(id) { onDismiss() }
+        if (desk.state.work != null) SideEffect(id, onDismiss)
 
         return
     }
