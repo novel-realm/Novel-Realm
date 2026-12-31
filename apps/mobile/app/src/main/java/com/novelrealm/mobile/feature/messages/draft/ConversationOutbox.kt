@@ -91,8 +91,6 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         }
     }
 
-    fun forgetEdit(id: Long) = change { it.forgetEdit(id) }
-
     fun retry(key: UUID) {
         val chat = updates.snapshot().chat?.takeUnless { it.readOnly } ?: return
 
@@ -171,7 +169,7 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         change { it.reworked(key) }
     }
 
-    private fun change(change: (UnsentMessages) -> UnsentMessages) {
+    fun change(change: (UnsentMessages) -> UnsentMessages) {
         val id = updates.snapshot().chat?.id ?: return
 
         outbox.change(id, change)

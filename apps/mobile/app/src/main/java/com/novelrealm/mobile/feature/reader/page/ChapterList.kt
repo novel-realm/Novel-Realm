@@ -84,6 +84,7 @@ class ChapterList internal constructor(
         val previous = originalLine?.takeIf {
             target(it) == (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset)
         }
+
         val place = previous ?: if (type == null) null else kept()
 
         type = next
@@ -191,11 +192,9 @@ class ChapterList internal constructor(
         val key = Triple(type, textWidth, size.height)
 
         return ending?.takeIf { it.first == key }?.second
-            ?: heights(type).charactersAtEnd(size.height.toFloat()).also { ending = key to it }
+            ?: chapterHeights(blocks, type.lineHeight, ::gapAbove, ::textLayout)
+                .charactersAtEnd(size.height.toFloat()).also { ending = key to it }
     }
-
-    private fun heights(type: PageType): ChapterHeights =
-        chapterHeights(blocks, type.lineHeight, ::gapAbove, ::textLayout)
 
     /** The share of the text read, from the first line on screen; 100 once the end of the text shows. */
     val percent: Int by derivedStateOf {

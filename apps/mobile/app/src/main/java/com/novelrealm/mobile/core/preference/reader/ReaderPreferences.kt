@@ -87,7 +87,7 @@ class ReaderPreferences(private val preferenceStore: PreferenceStore) {
      * Writes the settings of [value] that differ from the ones held, and only those: a setting the member did not
      * touch keeps its stamp, so another device's change to it is not overwritten.
      */
-    fun set(value: ReaderSettings) = preferenceStore.edit {
+    fun set(value: ReaderSettings) = preferenceStore.editor.edit {
         fontSize.setIfChanged(value.fontSize)
         lineHeight.setIfChanged(value.lineHeight)
         paragraphGap.setIfChanged(value.paragraphGap)

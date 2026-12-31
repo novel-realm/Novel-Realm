@@ -61,7 +61,7 @@ class AccountPreferenceStore(
         deserializer: (String) -> T?,
     ): Preference<Set<T>> = followed { getObjectSetFromStringSet(key, defaultValue, serializer, deserializer) }
 
-    override fun edit(block: () -> Unit) = of(current()).edit(block)
+    override val editor get() = of(current()).editor
 
     override fun getAll(): Map<String, *> = of(current()).getAll()
 

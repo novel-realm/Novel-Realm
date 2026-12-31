@@ -53,12 +53,6 @@ internal data class UnsentMessages(
 
     fun withoutEdit(): UnsentMessages = copy(draft = stash ?: MessageDraft(), stash = null)
 
-    fun forgetEdit(id: Long): UnsentMessages = when {
-        draft.editingId == id -> withoutEdit()
-        id in edits -> copy(edits = edits - id)
-        else -> this
-    }
-
     /** The refused or waiting message [key] back in the field, unless something else is written there. */
     fun reworked(key: String): UnsentMessages {
         val unsent = pending.firstOrNull { it.key == key && !it.leaving }?.takeIf { draft.blank } ?: return this

@@ -174,12 +174,14 @@ class ReaderScreenScreenshotTest {
         val compose = screenshots.compose
         screenshots.provideThePanels(NO_CHAPTER_ID)
         screenshots.show(NrAppearance(true, NrMotion.Instant)) {
-            ReaderContent(read.copy(chapter = null, failure = failure, preferences = ReaderSettings(theme = paper.value)),
-                navigation, {})
+            val settings = ReaderSettings(theme = paper.value)
+
+            ReaderContent(read.copy(chapter = null, failure = failure, preferences = settings), navigation, {})
         }
 
         for (theme in ReaderTheme.entries) {
             paper.value = theme
+
             val title = text(R.string.reader_site_down_title)
             val node = compose.onNodeWithText(title, substring = true).fetchSemanticsNode()
             val layouts = mutableListOf<TextLayoutResult>()
@@ -276,6 +278,7 @@ class ReaderScreenScreenshotTest {
 
         passage.performClick()
         compose.onNodeWithContentDescription(text(R.string.reader_bar_settings_description)).performClick()
+
         val slider = compose.onNodeWithContentDescription(text(R.string.reader_settings_text_size_label))
 
         for (size in listOf(20f, 24f, 28f, 21f, 17f)) {

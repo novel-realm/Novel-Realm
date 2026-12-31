@@ -34,7 +34,7 @@ import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
-import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsEditor
+import com.novelrealm.mobile.core.preference.reader.ReaderSettingsEditor
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.page.Community

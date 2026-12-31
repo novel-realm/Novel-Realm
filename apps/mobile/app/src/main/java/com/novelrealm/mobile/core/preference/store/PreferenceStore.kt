@@ -12,6 +12,10 @@
 // Modified for Novel Realm: the package, and getEnum and getEnumSet read an unknown name as no constant.
 package com.novelrealm.mobile.core.preference.store
 
+fun interface PreferenceEditor {
+    fun edit(block: () -> Unit)
+}
+
 /** Where preferences are kept: each `get*` gives the preference of a key, typed by the function. */
 interface PreferenceStore {
 
@@ -49,7 +53,7 @@ interface PreferenceStore {
     ): Preference<Set<T>>
 
     /** Keep a group of synced preference changes together where the store supports it. */
-    fun edit(block: () -> Unit) = block()
+    val editor: PreferenceEditor get() = PreferenceEditor { it() }
 
     fun getAll(): Map<String, *>
 }

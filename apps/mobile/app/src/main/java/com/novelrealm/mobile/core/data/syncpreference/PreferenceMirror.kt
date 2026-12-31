@@ -98,7 +98,7 @@ class PreferenceMirror(
     }
 
     fun forget(profile: ProfileKey) {
-        pending.remove(profile)
+        pending.remove(profile)?.value = emptyMap()
     }
 
     private fun SharedPreferences.take(values: Map<String, Any>) {

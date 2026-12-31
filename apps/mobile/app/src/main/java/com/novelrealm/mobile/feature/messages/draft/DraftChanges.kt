@@ -15,6 +15,12 @@ import com.novelrealm.mobile.feature.messages.conversation.messageVeil
 
 internal fun MessageDraft.editRequest() = EditRequest(text.trim(), mentionedIds, spoiler)
 
+internal fun UnsentMessages.forgetEdit(id: Long): UnsentMessages = when {
+    draft.editingId == id -> withoutEdit()
+    id in edits -> copy(edits = edits - id)
+    else -> this
+}
+
 /** A draft can edit a message older than the pages currently loaded. */
 internal fun UnsentMessages.reopened(current: ConversationUiState): UnsentMessages {
     val updated = current.messages.fold(this) { unsent, message ->

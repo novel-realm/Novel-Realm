@@ -37,6 +37,7 @@ class DraftChangesTest {
         compose(ConversationAction.Edit(message))
         compose(ConversationAction.Text("Correction"))
         compose(ConversationAction.ToggleSpoiler)
+
         val correction = unsent.draft
 
         compose(ConversationAction.Edit(message))
@@ -45,6 +46,7 @@ class DraftChangesTest {
         compose(ConversationAction.Edit(other))
         compose(ConversationAction.Text("Another change"))
         compose(ConversationAction.Reply(message))
+
         val reply = unsent.draft
         assertEquals("My answer", reply.text)
         assertEquals(message.id, reply.reply?.id)

@@ -65,7 +65,7 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
         decoded { bookRefJson.decodeFromString(kept, text) }.orEmpty().mapValues { (_, unsent) ->
             UnsentMessages(unsent.draft?.let(::draft) ?: MessageDraft(), unsent.stash?.let(::draft),
                 unsent.pending.mapNotNull(::message),
-                unsent.edits.mapValues { draft(it.value) }.filter { (id, edit) -> id == edit.editingId })
+                unsent.edits.mapValues { draft(it.value) }.filter { it.key == it.value.editingId })
         }
 
     private fun draft(kept: JsonObject): MessageDraft = decode(MessageDraft.serializer(), kept)

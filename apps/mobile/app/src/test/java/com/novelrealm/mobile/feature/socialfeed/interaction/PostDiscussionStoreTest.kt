@@ -107,6 +107,7 @@ internal class PostDiscussionStoreTest : PostViewModelTestBase() {
     @Test
     fun aSpoilerChosenBeforeTypingFollowsOnlyItsReplyAcrossTargetsAndReopening() {
         open()
+
         val reply = state.threads.single().replyIn(root.id)
         val other = state.threads.single().replies.single().replyIn(root.id)
 

@@ -10,6 +10,7 @@ import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderSettingsEditor
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow

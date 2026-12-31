@@ -1,7 +1,5 @@
-package com.novelrealm.mobile.feature.reader.settings
+package com.novelrealm.mobile.core.preference.reader
 
-import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 
