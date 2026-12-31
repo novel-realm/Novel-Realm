@@ -18,6 +18,19 @@ class CardMarkingTest {
         penned(CardRange(start, end), pen, worn(PASSAGE, CardStyle.GREAT_SKY.look))
 
     @Test
+    fun aFullCardRefusesOnlyStrokesThatWouldExceedTheLimit() {
+        val marks = List(CardText.MAX_MARKS) { CardMark(2 * it, 2 * it + 1) }
+        val full = CardText(marks = marks, unmarked = true)
+        val end = marks.last().end
+
+        assertEquals(full, full.pen(end + 1, end + 2, CardPen.MARKER))
+        assertEquals(full, full.pen(0, 1, CardPen.PEN))
+        assertEquals(marks.drop(1), full.pen(0, 1, null).marks)
+        assertEquals(marks.drop(1), full.pen(0, 1, CardPen.MARKER).marks)
+        assertEquals(marks.drop(2) + CardMark(0, 3), full.pen(0, 3, CardPen.MARKER).marks)
+    }
+
+    @Test
     fun theSamePenOverWordsItMarkedClearsThem() {
         val marked = CardText().pen(3, 12, CardPen.MARKER)
 
