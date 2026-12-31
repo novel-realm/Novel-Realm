@@ -75,6 +75,7 @@ internal data class ForgeUiState(
     val work: CardWork? = null,
     val preview: CardEdit? = null,
     val kept: CardDraft? = null,
+    val justKept: String? = null,
     val shelf: ForgeShelf = ForgeShelf(),
     val limits: CardLimits = CardLimits(passage.cover != null),
     val stage: ForgeStage = ForgeStage(),
@@ -107,7 +108,7 @@ internal data class ForgeUiState(
         return copy(work = CardWork(draft, past = listOfNotNull(previous)), kept = saved, shelf = shelf)
     }
 
-    /** The same match gives a saved style its ring and disables keeping it twice. Prefer the one just chosen. */
+    /** An equivalent look disables keeping a second copy, regardless of the selected tile. */
     val matchingStyle: SavedStyle? by lazy {
         work?.draft?.recipe?.matchingStyle(shelf.styles)
     }

@@ -55,15 +55,12 @@ internal val ForgeUiState.keptStyles: List<ForgeStyle> get() = shelf.styles.map(
 internal val ForgeUiState.fittingStyles: List<ForgeStyle>
     get() = SentenceShape.of(sentence).styles.filter(limits::allows).map(ForgeStyle::of)
 
-/**
- * Whether the card wears [style]: a style of the member that is just like the card, which it may have given, takes the
- * ring from the one the look comes from.
- */
+/** Keeping a style selects its new tile without editing the card. Otherwise the chosen identity owns the ring. */
 internal fun ForgeUiState.wears(style: ForgeStyle): Boolean {
     val look = work?.draft?.recipe?.look ?: return false
-    val twin = matchingStyle
+    if (justKept != null && matchingStyle?.id == justKept) return style.key == justKept
 
-    return if (twin == null) look.wears(style.look) else twin.id == style.key
+    return look.wears(style.look)
 }
 
 /** The card of the member wearing a [style]; one of their own opens its menu under a long press. */

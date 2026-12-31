@@ -37,7 +37,7 @@ class StyleTileTest {
     @Test
     fun aStyleKeptFromTheCardTakesTheRingAndLeavesTheCardAlone() {
         val before = state(bold)
-        val after = before.copy(shelf = ForgeShelf(listOf(own("one", bold))))
+        val after = before.copy(shelf = ForgeShelf(listOf(own("one", bold))), justKept = "one")
 
         assertEquals(listOf(sky.style), ringed(before))
         assertEquals(listOf("one"), ringed(after))
@@ -49,7 +49,8 @@ class StyleTileTest {
         val twins = listOf(own("one", sky), own("two", sky))
 
         assertEquals(listOf("two"), ringed(state(sky.copy(style = "two"), twins)))
-        assertEquals(listOf("one"), ringed(state(sky, twins)))
+        assertEquals(listOf(sky.style), ringed(state(sky, twins)))
+        assertEquals("one", state(sky, twins).matchingStyle?.id)
     }
 
     @Test

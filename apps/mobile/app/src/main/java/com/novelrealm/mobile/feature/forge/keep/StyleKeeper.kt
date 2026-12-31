@@ -51,7 +51,12 @@ internal class StyleKeeper(private val host: ForgeHost, private val styles: Card
         val result = styles.keep(recipe)
         keeping = false
 
-        if (result is ApiResult.Error) host.say(result.toUiText())
+        when (result) {
+            is ApiResult.Error -> host.say(result.toUiText())
+            is ApiResult.Success -> host.change {
+                if (it.work?.draft?.recipe == recipe) it.copy(justKept = result.data.id) else it
+            }
+        }
     }
 
     private suspend fun first(style: SavedStyle) {

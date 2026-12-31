@@ -148,7 +148,7 @@ internal class ForgeViewModel(
         val work = state.value.work ?: return
         val next = change(work)
 
-        state.update { it.copy(work = next, preview = null) }
+        state.update { it.copy(work = next, preview = null, justKept = null) }
 
         if (next.draft == work.draft) return
 

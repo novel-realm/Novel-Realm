@@ -38,11 +38,11 @@ class StyleTabTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun theRowOpensOnTheStyleOfTheMemberThatHasTheRingRatherThanOnTheOneItComesFrom() {
+    fun theRowShowsTheRingOnThePersonalStyleChosen() {
         val look = CardStyle.GREAT_SKY.look
         val sentence = "Nobody pays the ferryman twice: the river remembers every face it carried. ".repeat(3)
         val state = ForgeUiState(CardPassage(sentence, 3, "Tides", null, 9, "The quay"), BlankTiles,
-            work = CardWork(CardDraft(CardRecipe(look))),
+            work = CardWork(CardDraft(CardRecipe(look.copy(style = "a")))),
             shelf = ForgeShelf(listOf(SavedStyle("a", "Deux moitiés", look.copy(style = "a")))))
 
         compose.setContent { NovelRealmTheme { Column { StyleTab(state) {} } } }
@@ -79,6 +79,9 @@ class StyleTabTest {
         compose.onNodeWithText("Deux moitiés").assertIsNotSelected()
 
         compose.runOnIdle { state = unknown.copy(work = CardWork(CardDraft(CardRecipe(look)))) }
+        compose.onNodeWithText("Deux moitiés").assertIsNotSelected()
+
+        compose.runOnIdle { state = state.copy(justKept = "a") }
         compose.onNodeWithText("Deux moitiés").assertIsDisplayed().assertIsSelected()
     }
 }
