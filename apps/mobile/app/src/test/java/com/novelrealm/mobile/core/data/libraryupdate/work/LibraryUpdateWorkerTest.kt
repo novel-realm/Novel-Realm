@@ -72,6 +72,34 @@ class LibraryUpdateWorkerTest {
     }
 
     @Test
+    fun theServerOnlyReceivesAndAnnouncesEditionsFromTheSiteQueue() = runTest {
+        val included = Category(1, "a", "Summer", 0, 0)
+        val excluded = Category(2, "b", "Winter", 1, 0)
+        val library = listOf(
+            entry(libraryNovel(1)).copy(categories = listOf(1L)),
+            entry(libraryNovel(2)).copy(categories = listOf(1L, 2L)),
+            entry(libraryNovel(3)),
+            entry(libraryNovel(4), read = 4).copy(categories = listOf(1L)),
+        )
+
+        val bed = LibraryUpdateTestbed(library).apply {
+            categories = listOf(included, excluded)
+            preferences.updateCategories.set(setOf(included.settingKey))
+            preferences.updateCategoriesExclude.set(setOf(excluded.settingKey))
+            preferences.autoUpdateNovelRestrictions.set(setOf(LibraryPreferences.NOVEL_HAS_UNREAD))
+            cursors = library.map { EditionCursor(it.novel.id, it.novel.id * 10) }
+            serverEditions = cursors.map { edition(it.editionId, it.editionId + 1) }
+        }
+
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = true))
+
+        assertEquals(listOf(1L), bed.asked.map { it.novel.id })
+        assertEquals(listOf(10L), bed.requestedEditions)
+        assertEquals(listOf(1L), bed.reports.single().updated.map { it.novel.id })
+        assertEquals(1, bed.preferences.newUpdatesCount.get())
+    }
+
+    @Test
     fun theServerStepAnswersWithinItsBudgetWithoutDelayingTheSites() = runTest {
         val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1)))).apply {
             siteMillis = 3_000

@@ -78,6 +78,7 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
     var syncs = 0
     var siteMillis = 0L
     var serverMillis = 0L
+    val requestedEditions = mutableListOf<Long>()
     var cursors = emptyList<EditionCursor>()
     var serverEditions: List<EditionChaptersResponse>? = emptyList()
     var siteChapters: (Novel) -> List<Chapter> = { emptyList() }
@@ -94,7 +95,8 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
         val step = ServerFirstStep(ServerStepParts(
             requestSync = { syncs++ },
             cursors = { cursors },
-            chaptersAfter = {
+            chaptersAfter = { request ->
+                requestedEditions += request.editions.map { it.editionId }
                 delay(serverMillis)
                 serverEditions
             },

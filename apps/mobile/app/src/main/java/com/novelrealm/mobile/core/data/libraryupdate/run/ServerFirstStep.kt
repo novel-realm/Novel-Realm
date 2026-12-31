@@ -35,10 +35,8 @@ data class ServerStepResult(
 )
 
 /**
- * The server step of the periodic library update, when a member is signed in: the dirty rows are pushed, then the
- * chapters the server knows after the newest each linked library novel was told of are asked in one call, within a
- * budget of two seconds. It runs beside the per-source loop, which never waits for it; what arrives is inserted and
- * announced like a site's chapters, before or after the site of that novel was checked. No site check is skipped.
+ * For signed-in members, scheduled updates request a sync and ask the server for new chapters of linked novels
+ * in the queue. The phone checks the sites at the same time.
  */
 class ServerFirstStep(
     private val parts: ServerStepParts,
@@ -46,12 +44,12 @@ class ServerFirstStep(
     private val time: TimeSource = TimeSource.Monotonic,
 ) {
 
-    suspend fun run(): ServerStepResult {
+    suspend fun run(queuedIds: Set<Long>): ServerStepResult {
         val start = time.markNow()
 
         parts.requestSync()
 
-        val cursors = parts.cursors()
+        val cursors = parts.cursors().filter { it.novelId in queuedIds }
         val byEdition = cursors.associateBy { it.editionId }
         val announced = mutableMapOf<Long, List<Chapter>>()
         val answered = withTimeoutOrNull(budget) {
