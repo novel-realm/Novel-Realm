@@ -20,6 +20,7 @@ data class CardSource(
     val quoteId: Long? = null,
     val postId: Long? = null,
     val print: CardPrint? = null,
+    val spoiler: Boolean = false,
 ) {
     internal val excerpt: String? get() = print.excerpt(passage.original, passage.novelRef?.language)
 
@@ -42,8 +43,8 @@ data class CardSource(
 
         /** The card a message shares, with the [print] it leaves with while the server has not answered. */
         internal fun of(share: MessageShareResponse, print: CardPrint? = null): CardSource? =
-            CardPassage.from(share)?.takeIf { share.quoteId != null || share.quotePostId != null }?.let {
-                CardSource(it, share.quoteId, share.quotePostId, print ?: share.print?.toCardPrint())
+            CardPassage.from(share)?.let {
+                CardSource(it, share.quoteId, share.quotePostId, print ?: share.print?.toCardPrint(), share.spoiler)
             }
     }
 }

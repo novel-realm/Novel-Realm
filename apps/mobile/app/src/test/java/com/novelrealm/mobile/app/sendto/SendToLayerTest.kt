@@ -113,15 +113,36 @@ class SendToLayerTest {
     }
 
     @Test
-    fun theCardOfSomeoneElseInAMessageOnlyLeavesAsItsPicture() {
-        val card = ShownCard(source, CardOrigin.Message(4, 7), CardAuthor(2, "Kaito", null))
+    fun aReceivedCardAndAnOrphanedPrintOfferFriendsAndExportWithoutPublication() {
+        val author = CardAuthor(2, "Kaito", null)
+        val printed = source.copy(print = CardPrint(id = 81, imageUrl = "/card"), spoiler = true)
+        val origin = CardOrigin.Message(4, 7)
 
-        sending.share(card)
+        for (card in listOf(ShownCard(printed, origin, author), ShownCard(printed.copy(quoteId = null), origin))) {
+            sending.share(card)
 
-        assertNull(restore().request)
-        assertEquals(source, restore().printing)
-        assertTrue(sending.finish(source))
-        assertNull(sending.pending)
+            val request = requireNotNull(restore().request)
+            assertEquals(SendStart.Destinations(), request.start)
+            assertNull(request.quote())
+            assertNull(sending.quoteId)
+            assertNull(sending.printing)
+            assertEquals(card.source, request.item.picture)
+
+            sending.choose(null)
+
+            val search = requireNotNull(restore().request)
+            val sent = search.item.draft().request(UUID.randomUUID())
+            assertEquals(SendStart.Search, search.start)
+            assertEquals(MessageKind.QUOTE, sent.kind)
+            assertNull(sent.objectId)
+            assertNull(sent.printId)
+            assertNull(sent.quotePostId)
+            assertEquals(7L, sent.quoteMessageId)
+
+            sending.export(request)
+
+            assertEquals(card.source, restore().printing)
+        }
     }
 
     @Test

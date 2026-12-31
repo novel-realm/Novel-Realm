@@ -23,12 +23,9 @@ internal sealed interface PendingShare {
     @Serializable
     data class Sheet(val request: SendRequest) : PendingShare
 
-    /**
-     * The [card] on its way to another app. Its sheet stays open, so that the picture takes shape behind it; a card
-     * that can go nowhere else has none.
-     */
+    /** The sheet stays open while the picture takes shape behind it. */
     @Serializable
-    data class Export(val card: CardSource, val request: SendRequest? = null) : PendingShare
+    data class Export(val card: CardSource, val request: SendRequest) : PendingShare
 }
 
 @Stable
@@ -43,7 +40,7 @@ internal class Sending(initial: PendingShare? = null) {
     }
 
     val printing get() = (pending as? PendingShare.Export)?.card
-    val quoteId get() = (request?.item as? SendItem.Share)?.card?.takeIf { it.quotePostId == null }?.quoteId
+    val quoteId get() = request?.quote()?.quoteId
 
     fun send(item: SendItem) {
         pending = PendingShare.Sheet(SendRequest(item))
@@ -56,18 +53,16 @@ internal class Sending(initial: PendingShare? = null) {
         pending = PendingShare.Sheet(SendRequest(item, SendStart.Destinations(source.postId)))
     }
 
-    /**
-     * A card shown in full, whoever made it. A post supplies only its card, even when its quote is gone; someone
-     * else's in a message was sent to this member alone, and only its picture leaves.
-     */
+    /** A post or a message can supply the print even after the private quote is gone. */
     fun share(card: ShownCard) {
         val origin = card.origin
 
         when {
             origin is CardOrigin.Post -> pending = PendingShare.Sheet(
                 SendRequest(SendItem.card(origin.id, card.source), SendStart.Destinations(origin.id)))
-            card.shareable -> share(card.source)
-            else -> pending = PendingShare.Export(card.source)
+            origin is CardOrigin.Message && !card.shareable -> pending = PendingShare.Sheet(
+                SendRequest(SendItem.message(origin.messageId, card.source), SendStart.Destinations()))
+            else -> share(card.source)
         }
     }
 
@@ -89,7 +84,7 @@ internal class Sending(initial: PendingShare? = null) {
     fun finish(card: CardSource): Boolean {
         val export = (pending as? PendingShare.Export)?.takeIf { it.card == card } ?: return false
 
-        pending = export.request?.let(PendingShare::Sheet)
+        pending = PendingShare.Sheet(export.request)
 
         return true
     }
@@ -100,7 +95,8 @@ internal class Sending(initial: PendingShare? = null) {
 }
 
 internal fun SendRequest.quote(): DraftCard? {
-    val source = (item as? SendItem.Share)?.picture?.takeIf { it.postId == null } ?: return null
+    val source = (item as? SendItem.Share)?.takeIf { it.quoteMessageId == null && it.card.quotePostId == null }
+        ?.picture ?: return null
 
     return source.quoteId?.let { DraftCard(it, source) }
 }

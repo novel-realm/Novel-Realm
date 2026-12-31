@@ -2339,6 +2339,13 @@
             "nullable": true,
             "type": "integer"
           },
+          "quoteMessageId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
           "quotePostId": {
             "exclusiveMinimum": true,
             "format": "int64",

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrToolButton
@@ -89,17 +90,25 @@ enum class NrSpoilerStyle { Icon, Labelled, Comment }
 
 @Composable
 fun NrSpoilerToggle(spoiler: Boolean, modifier: Modifier = Modifier, style: NrSpoilerStyle = NrSpoilerStyle.Icon,
-    onToggle: () -> Unit) {
+    onToggle: (() -> Unit)?) {
+    val enabled = onToggle != null
+    val toggle = onToggle ?: {}
     val visible = style == NrSpoilerStyle.Comment && !spoiler
     val icon = if (visible) Icons.Outlined.Visibility else Icons.Filled.VisibilityOff
 
     if (style == NrSpoilerStyle.Labelled) {
-        NrToolButton(NrToolSpec(stringResource(R.string.common_spoiler_label), icon, checked = spoiler),
-            onToggle, modifier)
+        NrToolButton(NrToolSpec(stringResource(R.string.common_spoiler_label), icon, enabled = enabled,
+            checked = spoiler), toggle, modifier)
     } else {
-        val label = if (spoiler) R.string.kit_spoiler_remove_description else R.string.kit_spoiler_mark_description
+        val label = when {
+            !enabled -> R.string.common_spoiler_label
+            spoiler -> R.string.kit_spoiler_remove_description
+            else -> R.string.kit_spoiler_mark_description
+        }
 
-        NrIconButton(NrIconButtonSpec(stringResource(label), icon, checked = spoiler, highlighted = spoiler),
-            onToggle, modifier)
+        val state = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
+
+        NrIconButton(NrIconButtonSpec(stringResource(label), icon, state = state, checked = spoiler,
+            highlighted = spoiler), toggle, modifier)
     }
 }

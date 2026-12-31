@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.core.data.messageoutbox
 
 import com.novelrealm.client.model.DirectMessageResponse
-import com.novelrealm.client.model.MessageKind
 import com.novelrealm.mobile.core.data.card.prints.delivery.PrintSender
 import com.novelrealm.mobile.core.data.card.prints.delivery.withPrint
 import com.novelrealm.mobile.core.data.messages.MessageRepository
@@ -45,7 +44,7 @@ internal suspend fun PendingMessage.send(
     cards: PrintSender,
     remember: suspend (PendingMessage) -> Boolean,
 ): ApiResult<DirectMessageResponse> {
-    val quote = draft.share?.takeIf { draft.kind == MessageKind.QUOTE && it.quotePostId == null }?.quoteId
+    val quote = draft.ownQuoteId
     val print = draft.print
 
     if (quote == null || print == null) return messages.send(conversation, draft.request(clientId))

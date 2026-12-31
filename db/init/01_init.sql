@@ -418,6 +418,16 @@ BEGIN
         author := NEW.author_id;
     ELSE
         author := NEW.sender_id;
+
+        -- The API checks the source message against today's access rules. Only the same passage and print
+        -- from a conversation of this sender can travel without the live quote.
+        IF NEW.print_id IS NOT NULL AND EXISTS (
+            SELECT FROM dm_message m JOIN dm_member mine ON mine.conversation_id = m.conversation_id
+            WHERE m.print_id = NEW.print_id AND m.quote_id = NEW.quote_id AND m.removed_at IS NULL
+                AND mine.user_id = author
+        ) THEN
+            RETURN NEW;
+        END IF;
     END IF;
     NEW.print_id := coalesce(NEW.print_id, shared_quote_print(NEW.quote_id));
     IF NOT EXISTS (SELECT FROM quote_print WHERE id = NEW.print_id AND quote_id = NEW.quote_id AND owner_id = author) THEN
@@ -1899,5 +1909,8 @@ INSERT INTO schema_migration (name) VALUES
     ('2026-12-27_53_post_comments.sql'),
     ('2026-12-27_54_message_spoilers.sql'),
     ('2026-12-29_55_answer_hearts.sql'),
-    ('2026-12-30_56_quote_prints.sql')
+    ('2026-12-30_56_quote_prints.sql'),
+    ('2026-12-31_57_published_cards.sql'),
+    ('2026-12-31_58_comment_spoilers.sql'),
+    ('2026-12-31_59_message_cards.sql')
 ON CONFLICT (name) DO NOTHING;

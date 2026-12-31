@@ -45,8 +45,8 @@ import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 @Composable
 internal fun ColumnScope.QuoteShareContent(people: List<Recipient>, actions: QuoteShareActions, close: () -> Unit) {
     val feed = if (actions.published) R.string.feed_published_view_label else R.string.feed_publish_to_feed_label
-    val rows = listOf(
-        NrMenuItemSpec(stringResource(feed), actions.feed, Icons.Filled.Article),
+    val rows = listOfNotNull(
+        actions.feed?.let { NrMenuItemSpec(stringResource(feed), it, Icons.Filled.Article) },
         NrMenuItemSpec(stringResource(R.string.quote_share_other_label), actions.other, Icons.Outlined.Share),
     )
 
@@ -57,7 +57,7 @@ internal fun ColumnScope.QuoteShareContent(people: List<Recipient>, actions: Quo
 }
 
 /** [feed] publishes the quote, or opens its post once it is [published]: the server refuses a second post. */
-internal class QuoteShareActions(val send: (Recipient?) -> Unit, val feed: () -> Unit, val other: () -> Unit,
+internal class QuoteShareActions(val send: (Recipient?) -> Unit, val feed: (() -> Unit)?, val other: () -> Unit,
     val published: Boolean = false)
 
 @Composable

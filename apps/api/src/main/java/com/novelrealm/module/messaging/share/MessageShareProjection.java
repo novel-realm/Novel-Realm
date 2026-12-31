@@ -20,13 +20,16 @@ public record MessageShareProjection(Snapshot snapshot, QuoteCardProjection card
             return null;
         }
 
-        var snapshot = new Snapshot(novel, row.getString("novel_title"), row.getString("cover_url"),
-                row.getObject("chapter_id", Long.class), row.getObject("chapter_number", Integer.class), row.getObject("quote_id", Long.class),
-                row.getObject("block_index", Integer.class), row.getString("quote_text"));
-
-        return new MessageShareProjection(snapshot, QuoteCardProjection.read(row), row.getString("chapter_title"),
+        return new MessageShareProjection(passage(row), QuoteCardProjection.read(row), row.getString("chapter_title"),
                 row.getString("novel_author"), row.getBigDecimal("source_number"),
                 row.getBoolean("share_hidden"), row.getBoolean("share_marked"));
+    }
+
+    public static Snapshot passage(ResultSet row) throws SQLException {
+        return new Snapshot(row.getLong("novel_id"), row.getString("novel_title"), row.getString("cover_url"),
+                row.getObject("chapter_id", Long.class), row.getObject("chapter_number", Integer.class), row.getObject("quote_id", Long.class),
+                row.getObject("block_index", Integer.class), row.getString("quote_text"), row.getObject("print_id", Long.class),
+                row.getBoolean("is_spoiler"));
     }
 
     public MessageShareResponse located(LocatorProjection locators, boolean reveal, boolean preview) {

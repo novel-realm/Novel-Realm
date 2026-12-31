@@ -1,6 +1,9 @@
 package com.novelrealm.module.passage.quotecard.print;
 
+import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -52,6 +55,15 @@ class QuotePrintService {
                 FROM quote_print q LEFT JOIN quote_card live ON live.print_id = q.id WHERE q.id = ?
                 """)
                 .param(id).query((row, index) -> Objects.requireNonNull(QuotePrintResponse.read(row))).single();
+    }
+
+    /** A public print or Android 1.15 design photo, never the private source photo. */
+    Optional<Path> sharedFile(long id, UUID token) {
+        return jdbc.sql("""
+                SELECT url FROM quote_print q, unnest(ARRAY[q.image_url, q.design_photo]) AS file(url)
+                WHERE q.id = :id AND url IN ('/uploads/quote-prints/u' || q.owner_id || '-' || :name,
+                    '/uploads/quote-cards/u' || q.owner_id || '-' || :name)
+                """).param("id", id).param("name", token + ".jpg").query(String.class).optional().flatMap(files::fileOf);
     }
 
     private long store(PassageAnnotationEntity quote, String recipe, String fingerprint, Submission submission) {

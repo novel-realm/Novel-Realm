@@ -30,7 +30,7 @@ data class CardPassage(
 ) {
     val reference: UiText get() = passageReference(novel, sourceNumber)
 
-    /** The card a message carries. A published card may have outlived its private quote. */
+    /** The card a message carries. A frozen card may have outlived its private quote. */
     fun messageShare(quoteId: Long?) = MessageShareResponse(blockIndex = null, chapterId = chapterRef?.chapterId,
         chapterNumber = chapter, chapterSourceNumber = sourceNumber?.toBigDecimal(),
         chapterUnnumbered = sourceNumber == null, coverUrl = cover, novelId = novelId,

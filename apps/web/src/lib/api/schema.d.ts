@@ -3483,6 +3483,8 @@ export interface components {
             /** Format: int64 */
             printId?: number | null;
             /** Format: int64 */
+            quoteMessageId?: number | null;
+            /** Format: int64 */
             quotePostId?: number | null;
             /** Format: int64 */
             replyToId?: number | null;

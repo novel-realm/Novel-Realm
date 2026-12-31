@@ -51,7 +51,7 @@ public class MessageShareService {
         if (kind == MessageKind.NOVEL) {
             var novel = novels.requireNovel(objectId);
 
-            return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null);
+            return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null, null, false);
         }
 
         var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId, content.printId()) : null;
@@ -60,11 +60,12 @@ public class MessageShareService {
         String excerpt = quote == null ? null : quote.text();
 
         return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
-                quote == null ? null : objectId, quote == null ? null : quote.blockIndex(), excerpt);
+                quote == null ? null : objectId, quote == null ? null : quote.blockIndex(), excerpt, content.printId(), false);
     }
 
     public record Snapshot(long novelId, String novelTitle, @Nullable String coverUrl, @Nullable Long chapterId,
-            @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText) {}
+            @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText,
+            @Nullable Long printId, boolean spoiler) {}
 
     public QuoteAnchorResponse anchor(long message, @Nullable MessageShareResponse share, boolean reveal) {
         if (share != null && share.spoilerHidden()) {

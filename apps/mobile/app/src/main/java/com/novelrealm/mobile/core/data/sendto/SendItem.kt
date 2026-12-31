@@ -18,7 +18,8 @@ internal sealed interface SendItem {
     }
 
     @Serializable
-    data class Share(val card: MessageShareResponse, val print: CardPrint? = null) : SendItem
+    data class Share(val card: MessageShareResponse, val print: CardPrint? = null,
+        val quoteMessageId: Long? = null) : SendItem
 
     @Serializable
     data class Post(val post: MessagePostResponse) : SendItem
@@ -30,6 +31,11 @@ internal sealed interface SendItem {
         /** The publication grants access to this print even after its private quote is gone. */
         fun card(id: Long, source: CardSource): SendItem =
             Share(source.passage.messageShare(source.quoteId).copy(quotePostId = id), source.print)
+
+        /** The source message grants access to its print. Only its id goes back to the server. */
+        fun message(id: Long, source: CardSource): SendItem =
+            Share(source.passage.messageShare(source.quoteId).copy(spoiler = source.spoiler), source.print,
+                quoteMessageId = id)
 
         /** A post as its bubble will show it, read from what the Fil already holds. */
         fun post(post: SocialPostResponse): SendItem = Post(MessagePostResponse(

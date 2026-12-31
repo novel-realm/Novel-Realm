@@ -68,7 +68,8 @@ private fun ApiResult.Error.deliveryError(): UiText = catalogueText() ?: when (c
 }
 
 internal fun SendItem.draft(): MessageDraft = when (this) {
-    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card, print = print)
+    is SendItem.Share -> MessageDraft(kind = card.kind(), share = card, print = print,
+        quoteMessageId = quoteMessageId)
     is SendItem.Post -> MessageDraft(kind = MessageKind.POST, post = post)
 }
 
@@ -116,7 +117,7 @@ private fun names(people: List<Recipient>): UiText =
     namesAndOthers(people.map { UiText.Raw(it.pseudo) }, people.size)
 
 private fun MessageShareResponse.kind(): MessageKind = when {
-    quoteId != null || quotePostId != null -> MessageKind.QUOTE
+    quoteText != null || quoteId != null || quotePostId != null -> MessageKind.QUOTE
     chapterId != null -> MessageKind.CHAPTER
     else -> MessageKind.NOVEL
 }

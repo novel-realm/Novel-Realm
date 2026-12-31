@@ -101,6 +101,6 @@ private fun BackOnline(onBack: () -> Unit) {
 internal fun cardDescription(card: CardFace, author: String?): String {
     val reference = passageReference(card.novel, card.chapter).resolve()
 
-    return if (author == null) stringResource(R.string.ui_card_description, reference, card.words)
-    else stringResource(R.string.ui_card_member_description, author, reference, card.words)
+    return if (author == null) stringResource(R.string.ui_card_description, reference, card.spokenWords)
+    else stringResource(R.string.ui_card_member_description, author, reference, card.spokenWords)
 }

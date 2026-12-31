@@ -47,6 +47,8 @@ internal data class SendToUiState(
     val done: Boolean = false,
     val receipts: List<SendReceipt> = emptyList(),
 ) {
+    val inheritedSpoiler: Boolean get() = item is SendItem.Share && item.quoteMessageId != null && item.card.spoiler
+
     val sending: Boolean get() = parcel != null
 
     val pickedIds: Set<Long> get() = picked.mapTo(mutableSetOf()) { it.id }
@@ -117,7 +119,7 @@ internal fun SendToUiState.started(start: SendStart, draft: SendDraft? = null): 
     val person = (start as? SendStart.Pick)?.person
 
     return copy(start = start, picked = draft?.picked ?: listOfNotNull(person), note = draft?.note.orEmpty(),
-        spoiler = draft?.spoiler == true).withFreshPicks()
+        spoiler = inheritedSpoiler || draft?.spoiler == true).withFreshPicks()
 }
 
 internal fun SendToUiState.reopened(item: SendItem?) =

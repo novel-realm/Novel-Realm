@@ -96,6 +96,15 @@ public class DirectMessageQueryService {
         return render(viewer, List.of(row), reveal ? View.REVEAL : View.HISTORY).getFirst();
     }
 
+    /** Keep the print bound until the new message holds it. A post always goes through its own audience check. */
+    public Snapshot card(long viewer, long id) {
+        return jdbc.sql("SELECT m.* " + VISIBLE + """
+                AND m.id = :id AND m.kind = 'QUOTE' AND m.removed_at IS NULL AND q.id IS NOT NULL
+                AND NOT social_blocked(:viewer, peer.user_id) FOR SHARE OF m
+                """).param("viewer", viewer).param("id", id).query((row, index) -> MessageShareProjection.passage(row))
+                .optional().orElseThrow(MessagingAccessService::unavailable);
+    }
+
     public QuoteAnchorResponse anchor(String email, long conversation, long id, boolean reveal) {
         long viewer = access.viewer(email);
         var message = one(viewer, conversation, id, reveal);

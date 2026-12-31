@@ -84,7 +84,7 @@ public class MessageWriterService {
                     :gifId, :gifWidth, :gifHeight, :reply,
                     :novel, :chapter, :quote, :block, :title, :number, :cover, :excerpt, :post, :print) RETURNING id
                 """).param("conversation", conversation).param("sender", viewer).param("client", clientId).param("fingerprint", fingerprint)
-                .param("kind", content.kind().name()).param("body", content.text()).param("spoiler", content.spoiler())
+                .param("kind", content.kind().name()).param("body", content.text()).param("spoiler", content.spoiler() || (share != null && share.spoiler()))
                 .param("reply", content.reply())
                 .param("gif", gif == null ? null : gif.url()).param("gifPreview", gif == null ? null : gif.previewUrl())
                 .param("gifId", gif == null ? null : gif.providerId()).param("gifWidth", gif == null ? null : gif.width())
@@ -93,7 +93,7 @@ public class MessageWriterService {
                 .param("quote", share == null ? null : share.quoteId()).param("block", share == null ? null : share.blockIndex())
                 .param("title", share == null ? null : share.novelTitle()).param("number", share == null ? null : share.chapterNumber())
                 .param("cover", share == null ? null : share.coverUrl()).param("excerpt", share == null ? null : share.quoteText())
-                .param("print", content.printId()).param("post", content.postId())
+                .param("print", share == null ? null : share.printId()).param("post", content.postId())
                 .query(Long.class).single();
 
         linkMentions(id, viewer, content.text(), content.mentions());
