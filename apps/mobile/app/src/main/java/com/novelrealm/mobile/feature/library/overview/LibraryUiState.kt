@@ -15,6 +15,7 @@
 package com.novelrealm.mobile.feature.library.overview
 
 import androidx.compose.runtime.Immutable
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.ui.noticequeue.RefreshFeedback
 import com.novelrealm.mobile.core.data.category.Category
 import com.novelrealm.mobile.core.preference.checkbox.CheckboxChoice
@@ -30,6 +31,7 @@ data class LibraryUiState(
     val searchQuery: String? = null,
     val selection: Set<Long> = emptySet(),
     val hasActiveFilters: Boolean = false,
+    val downloadedOnly: Boolean = false,
     val display: LibraryDisplay = LibraryDisplay(),
     val dialog: LibraryDialog? = null,
     val libraryData: LibraryData = LibraryData(),
@@ -46,6 +48,12 @@ data class LibraryUiState(
     val activeCategory: Category? = displayedCategories.getOrNull(coercedActiveCategoryIndex)
 
     val isLibraryEmpty: Boolean = libraryData.favorites.isEmpty()
+
+    val emptyMessage: Int? = when {
+        !isLibraryEmpty || !searchQuery.isNullOrEmpty() || hasActiveFilters -> null
+        downloadedOnly -> R.string.library_no_matches_empty
+        else -> R.string.library_empty
+    }
 
     val selectionMode: Boolean = selection.isNotEmpty()
 

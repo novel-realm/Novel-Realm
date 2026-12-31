@@ -114,8 +114,7 @@ private fun LibraryFrame(state: LibraryUiState, navigation: LibraryNavigation, o
     ), options = ScaffoldOptions(contentWindowInsets = WindowInsets(0))) { padding ->
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(padding))
-            state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty ->
-                EmptyScreen(stringResource(R.string.library_empty), Modifier.padding(padding))
+            state.emptyMessage != null -> EmptyScreen(stringResource(state.emptyMessage), Modifier.padding(padding))
             else -> LibraryContent(state, LibraryContentEvents(onPage, { onAction(LibraryAction.ChangePage(it)) },
                 { category -> onAction(LibraryAction.Refresh(category?.id, fromPull = true)) }), padding)
         }
