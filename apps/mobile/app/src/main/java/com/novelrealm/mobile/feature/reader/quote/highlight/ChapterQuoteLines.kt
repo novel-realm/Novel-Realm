@@ -9,6 +9,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuotes
 
+/** Confirmed quotes precede pending ones, whose temporary ids count down from minus one. */
+private val savedOrder = compareBy<KeptQuote> { it.id < 0 }.thenBy { it.createdAt }
+    .thenBy { if (it.id < 0) -it.id else it.id }
+
 internal class ChapterQuoteLines(private val kept: () -> KeptQuotes) {
     private val byBlock by derivedStateOf {
         val index = mutableMapOf<Int, MutableList<KeptQuote>>()
@@ -46,7 +50,7 @@ internal class ChapterQuoteLines(private val kept: () -> KeptQuotes) {
             val path = layout.selectedLine(line, offsets) ?: return@filter false
 
             !(path and pixel).isEmpty
-        }.minByOrNull { it.text.length }
+        }.minWithOrNull(savedOrder)
     }
 }
 
