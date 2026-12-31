@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -43,7 +44,7 @@ fun <T> NrSegments(group: NrChoiceGroup<T>, onSelect: (T) -> Unit, modifier: Mod
     val colors = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
-    val widest = group.options.maxOf { measurer.measure(it.label, style).size.width }
+    val widest = group.options.maxOf { measurer.measure(it.label, it.labelStyle(style)).size.width }
     val minimum = with(LocalDensity.current) { widest.toDp() } + NrSpace.lg
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -98,7 +99,10 @@ private fun <T> Segment(choice: NrChoice<T>, selected: Boolean, onSelect: () -> 
             onSelect()
         }
     }.heightIn(min = NrSize.touch).padding(NrSpace.xs), contentAlignment = Alignment.Center) {
-        Text(choice.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+        Text(choice.label, style = choice.labelStyle(MaterialTheme.typography.labelLarge),
+            textAlign = TextAlign.Center,
             color = if (selected) colors.primary else colors.onSurfaceVariant)
     }
 }
+
+private fun NrChoice<*>.labelStyle(base: TextStyle) = if (fontFamily == null) base else base.copy(fontFamily = fontFamily)

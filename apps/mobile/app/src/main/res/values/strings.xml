@@ -2583,7 +2583,6 @@
     <!-- Title of the reading settings sheet. -->
     <string name="reader_style_title">Reading settings</string>
     <!-- Heading above the reading background choices. -->
-    <string name="reader_style_paper_label">Paper</string>
     <!-- A sample paragraph of a novel, shown in the reader settings to preview the chosen style. -->
     <string name="reader_style_preview_text">The wind rose over the ramparts, carrying the sharp smell of the coming rain. She pulled her cloak tighter and looked to the horizon, where the torches of the enemy army traced an orange line through the night.</string>
     <string name="reader_style_preview_closing_text">She knew there was little time left.</string>

@@ -12,9 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SpoilerMode
-import com.novelrealm.mobile.core.preference.reader.ReaderFont
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
-import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
@@ -34,7 +32,8 @@ import com.novelrealm.mobile.feature.reader.style.ReaderPreview
 import com.novelrealm.mobile.feature.reader.style.ReaderSlider
 import com.novelrealm.mobile.feature.reader.style.SliderSetting
 import com.novelrealm.mobile.feature.reader.style.discussionSwitches
-import com.novelrealm.mobile.feature.reader.style.labelResource
+import com.novelrealm.mobile.feature.reader.style.displayChoices
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import kotlin.math.roundToInt
 
 @Composable
@@ -42,7 +41,9 @@ fun ReaderSettingsScreen(navigation: ReaderSettingsNavigation, modifier: Modifie
     viewModel: ReaderSettingsViewModel = viewModel(factory = ReaderSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.reader_settings_title), navigation.onBack),
-        readerPreferences(state, viewModel::onAction),
+        listOf(Preference.Custom(stringResource(R.string.reader_settings_preview_label)) {
+            ReaderPreview(state.preferences, Modifier.padding(vertical = MaterialTheme.padding.small))
+        }) + readerPreferences(state, viewModel::onAction),
         modifier, spoilerFeedback(state) { viewModel.onAction(ReaderSettingsAction.RetrySpoilers) })
 }
 
@@ -68,10 +69,6 @@ internal fun readerSearchScreen(
     return readerPreferences(state) {}
 }
 
-/**
- * The page of the text and a preview of it, then the screen, the discussions and their spoilers, and the way back to
- * the defaults.
- */
 @Composable
 internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSettingsAction) -> Unit):
     List<Preference> {
@@ -83,20 +80,11 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
         stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE)
 
     return listOf(
-        Preference.Group(stringResource(R.string.reader_settings_display_heading), listOf(
-            Preference.Choice(stringResource(R.string.reader_settings_background_label), prefs.theme,
-                ReaderTheme.entries.associateWith { stringResource(it.labelResource()) },
-                { theme -> update { it.copy(theme = theme) } }),
-            Preference.Choice(stringResource(R.string.reader_settings_font_label), prefs.font,
-                ReaderFont.entries.associateWith { stringResource(it.labelResource()) },
-                { font -> update { it.copy(font = font) } }),
-        ) + (listOf(size) + readerLayoutSliders(prefs, locale)).map { slider(it, prefs, update) } + listOf(
-            Preference.Custom(stringResource(R.string.reader_settings_preview_label)) {
-                ReaderPreview(prefs, Modifier.padding(vertical = MaterialTheme.padding.small))
-            },
-            Preference.Switch(stringResource(R.string.reader_settings_justify_label), prefs.justify,
-                { value -> update { it.copy(justify = value) } }),
-        )),
+        Preference.Group(stringResource(R.string.reader_settings_display_heading),
+            displayChoices(prefs, update, materialAppearance()) +
+                (listOf(size) + readerLayoutSliders(prefs, locale)).map { slider(it, prefs, update) } +
+                Preference.Switch(stringResource(R.string.reader_settings_justify_label), prefs.justify,
+                    { value -> update { it.copy(justify = value) } })),
         Preference.Group(stringResource(R.string.reader_settings_screen_heading), listOf(
             Preference.Switch(stringResource(R.string.reader_settings_keep_screen_on_label), prefs.keepScreenOn,
                 { value -> update { it.copy(keepScreenOn = value) } }),

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
+import com.novelrealm.mobile.core.ui.readertext.readerTextStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
@@ -92,8 +93,8 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: R
                 }))
 
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    PaperChoices(prefs.theme) { theme -> onUpdate { it.copy(theme = theme) } }
-                    appearance.ReaderTypography(prefs, onUpdate)
+                    displayChoices(prefs, onUpdate, appearance).forEach { PreferenceRow(it, false) }
+                    ReaderTypography(prefs, onUpdate)
                     ReaderSwitches(prefs, onUpdate)
                     PreferenceRow(reset, highlighted = false)
                 }
@@ -103,11 +104,33 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: R
 }
 
 @Composable
+internal fun displayChoices(prefs: ReaderSettings, update: ReaderSettingsUpdate, appearance: NrAppearance):
+    List<Preference.Custom> = listOf(
+    displayChoice(stringResource(R.string.reader_settings_background_label), stringResource(prefs.theme.labelResource())) {
+        PaperChoices(prefs.theme) { theme -> update { it.copy(theme = theme) } }
+    },
+    displayChoice(stringResource(R.string.reader_settings_font_label), stringResource(prefs.font.labelResource())) {
+        val fonts = ReaderFont.entries.map {
+            val type = readerTextStyle(MaterialTheme.typography.labelLarge, prefs.copy(font = it).type)
+            NrChoice(it, stringResource(it.labelResource()), fontFamily = type.fontFamily)
+        }
+        NrSegments(NrChoiceGroup(fonts, prefs.font), { font -> update { it.copy(font = font) } }, owner = appearance)
+    },
+)
+
+private fun displayChoice(title: String, value: String, content: @Composable () -> Unit) =
+    Preference.Custom(title, value) {
+        Column(Modifier.padding(NrSpace.lg), verticalArrangement = Arrangement.spacedBy(NrSpace.md)) {
+            NrText(NrTextRole.Body, title)
+            content()
+        }
+    }
+
+@Composable
 private fun PaperChoices(selected: ReaderTheme, onSelect: (ReaderTheme) -> Unit) {
     val columns = if (LocalDensity.current.fontScale >= LARGE_TYPE) 2 else ReaderTheme.entries.size
     val haptics = rememberNrHaptics()
-    ListGroupHeader(stringResource(R.string.reader_style_paper_label))
-    Column(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = NrSpace.lg).padding(bottom = NrSpace.sm),
+    Column(Modifier.fillMaxWidth().selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         ReaderTheme.entries.chunked(columns).forEach { themes ->
             Row(horizontalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
@@ -146,12 +169,8 @@ private fun PaperChoice(theme: ReaderTheme, selected: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun NrAppearance.ReaderTypography(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
+private fun ReaderTypography(prefs: ReaderSettings, update: ReaderSettingsUpdate) {
     val locale = LocalConfiguration.current.locales[0]
-    ListGroupHeader(stringResource(R.string.reader_settings_font_label))
-    NrSegments(NrChoiceGroup(ReaderFont.entries.map { NrChoice(it, stringResource(it.labelResource())) }, prefs.font),
-        { font -> update { it.copy(font = font) } }, Modifier.padding(horizontal = NrSpace.lg), owner =
-            this@ReaderTypography)
     PreferenceSlider(SliderSetting(stringResource(R.string.reader_settings_text_size_label),
         stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE),
         prefs, update)
