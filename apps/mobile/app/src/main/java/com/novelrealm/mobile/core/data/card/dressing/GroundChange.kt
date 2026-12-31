@@ -8,25 +8,26 @@ import com.novelrealm.mobile.core.data.card.recipe.CardMatter
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardPlace
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.PictureSource
 
 /** The card on another [ground] keeps the picture's framing. The renderer clips it to the new shape. */
 internal fun CardRecipe.onto(ground: CardGround, style: CardLook): CardRecipe =
     copy(look = look.onto(ground, style))
 
 /**
- * The card with another [picture]. The colours chosen for the last one go, those of the [style] stay; a card without
- * a picture takes it on [ground].
+ * A painting carries the colours chosen by hand onto its ground. A cover or photo replacing a picture starts
+ * with the colours of the style again.
  */
 internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, style: CardLook): CardRecipe = copy(
     picture = picture.copy(chosen = true),
-    look = if (look.ground.pictured) {
-        look.copy(
+    look = when {
+        !look.ground.pictured -> look.onto(ground, style)
+        picture.source == PictureSource.PAINTING -> look.onto(look.ground, style)
+        else -> look.copy(
             ink = if (look.ink == style.ink) look.ink else CardColor.AUTO,
             tint = if (look.tint == style.tint) look.tint else CardColor.AUTO,
             place = CardPlace.AUTO,
         )
-    } else {
-        look.onto(ground, style)
     },
 )
 

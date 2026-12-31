@@ -19,6 +19,22 @@ class GroundChangeTest {
     private val annotated = CardStyle.ANNOTATED.look
 
     @Test
+    fun anotherPaintingKeepsManualInkAndTintAndLeavesAutomaticColoursAutomatic() {
+        val sky = CardStyle.GREAT_SKY.look
+        val painting = CardPicture(PictureSource.PAINTING, "vesuvius")
+        val chosen = sky.copy(ink = CardColor("#3CC5C4"), tint = CardColor.PALE)
+
+        for (look in listOf(chosen, sky)) {
+            val card = CardRecipe(look, picture = painting.copy(painting = "north-cape"))
+            val next = card.picturing(painting, CardGround.HALF, sky)
+
+            assertEquals(look.ink, next.look.ink)
+            assertEquals(look.tint, next.look.tint)
+            assertEquals(painting, next.picture)
+        }
+    }
+
+    @Test
     fun whatMakesAStyleStaysOnEveryGround() {
         CardGround.entries.forEach { ground ->
             assertEquals(page.decor, page.onto(ground, page).decor)
