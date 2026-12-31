@@ -26,7 +26,7 @@ internal data class CardBase(
     val limits: CardLimits = CardLimits(),
 )
 
-/** A change of the card. Those that follow a finger or a keyboard share a [thread], one step of the history. */
+/** A gesture commits once on release. Only typing needs a [thread] to group successive edits. */
 internal sealed interface CardEdit {
     val thread: String? get() = null
 }
@@ -35,9 +35,7 @@ internal sealed interface CardEdit {
 internal sealed interface LookEdit : CardEdit {
     data class Tint(val target: CardTint, val color: CardColor) : LookEdit
 
-    data class Level(val target: CardLevel, val value: Float) : LookEdit {
-        override val thread: String get() = target.name
-    }
+    data class Level(val target: CardLevel, val value: Float) : LookEdit
 
     data class Face(val face: CardFace) : LookEdit
 
@@ -89,12 +87,8 @@ internal sealed interface SceneEdit : CardEdit {
 
     data class Shape(val ratio: CardRatio) : SceneEdit
 
-    data class Move(val moves: CardMoves) : SceneEdit {
-        override val thread: String get() = "move"
-    }
+    data class Move(val moves: CardMoves) : SceneEdit
 
     /** The place and the size of the picture in its frame. */
-    data class Aim(val panX: Int?, val panY: Int?, val zoom: Int) : SceneEdit {
-        override val thread: String get() = "aim"
-    }
+    data class Aim(val panX: Int?, val panY: Int?, val zoom: Int) : SceneEdit
 }
