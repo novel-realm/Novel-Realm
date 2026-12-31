@@ -119,7 +119,7 @@ private fun spoilerPreference(state: ReaderSettingsUiState, onAction: (ReaderSet
 
     return Preference.Choice(stringResource(R.string.reader_settings_hide_spoilers_label), state.spoilers,
         spoilerModes(), { mode -> mode?.let { onAction(ReaderSettingsAction.Spoilers(it)) } },
-        PreferenceOptions(enabled = !unknown,
+        PreferenceOptions(enabled = !unknown && !state.savingSpoilers,
             subtitle = state.spoilerError?.takeIf { unknown }?.toUiText()?.resolve()))
 }
 

@@ -35,7 +35,7 @@ class ReaderSettingsViewModel(
 
     val uiState: StateFlow<ReaderSettingsUiState> =
         combine(editor.changes, spoilers) { (settings, resetId), spoiler ->
-            ReaderSettingsUiState(settings, resetId, spoiler.mode, spoiler.error)
+            ReaderSettingsUiState(settings, resetId, spoiler.mode, spoiler.error, spoiler.saving)
         }
         .stateIn(
             scope = viewModelScope,
@@ -53,12 +53,13 @@ class ReaderSettingsViewModel(
             ReaderSettingsAction.Reset -> editor.reset()
             is ReaderSettingsAction.ResolveReset -> editor.resolve(action.id, action.undo)
             is ReaderSettingsAction.Spoilers -> chooseSpoilers(action.mode)
-            ReaderSettingsAction.RetrySpoilers -> attempt()
+            ReaderSettingsAction.RetrySpoilers -> if (spoilers.value.error != null) attempt()
         }
     }
 
     private fun readSpoilers() {
         attempt = ::readSpoilers
+        spoilers.value = SpoilerSetting()
         viewModelScope.launch {
             spoilers.value = when (val result = members.preferences()) {
                 is ApiResult.Error -> SpoilerSetting(error = result)
@@ -69,15 +70,17 @@ class ReaderSettingsViewModel(
 
     /** Shows the choice at once, and the previous one back, with the reason, if the server refuses it. */
     private fun chooseSpoilers(mode: SpoilerMode) {
-        val previous = spoilers.value.mode ?: return
+        val previous = spoilers.value.takeUnless { it.saving }?.mode ?: return
+
+        if (mode == previous) return
 
         attempt = { chooseSpoilers(mode) }
-        spoilers.value = SpoilerSetting(mode)
+        spoilers.value = SpoilerSetting(mode, saving = true)
         viewModelScope.launch {
-            val result = members.updatePreferences(SocialPreferencesRequest(spoilers = mode))
-
-            if (result is ApiResult.Error && spoilers.value.mode == mode) {
-                spoilers.value = SpoilerSetting(previous, result)
+            val request = SocialPreferencesRequest(spoilers = mode)
+            spoilers.value = when (val result = members.updatePreferences(request)) {
+                is ApiResult.Error -> SpoilerSetting(previous, result)
+                is ApiResult.Success -> SpoilerSetting(result.data.spoilers)
             }
         }
     }
@@ -93,4 +96,5 @@ class ReaderSettingsViewModel(
 }
 
 /** The account's spoiler setting as last known, and why the server did not tell it or refused the last choice. */
-private data class SpoilerSetting(val mode: SpoilerMode? = null, val error: ApiResult.Error? = null)
+private data class SpoilerSetting(val mode: SpoilerMode? = null, val error: ApiResult.Error? = null,
+    val saving: Boolean = false)

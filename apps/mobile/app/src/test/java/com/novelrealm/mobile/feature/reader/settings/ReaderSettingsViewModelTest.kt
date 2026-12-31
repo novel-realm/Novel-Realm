@@ -15,6 +15,7 @@ import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotRule
 import com.novelrealm.mobile.testing.unusedApi
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -28,6 +29,7 @@ class ReaderSettingsViewModelTest {
 
     private val sent = mutableListOf<SocialPreferencesRequest>()
     private var reading = true
+    private var response: CompletableDeferred<Unit>? = null
 
     private fun members(saved: SpoilerMode = SpoilerMode.READING, offline: Boolean = false): MemberRepository {
         val profiles = object : MemberProfileApi by unusedApi<MemberProfileApi>() {
@@ -37,6 +39,7 @@ class ReaderSettingsViewModelTest {
             override suspend fun updatePreferences(socialPreferencesRequest: SocialPreferencesRequest):
                 SocialPreferencesResponse {
                 sent += socialPreferencesRequest
+                response?.await()
 
                 if (offline) throw IOException("offline")
 
@@ -59,6 +62,25 @@ class ReaderSettingsViewModelTest {
 
         assertEquals(SpoilerMode.NEVER, model.uiState.value.spoilers)
         assertEquals(listOf(SocialPreferencesRequest(spoilers = SpoilerMode.NEVER)), sent)
+    }
+
+    @Test
+    fun aSecondChoiceCannotReplaceAnUnconfirmedChoiceAsTheRollbackValue() = runTest {
+        val pending = CompletableDeferred<Unit>()
+        response = pending
+        val model = ReaderSettingsViewModel(ReaderPreferences(InMemoryPreferenceStore()), members(offline = true))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+
+        model.onAction(ReaderSettingsAction.Spoilers(SpoilerMode.NEVER))
+        model.onAction(ReaderSettingsAction.Spoilers(SpoilerMode.ALWAYS))
+
+        assertEquals(true, model.uiState.value.savingSpoilers)
+        assertEquals(listOf(SpoilerMode.NEVER), sent.map { it.spoilers })
+
+        pending.complete(Unit)
+
+        assertEquals(false, model.uiState.value.savingSpoilers)
+        assertEquals(SpoilerMode.READING, model.uiState.value.spoilers)
     }
 
     @Test
