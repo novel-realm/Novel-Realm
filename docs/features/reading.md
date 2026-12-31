@@ -128,12 +128,12 @@ With the coordinates of a quote, the app sends the text it selected and the hash
 
 After checking who may read an item, the feed, profiles, comments, reviews, messages and notifications apply the same six rules. Revealing a spoiler gives no extra access to a private profile, a blocked member or a removed message. Moderators handling a report see the evidence in full.
 
-1. A **Spoiler** mark by the author or a moderator veils the item until **Afficher** (show), even for someone who has finished the book. Each reply has its own mark. A post includes the mark of the quote or review it carries.
+1. A **Spoiler** mark by the author or a moderator veils the item until **Afficher** (show), even for someone who has finished the book. The mark of a thread starter covers its replies too. A post includes the mark of the quote or review it carries.
 2. A link to an unread chapter veils the item if the viewer has started the novel or has it in their library. Only this rule depends on the setting below.
 3. Everything else opens by default. This includes a review, a whole novel, a post without a book and a chapter of a novel the reader has neither started nor saved.
 4. Authors always see their own writing.
 5. A veil hides the words, images and chapter title. It leaves the author, the novel, the chapter number and the stars in view.
-6. Opening a chapter opens its chapter and passage discussions regardless of progress. Only individual marks veil messages there. The counts and paragraph summaries still include those messages and quote none of them.
+6. Opening a chapter opens its chapter and passage discussions regardless of progress. A marked comment stays covered with its replies. The counts and paragraph summaries still include those messages and quote none of them.
 
 **Masquer les spoilers** (hide spoilers) sets `social_preference.spoiler_mode`. The table shows when rule 2 applies to an unread chapter.
 
@@ -149,7 +149,7 @@ A refusal sets `spoilerHidden=true` and withholds the content, including any tit
 
 A preview with no reveal action cannot carry protected words, even those of a thread starter quoted in a reply. The bell and reply previews omit the excerpt, the mailbox uses its hidden preview and a push carries no protected text. Clients can show **Spoiler masqué** (spoiler hidden). Live streams announce changes without quoting messages.
 
-The Android comment bar offers **Spoiler** under a chapter and on a passage. Each marked comment and reply has its own veil. Revealing a root leaves its marked replies covered. The editor starts with the saved mark and keeps it unless the author changes it.
+The Android comment bar starts with **Spoiler** on when answering a marked comment or any reply under it, on posts, chapters and passages. The writer can turn it off. Reopening a draft or editing an answer keeps its saved choice. Revealing a thread starter leaves independently marked replies covered.
 
 Chapter comments and reviews accept an optional `spoiler` on creation and edit. It defaults to false on creation. Omitting it on edit preserves the author's choice. The response includes any moderator mark, which only moderation can undo. App 1.13 ignores the new flag on chapter comments and standalone reviews, so the server sends it **Spoiler masqué** (spoiler hidden) in place of the words, without the GIF or the mentions. Its post and profile comment headers check only `spoilerHidden`: a post or comment under a mark alone reaches it without the title of its chapter. [The header of the current app](../architecture/api.md#inbox-compatibility-with-android-113) tells the two apart. App 1.13 also ignores the new stars on a refused post.
 

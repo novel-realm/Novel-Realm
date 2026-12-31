@@ -230,7 +230,7 @@ class MemberCommentsControllerIntegrationTest {
     }
 
     @Test
-    void anUnmarkedReplyDoesNotInheritTheMarkOfItsThread() throws Exception {
+    void aProfileGivesAnUnmarkedAnswerTheProtectionOfItsThread() throws Exception {
         long root = comment("passage_annotation", opener, "The captain falls", null);
         comment("passage_annotation", author, "He dies there", root);
         showComments(true);
@@ -239,7 +239,7 @@ class MemberCommentsControllerIntegrationTest {
         JsonNode gated = call(viewer, author.comments(), 200).at("/items/0");
 
         assertThat(gated.get("spoilerHidden").asBoolean()).isFalse();
-        assertThat(gated.get("spoiler").asBoolean()).isFalse();
+        assertThat(gated.get("spoiler").asBoolean()).isTrue();
         assertThat(gated.get("body").asString()).isEqualTo("He dies there");
         read(viewer, first);
         assertThat(call(viewer, author.comments(), 200).at("/items/0/body").asString()).isEqualTo("He dies there");

@@ -55,7 +55,8 @@ class PostThreadService {
             ORDER BY m.position, r.parent_id NULLS FIRST, r.published_at, r.id
             """;
     private static final String LOCATION = THREADS + """
-            SELECT r.*, s.position, s.root FROM visible v JOIN ranked s ON s.root = coalesce(v.parent_id, v.id)
+            SELECT r.*, s.position, s.root, comment_marked('POST_COMMENT', r.id) AS marked
+            FROM visible v JOIN ranked s ON s.root = coalesce(v.parent_id, v.id)
             JOIN social_reply r ON r.id = v.id WHERE v.id = :id
             """;
 
@@ -112,7 +113,7 @@ class PostThreadService {
         int size = request.bounded().getPageSize();
         var found = jdbc.sql(LOCATION).param("viewer", place.viewer()).param("post", place.post())
                 .param("discussed", request.discussed()).param("id", id)
-                .query((row, index) -> new Located(row.getLong("root"), row.getInt("position"), message(row)))
+                .query((row, index) -> new Located(row.getLong("root"), row.getInt("position"), message(row, row.getBoolean("marked"))))
                 .optional().orElseThrow(SocialAccessService::unavailable);
 
         return new PostCommentLocationResponse(place.post(), found.root(), found.position() / size, size, single(place, found.message()));
@@ -148,12 +149,16 @@ class PostThreadService {
     }
 
     private static ThreadMessageProjection message(ResultSet row) throws SQLException {
+        return message(row, row.getBoolean("spoiler"));
+    }
+
+    private static ThreadMessageProjection message(ResultSet row, boolean marked) throws SQLException {
         var edited = row.getTimestamp("edited_at");
         var created = row.getTimestamp("published_at");
 
         return new ThreadMessageProjection(row.getLong("id"), row.getLong("author_id"), row.getString("body"),
                 row.getTimestamp("deleted_at") != null, edited != null, created.toInstant(),
-                Objects.requireNonNullElse(edited, created).toInstant(), row.getBoolean("spoiler"),
+                Objects.requireNonNullElse(edited, created).toInstant(), marked,
                 row.getString("gif_url"), row.getString("gif_preview_url"), row.getString("gif_id"),
                 row.getObject("gif_width", Integer.class), row.getObject("gif_height", Integer.class));
     }

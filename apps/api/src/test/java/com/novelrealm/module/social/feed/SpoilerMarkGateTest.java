@@ -25,7 +25,7 @@ class SpoilerMarkGateTest extends SocialFeedControllerFixtureTest {
     private static final String MODERATION = "/api/admin/moderation";
 
     @Test
-    void aChapterMarkSurvivesRetriesAndEditsFromAnInstalledAppAndDoesNotCoverReplies() throws Exception {
+    void aChapterMarkProtectsRepliesUntilRemovedEvenForAnInstalledApp(@Autowired ApplicationEvents events) throws Exception {
         String path = "/api/chapters/" + chapter + "/comments";
         var draft = Map.of("body", "Ending", "spoiler", true);
         var sent = exchange(author, "POST", path, draft, 201, "mark");
@@ -46,13 +46,19 @@ class SpoilerMarkGateTest extends SocialFeedControllerFixtureTest {
         var threads = get(viewer, path);
         assertThat(threads.at("/content/0/body").asString()).isEqualTo("Edited");
         assertThat(threads.at("/content/0/spoiler").asBoolean()).isTrue();
-        assertThat(threads.at("/content/0/replies/0/spoiler").asBoolean()).isFalse();
+        assertThat(threads.at("/content/0/replies/0/spoiler").asBoolean()).isTrue();
+        assertThat(threads.at("/content/0/replies/0/ownSpoiler").asBoolean()).isFalse();
+        assertThat(get(author, INBOX).at("/items/0/excerpt").isNull()).isTrue();
         assertThat(threads.get("total").asInt()).isEqualTo(2);
         assertThat(get(viewer, path + "/count").get("count").asInt()).isEqualTo(2);
         assertThat(get(viewer, "/api/novels/" + novel + "/comment-counts").get(Long.toString(chapter)).asInt()).isEqualTo(2);
 
+        events.clear();
         call(author, "PATCH", edit, Map.of("body", "Edited", "spoiler", false), 200);
+        assertThat(events.stream(NotificationReadEvent.class)).contains(new NotificationReadEvent(author.id()));
         assertThat(get(viewer, path).at("/content/0/spoiler").asBoolean()).isFalse();
+        assertThat(get(viewer, path).at("/content/0/replies/0/spoiler").asBoolean()).isFalse();
+        assertThat(get(author, INBOX).at("/items/0/excerpt").asString()).isEqualTo("Answer");
     }
 
     @Test
@@ -115,6 +121,11 @@ class SpoilerMarkGateTest extends SocialFeedControllerFixtureTest {
         assertThat(edited.get("spoiler").asBoolean()).isTrue();
         assertThat(edited.at("/mentions/0/userId").asLong()).isEqualTo(neighbor.id());
         assertThat(edited.at("/replies/0/id")).isEqualTo(sent.get("id"));
+        assertThat(edited.at("/replies/0/spoiler").asBoolean()).isTrue();
+        assertThat(edited.at("/replies/0/ownSpoiler").asBoolean()).isFalse();
+        String anchor = "/api/passages/annotations/" + sent.get("id").asLong() + "/anchor";
+        assertThat(get(neighbor, anchor).get("excerpt").isNull()).isTrue();
+        assertThat(get(neighbor, anchor + "?reveal=true").get("excerpt").asString()).isEqualTo("Secret paragraph");
         assertThat(events.stream(DiscussionChangedEvent.class))
                 .containsExactly(new DiscussionChangedEvent(chapter, SourceKind.PASSAGE_COMMENT));
 

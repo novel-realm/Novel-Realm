@@ -25,7 +25,7 @@ class ClassicSpoilerGateTest extends SocialFeedControllerFixtureTest {
     private static final String GIF = "https://static.klipy.com/ii/secret.gif";
 
     @Test
-    void aMarkedCommentKeepsItsWordsItsGifAndItsMentions() throws Exception {
+    void aMarkedCommentKeepsItsWordsGifMentionsAndRepliesCovered() throws Exception {
         String comments = "/api/chapters/" + chapter + "/comments";
         long root = comment(comments, Map.of("body", "Secret @" + viewer.pseudo(), "gifUrl", GIF, "spoiler", true,
                 "mentionedUserIds", List.of(viewer.id())));
@@ -38,7 +38,8 @@ class ClassicSpoilerGateTest extends SocialFeedControllerFixtureTest {
         assertThat(old.get("body").asString()).isEqualTo(LINE);
         assertThat(old.get("mentions")).isEmpty();
         assertThat(old.at("/replies/0/body").asString()).isEqualTo(LINE);
-        assertThat(old.at("/replies/1/body").asString()).isEqualTo("Open answer");
+        assertThat(old.at("/replies/1/body").asString()).isEqualTo(LINE);
+        assertThat(get(viewer, comments).at("/content/0/replies/1/body").asString()).isEqualTo("Open answer");
         assertThat(old(author, comments).toString()).contains("Secret answer", "secret.gif");
         assertThat(get(viewer, comments).at("/content/0/body").asString()).startsWith("Secret");
         assertThat(get(viewer, comments).at("/content/0/spoiler").asBoolean()).isTrue();

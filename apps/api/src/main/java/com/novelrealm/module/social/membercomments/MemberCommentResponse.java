@@ -14,8 +14,8 @@ import com.novelrealm.module.discussion.message.SourceKind;
  * A comment a member wrote under a chapter or on a passage, placed in its novel and chapter for their profile. Past the
  * progress of the viewer it is gated: {@code spoilerHidden} is true and the text, the passage, the GIF and the mentions
  * are absent, while the novel and the number of the chapter stay, so the viewer knows what to read before revealing it;
- * the title of the chapter, which may give away what happens there, is empty until then. {@code spoiler} says its author
- * or a moderator marked it as a spoiler, which the clients still veil with one tap once it is open.
+ * the title of the chapter, which may give away what happens there, is empty until then. {@code spoiler} covers a mark
+ * on this message or its live thread starter. The client veils either until the viewer reveals it.
  * A passage comment quotes the start of its block as kept when it was written, and {@code blockIndex} is the index of
  * the block then, a hint the app resolves with {@code textHash}, {@code prevHash} and {@code nextHash}; one written
  * before its excerpt was kept quotes nothing. {@code novelRef} locates

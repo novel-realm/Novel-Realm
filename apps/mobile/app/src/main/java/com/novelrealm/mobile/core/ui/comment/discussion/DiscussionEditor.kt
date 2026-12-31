@@ -137,12 +137,12 @@ internal fun DiscussionUiState.replySnippet(): UiText? {
     val reply = target as? ComposerTarget.Reply ?: return null
     val answered = threads.message(reply.toCommentId)
 
-    return if (targetDeleted) null else answered?.snippet()
+    return if (targetDeleted) null else answered?.snippet(reply.markedIn(threads))
 }
 
-private fun ThreadComment.snippet(): UiText? = when {
+private fun ThreadComment.snippet(marked: Boolean): UiText? = when {
     deleted -> null
-    spoiler -> UiText.Resource(R.string.ui_preview_spoiler_hidden)
+    marked -> UiText.Resource(R.string.ui_preview_spoiler_hidden)
     body.isNotBlank() -> UiText.Raw(body)
     gif != null -> UiText.Resource(R.string.ui_gif_label)
     else -> null

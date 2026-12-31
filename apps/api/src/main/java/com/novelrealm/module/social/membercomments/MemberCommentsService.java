@@ -34,7 +34,8 @@ class MemberCommentsService {
             SELECT m.kind, m.id, m.chapter_id, m.block_index, m.text_hash, m.prev_hash, m.next_hash, m.excerpt,
                 m.reply, m.edited, m.created_at,
                 ch.chapter_number, CASE WHEN gate.open THEN ch.title ELSE '' END AS chapter_title, n.id AS novel_id, n.title AS novel_title, n.cover_image_url,
-                gate.open, m.marked, CASE WHEN gate.open THEN m.body END AS body, CASE WHEN gate.open THEN m.gif_url END AS gif_url,
+                gate.open, comment_marked(m.source_kind, m.id) AS marked,
+                CASE WHEN gate.open THEN m.body END AS body, CASE WHEN gate.open THEN m.gif_url END AS gif_url,
                 CASE WHEN gate.open THEN m.gif_preview_url END AS gif_preview_url,
                 (SELECT count(*) FROM comment_vote v WHERE v.source_kind = m.source_kind AND v.source_id = m.id
                     AND v.value = 1 AND NOT social_hidden(:viewer, v.user_id)) AS likes,
@@ -49,12 +50,12 @@ class MemberCommentsService {
                 SELECT 'CHAPTER' AS kind, 'CHAPTER_COMMENT' AS source_kind, c.id, c.chapter_id, NULL::int AS block_index,
                     NULL::varchar AS text_hash, NULL::varchar AS prev_hash, NULL::varchar AS next_hash,
                     NULL::varchar AS excerpt, c.body, c.gif_url, c.gif_preview_url, c.parent_id IS NOT NULL AS reply,
-                    c.updated_at > c.created_at + interval '1 second' AS edited, c.created_at, c.spoiler AS marked
+                    c.updated_at > c.created_at + interval '1 second' AS edited, c.created_at
                 FROM chapter_comment c WHERE c.user_id = :member AND c.deleted_at IS NULL
                 UNION ALL
                 SELECT 'PASSAGE', 'PASSAGE_COMMENT', a.id, a.chapter_id, a.block_index, a.text_hash, a.prev_hash,
                     a.next_hash, a.excerpt, a.body, a.gif_url, a.gif_preview_url, a.parent_id IS NOT NULL, a.edited,
-                    a.created_at, a.spoiler
+                    a.created_at
                 FROM passage_annotation a WHERE a.user_id = :member AND a.kind = 'COMMENT' AND NOT a.is_private
                     AND a.deleted_at IS NULL
             ) m

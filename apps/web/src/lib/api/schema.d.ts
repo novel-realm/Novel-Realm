@@ -3178,6 +3178,7 @@ export interface components {
             myReactions: string[];
             /** Format: int32 */
             myVote: number;
+            ownSpoiler?: boolean | null;
             pseudo: string | null;
             reactions: components["schemas"]["EmojiTallyResponse"][];
             /** @default false */
@@ -4478,6 +4479,7 @@ export interface components {
             myReactions: string[];
             /** Format: int32 */
             myVote: number;
+            ownSpoiler?: boolean | null;
             pseudo: string | null;
             reactions: components["schemas"]["EmojiTallyResponse"][];
             replies: components["schemas"]["PassageCommentResponse"][];

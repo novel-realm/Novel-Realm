@@ -3,7 +3,11 @@ package com.novelrealm.mobile.core.ui.comment.message
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -14,6 +18,8 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrSocialGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.commentBody
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
+import com.novelrealm.mobile.core.ui.comment.thread.ThreadComment
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadEditor
 import com.novelrealm.mobile.core.ui.comment.thread.ThreadFeedback
 import com.novelrealm.mobile.core.ui.mention.MentionStyle
@@ -30,8 +36,19 @@ internal data class CommentAppearance(
     val avatarSize: Dp,
     val contentInset: Dp,
     val editor: ThreadEditor?,
+    val veil: CommentVeil,
 ) {
     val foreground get() = look.foreground
+}
+
+internal class CommentVeil(val reason: NrVeilReason?, val reveal: () -> Unit)
+
+/** One reveal opens the words and the replies hanging from them, including a highlighted answer. */
+@Composable
+internal fun ThreadComment.rememberVeil(): CommentVeil {
+    var revealed by rememberSaveable(id, spoiler) { mutableStateOf(false) }
+
+    return CommentVeil(if (deleted) null else veil(revealed)) { revealed = true }
 }
 
 @Immutable

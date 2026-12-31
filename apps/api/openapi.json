@@ -1137,6 +1137,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "ownSpoiler": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "pseudo": {
             "nullable": true,
             "type": "string"
@@ -8026,6 +8030,10 @@
           "myVote": {
             "format": "int32",
             "type": "integer"
+          },
+          "ownSpoiler": {
+            "nullable": true,
+            "type": "boolean"
           },
           "pseudo": {
             "nullable": true,

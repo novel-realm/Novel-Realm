@@ -59,13 +59,19 @@ internal fun DiscussionUiState.withComposerOpen(target: ComposerTarget, draft: S
     composerOpen = true,
     target = target,
     targetRecovered = false,
-    spoiler = false,
+    spoiler = target is ComposerTarget.Reply && target.markedIn(threads),
     draft = draft,
     caret = draft.length,
     sendError = null,
     mentions = MentionSuggestionsUiState.Closed,
     attachedGif = null,
 )
+
+internal fun ComposerTarget.Reply.markedIn(threads: List<ThreadComment>): Boolean {
+    val root = threads.firstOrNull { it.id == rootId } ?: return false
+
+    return (!root.deleted && root.spoiler) || root.replies.any { it.id == toCommentId && it.spoiler }
+}
 
 internal fun DiscussionUiState.resumesDraft(action: DiscussionAction.Composer): Boolean = when (action) {
     DiscussionAction.OpenComposer -> hasDraft

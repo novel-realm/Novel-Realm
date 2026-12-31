@@ -52,7 +52,8 @@ class PostConversationService {
         var place = posts.open(reader, post, false);
         var rows = jdbc.sql("""
                 SELECT r.id, r.author_id, u.pseudo, u.avatar_url, u.deleted_at IS NOT NULL AS author_deleted,
-                    r.body, r.spoiler, r.published_at, u.id = :viewer AS mine, (:removes OR u.id = :viewer) AS removable
+                    r.body, comment_marked('POST_COMMENT', r.id) AS spoiler, r.published_at,
+                    u.id = :viewer AS mine, (:removes OR u.id = :viewer) AS removable
                 FROM (SELECT id FROM social_discussion(:viewer, :post)
                       WHERE id < :before ORDER BY id DESC LIMIT :limit) visible
                 JOIN social_reply r ON r.post_id = :post AND r.id = visible.id

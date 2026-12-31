@@ -50,7 +50,7 @@ The Activity tab keeps its timeline and shares the feed’s image grid and spoil
 
 Opening a post on Android keeps the same text, cover and attachments as in the feed. The cover extends behind the back button. Scrolling fills the bar and brings in the author's name. A tap on the post opens at the top, while its comment button goes to **Commentaires** (comments) and the live count. Back returns to the same place in the feed.
 
-The app shows the row tapped in the feed while the post loads. A failed refresh leaves the post and any loaded comments in place with a retry. While the page is visible, the app checks for changes every 30 seconds and when the reader returns. Opening a comment notification unfolds its thread and briefly highlights the message. If that comment is gone the page says so above the remaining discussion.
+The app shows the row tapped in the feed while the post loads. A failed refresh leaves the post and any loaded comments in place with a retry. While the page is visible, the app checks for changes every 30 seconds and when the reader returns. Opening a comment notification unfolds its thread and briefly highlights the message. An answer under a hidden comment waits for the reader to reveal that comment first. If that comment is gone the page says so above the remaining discussion.
 
 While a post is veiled, the app disables its heart and offers neither sending nor sharing, and its menu leaves out **Télécharger** (download) and **Copier le texte** (copy the text). Revealing the post brings them back.
 
@@ -68,7 +68,7 @@ When the author withdraws the whole post, or removing a review leaves no caption
 
 Anyone who can read the post can join its [discussion](community.md#post-comments) after accepting the community terms, within the usual comment limits. New comments inherit the audience of the post, even when their author has a private profile. [Replies protected before the migration](../architecture/data.md#feed) keep their additional audience check. A block, mute or report that hides a root also hides the replies under it. The feed's `replyCount` counts exactly the live messages the reader would see in the open discussion.
 
-Clients using `GET /api/social/posts/{id}/replies` still receive a flat cursor page in descending id order. It includes answers to replies and skips deleted placeholders. A GIF alone reads as **GIF**. A marked comment by someone else reads as **Spoiler hidden** in English or **Spoiler masqué** in French. Posting to this path starts a root in the same discussion. It keeps the original body-only request fingerprint for retries.
+Clients using `GET /api/social/posts/{id}/replies` still receive a flat cursor page in descending id order. It includes answers to replies and skips deleted placeholders. A GIF alone reads as **GIF**. A comment by someone else with a mark on it or its thread starter reads as **Spoiler hidden** in English or **Spoiler masqué** in French. Posting to this path starts a root in the same discussion. It keeps the original body-only request fingerprint for retries.
 
 The author of a comment, the author of the post who can see it and an administrator can remove it. A suspended member can remove only their own writing. The response exposes this decision as `removable`. Only an administrator removing someone else's comment settles its reports. Other removals leave the evidence in the moderation queue. The current report route and the installed clients' reply report route both identify the same `REPLY` case.
 

@@ -112,11 +112,33 @@ class DiscussionTest {
     }
 
     @Test
+    fun answeringAReplyInAMarkedThreadStartsMarkedButTheWriterCanTurnItOff() = runTest {
+        val discussion = open()
+        discussion.onAction(DiscussionAction.LoadMore)
+        runCurrent()
+        discussion.onAction(post.reply.replyIn(post.other.id))
+
+        assertTrue(state.value.spoiler)
+        assertEquals(UiText.Resource(R.string.ui_preview_spoiler_hidden), state.value.replySnippet())
+
+        discussion.onAction(DiscussionAction.ToggleSpoiler)
+        discussion.onAction(DiscussionAction.ChangeDraft("A safe answer"))
+        discussion.onAction(DiscussionAction.CloseComposer)
+        discussion.onAction(post.reply.replyIn(post.other.id))
+
+        assertFalse(state.value.spoiler)
+        discussion.onAction(DiscussionAction.Send)
+        runCurrent()
+        assertFalse(post.requests.single().first.spoiler == true)
+    }
+
+    @Test
     fun aPostUsesItsOwnSuggestionsAndRetriesTheMarkedReplyUnderTheSameKey() = runTest {
         val discussion = open()
         discussion.onAction(DiscussionAction.LoadMore)
         runCurrent()
         discussion.onAction(post.other.replyIn(post.other.id))
+        assertTrue(state.value.spoiler)
         assertEquals(UiText.Resource(R.string.ui_preview_spoiler_hidden), state.value.replySnippet())
         discussion.onAction(DiscussionAction.ChangeDraft("@"))
         runCurrent()
@@ -125,7 +147,6 @@ class DiscussionTest {
         assertEquals("Kaito", user.pseudo)
         discussion.onAction(DiscussionAction.PickMention(user))
         discussion.onAction(DiscussionAction.ChangeDraft("@Kaito hello"))
-        discussion.onAction(DiscussionAction.ToggleSpoiler)
         post.offline = true
         discussion.onAction(DiscussionAction.Send)
         discussion.onAction(DiscussionAction.Send)

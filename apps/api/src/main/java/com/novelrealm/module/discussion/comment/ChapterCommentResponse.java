@@ -3,6 +3,7 @@ package com.novelrealm.module.discussion.comment;
 import java.time.Instant;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 import org.springframework.modulith.NamedInterface;
@@ -16,6 +17,8 @@ import com.novelrealm.module.discussion.reaction.EmojiTallyResponse;
  * {@code deleted} is true, its body, author, mentions, reactions and votes are empty, its replies stay readable.
  * {@code authorDeleted} marks a live message whose author has closed their account.
  * {@code myVote} is +1, -1, or 0 when the reader did not vote.
+ * {@code spoiler} also covers a marked thread starter. In that case {@code ownSpoiler} gives the reply's mark
+ * for editing and for display after the thread starter is revealed.
  * {@code gifId} is the key under which a reader keeps the GIF among their favourite GIFs, null when it cannot be one;
  * its size is null when the GIF was sent without it.
  */
@@ -45,5 +48,6 @@ public record ChapterCommentResponse(
         List<ChapterCommentResponse> replies,
         @Schema(defaultValue = "false") boolean authorDeleted,
         @Schema(defaultValue = "false") boolean spoiler,
-        @Schema(defaultValue = "false") boolean removable
+        @Schema(defaultValue = "false") boolean removable,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean ownSpoiler
 ) {}

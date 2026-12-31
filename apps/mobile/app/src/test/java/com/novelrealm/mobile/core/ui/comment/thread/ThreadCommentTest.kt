@@ -52,13 +52,15 @@ class ThreadCommentTest {
     }
 
     @Test
-    fun aChapterMarkVeilsTheCommentUntilRevealedAndNeverItsReplyOrItsAuthor() {
-        val root = chapterComment(id = 1).copy(mine = false, spoiler = true, replies = listOf(chapterComment(id = 2)))
+    fun revealingAChapterRootLeavesOnlyTheAnswersOwnMark() {
+        val answer = chapterComment(id = 2).copy(mine = false, spoiler = true, ownSpoiler = false)
+        val root = chapterComment(id = 1).copy(mine = false, spoiler = true, replies = listOf(answer))
         val thread = root.toThreadComment()
 
         assertEquals(NrVeilReason.Marked, thread.veil(revealed = false))
         assertNull(thread.veil(revealed = true))
         assertNull(thread.replies.single().veil(revealed = false))
+        assertEquals(NrVeilReason.Marked, answer.copy(ownSpoiler = true).toThreadComment().veil(false))
         assertNull(root.copy(mine = true).toThreadComment().veil(revealed = false))
     }
 
