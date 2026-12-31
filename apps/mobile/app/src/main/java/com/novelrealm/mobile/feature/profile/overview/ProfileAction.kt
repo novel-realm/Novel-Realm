@@ -9,6 +9,7 @@ sealed interface ProfileAction {
     data object Poll : ProfileAction
     data object Pull : ProfileAction
     data class Change(val command: MemberCommand) : ProfileAction
+    data class ChooseAlerts(val open: Boolean) : ProfileAction
     data class Alerts(val level: FollowAlerts) : ProfileAction
     data class AskBlock(val open: Boolean) : ProfileAction
     data class SuggestionError(val feedback: MemberFeedback) : ProfileAction

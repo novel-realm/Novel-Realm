@@ -79,6 +79,11 @@ class ProfileViewModel(
                 state.update { it.copy(refreshing = true) }
                 refresh()
             }
+            is ProfileAction.ChooseAlerts -> state.update {
+                val open = action.open && it.alerts != null
+
+                it.copy(alertPrompt = if (open) AlertPrompt.Sheet else AlertPrompt.None)
+            }
             is ProfileAction.Alerts -> setAlerts(action.level)
             is ProfileAction.Change -> state.value.profile?.member?.id?.let { change(it, action.command) }
             is ProfileAction.AskBlock -> state.update { current ->

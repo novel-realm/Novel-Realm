@@ -7,10 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -23,9 +19,15 @@ import com.novelrealm.mobile.core.designsystem.button.NrOutlinedIconButton
 import com.novelrealm.mobile.core.designsystem.icon.NrGlyphs
 import com.novelrealm.mobile.core.designsystem.motion.platformMotion
 import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
+import com.novelrealm.mobile.feature.profile.overview.AlertPrompt
+import com.novelrealm.mobile.feature.profile.overview.ProfileAction
+import com.novelrealm.mobile.feature.profile.overview.ProfileUiState
 
 @Composable
-internal fun ProfileBell(name: String, level: FollowAlerts?, busy: Boolean, select: (FollowAlerts) -> Unit) {
+internal fun ProfileBell(state: ProfileUiState, send: (ProfileAction) -> Unit) {
+    val name = state.profile?.member?.pseudo ?: return
+    val level = state.alerts
+    val busy = state.busy || state.savingAlerts
     val motion = platformMotion()
     val off = level == FollowAlerts.OFF
     val label = stringResource(R.string.profile_alerts_change_description, name)
@@ -35,16 +37,16 @@ internal fun ProfileBell(name: String, level: FollowAlerts?, busy: Boolean, sele
     AnimatedVisibility(level != null,
         enter = expandHorizontally(motion.popSpring()) + scaleIn(motion.popSpring()) + fadeIn(motion.effect()),
         exit = shrinkHorizontally(motion.popSpring()) + fadeOut(motion.effect())) {
-        var choosing by rememberSaveable { mutableStateOf(false) }
+        val choosing = state.alertPrompt == AlertPrompt.Sheet
         val current = level?.alertTitle()?.let { stringResource(it) }
 
-        NrOutlinedIconButton(NrIconButtonSpec(label, icon, state = status), { choosing = true },
+        NrOutlinedIconButton(NrIconButtonSpec(label, icon, state = status), { send(ProfileAction.ChooseAlerts(true)) },
             Modifier.semantics { current?.let { stateDescription = it } })
 
-        NrSheetPresence(level.takeIf { choosing }, { choosing = false }) { shown, exit ->
+        NrSheetPresence(level.takeIf { choosing }, { send(ProfileAction.ChooseAlerts(false)) }) { shown, exit ->
             AlertsSheet(name, shown, exit) {
                 exit.close()
-                select(it)
+                send(ProfileAction.Alerts(it))
             }
         }
     }

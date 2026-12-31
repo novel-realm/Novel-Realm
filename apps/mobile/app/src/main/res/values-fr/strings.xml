@@ -1517,6 +1517,8 @@
     <string name="profile_image_unreadable_error">Image illisible. Choisissez un autre fichier.</string>
     <string name="profile_image_too_large_error">%1$s ne doit pas dépasser %2$d Mo.</string>
     <string name="profile_member_since_message">Membre depuis %1$s</string>
+    <string name="profile_alerts_notice">Vous serez prévenu quand %1$s publie.</string>
+    <string name="profile_alerts_adjust">Régler</string>
     <string name="profile_alerts_change_description">Modifier les alertes de %1$s</string>
     <string name="profile_alerts_title">Ne rien manquer</string>
     <string name="profile_alerts_posts">Toutes ses publications</string>

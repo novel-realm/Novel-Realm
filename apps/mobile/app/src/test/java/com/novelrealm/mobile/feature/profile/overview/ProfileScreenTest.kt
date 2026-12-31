@@ -70,6 +70,30 @@ class ProfileScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr")
+    fun followingOffersTheSameAlertChoicesAsTheBell() {
+        follow()
+
+        screen.compose.onNodeWithText("Vous serez prévenu quand ${api.reader.pseudo} publie.").assertIsDisplayed()
+        screen.compose.onNodeWithText("Régler").performClick()
+
+        assertShown(R.string.profile_alerts_title)
+        assertShown(R.string.profile_alerts_off)
+    }
+
+    @Test
+    @Config(qualifiers = "fr")
+    fun theOfferExpiresAfterFiveSecondsWithoutOpeningTheAlertChoices() {
+        follow()
+        screen.compose.mainClock.advanceTimeBy(4_000)
+        screen.compose.onNodeWithText("Régler").assertIsDisplayed()
+
+        screen.compose.mainClock.advanceTimeBy(1_500)
+        screen.compose.onNodeWithText("Régler").assertDoesNotExist()
+        screen.compose.onNodeWithText("Ne rien manquer").assertDoesNotExist()
+    }
+
+    @Test
     fun anUnknownAlertLevelCanBeReplacedFromTheProfile() {
         api.alerts = Json.decodeFromString<FollowAlerts>("\"HIGHLIGHTS\"")
 
@@ -103,6 +127,21 @@ class ProfileScreenTest {
         }
 
         assertEquals(FollowAlerts.OFF, api.alerts)
+    }
+
+    private fun follow() {
+        val model = viewModel()
+        val navigation = ProfileNavigation({}, {}, {}, {}, {})
+
+        model.onAction(ProfileAction.Refresh)
+        screen.show {
+            val state = model.uiState.collectAsStateWithLifecycle().value
+
+            ProfileContent(state.copy(profile = state.profile?.copy(tabs = emptyList()), similar = false),
+                navigation, model::onAction)
+        }
+
+        screen.compose.onNodeWithText("Suivre").performClick()
     }
 
     private fun showBell(): SemanticsNodeInteraction {

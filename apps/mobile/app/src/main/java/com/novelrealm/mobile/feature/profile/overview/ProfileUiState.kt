@@ -16,12 +16,15 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+enum class AlertPrompt { None, Notice, Sheet }
+
 data class ProfileUiState(
     val profile: MemberProfileResponse? = null,
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val busy: Boolean = false,
     val savingAlerts: Boolean = false,
+    val alertPrompt: AlertPrompt = AlertPrompt.None,
     val unavailable: Boolean = false,
     val preview: Boolean = false,
     val error: ApiResult.Error? = null,
@@ -85,9 +88,14 @@ private val relationshipActions = setOf(MemberAction.FOLLOW, MemberAction.REQUES
 internal fun ProfileUiState.afterCommand(command: MemberCommand, relation: MemberRelationStatus?): ProfileUiState {
     val followed = command == MemberCommand.Follow
     val left = command == MemberCommand.Unfollow || command == MemberCommand.CancelRequest
+    val prompt = when {
+        followed && relation == MemberRelationStatus.FOLLOWING -> AlertPrompt.Notice
+        left || command == MemberCommand.Block -> AlertPrompt.None
+        else -> alertPrompt
+    }
 
     return copy(profile = profile?.afterChange(command, relation), loading = true, busy = false,
-        unavailable = false, error = null, blocking = null,
+        unavailable = false, error = null, blocking = null, alertPrompt = prompt,
         similar = (similar || followed) && !left && command != MemberCommand.Block)
 }
 

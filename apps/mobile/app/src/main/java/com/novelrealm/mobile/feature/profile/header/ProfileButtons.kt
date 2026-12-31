@@ -64,9 +64,7 @@ internal fun ProfileButtons(state: ProfileUiState, actions: ProfileHeaderActions
         }
 
         if (command != null && profile.actions.any { it in followActions }) {
-            ProfileBell(profile.member.pseudo, state.alerts, state.busy || state.savingAlerts) {
-                actions.onAction(ProfileAction.Alerts(it))
-            }
+            ProfileBell(state, actions.onAction)
 
             FollowPill(FollowPillSpec(relation(profile, command), state.busy),
                 { actions.onAction(ProfileAction.Change(command)) }, Modifier.padding(start = NrSpace.xs))
