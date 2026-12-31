@@ -46,7 +46,7 @@ internal fun postDiscussion(api: PostCommentApi, drafts: DraftFolder? = null): P
 
 internal class PostDiscussionStoreTest : PostViewModelTestBase() {
     private val child = chapterComment(41, "Reply").copy(userId = 42, pseudo = "Kaito", removable = true)
-    private val root = chapterComment(40, "Root").copy(replies = listOf(child))
+    private var root = chapterComment(40, "Root").copy(replies = listOf(child))
     private val requests = mutableListOf<Pair<String?, Int?>>()
     private val written = mutableListOf<CreateChapterCommentRequest>()
     private var key: String? = null
@@ -127,6 +127,28 @@ internal class PostDiscussionStoreTest : PostViewModelTestBase() {
 
         send(DiscussionAction.ToggleSpoiler)
         open()
+        assertFalse(state.spoiler)
+    }
+
+    @Test
+    fun aReplyToASpoilerLeftUntouchedOrErasedNeverChoosesWhoTheNextCommentAnswers() {
+        root = root.copy(replies = listOf(child.copy(spoiler = true)))
+        open()
+
+        val reply = state.threads.single().replies.single().replyIn(root.id)
+        send(reply)
+        assertTrue(state.spoiler)
+        send(DiscussionAction.CloseComposer)
+        assertNull(state.addressedId)
+
+        send(reply)
+
+        val start = state.draft
+        send(DiscussionAction.ChangeDraft(start + "a"))
+        send(DiscussionAction.ChangeDraft(start))
+
+        open()
+        assertNull(state.addressedId)
         assertFalse(state.spoiler)
     }
 

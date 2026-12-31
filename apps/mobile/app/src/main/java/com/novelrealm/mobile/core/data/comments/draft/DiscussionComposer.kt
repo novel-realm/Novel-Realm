@@ -94,8 +94,9 @@ internal class DiscussionComposer<R : Any>(
         when {
             now.target != before || action.opensComposer || action is DiscussionAction.StartEdit -> store.resumeSaved()
             action.closesComposer -> recovery.stopReading()
-            action.changesDraft && now.target.reads(now.draft, now.spoiler) -> recovery.clear(store.slot(now.target))
-            action.changesDraft -> recovery.keep(store.slot(now.target), now.toCommentDraft(mentions.pickedMentions))
+            !action.changesDraft -> Unit
+            now.nothingTyped || now.target.reads(now.draft, now.spoiler) -> recovery.clear(store.slot(now.target))
+            else -> recovery.keep(store.slot(now.target), now.toCommentDraft(mentions.pickedMentions))
         }
     }
 
