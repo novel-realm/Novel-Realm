@@ -33,7 +33,8 @@ internal data class ForgeView(
 
     fun paged(page: GroundPage): ForgeView = copy(tab = ForgeTab.GROUND, groundPage = page).resting()
 
-    fun paged(page: TextPage): ForgeView = copy(tab = ForgeTab.TEXT, textPage = page).resting()
+    fun paged(page: TextPage): ForgeView =
+        copy(tab = ForgeTab.TEXT, textPage = page, held = CardPiece.TEXT.takeUnless { page.words })
 
     fun marking(): ForgeView = copy(layer = null).paged(TextPage.MARK)
 
@@ -52,7 +53,7 @@ internal data class ForgeView(
     private fun resting(): ForgeView = copy(
         held = when (tab) {
             ForgeTab.GROUND -> CardPiece.PICTURE
-            ForgeTab.TEXT -> CardPiece.TEXT.takeUnless { textPage.words }
+            ForgeTab.TEXT -> CardPiece.TEXT
             ForgeTab.SIGNATURE -> CardPiece.SIGNATURE
             ForgeTab.STYLE, ForgeTab.FORMAT -> null
         },

@@ -44,6 +44,21 @@ class ForgeViewTest {
     }
 
     @Test
+    fun wordToolsHideTheHandleOnEntryAndRestoreItOnReturn() {
+        for (page in listOf(TextPage.PHRASE, TextPage.MARK)) {
+            val words = view.paged(page)
+            val preview = words.aloneOnScreen().toggleTools()
+            val tab = words.opened(ForgeTab.STYLE).opened(ForgeTab.TEXT)
+
+            assertNull(words.held)
+            assertEquals(words.copy(held = CardPiece.TEXT), preview)
+            assertEquals(preview, tab)
+            assertTrue(tab.byWord)
+            assertNull(tab.paged(page).held)
+        }
+    }
+
+    @Test
     fun aTabComesBackOnThePageItWasLeftOn() {
         val left = view.paged(TextPage.DECOR).opened(ForgeTab.STYLE)
 
