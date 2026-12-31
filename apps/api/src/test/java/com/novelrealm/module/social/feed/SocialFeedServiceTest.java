@@ -136,7 +136,7 @@ class SocialFeedServiceTest {
                 INSERT INTO social_follow(follower_id, followed_id, status)
                 SELECT :viewer, id, 'FOLLOWING' FROM users WHERE id IN (:authors)
                 """).param("viewer", viewer).param("authors", users.subList(users.size() - STRANGERS, users.size())).update();
-        jdbc.sql("ANALYZE social_follow, social_post").update();
+        jdbc.sql("ANALYZE users, social_follow, social_post, social_hidden_post").update();
 
         Long calls = transactions.execute(status -> {
             var checks = new FunctionCalls(jdbc, "social_post_listed");
