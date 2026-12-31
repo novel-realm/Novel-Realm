@@ -58,6 +58,7 @@ internal val ForgeUiState.fittingStyles: List<ForgeStyle>
 /** Keeping a style selects its new tile without editing the card. Otherwise the chosen identity owns the ring. */
 internal fun ForgeUiState.wears(style: ForgeStyle): Boolean {
     val look = work?.draft?.recipe?.look ?: return false
+
     if (justKept != null && matchingStyle?.id == justKept) return style.key == justKept
 
     return look.wears(style.look)

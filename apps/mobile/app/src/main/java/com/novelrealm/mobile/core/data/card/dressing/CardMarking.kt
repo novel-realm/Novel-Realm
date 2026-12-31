@@ -32,6 +32,7 @@ internal fun CardText.penned(range: CardRange, pen: CardPen?, worn: List<CardMar
     val added = if (pen == null || same != null) emptyList() else listOf(CardMark(range.start, range.end, pen))
 
     if (pen == null && others.size == worn.size) return this
+
     if (others.size + added.size > CardText.MAX_MARKS) return this
 
     return copy(marks = others + added, unmarked = true)

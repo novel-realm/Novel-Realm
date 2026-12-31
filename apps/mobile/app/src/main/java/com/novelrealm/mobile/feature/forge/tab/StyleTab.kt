@@ -76,6 +76,7 @@ internal fun ColumnScope.StyleTab(state: ForgeUiState, onAction: (ForgeAction) -
     }
 
     NrToolChips(NrChoiceGroup(pages, state.view.stylePage), { onAction(ForgeAction.Show(state.view.paged(it))) })
+
     val reveal = if (state.view.stylePage == StylePage.SENTENCE) 0 else state.worn(entries)
 
     NrTileRow(NrTileRowSpec(entries, { it.key }, NrTileRowLayout.Styles, reveal)) { entry, place ->

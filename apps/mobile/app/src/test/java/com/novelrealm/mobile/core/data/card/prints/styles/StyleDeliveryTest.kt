@@ -123,6 +123,7 @@ class StyleDeliveryTest {
         val sync = StyleDelivery(disk, server)
 
         local.keep(recipe)
+
         val middle = requireNotNull(local.keep(CardRecipe(CardStyle.HALF.look)).dataOrNull())
 
         local.keep(CardRecipe(CardStyle.ETCHING.look))

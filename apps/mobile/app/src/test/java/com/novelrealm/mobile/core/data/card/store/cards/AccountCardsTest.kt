@@ -123,6 +123,7 @@ class AccountCardsTest {
         val saved = CardDraft(CardRecipe(CardStyle.ETCHING.look.copy(split = .42f)))
 
         styles.keep(CardRecipe(CardStyle.HALF.look))
+
         val favourite = styles.styles.first().single()
 
         styles.chooseFirst(favourite.id)
@@ -131,6 +132,7 @@ class AccountCardsTest {
         assertEquals(favourite.look, store.preferences.first().start.look)
 
         styles.chooseFirst(null)
+
         val next = store.open(9, passage.copy(novelId = 9), null)
 
         assertEquals(saved, next)
