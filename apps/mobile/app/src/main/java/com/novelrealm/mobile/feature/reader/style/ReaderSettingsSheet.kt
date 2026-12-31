@@ -50,6 +50,7 @@ import com.novelrealm.mobile.core.designsystem.haptics.rememberNrHaptics
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.preferencescreen.PreferenceRow
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
 import com.novelrealm.mobile.feature.reader.settings.resetPreference
@@ -71,12 +72,12 @@ private const val MAX_SHEET_FRACTION = 0.78f
 @Composable
 internal fun ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: ReaderSettingsUpdate,
     onReset: () -> Unit, onDismiss: () -> Unit) =
-    materialAppearance().ReaderSettingsSheet(prefs, onUpdate, onReset, onDismiss)
+    materialAppearance().ReaderSettingsSheet(prefs, onUpdate, resetPreference(prefs, null, onReset), onDismiss)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: ReaderSettingsUpdate,
-    onReset: () -> Unit, onDismiss: () -> Unit, resetId: Long? = null) {
+    reset: Preference.Text, onDismiss: () -> Unit) {
     val appearance = this
     val title = stringResource(R.string.reader_style_title)
     val exit = rememberSheetExit(onDismiss)
@@ -94,7 +95,7 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: R
                     PaperChoices(prefs.theme) { theme -> onUpdate { it.copy(theme = theme) } }
                     appearance.ReaderTypography(prefs, onUpdate)
                     ReaderSwitches(prefs, onUpdate)
-                    PreferenceRow(resetPreference(prefs, resetId, onReset), highlighted = false)
+                    PreferenceRow(reset, highlighted = false)
                 }
             }
         }

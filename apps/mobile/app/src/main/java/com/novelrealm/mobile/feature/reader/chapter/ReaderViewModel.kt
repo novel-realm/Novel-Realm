@@ -125,10 +125,7 @@ class ReaderViewModel(
 
             is ReaderAction.Heard -> reading.update { it.heard(action, ++noticeId) }
             ReaderAction.RetryCommunity -> viewModelScope.launch { gate.retry(opened) }
-            is ReaderAction.UpdatePreferences -> editor.update(action.transform)
-            ReaderAction.ResetPreferences -> editor.reset()
-            is ReaderAction.UndoReset -> editor.resolve(action.id, undo = true)
-            else -> Unit
+            else -> editor.apply(action)
         }
     }
 

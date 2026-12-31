@@ -22,6 +22,7 @@ import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
+import com.novelrealm.mobile.feature.reader.settings.resetPreference
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
 
 internal val ReaderAppearanceGallery =
@@ -44,5 +45,5 @@ private fun NrAppearance.ReaderPaper(onBack: () -> Unit) {
     }
 
     if (open) appearance.ReaderSettingsSheet(preferences, { preferences = it(preferences) },
-        { preferences = ReaderSettings.DEFAULT }, { open = false })
+        resetPreference(preferences, null) { preferences = ReaderSettings.DEFAULT }, { open = false })
 }

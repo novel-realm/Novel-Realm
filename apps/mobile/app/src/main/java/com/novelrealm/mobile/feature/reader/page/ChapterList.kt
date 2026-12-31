@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition.Companion.OFFSET_SCALE
-import com.novelrealm.mobile.core.ui.readertext.ChapterHeights
 import com.novelrealm.mobile.core.ui.readertext.ChapterOffsets
 import com.novelrealm.mobile.core.ui.readertext.TextAnchor
 import com.novelrealm.mobile.core.ui.readertext.chapterHeights

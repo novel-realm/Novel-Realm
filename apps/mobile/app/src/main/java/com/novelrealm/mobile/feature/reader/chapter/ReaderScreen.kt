@@ -61,6 +61,7 @@ import com.novelrealm.mobile.feature.reader.quote.creation.QuotePanel
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.quote.toolbar.QuoteSelectionPanel
 import com.novelrealm.mobile.feature.reader.readtime.onEachTouch
+import com.novelrealm.mobile.feature.reader.settings.resetPreference
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
@@ -254,8 +255,9 @@ private fun BoxScope.ReaderOverlayPanel(
     if (screen.chrome.settingsOpen) {
         appearance.ReaderSettingsSheet(prefs = uiState.preferences,
             onUpdate = { onAction(ReaderAction.UpdatePreferences(it)) },
-            onReset = { onAction(uiState.resetId?.let(ReaderAction::UndoReset) ?: ReaderAction.ResetPreferences) },
-            onDismiss = screen.chrome::closeSettings, resetId = uiState.resetId)
+            reset = resetPreference(uiState.preferences, uiState.resetId) {
+                onAction(uiState.resetId?.let(ReaderAction::UndoReset) ?: ReaderAction.ResetPreferences)
+            }, onDismiss = screen.chrome::closeSettings)
     }
 
     // The comments of the chapter are asked for once its end comes near.

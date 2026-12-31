@@ -461,20 +461,22 @@ class ReaderViewModelTest {
 
         viewModel.onAction(ReaderAction.UpdatePreferences { it.copy(fontSize = LARGE_FONT_SIZE) })
 
-        assertEquals(LARGE_FONT_SIZE, store.settings().fontSize)
-        assertEquals(LARGE_FONT_SIZE, viewModel.uiState.value.preferences.fontSize)
+        viewModel.assertDisplay(ReaderSettings(fontSize = LARGE_FONT_SIZE), store)
 
         viewModel.onAction(ReaderAction.ResetPreferences)
 
-        assertEquals(ReaderSettings.DEFAULT, store.settings())
-        assertEquals(ReaderSettings.DEFAULT, viewModel.uiState.value.preferences)
+        viewModel.assertDisplay(ReaderSettings.DEFAULT, store)
 
         val reset = requireNotNull(viewModel.uiState.value.resetId)
 
         viewModel.onAction(ReaderAction.UndoReset(reset))
 
         assertNull(viewModel.uiState.value.resetId)
-        assertEquals(LARGE_FONT_SIZE, viewModel.uiState.value.preferences.fontSize)
-        assertEquals(LARGE_FONT_SIZE, store.settings().fontSize)
+        viewModel.assertDisplay(ReaderSettings(fontSize = LARGE_FONT_SIZE), store)
     }
+}
+
+private fun ReaderViewModel.assertDisplay(expected: ReaderSettings, store: ReaderPreferences) {
+    assertEquals(expected, store.settings())
+    assertEquals(expected, uiState.value.preferences)
 }

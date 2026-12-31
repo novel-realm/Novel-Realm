@@ -127,7 +127,7 @@ internal class ConversationCommands(private val updates: ConversationUpdates,
     /** The snackbar hides the message until the server answers, so that one it refused to remove comes back. */
     private suspend fun commit(chatId: Long, removal: MessageRemoval.Sent) =
         complete(messages.remove(chatId, removal.messageId, removal.everyone)) {
-            outbox.change { it.forgetEdit(removal.messageId) }
+            outbox.change { unsent -> unsent.forgetEdit(removal.messageId) }
             applyRemoval(removal)
         }
 
