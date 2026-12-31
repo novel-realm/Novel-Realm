@@ -20,9 +20,8 @@ internal fun ForgeShelf.startNotice(id: String): UiText? {
 
     val name = styles.find { it.id == id }?.let { UiText.Raw(it.name) }
         ?: CardStyle.of(id)?.let { UiText.Resource(it.label) }
-        ?: return null
 
-    return UiText.Resource(R.string.forge_style_first_on_message, listOf(name))
+    return name?.let { UiText.Resource(R.string.forge_style_first_on_message, listOf(it)) }
 }
 
 /** The styles the member keeps: what they do to one, and what it says back. */

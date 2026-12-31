@@ -59,9 +59,7 @@ internal val ForgeUiState.fittingStyles: List<ForgeStyle>
 internal fun ForgeUiState.wears(style: ForgeStyle): Boolean {
     val look = work?.draft?.recipe?.look ?: return false
 
-    if (justKept != null && matchingStyle?.id == justKept) return style.key == justKept
-
-    return look.wears(style.look)
+    return if (justKept != null && matchingStyle?.id == justKept) style.key == justKept else look.wears(style.look)
 }
 
 /** The card of the member wearing a [style]; one of their own opens its menu under a long press. */
