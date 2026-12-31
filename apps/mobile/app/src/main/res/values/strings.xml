@@ -2790,6 +2790,9 @@
     <string name="settings_user_agent_reset_label">Reset default user agent string</string>
     <string name="settings_user_agent_invalid_message">Invalid user agent string</string>
     <string name="settings_refresh_covers_label">Refresh library covers</string>
+    <string name="settings_share_crash_logs_label">Share crash logs</string>
+    <string name="settings_share_crash_logs_summary">Saves error logs to a file for sharing with the developers</string>
+    <string name="settings_crash_report_failed_message">Failed to get logs</string>
     <string name="settings_verbose_logging_label">Verbose logging</string>
     <string name="settings_verbose_logging_summary">Print the requests to the sites and their Cloudflare checks to the system log (reduces app performance)</string>
     <string name="settings_restart_required_message">Requires app restart to take effect</string>
