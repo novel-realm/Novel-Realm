@@ -15,6 +15,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Velocity
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.settleSpring
@@ -90,11 +92,18 @@ fun Modifier.nrHidingHeader(state: NrHidingHeaderState): Modifier {
     val scope = rememberCoroutineScope()
     val connection = remember(state, scope) { HidingHeaderConnection(state, scope) }
 
-    return nestedScroll(connection)
+    return nestedScroll(connection).pointerInput(connection) {
+        awaitPointerEventScope {
+            while (true) connection.held = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+        }
+    }
 }
 
 private class HidingHeaderConnection(private val state: NrHidingHeaderState, private val scope: CoroutineScope) :
     NestedScrollConnection {
+    /** A finger rests on the content: the bars stay under it, wherever it stops. */
+    var held = false
+
     private var settling: Job? = null
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -105,7 +114,8 @@ private class HidingHeaderConnection(private val state: NrHidingHeaderState, pri
         if (state.offset < 0f && state.offset > -state.heightPx) {
             settling = scope.launch {
                 delay(SCROLL_IDLE_MS)
-                settle(0f)
+
+                if (!held) settle(0f)
             }
         }
 
