@@ -116,6 +116,19 @@ class ForgeUiStateTest {
     }
 
     @Test
+    fun aHiddenEffectOnlyBelongsToTheDraft() {
+        val half = state(card).applyEdit(SceneEdit.Ground(CardGround.HALF))
+        val bare = half.applyEdit(SceneEdit.Ground(CardGround.PLAIN))
+        val stored = requireNotNull(bare.work).draft
+        val print = stored.sent()
+        val reopened = state(stored).copy(kept = print)
+
+        assertEquals(CardGround.COVER, print.lastPicture)
+        assertFalse(reopened.fresh)
+        assertEquals(CardGround.HALF, reopened.applyEdit(photo).recipe?.look?.ground)
+    }
+
+    @Test
     fun aCardIsToSaveUntilItIsTheOneSaved() {
         assertFalse(state(null).fresh)
         assertTrue(state(card).fresh)

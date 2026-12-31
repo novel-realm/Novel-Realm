@@ -117,9 +117,9 @@ internal data class ForgeUiState(
         CardBase(passage.original, shelf.look(style), work?.ground ?: CardGround.COVER, limits)
 }
 
-/** The draft as it leaves the phone: a photo no longer on the card stays with its author. */
+/** Only what renders the print counts toward a save. */
 internal fun CardDraft.sent(): CardDraft =
-    if (recipe.picture.source == PictureSource.PHOTO) this else copy(photo = null)
+    CardDraft(recipe, photo.takeIf { recipe.picture.source == PictureSource.PHOTO })
 
 /** The stage and slider read the live preview directly. Other changes still reach the tools mid-gesture. */
 internal fun Flow<ForgeUiState>.controls(): Flow<ForgeUiState> = distinctUntilChanged { before, next ->

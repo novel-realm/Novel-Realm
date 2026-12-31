@@ -23,15 +23,17 @@ internal data class CardWork(
 
     /** The last ground that showed a picture, the one a picture comes back on. */
     val ground: CardGround
-        get() = (past + draft).asReversed().map { it.recipe.look.ground }.find { it.pictured } ?: CardGround.COVER
+        get() = draft.recipe.look.ground.takeIf { it.pictured } ?: draft.lastPicture.takeIf { it.pictured }
+            ?: CardGround.COVER
 
     fun edited(draft: CardDraft, thread: String? = null, now: Long = 0): CardWork {
+        val updated = if (draft.recipe.look.ground.pictured) draft else draft.copy(lastPicture = ground)
         val goesOn = thread != null && thread == this.thread && now - at in 0 until PAUSE
 
         return when {
-            draft == this.draft -> if (goesOn) copy(at = now) else this
-            goesOn -> copy(draft = draft, next = emptyList(), at = now)
-            else -> CardWork(draft, (past + this.draft).takeLast(DEPTH), thread = thread, at = now)
+            updated == this.draft -> if (goesOn) copy(at = now) else this
+            goesOn -> copy(draft = updated, next = emptyList(), at = now)
+            else -> CardWork(updated, (past + this.draft).takeLast(DEPTH), thread = thread, at = now)
         }
     }
 

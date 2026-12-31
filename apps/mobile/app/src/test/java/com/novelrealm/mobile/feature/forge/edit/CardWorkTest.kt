@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.card.recipe.CardLook
 import com.novelrealm.mobile.core.data.card.recipe.CardMoves
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -15,6 +16,19 @@ class CardWorkTest {
 
     private fun CardWork.applyEdit(edit: CardEdit, now: Long) =
         edited(draft.edited(edit, CardBase("At sea")), edit.thread, now)
+
+    @Test
+    fun restoringABareDraftKeepsTheLastPictureEffectEvenAfterHistoryFills() {
+        val bare = start.edited(on(CardGround.HALF)).edited(on(CardGround.PLAIN))
+        val reopened = CardWork(Json.decodeFromString<CardDraft>(Json.encodeToString(bare.draft)))
+        val long = (1..60).fold(bare) { work, step ->
+            work.edited(on(if (step % 2 == 0) CardGround.PLAIN else CardGround.GLOW))
+        }
+
+        assertEquals(CardGround.HALF, reopened.ground)
+        assertEquals(CardGround.HALF, long.ground)
+        assertEquals(CardGround.HALF, bare.edited(on(CardGround.FADE)).undone().ground)
+    }
 
     @Test
     fun aQuickSignatureDragLeavesTheSentenceWhereItWasOnUndo() {

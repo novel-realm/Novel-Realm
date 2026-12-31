@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.card.recipe.CardMark
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardRange
 import com.novelrealm.mobile.core.data.card.recipe.CardRatio
+import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardText
@@ -39,6 +40,18 @@ class AccountCardsTest {
     private val recipe = CardRecipe(picture = CardPicture(PictureSource.PHOTO))
 
     private fun TestScope.disk() = CardDisk(files, 1, StandardTestDispatcher(testScheduler), { "Style $it" }) { true }
+
+    @Test
+    fun theLastPictureEffectTravelsWithThePrivateDraft() = runTest {
+        val draft = CardDraft(CardRecipe(), lastPicture = CardGround.HALF)
+        val cards = AccountCards(disk(), { _, _ -> error("No print expected") }) {}
+
+        cards.writeDraft(7, passage, draft)
+
+        val reopened = AccountCards(disk(), { _, _ -> error("No print expected") }) {}
+
+        assertEquals(draft, reopened.open(7, passage, null))
+    }
 
     @Test
     fun aStaleExcerptIsIgnoredWithoutOverwritingTheStoredDraft() = runTest {
