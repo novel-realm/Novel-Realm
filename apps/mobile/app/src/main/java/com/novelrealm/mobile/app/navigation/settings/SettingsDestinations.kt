@@ -62,6 +62,9 @@ import com.novelrealm.mobile.feature.settings.notifications.NotificationSettings
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyNavigation
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyRoute
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyScreen
+import com.novelrealm.mobile.feature.settings.privacy.ProfileVisibilityNavigation
+import com.novelrealm.mobile.feature.settings.privacy.ProfileVisibilityRoute
+import com.novelrealm.mobile.feature.settings.privacy.ProfileVisibilityScreen
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesNavigation
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesScreen
@@ -91,24 +94,7 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
         SettingsSearchScreen(navigation) { page -> settingsPreferences(page) }
     }
 
-    screen<PrivacyRoute>(stack) { nav ->
-        PrivacyScreen(nav.privacyNavigation(nav.back))
-    }
-
-    dialogScreen<SharedShelvesRoute>(stack) { nav ->
-        val parent = remember(nav) { stack.handleOf(stack.routes.lastIndex - 1) }
-
-        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back, parent[DRAFT_SHELVES]) { ids ->
-            nav.move {
-                parent[CHOSEN_SHELVES] = ids.toLongArray()
-                pop()
-            }
-        })
-    }
-
-    screen<BlockedMembersRoute>(stack) { nav ->
-        BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
-    }
+    privacyDestinations(stack)
 
     screen<NotificationSettingsRoute>(stack) { nav ->
         NotificationSettingsScreen(nav.back, messages = notificationMessages)
@@ -140,6 +126,33 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
     }
 }
 
+private fun EntryProviderScope<NavKey>.privacyDestinations(stack: RouteStack) {
+    screen<PrivacyRoute>(stack) { nav ->
+        PrivacyScreen(nav.privacyNavigation(nav.back))
+    }
+
+    screen<ProfileVisibilityRoute>(stack) { nav ->
+        ProfileVisibilityScreen(ProfileVisibilityNavigation(nav.back,
+            { id -> nav.navigate(PublicProfileRoute(id, preview = true)) },
+            { enable -> nav.navigate(SharedShelvesRoute(enable)) }))
+    }
+
+    dialogScreen<SharedShelvesRoute>(stack) { nav ->
+        val parent = remember(nav) { stack.handleOf(stack.routes.lastIndex - 1) }
+
+        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back, parent[DRAFT_SHELVES]) { ids ->
+            nav.move {
+                parent[CHOSEN_SHELVES] = ids.toLongArray()
+                pop()
+            }
+        })
+    }
+
+    screen<BlockedMembersRoute>(stack) { nav ->
+        BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
+    }
+}
+
 /** A category beside the list on a tablet: Mihon shows it without a way back, the list being there. */
 @Composable
 private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onLogout: () -> Unit) {
@@ -166,7 +179,7 @@ private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
     DownloadSettingsNavigation(back) { navigate(DownloadQueueRoute) }
 
 private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
-    { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) },
+    { navigate(ProfileVisibilityRoute) },
     { navigate(BlockedMembersRoute()) }, { navigate(BlockedMembersRoute(muted = true)) },
     { navigate(MessageSettingsRoute) })
 

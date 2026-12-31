@@ -1,8 +1,6 @@
 // Adapted from Mihon (https://github.com/mihonapp/mihon), Apache License 2.0.
 package com.novelrealm.mobile.feature.settings.privacy
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -27,7 +25,7 @@ internal fun PrivacyScreen(navigation: PrivacyNavigation, modifier: Modifier = M
 
     val links = PrivacyLinks({
         viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = it)))
-    }, navigation.onPreview, navigation.onCustomize, navigation.onBlocked, navigation.onMuted, navigation.onMessages)
+    }, navigation.onVisibility, navigation.onBlocked, navigation.onMuted, navigation.onMessages)
 
     val items = privacyPreferences(state, links, privacySettingsLabels())
     val feedback = settingsFeedback(state.isShown, state.error, reload)
@@ -42,22 +40,22 @@ internal fun privacySearchScreen(viewModel: PrivacyViewModel = viewModel(factory
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ReloadEffect { viewModel.onAction(PrivacyAction.Load()) }
 
-    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}, {}, {}), privacySettingsLabels())
+    return privacyPreferences(state, PrivacyLinks({}, {}, {}, {}, {}), privacySettingsLabels())
 }
 
 /** Settings for profile visibility, blocks and muted content. */
-internal data class PrivacyLinks(val onPrivate: (Boolean) -> Unit, val onPreview: (Long) -> Unit,
-    val onCustomize: () -> Unit, val onBlocked: () -> Unit, val onMuted: () -> Unit, val onMessages: () -> Unit)
+internal data class PrivacyLinks(val onPrivate: (Boolean) -> Unit, val onVisibility: () -> Unit,
+    val onBlocked: () -> Unit, val onMuted: () -> Unit, val onMessages: () -> Unit)
 
 internal data class PrivacySettingsLabels(val profile: String, val privateProfile: String, val privateSummary: String,
-    val viewAsMember: String, val visibility: String, val visibilitySummary: String, val members: String,
+    val visibility: String, val visibilitySummary: String, val members: String,
     val blockedMembers: String, val mutedMembers: String, val messages: String, val direct: String,
     val directSummary: String)
 
 @Composable
 private fun privacySettingsLabels() = PrivacySettingsLabels(stringResource(R.string.settings_profile_title),
     stringResource(R.string.settings_private_profile_label), stringResource(R.string.settings_private_profile_summary),
-    stringResource(R.string.settings_view_as_member_label), stringResource(R.string.settings_profile_visibility_label),
+    stringResource(R.string.settings_profile_visibility_label),
     stringResource(R.string.settings_profile_visibility_summary), stringResource(R.string.settings_members_title),
     stringResource(R.string.settings_blocked_members_title), stringResource(R.string.settings_muted_members_title),
     stringResource(R.string.messages_mailbox_title), stringResource(R.string.notification_channel_direct_title),
@@ -66,17 +64,13 @@ private fun privacySettingsLabels() = PrivacySettingsLabels(stringResource(R.str
 internal fun privacyPreferences(state: PrivacyUiState, links: PrivacyLinks,
     labels: PrivacySettingsLabels): List<Preference> {
     val prefs = state.preferences
-    val memberId = state.memberId
 
     return listOf(Preference.Group(labels.profile, listOf(
         Preference.Switch(labels.privateProfile, prefs?.privateProfile == true,
-            links.onPrivate, PreferenceOptions(labels.privateSummary, enabled = !state.busy),
+            links.onPrivate, PreferenceOptions(labels.privateSummary),
             visible = prefs != null),
-        Preference.Text(labels.viewAsMember,
-            PreferenceOptions(icon = Icons.Outlined.Visibility),
-            visible = memberId != null, onClick = { memberId?.let(links.onPreview) }),
         Preference.Text(labels.visibility, PreferenceOptions(labels.visibilitySummary),
-            onClick = links.onCustomize),
+            onClick = links.onVisibility),
     )), Preference.Group(labels.members, listOf(
         Preference.Text(labels.blockedMembers, onClick = links.onBlocked),
         Preference.Text(labels.mutedMembers, onClick = links.onMuted),

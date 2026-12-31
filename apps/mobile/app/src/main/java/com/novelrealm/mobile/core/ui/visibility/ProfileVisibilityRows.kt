@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.core.ui.visibility
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.novelrealm.mobile.core.ui.backstack.entryHandle
@@ -29,7 +29,7 @@ internal fun ProfileVisibilityRows(state: ProfileVisibility, actions: Visibility
     val handle = LocalViewModelStoreOwner.current.entryHandle
     val result = handle?.getStateFlow<LongArray?>(CHOSEN_SHELVES, null)?.collectAsStateWithLifecycle()?.value
 
-    LaunchedEffect(result) {
+    SideEffect(result) {
         if (handle != null && result != null) {
             actions.choose(result.toList())
             handle[CHOSEN_SHELVES] = null

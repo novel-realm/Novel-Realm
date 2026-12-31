@@ -2221,7 +2221,6 @@
     <string name="settings_profile_title">Profil</string>
     <string name="settings_private_profile_label">Profil privé</string>
     <string name="settings_private_profile_summary">Seuls vos abonnés approuvés voient vos publications, vos citations et votre activité sur votre profil. Vos avis et commentaires restent publics. Vos nouvelles réponses sont visibles par les lecteurs de la publication.</string>
-    <string name="settings_view_as_member_label">Voir mon profil comme un membre</string>
     <string name="settings_profile_visibility_label">Visibilité du profil</string>
     <string name="settings_profile_comments_label">Onglet Commentaires de mon profil</string>
     <string name="settings_direct_messages_summary">Qui peut vous écrire, confirmations de lecture, aperçu</string>

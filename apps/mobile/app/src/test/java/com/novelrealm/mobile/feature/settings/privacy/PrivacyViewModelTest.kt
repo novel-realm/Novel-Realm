@@ -78,13 +78,43 @@ class PrivacyViewModelTest {
     }
 
     @Test
+    fun quickChangesStayVisibleWhileEarlierAnswersArriveAndOnlyTheRefusedChoiceRollsBack() = runTest {
+        val first = CompletableDeferred<SocialPreferencesResponse>()
+        val second = CompletableDeferred<SocialPreferencesResponse>()
+        val patches = mutableListOf<SocialPreferencesRequest>()
+        val model = PrivacyViewModel(members { patch ->
+            if (patch == null) return@members initial
+
+            patches.add(patch)
+
+            if (patches.size == 1) first.await() else second.await()
+        }, users, shelves())
+
+        model.onAction(PrivacyAction.Load())
+        model.onAction(PrivacyAction.Change(SocialPreferencesRequest(showStats = true)))
+        assertEquals(true, model.uiState.value.preferences?.showStats)
+
+        model.onAction(PrivacyAction.Change(SocialPreferencesRequest(showStats = false)))
+        assertEquals(false, model.uiState.value.preferences?.showStats)
+        assertEquals(1, patches.size)
+
+        first.complete(initial.copy(showStats = true))
+        assertEquals(false, model.uiState.value.preferences?.showStats)
+        assertEquals(listOf(true, false), patches.map { it.showStats })
+
+        second.completeExceptionally(IOException("offline"))
+        assertEquals(true, model.uiState.value.preferences?.showStats)
+        assertEquals(ApiResult.Error(null, "offline"), model.uiState.value.error)
+    }
+
+    @Test
     fun anOfflineSavePreservesTheLastServerAudienceAndThePreviewTarget() = runTest {
         val offline = ApiResult.Error(null, "offline")
         val model = PrivacyViewModel(members {
             if (it == null) initial else throw IOException("offline")
         }, users, shelves())
 
-        model.onAction(PrivacyAction.Load())
+        model.onAction(PrivacyAction.Load(preview = true))
         model.onAction(PrivacyAction.Change(SocialPreferencesRequest(privateProfile = true)))
         assertEquals(initial, model.uiState.value.preferences)
         assertEquals(31L, model.uiState.value.memberId)

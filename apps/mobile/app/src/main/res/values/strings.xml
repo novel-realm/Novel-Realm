@@ -2892,7 +2892,6 @@
     <string name="settings_profile_title">Profile</string>
     <string name="settings_private_profile_label">Private profile</string>
     <string name="settings_private_profile_summary">Only approved followers see your posts, quotes and profile activity. Reviews and comments are public. New replies are visible to readers of the post.</string>
-    <string name="settings_view_as_member_label">View my profile as a member</string>
     <string name="settings_profile_visibility_label">Profile visibility</string>
     <string name="settings_profile_comments_label">Comments tab on my profile</string>
     <string name="settings_direct_messages_summary">Who can message you, read receipts, preview</string>
