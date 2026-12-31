@@ -4,17 +4,24 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.carddraw.press.CardPart
 import com.novelrealm.mobile.core.carddraw.stroke.PenTiles
+import com.novelrealm.mobile.core.data.card.recipe.CardAlign
+import com.novelrealm.mobile.core.data.card.recipe.CardMoves
+import com.novelrealm.mobile.core.data.card.recipe.CardPlace
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.feature.forge.edit.CardWork
+import com.novelrealm.mobile.feature.forge.edit.LookEdit
+import com.novelrealm.mobile.feature.forge.editor.ForgeAction
 import com.novelrealm.mobile.feature.forge.editor.ForgeShelf
 import com.novelrealm.mobile.feature.forge.editor.ForgeStage
 import com.novelrealm.mobile.feature.forge.editor.ForgeUiState
@@ -56,6 +63,20 @@ class ForgePanelTest {
     }
 
     @Test
+    fun touchingTheCurrentSideAndHeightResetsEachDrag() {
+        val look = CardStyle.GREAT_SKY.look.copy(place = CardPlace.TOP)
+        val card = CardRecipe(look, moved = CardMoves(textX = 40, textY = 80))
+        val actions = mutableListOf<ForgeAction>()
+
+        show(ForgeView().paged(TextPage.SIZE), card) { actions += it }
+        compose.onNodeWithText("Gauche").performClick()
+        compose.onNodeWithText("Haut").performClick()
+
+        assertEquals(listOf(ForgeAction.Edit(LookEdit.Align(CardAlign.LEFT)),
+            ForgeAction.Edit(LookEdit.Place(CardPlace.TOP))), actions)
+    }
+
+    @Test
     fun sizeSideAndHeightKeepTheRoomOfAPageWithoutTiles() {
         show(ForgeView().paged(TextPage.SIZE))
 
@@ -80,13 +101,13 @@ class ForgePanelTest {
         return nodes[if (last) nodes.fetchSemanticsNodes().lastIndex else 0].getUnclippedBoundsInRoot()
     }
 
-    private fun show(view: ForgeView) {
-        val recipe = CardRecipe(CardStyle.GREAT_SKY.look)
+    private fun show(view: ForgeView, recipe: CardRecipe = CardRecipe(CardStyle.GREAT_SKY.look),
+        onAction: (ForgeAction) -> Unit = {}) {
         val passage = CardPassage("Il remit son chapeau.", 3, "Dracula", null, 9, "The letter")
         val state = ForgeUiState(passage, BlankTiles, view, work = CardWork(CardDraft(recipe)),
             shelf = ForgeShelf(marked = false), stage = ForgeStage(pressedCard(passage.original, recipe)))
 
-        compose.setContent { NovelRealmTheme { ForgePanel(state, {}) } }
+        compose.setContent { NovelRealmTheme { ForgePanel(state, onAction) } }
     }
 }
 

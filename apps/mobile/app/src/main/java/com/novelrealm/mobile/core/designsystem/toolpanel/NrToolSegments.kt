@@ -42,10 +42,9 @@ fun <T> NrToolSegments(group: NrChoiceGroup<T>, onSelect: (T) -> Unit, modifier:
 
     SegmentBar(parts, modifier.selectableGroup()) { index ->
         Modifier.selectable(parts[index].on, role = Role.RadioButton) {
-            if (!parts[index].on) {
-                haptics.tick()
-                onSelect(group.options[index].id)
-            }
+            if (!parts[index].on) haptics.tick()
+
+            onSelect(group.options[index].id)
         }
     }
 }
