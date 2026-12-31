@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.ui.attachment.chapter
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,10 +74,18 @@ internal class ChapterMatches(private val chapters: List<ChapterOption>, val ter
     }
 }
 
+private fun initialSettings() = mutableStateOf(ChapterSettings(ChapterSettings.CHAPTER_SORTING_NUMBER))
+
+internal class ChapterDrawerChoices {
+    private val choices = mutableMapOf<Long, MutableState<ChapterSettings>>()
+
+    fun forNovel(id: Long) = choices.getOrPut(id, ::initialSettings)
+}
+
 @Stable
 internal class ChapterDrawerState(scope: CoroutineScope, worker: CoroutineDispatcher = Dispatchers.Default,
-    load: Flow<ChapterIndex>) {
-    var settings by mutableStateOf(ChapterSettings(ChapterSettings.CHAPTER_SORTING_NUMBER))
+    load: Flow<ChapterIndex>, choices: MutableState<ChapterSettings> = initialSettings()) {
+    var settings by choices
         private set
     val search = LocalSearch(scope, worker, load) { index, text -> index.find(settings, text) }
 
@@ -87,5 +96,5 @@ internal class ChapterDrawerState(scope: CoroutineScope, worker: CoroutineDispat
 }
 
 @Composable
-internal fun rememberChapterDrawerState(load: Flow<ChapterIndex>) =
-    rememberDrawer { ChapterDrawerState(it, load = load) }
+internal fun rememberChapterDrawerState(load: Flow<ChapterIndex>, choices: MutableState<ChapterSettings>) =
+    rememberDrawer { ChapterDrawerState(it, load = load, choices = choices) }

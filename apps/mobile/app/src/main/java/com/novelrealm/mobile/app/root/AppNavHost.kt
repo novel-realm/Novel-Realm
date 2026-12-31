@@ -4,10 +4,12 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -18,6 +20,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.Scene
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.app.attachment.AttachmentPanel
+import com.novelrealm.mobile.app.attachment.LocalChapterChoices
 import com.novelrealm.mobile.app.navigation.book.BookOpenerPanel
 import com.novelrealm.mobile.app.navigation.book.BookTap
 import com.novelrealm.mobile.app.navigation.book.rememberBookTap
@@ -56,6 +59,7 @@ import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.attachment.chapter.ChapterDrawerChoices
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
@@ -108,6 +112,13 @@ import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 
 @Composable
 internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier = Modifier) {
+    CompositionLocalProvider(LocalChapterChoices provides retain { ChapterDrawerChoices() }) {
+        SignedInNavigation(navigation, appearance, modifier)
+    }
+}
+
+@Composable
+private fun SignedInNavigation(navigation: RootNavigation, appearance: NrAppearance, modifier: Modifier) {
     val stack = rememberRouteStack(ShellRoute)
     val notice = rememberRootNotice()
     val tap = rememberBookTap()

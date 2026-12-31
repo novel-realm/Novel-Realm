@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -140,6 +141,29 @@ class ChapterDrawerStateTest {
 
         assertEquals("12", search.query)
         assertEquals(12L, search.rows?.get(0)?.chapter?.chapterId)
+    }
+
+    @Test
+    fun reopeningRestoresTheNovelsFiltersAndTitleOrderWithoutKeepingItsSearch() = runTest {
+        val session = ChapterDrawerChoices()
+        val worker = StandardTestDispatcher(testScheduler)
+        val rows = flowOf(ChapterIndex(null) { listOf(option(1)) })
+
+        fun open(id: Long) = ChapterDrawerState(this, worker, rows, session.forNovel(id))
+
+        val first = open(1)
+        first.change(ChapterFlagChange.DownloadedFilter(ChapterSettings.CHAPTER_SHOW_DOWNLOADED))
+        first.change(ChapterFlagChange.Sorting(ChapterSettings.CHAPTER_SORTING_ALPHABET))
+        first.search.update("12")
+
+        val other = open(2)
+        val again = open(1)
+
+        assertEquals(ChapterSettings.CHAPTER_SORTING_NUMBER, other.settings.sorting)
+        assertFalse(other.settings.chaptersFiltered(false))
+        assertEquals(ChapterSettings.CHAPTER_SORTING_ALPHABET, again.settings.sorting)
+        assertEquals(TriStateFilter.ENABLED_IS, again.settings.downloadedFilter(false))
+        assertEquals("", again.search.query)
     }
 
     private fun option(number: Int) = ChapterOption(SelectedChapter(number.toLong(), "Title", number.toDouble()),
