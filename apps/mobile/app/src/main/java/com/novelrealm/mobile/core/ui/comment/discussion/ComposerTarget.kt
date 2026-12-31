@@ -76,10 +76,10 @@ internal fun DiscussionUiState.resumesDraft(action: DiscussionAction.Composer): 
 }
 
 private val DiscussionUiState.hasDraft: Boolean
-    get() = draft.isNotBlank() || attachedGif != null
+    get() = spoiler || draft.isNotBlank() || attachedGif != null
 
 internal val DiscussionUiState.nothingTyped: Boolean
-    get() = !hasDraft || (attachedGif == null &&
+    get() = !hasDraft || (!spoiler && attachedGif == null &&
         (target as? ComposerTarget.Reply)?.toPseudo?.let { draft.trim() == "@$it" } == true)
 
 internal fun DiscussionUiState.withComposerClosed(): DiscussionUiState {

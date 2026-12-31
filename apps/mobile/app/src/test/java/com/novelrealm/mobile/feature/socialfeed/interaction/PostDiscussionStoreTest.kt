@@ -105,6 +105,31 @@ internal class PostDiscussionStoreTest : PostViewModelTestBase() {
     private fun send(action: DiscussionAction) = page.onAction(PostAction.Comment(action))
 
     @Test
+    fun aSpoilerChosenBeforeTypingFollowsOnlyItsReplyAcrossTargetsAndReopening() {
+        open()
+        val reply = state.threads.single().replyIn(root.id)
+        val other = state.threads.single().replies.single().replyIn(root.id)
+
+        send(reply)
+        send(DiscussionAction.ToggleSpoiler)
+        assertFalse(state.canSend)
+
+        send(other)
+        assertFalse(state.spoiler)
+        send(reply)
+        assertTrue(state.spoiler)
+
+        open()
+        assertEquals(root.id, state.addressedId)
+        assertTrue(state.spoiler)
+        assertFalse(state.canSend)
+
+        send(DiscussionAction.ToggleSpoiler)
+        open()
+        assertFalse(state.spoiler)
+    }
+
+    @Test
     fun retryingACommentNowOnAnOlderPageKeepsItsKeyAndDoesNotCountItTwice() {
         open()
         send(DiscussionAction.ChangeDraft("draft"))

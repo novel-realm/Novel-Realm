@@ -8,11 +8,28 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 internal class BubbleViewModelTest : BubbleViewModelBaseTest() {
+    @Test
+    fun anEmptySpoilerSurvivesReopeningWithoutEnablingPublish() {
+        val writer = model()
+        writer.onAction(BubbleAction.Write("Word"))
+        writer.onAction(BubbleAction.Resize(true))
+        writer.onAction(BubbleAction.Write(""))
+        writer.onAction(BubbleAction.ToggleSpoiler)
+
+        val restored = model()
+        assertTrue(restored.uiState.value.draft.spoiler)
+        assertFalse(restored.uiState.value.canPublish)
+
+        restored.onAction(BubbleAction.ToggleSpoiler)
+        assertFalse(model().uiState.value.draft.spoiler)
+    }
+
     @Test
     fun oneEditorMovesThroughAllStopsAndReopensOnTheSameDraft() {
         val model = model()

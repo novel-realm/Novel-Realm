@@ -23,7 +23,7 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
 
     /** Keeps [draft], or forgets the kept one when nothing worth keeping is left. */
     fun save(draft: PostDraft) {
-        folder?.save(NAME, PostDraft.serializer(), draft.takeUnless { it.isEmpty })
+        folder?.save(NAME, PostDraft.serializer(), draft.takeUnless { it.isEmpty && !it.spoiler })
     }
 
     /** [draft] left as a post: only what waited behind its review or quote is still to publish. */

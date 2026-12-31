@@ -8,7 +8,7 @@ A post can contain up to 1,000 characters and one attachment. The attachment can
 
 Publishing and attaching images follow the [community rules and limits](../architecture/security.md#community-contributions) from the first day of membership. `GET /api/social/composer` says whether the member accepted the rules and may attach an image; its three suggestions stay null, for the apps already installed that expect their fields.
 
-On Android, tap the quill in the bottom corner of the feed to write. The button widens into a field above the keyboard. Typing the first nonblank character or adding an attachment reveals the tools and **Publier**. Drag up or tap **Agrandir** to see the whole post. **Réduire** brings it back above the feed. The keyboard can close while the post stays open. Back or a tap outside the bubble returns to the same place and keeps the draft. If Android stops the app in the background while the bubble is open, returning to the app reopens the same draft, edit or failed post. While writing, the feed stays still. With a keyboard, Tab and Shift+Tab move between controls, Escape dismisses the suggestions or the bubble, and Ctrl+Enter publishes.
+On Android, tap the quill in the bottom corner of the feed to write. The button widens into a field above the keyboard. Typing the first nonblank character or adding an attachment reveals the tools and **Publier**. Drag up or tap **Agrandir** to see the whole post. **Réduire** brings it back above the feed. The keyboard can close while the post stays open. Back or a tap outside the bubble returns to the same place and keeps the draft, even if it holds only the **Spoiler** choice. If Android stops the app in the background while the bubble is open, returning to the app reopens the same draft, edit or failed post. While writing, the feed stays still. With a keyboard, Tab and Shift+Tab move between controls, Escape dismisses the suggestions or the bubble, and Ctrl+Enter publishes.
 
 Choose **Partager** on your quote, then **Publier dans le Fil**. The same bubble opens over the reader, La Forge or the card viewer. **Publier dans le Fil** on a review also opens it. The post outbox opens it with **Modifier**. Publishing from any of these places returns to the top of the feed, where the post or its outbox row appears.
 
@@ -82,7 +82,7 @@ In the app, holding a heart that has a count opens **J’aime · N** (Likes · N
 
 The app sends an `Idempotency-Key` for chapter, passage and post comments. The older reply route also accepts a key. The API records the author, operation, key, request fingerprint and result together in `creation_receipt`. A replay returns the existing result, rejects different content under that key and cannot recreate a deleted comment. Older clients may omit the header.
 
-Android keeps each comment draft for the account, post and writing target, including the chosen mentions, GIF and spoiler mark. An unconfirmed submission keeps its key for a retry. If a send fails, the bar keeps the words and shows the reason. The reader chooses when to send again.
+Android keeps each comment draft for the account, post and writing target, including the chosen mentions, GIF and spoiler mark. Choosing **Spoiler** before typing keeps the mark for that reply across a change of target or an app restart. The mark alone cannot be sent. An unconfirmed submission keeps its key for a retry. If a send fails, the bar keeps the words and shows the reason. The reader chooses when to send again.
 
 ## Follows and suggestions
 

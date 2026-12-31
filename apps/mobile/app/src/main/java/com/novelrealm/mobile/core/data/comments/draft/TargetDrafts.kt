@@ -17,7 +17,7 @@ internal class TargetDrafts<T : Any> {
     private val aside = mutableMapOf<T, WrittenComment>()
 
     fun keep(target: T, written: WrittenComment) {
-        if (written.text.isNotBlank() || written.gif != null) aside[target] = written
+        aside[target] = written
     }
 
     fun resume(target: T): WrittenComment? = aside.remove(target)
