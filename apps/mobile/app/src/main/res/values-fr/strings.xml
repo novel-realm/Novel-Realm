@@ -611,7 +611,7 @@
     <string name="account_password_title">Mot de passe</string>
     <string name="account_title">Compte</string>
     <string name="account_identity_title">Identité</string>
-    <string name="account_pseudo_label">Pseudo</string>
+    <string name="account_edit_profile_summary">Photo, pseudo, bio, vitrine</string>
     <string name="account_email_label">Adresse e-mail</string>
     <string name="account_security_title">Sécurité</string>
     <string name="account_sign_in_label">Connexion</string>
@@ -1501,7 +1501,6 @@
     <string name="profile_crop_image_label">Recadrer l’image</string>
     <string name="profile_customization_colors_title">Couleurs du profil</string>
     <string name="profile_customization_showcase_title">Vitrine</string>
-    <string name="profile_customization_visibility_title">Sur mon profil</string>
     <string name="profile_edit_label">Modifier le profil</string>
     <string name="profile_edit_title">Modifier le profil</string>
     <string name="profile_expand_bio_label">Lire la suite</string>

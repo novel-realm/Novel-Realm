@@ -747,7 +747,7 @@
     <string name="account_password_title">Password</string>
     <string name="account_title">Account</string>
     <string name="account_identity_title">Identity</string>
-    <string name="account_pseudo_label">Username</string>
+    <string name="account_edit_profile_summary">Photo, username, bio, showcase</string>
     <string name="account_email_label">Email address</string>
     <string name="account_security_title">Security</string>
     <string name="account_sign_in_label">Sign-in method</string>
@@ -1839,7 +1839,6 @@
     <string name="profile_crop_image_label">Crop image</string>
     <string name="profile_customization_colors_title">Profile colors</string>
     <string name="profile_customization_showcase_title">Showcase</string>
-    <string name="profile_customization_visibility_title">Visibility</string>
     <string name="profile_edit_label">Edit profile</string>
     <string name="profile_edit_title">Edit profile</string>
     <string name="profile_expand_bio_label">Read more</string>

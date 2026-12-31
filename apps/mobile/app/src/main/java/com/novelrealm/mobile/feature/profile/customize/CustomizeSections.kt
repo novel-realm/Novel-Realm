@@ -27,7 +27,7 @@ internal fun CustomizeSections(state: CustomizeUiState, onAction: (CustomizeActi
         PreferenceGroupHeader(stringResource(R.string.profile_customization_showcase_title))
         ShowcaseRows(state, navigation)
 
-        PreferenceGroupHeader(stringResource(R.string.profile_customization_visibility_title))
+        PreferenceGroupHeader(stringResource(R.string.settings_profile_visibility_label))
         ProfileVisibilityRows(state, onAction, navigation)
 
         state.profile?.let { profile ->
