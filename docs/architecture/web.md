@@ -76,7 +76,7 @@ The admin space goes through [Lingui](https://lingui.dev), which `lingui.config.
 
 ## The public page
 
-`LandingScreen` composes the page from its sections. `LanguageProvider` holds its language, which the bar switches for the visit.
+`LandingScreen` composes the page from its sections. `PublicFrame` surrounds it with the bar and with `LanguageProvider`, which holds the language the bar switches for the visit.
 
 The captures of the app live in `src/assets/landing/`, one file per screen, language and theme, such as `library-fr-dark.webp`. `Capture` picks the file: the language is the one of the page, and the theme the one of the device, as for the colours, which [Design system](../design/design-system.md#the-web-site) describes. They show the accounts and the books of a demonstration server. A new capture replaces the file of the same name, and a new screen adds its name to `CaptureName` and its description to `captures.constants.ts`.
 

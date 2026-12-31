@@ -1,9 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
-import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRoutes } from '@/app/router/routes/app.routes'
+import { openSite } from '../../../../support/open-site'
 import { settled } from '../../../../support/settled-router'
 import { stubApi } from '../../../../support/stub-api'
 
@@ -40,14 +39,7 @@ describe('the route tree', () => {
 
   it('shows the public page at the root', async () => {
     stubApi({ 'GET /api/releases/latest': { version: null, apkUrl: null, notesUrl: null, minimumVersion: null } })
-    const router = createMemoryRouter(createRoutes(), { initialEntries: ['/'] })
-
-    routers.push(router)
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    )
+    routers.push(await openSite('/'))
 
     expect(await screen.findByRole('heading', { name: 'Just one more chapter.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Novel Realm' })).toBeInTheDocument()
