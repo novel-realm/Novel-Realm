@@ -6,6 +6,5 @@
         <item quantity="many">Cache vidé, %1$d fichiers supprimés</item>
         <item quantity="other">Cache vidé, %1$d fichiers supprimés</item>
     </plurals>
-    <string name="clear_database_done_message">Romans supprimés</string>
     <string name="webview_crashed_message">WebView a cessé de fonctionner et la page a été fermée</string>
 </resources>

@@ -26,6 +26,9 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,11 +40,18 @@ internal class ClearDatabaseViewModel(private val sources: GetSourcesWithNonLibr
 
     init {
         viewModelScope.launch {
-            sources.subscribe().collect { items ->
-                state.update { current ->
+            state.map { it.keepRead }.distinctUntilChanged().collectLatest { keep ->
+                sources.subscribe(keep).collect { items ->
                     val ids = items.mapTo(HashSet()) { it.id }
 
-                    current.copy(isLoading = false, items = items, selection = current.selection.intersect(ids))
+                    state.update { current ->
+                        if (current.keepRead != keep) return@update current
+
+                        val selected = current.selection.intersect(ids)
+
+                        current.copy(isLoading = false, items = items, selection = selected,
+                            confirming = current.confirming && (current.clearing || selected.isNotEmpty()))
+                    }
                 }
             }
         }
@@ -60,7 +70,10 @@ internal class ClearDatabaseViewModel(private val sources: GetSourcesWithNonLibr
             ClearDatabaseAction.InvertSelection -> state.update { current ->
                 current.copy(selection = current.items.map { it.id }.filterNot { it in current.selection }.toSet())
             }
-            is ClearDatabaseAction.SetKeepRead -> state.update { it.copy(keepRead = action.keep) }
+            is ClearDatabaseAction.SetKeepRead -> state.update {
+                if (it.isLoading || it.keepRead == action.keep) it
+                else it.copy(keepRead = action.keep, isLoading = true)
+            }
             ClearDatabaseAction.ShowConfirmation -> state.update { it.copy(confirming = it.selection.isNotEmpty()) }
             ClearDatabaseAction.HideConfirmation -> state.update { it.copy(confirming = false) }
             ClearDatabaseAction.Clear -> clear()
@@ -70,13 +83,14 @@ internal class ClearDatabaseViewModel(private val sources: GetSourcesWithNonLibr
     }
 
     private fun clear() {
-        val current = state.value.takeUnless { it.clearing || it.selection.isEmpty() } ?: return
+        val current = state.value.takeUnless { it.clearing || it.isLoading || it.selection.isEmpty() } ?: return
 
         state.update { it.copy(clearing = true) }
         viewModelScope.launch {
-            sources.delete(current.selection.toList(), current.keepRead)
+            val count = sources.delete(current.selection.toList(), current.keepRead)
 
-            val done = NrNotice(UUID.randomUUID().toString(), UiText.Resource(R.string.clear_database_done_message))
+            val done = NrNotice(UUID.randomUUID().toString(),
+                UiText.Plural(R.plurals.clear_database_done_message, count))
 
             state.update {
                 it.copy(clearing = false, confirming = false, selection = emptySet(), notices = it.notices + done)

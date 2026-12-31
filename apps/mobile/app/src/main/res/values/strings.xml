@@ -3303,7 +3303,11 @@
     <string name="clear_database_confirm_title">Delete these novels?</string>
     <string name="clear_database_confirm_message">The novels of the chosen sources that are not in your library are deleted from this phone, with their list of chapters and their history. Their downloaded chapters stay.</string>
     <string name="clear_database_empty_title">Nothing to clear</string>
-    <string name="clear_database_empty_message">Every novel on this phone is in your library.</string>
+    <string name="clear_database_empty_message">No novels can be deleted with these settings.</string>
+    <plurals name="clear_database_done_message">
+        <item quantity="one">%1$d novel deleted</item>
+        <item quantity="other">%1$d novels deleted</item>
+    </plurals>
     <!-- %1$d is the number of novels. -->
     <plurals name="clear_database_source_count">
         <item quantity="one">%1$d novel outside the library</item>

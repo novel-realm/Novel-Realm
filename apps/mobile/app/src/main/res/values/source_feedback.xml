@@ -5,6 +5,5 @@
         <item quantity="one">Cache cleared, %1$d file deleted</item>
         <item quantity="other">Cache cleared, %1$d files deleted</item>
     </plurals>
-    <string name="clear_database_done_message">Entries deleted</string>
     <string name="webview_crashed_message">WebView stopped working and the page was closed</string>
 </resources>

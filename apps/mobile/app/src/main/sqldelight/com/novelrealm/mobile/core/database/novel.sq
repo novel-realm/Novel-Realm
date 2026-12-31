@@ -157,16 +157,9 @@ AND (
 )
 ORDER BY state_chapter_next_update ASC;
 
-getSourceIdsWithNonLibraryNovel:
-SELECT source_id, count(*) AS novel_count
-FROM novel
+deletableNovels:
+SELECT id, source_id FROM novel
 WHERE user_favorite_at IS NULL
-GROUP BY source_id;
-
-deleteNonLibraryNovel:
-DELETE FROM novel
-WHERE user_favorite_at IS NULL
-AND source_id IN :sourceIds
 AND sync_dirty = 0
 AND NOT EXISTS (SELECT 1 FROM chapter WHERE chapter.novel_id = novel.id AND chapter.sync_dirty = 1)
 AND NOT EXISTS (SELECT 1 FROM history WHERE history.novel_id = novel.id AND history.sync_dirty = 1)
@@ -185,6 +178,9 @@ AND (
         AND (chapter.user_read = 1 OR chapter_position.block > 0 OR chapter_position.block_offset > 0)
     )
 );
+
+deleteNonLibraryNovel:
+DELETE FROM novel WHERE id IN :ids;
 
 insertNetworkNovel {
     -- A new novel is inserted as the source reported it. An existing one takes the fresh details only while it is

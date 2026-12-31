@@ -2622,7 +2622,12 @@
     <string name="clear_database_confirm_title">Supprimer ces romans ?</string>
     <string name="clear_database_confirm_message">Les romans des sources choisies qui ne sont pas dans votre bibliothèque sont supprimés de ce téléphone, avec leur liste de chapitres et leur historique. Leurs chapitres téléchargés restent.</string>
     <string name="clear_database_empty_title">Rien à vider</string>
-    <string name="clear_database_empty_message">Tous les romans de ce téléphone sont dans votre bibliothèque.</string>
+    <string name="clear_database_empty_message">Aucun roman ne peut être supprimé avec ces réglages.</string>
+    <plurals name="clear_database_done_message">
+        <item quantity="one">%1$d roman supprimé</item>
+        <item quantity="many">%1$d romans supprimés</item>
+        <item quantity="other">%1$d romans supprimés</item>
+    </plurals>
     <!-- %1$d is the number of novels. -->
     <plurals name="clear_database_source_count">
         <item quantity="one">%1$d roman hors de la bibliothèque</item>

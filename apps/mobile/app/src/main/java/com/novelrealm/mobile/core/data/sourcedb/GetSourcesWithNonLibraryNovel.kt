@@ -16,7 +16,7 @@ import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** A source and the number of its novels outside the library. */
+/** A source and the number of its deletable novels. */
 data class SourceWithCount(val source: StoredSource, val count: Long) {
     val id: Long get() = source.id
 }
@@ -27,8 +27,8 @@ class GetSourcesWithNonLibraryNovel(
     private val sourceRepository: SourceRepository,
 ) {
 
-    fun subscribe(): Flow<List<SourceWithCount>> =
-        libraryRepository.subscribeSourceIdWithNonLibraryCount().map { counts ->
+    fun subscribe(keepRead: Boolean): Flow<List<SourceWithCount>> =
+        libraryRepository.subscribeSourceIdWithNonLibraryCount(keepRead).map { counts ->
             val sources = sourceRepository.getAll().associateBy { it.id }
 
             counts.map { (id, count) ->
