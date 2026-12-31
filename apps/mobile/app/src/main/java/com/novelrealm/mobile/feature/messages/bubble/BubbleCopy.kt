@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.prints.image.excerpt
 import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
+import com.novelrealm.mobile.core.data.passage.printedQuote
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
@@ -105,9 +106,8 @@ private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy)
         message.cardVeil(item.mine, item.revealed) != null -> null
         else -> message.post?.post?.let { post ->
             val content = post.content
-            val words = content?.print?.toCardPrint().excerpt(content?.quotedText, post.book?.novelRef?.language)
 
-            listOfNotNull(content?.text, words, content?.reviewText, post.book?.title, content?.gif?.url)
+            listOfNotNull(content?.text, post.printedQuote, content?.reviewText, post.book?.title, content?.gif?.url)
                 .plus(content?.photos.orEmpty().map { it.url }).joinToString("\n")
         }
     }

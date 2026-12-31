@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.passage.printedQuote
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetActions
@@ -37,7 +38,8 @@ internal fun AuthorPostSheet(post: SocialPostResponse, options: AuthorOptions, e
 
 @Composable
 internal fun copyOption(post: SocialPostResponse): NrMenuItemSpec? {
-    val text = post.content?.run { text ?: quotedText ?: reviewText }?.takeIf { it.isNotBlank() } ?: return null
+    val text = post.content?.run { text ?: post.printedQuote ?: reviewText }
+        ?.takeIf { it.isNotBlank() } ?: return null
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val clipLabel = stringResource(R.string.common_post_label)

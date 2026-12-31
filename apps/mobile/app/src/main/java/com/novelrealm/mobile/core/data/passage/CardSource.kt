@@ -9,6 +9,10 @@ import com.novelrealm.mobile.core.data.card.prints.image.live
 import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
 import kotlinx.serialization.Serializable
 
+/** The words a post can copy even when the book can no longer be opened. */
+internal val SocialPostResponse.printedQuote: String?
+    get() = content?.run { print?.toCardPrint().excerpt(quotedText, book?.novelRef?.language) }
+
 /** A quote and the print to show or attach, with an optional link to its publication. */
 @Serializable
 data class CardSource(

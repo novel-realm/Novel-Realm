@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.socialfeed.menu
 
+import android.content.ClipboardManager
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
@@ -8,7 +9,13 @@ import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import com.novelrealm.client.model.PostMediaResponse
+import com.novelrealm.client.model.QuotePrintResponse
+import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.cardFields
+import com.novelrealm.mobile.core.data.card.recipe.CardRange
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.publication.gifPost
 import com.novelrealm.mobile.core.data.publication.socialPost
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
@@ -55,6 +62,24 @@ class PostMenuTest {
         compose.runOnIdle { post.value = own.copy(mine = false) }
         compose.onNodeWithText(edit).assertDoesNotExist()
         assertEquals(1, edits)
+    }
+
+    @Test
+    fun copyingAnotherReadersCardWithoutACaptionCopiesThePrint() {
+        val compose = screen.compose
+        val clipboard = requireNotNull(compose.activity.getSystemService(ClipboardManager::class.java))
+        val quote = socialPost(7, kind = SocialPostKind.QUOTE, text = "Caption")
+        val words = CardText(CardRange(0, 5), "Wait. Then run.")
+        val print = QuotePrintResponse(quote.publishedAt, 1350, 7, "/print", null,
+            CardRecipe(words = words).cardFields(), 1080)
+        val post = quote.copy(content = quote.content?.copy(text = null, quotedText = "Stop. Then run.", print = print))
+        val events = PostMenuEvents({}, {}, {}, {}, {}, {})
+
+        screen.show { PostMenuSheet(post, null, events, rememberSheetExit {}) }
+
+        compose.onNodeWithText(compose.activity.getString(R.string.feed_copy_text_label)).performClick()
+
+        compose.runOnIdle { assertEquals("Wait.", clipboard.primaryClip?.getItemAt(0)?.text?.toString()) }
     }
 
     @Test
