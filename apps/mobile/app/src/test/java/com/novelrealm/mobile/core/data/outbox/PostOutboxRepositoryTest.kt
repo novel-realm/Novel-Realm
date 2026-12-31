@@ -34,26 +34,27 @@ import org.junit.rules.TemporaryFolder
 import retrofit2.HttpException
 import retrofit2.Response
 
-class PostOutboxRepositoryTest {
+abstract class OutboxFixture {
     @get:Rule
     val dispatcher = MainDispatcherRule()
 
     @get:Rule
     val folder = TemporaryFolder()
 
-    private var account: String? = "A"
-    private val signedIn = MutableStateFlow(true)
-    private var offline = true
-    private var gate: CompletableDeferred<Unit>? = null
-    private var expiring = false
-    private var unreadable = false
-    private var acceptedKey: String? = null
-    private var conflict = "POST_KEY_REUSED"
-    private var reading: (() -> Unit)? = null
-    private var signingOut: Thread? = null
+    protected var account: String? = "A"
+    protected val signedIn = MutableStateFlow(true)
+    protected val network = MutableStateFlow(true)
+    protected var offline = true
+    protected var gate: CompletableDeferred<Unit>? = null
+    protected var expiring = false
+    protected var unreadable = false
+    protected var acceptedKey: String? = null
+    protected var conflict = "POST_KEY_REUSED"
+    protected var reading: (() -> Unit)? = null
+    protected var signingOut: Thread? = null
 
     /** Each post the server received, with the account signed in when it arrived. */
-    private val received = mutableListOf<Pair<String?, String?>>()
+    protected val received = mutableListOf<Pair<String?, String?>>()
 
     private val publication = object : SocialPublicationApi by unusedApi<SocialPublicationApi>() {
         override suspend fun publish(idempotencyKey: String, createSocialPostRequest: CreateSocialPostRequest):
@@ -81,12 +82,118 @@ class PostOutboxRepositoryTest {
         }
     }
 
-    private val scope = CoroutineScope(dispatcher.dispatcher)
-    private val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(),
+    protected val scope = CoroutineScope(dispatcher.dispatcher)
+    protected val publications = SocialPublicationRepository(unusedApi(), unusedApi(), publication, unusedApi(),
         unusedApi())
-    private val published = publications.changes.filterIsInstance<PostChange.Published>().map { it.post }
-    private val outbox by lazy { outbox() }
+    protected val published = publications.changes.filterIsInstance<PostChange.Published>().map { it.post }
+    protected val outbox by lazy { outbox() }
 
+    protected fun outbox() = PostOutboxRepository(scope, PostDraftStore(folder.root, { account }, "outbox"),
+        OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn, network = network)
+
+    /**
+     * Returns the account, while [reading] signs it out on another thread, as a sign-out between the read and its
+     * use.
+     */
+    protected fun signOutWhileRead(): String? {
+        val read = account
+        val signOut = reading ?: return read
+
+        reading = null
+        signingOut = Thread(signOut).apply { start(); join(SIGN_OUT_WAIT_MILLIS) }
+
+        return read
+    }
+
+    /** What the session store does on a sign-out, then on the sign-in of [next], in the same process. */
+    protected fun switchAccount(next: String) {
+        account = null
+        signedIn.value = false
+        outbox.onSessionEnded()
+        dispatcher.dispatcher.scheduler.advanceUntilIdle()
+
+        signIn(next)
+    }
+
+    protected fun signIn(next: String) {
+        account = next
+        signedIn.value = true
+        dispatcher.dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /** What the network layer does when the server refuses the token of the call under way: the session ends first. */
+    private fun expire(): Nothing {
+        expiring = false
+        account = null
+        signedIn.value = false
+        outbox.onSessionEnded()
+
+        throw HttpException(Response.error<Unit>(HTTP_UNAUTHORIZED, "".toResponseBody()))
+    }
+
+    protected fun slotOf(owner: String) = PostDraftStore(folder.root, { owner }, "outbox")
+
+    private companion object {
+        const val HTTP_UNAUTHORIZED = 401
+        const val SIGN_OUT_WAIT_MILLIS = 300L
+    }
+}
+
+class PostOutboxRepositoryNetworkTest : OutboxFixture() {
+    @Test
+    fun postsWrittenOfflineLeaveInOrderJustOnceWhenTheNetworkComesBack() {
+        network.value = false
+        outbox.send(PostDraft(text = "First"))
+        outbox.send(PostDraft(text = "Second"))
+
+        assertEquals(emptyList<Pair<String?, String?>>(), received)
+        assertEquals(listOf(OutboxPhase.Queued, OutboxPhase.Queued), outbox.posts.value.map { it.phase })
+
+        offline = false
+        network.value = true
+        network.value = false
+        network.value = true
+
+        assertEquals(listOf("A" to "First", "A" to "Second"), received)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+        assertEquals(emptyList<PostDraft>(), slotOf("A").loadQueue("A"))
+    }
+
+    @Test
+    fun reconnectingSendsOnlyTheWaitingPostAndOnlyUnderItsOwnAccount() {
+        val failed = PostDraft(text = "Needs attention")
+        outbox.send(failed)
+        network.value = false
+        outbox.send(PostDraft(text = "Waiting"))
+
+        switchAccount("B")
+        offline = false
+        network.value = true
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+
+        switchAccount("A")
+
+        assertEquals(listOf("A" to "Needs attention", "A" to "Waiting"), received)
+        assertEquals(failed, outbox.held(failed.key))
+    }
+
+    @Test
+    fun aConnectionLostDuringPublicationDoesNotRequireAManualRetry() {
+        gate = CompletableDeferred()
+        outbox.send(PostDraft(text = "On the way"))
+        network.value = false
+        gate?.complete(Unit)
+
+        assertEquals(OutboxPhase.Queued, outbox.posts.value.single().phase)
+
+        offline = false
+        network.value = true
+        assertEquals(2, received.size)
+        assertEquals(emptyList<OutboxPost>(), outbox.posts.value)
+    }
+}
+
+class PostOutboxRepositoryTest : OutboxFixture() {
     @Test
     fun aSecondPostWhileTheFirstIsOnItsWayGoesOutAfterIt() {
         offline = false
@@ -372,55 +479,5 @@ class PostOutboxRepositoryTest {
         account = "B"
 
         assertEquals(emptyList<OutboxPost>(), late.posts.value)
-    }
-
-    private fun outbox() = PostOutboxRepository(scope, PostDraftStore(folder.root, { account }, "outbox"),
-        OutboxServers(ComposerRepository(unusedApi(), unusedApi()), publications), signedIn)
-
-    /**
-     * Returns the account, while [reading] signs it out on another thread, as a sign-out between the read and its
-     * use.
-     */
-    private fun signOutWhileRead(): String? {
-        val read = account
-        val signOut = reading ?: return read
-
-        reading = null
-        signingOut = Thread(signOut).apply { start(); join(SIGN_OUT_WAIT_MILLIS) }
-
-        return read
-    }
-
-    /** What the session store does on a sign-out, then on the sign-in of [next], in the same process. */
-    private fun switchAccount(next: String) {
-        account = null
-        signedIn.value = false
-        outbox.onSessionEnded()
-        dispatcher.dispatcher.scheduler.advanceUntilIdle()
-
-        signIn(next)
-    }
-
-    private fun signIn(next: String) {
-        account = next
-        signedIn.value = true
-        dispatcher.dispatcher.scheduler.advanceUntilIdle()
-    }
-
-    /** What the network layer does when the server refuses the token of the call under way: the session ends first. */
-    private fun expire(): Nothing {
-        expiring = false
-        account = null
-        signedIn.value = false
-        outbox.onSessionEnded()
-
-        throw HttpException(Response.error<Unit>(HTTP_UNAUTHORIZED, "".toResponseBody()))
-    }
-
-    private fun slotOf(owner: String) = PostDraftStore(folder.root, { owner }, "outbox")
-
-    private companion object {
-        const val HTTP_UNAUTHORIZED = 401
-        const val SIGN_OUT_WAIT_MILLIS = 300L
     }
 }

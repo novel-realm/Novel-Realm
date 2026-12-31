@@ -28,6 +28,7 @@ data class PostDraft(
     val review: DraftReview? = null,
     val gif: GifResponse? = null,
     val mentions: Map<Long, String> = emptyMap(),
+    val waitingForNetwork: Boolean = false,
 ) {
     internal fun keepUnsentEdits() = underNewKey().copy(earlierVersionPublished = true)
 
