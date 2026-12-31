@@ -13,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-class AttachmentChaptersTest {
+class AttachmentSourcesTest {
     @Test
     fun aReadingHistoryGrowsPageByPageUntilTheEditionIsComplete() = runTest {
         val all = (1..27).map { networkChapter(1, it) }

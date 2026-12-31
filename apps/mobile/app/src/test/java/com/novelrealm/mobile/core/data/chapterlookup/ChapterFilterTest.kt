@@ -6,7 +6,7 @@ import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ChapterSortTest {
+class ChapterFilterTest {
     @Test
     fun alphabeticalOrderComparesTheTitlesWithoutTheirChapterNumbers() {
         val novel = networkNovel().copy(chapterFlags = ChapterSettings.CHAPTER_SORTING_ALPHABET)

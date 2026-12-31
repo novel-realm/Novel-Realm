@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
-class NrHidingHeaderScrollTest {
+class NrHidingHeaderStateScrollTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
