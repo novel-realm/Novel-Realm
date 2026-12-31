@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.data.card.store.cards
 
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.prints.styles.CardStyles
 import com.novelrealm.mobile.core.data.card.recipe.CardMark
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardRange
@@ -112,6 +113,28 @@ class AccountCardsTest {
 
         assertEquals(offline, store.latest(snapshot).print)
         assertEquals(3L, snapshot.print?.id)
+    }
+
+    @Test
+    fun clearingTheFavouriteGoesBackToTheLastSaveEvenAfterTryingAnotherStyle() = runTest {
+        val disk = disk()
+        val styles = CardStyles(disk, { "Style $it" }) {}
+        val store = AccountCards(disk, { _, draft -> ApiResult.Success(CardPrint(recipe = draft.recipe)) }) {}
+        val saved = CardDraft(CardRecipe(CardStyle.ETCHING.look.copy(split = .42f)))
+
+        styles.keep(CardRecipe(CardStyle.HALF.look))
+        val favourite = styles.styles.first().single()
+
+        styles.chooseFirst(favourite.id)
+        store.save(7, passage, saved)
+        store.writeDraft(8, passage.copy(novelId = 8), CardDraft(CardRecipe(CardStyle.SYSTEM.look)))
+        assertEquals(favourite.look, store.preferences.first().start.look)
+
+        styles.chooseFirst(null)
+        val next = store.open(9, passage.copy(novelId = 9), null)
+
+        assertEquals(saved, next)
+        assertEquals(next.recipe, store.preferences.first().start)
     }
 
     @Test

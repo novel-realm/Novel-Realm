@@ -1,22 +1,38 @@
 package com.novelrealm.mobile.feature.forge.tile
 
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.feature.forge.edit.CardWork
 import com.novelrealm.mobile.feature.forge.editor.ForgeShelf
 import com.novelrealm.mobile.feature.forge.editor.ForgeUiState
+import com.novelrealm.mobile.feature.forge.keep.startNotice
 import com.novelrealm.mobile.testing.unusedApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StyleTileTest {
     private val sky = CardStyle.GREAT_SKY.look
     private val bold = sky.copy(bold = true)
+
+    @Test
+    fun theStartingNoticeNamesTheSameStyleAsTheNextCard() {
+        val shelf = ForgeShelf(listOf(own("Sea", bold)))
+        val message = R.string.forge_style_first_on_message
+        val etching = UiText.Resource(R.string.forge_style_etching_label)
+
+        assertEquals(UiText.Resource(message, listOf(etching)), shelf.startNotice(CardStyle.ETCHING.id))
+        assertEquals(UiText.Resource(message, listOf(UiText.Raw("Sea"))), shelf.startNotice("Sea"))
+        assertEquals(UiText.Resource(R.string.forge_style_first_off_message), shelf.startNotice(sky.style))
+        assertNull(shelf.startNotice("deleted"))
+    }
 
     @Test
     fun aStyleKeptFromTheCardTakesTheRingAndLeavesTheCardAlone() {

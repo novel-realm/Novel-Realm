@@ -66,7 +66,7 @@ internal class ForgeViewModel(
 
     private val host = ForgeHost(viewModelScope, uiState, state::update)
     private val painter = StagePainter(host, press)
-    private val styles = StyleKeeper(host, cardStyles)
+    private val styles = StyleKeeper(host, cardStyles, cardStore)
     private val sending = CardSending(host, cardPrints, route.quoteId)
     private val drafts = DraftKeeper(viewModelScope) { cardStore.writeDraft(route.quoteId, passage, it) }
 

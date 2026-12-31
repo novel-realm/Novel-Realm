@@ -21,7 +21,7 @@ import com.novelrealm.mobile.feature.forge.editor.ForgeAction
 import com.novelrealm.mobile.feature.forge.editor.ForgeUiState
 import com.novelrealm.mobile.feature.forge.view.ForgeLayer
 
-private val CardStyle.label: Int get() = when (this) {
+internal val CardStyle.label: Int get() = when (this) {
     CardStyle.GREAT_SKY -> R.string.forge_style_great_sky_label
     CardStyle.PAGE -> R.string.forge_style_page_label
     CardStyle.ETCHING -> R.string.forge_style_etching_label
