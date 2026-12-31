@@ -818,7 +818,7 @@
     <!-- Title of the screen and of the row, in Settings > Appearance, that choose the language of the app. -->
     <string name="appearance_language_title">App language</string>
     <!-- First choice of the language list: the app follows the phone's language. -->
-    <string name="appearance_language_system_label">System default</string>
+    <string name="appearance_language_system_label">System language</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_display_title">Display</string>
     <string name="appearance_date_format_label">Date format</string>

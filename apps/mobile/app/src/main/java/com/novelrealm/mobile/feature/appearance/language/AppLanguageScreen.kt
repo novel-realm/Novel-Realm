@@ -50,7 +50,7 @@ internal fun AppLanguageContent(uiState: AppLanguageUiState, onAction: (AppLangu
     modifier: Modifier = Modifier) {
     val title = stringResource(R.string.appearance_language_title)
 
-    NrScreen(NrFrame.Detail(NrTopBarSpec(title) { onAction(AppLanguageAction.Back) }),
+    NrScreen(NrFrame.Detail(NrTopBarSpec(title, onBack = { onAction(AppLanguageAction.Back) })),
         modifier) { padding ->
         LanguageList(uiState, { onAction(AppLanguageAction.Choose(it)) }, padding, Modifier.fillMaxSize())
     }
