@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.anchor.StoredAnchor
@@ -31,7 +32,10 @@ import com.novelrealm.mobile.core.data.chaptertext.siteError
 import com.novelrealm.mobile.core.data.discussion.chapterComment
 import com.novelrealm.mobile.core.data.passage.passageComment
 import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.designsystem.motion.NrMotion
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.NO_CHAPTER_ID
@@ -39,6 +43,7 @@ import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
 import com.novelrealm.mobile.feature.reader.session.ViewerChapters
+import com.novelrealm.mobile.feature.reader.style.readerColors
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -160,6 +165,28 @@ class ReaderScreenScreenshotTest {
         screenshots.compose.waitForIdle()
 
         return actions.filterIsInstance<ReaderAction.Read>()
+    }
+
+    @Test
+    fun anUnavailableSiteUsesTheInkOfEveryPaperEvenInTheDarkApp() {
+        val failure = siteError(SiteFailure.DOWN, PAGE).toReaderFailure()
+        val paper = mutableStateOf(ReaderTheme.LIGHT)
+        val compose = screenshots.compose
+        screenshots.provideThePanels(NO_CHAPTER_ID)
+        screenshots.show(NrAppearance(true, NrMotion.Instant)) {
+            ReaderContent(read.copy(chapter = null, failure = failure, preferences = ReaderSettings(theme = paper.value)),
+                navigation, {})
+        }
+
+        for (theme in ReaderTheme.entries) {
+            paper.value = theme
+            val title = text(R.string.reader_site_down_title)
+            val node = compose.onNodeWithText(title, substring = true).fetchSemanticsNode()
+            val layouts = mutableListOf<TextLayoutResult>()
+
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            assertEquals(readerColors(theme).second, layouts.single().layoutInput.style.color)
+        }
     }
 
     @Test

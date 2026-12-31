@@ -180,6 +180,7 @@ private fun ReaderFrame(
     val bottomVisible = visible && !screen.chrome.pageCovered
     val frame = NrFrame.Immersive(
         background = style.background,
+        foreground = style.foreground,
         topBar = {
             if (phase == NrPhase.Content) style.appearance.ReaderTopBar(visible, bars, onAction)
             else style.appearance.ReaderBackBar(bars.surface) { onAction(ReaderAction.Back) }

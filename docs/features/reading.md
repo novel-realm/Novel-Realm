@@ -169,7 +169,7 @@ A downloaded chapter is a file of plain text, named after the address of the cha
 
 ## Reader settings
 
-The reader has its own settings, independent of the theme of the app, and they are synced preferences: `ReaderPreferences` in `core/preference/reader` keeps each one under the key the server knows it by, so that the sync of a profile carries a change on the phone to the member's other devices. A change writes only the settings it touched, so that another device's change of the others is not overwritten. The themes of the reader page (**Clair**, **Sépia**, **Sombre**, **Noir profond**) and their colours belong to the [design system](../design/design-system.md). The following table gives the other settings, as `ReaderSettings` defines them:
+The reader has its own settings, independent of the theme of the app, and they are synced preferences: `ReaderPreferences` in `core/preference/reader` keeps each one under the key the server knows it by, so that the sync of a profile carries a change on the phone to the member's other devices. A change writes only the settings it touched, so that another device's change of the others is not overwritten. The themes of the reader page (**Clair**, **Sépia**, **Sombre**, **Noir profond**) and their colours belong to the [design system](../design/design-system.md). When a source is unavailable, its message and actions use the colours of the chosen paper. The following table gives the other settings, as `ReaderSettings` defines them:
 
 | Setting | Range | Default |
 |---|---|---|
