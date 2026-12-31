@@ -281,7 +281,9 @@ data class ChapterKeys(val page: Long, val chapterId: Long = page)
 /** [kept] survives recreation. [passage] and [moved] belong only to the current visit. */
 internal class ReaderPageVisit(
     val kept: PageOpening.Kept = PageOpening.Kept(null),
-    var initialized: Boolean = false,
+    initialized: Boolean = false,
     var passage: Int = NO_BLOCK,
     var moved: Boolean = false,
-)
+) {
+    var initialized by mutableStateOf(initialized)
+}

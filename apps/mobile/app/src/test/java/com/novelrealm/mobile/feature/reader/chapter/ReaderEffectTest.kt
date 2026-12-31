@@ -73,8 +73,8 @@ class ReaderEffectTest {
     private var viewer by mutableStateOf<ViewerChapters?>(last)
 
     @Composable
-    private fun ReadingPage(short: Boolean = false) {
-        ReaderEffect(chapter.copy(viewer = viewer), screen, {})
+    private fun ReadingPage(short: Boolean = false, route: ReaderRoute = chapter.route) {
+        ReaderEffect(chapter.copy(viewer = viewer, route = route), screen, {})
         LazyColumn(state = page.state) {
             items(page.endItem + 1) { Spacer(Modifier.fillParentMaxHeight(if (short) 0.1f else 1f)) }
         }
@@ -161,6 +161,19 @@ class ReaderEffectTest {
 
         compose.runOnIdle { page.state.requestScrollToItem(page.endItem) }
         compose.runOnIdle { assertFalse(screen.barsShown) }
+    }
+
+    @Test
+    fun openingTheLastChapterAtItsDiscussionLeavesTheBarsVisibleWhenCommentsArrive() {
+        page.state.requestScrollToItem(page.endItem)
+        compose.setContent { ReadingPage(route = ReaderRoute.discussion(CHAPTER)) }
+
+        compose.runOnIdle { screen.discussionTop = 1 }
+
+        compose.runOnIdle {
+            assertTrue(screen.visit.initialized)
+            assertTrue(screen.barsShown)
+        }
     }
 
     @Test

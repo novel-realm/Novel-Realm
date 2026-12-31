@@ -59,7 +59,7 @@ internal fun ReaderEffect(
     ReadingPositionEffect(uiState, screen, onAction)
     QuoteOpeningEffect(uiState.askedQuoteId, screen) { onAction(ReaderAction.QuoteOpened) }
 
-    if (uiState.viewer?.isLast == true) LastChapterEffect(screen)
+    if (uiState.viewer?.isLast == true && screen.visit.initialized) LastChapterEffect(screen)
 }
 
 @Composable
