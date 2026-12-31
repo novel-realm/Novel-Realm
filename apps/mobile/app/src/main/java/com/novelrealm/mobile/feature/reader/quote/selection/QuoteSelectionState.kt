@@ -13,21 +13,25 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteAction
 import com.novelrealm.mobile.feature.reader.quote.creation.ChapterQuoteUiState
+import com.novelrealm.mobile.feature.reader.quote.creation.QuoteChapter
 import com.novelrealm.mobile.feature.reader.quote.highlight.ChapterQuoteLines
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.motion.QuoteMotion
+import com.novelrealm.mobile.feature.reader.quote.sentence.ChapterSentences
 import kotlinx.coroutines.flow.StateFlow
 
 @Stable
 class QuoteSelectionState(
     val blocks: List<String>,
     state: State<ChapterQuoteUiState>,
+    language: String = "",
     val onAction: (ChapterQuoteAction) -> Unit,
 ) {
     val uiState by state
     val keptQuotes by derivedStateOf { uiState.keptQuotes }
     internal val lines = ChapterQuoteLines { keptQuotes }
     internal val layout = ChapterTextLayout(blocks.size)
+    internal val sentences = ChapterSentences(blocks, language)
     internal val range by derivedStateOf { uiState.selection?.takeIf { it.fits(blocks) } }
     val active by derivedStateOf { range != null }
     internal val motion = QuoteMotion()
@@ -44,6 +48,12 @@ class QuoteSelectionState(
         onAction(ChapterQuoteAction.Select(word))
 
         return true
+    }
+
+    internal fun selectFirstSentence(index: Int) {
+        val sentence = sentences.at(index, 0) ?: return
+        motion.origin = null
+        onAction(ChapterQuoteAction.Select(sentence))
     }
 
     fun selectParagraph(index: Int) {
@@ -76,11 +86,13 @@ class QuoteSelectionState(
 
 @Composable
 internal fun rememberQuoteSelectionState(
-    blocks: List<String>,
+    chapter: QuoteChapter,
     uiState: StateFlow<ChapterQuoteUiState>,
     onAction: (ChapterQuoteAction) -> Unit,
 ): QuoteSelectionState {
     val state = key(uiState) { uiState.collectAsStateWithLifecycle() }
 
-    return remember(blocks, state, onAction) { QuoteSelectionState(blocks, state, onAction) }
+    return remember(chapter, state, onAction) {
+        QuoteSelectionState(chapter.blocks, state, chapter.language, onAction)
+    }
 }

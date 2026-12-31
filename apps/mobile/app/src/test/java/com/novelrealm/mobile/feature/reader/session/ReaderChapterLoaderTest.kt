@@ -2,10 +2,13 @@ package com.novelrealm.mobile.feature.reader.session
 
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
+import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.feature.reader.chapter.READER_FAMILY
 import com.novelrealm.mobile.feature.reader.chapter.ReaderTestbed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -15,6 +18,21 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderChapterLoaderTest {
+
+    @Test
+    fun aTranslationUsesTheListingLanguageAndSharesTheFamilyDownload() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        val handler = bed.database.handler
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+
+        handler.write { database.sourceQueries.upsert(2, "french", READER_FAMILY, "Translation", "fr") }
+
+        val novel = NovelRepository(handler).insertNetworkNovel(listOf(networkNovel().copy(variant = 2))).single()
+        val chapter = checkNotNull(loader.chapter(bed.database.chapters(novel.id, 1).single().id))
+
+        assertEquals("fr", chapter.language)
+        assertEquals(READER_FAMILY, loader.request(chapter).chapter.familyKey)
+    }
 
     @Test
     fun aChapterTheSiteRemovedLeadsToTheOnesAroundItAndTheyLeadBackToIt() = runTest {

@@ -2475,8 +2475,6 @@
         <item quantity="one">%1$d comment without a passage</item>
         <item quantity="other">%1$d comments without a passage</item>
     </plurals>
-    <!-- Accessibility description read by TalkBack. -->
-    <string name="reader_paragraph_select_description">Select paragraph</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_passage_title">Comments</string>
     <!-- Short label or message in the reader. -->

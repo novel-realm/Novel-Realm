@@ -19,7 +19,7 @@ internal fun NrAppearance.QuotePanel(
     online: Boolean = networkAvailable(),
     content: @Composable (QuoteSelectionState) -> Unit,
 ) {
-    val selection = rememberQuoteSelectionState(chapter.blocks, viewModel.uiState, viewModel::onAction)
+    val selection = rememberQuoteSelectionState(chapter, viewModel.uiState, viewModel::onAction)
     val activity = LocalActivity.current
 
     LaunchedEffect(viewModel, chapter.blocks, online) { viewModel.followQuotes() }

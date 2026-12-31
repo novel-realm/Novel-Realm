@@ -123,7 +123,7 @@ internal fun NrAppearance.ReaderContent(
         PassageFocus(uiState.requestedBlock, uiState.discussionComment)
     }
 
-    QuotePanel(QuoteChapter(chapterId, blocks)) { quote ->
+    QuotePanel(QuoteChapter(chapterId, blocks, uiState.language)) { quote ->
         val screen = rememberReaderScreenState(ChapterKeys(pageKey, chapterId), quote, focus, navigation.palette)
         val scope = rememberCoroutineScope()
 

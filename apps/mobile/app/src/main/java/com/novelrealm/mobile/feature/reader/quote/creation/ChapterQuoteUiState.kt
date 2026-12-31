@@ -29,4 +29,4 @@ internal fun ChapterQuoteUiState.after(action: ChapterQuoteAction.OnPage): Chapt
     is ChapterQuoteAction.RequestDestination -> copy(keptQuotes = keptQuotes.onCard { boundFor(action.destination) })
 }
 
-internal data class QuoteChapter(val id: Long, val blocks: List<String>)
+internal data class QuoteChapter(val id: Long, val blocks: List<String>, val language: String = "")

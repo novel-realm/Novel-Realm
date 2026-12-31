@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.chaptertext
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
@@ -16,6 +15,8 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novellookup.toSChapter
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
+import com.novelrealm.mobile.core.data.sourcedb.StoredSource
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import com.novelrealm.mobile.core.network.ApiErrorKind
 import com.novelrealm.mobile.core.network.ApiResult
@@ -67,7 +68,8 @@ class ReaderRepository(
 ) {
 
     private val handler get() = sources.handler
-    private val families = ConcurrentHashMap<Long, String>()
+    private val sites = SourceRepository(handler)
+    private val knownSites = ConcurrentHashMap<Long, StoredSource>()
 
     val preparation: ChapterPreparation get() = sources.preparation
     val completeList: suspend (novel: Novel, reading: Long) -> Unit get() = sources.completeList
@@ -117,14 +119,17 @@ class ReaderRepository(
         requestLinkWork()
     }
 
-    /** The family of the site of [novel], which its language variants share and its texts are kept under. */
-    suspend fun familyOf(novel: Novel): String = families[novel.source] ?: handler.await {
-        sourceQueries.findOne(novel.source).awaitAsOneOrNull()?.family
-    }.orEmpty().also { if (it.isNotEmpty()) families[novel.source] = it }
+    /** The family that stores the texts or the listing variant that supplies their language, even offline. */
+    suspend fun site(id: Long): StoredSource? = knownSites[id] ?: sites.getSource(id)?.also {
+        if (it.installed) knownSites[id] = it
+    }
 
     /** What to ask for the text of [chapter] of [novel]: its address on the site of the novel's family. */
-    suspend fun textRequest(novel: Novel, chapter: Chapter): TextRequest =
-        TextRequest(CachedChapter(familyOf(novel), chapter.url), novel.url, novel.source, chapter.toSChapter())
+    suspend fun textRequest(novel: Novel, chapter: Chapter): TextRequest {
+        val cached = CachedChapter(site(novel.source)?.family.orEmpty(), chapter.url)
+
+        return TextRequest(cached, novel.url, novel.source, chapter.toSChapter())
+    }
 
     /** The text of [request] if the memory holds it, without suspending. */
     fun peekText(request: TextRequest): String? = sources.texts.peek(request)

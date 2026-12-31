@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.feature.reader.page.Community
@@ -48,9 +49,11 @@ import org.robolectric.annotation.Config
 @Config(sdk = [SCREENSHOT_SDK], qualifiers = SCREENSHOT_DEVICE, application = ScreenshotApplication::class)
 class ParagraphItemTest {
     @get:Rule val compose = createComposeRule()
-    private val text = "A blue sea and sky."
+    private val text = "A blue sea and sky. Night fell."
     private val quotes = chapterQuotes()
     private val screen = screenState(listOf(text), quotes)
+    private val openComments =
+        RuntimeEnvironment.getApplication().getString(R.string.reader_passage_comments_description)
     private val show = mutableStateOf(true)
     private val focused = mutableStateOf(true)
     private val window = object : WindowInfo {
@@ -65,27 +68,27 @@ class ParagraphItemTest {
         quotes.place(first, second)
         showParagraph()
 
-        val offered = actions()
+        val offered = quoteActions()
 
         assertEquals(2, offered.size)
         assertTrue(offered.first().label.contains(first.text))
         assertTrue(offered.last().label.contains(second.text))
         compose.runOnIdle { offered.last().action() }
         assertEquals(OpenQuoteCard(second), screen.quoteCard)
-        assertTrue(actions().isEmpty())
+        assertTrue(quoteActions().isEmpty())
 
         screen.quote.closeCard()
         compose.onNodeWithText(text).assertIsFocused()
         screen.chrome.showBars()
-        assertTrue(actions().isEmpty())
+        assertTrue(quoteActions().isEmpty())
 
         screen.chrome.hideBars()
         quotes.place(second)
         assertFalse(compose.runOnIdle { offered.first().action() })
-        assertEquals(1, actions().size)
+        assertEquals(1, quoteActions().size)
 
         show.value = false
-        assertTrue(actions().isEmpty())
+        assertTrue(quoteActions().isEmpty())
     }
 
     @Test
@@ -111,7 +114,7 @@ class ParagraphItemTest {
         quotes.place(KeptQuote(1, text, QuoteRange.inBlock(0, 0, text.length)))
         showParagraph()
 
-        val quote = actions().single()
+        val quote = quoteActions().single()
 
         compose.runOnIdle { quote.action() }
         compose.runOnIdle { screen.quote.closeCard() }
@@ -142,7 +145,7 @@ class ParagraphItemTest {
     }
 
     @Test
-    fun enterOnAParagraphOpensItsThreadOrSelectsItWhenCommentsAreHidden() {
+    fun enterAndLongClickSelectTheFirstSentenceAndCommentsHaveTheirOwnAction() {
         var opened = 0
         lateinit var modes: InputModeManager
         compose.setContent {
@@ -162,14 +165,23 @@ class ParagraphItemTest {
         val paragraph = compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.RequestFocus)
 
         paragraph.performKeyInput { pressKey(Key.Enter) }
+        assertEquals(QuoteRange.inBlock(0, 0, 19), screen.quote.range)
+        assertEquals(0, opened)
+        compose.runOnIdle { screen.quote.clear() }
+
+        val comments = actions().single()
+
+        assertEquals(openComments, comments.label)
+        compose.runOnIdle { comments.action() }
         assertEquals(1, opened)
-        assertFalse(screen.quote.active)
 
         show.value = false
-        paragraph.performKeyInput { pressKey(Key.Enter) }
+        paragraph.performSemanticsAction(SemanticsActions.OnLongClick)
         assertEquals(1, opened)
-        assertEquals(QuoteRange.inBlock(0, 0, text.length), screen.quote.range)
+        assertEquals(QuoteRange.inBlock(0, 0, 19), screen.quote.range)
     }
+
+    private fun quoteActions() = actions().filterNot { it.label == openComments }
 
     private fun actions() = compose.onNodeWithText(text).fetchSemanticsNode().config
         .getOrNull(SemanticsActions.CustomActions).orEmpty()

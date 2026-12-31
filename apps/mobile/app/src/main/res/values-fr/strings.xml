@@ -1882,7 +1882,6 @@
         <item quantity="many">%1$d commentaires sans passage</item>
         <item quantity="other">%1$d commentaires sans passage</item>
     </plurals>
-    <string name="reader_paragraph_select_description">Sélectionner le paragraphe</string>
     <string name="reader_passage_title">Commentaires</string>
     <string name="reader_passage_quote_label">Citer le passage</string>
     <string name="reader_passage_moved_message">Ce passage n’est plus dans le chapitre : le texte a changé depuis.</string>

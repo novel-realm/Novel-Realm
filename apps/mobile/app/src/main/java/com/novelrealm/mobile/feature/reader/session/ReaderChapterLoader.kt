@@ -23,7 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** A chapter of the phone's database and its novel, as the reader opens them. */
-data class ReaderChapter(val novel: Novel, val chapter: Chapter, val pageUrl: String? = null)
+data class ReaderChapter(val novel: Novel, val chapter: Chapter, val language: String, val pageUrl: String? = null)
 
 /**
  * Loads what the reader shows: the chapter and its novel, the novel's chapters read once as Mihon's reader does,
@@ -43,10 +43,11 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
      * so that a chapter opened again carries the position and the state written since the list was read.
      */
     suspend fun chapter(chapterId: Long): ReaderChapter? {
-        val chapter = repository.getChapter(chapterId)
-        val novel = chapter?.let { repository.getNovel(it.novelId) }
+        val chapter = repository.getChapter(chapterId) ?: return null
+        val novel = repository.getNovel(chapter.novelId) ?: return null
+        val language = repository.site(novel.listedBy)?.language.orEmpty()
 
-        return if (chapter == null || novel == null) null else ReaderChapter(novel, chapter)
+        return ReaderChapter(novel, chapter, language)
     }
 
     /**

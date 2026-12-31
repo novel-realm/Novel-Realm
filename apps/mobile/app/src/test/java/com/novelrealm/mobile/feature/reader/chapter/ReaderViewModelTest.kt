@@ -77,6 +77,7 @@ class ReaderViewModelTest {
         val state = open(chapters[1]).uiState.value
 
         assertEquals("Downloaded.\nText.", state.chapter?.content)
+        assertEquals("en", state.language)
         assertEquals(emptyList<String>(), bed.source.read)
     }
 
