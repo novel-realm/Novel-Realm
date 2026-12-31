@@ -76,7 +76,9 @@ internal fun ColumnScope.StyleTab(state: ForgeUiState, onAction: (ForgeAction) -
     }
 
     NrToolChips(NrChoiceGroup(pages, state.view.stylePage), { onAction(ForgeAction.Show(state.view.paged(it))) })
-    NrTileRow(NrTileRowSpec(entries, { it.key }, NrTileRowLayout.Styles, state.worn(entries))) { entry, place ->
+    val reveal = if (state.view.stylePage == StylePage.SENTENCE) 0 else state.worn(entries)
+
+    NrTileRow(NrTileRowSpec(entries, { it.key }, NrTileRowLayout.Styles, reveal)) { entry, place ->
         when (entry) {
             StyleEntry.Mix -> NrTile(NrTileSpec(stringResource(R.string.forge_style_mix_label), NrTileSize.styleAction,
                 icon = NrTileIcon(Icons.Filled.Casino, highlighted = true)),
