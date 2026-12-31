@@ -84,7 +84,7 @@ The phones and the rift are drawn in the page rather than in the captures. The c
 
 ## The privacy policy
 
-`PrivacyScreen` shows the policy at `/privacy`. Its text is in `privacy/constants/privacy.constants.ts`, once per language, with the day it last changed: a change of the text changes that day.
+`PrivacyScreen` shows the policy at `/privacy`, which the footer of the public pages leads to. Its text is in `privacy/constants/privacy.constants.ts`, once per language, with the day it last changed: a change of the text changes that day.
 
 The policy states facts the code decides, so a change of one of these changes the page in the same commit:
 

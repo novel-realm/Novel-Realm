@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openSite } from '../../../../../../support/open-site'
@@ -33,5 +33,41 @@ describe('PrivacyScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeInTheDocument()
     expect(screen.getByText('December 31, 2026')).toBeInTheDocument()
     expect(screen.queryByText('Ton compte')).not.toBeInTheDocument()
+  })
+
+  it('has the same subjects and as many entries in both languages', async () => {
+    await openSite('/privacy')
+    const shape = () => [screen.getAllByRole('heading').length, screen.getAllByRole('listitem').length]
+    const french = shape()
+
+    await userEvent.click(screen.getByRole('button', { name: 'English' }))
+
+    expect(shape()).toEqual(french)
+  })
+
+  it('leads to the rules of the outside services it names', async () => {
+    await openSite('/privacy')
+
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'KLIPY' })).toHaveAttribute(
+      'href',
+      'https://klipy.com/support/privacy-policy',
+    )
+  })
+
+  it('opens from the footer of the public page in the language chosen there, and the quill leads back', async () => {
+    const router = await openSite('/')
+
+    await userEvent.click(screen.getByRole('button', { name: 'English' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Privacy' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy policy' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('aria-current', 'page')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Novel Realm' }))
+
+    expect(await screen.findByRole('heading', { name: 'Just one more chapter.' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/')
+    })
   })
 })
