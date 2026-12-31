@@ -85,7 +85,9 @@ internal class PrintDelivery(
 
             when (result) {
                 is ApiResult.Success -> {
-                    val print = result.data.copy(local = sent.local, photo = sent.photo ?: result.data.photo)
+                    // The local recipe remembers who chose the picture. The print API carries only what draws it.
+                    val print = result.data.copy(local = sent.local, recipe = sent.recipe,
+                        photo = sent.photo ?: result.data.photo)
 
                     saveCard(key, kept.copy(print = print))
                 }

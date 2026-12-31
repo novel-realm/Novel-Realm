@@ -98,7 +98,7 @@ class StyleDeliveryTest {
         assertEquals("Lava", styles(other).styles.first().single().name)
         assertEquals(id, styles(other).styles.first().single().id)
 
-        val chosen = recipe.copy(look = recipe.look.copy(style = id))
+        val chosen = recipe.copy(look = recipe.look.copy(style = id), picture = recipe.picture.copy(chosen = false))
         assertEquals(chosen, other.files.preferences().preferences(other.files.styles()).start)
     }
 

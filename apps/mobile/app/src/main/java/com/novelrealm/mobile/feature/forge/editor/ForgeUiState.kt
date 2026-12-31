@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.carddraw.picture.art.Painting
 import com.novelrealm.mobile.core.data.card.dressing.CardLimits
 import com.novelrealm.mobile.core.data.card.dressing.CardOffer
 import com.novelrealm.mobile.core.data.card.dressing.shown
+import com.novelrealm.mobile.core.data.card.dressing.still
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardColor
 import com.novelrealm.mobile.core.data.card.recipe.CardGround
@@ -99,6 +100,14 @@ internal data class ForgeUiState(
     val offer: CardOffer? = recipe?.let { CardOffer(it.look, sentence, limits) }
 
     val fresh: Boolean get() = work != null && work.draft.sent() != kept?.sent()
+
+    /** The same match gives a saved style its ring and disables keeping it twice. Prefer the one just chosen. */
+    val matchingStyle: SavedStyle? by lazy {
+        val card = work?.draft?.recipe ?: return@lazy null
+        val matches = shelf.styles.filter { card.still(it.look) }
+
+        matches.find { it.id == card.look.style } ?: matches.firstOrNull()
+    }
 
     fun CardDraft.edited(edit: CardEdit): CardDraft = edited(edit, base(recipe.look.style))
 

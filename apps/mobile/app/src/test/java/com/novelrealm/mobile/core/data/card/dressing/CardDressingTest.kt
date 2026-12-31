@@ -24,32 +24,41 @@ class CardDressingTest {
     @Test
     fun anotherStyleKeepsTheSentenceTheMarksAndThePictureChosen() {
         val words = CardText(rewrite = "La brume", marks = listOf(CardMark(3, 8)), unmarked = true)
-        val card = CardRecipe(CardStyle.PAGE.look, picture = CardPicture(PictureSource.PHOTO, panX = 20, zoom = 30),
-            words = words, moved = CardMoves(textX = 40))
+        val photo = CardPicture(PictureSource.PHOTO, panX = 20, zoom = 30)
+        val card = CardRecipe(CardStyle.GREAT_SKY.look, picture = photo, words = words, moved = CardMoves(textX = 40))
 
         val worn = card.wear(CardStyle.HALF.look, painting = "bocklin")
 
         assertEquals(
-            CardRecipe(CardStyle.HALF.look, picture = CardPicture(PictureSource.PHOTO),
+            CardRecipe(CardStyle.HALF.look.copy(place = CardPlace.AUTO), picture = card.picture,
                 words = words.copy(unmarked = false)),
             worn,
         )
     }
 
     @Test
-    fun thePaintingOfAStyleTakesThePlaceOfTheCoverOnly() {
+    fun thePaintingOfAStyleLeavesWithItUnlessPickedByHand() {
         val worn = CardRecipe(CardStyle.PAGE.look).wear(CardStyle.GREAT_SKY.look, painting = "bocklin")
+        val sky = CardStyle.GREAT_SKY.look
+        val painting = CardPicture(PictureSource.PAINTING, "bocklin")
+        val picked = worn.picturing(painting, sky.ground, sky)
 
-        assertEquals(CardPicture(PictureSource.PAINTING, "bocklin"), worn.picture)
+        assertEquals(painting.painting, worn.picture.painting)
+        assertEquals(CardPicture(), worn.wear(CardStyle.HALF.look).picture)
+        assertEquals(picked.picture, picked.wear(CardStyle.HALF.look, "vesuvius").picture)
+        assertEquals("vesuvius", worn.wear(CardStyle.HALF.look, "vesuvius").picture.painting)
     }
 
     @Test
-    fun aCardIsNoLongerItsStyleOnceTouched() {
+    fun aPictureAndItsFramingDoNotChangeAKeptStyle() {
         val card = CardRecipe(CardStyle.HALF.look)
+        val photo = CardPicture(PictureSource.PHOTO, panX = 35, zoom = 12)
+        val page = CardStyle.PAGE.look
 
         assertTrue(card.still(CardStyle.HALF.look))
         assertFalse(card.copy(look = card.look.copy(bold = true)).still(CardStyle.HALF.look))
-        assertFalse(card.copy(picture = CardPicture(zoom = 12)).still(CardStyle.HALF.look))
+        assertTrue(card.picturing(photo, card.look.ground, card.look).still(card.look))
+        assertTrue(CardRecipe(page).picturing(photo, card.look.ground, page).still(page))
     }
 
     @Test

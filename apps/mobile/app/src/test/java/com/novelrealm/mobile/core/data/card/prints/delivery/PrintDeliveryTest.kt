@@ -1,7 +1,10 @@
 package com.novelrealm.mobile.core.data.card.prints.delivery
 
+import com.novelrealm.mobile.core.data.card.dressing.picturing
+import com.novelrealm.mobile.core.data.card.dressing.wear
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.card.recipe.CardColor
+import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.store.cards.AccountCards
@@ -45,6 +48,26 @@ class PrintDeliveryTest {
 
         ApiResult.Success(CardPrint(recipe = draft.recipe, photo = draft.photo, local = local))
     }) {}
+
+    @Test
+    fun aCoverPickedByHandSurvivesReopeningTheDraftAndUploadingThePrint() = runTest {
+        val disk = phone()
+        val store = cards(disk)
+        val recipe = page.recipe.picturing(CardPicture(), sky.recipe.look.ground, page.recipe.look)
+        val draft = CardDraft(recipe)
+        val delivery = PrintDelivery(disk, { _, print, _ ->
+            ApiResult.Success(print.copy(id = 5, recipe = recipe.copy(picture = CardPicture())))
+        }) {}
+
+        store.writeDraft(1, passage, draft)
+        assertEquals(draft, store.open(1, passage, null))
+        store.save(1, passage, draft)
+        assertTrue(delivery.flush())
+
+        val saved = store.open(1, passage, null)
+        assertEquals(draft, saved)
+        assertTrue(saved.recipe.wear(CardStyle.ANNOTATED.look).look.ground.pictured)
+    }
 
     @Test
     fun savesAndDraftsSurviveOfflineAndOnlyTheSavedPictureLeavesOnRestart() = runTest {

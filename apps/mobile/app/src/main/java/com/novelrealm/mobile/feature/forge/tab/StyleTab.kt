@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.card.dressing.still
 import com.novelrealm.mobile.core.designsystem.chip.NrToolChips
 import com.novelrealm.mobile.core.designsystem.choice.NrChoice
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceGroup
@@ -98,9 +97,8 @@ private fun ForgeUiState.worn(entries: List<StyleEntry>): Int? =
 @Composable
 private fun KeepTile(state: ForgeUiState, onAction: (ForgeAction) -> Unit, modifier: Modifier = Modifier) {
     val draft = state.work?.draft ?: return
-    val done = state.shelf.styles.any { draft.recipe.still(it.look) }
     val spec = NrTileSpec(stringResource(R.string.forge_style_keep_label), NrTileSize.style, mark = NrTileMark.Add,
-        enabled = !done)
+        enabled = state.matchingStyle == null)
 
     NrTile(spec, NrTileEvents({ onAction(ForgeAction.Style(StyleCommand.Keep)) }), modifier) {
         TilePicture(TileCard(draft.sample()), spec.size.width, state.tiles)

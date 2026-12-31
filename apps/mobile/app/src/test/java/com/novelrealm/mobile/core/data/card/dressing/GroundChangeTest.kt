@@ -63,10 +63,12 @@ class GroundChangeTest {
     }
 
     @Test
-    fun anotherGroundFramesThePictureAnew() {
+    fun anotherGroundKeepsTheFramingAndANewPictureStartsAfresh() {
         val card = CardRecipe(CardStyle.GREAT_SKY.look, picture = CardPicture(panX = 10, panY = 90, zoom = 20))
+        val photo = CardPicture(PictureSource.PHOTO)
 
-        assertEquals(CardPicture(zoom = 20), card.onto(CardGround.HALF, CardStyle.GREAT_SKY.look).picture)
+        assertEquals(card.picture, card.onto(CardGround.HALF, card.look).picture)
+        assertEquals(photo, card.picturing(photo, CardGround.HALF, card.look).picture)
     }
 
     @Test

@@ -40,13 +40,14 @@ class StyleChoiceTest {
 
     @Test
     fun aDrawKeepsTheSentenceAndThePicture() {
-        val card = CardRecipe(CardStyle.PAGE.look, picture = CardPicture(PictureSource.PHOTO),
+        val card = CardRecipe(CardStyle.HALF.look, picture = CardPicture(PictureSource.PHOTO, panY = 32, zoom = 12),
             words = CardText(marks = listOf(CardMark(0, 2))))
 
         repeat(40) { seed ->
             val mixed = card.mixed("La nuit sourit.", CardLimits(), Random(seed))
 
-            assertNotEquals(CardStyle.PAGE.id, mixed.look.style)
+            assertNotEquals(card.look.style, mixed.look.style)
+            assertTrue(mixed.look.ground.pictured)
             assertEquals(card.words to card.picture, mixed.words to mixed.picture)
         }
     }

@@ -1,8 +1,13 @@
 package com.novelrealm.mobile.feature.forge.editor
 
+import com.novelrealm.mobile.core.data.card.dressing.CardLimits
+import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
+import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
+import com.novelrealm.mobile.core.data.card.recipe.CardMark
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardRange
+import com.novelrealm.mobile.core.data.card.recipe.CardRatio
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardText
@@ -12,6 +17,7 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.feature.forge.edit.CardLevel
 import com.novelrealm.mobile.feature.forge.edit.CardWork
 import com.novelrealm.mobile.feature.forge.edit.LookEdit
+import com.novelrealm.mobile.feature.forge.edit.SceneEdit
 import com.novelrealm.mobile.feature.forge.tile.CardTiles
 import com.novelrealm.mobile.testing.unusedApi
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +31,89 @@ import org.junit.Test
 
 class ForgeUiStateTest {
     private val card = CardDraft(CardRecipe(CardStyle.GREAT_SKY.look))
+    private val photo = SceneEdit.Picture(CardPicture(PictureSource.PHOTO), "sea.webp")
+
+    @Test
+    fun choosingThePictureAndTheStyleInEitherOrderMakesTheSameCard() {
+        val painting = SceneEdit.Picture(CardPicture(PictureSource.PAINTING, "vesuvius"))
+        val words = CardText(rewrite = "The sea was calm. ".repeat(24), marks = listOf(CardMark(4, 7)))
+
+        for (ground in CardGround.entries.filter { it.pictured }) {
+            val look = CardStyle.GREAT_SKY.look.copy(ground = ground)
+
+            for (ratio in CardRatio.entries) {
+                val start = state(CardDraft(CardRecipe(look, ratio, words = words)))
+
+                if (ground != CardGround.BOOK) checkOrders(start, listOf(photo, painting))
+
+                val covered = start.copy(limits = CardLimits())
+                checkOrders(covered, listOf(photo, painting, SceneEdit.Picture(CardPicture())))
+            }
+        }
+    }
+
+    private fun checkOrders(start: ForgeUiState, pictures: List<SceneEdit.Picture>) {
+        for (style in start.limits.styles) {
+            val dress = SceneEdit.Dress(style.look)
+
+            for (pick in pictures) {
+                val expected = start.applyEdit(dress).applyEdit(pick)
+                val actual = start.applyEdit(pick).applyEdit(dress)
+
+                val ground = if (style.look.ground.pictured) style.look.ground else start.work?.ground
+
+                assertEquals(ground, expected.recipe?.look?.ground)
+                assertEquals("$style after $pick on $ground", expected.draft, actual.draft)
+            }
+        }
+    }
+
+    @Test
+    fun removingThePictureLeavesPaperBareUntilAPicturedStyleBringsItBack() {
+        val pictured = state(card).applyEdit(photo)
+        val hidden = pictured.applyEdit(SceneEdit.Ground(CardGround.PLAIN))
+        val page = hidden.applyEdit(SceneEdit.Dress(CardStyle.PAGE.look))
+        val back = page.applyEdit(SceneEdit.Dress(CardStyle.HALF.look))
+
+        assertEquals(CardStyle.PAGE.look, page.recipe?.look)
+        assertEquals(photo.picture, back.recipe?.picture)
+        assertEquals(CardGround.HALF, back.recipe?.look?.ground)
+        assertEquals(hidden.draft, page.work?.undone()?.draft)
+        assertEquals(pictured.draft, hidden.work?.undone()?.draft)
+    }
+
+    @Test
+    fun onlyACoverChosenByHandFollowsTheCardOntoPaper() {
+        val start = state(card).copy(limits = CardLimits())
+        val page = start.applyEdit(SceneEdit.Dress(CardStyle.PAGE.look))
+        val cover = page.applyEdit(SceneEdit.Picture(CardPicture()))
+        val next = SceneEdit.Dress(CardStyle.ANNOTATED.look)
+
+        assertEquals(CardGround.PLAIN, page.applyEdit(next).recipe?.look?.ground)
+        assertEquals(CardGround.COVER, cover.applyEdit(next).recipe?.look?.ground)
+        assertEquals(cover.draft, cover.applyEdit(next).work?.undone()?.draft)
+    }
+
+    @Test
+    fun aKeptStyleStillMatchesWithAFramedPhotoButNotAfterAChangeOfType() {
+        val page = SavedStyle("one", "Paper", CardStyle.PAGE.look.copy(style = "one"))
+        val start = state(card).copy(shelf = ForgeShelf(listOf(page)))
+        val framed = start.applyEdit(photo).applyEdit(SceneEdit.Aim(15, 47, 32))
+        val worn = framed.applyEdit(SceneEdit.Dress(page.look))
+        val work = requireNotNull(worn.work)
+        val bold = work.draft.recipe.look.copy(bold = true)
+
+        assertEquals(page, worn.matchingStyle)
+        assertEquals(framed.recipe?.picture, worn.recipe?.picture)
+        assertEquals(framed.draft, work.undone().draft)
+        assertNull(worn.applyEdit(SceneEdit.Dress(bold)).matchingStyle)
+    }
+
+    private fun ForgeUiState.applyEdit(edit: SceneEdit): ForgeUiState {
+        val current = requireNotNull(work)
+
+        return copy(work = current.edited(current.draft.edited(edit)))
+    }
 
     @Test
     fun aCardIsToSaveUntilItIsTheOneSaved() {
