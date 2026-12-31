@@ -167,7 +167,7 @@ A downloaded chapter is a file of plain text, named after the address of the cha
 
 ## Private reading
 
-**More > Private reading** pauses new position, completion, history and reading time writes on this device. The reader skips automatic download and cleanup actions while reading privately, but still reads the next chapter ahead so that it opens at once. A strip outside the reader indicates the mode. Turning it off resumes normal tracking without replaying the private session. The setting is independent of the display reset. It does not erase existing history, hide requests from websites, stop ordinary sync, clear caches or prevent explicit bookmarks, searches and social actions.
+**More > Private reading** pauses new position, completion, history and reading time writes on this device. The reader skips automatic download and cleanup actions while reading privately, but still reads the next chapter ahead so that it opens at once. A strip outside the reader indicates the mode. A fresh launch turns it off, including a launch from a link or notification. Returning to the open app or restoring its saved state keeps it on. Turning it off resumes normal tracking without replaying the private session. The setting is independent of the display reset. It does not erase existing history, hide requests from websites, stop ordinary sync, clear caches or prevent explicit bookmarks, searches and social actions.
 
 ## Reader settings
 
