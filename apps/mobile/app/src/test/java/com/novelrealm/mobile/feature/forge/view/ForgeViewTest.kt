@@ -12,6 +12,17 @@ class ForgeViewTest {
     private val view = ForgeView()
 
     @Test
+    fun anOpenWritingDialogSurvivesRestorationUntilDismissed() {
+        for (layer in listOf(ForgeLayer.Correction, ForgeLayer.Rename("mine"))) {
+            val open = view.copy(layer = layer)
+            val back = Json.decodeFromString<ForgeView>(Json.encodeToString(open))
+
+            assertEquals(open, back)
+            assertEquals(view, back.back())
+        }
+    }
+
+    @Test
     fun backClosesWhatIsOnTopFirst() {
         val covered = view.opened(ForgeTab.TEXT).aloneOnScreen().copy(layer = ForgeLayer.Styles)
         val alone = requireNotNull(covered.back())

@@ -10,10 +10,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +61,15 @@ private val SENTENCE_SIDE = NrSpace.xxl
 
 @Composable
 internal fun RenameDialog(id: String, desk: StyleDesk, onDismiss: () -> Unit) {
-    val style = desk.state.shelf.styles.find { it.id == id } ?: return
-    var name by remember(id) { mutableStateOf(style.name.atEnd()) }
+    val style = desk.state.shelf.styles.find { it.id == id }
+
+    if (style == null) {
+        if (desk.state.work != null) LaunchedEffect(id) { onDismiss() }
+
+        return
+    }
+
+    var name by rememberSaveable(id, stateSaver = TextFieldValue.Saver) { mutableStateOf(style.name.atEnd()) }
 
     val rename = {
         desk.onAction(ForgeAction.Style(StyleCommand.Rename(id, name.text)))
@@ -86,7 +95,10 @@ internal fun CorrectionDialog(state: ForgeUiState, onAction: (ForgeAction) -> Un
     val words = state.recipe?.words ?: return
     val fonts = state.stage.card?.pictures?.fonts ?: return
 
-    var text by remember { mutableStateOf((words.rewrite ?: state.passage.original).atEnd()) }
+    var text by rememberSaveable(state.passage, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf((words.rewrite ?: state.passage.original).atEnd())
+    }
+
     val book = remember(fonts) { FontFamily(fonts.page) }
     val name = stringResource(R.string.forge_phrase_field_description)
     val frame = NrWritingFrame(stringResource(R.string.forge_phrase_correct_title), SENTENCE_SIDE)

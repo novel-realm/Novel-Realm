@@ -12,22 +12,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.designsystem.field.NrInlineField
 import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
-import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 
 private val HEIGHT = 44.dp
 
-/** A few words to add, in a rounded line of an editor's panel; [hint] shows while there are none. */
+/** A few words to add, in a rounded line of an editor's panel. */
 @Composable
-fun NrNoteField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
-    maxLength: Int = Int.MAX_VALUE) {
+fun NrNoteField(value: String, onChange: (String) -> Unit, spec: NrInlineFieldSpec, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().heightIn(min = HEIGHT)
         .border(NrLayout.hairline, MaterialTheme.colorScheme.outline, NrShape.pill)
         .padding(horizontal = NrSpace.lg), Alignment.CenterStart) {
-        val spec = NrInlineFieldSpec(hint, NrInlineKind.Line, maxLength = maxLength)
-
         NrInlineField(value, onChange, spec, Modifier.fillMaxWidth())
     }
 }

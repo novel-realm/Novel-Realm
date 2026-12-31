@@ -11,6 +11,8 @@ import com.novelrealm.mobile.core.data.card.recipe.CardSignature
 import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
 import com.novelrealm.mobile.core.designsystem.chip.NrToolToggles
 import com.novelrealm.mobile.core.designsystem.editor.NrEditorGeometry
+import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.tile.NrTile
 import com.novelrealm.mobile.core.designsystem.tile.NrTileEvents
@@ -58,7 +60,9 @@ internal fun ColumnScope.SignatureTab(state: ForgeUiState, onAction: (ForgeActio
         }
     }
 
-    NrNoteField(recipe.credits.note, { onAction(ForgeAction.Edit(WordEdit.Note(it))) },
-        stringResource(R.string.forge_note_hint),
-        Modifier.padding(start = NrSpace.lg, top = NrEditorGeometry.rowGap, end = NrSpace.lg), CardCredits.MAX_NOTE)
+    val note = NrInlineFieldSpec(stringResource(R.string.forge_note_hint), NrInlineKind.Line,
+        maxLength = CardCredits.MAX_NOTE)
+
+    NrNoteField(recipe.credits.note, { onAction(ForgeAction.Edit(WordEdit.Note(it))) }, note,
+        Modifier.padding(start = NrSpace.lg, top = NrEditorGeometry.rowGap, end = NrSpace.lg))
 }

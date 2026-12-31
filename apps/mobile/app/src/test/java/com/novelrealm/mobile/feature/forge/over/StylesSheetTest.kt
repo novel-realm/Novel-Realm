@@ -2,9 +2,13 @@ package com.novelrealm.mobile.feature.forge.over
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
@@ -50,6 +54,7 @@ class StylesSheetTest {
         compose.setContent {
             NovelRealmTheme { StyleMenu(style, StyleDesk(state, { actions += it })) {} }
         }
+
         compose.onNodeWithText("Envoyer à un ami").performClick()
 
         val dress = SceneEdit.Dress(style.look, style.painting)
@@ -57,6 +62,28 @@ class StylesSheetTest {
         assertEquals(listOf(ForgeAction.Share(dress)), actions)
         assertEquals(style.look, state.forPrint(dress)?.recipe?.look)
         assertEquals(CardStyle.PAGE.look, state.forPrint(null)?.recipe?.look)
+    }
+
+    @Test
+    fun anUnconfirmedNameAndCaretComeBackWithoutRenamingTheStyle() {
+        val restoration = StateRestorationTester(compose)
+        val style = kept("Sun")
+        val passage = CardPassage("At sea", 3, "Tides", "cover", 9, "The quay")
+        val state = ForgeUiState(passage, BlankTiles, work = CardWork(CardDraft(CardRecipe(look))),
+            shelf = ForgeShelf(listOf(style)))
+        val actions = mutableListOf<ForgeAction>()
+
+        restoration.setContent {
+            NovelRealmTheme { RenameDialog(style.id, StyleDesk(state, { actions += it })) {} }
+        }
+
+        compose.onNodeWithText("Sun").performTextInput("set")
+        compose.onNodeWithText("Sunset").performTextInputSelection(TextRange(3))
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Sunset").performTextInput(" ")
+
+        compose.onNodeWithText("Sun set").assertIsDisplayed()
+        assertTrue(actions.isEmpty())
     }
 
     @Test

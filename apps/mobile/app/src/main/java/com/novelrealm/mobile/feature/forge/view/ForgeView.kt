@@ -3,7 +3,6 @@ package com.novelrealm.mobile.feature.forge.view
 import com.novelrealm.mobile.core.data.card.recipe.CardPen
 import com.novelrealm.mobile.core.data.card.recipe.PenWire
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 /**
  * Where the member is in La Forge. Each tab keeps its page; [pen] is null for the eraser; [alone], the card fills the
@@ -18,7 +17,7 @@ internal data class ForgeView(
     @Serializable(PenWire::class) val pen: CardPen? = CardPen.MARKER,
     val alone: Boolean = false,
     val held: CardPiece? = null,
-    @Transient val layer: ForgeLayer? = null,
+    @Serializable(ForgeLayerSaver::class) val layer: ForgeLayer? = null,
 ) {
     /** Whether a finger takes the words one by one. */
     val byWord: Boolean get() = tab == ForgeTab.TEXT && textPage.words && !alone
