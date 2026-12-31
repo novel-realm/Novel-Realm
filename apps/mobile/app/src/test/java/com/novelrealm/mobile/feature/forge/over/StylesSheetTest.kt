@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
@@ -13,6 +14,8 @@ import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.sheetmotion.rememberSheetExit
 import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
 import com.novelrealm.mobile.feature.forge.edit.CardWork
+import com.novelrealm.mobile.feature.forge.edit.SceneEdit
+import com.novelrealm.mobile.feature.forge.editor.ForgeAction
 import com.novelrealm.mobile.feature.forge.editor.ForgeShelf
 import com.novelrealm.mobile.feature.forge.editor.ForgeUiState
 import com.novelrealm.mobile.feature.forge.panel.BlankTiles
@@ -20,6 +23,7 @@ import com.novelrealm.mobile.feature.forge.tile.StyleDesk
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +39,25 @@ class StylesSheetTest {
     @get:Rule val compose = createComposeRule()
 
     private val look = CardStyle.GREAT_SKY.look
+
+    @Test
+    fun sendingAStyleDoesNotApplyItToTheDraft() {
+        val style = kept("Ciel")
+        val passage = CardPassage("At sea", 3, "Tides", "cover", 9, "The quay")
+        val state = ForgeUiState(passage, BlankTiles, work = CardWork(CardDraft(CardRecipe(CardStyle.PAGE.look))))
+        val actions = mutableListOf<ForgeAction>()
+
+        compose.setContent {
+            NovelRealmTheme { StyleMenu(style, StyleDesk(state, { actions += it })) {} }
+        }
+        compose.onNodeWithText("Envoyer à un ami").performClick()
+
+        val dress = SceneEdit.Dress(style.look, style.painting)
+
+        assertEquals(listOf(ForgeAction.Share(dress)), actions)
+        assertEquals(style.look, state.forPrint(dress)?.recipe?.look)
+        assertEquals(CardStyle.PAGE.look, state.forPrint(null)?.recipe?.look)
+    }
 
     @Test
     fun aMemberWithoutAStyleOfTheirOwnSeesOneListWithoutATitle() {

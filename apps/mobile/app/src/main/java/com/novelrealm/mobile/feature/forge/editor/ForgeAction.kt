@@ -4,6 +4,7 @@ import android.net.Uri
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.feature.forge.edit.CardEdit
+import com.novelrealm.mobile.feature.forge.edit.SceneEdit
 import com.novelrealm.mobile.feature.forge.view.ForgeView
 
 internal sealed interface ForgeAction {
@@ -32,7 +33,7 @@ internal sealed interface ForgeAction {
     /** The editor leaves the screen, the card as it stands being kept as a draft. */
     data object Pause : ForgeAction
 
-    data object Share : ForgeAction
+    data class Share(val style: SceneEdit.Dress? = null) : ForgeAction
 
     /** Saves the picture in the gallery, or in [document] where the gallery is closed to the app. */
     data class Download(val document: Uri? = null) : ForgeAction

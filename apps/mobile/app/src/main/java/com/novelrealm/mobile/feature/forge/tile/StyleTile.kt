@@ -39,6 +39,7 @@ private val CardStyle.label: Int get() = when (this) {
 @Immutable
 internal data class ForgeStyle(val look: CardLook, val label: Int? = null, val kept: SavedStyle? = null) {
     val key: String get() = look.style
+    val dress: SceneEdit.Dress get() = SceneEdit.Dress(look, kept?.painting)
 
     companion object {
         fun of(style: CardStyle) = ForgeStyle(style.look, style.label)
@@ -82,7 +83,7 @@ internal fun StyleTile(style: ForgeStyle, size: DpSize, desk: StyleDesk, modifie
 @Composable
 internal fun StylePicture(style: ForgeStyle, size: DpSize, state: ForgeUiState) {
     val draft = state.work?.draft ?: return
-    val worn = with(state) { draft.edited(style.worn.edit) }
+    val worn = with(state) { draft.edited(style.dress) }
 
     TilePicture(TileCard(worn.sample()), size.width, state.tiles)
 }
@@ -98,4 +99,4 @@ internal data class StyleDesk(val state: ForgeUiState, val onAction: (ForgeActio
     fun show(layer: ForgeLayer) = onAction(ForgeAction.Show(state.view.copy(layer = layer)))
 }
 
-internal val ForgeStyle.worn: ForgeAction.Edit get() = ForgeAction.Edit(SceneEdit.Dress(look, kept?.painting))
+internal val ForgeStyle.worn: ForgeAction.Edit get() = ForgeAction.Edit(dress)

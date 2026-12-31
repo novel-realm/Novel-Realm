@@ -24,7 +24,6 @@ import com.novelrealm.mobile.feature.forge.editor.StyleCommand
 import com.novelrealm.mobile.feature.forge.tile.ForgeStyle
 import com.novelrealm.mobile.feature.forge.tile.StyleDesk
 import com.novelrealm.mobile.feature.forge.tile.StylePicture
-import com.novelrealm.mobile.feature.forge.tile.worn
 import com.novelrealm.mobile.feature.forge.view.ForgeLayer
 
 /** What a member does with one of their own styles; null once the menu is closed, which it stays a moment to leave. */
@@ -53,8 +52,7 @@ private fun actions(style: SavedStyle, desk: StyleDesk): List<NrMenuItemSpec> {
             Icons.Outlined.Edit),
         NrMenuItemSpec(stringResource(first), { run(StyleCommand.First(style)) }, Icons.Filled.Star),
         NrMenuItemSpec(stringResource(R.string.forge_style_send_label), {
-            desk.onAction(ForgeStyle.of(style).worn)
-            desk.onAction(ForgeAction.Share)
+            desk.onAction(ForgeAction.Share(ForgeStyle.of(style).dress))
         }, Icons.AutoMirrored.Outlined.Send),
         NrMenuItemSpec(stringResource(R.string.common_delete), { run(StyleCommand.Delete(style)) },
             Icons.Outlined.Delete, destructive = true),

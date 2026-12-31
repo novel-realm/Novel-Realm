@@ -107,7 +107,7 @@ internal class ForgeViewModel(
             }
             ForgeAction.Save -> save()
             ForgeAction.Pause -> viewModelScope.launch { withContext(NonCancellable) { drafts.flush() } }
-            ForgeAction.Share -> sending.share()
+            is ForgeAction.Share -> sending.share(action.style)
             is ForgeAction.Download -> sending.download(action.document)
             ForgeAction.Retry -> viewModelScope.launch(press.worker) { painter.retry() }
             ForgeAction.Left -> state.update { it.copy(exit = null) }

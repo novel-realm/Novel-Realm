@@ -109,6 +109,11 @@ internal data class ForgeUiState(
         matches.find { it.id == card.look.style } ?: matches.firstOrNull()
     }
 
+    /** A style chosen in the send menu belongs only to this print. */
+    fun forPrint(style: SceneEdit.Dress?): CardDraft? = work?.draft?.let { current ->
+        (if (style == null) current else current.edited(style)).sent()
+    }
+
     fun CardDraft.edited(edit: CardEdit): CardDraft = edited(edit, base(recipe.look.style))
 
     private fun base(style: String): CardBase =
