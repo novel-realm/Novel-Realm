@@ -21,7 +21,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.data.card.prints.image.excerpt
+import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
@@ -96,16 +97,17 @@ private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy)
     val message = item.message
     val share = message.share
     val attachment = when {
-        share?.quoteText != null -> CardSource.of(share, item.print)?.excerpt
+        share?.quoteText != null -> (item.print ?: share.print?.toCardPrint())
+            .excerpt(share.quoteText, share.novelRef?.language)
         item.send == SendStatus.Sent -> null
         share != null -> listOfNotNull(share.novelTitle, share.chapterTitle ?: share.chapterNumber).joinToString(" · ")
         message.gifUrl != null -> message.gifUrl
         message.cardVeil(item.mine, item.revealed) != null -> null
         else -> message.post?.post?.let { post ->
             val content = post.content
+            val words = content?.print?.toCardPrint().excerpt(content?.quotedText, post.book?.novelRef?.language)
 
-            listOfNotNull(content?.text, CardSource.of(post)?.excerpt, content?.reviewText, post.book?.title,
-                content?.gif?.url)
+            listOfNotNull(content?.text, words, content?.reviewText, post.book?.title, content?.gif?.url)
                 .plus(content?.photos.orEmpty().map { it.url }).joinToString("\n")
         }
     }

@@ -22,7 +22,7 @@ private const val NARROW = '\u202f'
 private val opening = Regex("« ")
 private val closing = Regex(" (?=[?!;:»])")
 
-internal class Passage(private val job: CardJob) {
+internal class Passage(job: CardJob) {
     private val options = job.recipe.words
     private val whole = job.mode == CardMode.PHRASE
     private val kept = options.keptIn(job.subject.words)
@@ -52,14 +52,15 @@ internal class Passage(private val job: CardJob) {
 /** The finished picture in plain text, with the same omissions, punctuation and word spacing. */
 internal fun CardRecipe.printedWords(passage: String, language: String?): String {
     val capitals = if (look.capitals) language?.let(Locale::forLanguageTag) ?: Locale.getDefault() else null
-    val printed = tokens(words.source(passage), capitals, words.keptIn(passage))
 
-    return buildString {
-        for (token in printed) {
-            if (isNotEmpty() && token.spaced) append(if (token.paragraph) '\n' else ' ')
+    return tokens(words.source(passage), capitals, words.keptIn(passage)).asText()
+}
 
-            append(token.text)
-        }
+private fun List<Token>.asText(): String = buildString {
+    for (token in this@asText) {
+        if (isNotEmpty() && token.spaced) append(if (token.paragraph) '\n' else ' ')
+
+        append(token.text)
     }
 }
 

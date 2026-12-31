@@ -3,8 +3,8 @@ package com.novelrealm.mobile.core.data.passage
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.client.model.SocialPostResponse
-import com.novelrealm.mobile.core.carddraw.type.setting.printedWords
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.prints.image.excerpt
 import com.novelrealm.mobile.core.data.card.prints.image.live
 import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
 import kotlinx.serialization.Serializable
@@ -17,9 +17,7 @@ data class CardSource(
     val postId: Long? = null,
     val print: CardPrint? = null,
 ) {
-    /** Only a plain card can safely use the passage when the print has no readable recipe. */
-    internal val excerpt: String? get() = if (print == null) passage.original
-        else print.recipe?.printedWords(passage.original, passage.novelRef?.language)
+    internal val excerpt: String? get() = print.excerpt(passage.original, passage.novelRef?.language)
 
     /** With the card this phone holds, when it is newer than the one the server gave. */
     fun live(held: CardPrint?): CardSource = copy(print = held.live(print))
