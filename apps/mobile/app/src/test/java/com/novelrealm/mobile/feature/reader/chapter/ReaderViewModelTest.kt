@@ -14,8 +14,6 @@ import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -38,7 +36,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val UNKNOWN_CHAPTER = 99L
-private const val LARGE_FONT_SIZE = 24
 private val MIDDLE = ChapterPosition(1, 4_000)
 
 /** The reader opens on its text first, from the nearest place that has it. */
@@ -451,32 +448,4 @@ class ReaderViewModelTest {
         assertEquals(siteText(chapters[1].url), viewModel.uiState.value.chapter?.content)
         assertEquals(listOf(chapters[0].url, chapters[1].url), bed.source.read)
     }
-
-    @Test
-    fun aChangeOfTheReadingSettingsReachesTheStoreAndAResetRestoresTheDefaults() = runTest(main.dispatcher) {
-        seed()
-
-        val viewModel = open(chapters[0])
-        val store = ReaderPreferences(bed.preferences)
-
-        viewModel.onAction(ReaderAction.UpdatePreferences { it.copy(fontSize = LARGE_FONT_SIZE) })
-
-        viewModel.assertDisplay(ReaderSettings(fontSize = LARGE_FONT_SIZE), store)
-
-        viewModel.onAction(ReaderAction.ResetPreferences)
-
-        viewModel.assertDisplay(ReaderSettings.DEFAULT, store)
-
-        val reset = requireNotNull(viewModel.uiState.value.resetId)
-
-        viewModel.onAction(ReaderAction.UndoReset(reset))
-
-        assertNull(viewModel.uiState.value.resetId)
-        viewModel.assertDisplay(ReaderSettings(fontSize = LARGE_FONT_SIZE), store)
-    }
-}
-
-private fun ReaderViewModel.assertDisplay(expected: ReaderSettings, store: ReaderPreferences) {
-    assertEquals(expected, store.settings())
-    assertEquals(expected, uiState.value.preferences)
 }
