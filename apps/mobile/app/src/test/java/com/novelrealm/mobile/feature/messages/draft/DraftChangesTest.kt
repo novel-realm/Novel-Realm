@@ -31,6 +31,52 @@ class DraftChangesTest {
     }
 
     @Test
+    fun editingAgainAndAnsweringKeepEachCorrectionAndTheOrdinaryDraftSeparate() {
+        val other = message.copy(id = 7)
+        compose(ConversationAction.Text("My answer"))
+        compose(ConversationAction.Edit(message))
+        compose(ConversationAction.Text("Correction"))
+        compose(ConversationAction.ToggleSpoiler)
+        val correction = unsent.draft
+
+        compose(ConversationAction.Edit(message))
+        assertEquals(correction, unsent.draft)
+
+        compose(ConversationAction.Edit(other))
+        compose(ConversationAction.Text("Another change"))
+        compose(ConversationAction.Reply(message))
+        val reply = unsent.draft
+        assertEquals("My answer", reply.text)
+        assertEquals(message.id, reply.reply?.id)
+
+        compose(ConversationAction.Edit(message))
+        assertEquals(correction, unsent.draft)
+        compose(ConversationAction.CancelContext)
+        assertEquals(reply, unsent.draft)
+
+        compose(ConversationAction.Edit(other))
+        assertEquals("Another change", unsent.draft.text)
+        compose(ConversationAction.Edit(message))
+        assertEquals(message.text, unsent.draft.text)
+    }
+
+    @Test
+    fun aReplyKeepsAnEmptyCorrectionUntilItsMessageIsWithdrawn() {
+        compose(ConversationAction.Edit(message))
+        compose(ConversationAction.Text(""))
+        compose(ConversationAction.Reply(message))
+        compose(ConversationAction.Edit(message))
+
+        assertEquals("", unsent.draft.text)
+
+        compose(ConversationAction.Reply(message))
+        unsent = unsent.reopened(state.copy(messages = listOf(message.copy(removed = true))))
+        compose(ConversationAction.Edit(message))
+
+        assertEquals(message.text, unsent.draft.text)
+    }
+
+    @Test
     fun aNoteCanBeClearedAndItsMarkChangedWithoutReplacingTheDraft() {
         val draft = MessageDraft("A draft", MessageKind.NOVEL, share = book, spoiler = true)
         val original = message.copy(kind = MessageKind.NOVEL, share = book, spoiler = true)

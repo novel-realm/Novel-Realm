@@ -15,6 +15,7 @@ internal data class UnsentMessages(
     val draft: MessageDraft = MessageDraft(),
     val stash: MessageDraft? = null,
     val pending: List<PendingMessage> = emptyList(),
+    val edits: Map<Long, MessageDraft> = emptyMap(),
     @Transient val removing: Boolean = false,
 ) {
     val next: PendingMessage? get() = pending.firstOrNull { !it.failed }?.takeUnless { removing }
@@ -42,14 +43,21 @@ internal data class UnsentMessages(
     fun writtenSince(before: UnsentMessages): UnsentMessages {
         val untouched = draft == before.draft && stash == before.stash
         val field = if (untouched) copy(draft = MessageDraft(), stash = null) else this
+        val remaining = edits.filter { (id, edit) -> before.edits[id] != edit }
 
-        return field.without(before.pending.mapTo(mutableSetOf()) { it.key }).copy(removing = false)
+        return field.without(before.pending.mapTo(mutableSetOf()) { it.key }).copy(removing = false, edits = remaining)
     }
 
     fun marked(key: String, change: (PendingMessage) -> PendingMessage): UnsentMessages =
         copy(pending = pending.map { if (it.key == key) change(it) else it })
 
     fun withoutEdit(): UnsentMessages = copy(draft = stash ?: MessageDraft(), stash = null)
+
+    fun forgetEdit(id: Long): UnsentMessages = when {
+        draft.editingId == id -> withoutEdit()
+        id in edits -> copy(edits = edits - id)
+        else -> this
+    }
 
     /** The refused or waiting message [key] back in the field, unless something else is written there. */
     fun reworked(key: String): UnsentMessages {
@@ -73,7 +81,7 @@ internal data class UnsentMessages(
 
     /** [peer] closed the conversation: nothing leaves on its own any more, and nothing names a profile now hidden. */
     fun closed(peer: DirectMemberResponse): UnsentMessages = copy(draft = draft.withoutProfile(peer),
-        stash = stash?.withoutProfile(peer),
+        stash = stash?.withoutProfile(peer), edits = edits.mapValues { it.value.withoutProfile(peer) },
         pending = pending.map { it.refused().copy(draft = it.draft.withoutProfile(peer)) })
 }
 

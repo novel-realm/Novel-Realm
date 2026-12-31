@@ -91,6 +91,8 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         }
     }
 
+    fun forgetEdit(id: Long) = change { it.forgetEdit(id) }
+
     fun retry(key: UUID) {
         val chat = updates.snapshot().chat?.takeUnless { it.readOnly } ?: return
 
@@ -146,7 +148,9 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
                     current.copy(messages = current.messages.map { if (it.id == messageId) result.data else it })
                 }
 
-                change { if (it.draft == draft) it.withoutEdit() else it }
+                change {
+                    if (it.draft == draft || it.edits[messageId] == draft) it.forgetEdit(messageId) else it
+                }
             }
             is ApiResult.Error -> updates.notify(ConversationNotice(result.wording()))
         }
