@@ -2101,6 +2101,9 @@
     <string name="settings_about_title">À propos</string>
     <string name="settings_version_label">Version</string>
     <string name="settings_check_updates_label">Rechercher une mise à jour</string>
+    <string name="settings_whats_new_label">Quoi de neuf</string>
+    <string name="settings_discord_label">Discord</string>
+    <string name="settings_github_label">GitHub</string>
     <string name="settings_open_source_licenses_label">Licences open source</string>
     <string name="settings_licenses_title">Licences</string>
     <string name="settings_license_title">Licence</string>

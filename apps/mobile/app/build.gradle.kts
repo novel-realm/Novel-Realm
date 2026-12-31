@@ -1,4 +1,6 @@
 import dev.detekt.gradle.Detekt
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
@@ -69,6 +71,10 @@ val firebaseValues: Map<String, String> = mapOf(
     (localProperties.getProperty("novelrealm.firebase.$key") ?: default).trim()
 }
 
+abstract class ReleaseDate : ValueSource<String, ValueSourceParameters.None> {
+    override fun obtain(): String = LocalDate.now(ZoneOffset.UTC).toString()
+}
+
 // The version of a release, which the Release workflow passes as -Pnovelrealm.version=1.3.0 (mise app:release).
 // versionCode follows from it, 1.3.0 giving 10300, so that each release installs over the last: Android refuses an
 // update whose versionCode is not higher. A build without the flag is a development build, "dev", below every release.
@@ -104,6 +110,9 @@ android {
 
         versionCode = releaseVersionCode
         versionName = releaseVersion ?: "dev"
+
+        val date = releaseVersion?.let { providers.of(ReleaseDate::class) {}.get() }.orEmpty()
+        buildConfigField("String", "RELEASE_DATE", "\"$date\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
