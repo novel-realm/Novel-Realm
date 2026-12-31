@@ -66,6 +66,17 @@ class NovelDrawerStateTest {
     }
 
     @Test
+    fun punctuationOnEitherSideDoesNotHideATitle() {
+        val extra = kept.copyAs(10, "Extra's Descent")
+        val index = NovelIndex(books + extra)
+
+        assertEquals(listOf(extra), index.find("EXTRAS").library)
+        assertEquals(listOf(extra), index.find("Extra’s").library)
+        assertEquals(listOf(opened), index.find("l'ete").library)
+        assertEquals(listOf(kept), index.find("e-clats").library)
+    }
+
+    @Test
     fun twoThousandBooksRemainReachableAfterAReadFailureAndRetry() = runTest {
         var fail = true
         val search = NovelDrawerState(this, StandardTestDispatcher(testScheduler)) {

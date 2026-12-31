@@ -78,6 +78,24 @@ class QuoteRepositoryTest {
     }
 
     @Test
+    void searchesWithEitherApostropheAndWithOrWithoutAccentsBeforePaging() {
+        long first = quote(reader, chapter, "Écoutez, j’ai suivi", "2026-12-01T00:00:00Z");
+        long second = quote(reader, otherChapter, "Ecoutez, j'ai suivi", "2026-12-02T00:00:00Z");
+        var one = PageRequest.of(0, 1, NEWEST_FIRST.getSort());
+
+        for (String term : List.of("ECOUTEZ", "E\u0301coutez", "j'ai", "j’ai")) {
+            var request = new QuoteListRequest(null, term, null, 0, 0, 1, null);
+            var query = search(List.of(), request.likePattern(), Instant.EPOCH);
+            var page = quotes.findQuotes(query, one);
+
+            assertThat(page.getTotalElements()).as(term).isEqualTo(2);
+            assertThat(page.getContent()).extracting(PassageAnnotationEntity::getId).containsExactly(second);
+            assertThat(quotes.findQuotes(query, page.nextPageable()).getContent())
+                    .extracting(PassageAnnotationEntity::getId).containsExactly(first);
+        }
+    }
+
+    @Test
     void keepsTheQuotesOfTheGivenNovelsOnly() {
         long kept = quote(reader, chapter, "Kept", "2026-12-01T00:00:00Z");
         quote(reader, otherChapter, "Left out", "2026-12-01T00:00:00Z");
