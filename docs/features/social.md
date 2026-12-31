@@ -36,7 +36,7 @@ The response is the post with `edited` and `updatedAt`. An untouched post has `e
 
 The Android **Fil** shows every post the member may read, newest first, even before they follow anyone. It requests `GET /api/social/feed?scope=community`. Each page uses the time and id of its last post as an opaque cursor. A row of suggested readers follows the fifteenth post when there are more. Posts waiting to be sent and failed attempts stay at the top.
 
-New arrivals wait behind a pill. Tap it or tap **Fil** again to bring them into view. Pulling down refreshes the list and shows arrivals immediately. The header and bottom bar slide away together while the publish button stays available. Opening a post and returning keeps the reader's place.
+New arrivals wait behind a pill. Tap it or tap **Fil** again to bring them into view. Pulling down refreshes the list and shows arrivals immediately. The header and bottom bar slide together and settle fully in or out of view when scrolling stops. The publish button stays available. Opening a post and returning keeps the reader's place.
 
 `GET /api/members/{id}/posts` reads the posts of one member for their profile. With `preview=true`, the owner reads them as a member who does not follow them.
 
