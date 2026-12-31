@@ -14,6 +14,6 @@ data class SharedShelvesRoute(val enableSharing: Boolean) : NavKey
  * [onBlocked] and [onMuted] open the two independent member lists.
  */
 data class PrivacyNavigation(val onBack: (() -> Unit)?, val onPreview: (Long) -> Unit, val onCustomize: () -> Unit,
-    val onBlocked: () -> Unit, val onMuted: () -> Unit)
+    val onBlocked: () -> Unit, val onMuted: () -> Unit, val onMessages: () -> Unit)
 
 data class SharedShelvesNavigation(val onBack: () -> Unit)

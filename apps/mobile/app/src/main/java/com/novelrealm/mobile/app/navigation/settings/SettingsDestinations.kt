@@ -24,7 +24,7 @@ import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
 import com.novelrealm.mobile.feature.messages.settings.messageNotificationScreen
-import com.novelrealm.mobile.feature.messages.settings.messagePrivacyScreen
+import com.novelrealm.mobile.feature.messages.settings.MessageSettingsRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
@@ -69,9 +69,6 @@ import com.novelrealm.mobile.feature.settings.storage.StorageSettingsNavigation
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsRoute
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsScreen
 
-/** Who may write to the member, which the messages own and the privacy settings show under the profile. */
-private val privacyMessages: @Composable (Boolean?) -> PreferenceSection = { messagePrivacyScreen(it) }
-
 /** Whether a notification shows the text of a message, which the messages own too. */
 private val notificationMessages: @Composable () -> PreferenceSection = { messageNotificationScreen() }
 
@@ -92,7 +89,7 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
     }
 
     screen<PrivacyRoute>(stack) { nav ->
-        PrivacyScreen(nav.privacyNavigation(nav.back), messages = privacyMessages)
+        PrivacyScreen(nav.privacyNavigation(nav.back))
     }
 
     dialogScreen<SharedShelvesRoute>(stack) { nav ->
@@ -149,7 +146,7 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, nav.back, onLogout,
             { nav.navigate(EditProfileRoute) }))
         SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null, messages = notificationMessages)
-        SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null), messages = privacyMessages)
+        SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null))
         SettingsNavigation.Page.Advanced -> AdvancedSettingsScreen(null, { nav.navigate(ClearDatabaseRoute) })
         SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })
     }
@@ -160,7 +157,8 @@ private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
 
 private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
     { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) },
-    { navigate(BlockedMembersRoute()) }, { navigate(BlockedMembersRoute(muted = true)) })
+    { navigate(BlockedMembersRoute()) }, { navigate(BlockedMembersRoute(muted = true)) },
+    { navigate(MessageSettingsRoute) })
 
 /**
  * Opens the category of a setting the search found, in place of the search, and has it brought in view. On a tablet

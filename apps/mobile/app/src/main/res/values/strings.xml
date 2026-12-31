@@ -2895,6 +2895,7 @@
     <string name="settings_view_as_member_label">View my profile as a member</string>
     <string name="settings_profile_visibility_label">Profile visibility</string>
     <string name="settings_profile_comments_label">Comments tab on my profile</string>
+    <string name="settings_direct_messages_summary">Who can message you, read receipts, preview</string>
     <string name="settings_profile_visibility_summary">Comments, statistics, shared library</string>
     <string name="settings_members_title">Members</string>
     <string name="settings_shared_shelves_title">Shared categories</string>

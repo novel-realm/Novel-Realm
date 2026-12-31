@@ -1,14 +1,10 @@
 package com.novelrealm.mobile.feature.messages.settings
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.novelrealm.client.api.MessagingSettingsApi
 import com.novelrealm.client.model.AudienceChoice
 import com.novelrealm.client.model.EffectiveAudience
 import com.novelrealm.client.model.MessagingSettingsRequest
 import com.novelrealm.client.model.MessagingSettingsResponse
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.MessagingSettingsRepository
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
@@ -33,11 +29,9 @@ class MessageSettingsScreenTest {
 
     private val account = CompletableDeferred<MessagingSettingsResponse>()
     private val patches = mutableListOf<MessagingSettingsRequest>()
-    private var offline = false
     private var refusing = false
     private val api = object : MessagingSettingsApi {
-        override suspend fun settings(): MessagingSettingsResponse =
-            if (offline) throw IOException("offline") else account.await()
+        override suspend fun settings(): MessagingSettingsResponse = account.await()
 
         override suspend fun update(messagingSettingsRequest: MessagingSettingsRequest): MessagingSettingsResponse {
             patches += messagingSettingsRequest
@@ -48,17 +42,14 @@ class MessageSettingsScreenTest {
         }
     }
 
-    private var section: List<Preference> = emptyList()
-    private var privacy = PreferenceSection()
-    private var privateProfile by mutableStateOf<Boolean?>(null)
+    private var section = PreferenceSection()
 
-    private val preview get() = (section.single() as Preference.Group).items.single() as Preference.Switch
+    private val preview get() = (section.rows.single() as Preference.Group).items.single() as Preference.Switch
 
     private fun show() {
         val model = MessageSettingsViewModel(MessagingSettingsRepository(api))
         screen.show {
-            section = messageNotificationScreen(model).rows
-            privacy = messagePrivacyScreen(privateProfile, model)
+            section = messageNotificationScreen(model)
         }
     }
 
@@ -84,34 +75,6 @@ class MessageSettingsScreenTest {
     }
 
     @Test
-    fun theSettingsThatDoNotLoadSayWhyInThePrivacyScreenAndOfferToTryAgain() {
-        show()
-        assertEquals(NrScreenFeedback.Ready, privacy.feedback)
-
-        account.completeExceptionally(IOException("offline"))
-        screen.compose.waitForIdle()
-
-        assertEquals(screen.compose.activity.getString(R.string.error_network_unreachable_message),
-            privacy.feedback.banner?.title)
-    }
-
-    @Test
-    fun theSettingsThatDidNotLoadAreAskedAgainOnceTheProfileAnswers() {
-        offline = true
-        show()
-        screen.compose.waitForIdle()
-
-        offline = false
-        answer()
-        privateProfile = false
-        screen.compose.waitForIdle()
-
-        assertEquals(NrScreenFeedback.Ready, privacy.feedback)
-        assertEquals(listOf(true, true, true),
-            (privacy.rows.single() as Preference.Group).items.map { it.visible })
-    }
-
-    @Test
     fun aRefusedChangeIsSentAgainByTheRetry() {
         show()
         answer()
@@ -120,12 +83,12 @@ class MessageSettingsScreenTest {
         screen.compose.waitForIdle()
 
         refusing = false
-        screen.compose.runOnIdle { checkNotNull(privacy.feedback.banner?.action).onClick() }
+        screen.compose.runOnIdle { checkNotNull(section.feedback.banner?.action).onClick() }
         screen.compose.waitForIdle()
 
         assertEquals(List(2) { MessagingSettingsRequest(pushPreviews = true) }, patches)
         assertEquals(true, preview.checked)
-        assertEquals(NrScreenFeedback.Ready, privacy.feedback)
+        assertEquals(NrScreenFeedback.Ready, section.feedback)
     }
 
     @Test
@@ -140,7 +103,7 @@ class MessageSettingsScreenTest {
     }
 
     @Test
-    fun thePreviewIsChangedFromTheNotificationsAndLeavesThePrivacySettings() {
+    fun thePreviewIsChangedFromTheNotifications() {
         show()
         answer()
 
@@ -149,8 +112,5 @@ class MessageSettingsScreenTest {
 
         assertEquals(listOf(MessagingSettingsRequest(pushPreviews = true)), patches)
         assertEquals(true, preview.checked)
-        assertEquals(emptyList<Preference>(), (privacy.rows.single() as Preference.Group).items.filter {
-            it.title == screen.compose.activity.getString(R.string.messages_settings_notification_preview)
-        })
     }
 }

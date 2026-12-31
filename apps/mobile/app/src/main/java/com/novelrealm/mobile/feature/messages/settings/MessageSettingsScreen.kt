@@ -2,11 +2,7 @@
 package com.novelrealm.mobile.feature.messages.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,27 +30,6 @@ internal fun MessageSettingsScreen(navigation: MessageSettingsNavigation, modifi
     PreferenceScaffold(
         NrTopBarSpec(stringResource(com.novelrealm.mobile.R.string.messages_mailbox_title), navigation.onBack),
         rows, modifier, feedback)
-}
-
-/**
- * The « Messages » group the privacy settings show under the profile. A private profile changes who may write when the
- * member chose no audience, so the group reloads once [privateProfile] changes, the server knowing which it became. It
- * also reloads when the profile answers after both failed: the retry of the screen asks for the profile alone.
- */
-@Composable
-internal fun messagePrivacyScreen(privateProfile: Boolean?,
-    viewModel: MessageSettingsViewModel = viewModel(factory = MessageSettingsViewModel.Factory)): PreferenceSection {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val reload = { viewModel.onAction(MessageSettingsAction.Retry) }
-    var known by remember { mutableStateOf(privateProfile) }
-    SideEffect(privateProfile) {
-        if (known != null && privateProfile != known || state.error != null) reload()
-
-        if (privateProfile != null) known = privateProfile
-    }
-
-    return PreferenceSection(listOf(messagePreferences(state) { viewModel.onAction(MessageSettingsAction.Change(it)) }),
-        messageFeedback(state.busy, state.error, hasContent = true, reload))
 }
 
 /** The « Messages » group of the notification settings: the previews, whose value is read again on each return. */

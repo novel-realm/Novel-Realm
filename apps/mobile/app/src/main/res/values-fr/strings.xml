@@ -2224,6 +2224,7 @@
     <string name="settings_view_as_member_label">Voir mon profil comme un membre</string>
     <string name="settings_profile_visibility_label">Visibilité du profil</string>
     <string name="settings_profile_comments_label">Onglet Commentaires de mon profil</string>
+    <string name="settings_direct_messages_summary">Qui peut vous écrire, confirmations de lecture, aperçu</string>
     <string name="settings_profile_visibility_summary">Commentaires, statistiques, bibliothèque partagée</string>
     <string name="settings_members_title">Membres</string>
     <string name="settings_shared_shelves_title">Catégories partagées</string>
