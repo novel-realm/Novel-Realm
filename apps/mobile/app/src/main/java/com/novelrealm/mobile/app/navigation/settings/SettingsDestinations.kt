@@ -100,7 +100,7 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
         NotificationSettingsScreen(nav.back, messages = notificationMessages)
     }
 
-    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(nav.downloadSettings(nav.back)) }
+    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(DownloadSettingsNavigation(nav.back)) }
     screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.storageNavigation(nav.back)) }
 
     screen<DownloadQueueRoute>(stack) { nav ->
@@ -162,7 +162,7 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         })
         SettingsNavigation.Page.Library ->
             SettingsLibraryScreen(SettingsLibraryNavigation(null) { nav.navigate(CategoryRoute) })
-        SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(nav.downloadSettings(null))
+        SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(DownloadSettingsNavigation(null))
         SettingsNavigation.Page.Storage -> StorageSettingsScreen(nav.storageNavigation(null))
 
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
@@ -177,9 +177,6 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
 
 private fun EntryNavigator.storageNavigation(back: (() -> Unit)?) =
     StorageSettingsNavigation(back) { navigate(NovelRoute(it, fromSource = false)) }
-
-private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
-    DownloadSettingsNavigation(back) { navigate(DownloadQueueRoute) }
 
 private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
     { navigate(ProfileVisibilityRoute) },
