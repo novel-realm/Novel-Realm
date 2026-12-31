@@ -11,6 +11,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flow
 
 private const val RECENT_COUNT = 5
 
@@ -40,7 +41,7 @@ internal class NovelIndex(books: List<NovelOption>) {
 @Stable
 internal class NovelDrawerState(scope: CoroutineScope, worker: CoroutineDispatcher = Dispatchers.Default,
     load: suspend () -> List<NovelOption>) {
-    val search = LocalSearch(scope, worker, { NovelIndex(load()) }, NovelIndex::find)
+    val search = LocalSearch(scope, worker, flow { emit(NovelIndex(load())) }, NovelIndex::find)
 }
 
 @Composable

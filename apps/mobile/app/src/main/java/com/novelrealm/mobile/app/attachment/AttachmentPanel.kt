@@ -23,7 +23,7 @@ internal fun AttachmentPanel(request: AttachmentRequest, exit: NrSheetExit) {
             val selected = request.selected
 
             key(id, selected) {
-                val state = rememberChapterDrawerState { sources.chapters(id, selected) }
+                val state = rememberChapterDrawerState(sources.chapters(id, selected))
 
                 ChapterDrawer(state, request, exit)
             }

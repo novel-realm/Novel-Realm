@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 
 private const val BEFORE_CURRENT = 3
 
@@ -74,7 +75,7 @@ internal class ChapterMatches(private val chapters: List<ChapterOption>, val ter
 
 @Stable
 internal class ChapterDrawerState(scope: CoroutineScope, worker: CoroutineDispatcher = Dispatchers.Default,
-    load: suspend () -> ChapterIndex?) {
+    load: Flow<ChapterIndex>) {
     var settings by mutableStateOf(ChapterSettings(ChapterSettings.CHAPTER_SORTING_NUMBER))
         private set
     val search = LocalSearch(scope, worker, load) { index, text -> index.find(settings, text) }
@@ -86,5 +87,5 @@ internal class ChapterDrawerState(scope: CoroutineScope, worker: CoroutineDispat
 }
 
 @Composable
-internal fun rememberChapterDrawerState(load: suspend () -> ChapterIndex?) =
+internal fun rememberChapterDrawerState(load: Flow<ChapterIndex>) =
     rememberDrawer { ChapterDrawerState(it, load = load) }

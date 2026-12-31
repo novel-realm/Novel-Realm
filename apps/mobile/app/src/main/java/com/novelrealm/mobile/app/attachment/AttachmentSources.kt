@@ -8,22 +8,34 @@ import com.novelrealm.mobile.core.data.card.shown.face
 import com.novelrealm.mobile.core.data.card.store.cards.CardStore
 import com.novelrealm.mobile.core.data.card.store.cards.cards
 import com.novelrealm.mobile.core.data.card.store.cards.latest
+import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapterlookup.applyFilters
 import com.novelrealm.mobile.core.data.communitypick.CommunityPickRepository
 import com.novelrealm.mobile.core.data.download.queue.Download
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.data.novelpage.NovelPages
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.data.passage.QuoteFilter
 import com.novelrealm.mobile.core.data.passage.QuoteRepository
+import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.ui.attachment.chapter.ChapterIndex
 import com.novelrealm.mobile.core.ui.attachment.chapter.ChapterOption
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedNovel
 import com.novelrealm.mobile.core.ui.attachment.novel.NovelOption
 import com.novelrealm.mobile.core.ui.attachment.quote.QuoteSelection
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 interface AttachmentOwner {
     val attachmentSources: AttachmentSources
@@ -59,15 +71,24 @@ class AttachmentSources internal constructor(
         NovelOption(book, row.artwork.fetchable(), row.artwork.isNovelFavorite, row.readAt)
     }
 
-    internal suspend fun chapters(id: Long, selected: Long?): ChapterIndex? {
+    internal fun chapters(id: Long, selected: Long?): Flow<ChapterIndex> = flow {
         val novel = pages.page.novel(id).first()
-        val held = pages.page.chapters(id).first().filter { it.removedAt == null }
-        val chapters = held.ifEmpty {
-            pages.refresh.fetchServerList(novel, pages.page.site(novel).site) ?: return null
+        val reading = selected ?: picks.readerChapter(id)
+        val chapters = novel.attachmentChapters(pages.page.chapters(id)) {
+            val site = pages.page.site(novel).site
+            val refresh = pages.refresh
 
-            pages.page.chapters(id).first().filter { it.removedAt == null }
+            coroutineScope {
+                if (refresh.signedIn) launch { sourceResult { refresh.fetchServerList(novel, site) } }
+
+                site.source?.let { source -> sourceResult { refresh.fetchChapters(novel, source, manual = false) } }
+            }
         }
 
+        chapters.collect { emit(index(novel, reading, it)) }
+    }
+
+    private fun index(novel: Novel, reading: Long?, chapters: List<Chapter>): ChapterIndex {
         val downloads = pages.marks.downloads.statesOf(novel, chapters)
         val rows = chapters.associate { chapter ->
             val number = chapter.chapterNumber.takeIf { chapter.isRecognizedNumber }
@@ -76,10 +97,24 @@ class AttachmentSources internal constructor(
             chapter.id to ChapterOption(choice, chapter.read)
         }
 
-        return ChapterIndex(selected ?: picks.readerChapter(id)) { settings ->
+        return ChapterIndex(reading) { settings ->
             chapters.applyFilters(novel.copy(chapterFlags = settings.chapterFlags), false) {
                 downloads[it.id] == Download.State.DOWNLOADED
             }.map { rows.getValue(it.id) }
         }
     }
 }
+
+/** History may contain just one chapter. Observe the pages as they land and read the final transaction once. */
+internal fun Novel.attachmentChapters(rows: Flow<List<Chapter>>, refresh: suspend () -> Unit): Flow<List<Chapter>> =
+    channelFlow {
+        if (chapterListCompleteAt == null) {
+            val incoming = launch { rows.collect { send(it) } }
+
+            sourceResult { refresh() }
+            incoming.cancelAndJoin()
+        }
+
+        send(rows.first())
+    }.conflate().map { rows -> rows.filter { it.removedAt == null } }
+        .filter { it.isNotEmpty() }.distinctUntilChanged()

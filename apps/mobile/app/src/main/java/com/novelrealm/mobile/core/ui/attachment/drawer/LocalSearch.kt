@@ -4,19 +4,22 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One snapshot per opening. Only the latest search may replace the rows on screen. */
+/** The list can grow while the member types. A new search cancels only the previous search, never the load. */
 @Stable
 internal class LocalSearch<Index : Any, Rows : Any>(
     private val scope: CoroutineScope,
     private val worker: CoroutineDispatcher,
-    private val load: suspend () -> Index?,
+    private val load: Flow<Index>,
     private val search: (Index, String) -> Rows,
 ) {
     var query by mutableStateOf("")
@@ -27,6 +30,7 @@ internal class LocalSearch<Index : Any, Rows : Any>(
         private set
 
     private var index: Index? = null
+    private var loading: Job? = null
     private var results: Job? = null
 
     init {
@@ -35,18 +39,19 @@ internal class LocalSearch<Index : Any, Rows : Any>(
 
     fun retry() {
         failed = false
-        results?.cancel()
-        results = scope.launch {
-            index = try {
-                withContext(worker) { load() }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                null
-            }
+        loading?.cancel()
+        loading = scope.launch {
+            load.flowOn(worker)
+                .onEmpty { failed = true }
+                .catch { error ->
+                    if (error !is Exception) throw error
 
-            failed = index == null
-            index?.let { rows = matches(it, query) }
+                    failed = index == null
+                }
+                .collect {
+                    index = it
+                    update(query)
+                }
         }
     }
 
