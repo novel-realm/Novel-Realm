@@ -38,12 +38,13 @@ internal data class ForgeView(
 
     fun marking(): ForgeView = copy(layer = null).paged(TextPage.MARK)
 
-    fun aloneOnScreen(): ForgeView = copy(alone = true, held = null, layer = null)
+    fun aloneOnScreen(): ForgeView = copy(alone = true, held = null, layer = picker)
 
     fun toggleTools(): ForgeView = if (alone) copy(alone = false).resting() else aloneOnScreen()
 
     /** One step back: what covers the tools, then the card alone; null when only the editor is left to close. */
     fun back(): ForgeView? = when {
+        alone && layer is ForgeLayer.Picker -> toggleTools()
         layer != null -> copy(layer = null)
         alone -> toggleTools()
         else -> null

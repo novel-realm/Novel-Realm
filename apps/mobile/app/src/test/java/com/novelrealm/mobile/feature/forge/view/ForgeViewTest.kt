@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.forge.view
 
 import com.novelrealm.mobile.core.data.card.recipe.CardPen
+import com.novelrealm.mobile.core.designsystem.palette.NrHsv
+import com.novelrealm.mobile.feature.forge.edit.CardTint
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +65,18 @@ class ForgeViewTest {
         val left = view.paged(TextPage.DECOR).opened(ForgeTab.STYLE)
 
         assertEquals(TextPage.DECOR, left.opened(ForgeTab.TEXT).textPage)
+    }
+
+    @Test
+    fun seeingTheCardAloneDoesNotCloseTheColourPicker() {
+        val picker = ForgeLayer.Picker(CardTint.LETTERS, NrHsv(10f, .4f, .6f), touched = true)
+        val tools = view.opened(ForgeTab.TEXT).copy(layer = picker)
+        val preview = tools.toggleTools()
+
+        assertEquals(tools, preview.toggleTools())
+        assertEquals(tools, preview.back())
+        assertNull(tools.back()?.picker)
+        assertNull(tools.opened(ForgeTab.GROUND).picker)
     }
 
     @Test
