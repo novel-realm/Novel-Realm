@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.forge.edit
 
+import com.novelrealm.mobile.core.data.card.recipe.CardColor
 import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
 import com.novelrealm.mobile.core.data.card.recipe.CardMoves
@@ -60,6 +61,22 @@ class CardWorkTest {
         assertEquals(words.draft, lower.undone().draft)
         assertEquals(big.draft, small.undone().draft)
         assertEquals(small.draft, typed.undone().draft)
+    }
+
+    @Test
+    fun quickShadesInOnePickerUndoTogetherWithoutMergingDotsOrOtherTools() {
+        val first = LookEdit.Tint(CardTint.LETTERS, CardColor("#AA1122"), fromPicker = true)
+        val second = first.copy(color = CardColor("#AA7733"))
+        val quick = start.applyEdit(first, 100).applyEdit(second, 999)
+        val later = quick.applyEdit(first, 1899)
+        val dot = later.applyEdit(second.copy(fromPicker = false), 1900)
+        val frame = quick.applyEdit(first.copy(target = CardTint.FRAME), 1000)
+
+        assertEquals(start.draft, quick.undone().draft)
+        assertEquals(quick.draft, quick.undone().redone().draft)
+        assertEquals(quick.draft, later.undone().draft)
+        assertEquals(later.draft, dot.undone().draft)
+        assertEquals(quick.draft, frame.undone().draft)
     }
 
     @Test

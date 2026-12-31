@@ -28,14 +28,16 @@ internal data class CardBase(
     val limits: CardLimits = CardLimits(),
 )
 
-/** A gesture commits once on release. Only typing needs a [thread] to group successive edits. */
+/** A gesture commits once on release. A [thread] groups successive keystrokes or touches in a picker. */
 internal sealed interface CardEdit {
     val thread: String? get() = null
 }
 
 /** A change of what a style decides. */
 internal sealed interface LookEdit : CardEdit {
-    data class Tint(val target: CardTint, val color: CardColor) : LookEdit
+    data class Tint(val target: CardTint, val color: CardColor, val fromPicker: Boolean = false) : LookEdit {
+        override val thread: String? get() = if (fromPicker) "picker-$target" else null
+    }
 
     data class Level(val target: CardLevel, val value: Float) : LookEdit
 
