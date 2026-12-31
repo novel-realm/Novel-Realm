@@ -35,7 +35,7 @@ internal sealed interface SendItem {
             author = card.author?.let {
                 DirectMemberResponse(id = it.id, pseudo = it.pseudo, avatarUrl = it.avatarUrl, deleted = it.deleted)
             },
-            excerpt = card.source.passage.original,
+            excerpt = card.source.excerpt,
             thumbnailUrl = null,
             bookTitle = card.source.passage.novel,
             spoilerHidden = false,

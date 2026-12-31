@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeSpec
@@ -95,7 +96,7 @@ private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy)
     val message = item.message
     val share = message.share
     val attachment = when {
-        share?.quoteText != null -> share.quoteText
+        share?.quoteText != null -> CardSource.of(share, item.print)?.excerpt
         item.send == SendStatus.Sent -> null
         share != null -> listOfNotNull(share.novelTitle, share.chapterTitle ?: share.chapterNumber).joinToString(" · ")
         message.gifUrl != null -> message.gifUrl
@@ -103,7 +104,8 @@ private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy)
         else -> message.post?.post?.let { post ->
             val content = post.content
 
-            listOfNotNull(content?.text, content?.quotedText, content?.reviewText, post.book?.title, content?.gif?.url)
+            listOfNotNull(content?.text, CardSource.of(post)?.excerpt, content?.reviewText, post.book?.title,
+                content?.gif?.url)
                 .plus(content?.photos.orEmpty().map { it.url }).joinToString("\n")
         }
     }
