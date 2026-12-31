@@ -7,4 +7,4 @@ import kotlinx.serialization.Serializable
 data object StorageSettingsRoute : NavKey
 
 /** [onBack] is null beside the list of the settings on a tablet. */
-data class StorageSettingsNavigation(val onBack: (() -> Unit)?)
+data class StorageSettingsNavigation(val onBack: (() -> Unit)?, val onNovel: (Long) -> Unit)

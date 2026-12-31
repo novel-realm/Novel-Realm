@@ -774,6 +774,7 @@
     <string name="account_sign_out_remove_shared_details">Your drafts and your posts and messages waiting to be sent are removed from this phone. The downloaded chapters and the sign-ins to the reading sites stay, since another account has data on this phone.</string>
     <string name="account_sign_out_waiting_title">Signing out…</string>
     <string name="account_sign_out_remove_confirm">Remove and sign out</string>
+    <string name="settings_sync_now_label">Sync now</string>
     <string name="settings_sync_title">Sync</string>
     <string name="settings_sync_last_label">Last sync: %1$s</string>
     <string name="settings_sync_never_label">Not synced yet</string>

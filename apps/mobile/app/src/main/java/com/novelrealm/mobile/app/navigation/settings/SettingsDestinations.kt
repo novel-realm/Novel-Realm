@@ -82,7 +82,7 @@ private val notificationMessages: @Composable () -> PreferenceSection = { messag
 internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
     screen<SettingsRoute>(stack) { nav ->
         val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
-            { nav.navigate(SettingsSearchRoute) }, { nav.navigate(NovelRoute(it, fromSource = false)) })
+            { nav.navigate(SettingsSearchRoute) })
 
         SettingsScreen(navigation) { page -> SettingsPane(page, nav, onLogout) }
     }
@@ -101,7 +101,7 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
     }
 
     screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(nav.downloadSettings(nav.back)) }
-    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(StorageSettingsNavigation(nav.back)) }
+    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.storageNavigation(nav.back)) }
 
     screen<DownloadQueueRoute>(stack) { nav ->
         DownloadQueueScreen(DownloadQueueNavigation(nav.back) { nav.navigate(DownloadSettingsRoute) })
@@ -163,7 +163,7 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.Library ->
             SettingsLibraryScreen(SettingsLibraryNavigation(null) { nav.navigate(CategoryRoute) })
         SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(nav.downloadSettings(null))
-        SettingsNavigation.Page.Storage -> StorageSettingsScreen(StorageSettingsNavigation(null))
+        SettingsNavigation.Page.Storage -> StorageSettingsScreen(nav.storageNavigation(null))
 
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
         SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, nav.back, onLogout,
@@ -174,6 +174,9 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })
     }
 }
+
+private fun EntryNavigator.storageNavigation(back: (() -> Unit)?) =
+    StorageSettingsNavigation(back) { navigate(NovelRoute(it, fromSource = false)) }
 
 private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
     DownloadSettingsNavigation(back) { navigate(DownloadQueueRoute) }

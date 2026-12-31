@@ -640,6 +640,7 @@
     <string name="account_sign_out_remove_shared_details">Vos brouillons, vos publications et vos messages en attente sont effacés de ce téléphone. Les chapitres téléchargés et les connexions aux sites de lecture restent, car un autre compte a des données sur ce téléphone.</string>
     <string name="account_sign_out_waiting_title">Déconnexion en cours…</string>
     <string name="account_sign_out_remove_confirm">Effacer et se déconnecter</string>
+    <string name="settings_sync_now_label">Synchroniser maintenant</string>
     <string name="settings_sync_title">Synchronisation</string>
     <string name="settings_sync_last_label">Dernière synchronisation : %1$s</string>
     <string name="settings_sync_never_label">Pas encore synchronisé</string>

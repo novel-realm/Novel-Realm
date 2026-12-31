@@ -34,6 +34,7 @@ import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
+import com.novelrealm.mobile.feature.settings.sync.syncScreen
 
 @Composable
 fun StorageSettingsScreen(navigation: StorageSettingsNavigation, modifier: Modifier = Modifier,
@@ -47,7 +48,8 @@ fun StorageSettingsScreen(navigation: StorageSettingsNavigation, modifier: Modif
     ReloadEffect { viewModel.onAction(StorageSettingsAction.Refresh) }
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_storage_title), navigation.onBack),
-        storagePreferences(state, format, { confirm = true }, viewModel::onAction), modifier)
+        syncScreen(navigation.onNovel) + storagePreferences(state, format, { confirm = true }, viewModel::onAction),
+        modifier)
 
     if (confirm) {
         NrConfirmDialog(NrConfirmation(stringResource(R.string.settings_delete_downloads_confirm),
@@ -68,7 +70,7 @@ fun storageSearchScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    return storagePreferences(state, { Formatter.formatFileSize(context, it) }, {}) {}
+    return syncScreen(null) + storagePreferences(state, { Formatter.formatFileSize(context, it) }, {}) {}
 }
 
 /** Mihon's data group: the gauge, the downloads, the chapter cache and its clearing at launch. */

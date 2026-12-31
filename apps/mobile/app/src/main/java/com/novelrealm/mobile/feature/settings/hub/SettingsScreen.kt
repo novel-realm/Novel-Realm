@@ -4,19 +4,15 @@ package com.novelrealm.mobile.feature.settings.hub
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
@@ -38,37 +34,28 @@ import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.settings.preferencePane
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation.Page
-import com.novelrealm.mobile.feature.settings.sync.SyncLineAction
-import com.novelrealm.mobile.feature.settings.sync.SyncLineViewModel
-import com.novelrealm.mobile.feature.settings.sync.syncLines
 
-/** Mihon's settings: the sync, the categories, and on a tablet the one picked shown by [detail] beside them. */
+/** Mihon's settings: the categories, and on a tablet the one picked shown by [detail] beside them. */
 @Composable
 internal fun SettingsScreen(navigation: SettingsNavigation, modifier: Modifier = Modifier,
-    viewModel: SyncLineViewModel = viewModel(factory = SyncLineViewModel.Factory),
     detail: @Composable (Page) -> Unit) {
     ReportOpened(Opening.Settings, ready = true)
 
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val sync: LazyListScope.() -> Unit = {
-        syncLines(state, { viewModel.onAction(SyncLineAction.SyncNow) }, navigation.onNovel)
-    }
-
     if (!isTabletLayout()) {
-        SettingsList(navigation, sync, modifier)
+        SettingsList(navigation, modifier)
 
         return
     }
 
     val pane = preferencePane()
     val page = pane.name?.let(Page::valueOf) ?: Page.Appearance
-    TwoPanelBox({ SettingsList(navigation.copy(onOpen = { pane.select(it.name) }), sync, selected = page) },
+    TwoPanelBox({ SettingsList(navigation.copy(onOpen = { pane.select(it.name) }), selected = page) },
         { detail(page) }, modifier)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsList(navigation: SettingsNavigation, sync: LazyListScope.() -> Unit,
+private fun SettingsList(navigation: SettingsNavigation,
     modifier: Modifier = Modifier, selected: Page? = null) {
     val twoPane = selected != null
     val container = if (twoPane) paneColor() else NrPigment.inherit
@@ -78,7 +65,6 @@ private fun SettingsList(navigation: SettingsNavigation, sync: LazyListScope.() 
                 stringResource(R.string.settings_search_label), Icons.Rounded.Search), navigation.onSearch) }))
     }), options = ScaffoldOptions(containerColor = container)) { inset ->
         LazyColumn(contentPadding = inset) {
-            sync()
             items(settingsDirectory, key = { it.page.name }) { entry ->
                 CategoryRow(entry, if (twoPane) entry.page == selected else null) { navigation.onOpen(entry.page) }
             }

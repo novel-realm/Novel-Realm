@@ -1,36 +1,59 @@
 package com.novelrealm.mobile.feature.settings.sync
 
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
-import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.date.relativeTimeLabel
 import java.time.Instant
 
-private const val SYNC_LINE_KEY = "sync"
+@Composable
+internal fun syncScreen(onNovel: ((Long) -> Unit)?,
+    viewModel: SyncLineViewModel = viewModel(factory = SyncLineViewModel.Factory)): List<Preference> {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-/**
- * The sync, first in the Settings while an account is signed in: its quiet line, then what the server refused, each
- * with its reason. The first item stays when there is nothing to show: one added later would sit above the screen.
- */
-internal fun LazyListScope.syncLines(state: SyncLineUiState, onSyncNow: () -> Unit, onNovel: (Long) -> Unit) {
-    item(key = SYNC_LINE_KEY) { if (state.visible) SyncLine(state, onSyncNow = onSyncNow) }
+    if (!state.visible) return emptyList()
 
-    if (state.visible) items(state.refusals) { RefusalLine(it, onNovel) }
+    val title = stringResource(R.string.settings_sync_now_label)
+    val summary = syncSummary(state)
+    val resources = LocalResources.current
+    val rows = remember(state.refusals, resources, onNovel) {
+        state.refusals.map { line ->
+            val id = line.novelId
+            val open = if (id != null && onNovel != null) ({ onNovel(id) }) else null
+
+            Preference.Text(line.title.resolve(resources),
+                PreferenceOptions(line.reason.resolve(resources), Icons.Rounded.ErrorOutline), onClick = open)
+        }
+    }
+
+    val items = remember(rows, title, summary, onNovel) {
+        val sync = Preference.Text(title, PreferenceOptions(summary)) { viewModel.onAction(SyncLineAction.SyncNow) }
+        val all = listOf(sync) + rows
+
+        if (onNovel == null) all.forSearch() else all
+    }
+
+    return listOf(Preference.Group(stringResource(R.string.settings_sync_title), items))
 }
 
-/** "Last sync: 2 d ago · 37 changes waiting · 2 refused". A tap syncs now. */
+// Search keys use the group and title. Index every reason even when novels share a title.
+internal fun List<Preference.Text>.forSearch(): List<Preference.Text> = groupBy { it.title }.map { (title, rows) ->
+    Preference.Text(title, PreferenceOptions(rows.mapNotNull { it.subtitle }.distinct().joinToString(" ")))
+}
+
 @Composable
-private fun SyncLine(state: SyncLineUiState, modifier: Modifier = Modifier, onSyncNow: () -> Unit) {
+private fun syncSummary(state: SyncLineUiState): String {
     val last = state.lastSyncAt?.let { relativeTimeLabel(Instant.ofEpochMilli(it).toString()).resolve() }
     val refused = state.refusals.size
     val parts = listOfNotNull(
@@ -42,13 +65,5 @@ private fun SyncLine(state: SyncLineUiState, modifier: Modifier = Modifier, onSy
         stringResource(R.string.settings_sync_failing_label).takeIf { state.failing },
     )
 
-    TextPreferenceWidget(stringResource(R.string.settings_sync_title), modifier,
-        PreferenceOptions(parts.joinToString(" · "), Icons.Rounded.Sync), onSyncNow)
-}
-
-/** The novel refused and why. A tap opens it, where the member can correct it. */
-@Composable
-private fun RefusalLine(line: SyncRefusalLine, onNovel: (Long) -> Unit, modifier: Modifier = Modifier) {
-    TextPreferenceWidget(line.title.resolve(), modifier,
-        PreferenceOptions(line.reason.resolve(), Icons.Rounded.ErrorOutline), line.novelId?.let { { onNovel(it) } })
+    return parts.joinToString(" · ")
 }
