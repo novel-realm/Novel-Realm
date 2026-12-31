@@ -22,6 +22,15 @@ private val CLOCK: Clock = Clock.fixed(NOW, ZoneOffset.UTC)
 class DateFormatterTest {
 
     @Test
+    fun theSystemExamplePrecedesBothNumericOrdersIsoAndBothMonthNameOrders() {
+        val system = frenchPattern("dd/MM/yyyy")
+        val date = java.time.LocalDate.of(2026, 12, 3)
+
+        assertEquals(listOf("03/12/2026", "12/03/26", "03/12/26", "2026-12-03", "03 déc. 2026", "déc. 03, 2026"),
+            CalendarDateFormat.entries.map { date.format(it.formatter(system)) })
+    }
+
+    @Test
     fun compactAndGroupedLabelsAdvanceTogetherAcrossMidnightAndZoneChanges() {
         val instant = Instant.parse("2026-01-31T22:59:59Z")
         val stamp = "2026-01-31T23:58:00+01:00"
@@ -41,13 +50,13 @@ class DateFormatterTest {
     }
 
     @Test
-    fun aShortPresentationKeepsTheYearInTheDayIdentity() {
-        val format = CalendarDateFormat.SHORT.formatter(longDateFormatter)
+    fun dayFirstDatesDistinguishTheSameDayInDifferentYears() {
+        val format = CalendarDateFormat.DAY_FIRST.formatter(longDateFormatter)
         val stamp = "2025-03-01T10:00:00Z"
         val later = "2026-03-01T10:00:00Z"
 
-        assertEquals(UiText.Raw("01/03"), relativeTimeLabel(stamp, CLOCK, format))
-        assertEquals("01/03", dateLabel(later, CLOCK.zone, format))
+        assertEquals(UiText.Raw("01/03/25"), relativeTimeLabel(stamp, CLOCK, format))
+        assertEquals("01/03/26", dateLabel(later, CLOCK.zone, format))
         org.junit.Assert.assertNotEquals(calendarDay(stamp, CLOCK.zone), calendarDay(later, CLOCK.zone))
     }
 
@@ -66,8 +75,10 @@ class DateFormatterTest {
 
     @Test
     fun relativeDayLabelNamesTodayYesterdayThenTheFullDate() {
-        assertEquals(UiText.Resource(R.string.ui_date_today_label), relativeDayLabel("2026-03-12T01:00:00Z", CLOCK))
-        assertEquals(UiText.Resource(R.string.ui_date_yesterday_label), relativeDayLabel("2026-03-11T23:00:00Z", CLOCK))
+        val day = LocalDay.from(CLOCK)
+
+        assertEquals(UiText.Resource(R.string.ui_date_today_label), relativeDayLabel("2026-03-12T01:00:00Z", day))
+        assertEquals(UiText.Resource(R.string.ui_date_yesterday_label), relativeDayLabel("2026-03-11T23:00:00Z", day))
         assertEquals(UiText.Raw("9 mars 2026"),
             relativeDayLabel("2026-03-09T10:00:00Z",
                 LocalDay.from(CLOCK).copy(formatter = frenchPattern("d MMMM yyyy"))))
@@ -75,7 +86,7 @@ class DateFormatterTest {
 
     @Test
     fun relativeDayLabelGroupsAnUnreadableDateWithTheOlderOnes() {
-        assertEquals(UiText.Resource(R.string.ui_date_earlier_label), relativeDayLabel(null, CLOCK))
+        assertEquals(UiText.Resource(R.string.ui_date_earlier_label), relativeDayLabel(null, LocalDay.from(CLOCK)))
     }
 
     @Test

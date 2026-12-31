@@ -18,7 +18,6 @@ import com.novelrealm.mobile.core.data.preferences.AppThemeChoice
 import com.novelrealm.mobile.core.data.preferences.ThemeMode
 import com.novelrealm.mobile.core.preference.store.Preference
 import com.novelrealm.mobile.core.preference.store.PreferenceStore
-import com.novelrealm.mobile.core.preference.store.getEnum
 import com.novelrealm.mobile.core.preference.synced.SyncedPreferenceKey
 import com.novelrealm.mobile.core.ui.date.CalendarDateFormat
 import kotlinx.coroutines.flow.Flow
@@ -44,8 +43,10 @@ class UiPreferences(preferenceStore: PreferenceStore) {
 
     val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean(SyncedPreferenceKey.PURE_BLACK.key, false)
 
-    val dateFormat: Preference<CalendarDateFormat> =
-        preferenceStore.getEnum(CalendarDateFormat.KEY, CalendarDateFormat.SYSTEM)
+    val dateFormat: Preference<CalendarDateFormat> = preferenceStore.getObjectFromString(
+        CalendarDateFormat.KEY, CalendarDateFormat.SYSTEM,
+        serializer = { it.name }, deserializer = CalendarDateFormat::fromStoredName,
+    )
 
     fun appearance(): AppAppearance =
         AppAppearance(themeMode.get(), AppThemeChoice(appTheme.get(), themeDarkAmoled.get()))
