@@ -63,7 +63,14 @@ internal data class StyleBook(
             style.copy(id = id, look = style.look.copy(style = id))
         }
 
-        return StyleBook(received, ids)
+        return StyleBook(received, ids).orderedLike(styles)
+    }
+
+    /** The server gives a restored style a new number. Only unfamiliar styles belong at the front. */
+    fun orderedLike(before: List<SavedStyle>): StyleBook {
+        val order = before.mapIndexed { index, style -> style.id to index }.toMap()
+
+        return copy(styles = styles.sortedBy { order[it.id] ?: -1 })
     }
 }
 

@@ -62,8 +62,8 @@ class CardStyles internal constructor(
 
     suspend fun delete(id: String): ApiResult<Unit> = change(id) { it.remove(id) }
 
-    suspend fun undo(style: SavedStyle): ApiResult<Unit> = edit { book ->
-        if (book.styles.any { it.id == style.id }) book else book.add(style)
+    suspend fun undo(style: SavedStyle, before: List<SavedStyle>): ApiResult<Unit> = edit { book ->
+        if (book.styles.any { it.id == style.id }) book else book.add(style).orderedLike(before)
     }.map { }
 
     private fun number(text: String): Int {

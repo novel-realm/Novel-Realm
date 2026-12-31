@@ -117,6 +117,28 @@ class StyleDeliveryTest {
     }
 
     @Test
+    fun undoPutsAStyleBetweenItsNeighboursEvenAfterSync() = runTest {
+        val disk = phone()
+        val local = styles(disk)
+        val sync = StyleDelivery(disk, server)
+
+        local.keep(recipe)
+        val middle = requireNotNull(local.keep(CardRecipe(CardStyle.HALF.look)).dataOrNull())
+
+        local.keep(CardRecipe(CardStyle.ETCHING.look))
+        assertTrue(sync.sync())
+
+        val before = local.styles.first()
+
+        local.delete(middle.id)
+        assertTrue(sync.sync())
+        local.undo(middle, before)
+        assertEquals(before, local.styles.first())
+        assertTrue(sync.sync())
+        assertEquals(before, styles(phone(disk.files)).styles.first())
+    }
+
+    @Test
     fun deleteAndUndoStayInOrderOfflineAndTheOtherPhoneCanRemoveTheFirstChoice() = runTest {
         val disk = phone()
         val local = styles(disk)
@@ -142,10 +164,12 @@ class StyleDeliveryTest {
         local.chooseFirst(first.id)
         local.chooseFirst(second.id)
 
-        val chosen = local.styles.first().single { it.first }
+        val before = local.styles.first()
+        val chosen = before.single { it.first }
 
         local.delete(chosen.id)
         assertEquals(listOf(first), local.styles.first())
-        local.undo(chosen)
+        local.undo(chosen, before)
+        assertEquals(before, local.styles.first())
     }
 }

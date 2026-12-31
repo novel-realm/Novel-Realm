@@ -48,8 +48,10 @@ internal class StyleKeeper(private val host: ForgeHost, private val styles: Card
     }
 
     private suspend fun delete(style: SavedStyle) {
+        val before = host.state.value.shelf.styles
+
         if (settled(styles.delete(style.id))) {
-            host.say(UiText.Resource(R.string.forge_style_deleted_message)) { settled(styles.undo(style)) }
+            host.say(UiText.Resource(R.string.forge_style_deleted_message)) { settled(styles.undo(style, before)) }
         }
     }
 
