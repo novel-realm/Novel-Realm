@@ -57,5 +57,7 @@ class SplitPreferenceStore(
         deserializer: (String) -> T?,
     ): Preference<Set<T>> = storeOf(key).getObjectSetFromStringSet(key, defaultValue, serializer, deserializer)
 
+    override fun edit(block: () -> Unit) = account.edit(block)
+
     override fun getAll(): Map<String, *> = phone.getAll() + account.getAll()
 }

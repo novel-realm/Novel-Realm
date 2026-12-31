@@ -23,22 +23,22 @@ class AndroidPreferenceStore(private val sharedPreferences: SharedPreferences) :
 
     private val keyFlow = sharedPreferences.keyFlow
 
-    override fun getString(key: String, defaultValue: String): Preference<String> =
+    override fun getString(key: String, defaultValue: String): AndroidPreference<String> =
         AndroidPreference.StringPrimitive(sharedPreferences, keyFlow, key, defaultValue)
 
-    override fun getLong(key: String, defaultValue: Long): Preference<Long> =
+    override fun getLong(key: String, defaultValue: Long): AndroidPreference<Long> =
         AndroidPreference.LongPrimitive(sharedPreferences, keyFlow, key, defaultValue)
 
-    override fun getInt(key: String, defaultValue: Int): Preference<Int> =
+    override fun getInt(key: String, defaultValue: Int): AndroidPreference<Int> =
         AndroidPreference.IntPrimitive(sharedPreferences, keyFlow, key, defaultValue)
 
-    override fun getFloat(key: String, defaultValue: Float): Preference<Float> =
+    override fun getFloat(key: String, defaultValue: Float): AndroidPreference<Float> =
         AndroidPreference.FloatPrimitive(sharedPreferences, keyFlow, key, defaultValue)
 
-    override fun getBoolean(key: String, defaultValue: Boolean): Preference<Boolean> =
+    override fun getBoolean(key: String, defaultValue: Boolean): AndroidPreference<Boolean> =
         AndroidPreference.BooleanPrimitive(sharedPreferences, keyFlow, key, defaultValue)
 
-    override fun getStringSet(key: String, defaultValue: Set<String>): Preference<Set<String>> =
+    override fun getStringSet(key: String, defaultValue: Set<String>): AndroidPreference<Set<String>> =
         AndroidPreference.StringSetPrimitive(sharedPreferences, keyFlow, key, defaultValue)
 
     override fun <T> getObjectFromString(
@@ -46,7 +46,7 @@ class AndroidPreferenceStore(private val sharedPreferences: SharedPreferences) :
         defaultValue: T,
         serializer: (T) -> String,
         deserializer: (String) -> T,
-    ): Preference<T> =
+    ): AndroidPreference<T> =
         AndroidPreference.ObjectAsString(sharedPreferences, keyFlow, key, defaultValue, serializer, deserializer)
 
     override fun <T> getObjectFromInt(
@@ -54,7 +54,7 @@ class AndroidPreferenceStore(private val sharedPreferences: SharedPreferences) :
         defaultValue: T,
         serializer: (T) -> Int,
         deserializer: (Int) -> T,
-    ): Preference<T> =
+    ): AndroidPreference<T> =
         AndroidPreference.ObjectAsInt(sharedPreferences, keyFlow, key, defaultValue, serializer, deserializer)
 
     override fun <T> getObjectSetFromStringSet(
@@ -62,7 +62,7 @@ class AndroidPreferenceStore(private val sharedPreferences: SharedPreferences) :
         defaultValue: Set<T>,
         serializer: (T) -> String,
         deserializer: (String) -> T?,
-    ): Preference<Set<T>> =
+    ): AndroidPreference<Set<T>> =
         AndroidPreference.ObjectSetAsStringSet(sharedPreferences, keyFlow, key, defaultValue, serializer, deserializer)
 
     override fun getAll(): Map<String, *> = sharedPreferences.all ?: emptyMap<String, Any>()

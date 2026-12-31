@@ -46,7 +46,7 @@ class AccountSettings(
     fun of(profile: ProfileKey): PreferenceStore = stores.computeIfAbsent(profile) {
         if (profile is ProfileKey.Account) former.handOut(profile, emptyList())
 
-        ProfilePreferenceStore(AndroidPreferenceStore(files.of(profile))) { key -> mirror.record(profile, key) }
+        ProfilePreferenceStore(AndroidPreferenceStore(files.of(profile))) { mirror.record(profile, it) }
     }
 
     /** Reads the settings of every profile of the phone, so that a switch finds those of the next one in memory. */
@@ -57,6 +57,7 @@ class AccountSettings(
 
     fun forget(accountId: Long) {
         stores.remove(ProfileKey.Account(accountId))
+        mirror.forget(ProfileKey.Account(accountId))
         files.forget(ProfileKey.Account(accountId))
     }
 

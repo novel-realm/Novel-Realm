@@ -48,6 +48,9 @@ interface PreferenceStore {
         deserializer: (String) -> T?,
     ): Preference<Set<T>>
 
+    /** Keep a group of synced preference changes together where the store supports it. */
+    fun edit(block: () -> Unit) = block()
+
     fun getAll(): Map<String, *>
 }
 

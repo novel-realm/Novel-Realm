@@ -12,6 +12,10 @@ import com.novelrealm.mobile.core.database.ProfilesFixture
 import com.novelrealm.mobile.core.database.profile.ProfileKey
 import com.novelrealm.mobile.core.preference.account.SettingsFiles
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderFont
+import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.settings.UiPreferences
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -212,6 +216,50 @@ class AccountSettingsTest {
         databases.profiles.open(ProfileKey.Account(FRIEND))
 
         assertEquals(mapOf("themeMode" to "\"dark\""), rows.getAll())
+    }
+
+    @Test
+    fun anEarlierSnapshotCannotUndoThePaperResetWhileTheDatabaseCatchesUp() = runTest {
+        val app = Start(backgroundScope)
+        app.signIn(READER)
+
+        val reading = ReaderPreferences(app.settings.store)
+
+        databases.handler.write {
+            database.synced_preferenceQueries.fromSync("reader.themeId", "\"sepia\"", stamp)
+            database.synced_preferenceQueries.fromSync("reader.fontId", "\"serif\"", stamp)
+        }
+
+        reading.set(ReaderSettings(theme = ReaderTheme.SEPIA, font = ReaderFont.SERIF))
+        reading.set(ReaderSettings.DEFAULT)
+        testScheduler.runCurrent()
+
+        val saved = SyncedPreferenceRepository(databases.handler).getAll()
+        assertEquals("\"clair\"", saved["reader.themeId"])
+        assertEquals("\"sans\"", saved["reader.fontId"])
+        assertEquals(ReaderSettings.DEFAULT, reading.settings())
+    }
+
+    @Test
+    fun listenersSeeTheWholeResetAndAnUndoWhileOffline() = runTest {
+        val app = start()
+        app.signIn(READER)
+
+        val reading = ReaderPreferences(app.settings.store)
+        val earlier = ReaderSettings(theme = ReaderTheme.SEPIA, font = ReaderFont.SERIF)
+
+        reading.set(earlier)
+
+        val seen = mutableListOf<ReaderSettings>()
+        val file = disk.getValue("novelrealm_settings_$READER")
+        file.registerOnSharedPreferenceChangeListener { _, _ -> seen += reading.settings() }
+        reading.set(ReaderSettings.DEFAULT)
+        reading.set(earlier)
+
+        assertEquals(listOf(ReaderSettings.DEFAULT, earlier), seen.distinct())
+
+        val saved = SyncedPreferenceRepository(databases.handler).getAll()
+        assertEquals(mapOf("reader.themeId" to "\"sepia\"", "reader.fontId" to "\"serif\""), saved)
     }
 
     @Test
