@@ -61,3 +61,7 @@ fun rememberDraftFieldState(draft: String, caret: Int = draft.length): DraftFiel
 
     return field
 }
+
+/** What was typed, or [before] once it is longer than [limit]. */
+fun TextFieldValue.within(limit: Int, before: TextFieldValue): TextFieldValue =
+    if (text.length <= limit || text.length < before.text.length) this else before

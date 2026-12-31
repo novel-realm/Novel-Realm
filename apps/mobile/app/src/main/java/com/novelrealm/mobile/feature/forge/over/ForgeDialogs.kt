@@ -42,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.field.NrFieldEvents
 import com.novelrealm.mobile.core.designsystem.field.NrFieldKind
 import com.novelrealm.mobile.core.designsystem.field.NrFieldModel
 import com.novelrealm.mobile.core.designsystem.field.NrTextField
+import com.novelrealm.mobile.core.designsystem.field.within
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.tile.NrTileSize
@@ -130,7 +131,3 @@ private fun Modifier.focused(): Modifier {
 }
 
 private fun String.atEnd() = TextFieldValue(this, TextRange(length))
-
-/** What was typed, or [before] once it is longer than [limit]. */
-private fun TextFieldValue.within(limit: Int, before: TextFieldValue): TextFieldValue =
-    if (text.length <= limit || text.length < before.text.length) this else before

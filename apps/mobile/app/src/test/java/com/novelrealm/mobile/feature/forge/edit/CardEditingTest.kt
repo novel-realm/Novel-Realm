@@ -25,6 +25,22 @@ class CardEditingTest {
     private val moved = CardRecipe(moved = CardMoves(textX = 40, textY = 60, creditX = 20, creditY = 30))
 
     @Test
+    fun insertingAnywhereInAFullNoteKeepsTheEndOfTheName() {
+        val full = "Il lit et il rit. Ici il lit. Pour Alice"
+        val card = CardRecipe(credits = CardCredits(note = full))
+
+        for (at in 0..full.length) {
+            val inserted = full.take(at) + "X" + full.drop(at)
+
+            assertEquals(card, card.edited(WordEdit.Note(inserted), base))
+        }
+
+        val replacement = full.replace("Alice", "Peter")
+
+        assertEquals(replacement, card.edited(WordEdit.Note(replacement), base).credits.note)
+    }
+
+    @Test
     fun choosingAPlaceTakesBackWhatAFingerHadMoved() {
         assertEquals(CardMoves(0, 60, 20, 30), moved.edited(LookEdit.Align(CardAlign.CENTER), base).moved)
         assertEquals(CardMoves(40, 0, 20, 30), moved.edited(LookEdit.Place(CardPlace.TOP), base).moved)
@@ -51,9 +67,11 @@ class CardEditingTest {
 
     @Test
     fun aNoteStopsAtTheLengthItsServerKeeps() {
-        val note = CardRecipe().edited(WordEdit.Note("a".repeat(CardCredits.MAX_NOTE + 5)), base).credits.note
+        val full = "a".repeat(CardCredits.MAX_NOTE)
+        val card = CardRecipe()
 
-        assertEquals(CardCredits.MAX_NOTE, note.length)
+        assertEquals(full, card.edited(WordEdit.Note(full), base).credits.note)
+        assertEquals(card, card.edited(WordEdit.Note(full + "extra"), base))
     }
 
     @Test

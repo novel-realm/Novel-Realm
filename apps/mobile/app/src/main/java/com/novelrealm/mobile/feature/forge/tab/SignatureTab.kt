@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.recipe.CardCredits
 import com.novelrealm.mobile.core.data.card.recipe.CardSignature
 import com.novelrealm.mobile.core.designsystem.chip.NrTogglePill
 import com.novelrealm.mobile.core.designsystem.chip.NrToolToggles
@@ -59,5 +60,5 @@ internal fun ColumnScope.SignatureTab(state: ForgeUiState, onAction: (ForgeActio
 
     NrNoteField(recipe.credits.note, { onAction(ForgeAction.Edit(WordEdit.Note(it))) },
         stringResource(R.string.forge_note_hint),
-        Modifier.padding(start = NrSpace.lg, top = NrEditorGeometry.rowGap, end = NrSpace.lg))
+        Modifier.padding(start = NrSpace.lg, top = NrEditorGeometry.rowGap, end = NrSpace.lg), CardCredits.MAX_NOTE)
 }

@@ -21,10 +21,13 @@ private val HEIGHT = 44.dp
 
 /** A few words to add, in a rounded line of an editor's panel; [hint] shows while there are none. */
 @Composable
-fun NrNoteField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+fun NrNoteField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
+    maxLength: Int = Int.MAX_VALUE) {
     Box(modifier.fillMaxWidth().heightIn(min = HEIGHT)
         .border(NrLayout.hairline, MaterialTheme.colorScheme.outline, NrShape.pill)
         .padding(horizontal = NrSpace.lg), Alignment.CenterStart) {
-        NrInlineField(value, onChange, NrInlineFieldSpec(hint, NrInlineKind.Line), Modifier.fillMaxWidth())
+        val spec = NrInlineFieldSpec(hint, NrInlineKind.Line, maxLength = maxLength)
+
+        NrInlineField(value, onChange, spec, Modifier.fillMaxWidth())
     }
 }
