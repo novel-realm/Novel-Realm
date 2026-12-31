@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -62,7 +62,7 @@ private fun SettingsList(navigation: SettingsNavigation,
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->
         AppBar(stringResource(R.string.settings_title), options = AppBarOptions(navigateUp = navigation.onBack,
             scrollBehavior = scroll, actions = { NrIconButton(NrIconButtonSpec(
-                stringResource(R.string.settings_search_label), Icons.Rounded.Search), navigation.onSearch) }))
+                stringResource(R.string.settings_search_label), Icons.Outlined.Search), navigation.onSearch) }))
     }), options = ScaffoldOptions(containerColor = container)) { inset ->
         LazyColumn(contentPadding = inset) {
             items(settingsDirectory, key = { it.page.name }) { entry ->

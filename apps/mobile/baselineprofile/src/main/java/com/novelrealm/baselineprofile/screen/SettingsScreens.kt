@@ -10,7 +10,7 @@ import com.novelrealm.baselineprofile.journey.openProfile
 
 // The settings rows are found by their summaries: their titles repeat on the screens they open, and in the tabs.
 private val SETTINGS_BUTTON = By.desc("Paramètres")
-private val SETTINGS = By.text("Thème, format de date")
+private val SETTINGS = By.text("Thème, langue, format de date")
 private const val READER_ROW = "Fond, police, mise en page, discussions"
 private val READER_SETTINGS = By.text("Fond de lecture")
 private val CANCEL = By.text("Annuler")
