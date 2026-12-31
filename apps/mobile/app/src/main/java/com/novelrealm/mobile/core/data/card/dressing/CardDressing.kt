@@ -15,24 +15,28 @@ import com.novelrealm.mobile.core.data.card.recipe.PictureSource
 import kotlin.math.roundToInt
 
 /**
- * The card in another [style]: its sentence, its marks and the picture chosen stay, the style decides the rest. The
- * [painting] of a style takes the place of the cover only.
+ * Apply [style] before the visible picture, just as if the member had picked it last. A hidden choice waits for a
+ * pictured style. Without a choice, the style supplies its [painting] or the novel's cover.
  */
 internal fun CardRecipe.wear(style: CardLook, painting: String? = null): CardRecipe {
-    val dressed = if (painting != null && picture.source == PictureSource.COVER) {
-        CardPicture(PictureSource.PAINTING, painting)
-    } else {
-        CardPicture(picture.source, picture.painting)
-    }
+    val dressed = copy(look = style, words = words.copy(unmarked = false), moved = CardMoves())
 
-    return copy(look = style, picture = dressed, words = words.copy(unmarked = false), moved = CardMoves())
+    return when {
+        showsChoice -> dressed.picturing(picture, look.ground, style)
+        picture.chosen || picture.painting == painting -> dressed
+        painting == null -> dressed.copy(picture = CardPicture())
+        else -> dressed.copy(picture = CardPicture(PictureSource.PAINTING, painting, chosen = false))
+    }
 }
 
-/** Whether the look is just that of [style], whichever of the two it goes by. */
-internal fun CardLook.like(style: CardLook): Boolean = copy(style = style.style) == style
+private val CardRecipe.showsChoice: Boolean get() = picture.chosen && look.ground.pictured
 
-/** Whether the look of the card is that of [style], untouched. */
-internal fun CardRecipe.still(style: CardLook): Boolean = picture.zoom == 0 && look.like(style)
+/** Whether the look is just that of [style], whichever of the two it goes by. */
+private fun CardLook.like(style: CardLook): Boolean = copy(style = style.style) == style
+
+/** A picture, its framing and the adjustments the style makes for it do not make a new style. */
+internal fun CardRecipe.still(style: CardLook): Boolean =
+    look.like(style) || showsChoice && look.like(wear(style).look)
 
 /** Whether the look comes from [style]; a style that is a way of showing the picture ends with its ground. */
 internal fun CardLook.wears(style: CardLook): Boolean =

@@ -73,6 +73,19 @@ class UpdateNovelFromRemoteTest {
     }
 
     @Test
+    fun aManualRefreshInvalidatesACoverEvenAtTheSameAddress() = runTest {
+        val rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
+        val novel = stored(rows)
+        val old = checkNotNull(rows.coverCache.getCoverFile(OLD_COVER)).also { it.writeText("old") }
+
+        val updated = rows.updateNovelFromRemote(RemoteFetch(novel, CoverSite(OLD_COVER),
+            fetchDetails = true, manualFetch = true))
+
+        assertFalse(old.exists())
+        assertNotNull(updated.novel.coverLastModified)
+    }
+
+    @Test
     fun aCustomCoverKeepsItsPlaceWithoutAStampAndTheSameAddressKeepsItsFile() = runTest {
         val rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
         val custom = stored(rows, customCover = "abc")

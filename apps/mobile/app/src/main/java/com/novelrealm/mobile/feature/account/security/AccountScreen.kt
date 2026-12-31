@@ -138,7 +138,8 @@ internal fun accountPreferences(state: AccountUiState, onAction: (AccountAction)
 
     return listOf(
         Preference.Group(stringResource(R.string.account_identity_title), listOf(
-            Preference.Text(stringResource(R.string.account_pseudo_label), PreferenceOptions(state.pseudo),
+            Preference.Text(stringResource(R.string.profile_edit_title),
+                PreferenceOptions(stringResource(R.string.account_edit_profile_summary)),
                 onClick = { onAction(AccountAction.EditProfile) }),
             Preference.Text(stringResource(R.string.account_email_label), PreferenceOptions(state.email),
                 visible = state.email != null),

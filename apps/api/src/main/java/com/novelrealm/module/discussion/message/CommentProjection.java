@@ -9,6 +9,17 @@ public interface CommentProjection {
 
     Long getUserId();
 
+    /** Older clients need the effective mark. After revealing a root, only the reply's own mark still applies. */
+    record Mark(boolean own, boolean underSpoiler) {
+        public boolean effective() {
+            return own || underSpoiler;
+        }
+
+        public @Nullable Boolean ownSpoiler() {
+            return underSpoiler ? own : null;
+        }
+    }
+
     interface InChapter extends CommentProjection {
 
         Long getChapterId();

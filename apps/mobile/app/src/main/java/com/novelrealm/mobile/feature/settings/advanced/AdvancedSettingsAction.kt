@@ -3,6 +3,8 @@ package com.novelrealm.mobile.feature.settings.advanced
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 
 internal sealed interface AdvancedSettingsAction {
+    data object RefreshCovers : AdvancedSettingsAction
+
     data object ClearCookies : AdvancedSettingsAction
 
     data object ClearWebViewData : AdvancedSettingsAction

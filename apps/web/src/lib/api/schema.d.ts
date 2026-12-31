@@ -3178,6 +3178,7 @@ export interface components {
             myReactions: string[];
             /** Format: int32 */
             myVote: number;
+            ownSpoiler?: boolean | null;
             pseudo: string | null;
             reactions: components["schemas"]["EmojiTallyResponse"][];
             /** @default false */
@@ -3481,6 +3482,10 @@ export interface components {
             objectId?: number | null;
             /** Format: int64 */
             printId?: number | null;
+            /** Format: int64 */
+            quoteMessageId?: number | null;
+            /** Format: int64 */
+            quotePostId?: number | null;
             /** Format: int64 */
             replyToId?: number | null;
             spoiler?: boolean | null;
@@ -4016,8 +4021,11 @@ export interface components {
             novelRef: components["schemas"]["NovelRefResponse"] | null;
             novelTitle: string;
             print?: components["schemas"]["QuotePrintResponse"] | null;
+            quoteAuthor?: components["schemas"]["DirectMemberResponse"] | null;
             /** Format: int64 */
             quoteId: number | null;
+            /** Format: int64 */
+            quotePostId?: number | null;
             quoteText: string | null;
             spoiler: boolean;
             spoilerHidden: boolean;
@@ -4473,6 +4481,7 @@ export interface components {
             myReactions: string[];
             /** Format: int32 */
             myVote: number;
+            ownSpoiler?: boolean | null;
             pseudo: string | null;
             reactions: components["schemas"]["EmojiTallyResponse"][];
             replies: components["schemas"]["PassageCommentResponse"][];

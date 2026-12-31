@@ -21,6 +21,20 @@ class AccountScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun theIdentityRowOpensTheWholeProfileEditor() {
+        val actions = mutableListOf<AccountAction>()
+
+        compose.setContent {
+            AccountContent(AccountUiState(pseudo = "Mira"), { actions += it }, {})
+        }
+
+        compose.onNodeWithText("Photo, username, bio, showcase").assertIsDisplayed()
+        compose.onNodeWithText("Edit profile").performClick()
+
+        assertEquals(listOf<AccountAction>(AccountAction.EditProfile), actions)
+    }
+
+    @Test
     fun aPhoneThatCannotReachTheServerStillSignsOut() {
         val actions = mutableListOf<AccountAction>()
 

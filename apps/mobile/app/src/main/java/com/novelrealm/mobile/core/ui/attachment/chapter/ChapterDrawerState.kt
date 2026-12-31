@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 
 private const val BEFORE_CURRENT = 3
 
@@ -72,19 +73,31 @@ internal class ChapterMatches(private val chapters: List<ChapterOption>, val ter
     }
 }
 
+private val defaultOrder = ChapterSettings(ChapterSettings.CHAPTER_SORTING_NUMBER)
+
+internal class ChapterDrawerChoices {
+    private val choices = mutableMapOf<Long, ChapterSettings>()
+
+    fun forNovel(id: Long) = ChapterDrawerOptions(choices[id] ?: defaultOrder) { choices[id] = it }
+}
+
+internal class ChapterDrawerOptions(val initial: ChapterSettings = defaultOrder,
+    val save: (ChapterSettings) -> Unit = {})
+
 @Stable
 internal class ChapterDrawerState(scope: CoroutineScope, worker: CoroutineDispatcher = Dispatchers.Default,
-    load: suspend () -> ChapterIndex?) {
-    var settings by mutableStateOf(ChapterSettings(ChapterSettings.CHAPTER_SORTING_NUMBER))
+    load: Flow<ChapterIndex>, private val choices: ChapterDrawerOptions = ChapterDrawerOptions()) {
+    var settings by mutableStateOf(choices.initial)
         private set
     val search = LocalSearch(scope, worker, load) { index, text -> index.find(settings, text) }
 
     fun change(change: ChapterFlagChange) {
         settings = ChapterSettings(settings.changed(change))
+        choices.save(settings)
         search.update(search.query)
     }
 }
 
 @Composable
-internal fun rememberChapterDrawerState(load: suspend () -> ChapterIndex?) =
-    rememberDrawer { ChapterDrawerState(it, load = load) }
+internal fun rememberChapterDrawerState(load: Flow<ChapterIndex>, choices: ChapterDrawerOptions) =
+    rememberDrawer { ChapterDrawerState(it, load = load, choices = choices) }

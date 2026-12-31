@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.settings.advanced
 
 import android.content.Context
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartMetadataUpdate
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
@@ -39,10 +40,13 @@ class AdvancedSettingsViewModelTest {
     private val network = SiteNetwork(SiteNetworkConfig(context, File(context.cacheDir, "sites"), null,
         SiteUserAgent({ 150 }) { settings.defaultUserAgent.get().ifEmpty { null } }))
 
+    private var updating = false
+
     // Built inside each test, once the rule has given the ViewModels their main dispatcher.
     private val viewModel by lazy {
         AdvancedSettingsViewModel(settings,
-            SiteBrowsingStore(context, network, mainDispatcher.dispatcher, mainDispatcher.dispatcher))
+            SiteBrowsingStore(context, network, mainDispatcher.dispatcher, mainDispatcher.dispatcher),
+            StartMetadataUpdate { (!updating).also { updating = true } })
     }
 
     private val state get() = viewModel.uiState.value
@@ -56,6 +60,15 @@ class AdvancedSettingsViewModelTest {
         assertEquals(null, state.doh)
         assertEquals(defaultUserAgent, state.userAgent)
         assertFalse(state.customUserAgent)
+    }
+
+    @Test
+    fun refreshingCoversReportsBothTheStartAndAnUpdateAlreadyRunning() {
+        viewModel.onAction(AdvancedSettingsAction.RefreshCovers)
+        viewModel.onAction(AdvancedSettingsAction.RefreshCovers)
+
+        assertEquals(listOf(UiText.Resource(R.string.library_updating_library_message),
+            UiText.Resource(R.string.library_update_running_message)), notices())
     }
 
     @Test

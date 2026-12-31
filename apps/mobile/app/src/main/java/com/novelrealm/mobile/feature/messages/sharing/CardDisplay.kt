@@ -26,6 +26,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilPlacement
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.CompactPost
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
@@ -71,7 +72,8 @@ internal fun MessageAttachment(item: SendItem, display: CardDisplay, modifier: M
             if (post != null) SharedPost(post, display)
 
             if (display.veil != null && display.reveal != null) {
-                NrSpoilerLine(display.veil, display.reveal, Modifier.padding(top = NrSpace.sm))
+                NrSpoilerLine(display.veil, display.reveal, Modifier.padding(top = NrSpace.sm),
+                    NrVeilPlacement.Message)
             }
         }
     }
@@ -91,7 +93,6 @@ private fun SharedPost(shared: MessagePostResponse, display: CardDisplay) {
     val post = shared.post?.takeIf { shared.available }
 
     if (post == null) {
-        // On its way, a card shared from its full screen has the words of the post alone.
         val words = shared.excerpt.takeIf { shared.available }
             ?: stringResource(R.string.messages_share_post_unavailable_message)
 

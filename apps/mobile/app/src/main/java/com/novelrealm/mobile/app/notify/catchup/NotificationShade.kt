@@ -15,7 +15,7 @@ class NotificationShade(
     private val notifications: NotificationRepository,
     private val posted: () -> List<PostedAlert>,
     private val dismiss: (Set<String>) -> Unit,
-    private val renew: (SocialNoticeResponse) -> Unit = {},
+    private val renew: suspend (SocialNoticeResponse) -> Unit = {},
     internal val reconcileDirect: suspend () -> Boolean = { true },
 ) {
     suspend fun reconcile(): Boolean {

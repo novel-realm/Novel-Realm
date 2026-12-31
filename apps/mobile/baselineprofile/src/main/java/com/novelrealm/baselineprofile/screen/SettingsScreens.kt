@@ -10,17 +10,21 @@ import com.novelrealm.baselineprofile.journey.openProfile
 
 // The settings rows are found by their summaries: their titles repeat on the screens they open, and in the tabs.
 private val SETTINGS_BUTTON = By.desc("Paramètres")
-private val SETTINGS = By.text("Thème, format de date")
+private val SETTINGS = By.text("Thème, langue, format de date")
 private const val READER_ROW = "Fond, police, mise en page, discussions"
 private val READER_SETTINGS = By.text("Fond de lecture")
 private val CANCEL = By.text("Annuler")
 
 private const val SETTINGS_FLINGS = 2
 
-/** Opens the settings from the profile, as the gear of its bar does. */
+/** Opens the settings from the profile, as the gear opens More. */
 fun UiDevice.openSettings() {
     openProfile()
-    clickUntil(SETTINGS, "the settings") { findObject(SETTINGS_BUTTON) }
+
+    val more = By.text("Paramètres")
+
+    clickUntil(more, "More") { findObject(SETTINGS_BUTTON) }
+    clickUntil(SETTINGS, "the settings") { findObject(more) }
 }
 
 /** Opens the reader settings, scrolls them, opens the choice of the background and cancels it, then goes back. */

@@ -1,7 +1,6 @@
 package com.novelrealm.mobile.feature.forge.edit
 
 import com.novelrealm.mobile.core.data.card.dressing.decorated
-import com.novelrealm.mobile.core.data.card.dressing.fitted
 import com.novelrealm.mobile.core.data.card.dressing.keeping
 import com.novelrealm.mobile.core.data.card.dressing.mixed
 import com.novelrealm.mobile.core.data.card.dressing.onto
@@ -60,7 +59,8 @@ private fun CardRecipe.worded(edit: WordEdit, passage: String): CardRecipe = whe
     is WordEdit.Keep -> copy(words = words.keeping(edit.range, passage))
     is WordEdit.Correct -> copy(words = words.rewritten(edit.text, passage))
     is WordEdit.Mark -> copy(words = words.penned(edit.range, edit.pen, words.worn(passage, look)))
-    is WordEdit.Note -> copy(credits = credits.copy(note = edit.text.fitted(CardCredits.MAX_NOTE)))
+    is WordEdit.Note -> if (edit.text.length > CardCredits.MAX_NOTE) this
+        else copy(credits = credits.copy(note = edit.text))
     is WordEdit.Credit -> credited(edit.line)
     WordEdit.Restore -> copy(words = words.restored())
 }

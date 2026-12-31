@@ -12,18 +12,18 @@ import com.novelrealm.mobile.feature.reader.overlay.availableQuotes
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.quote.highlight.ParagraphHighlight
 
-// Compose rejects a node with 32 or more custom actions.
-private const val MAX_QUOTE_ACTIONS = 31
+// Compose rejects a node with 32 or more custom actions. Keep one place for the paragraph's comments.
+private const val MAX_QUOTE_ACTIONS = 30
 
 /**
  * What a paragraph of the chapter needs to take part in a selection: the highlight of the part selected, drawn with
- * the layout the page measures for it, and what accessibility offers: selecting the whole paragraph and opening its
+ * the layout the page measures for it, and what accessibility offers: selecting the first sentence and opening its
  * quotes. The page knows where the paragraph is and handles its touches, so the paragraph reports nothing.
  */
 internal class ParagraphSelection(
     val highlight: ParagraphHighlight,
     val lines: () -> List<IntRange>,
-    val selectParagraph: () -> Unit,
+    val selectSentence: () -> Unit,
     val quoteActions: (onOpen: () -> Unit) -> List<CustomAccessibilityAction>,
 )
 
@@ -52,7 +52,7 @@ internal fun rememberParagraphSelection(screen: ReaderScreenState, index: Int): 
                 offsets = { offsets },
                 origin = { quote.motion.origin?.minus(paragraph.bounds.topLeft) },
             ),
-            selectParagraph = { quote.selectParagraph(index) },
+            selectSentence = { quote.selectFirstSentence(index) },
             quoteActions = { onOpen -> screen.quoteActions(index, resources, onOpen) },
         )
     }

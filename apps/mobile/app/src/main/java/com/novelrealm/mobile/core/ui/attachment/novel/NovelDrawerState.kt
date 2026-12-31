@@ -11,12 +11,13 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flow
 
 private const val RECENT_COUNT = 5
 
 internal class NovelOption(val book: SelectedNovel, val artwork: Any?,
     val favorite: Boolean, val readAt: Instant?) {
-    val terms = (book.title + " " + book.author.orEmpty()).foldSearchText()
+    val terms = (book.title + " " + book.author.orEmpty()).foldSearchText(ignorePunctuation = true)
 }
 
 internal class NovelGroups(val recent: List<NovelOption>, val library: List<NovelOption>, val searching: Boolean)
@@ -27,7 +28,7 @@ internal class NovelIndex(books: List<NovelOption>) {
     private val groups = NovelGroups(recent, others.filter { it.favorite }, searching = false)
 
     fun find(query: String): NovelGroups {
-        val term = query.trim().foldSearchText()
+        val term = query.trim().foldSearchText(ignorePunctuation = true)
 
         if (term.isEmpty()) return groups
 
@@ -40,7 +41,7 @@ internal class NovelIndex(books: List<NovelOption>) {
 @Stable
 internal class NovelDrawerState(scope: CoroutineScope, worker: CoroutineDispatcher = Dispatchers.Default,
     load: suspend () -> List<NovelOption>) {
-    val search = LocalSearch(scope, worker, { NovelIndex(load()) }, NovelIndex::find)
+    val search = LocalSearch(scope, worker, flow { emit(NovelIndex(load())) }, NovelIndex::find)
 }
 
 @Composable

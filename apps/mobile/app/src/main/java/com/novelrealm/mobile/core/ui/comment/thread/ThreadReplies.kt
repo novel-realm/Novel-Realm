@@ -42,6 +42,7 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.ui.comment.actions.ActionHeight
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
+import com.novelrealm.mobile.core.ui.comment.message.rememberVeil
 
 private const val FIRST_PAGE = 5
 private const val NEXT_PAGE = 10
@@ -104,7 +105,7 @@ internal fun NrAppearance.ThreadReplies(
                         comment = reply,
                         replyTo = replyTargetOf(reply, root),
                         appearance = CommentAppearance(geometry.look, avatar, contentInset = NrSpace.none,
-                            editor = geometry.editor),
+                            editor = geometry.editor, veil = reply.rememberVeil()),
                         actions = actions.boundTo(reply, root),
                     )
                 }

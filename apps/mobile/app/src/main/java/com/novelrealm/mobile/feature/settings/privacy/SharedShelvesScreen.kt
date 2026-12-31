@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
@@ -36,7 +35,6 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
-import com.novelrealm.mobile.core.ui.navigation.MoveWhenResumed
 
 @Composable
 internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedShelvesNavigation,
@@ -45,24 +43,21 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
     var draft by rememberSaveable { mutableStateOf<LongArray?>(null) }
     val reload = { viewModel.onAction(PrivacyAction.Load(shelves = true)) }
     ReloadEffect(onStart = reload)
-    MoveWhenResumed(state.savedShelves) { navigation.onBack() }
 
     val shelves = state.shelves.orEmpty()
     val original = state.preferences?.sharedShelfIds.orEmpty()
-    val selected = (draft?.toSet() ?: original.toSet()).intersect(shelves.map { it.id }.toSet())
+    val initial = ShelfSelection(original, shelves, navigation.draft)
+    val selection = ShelfSelection(initial.ids.toList(), shelves, draft)
     val ready = state.canEditShelves
-    val canApply = ready && (route.enableSharing || selected != original.toSet())
-    val apply = {
-        viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(
-            shareLibrary = true.takeIf { route.enableSharing }, sharedShelfIds = selected.sorted())))
-    }
+    val canApply = ready && selection.canApply(route.enableSharing)
+    val apply = { navigation.onApply(selection.ids.sorted()) }
 
     NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero), modifier) {
         Column(Modifier.padding(NrSpace.xxl)) {
-            NrText(NrTextRole.Subhead, stringResource(R.string.settings_shared_shelves_title))
+            NrText(NrTextRole.Subhead, stringResource(R.string.profile_shared_shelves_label))
             Spacer(Modifier.height(NrSpace.lg))
-            ShelfCheckboxes(shelves, selected, ready) { id ->
-                draft = selected.toggleShelf(id)
+            ShelfCheckboxes(shelves, selection.ids, ready) { id ->
+                draft = selection.ids.toggleShelf(id)
             }
 
             if (state.busy) NrProgress(null, Modifier.fillMaxWidth())

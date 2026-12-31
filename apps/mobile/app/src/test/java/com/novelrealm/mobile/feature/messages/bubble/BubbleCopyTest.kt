@@ -4,6 +4,10 @@ import com.novelrealm.client.model.DirectMemberResponse
 import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.recipe.CardRange
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.designsystem.shape.NrClusterPosition
@@ -128,6 +132,16 @@ class BubbleCopyTest {
 
         val closed = refused.copy(canRetry = false, canRework = false)
         assertEquals(listOf("Copy", "Delete"), bubbleActions(closed, events, labels).map { it.label })
+    }
+
+    @Test
+    fun copyingAPrintWithoutALiveQuoteStillUsesOnlyThePrintedWords() {
+        val print = CardPrint(recipe = CardRecipe(words = CardText(CardRange(0, 5), "Wait. Now.")))
+        val shown = bubble.copy(print = print, revealed = true)
+
+        bubbleActions(shown, events, labels).single { it.label == "Copy" }.onClick()
+
+        assertEquals(listOf("Wait."), copied)
     }
 
     @Test

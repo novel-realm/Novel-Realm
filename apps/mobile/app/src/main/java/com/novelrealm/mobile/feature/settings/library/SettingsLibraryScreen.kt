@@ -9,12 +9,11 @@
 //
 // Ported from mihonapp/mihon at 6770b88,
 // app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsLibraryScreen.kt.
-// Modified for Novel Realm: the display mode first, as the library's own settings start; the categories' group reads
-// the categories by uuid for the default one. The swipe labels follow the direction of the layout.
+// Modified for Novel Realm: the default category is identified by uuid.
+// The swipe labels follow the direction of the layout.
 package com.novelrealm.mobile.feature.settings.library
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -27,7 +26,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
-import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 
@@ -49,17 +48,12 @@ internal fun librarySearchScreen(
     return libraryPreferences(state, {}) {}
 }
 
-/** The display, categories, global update and chapter gestures of the library. */
 @Composable
 internal fun libraryPreferences(state: SettingsLibraryUiState, onEditCategories: () -> Unit,
     onAction: (SettingsLibraryAction) -> Unit): List<Preference> = listOf(
-    Preference.Group(stringResource(R.string.settings_library_display_title), listOf(
-        Preference.Choice(stringResource(R.string.settings_library_display_mode_label), state.displayMode,
-            displayModeLabels(), { onAction(SettingsLibraryAction.SetDisplayMode(it)) }),
-    )),
     categoriesGroup(state, onEditCategories, onAction),
     libraryUpdateGroup(state, onAction),
-    chapterSwipesGroup(state.swipes, onAction),
+    behaviorGroup(state.behavior, onAction),
 )
 
 @Composable
@@ -83,16 +77,7 @@ private fun categoriesGroup(state: SettingsLibraryUiState, onEditCategories: () 
 }
 
 @Composable
-@ReadOnlyComposable
-private fun displayModeLabels(): Map<LibraryDisplayMode, String> = linkedMapOf(
-    LibraryDisplayMode.CompactGrid to stringResource(R.string.ui_library_layout_compact_label),
-    LibraryDisplayMode.ComfortableGrid to stringResource(R.string.ui_library_layout_spacious_label),
-    LibraryDisplayMode.CoverOnlyGrid to stringResource(R.string.ui_library_layout_covers_label),
-    LibraryDisplayMode.List to stringResource(R.string.ui_library_layout_list_label),
-)
-
-@Composable
-private fun chapterSwipesGroup(swipes: ChapterSwipeChoices,
+private fun behaviorGroup(behavior: ChapterBehavior,
     onAction: (SettingsLibraryAction) -> Unit): Preference.Group {
     val entries = linkedMapOf(
         ChapterSwipe.Disabled to stringResource(R.string.settings_chapter_swipe_none),
@@ -105,10 +90,20 @@ private fun chapterSwipesGroup(swipes: ChapterSwipeChoices,
     val right = stringResource(R.string.settings_chapter_swipe_right)
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
-    return Preference.Group(stringResource(R.string.settings_chapter_swipes_title), listOf(
-        Preference.Choice(if (ltr) left else right, swipes.toStart, entries,
+    val duplicates = linkedMapOf(
+        LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_EXISTING to stringResource(R.string.settings_duplicate_existing),
+        LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_NEW to stringResource(R.string.settings_duplicate_new),
+    )
+
+    return Preference.Group(stringResource(R.string.settings_library_behavior_title), listOf(
+        Preference.Choice(if (ltr) left else right, behavior.toStart, entries,
             { onAction(SettingsLibraryAction.SetSwipeToStart(it)) }),
-        Preference.Choice(if (ltr) right else left, swipes.toEnd, entries,
+        Preference.Choice(if (ltr) right else left, behavior.toEnd, entries,
             { onAction(SettingsLibraryAction.SetSwipeToEnd(it)) }),
+        Preference.MultiChoice(stringResource(R.string.settings_duplicate_title), behavior.markDuplicates, duplicates,
+            { onAction(SettingsLibraryAction.SetMarkDuplicates(it)) },
+            stringResource(R.string.settings_duplicate_never)),
+        Preference.Switch(stringResource(R.string.settings_hide_missing_label), behavior.hideMissing,
+            { onAction(SettingsLibraryAction.SetHideMissing(it)) }),
     ))
 }

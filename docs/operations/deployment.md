@@ -88,6 +88,8 @@ The deployment is the clone `~/novelrealm` that `mise server:install` sets up, a
 
 ## The update prompt of the app
 
+On Android, **About** shows the installed version and the UTC day it was built, formatted with the member’s date preference. A tap on the version copies the version, Android version and device model. **What’s new** opens the GitHub tag of that installed version. Development builds omit the date and release link. The Discord and GitHub buttons use the project links from the web release page.
+
 The app asks the API which Android release it serves, through `GET /api/releases/latest`, when it starts and when it comes back to the screen: at most every three hours, and at once if the last check failed or if **À propos** (about) still shows the result of a check. **Rechercher une mise à jour** (check for an update) asks whenever the member wants. The endpoint is open without a session, so an app too old to sign in still learns that it has to update. Compose passes the server version in `NOVELREALM_VERSION` and the app version in `NOVELREALM_APP_VERSION`. The API returns the app version and links to its APK and release notes. A server-only release therefore leaves the update offer unchanged. Deployments that supply only the server version continue to advertise that version. A development stack has no version and advertises no release, and a development build of the app, `dev`, never asks.
 
 The following diagram shows what happens between the app, the API and GitHub when a newer release exists:

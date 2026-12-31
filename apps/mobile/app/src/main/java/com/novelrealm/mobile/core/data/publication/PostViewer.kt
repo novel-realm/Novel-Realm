@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.data.account.RelationshipRepository
 import com.novelrealm.mobile.core.data.library.toggle.BookLibrary
 import com.novelrealm.mobile.core.data.notification.NotificationRepository
+import com.novelrealm.mobile.core.data.passage.printedQuote
 import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.data.session.SessionScoped
 import java.util.concurrent.atomic.AtomicReference
@@ -29,6 +30,10 @@ class PostViewer(
         notifications?.readTarget("POST", postId)
     }
 }
+
+/** The post menu copies the caption first. Only an uncaptioned card needs its print decoded. */
+internal val SocialPostResponse.textToCopy: String?
+    get() = content?.run { text ?: printedQuote ?: reviewText }
 
 // An older reveal cannot open a newly marked post or one moved to another chapter.
 internal fun SocialPostResponse.samePublication(other: SocialPostResponse): Boolean =

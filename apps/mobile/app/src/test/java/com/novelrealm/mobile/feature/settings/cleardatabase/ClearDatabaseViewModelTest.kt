@@ -61,7 +61,13 @@ class ClearDatabaseViewModelTest {
 
         val model = ClearDatabaseViewModel(GetSourcesWithNonLibraryNovel(LibraryRepository(fixture.handler), sources))
 
-        model.uiState.first { !it.isLoading }
+        val initial = model.uiState.first { !it.isLoading }
+
+        assertEquals(1L, initial.items.single { it.id == alpha }.count)
+        model.onAction(ClearDatabaseAction.SetKeepRead(false))
+        model.uiState.first { it.items.single { row -> row.id == alpha }.count == 2L }
+        model.onAction(ClearDatabaseAction.SetKeepRead(true))
+        model.uiState.first { it.items.single { row -> row.id == alpha }.count == 1L }
         model.onAction(ClearDatabaseAction.Toggle(alpha))
         model.onAction(ClearDatabaseAction.ShowConfirmation)
         model.onAction(ClearDatabaseAction.Clear)
@@ -75,7 +81,7 @@ class ClearDatabaseViewModelTest {
 
         val notice = done.notices.single()
 
-        assertEquals(UiText.Resource(R.string.clear_database_done_message), notice.message)
+        assertEquals(UiText.Plural(R.plurals.clear_database_done_message, 1), notice.message)
         model.onAction(ClearDatabaseAction.NoticeShown(notice.id))
         assertEquals(emptyList<String>(), model.uiState.value.notices.map { it.id })
     }
@@ -93,11 +99,11 @@ class ClearDatabaseViewModelTest {
 
         val model = ClearDatabaseViewModel(GetSourcesWithNonLibraryNovel(LibraryRepository(fixture.handler), sources))
 
-        model.uiState.first { !it.isLoading }
+        assertEquals(emptyList<Long>(), model.uiState.first { !it.isLoading }.items.map { it.id })
         model.onAction(ClearDatabaseAction.SetKeepRead(false))
-        model.onAction(ClearDatabaseAction.Toggle(alpha))
-        model.onAction(ClearDatabaseAction.Clear)
-        model.uiState.first { !it.clearing && it.selection.isEmpty() }
+
+        assertEquals(emptyList<Long>(), model.uiState.first { !it.isLoading }.items.map { it.id })
+        assertEquals(0, LibraryRepository(fixture.handler).deleteNonLibraryNovel(listOf(alpha), keepRead = false))
 
         assertNotNull(NovelRepository(fixture.handler).getNovelOrNull(started.id))
     }

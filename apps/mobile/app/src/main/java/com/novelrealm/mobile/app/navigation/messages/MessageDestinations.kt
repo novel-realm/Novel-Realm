@@ -9,12 +9,12 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.novelrealm.client.model.DirectMemberResponse
-import com.novelrealm.mobile.app.attachment.AttachmentPanel
 import com.novelrealm.mobile.app.navigation.book.openBook
 import com.novelrealm.mobile.app.navigation.inbox.rememberArrival
 import com.novelrealm.mobile.app.notify.delivery.PushComponentsOwner
 import com.novelrealm.mobile.app.reaction.ReactionPalettePanel
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
+import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.card.CardRoute
@@ -47,7 +47,8 @@ internal fun SavedStateHandle.inboxMember(): DirectMemberResponse? =
     get<SavedState>(INBOX_MEMBER)?.let { decodeFromSavedState<DirectMemberResponse>(it) }
 
 /** The messages, whose shared books open through [books], resolved on the phone's database. */
-internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, books: (CommunityBook) -> Unit) {
+internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, books: (CommunityBook) -> Unit,
+    attachments: AttachmentPanel) {
     screen<MailboxRoute>(stack) { nav ->
         MailboxScreen(MailboxNavigation(nav.back, { chat ->
             nav.move { openFromMailbox(chat.id, chat.member) }
@@ -79,7 +80,7 @@ internal fun EntryProviderScope<NavKey>.messageDestinations(stack: RouteStack, b
                 messageCards { nav.navigate(it) },
                 palette = palette,
                 onSettings = { nav.navigate(MessageSettingsRoute) },
-                attachments = { request, exit -> AttachmentPanel(request, exit) },
+                attachments = attachments,
                 onPost = { post, revealed -> nav.navigate(PostRoute(post, revealed)) },
                 onLeave = { id -> alerts?.leaveConversation(id) },
                 onRequestViewed = { id, message -> alerts?.viewedRequest(id, message) },

@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.magnifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +32,7 @@ import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteBoundary
+import com.novelrealm.mobile.feature.reader.quote.sentence.sentenceGesture
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 
 internal val SelectionHandleDiameter = NrSize.iconMeta
@@ -68,7 +71,7 @@ internal fun SelectionHandles(viewport: SelectionViewportState, style: ReaderSty
         if (appear > 0f) drawHandles(viewport, color, appear, grip)
     }
 
-    if (viewport.drag == null) HandleAccessibility(viewport)
+    if (viewport.drag == null && viewport.quote.sentenceDrag == null) HandleAccessibility(viewport)
     HandleScrollEffect(viewport, haptic)
 }
 
@@ -105,11 +108,9 @@ private fun Modifier.handleGestures(viewport: SelectionViewportState, haptic: Nr
     .trackHandles(viewport, haptic)
     .scrollable(state = viewport.scroll, orientation = Orientation.Vertical, reverseDirection = true)
     .pointerInput(viewport) {
-        detectTapGestures(
-            onLongPress = { if (viewport.selectWordAt(it)) haptic.longPress() },
-            onTap = { viewport.quote.clear() },
-        )
+        detectTapGestures(onTap = { viewport.quote.clear() })
     }
+    .sentenceGesture(viewport.quote, haptic, viewport::paragraphUnder)
 
 private fun Modifier.trackHandles(viewport: SelectionViewportState, haptic: NrHaptics): Modifier =
     pointerInput(viewport) {
@@ -139,21 +140,23 @@ private fun Modifier.trackHandles(viewport: SelectionViewportState, haptic: NrHa
 @Composable
 private fun HandleScrollEffect(viewport: SelectionViewportState, haptic: NrHaptics) {
     val density = LocalDensity.current
-    val held = viewport.drag?.boundary
+    val edge = with(density) { ScrollEdge.toPx() }
+    val scrolling by remember(viewport, edge) {
+        derivedStateOf { viewport.finger?.let { it.y < edge || it.y > viewport.bounds.height - edge } == true }
+    }
 
-    LaunchedEffect(viewport, held, density) {
-        if (held == null) return@LaunchedEffect
+    if (!scrolling) return
 
-        val edge = with(density) { ScrollEdge.toPx() }
+    LaunchedEffect(viewport, density) {
         val speed = density.density * SCROLL_DP_PER_SECOND
         var previous = withFrameNanos { it }
 
-        while (viewport.drag != null) {
+        while (scrolling) {
             val frame = withFrameNanos { it }
             val seconds = ((frame - previous) / NANOS_PER_SECOND).coerceAtMost(MAX_FRAME_SECONDS)
             previous = frame
 
-            val finger = viewport.drag?.finger ?: break
+            val finger = viewport.finger ?: break
             val step = viewport.scrollDistance(finger.y, edge, speed * seconds)
 
             if (step != 0f && viewport.scroll.scrollBy(step) != 0f && viewport.updateEndpoint()) {

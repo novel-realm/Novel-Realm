@@ -70,14 +70,20 @@ class CardViewModelTest {
     private var answer: () -> QuoteAnchorResponse = { throw IOException("offline") }
 
     @Test
-    fun aCardSentStaysOpenToOthersButNotToChangesOnceItsQuoteIsDeleted() {
-        assertEquals(CardMiddle.CUSTOMIZE, screen(sent).uiState.value.middle)
+    fun onlyTheLiveCardOffersToCustomizeIt() {
+        assertEquals(CardMiddle.CUSTOMIZE, screen(sent.copy(origin = CardOrigin.Quote(QUOTE))).uiState.value.middle)
+        assertNull(screen(sent).uiState.value.middle)
+        assertNull(screen(sent.copy(origin = CardOrigin.Post(8))).uiState.value.middle)
+    }
 
+    @Test
+    fun deletingTheQuoteLeavesTheSameFrozenCardWithoutAMiddleButton() {
         answer = { throw HttpException(Response.error<Unit>(HTTP_NOT_FOUND, "".toResponseBody())) }
 
         val state = screen(sent).uiState.value
 
-        assertEquals(CardMiddle.KEEP, state.middle)
+        assertNull(state.middle)
+        assertNull(state.current?.source?.quoteId)
         assertEquals(source.print, state.current?.source?.print)
     }
 

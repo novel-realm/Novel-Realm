@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontStyle
 import coil3.compose.AsyncImage
 import com.novelrealm.client.model.DirectMessageResponse
 import com.novelrealm.client.model.MessageKind
-import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
@@ -45,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilPlacement
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
 import com.novelrealm.mobile.core.data.card.shown.ShownCard
@@ -130,7 +130,7 @@ private fun BubbleWords(item: BubbleItem, events: BubbleEvents, controls: Bubble
     val veil = item.veil
 
     Box(Modifier.heightIn(min = NrSize.touch - NrSpace.sm).padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        if (veil != null) NrSpoilerLine(veil, controls.reveal)
+        if (veil != null) NrSpoilerLine(veil, controls.reveal, placement = NrVeilPlacement.Message)
         else CompositionLocalProvider(LocalContentColor provides ink) { MessageText(item.message, item.mine, gestures) }
     }
 }
@@ -203,20 +203,11 @@ internal fun tapMessage(item: BubbleItem, events: BubbleEvents) {
     val post = msg.post
 
     when {
-        post != null && !msg.removed -> tapPost(item, post, events)
-        share == null || msg.removed -> events.send(ConversationAction.RevealTime(msg.id))
-        item.veil != null -> events.send(ConversationAction.Reveal(msg.id))
+        msg.cardVeil(item.mine, item.revealed) != null -> Unit
+        msg.removed || post?.available == false -> events.send(ConversationAction.RevealTime(msg.id))
+        post != null -> events.nav.onPost(post.postId, item.revealed)
+        share == null -> events.send(ConversationAction.RevealTime(msg.id))
         msg.kind == MessageKind.QUOTE -> ShownCard.of(msg, item.peer.takeUnless { item.mine })?.let(events.nav.onCard)
         else -> events.nav.onNovel(CommunityNovel(share.novelId, share.novelRef))
     }
-}
-
-/**
- * A shared post opens its page, unveiled once its card is; veiled, a tap reveals it; gone, it shows the time as a plain
- * message does.
- */
-private fun tapPost(item: BubbleItem, post: MessagePostResponse, events: BubbleEvents) = when {
-    !post.available -> events.send(ConversationAction.RevealTime(item.message.id))
-    item.message.cardVeil(item.mine, item.revealed) != null -> events.send(ConversationAction.Reveal(item.message.id))
-    else -> events.nav.onPost(post.postId, item.revealed)
 }

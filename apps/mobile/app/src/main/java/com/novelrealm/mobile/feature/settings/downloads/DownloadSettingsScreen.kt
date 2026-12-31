@@ -8,10 +8,9 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/more/settings/screen/
-// SettingsDownloadScreen.kt, with the downloaded-only switch and the queue entry of
-// app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt.
+// SettingsDownloadScreen.kt.
 // Modified for Novel Realm: no download location, CBZ or page slots, a chapter being one text file in the app's own
-// folder; the queue and the downloaded-only mode open the screen, the app having no More tab.
+// folder.
 package com.novelrealm.mobile.feature.settings.downloads
 
 import androidx.annotation.StringRes
@@ -58,7 +57,7 @@ fun DownloadSettingsScreen(navigation: DownloadSettingsNavigation, modifier: Mod
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_downloads_title), navigation.onBack),
-        downloadPreferences(state, navigation.onOpenQueue, viewModel::onAction), modifier)
+        downloadPreferences(state, viewModel::onAction), modifier)
 }
 
 /** The rows of the download settings, for the search of the settings to read. */
@@ -68,23 +67,17 @@ fun downloadSearchScreen(
 ): List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    return downloadPreferences(state, {}) {}
+    return downloadPreferences(state) {}
 }
 
-/** Mihon's order: the queue and the modes, the network, the removal, the automatic downloads, then reading ahead. */
+/** Mihon's order: the network, the removal, the automatic downloads, then reading ahead. */
 @Composable
-private fun downloadPreferences(state: DownloadSettingsUiState, onOpenQueue: () -> Unit,
+private fun downloadPreferences(state: DownloadSettingsUiState,
     onAction: (DownloadSettingsAction) -> Unit): List<Preference> {
-    val toggle = { setting: DownloadSwitch -> { on: Boolean -> onAction(DownloadSettingsAction.Toggle(setting, on)) } }
-
     return listOf(
-        Preference.Text(stringResource(R.string.settings_download_queue_title),
-            PreferenceOptions(queueSummary(state.queue)), onClick = onOpenQueue),
-        Preference.Switch(stringResource(R.string.settings_downloaded_only_label),
-            state.isOn(DownloadSwitch.DOWNLOADED_ONLY), toggle(DownloadSwitch.DOWNLOADED_ONLY),
-            PreferenceOptions(stringResource(R.string.settings_filter_library_novels_label))),
         Preference.Switch(stringResource(R.string.settings_download_wifi_only_label),
-            state.isOn(DownloadSwitch.WIFI_ONLY), toggle(DownloadSwitch.WIFI_ONLY)),
+            state.isOn(DownloadSwitch.WIFI_ONLY),
+            { onAction(DownloadSettingsAction.Toggle(DownloadSwitch.WIFI_ONLY, it)) }),
         Preference.Slider(SliderSetting(stringResource(R.string.settings_download_parallel_sources_label),
             1..MOST_PARALLEL_SOURCES, "${state.valueOf(DownloadNumber.PARALLEL_SOURCES)}"),
             state.valueOf(DownloadNumber.PARALLEL_SOURCES),
@@ -169,15 +162,8 @@ private fun shelvesChoice(@StringRes title: Int, setting: DownloadShelves, state
     val entries = state.shelfOptions.associate { it.key to (it.name ?: defaultName) }
 
     return Preference.MultiChoice(stringResource(title), state.keysOf(setting), entries,
-        { onAction(DownloadSettingsAction.PickShelves(setting, it)) })
-}
-
-@Composable
-@ReadOnlyComposable
-private fun queueSummary(queue: QueueSummary): String {
-    val remaining = pluralStringResource(R.plurals.settings_download_remaining, queue.queued, queue.queued)
-
-    return if (queue.paused) stringResource(R.string.settings_download_paused_message, remaining) else remaining
+        { onAction(DownloadSettingsAction.PickShelves(setting, it)) },
+        stringResource(R.string.settings_library_update_no_shelf_label))
 }
 
 @Composable

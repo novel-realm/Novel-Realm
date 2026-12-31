@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.data.card.recipe.CardSignature
 import com.novelrealm.mobile.core.data.card.recipe.PictureSource
 import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +24,22 @@ import org.junit.Test
 class CardEditingTest {
     private val base = CardBase("Le monde se tait.")
     private val moved = CardRecipe(moved = CardMoves(textX = 40, textY = 60, creditX = 20, creditY = 30))
+
+    @Test
+    fun insertingAnywhereInAFullNoteKeepsTheEndOfTheName() {
+        val full = "Il lit et il rit. Ici il lit. Pour Alice"
+        val card = CardRecipe(credits = CardCredits(note = full))
+
+        for (at in 0..full.length) {
+            val inserted = full.take(at) + "X" + full.drop(at)
+
+            assertEquals(card, card.edited(WordEdit.Note(inserted), base))
+        }
+
+        val replacement = full.replace("Alice", "Peter")
+
+        assertEquals(replacement, card.edited(WordEdit.Note(replacement), base).credits.note)
+    }
 
     @Test
     fun choosingAPlaceTakesBackWhatAFingerHadMoved() {
@@ -41,6 +58,21 @@ class CardEditingTest {
     }
 
     @Test
+    fun onlyAStrokeThatLandsOnTheCardRetiresTheMarkingHint() {
+        val card = CardRecipe()
+        val stroke = WordEdit.Mark(CardRange(3, 8), CardPen.PEN)
+        val eraser = stroke.copy(pen = null)
+        val empty = card.edited(eraser, base)
+        val marked = empty.edited(stroke, base)
+
+        assertEquals(card, empty)
+        assertFalse(eraser.drawnOn(empty.words))
+        assertFalse(stroke.drawnOn(empty.words))
+        assertTrue(stroke.drawnOn(marked.words))
+        assertFalse(stroke.drawnOn(marked.edited(stroke, base).words))
+    }
+
+    @Test
     fun aPenMarksTheWordsAndTheSamePenClearsThem() {
         val once = CardRecipe().edited(WordEdit.Mark(CardRange(3, 8), CardPen.MARKER), base)
         val twice = once.edited(WordEdit.Mark(CardRange(3, 8), CardPen.MARKER), base)
@@ -51,9 +83,11 @@ class CardEditingTest {
 
     @Test
     fun aNoteStopsAtTheLengthItsServerKeeps() {
-        val note = CardRecipe().edited(WordEdit.Note("a".repeat(CardCredits.MAX_NOTE + 5)), base).credits.note
+        val full = "a".repeat(CardCredits.MAX_NOTE)
+        val card = CardRecipe()
 
-        assertEquals(CardCredits.MAX_NOTE, note.length)
+        assertEquals(full, card.edited(WordEdit.Note(full), base).credits.note)
+        assertEquals(card, card.edited(WordEdit.Note(full + "extra"), base))
     }
 
     @Test

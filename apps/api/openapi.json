@@ -1137,6 +1137,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "ownSpoiler": {
+            "nullable": true,
+            "type": "boolean"
+          },
           "pseudo": {
             "nullable": true,
             "type": "string"
@@ -2329,6 +2333,20 @@
             "type": "integer"
           },
           "printId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "quoteMessageId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "quotePostId": {
             "exclusiveMinimum": true,
             "format": "int64",
             "minimum": 0,
@@ -6355,7 +6373,20 @@
             ],
             "nullable": true
           },
+          "quoteAuthor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirectMemberResponse"
+              }
+            ],
+            "nullable": true
+          },
           "quoteId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "quotePostId": {
             "format": "int64",
             "nullable": true,
             "type": "integer"
@@ -8006,6 +8037,10 @@
           "myVote": {
             "format": "int32",
             "type": "integer"
+          },
+          "ownSpoiler": {
+            "nullable": true,
+            "type": "boolean"
           },
           "pseudo": {
             "nullable": true,

@@ -21,7 +21,7 @@ import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.overview.ProfileNavigation
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
-import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
+import com.novelrealm.mobile.feature.settings.more.MoreRoute
 import com.novelrealm.mobile.feature.socialfeed.bubble.BubbleNavigation
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
 import com.novelrealm.mobile.feature.socialfeed.timeline.FeedNavigation
@@ -80,7 +80,7 @@ internal fun profileNavigation(open: (Any) -> Unit, back: (() -> Unit)? = null) 
     onOpen = { open(profileContentRoute(it)) },
     onReaders = { open(MemberListsRoute(it.memberId, it.pseudo, it.tab, it.owner, known = it.known)) },
     onFindReaders = { open(ReaderSearchRoute()) },
-    onSettings = { open(SettingsRoute) },
+    onSettings = { open(MoreRoute) },
     onMessage = { open(ConversationRoute(memberId = it)) },
     onConversation = { open(ConversationRoute(conversationId = it)) },
     onCustomize = { open(EditProfileRoute) },

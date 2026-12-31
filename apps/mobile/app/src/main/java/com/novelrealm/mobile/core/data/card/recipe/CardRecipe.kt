@@ -24,7 +24,8 @@ data class CardRecipe(
 
 /**
  * [painting] names a picture of the app. [panX] and [panY] place the picture in its frame, from 0 to 100, null while
- * the card frames it by itself; [zoom] adds to it, in percent.
+ * the card frames it by itself; [zoom] adds to it, in percent. [chosen] distinguishes a member's choice from the
+ * initial cover or the painting supplied by a style.
  */
 @Serializable
 data class CardPicture(
@@ -33,6 +34,7 @@ data class CardPicture(
     val panX: Int? = null,
     val panY: Int? = null,
     val zoom: Int = 0,
+    val chosen: Boolean = source != PictureSource.COVER,
 )
 
 /**

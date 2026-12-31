@@ -215,8 +215,9 @@ private fun Modifier.bubbleGestures(spec: BubbleGestureSpec) =
         onClick = {
             val item = spec.item
 
-            if (item.message.cardVeil(item.mine, item.revealed) != null) spec.accessibility.controls.reveal()
-            else if (item.message.id > 0) spec.events.send(ConversationAction.RevealTime(item.message.id))
+            if (item.message.id > 0 && item.message.cardVeil(item.mine, item.revealed) == null) {
+                spec.events.send(ConversationAction.RevealTime(item.message.id))
+            }
         }).semantics {
         contentDescription = spec.accessibility.description
         customActions = accessibilityActions(spec.item, spec.events, spec.accessibility.copy) +

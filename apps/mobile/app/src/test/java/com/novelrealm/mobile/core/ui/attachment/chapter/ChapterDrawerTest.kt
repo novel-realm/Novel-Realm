@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -40,9 +41,8 @@ class ChapterDrawerTest {
     fun aReadChapterStaysAsLegibleAndSelectableAsAnUnreadOne() = runTest {
         val first = SelectedChapter(1, "Forest", 1.0)
         val next = SelectedChapter(2, "Tower", 2.0)
-        val state = ChapterDrawerState(this, StandardTestDispatcher(testScheduler)) {
-            ChapterIndex(null) { listOf(ChapterOption(first, true), ChapterOption(next, false)) }
-        }
+        val index = ChapterIndex(null) { listOf(ChapterOption(first, true), ChapterOption(next, false)) }
+        val state = ChapterDrawerState(this, StandardTestDispatcher(testScheduler), flowOf(index))
 
         var picked: SelectedChapter? = null
         val request = AttachmentRequest.Chapters(1, null) { picked = it }

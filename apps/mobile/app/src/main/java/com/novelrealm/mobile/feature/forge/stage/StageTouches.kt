@@ -79,6 +79,8 @@ internal fun CardGrip?.touches(moved: Boolean, cutting: Boolean): Boolean = when
 }
 
 internal fun StageScene.gripAt(point: Offset, feel: StageFeel): CardGrip? {
+    if (view.alone) return CardGrip.Touch.takeIf { point in frame }
+
     val at = frame.unitsOf(point)
     val box = card.sheet.textBox
 

@@ -12,7 +12,13 @@ export function createRoutes(): RouteObject[] {
     {
       ErrorBoundary: RouteErrorBoundary,
       children: [
-        { index: true, lazy: () => import('@/pages/release/landing.page') },
+        {
+          lazy: () => import('@/pages/release/public.page'),
+          children: [
+            { index: true, lazy: () => import('@/pages/release/landing.page') },
+            { path: paths.privacy, lazy: () => import('@/pages/release/privacy.page') },
+          ],
+        },
         adminRoutes,
         { path: '*', loader: () => redirect(paths.home) },
       ],

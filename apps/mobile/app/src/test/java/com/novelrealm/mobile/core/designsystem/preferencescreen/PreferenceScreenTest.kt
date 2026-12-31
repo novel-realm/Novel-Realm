@@ -39,4 +39,13 @@ class PreferenceScreenTest {
         assertEquals(-1, items.highlightIndex(preferenceKey("Caché", "Invisible")))
         assertEquals(-1, items.highlightIndex("Inconnu"))
     }
+
+    @Test
+    fun severalChoicesReadAsTheirLabelsOrAsTheWordOfTheRowWithoutAny() {
+        val entries = mapOf("read" to "Lus", "started" to "Commencés")
+        val row = Preference.MultiChoice("Ignorer", setOf("started"), entries, {}, "Jamais")
+
+        assertEquals("Commencés", row.subtitle)
+        assertEquals("Jamais", row.copy(values = emptySet()).subtitle)
+    }
 }

@@ -71,7 +71,7 @@ class ReaderViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val readerRepository: ReaderRepository,
     private val readerProgressRepository: ReaderProgressRepository,
-    private val readerPreferences: ReaderPreferences,
+    readerPreferences: ReaderPreferences,
     sessionStore: SessionStore,
     private val anchorRepository: AnchorRepository,
 ) : ViewModel() {
@@ -80,9 +80,10 @@ class ReaderViewModel(
     private val reading = MutableStateFlow(ReaderUiState(route = route, preferences = readerPreferences.settings(),
         askedQuoteId = route.quoteId.takeUnless { savedStateHandle.passageOpened }))
 
-    val uiState: StateFlow<ReaderUiState> = combine(reading, readerPreferences.settingsChanges()) { state, settings ->
-        state.copy(preferences = settings)
-    }.tracedUntilFirst(TraceSection.ReaderFirst) { !it.isLoading }
+    val uiState: StateFlow<ReaderUiState> =
+        combine(reading, readerPreferences.settingsChanges()) { state, settings ->
+            state.copy(preferences = settings)
+        }.tracedUntilFirst(TraceSection.ReaderFirst) { !it.isLoading }
         .stateIn(viewModelScope, SharingStarted.Eagerly, reading.value)
 
     private val loader = ReaderChapterLoader(readerRepository, viewModelScope)
@@ -123,7 +124,7 @@ class ReaderViewModel(
 
             is ReaderAction.Heard -> reading.update { it.heard(action, ++noticeId) }
             ReaderAction.RetryCommunity -> viewModelScope.launch { gate.retry(opened) }
-            else -> readerPreferences.apply(action)
+            else -> Unit
         }
     }
 

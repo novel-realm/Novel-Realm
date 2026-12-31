@@ -31,7 +31,11 @@ internal fun CardText.penned(range: CardRange, pen: CardPen?, worn: List<CardMar
 
     val added = if (pen == null || same != null) emptyList() else listOf(CardMark(range.start, range.end, pen))
 
-    return copy(marks = (others + added).takeLast(CardText.MAX_MARKS), unmarked = true)
+    val erasedNothing = pen == null && others.size == worn.size
+
+    if (erasedNothing || others.size + added.size > CardText.MAX_MARKS) return this
+
+    return copy(marks = others + added, unmarked = true)
 }
 
 /** The words of [range] alone; all of them is no cut at all. */

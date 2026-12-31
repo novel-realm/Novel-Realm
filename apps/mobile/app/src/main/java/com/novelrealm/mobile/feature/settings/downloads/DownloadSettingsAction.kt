@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.settings.downloads
 
 /** The switches of the download settings. */
 enum class DownloadSwitch {
-    WIFI_ONLY, DOWNLOADED_ONLY, REMOVE_AFTER_MARKED_READ, REMOVE_BOOKMARKED, DOWNLOAD_NEW, DOWNLOAD_NEW_UNREAD_ONLY
+    WIFI_ONLY, REMOVE_AFTER_MARKED_READ, REMOVE_BOOKMARKED, DOWNLOAD_NEW, DOWNLOAD_NEW_UNREAD_ONLY
 }
 
 /** The numbers the download settings pick. */

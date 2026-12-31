@@ -19,6 +19,22 @@ class GroundChangeTest {
     private val annotated = CardStyle.ANNOTATED.look
 
     @Test
+    fun anotherPaintingKeepsManualInkAndTintAndLeavesAutomaticColoursAutomatic() {
+        val sky = CardStyle.GREAT_SKY.look
+        val painting = CardPicture(PictureSource.PAINTING, "vesuvius")
+        val chosen = sky.copy(ink = CardColor("#3CC5C4"), tint = CardColor.PALE)
+
+        for (look in listOf(chosen, sky)) {
+            val card = CardRecipe(look, picture = painting.copy(painting = "north-cape"))
+            val next = card.picturing(painting, CardGround.HALF, sky)
+
+            assertEquals(look.ink, next.look.ink)
+            assertEquals(look.tint, next.look.tint)
+            assertEquals(painting, next.picture)
+        }
+    }
+
+    @Test
     fun whatMakesAStyleStaysOnEveryGround() {
         CardGround.entries.forEach { ground ->
             assertEquals(page.decor, page.onto(ground, page).decor)
@@ -63,19 +79,60 @@ class GroundChangeTest {
     }
 
     @Test
-    fun anotherGroundFramesThePictureAnew() {
-        val card = CardRecipe(CardStyle.GREAT_SKY.look, picture = CardPicture(panX = 10, panY = 90, zoom = 20))
+    fun tappingTheCoverAgainKeepsItsFramingAndTheManualChoices() {
+        val sky = CardStyle.GREAT_SKY.look
+        val look = sky.copy(ink = CardColor.PALE, place = CardPlace.TOP)
+        val framing = CardPicture(panX = 12, panY = 64, zoom = 80, chosen = true)
+        val card = CardRecipe(look, picture = framing)
 
-        assertEquals(CardPicture(zoom = 20), card.onto(CardGround.HALF, CardStyle.GREAT_SKY.look).picture)
+        val automatic = card.copy(picture = framing.copy(chosen = false))
+
+        assertEquals(card, card.picturing(CardPicture(), CardGround.COVER, sky))
+        assertEquals(card, automatic.picturing(CardPicture(), CardGround.COVER, sky))
     }
 
     @Test
-    fun anotherPictureDropsTheColoursChosenForTheLastOne() {
+    fun aCoverChosenByHandOutlastsThePaintingOfAKeptStyle() {
         val sky = CardStyle.GREAT_SKY.look
-        val card = CardRecipe(sky.copy(ink = CardColor.DEEP, tint = CardColor.PALE, place = CardPlace.TOP))
-        val photo = CardPicture(PictureSource.PHOTO)
+        val painted = CardRecipe(sky).wear(sky, "vesuvius")
+        val cover = painted.picturing(CardPicture(), CardGround.COVER, sky)
 
-        assertEquals(CardRecipe(sky, picture = photo), card.picturing(photo, CardGround.FADE, sky))
+        assertEquals(CardPicture(chosen = true), cover.wear(sky, "vesuvius").picture)
+        assertEquals("vesuvius", CardRecipe(sky).wear(sky, "vesuvius").picture.painting)
+    }
+
+    @Test
+    fun anotherGroundKeepsTheFramingAndANewPictureKeepsOnlyTheZoom() {
+        val card = CardRecipe(CardStyle.GREAT_SKY.look, picture = CardPicture(panX = 10, panY = 90, zoom = 20))
+        val photo = CardPicture(PictureSource.PHOTO)
+        val painting = CardPicture(PictureSource.PAINTING, "vesuvius")
+        val pictures = listOf(CardPicture(), photo, painting)
+
+        assertEquals(card.picture, card.onto(CardGround.HALF, card.look).picture)
+
+        for (source in pictures) {
+            val framed = card.copy(picture = source.copy(zoom = 80, panX = 25, panY = 70))
+
+            for (next in pictures - source) {
+                val changed = framed.picturing(next, CardGround.HALF, card.look)
+
+                assertEquals(next.copy(chosen = true, zoom = 80), changed.picture)
+            }
+        }
+    }
+
+    @Test
+    fun everyPictureKeepsTheColoursAndTheHeightChosenByHand() {
+        val sky = CardStyle.GREAT_SKY.look
+        val chosen = sky.copy(ground = CardGround.HALF, ink = CardColor.DEEP, tint = CardColor.PALE, split = .7f)
+        val pictures = listOf(CardPicture(chosen = true), CardPicture(PictureSource.PHOTO),
+            CardPicture(PictureSource.PAINTING, "vesuvius"))
+
+        for (last in pictures) for (next in pictures - last) {
+            val card = CardRecipe(chosen.copy(place = CardPlace.TOP), picture = last)
+
+            assertEquals(CardRecipe(chosen, picture = next), card.picturing(next, CardGround.FADE, sky))
+        }
     }
 
     @Test

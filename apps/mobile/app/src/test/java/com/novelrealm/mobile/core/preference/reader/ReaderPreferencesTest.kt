@@ -15,6 +15,20 @@ class ReaderPreferencesTest {
     private val preferences = ReaderPreferences(store)
 
     @Test
+    fun volumeKeysStartOffAndKeepTheirDirectionAcrossReopeningAndDisabling() {
+        preferences.update { it.copy(fontSize = 22) }
+        assertFalse(preferences.settings().volumeKeys)
+        assertFalse(preferences.settings().volumeKeysInverted)
+
+        preferences.update { it.copy(volumeKeys = true, volumeKeysInverted = true) }
+        assertTrue(ReaderPreferences(store).settings().volumeKeys)
+
+        preferences.update { it.copy(volumeKeys = false) }
+        assertEquals(ReaderSettings(fontSize = 22, volumeKeysInverted = true), ReaderPreferences(store).settings())
+        assertEquals(setOf("reader.fontSize", "reader_volume_keys", "reader_volume_keys_inverted"), store.getAll().keys)
+    }
+
+    @Test
     fun anUpdateWritesOnlyTheSettingsItChanged() {
         preferences.update { it.copy(margin = 30, theme = ReaderTheme.SEPIA) }
 

@@ -156,31 +156,88 @@ internal class BubbleViewModelPublicationTest : BubbleViewModelBaseTest() {
     fun aCardFromTheForgeLeavesWaitingPhotosOnDiskAndOutOfThePublishedPost() {
         val picture = DraftImage(folder.newFile("kept.jpg").path, 800, 600, "A lighthouse")
         val passage = CardPassage("The night", 3, "Dracula", null, 2, "Arrival")
-        drafts().save(PostDraft(text = "First night", images = listOf(picture)))
+        val waiting = PostDraft(text = "First night @Kaito", images = listOf(picture), spoiler = true,
+            mentions = mapOf(9L to "Kaito"))
+        drafts().save(waiting)
 
         val model = model(BubbleNavigation.Card(DraftCard(4L, passage)))
         model.onAction(BubbleAction.Publish)
 
-        assertEquals(CreateSocialPostRequest(quoteId = 4, text = "First night"), requests.single())
-        assertEquals(listOf(picture), kept()?.images)
+        assertEquals(CreateSocialPostRequest(quoteId = 4), requests.single())
+        assertEquals(waiting, kept())
         assertTrue(File(picture.path).exists())
     }
 
     @Test
-    fun aReviewJoinsTheDraftThatWaitedAndLeavesWithItsWordsAndItsMarkAlone() {
+    fun theWordsLeftOnACardComeBackWithTheSameCardAndNeverWithAnother() {
+        val waiting = PostDraft(text = "First night")
+        val dawn = DraftCard(4L, CardPassage("The night", 3, "Dracula", null, 2, "Arrival"))
+        val dusk = dawn.copy(quoteId = 5L)
+        drafts().save(waiting)
+
+        val model = model(BubbleNavigation.Card(dawn))
+        model.onAction(BubbleAction.Write("This line"))
+        model.onAction(BubbleAction.Close)
+
+        val other = model(BubbleNavigation.Card(dusk))
+        assertEquals("", other.uiState.value.draft.text)
+        assertEquals(5L, other.uiState.value.draft.card?.quoteId)
+        assertEquals(waiting, kept())
+    }
+
+    @Test
+    fun closingACardWithWordsOnItThenSharingItAgainContinuesThem() {
+        val waiting = PostDraft(text = "First night")
+        val card = DraftCard(4L, CardPassage("The night", 3, "Dracula", null, 2, "Arrival"))
+        drafts().save(waiting)
+
+        val model = model(BubbleNavigation.Card(card))
+        model.onAction(BubbleAction.Write("This line"))
+        model.onAction(BubbleAction.Close)
+
+        val again = model(BubbleNavigation.Card(card))
+        assertEquals("This line", again.uiState.value.draft.text)
+        assertEquals(card, again.uiState.value.draft.card)
+        again.onAction(BubbleAction.Publish)
+
+        assertEquals("This line", requests.single().text)
+        assertEquals(waiting, kept())
+        assertEquals("", model(BubbleNavigation.Card(card)).uiState.value.draft.text)
+    }
+
+    @Test
+    fun aReviewLeavesTheDraftWithItsWordsAndItsMark() {
         val picture = DraftImage(folder.newFile("waiting.jpg").path, 800, 600)
-        drafts().save(PostDraft(text = "Read it in one night", images = listOf(picture), spoiler = true))
+        val waiting = PostDraft(text = "Read it in one night", images = listOf(picture), spoiler = true)
+        drafts().save(waiting)
 
         val model = model(sharedReview())
         val opened = model.uiState.value
+        model.onAction(BubbleAction.Write("Review caption"))
         model.onAction(BubbleAction.Publish)
 
         val sent = requests.single()
         assertEquals("Les Marées d'Ardent" to "A slow start", opened.draft.review?.run { title to body })
         assertFalse(opened.canAddImages || opened.canAddCard || opened.canAnchor)
-        assertEquals(CreateSocialPostRequest(reviewId = 9, spoiler = true, text = "Read it in one night"), sent)
-        assertEquals(PostDraft(key = kept()?.key.orEmpty(), images = listOf(picture)), kept())
+        assertEquals(CreateSocialPostRequest(reviewId = 9, text = "Review caption"), sent)
+        assertEquals(waiting, kept())
         assertTrue(File(picture.path).exists())
+    }
+
+    @Test
+    fun aFailedShareKeepsItsOwnCaptionInTheOutboxAndTheFirstDraftInTheBubble() {
+        val waiting = PostDraft(text = "Original", spoiler = true)
+        drafts().save(waiting)
+        offline = true
+
+        val model = model(sharedReview())
+        model.onAction(BubbleAction.Write("New"))
+        model.onAction(BubbleAction.Publish)
+
+        val failed = outbox.posts.value.single().draft
+        assertEquals("New", failed.text)
+        assertFalse(failed.spoiler)
+        assertEquals(waiting, model().uiState.value.draft)
     }
 
     @Test

@@ -34,7 +34,7 @@ UNION ALL
 
 SELECT 'function ' || regexp_replace(pg_get_functiondef(p.oid), '[[:space:]]+', ' ', 'g')
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
- WHERE n.nspname = 'public' AND p.proname LIKE 'social\_%'
+ WHERE n.nspname = 'public' AND (p.proname LIKE 'social\_%' OR p.proname = 'bind_quote_print')
 
 UNION ALL
 

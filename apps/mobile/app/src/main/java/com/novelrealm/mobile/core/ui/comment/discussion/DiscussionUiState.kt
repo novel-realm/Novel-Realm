@@ -31,6 +31,8 @@ data class DiscussionUiState(
     val reactorsId: Long? = null,
     val reactors: ReactorsDetails = ReactorsDetails(),
     val spoiler: Boolean = false,
+    /** The mark a reply to hidden words starts with, which is not yet something the member wrote. */
+    val spoilerFromTarget: Boolean = false,
     val isLoading: Boolean = true,
     val error: UiText? = null,
     val threads: List<ThreadComment> = emptyList(),

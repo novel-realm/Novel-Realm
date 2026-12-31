@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.feature.forge.stage
 
+import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -19,6 +20,8 @@ import com.novelrealm.mobile.feature.forge.press.PressedCard
 import com.novelrealm.mobile.feature.forge.view.CardPiece
 import com.novelrealm.mobile.feature.forge.view.ForgeView
 
+private const val BESIDE_GUARD_MS = 400L
+
 /** The gestures of the stage, turned into actions. [drag] is read while drawing, so that a move composes nothing. */
 @Stable
 internal class StageHand(
@@ -34,11 +37,12 @@ internal class StageHand(
     private var grip: CardGrip? = null
     private var moved = false
     private var cutting = false
+    private var besideAfter = 0L
 
     fun press(point: Offset) {
         val now = scene()
         moved = false
-        grip = now?.takeUnless { it.view.alone }?.gripAt(point, feel)
+        grip = now?.gripAt(point, feel)
         cutting = now?.view?.shortening == true
 
         when (val taken = grip) {
@@ -98,15 +102,17 @@ internal class StageHand(
         moved = true
     }
 
-    fun lift() {
+    fun lift(at: Long = SystemClock.uptimeMillis()) {
         val now = scene()
         val taken = grip
         grip = null
 
         when {
             now == null -> drop()
-            now.view.alone -> if (!moved) act(ForgeAction.Show(now.view.toggleTools()))
-            taken.touches(moved, cutting) -> alone(now.view)
+            now.view.alone -> {
+                if (taken == CardGrip.Touch || !moved && at > besideAfter) act(ForgeAction.Show(now.view.toggleTools()))
+            }
+            taken.touches(moved, cutting) -> alone(now.view, at)
             taken is CardGrip.Move -> release()
             taken is CardGrip.Words || taken != null && moved -> act(ForgeAction.Settle)
         }
@@ -150,7 +156,8 @@ internal class StageHand(
         act(ForgeAction.Preview(if (cutting) WordEdit.Keep(range) else WordEdit.Mark(range, now.view.pen)))
     }
 
-    private fun alone(view: ForgeView) {
+    private fun alone(view: ForgeView, at: Long) {
+        besideAfter = at + BESIDE_GUARD_MS
         drop()
         act(ForgeAction.Preview(null))
         act(ForgeAction.Show(view.toggleTools()))

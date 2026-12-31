@@ -13,7 +13,7 @@ import com.novelrealm.mobile.core.ui.card.picture.CardImage
 import com.novelrealm.mobile.core.ui.novel.coverData
 
 /** What the composables of a card draw of it. */
-val CardSource.face: CardFace get() = passage.face(print?.image)
+val CardSource.face: CardFace get() = passage.face(print?.image, excerpt.orEmpty())
 
 /** A thumbnail uses the same passage as the viewer, without decoding a recipe just to show its print. */
 internal fun SocialPostResponse.asArticle(): PostDisplay {
@@ -22,8 +22,8 @@ internal fun SocialPostResponse.asArticle(): PostDisplay {
     return PostDisplay(this, card)
 }
 
-private fun CardPassage.face(image: CardImage?) =
-    CardFace(original, novel, sourceNumber, cover, image, novelId, chapterTitle, novelRef?.language)
+private fun CardPassage.face(image: CardImage?, spokenWords: String = original) =
+    CardFace(original, novel, sourceNumber, cover, image, novelId, chapterTitle, novelRef?.language, spokenWords)
 
 private val CardPrint.image get() = CardImage(imageUrl, local, width, height)
 

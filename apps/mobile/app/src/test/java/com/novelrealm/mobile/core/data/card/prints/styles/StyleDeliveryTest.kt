@@ -39,6 +39,20 @@ class StyleDeliveryTest {
     private fun styles(disk: CardDisk) = CardStyles(disk, { "Style $it" }) {}
 
     @Test
+    fun keepingTheSameLookTwiceReturnsTheOriginalStyleEvenWithNewFraming() = runTest {
+        val disk = phone()
+        val local = styles(disk)
+        val framed = recipe.copy(picture = recipe.picture.copy(zoom = 50, panX = 80))
+        val saved = requireNotNull(local.keep(framed).dataOrNull())
+        val other = requireNotNull(local.keep(CardRecipe(CardStyle.HALF.look)).dataOrNull())
+        val again = local.keep(recipe.copy(look = saved.look)).dataOrNull()
+
+        assertEquals(saved, again)
+        assertEquals(listOf(other, saved), local.styles.first())
+        assertEquals(2, disk.files.styles().changes.size)
+    }
+
+    @Test
     fun aStyleKeptBeforeTheServerUpdateReachesTheOtherPhoneAfterwards() = runTest {
         val disk = phone()
         val local = styles(disk)
@@ -98,8 +112,31 @@ class StyleDeliveryTest {
         assertEquals("Lava", styles(other).styles.first().single().name)
         assertEquals(id, styles(other).styles.first().single().id)
 
-        val chosen = recipe.copy(look = recipe.look.copy(style = id))
+        val chosen = recipe.copy(look = recipe.look.copy(style = id), picture = recipe.picture.copy(chosen = false))
         assertEquals(chosen, other.files.preferences().preferences(other.files.styles()).start)
+    }
+
+    @Test
+    fun undoPutsAStyleBetweenItsNeighboursEvenAfterSync() = runTest {
+        val disk = phone()
+        val local = styles(disk)
+        val sync = StyleDelivery(disk, server)
+
+        local.keep(recipe)
+
+        val middle = requireNotNull(local.keep(CardRecipe(CardStyle.HALF.look)).dataOrNull())
+
+        local.keep(CardRecipe(CardStyle.ETCHING.look))
+        assertTrue(sync.sync())
+
+        val before = local.styles.first()
+
+        local.delete(middle.id)
+        assertTrue(sync.sync())
+        local.undo(middle, before)
+        assertEquals(before, local.styles.first())
+        assertTrue(sync.sync())
+        assertEquals(before, styles(phone(disk.files)).styles.first())
     }
 
     @Test
@@ -128,10 +165,12 @@ class StyleDeliveryTest {
         local.chooseFirst(first.id)
         local.chooseFirst(second.id)
 
-        val chosen = local.styles.first().single { it.first }
+        val before = local.styles.first()
+        val chosen = before.single { it.first }
 
         local.delete(chosen.id)
         assertEquals(listOf(first), local.styles.first())
-        local.undo(chosen)
+        local.undo(chosen, before)
+        assertEquals(before, local.styles.first())
     }
 }

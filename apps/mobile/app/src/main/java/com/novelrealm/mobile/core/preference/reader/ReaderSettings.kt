@@ -46,6 +46,8 @@ data class ReaderSettings(
     val theme: ReaderTheme = ReaderTheme.LIGHT,
     val keepScreenOn: Boolean = true,
     val fullscreen: Boolean = true,
+    val volumeKeys: Boolean = false,
+    val volumeKeysInverted: Boolean = false,
     val margin: Int = 20,
     val inTextComments: Boolean = true,
     val inTextReactions: Boolean = true,

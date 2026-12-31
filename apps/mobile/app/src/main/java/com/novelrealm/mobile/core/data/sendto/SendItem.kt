@@ -7,40 +7,35 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.ui.avatar.identity
-import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import kotlinx.serialization.Serializable
 
-/** [Post.card] preserves the selected image while a shared post is waiting for its server response. */
+/** The preview and delivery carry the same item. */
 @Serializable
 internal sealed interface SendItem {
     val picture: CardSource? get() = when (this) {
         is Share -> CardSource.of(card, print)
-        is Post -> card
+        is Post -> null
     }
 
     @Serializable
-    data class Share(val card: MessageShareResponse, val print: CardPrint? = null) : SendItem
+    data class Share(val card: MessageShareResponse, val print: CardPrint? = null,
+        val quoteMessageId: Long? = null) : SendItem
 
     @Serializable
-    data class Post(val post: MessagePostResponse, val card: CardSource? = null) : SendItem
+    data class Post(val post: MessagePostResponse) : SendItem
 
     companion object {
         /** A quote of the member's own, or null while the server does not know it. */
         fun quote(source: CardSource): SendItem? = source.messageShare()?.let { Share(it, source.print) }
 
-        /** The post [id] by the card it shows: its bubble has the words until the server answers with the post. */
-        fun card(id: Long, card: ShownCard): SendItem = Post(MessagePostResponse(
-            postId = id,
-            available = true,
-            author = card.author?.let {
-                DirectMemberResponse(id = it.id, pseudo = it.pseudo, avatarUrl = it.avatarUrl, deleted = it.deleted)
-            },
-            excerpt = card.source.passage.original,
-            thumbnailUrl = null,
-            bookTitle = card.source.passage.novel,
-            spoilerHidden = false,
-            spoiler = false,
-        ), card.source)
+        /** The publication grants access to this print even after its private quote is gone. */
+        fun card(id: Long, source: CardSource): SendItem =
+            Share(source.passage.messageShare(source.quoteId).copy(quotePostId = id), source.print)
+
+        /** The source message grants access to its print. Only its id goes back to the server. */
+        fun message(id: Long, source: CardSource): SendItem =
+            Share(source.passage.messageShare(source.quoteId).copy(spoiler = source.spoiler), source.print,
+                quoteMessageId = id)
 
         /** A post as its bubble will show it, read from what the Fil already holds. */
         fun post(post: SocialPostResponse): SendItem = Post(MessagePostResponse(

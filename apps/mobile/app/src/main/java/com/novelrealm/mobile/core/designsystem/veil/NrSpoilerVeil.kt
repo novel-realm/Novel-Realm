@@ -20,10 +20,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.button.NrToolButton
@@ -31,26 +31,32 @@ import com.novelrealm.mobile.core.designsystem.button.NrToolSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.post
 
 private const val SCRIM = 0.9f
 
+enum class NrVeilPlacement { Line, Message, Post }
+
 /**
  * The one veil of the app, one line of text tall, as X marks sensitive content: « Au-delà de votre lecture · Afficher »
- * or « Spoiler · Afficher », in the size of the words around it, [style]. A tap on the line reveals, with no
- * confirmation.
+ * or « Spoiler · Afficher », in the size of the words around it. In a message only « Afficher » reveals,
+ * elsewhere the whole line does.
  */
 @Composable
 fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    placement: NrVeilPlacement = NrVeilPlacement.Line) {
+    val labelOnly = placement == NrVeilPlacement.Message
+    val type = MaterialTheme.typography
+    val style = if (placement == NrVeilPlacement.Post) type.post else type.bodyMedium
     val label = stringResource(reason.label)
     val colors = MaterialTheme.colorScheme
 
+    val reveal = stringResource(R.string.kit_spoiler_reveal_label)
+    val action = Modifier.clickable(onClickLabel = reveal, role = Role.Button, onClick = onReveal)
+
     // The line keeps the height of a line of text; the clip only rounds the press ripple.
     Row(
-        modifier.clip(NrShape.small)
-            .clickable(onClickLabel = stringResource(R.string.kit_spoiler_reveal_label), role = Role.Button,
-                onClick = onReveal)
-            .padding(vertical = NrSpace.hair),
+        modifier.clip(NrShape.small).then(if (labelOnly) Modifier else action).padding(vertical = NrSpace.hair),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -59,7 +65,7 @@ fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier
         Text(label, Modifier.weight(1f, fill = false), style = style.copy(fontStyle = FontStyle.Italic),
             color = colors.onSurfaceVariant)
         Text("·", style = style, color = colors.onSurfaceVariant)
-        Text(stringResource(R.string.kit_spoiler_reveal_label), style = style.copy(fontWeight = FontWeight.Medium),
+        Text(reveal, if (labelOnly) action else Modifier, style = style.copy(fontWeight = FontWeight.Medium),
             color = colors.primary)
     }
 }
@@ -84,17 +90,25 @@ enum class NrSpoilerStyle { Icon, Labelled, Comment }
 
 @Composable
 fun NrSpoilerToggle(spoiler: Boolean, modifier: Modifier = Modifier, style: NrSpoilerStyle = NrSpoilerStyle.Icon,
-    onToggle: () -> Unit) {
+    onToggle: (() -> Unit)?) {
+    val enabled = onToggle != null
+    val toggle = onToggle ?: {}
     val visible = style == NrSpoilerStyle.Comment && !spoiler
     val icon = if (visible) Icons.Outlined.Visibility else Icons.Filled.VisibilityOff
 
     if (style == NrSpoilerStyle.Labelled) {
-        NrToolButton(NrToolSpec(stringResource(R.string.common_spoiler_label), icon, checked = spoiler),
-            onToggle, modifier)
+        NrToolButton(NrToolSpec(stringResource(R.string.common_spoiler_label), icon, enabled = enabled,
+            checked = spoiler), toggle, modifier)
     } else {
-        val label = if (spoiler) R.string.kit_spoiler_remove_description else R.string.kit_spoiler_mark_description
+        val label = when {
+            !enabled -> R.string.common_spoiler_label
+            spoiler -> R.string.kit_spoiler_remove_description
+            else -> R.string.kit_spoiler_mark_description
+        }
 
-        NrIconButton(NrIconButtonSpec(stringResource(label), icon, checked = spoiler, highlighted = spoiler),
-            onToggle, modifier)
+        val state = if (enabled) NrButtonStatus.Ready else NrButtonStatus.Disabled
+
+        NrIconButton(NrIconButtonSpec(stringResource(label), icon, state = state, checked = spoiler,
+            highlighted = spoiler), toggle, modifier)
     }
 }

@@ -14,6 +14,7 @@ import com.novelrealm.module.account.directory.UserCardProjection;
 import com.novelrealm.module.discussion.feedback.CommentSummaryService;
 import com.novelrealm.module.discussion.feedback.CommentSummaryService.Feedback;
 import com.novelrealm.module.discussion.mention.MentionResponse;
+import com.novelrealm.module.discussion.message.CommentProjection.Mark;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 
@@ -45,7 +46,7 @@ class PassageCommentResponseService {
         return comments.stream()
                 .filter(PassageAnnotationEntity::isRoot)
                 .filter(root -> !root.isDeleted() || repliesByRoot.containsKey(root.getId()))
-                .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback))
+                .map(root -> toResponse(root, repliesByRoot.getOrDefault(root.getId(), List.of()), feedback, false))
                 .toList();
     }
 
@@ -54,27 +55,28 @@ class PassageCommentResponseService {
         var thread = Stream.concat(Stream.of(comment), replies.stream()).toList();
         var feedback = summaries.load(SourceKind.PASSAGE_COMMENT, thread, comment.getUserId(), hidden);
 
-        return toResponse(comment, replies, feedback);
+        return toResponse(comment, replies, feedback, false);
     }
 
     /** A comment just posted by {@code author}, which carries no reaction nor vote yet. */
     static PassageCommentResponse posted(
             PassageAnnotationEntity comment, UserCardProjection author, List<MentionResponse> kept) {
-        return toResponse(comment, List.of(), Feedback.posted(comment.getId(), author, kept));
+        return toResponse(comment, List.of(), Feedback.posted(comment.getId(), author, kept), false);
     }
 
     private static PassageCommentResponse toResponse(
-            PassageAnnotationEntity comment, List<PassageAnnotationEntity> replies, Feedback feedback) {
+            PassageAnnotationEntity comment, List<PassageAnnotationEntity> replies, Feedback feedback, boolean underSpoiler) {
+        var mark = new Mark(comment.isSpoiler(), underSpoiler);
         Long id = comment.getId();
         List<PassageCommentResponse> replyResponses = replies.stream()
                 .sorted(Comparator.comparing(PassageAnnotationEntity::getCreatedAt))
-                .map(reply -> toResponse(reply, List.of(), feedback))
+                .map(reply -> toResponse(reply, List.of(), feedback, !comment.isDeleted() && mark.effective()))
                 .toList();
 
         if (comment.isDeleted()) {
             return new PassageCommentResponse(
                     id, 0L, null, null, "", false, false, comment.getCreatedAt(), List.of(),
-                    null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replyResponses, false, true, false);
+                    null, null, null, null, null, List.of(), List.of(), 0L, 0L, 0, replyResponses, false, true, false, null);
         }
 
         var summary = feedback.of(comment);
@@ -85,7 +87,7 @@ class PassageCommentResponseService {
                 summary.pseudo(),
                 summary.avatarUrl(),
                 comment.getBody(),
-                comment.isSpoiler(),
+                mark.effective(),
                 summary.mine(),
                 comment.getCreatedAt(),
                 summary.mentions(),
@@ -100,6 +102,6 @@ class PassageCommentResponseService {
                 summary.votes().dislikes(),
                 summary.votes().myVote(),
                 replyResponses,
-                summary.deletedAuthor(), false, comment.isEdited());
+                summary.deletedAuthor(), false, comment.isEdited(), mark.ownSpoiler());
     }
 }

@@ -37,10 +37,7 @@ class NewChapterDownloads(
     }
 
     private suspend fun unread(novel: Novel, newChapters: List<Chapter>): List<Chapter> {
-        val readNumbers = chaptersOf(novel.id).asSequence()
-            .filter { it.read && it.isRecognizedNumber }
-            .map { it.chapterNumber }
-            .toSet()
+        val readNumbers = chaptersOf(novel.id).readNumbers()
 
         return newChapters.filterNot { it.chapterNumber in readNumbers }
     }
@@ -54,3 +51,6 @@ class NewChapterDownloads(
         return !filter.isActive || filter.accepts(categoriesOf(novel.id).map { it.id })
     }
 }
+
+internal fun List<Chapter>.readNumbers(): Set<Double> =
+    asSequence().filter { it.read && it.isRecognizedNumber }.mapTo(HashSet()) { it.chapterNumber }

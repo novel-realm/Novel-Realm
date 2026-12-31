@@ -2,7 +2,6 @@ package com.novelrealm.mobile.feature.settings.library
 
 import androidx.compose.runtime.Immutable
 import com.novelrealm.mobile.core.data.category.Category
-import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 
 /** The category a novel entering the library joins: the dialog's choice while [ask], else [defaultCategory]. */
@@ -25,24 +24,23 @@ data class LibraryUpdateChoice(
 )
 
 @Immutable
-data class ChapterSwipeChoices(
+data class ChapterBehavior(
     val toStart: ChapterSwipe = ChapterSwipe.ToggleBookmark,
     val toEnd: ChapterSwipe = ChapterSwipe.ToggleRead,
+    val markDuplicates: Set<String> = emptySet(),
+    val hideMissing: Boolean = false,
 )
 
 @Immutable
 data class SettingsLibraryUiState(
     val categories: List<Category> = emptyList(),
-    val displayMode: LibraryDisplayMode = LibraryDisplayMode.default,
     val categoryDefault: CategoryDefault = CategoryDefault(),
     val categorizedDisplay: Boolean = false,
     val update: LibraryUpdateChoice = LibraryUpdateChoice(),
-    val swipes: ChapterSwipeChoices = ChapterSwipeChoices(),
+    val behavior: ChapterBehavior = ChapterBehavior(),
 )
 
 sealed interface SettingsLibraryAction {
-    data class SetDisplayMode(val mode: LibraryDisplayMode) : SettingsLibraryAction
-
     /** The uuid of the category new novels join, empty for the default one, or [ASK_CATEGORY] for the dialog. */
     data class SetDefaultCategory(val choice: String) : SettingsLibraryAction
 
@@ -51,6 +49,10 @@ sealed interface SettingsLibraryAction {
     data class SetSwipeToStart(val swipe: ChapterSwipe) : SettingsLibraryAction
 
     data class SetSwipeToEnd(val swipe: ChapterSwipe) : SettingsLibraryAction
+
+    data class SetMarkDuplicates(val choices: Set<String>) : SettingsLibraryAction
+
+    data class SetHideMissing(val enabled: Boolean) : SettingsLibraryAction
 
     data class SetUpdateInterval(val hours: Int) : SettingsLibraryAction
 

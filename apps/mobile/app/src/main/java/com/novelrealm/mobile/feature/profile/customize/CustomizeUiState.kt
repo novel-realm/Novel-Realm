@@ -15,10 +15,12 @@ data class CustomizeDraft(
     val showComments: Boolean,
     val showStats: Boolean,
     val shareLibrary: Boolean,
+    val sharedIds: Set<Long>,
 ) {
     companion object {
         fun of(preferences: SocialPreferencesResponse) = CustomizeDraft(preferences.accent?.ifEmpty { null },
-            preferences.showComments, preferences.showStats, preferences.shareLibrary)
+            preferences.showComments, preferences.showStats,
+            preferences.shareLibrary && preferences.sharedShelfIds.isNotEmpty(), preferences.sharedShelfIds.toSet())
     }
 }
 
@@ -54,6 +56,8 @@ sealed interface CustomizeAction {
     /** Sharing turned on for the first time goes through the choice of the shelves instead. */
     data class ShareLibrary(val shared: Boolean) : CustomizeAction
 
+    data class ChooseShelves(val ids: List<Long>) : CustomizeAction
+
     data object Save : CustomizeAction
 }
 
@@ -69,7 +73,8 @@ internal fun CustomizeDraft.apply(action: CustomizeAction): CustomizeDraft = whe
     is CustomizeAction.SetAccent -> copy(accent = action.accent)
     is CustomizeAction.ShowComments -> copy(showComments = action.shown)
     is CustomizeAction.ShowStats -> copy(showStats = action.shown)
-    is CustomizeAction.ShareLibrary -> copy(shareLibrary = action.shared)
+    is CustomizeAction.ShareLibrary -> copy(shareLibrary = action.shared && sharedIds.isNotEmpty())
+    is CustomizeAction.ChooseShelves -> copy(sharedIds = action.ids.toSet(), shareLibrary = action.ids.isNotEmpty())
     CustomizeAction.Load, CustomizeAction.Save -> this
 }
 
@@ -82,23 +87,19 @@ internal fun CustomizeDraft.patch(base: SocialPreferencesResponse): SocialPrefer
     return SocialPreferencesRequest(accent = accent.orEmpty().takeIf { accent != origin.accent },
         showComments = showComments.takeIf { it != origin.showComments },
         showStats = showStats.takeIf { it != origin.showStats },
-        shareLibrary = shareLibrary.takeIf { it != origin.shareLibrary })
+        shareLibrary = shareLibrary.takeIf { it != origin.shareLibrary },
+        sharedShelfIds = sharedIds.takeIf { it != origin.sharedIds }?.sorted())
 }
 
-/**
- * The draft over preferences the server changed meanwhile, as after the shelves screen turned the sharing on: a choice
- * the owner left alone follows the server, one they changed stays theirs.
- */
-internal fun CustomizeDraft.rebase(old: CustomizeDraft, new: CustomizeDraft) = CustomizeDraft(
-    accent = if (accent == old.accent) new.accent else accent,
-    showComments = if (showComments == old.showComments) new.showComments else showComments,
-    showStats = if (showStats == old.showStats) new.showStats else showStats,
-    shareLibrary = if (shareLibrary == old.shareLibrary) new.shareLibrary else shareLibrary,
-)
+internal fun CustomizeDraft.rebase(old: CustomizeDraft, new: CustomizeDraft): CustomizeDraft {
+    val ids = (new.sharedIds - (old.sharedIds - sharedIds)) + (sharedIds - old.sharedIds)
+    val sharing = if (shareLibrary == old.shareLibrary) new.shareLibrary else shareLibrary
 
-/** Who sees a tab the owner may open to members, said under its switch. */
-internal fun audienceLabel(shown: Boolean, privateProfile: Boolean): Int = when {
-    !shown -> com.novelrealm.mobile.R.string.profile_audience_only_you
-    privateProfile -> com.novelrealm.mobile.R.string.profile_audience_followers
-    else -> com.novelrealm.mobile.R.string.profile_audience_all_members
+    return CustomizeDraft(
+        accent = if (accent == old.accent) new.accent else accent,
+        showComments = if (showComments == old.showComments) new.showComments else showComments,
+        showStats = if (showStats == old.showStats) new.showStats else showStats,
+        shareLibrary = sharing && ids.isNotEmpty(),
+        sharedIds = ids,
+    )
 }

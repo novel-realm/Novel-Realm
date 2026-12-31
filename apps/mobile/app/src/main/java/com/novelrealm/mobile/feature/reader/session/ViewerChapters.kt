@@ -22,12 +22,15 @@ data class ViewerChapters(
     /** The rank of [currChapter] in its novel's list, from 1, and the size of that list. */
     val rank: Int,
     val count: Int,
-)
+    val listPending: Boolean = false,
+) {
+    val isLast: Boolean get() = count > 0 && !listPending && nextChapter == null
+}
 
 /** The chapter of [chapterId] with its neighbours in [chapters], or null when the list does not hold it. */
-fun viewerChapters(chapters: List<Chapter>, chapterId: Long): ViewerChapters? {
+fun viewerChapters(chapters: List<Chapter>, chapterId: Long, listPending: Boolean = false): ViewerChapters? {
     val index = chapters.indexOfFirst { it.id == chapterId }.takeIf { it >= 0 } ?: return null
 
     return ViewerChapters(chapters[index], chapters.getOrNull(index - 1), chapters.getOrNull(index + 1), index + 1,
-        chapters.size)
+        chapters.size, listPending)
 }

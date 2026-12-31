@@ -2,19 +2,60 @@ package com.novelrealm.mobile.feature.reader.session
 
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
+import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.database.SEED_TIME
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkChapter
+import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.database.novel
+import com.novelrealm.mobile.feature.reader.chapter.READER_FAMILY
 import com.novelrealm.mobile.feature.reader.chapter.ReaderTestbed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderChapterLoaderTest {
+
+    @Test
+    fun theOnlyChapterOnThePhoneIsNotLastWhenTheListFindsAnotherAfterIt() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+        val novel = bed.database.novel()
+        val opened = checkNotNull(loader.chapter(bed.database.chapters(novel.id, 1).single().id))
+        val next = networkChapter(novel.id, 2).copy(sourceOrder = 0)
+        bed.completeList = { _, _ ->
+            ChapterListRepository(bed.database.handler).updateFromRemote(ChapterListChange(added = listOf(next)))
+        }
+
+        assertFalse(loader.viewerChapters(opened).isLast)
+
+        val listed = checkNotNull(loader.completedChapters(opened))
+        val following = checkNotNull(listed.nextChapter)
+
+        assertEquals(next.url, following.url)
+        assertFalse(listed.isLast)
+        assertTrue(loader.viewerChapters(opened.copy(chapter = following)).isLast)
+    }
+
+    @Test
+    fun aTranslationUsesTheListingLanguageAndSharesTheFamilyDownload() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        val handler = bed.database.handler
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+
+        handler.write { database.sourceQueries.upsert(2, "french", READER_FAMILY, "Translation", "fr") }
+
+        val novel = NovelRepository(handler).insertNetworkNovel(listOf(networkNovel().copy(variant = 2))).single()
+        val chapter = checkNotNull(loader.chapter(bed.database.chapters(novel.id, 1).single().id))
+
+        assertEquals("fr", chapter.language)
+        assertEquals(READER_FAMILY, loader.request(chapter).chapter.familyKey)
+    }
 
     @Test
     fun aChapterTheSiteRemovedLeadsToTheOnesAroundItAndTheyLeadBackToIt() = runTest {

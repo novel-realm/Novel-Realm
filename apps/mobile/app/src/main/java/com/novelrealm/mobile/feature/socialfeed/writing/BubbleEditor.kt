@@ -193,7 +193,7 @@ private fun Modifier.stretch(motion: BubbleMotion) = layout { measurable, constr
 
 private class FieldFrame(motion: BubbleMotion, text: BubbleText) {
     val full = motion.full
-    val bar = motion.writing < HALF && text.value.text.isEmpty()
+    val bar = motion.writing < HALF && text.value.text.isBlank()
     val inset = if (bar) NrSpace.md else NrLayout.resultPadding
     val face = when {
         full -> NrSocialGeometry.avatar

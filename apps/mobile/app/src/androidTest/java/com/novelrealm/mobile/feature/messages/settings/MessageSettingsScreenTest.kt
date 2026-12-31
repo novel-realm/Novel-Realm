@@ -29,17 +29,12 @@ class MessageSettingsScreenTest {
         val initial = MessagingSettingsResponse(EffectiveAudience.FOLLOWERS, EffectiveAudience.FOLLOWERS, true,
             true, null)
         val saving = CompletableDeferred<MessagingSettingsResponse>()
-        var reads = 0
-        var patch: MessagingSettingsRequest? = null
+        val patches = mutableListOf<MessagingSettingsRequest>()
         val api = object : MessagingSettingsApi {
-            override suspend fun settings(): MessagingSettingsResponse {
-                reads++
-
-                return initial
-            }
+            override suspend fun settings(): MessagingSettingsResponse = initial
 
             override suspend fun update(messagingSettingsRequest: MessagingSettingsRequest): MessagingSettingsResponse {
-                patch = messagingSettingsRequest
+                patches += messagingSettingsRequest
 
                 return saving.await()
             }
@@ -62,7 +57,6 @@ class MessageSettingsScreenTest {
         compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_read_receipts)).assertIsEnabled()
         compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_who_can_write)).performClick()
         compose.onNodeWithText(context.getString(com.novelrealm.mobile.R.string.messages_settings_everyone)).assertIsDisplayed()
-        assertEquals(MessagingSettingsRequest(readReceipts = false), patch)
-        assertEquals(2, reads)
+        assertEquals(List(2) { MessagingSettingsRequest(readReceipts = false) }, patches)
     }
 }

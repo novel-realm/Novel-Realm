@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.UUID;
 
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -51,6 +54,74 @@ class QuotePrintControllerMessageIntegrationTest extends QuotePrintControllerUpl
         assertThat(jdbc.sql("SELECT count(photo_url) FROM quote_print WHERE owner_id = ?").param(users.getFirst())
                 .query(Long.class).single()).isZero();
         assertThat(exchange(get(message + "/anchor?reveal=true"), stranger, 200).at("/textHash").asString()).isEqualTo("hash");
+    }
+
+    @Test
+    void forwardingKeepsTheExactPrintItsMarkAndAnchorAfterTheQuoteAndFirstMessageAreGone() throws Exception {
+        var print = upload(RECIPE, true);
+        String messages = conversation() + "/messages";
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "objectId", quote);
+        long source = json(owner, messages, body, 201).get("id").asLong();
+        upload(RECIPE.replace("new-pen", "next-pen"), true);
+        exchange(put("/api/quotes/" + quote + "/spoiler"), owner, 204);
+        exchange(delete("/api/quotes/" + quote), owner, 204);
+
+        long copy = forward(stranger, messages, source);
+        long mine = forward(owner, messages, source);
+        exchange(delete(messages + "/" + source + "/everyone"), owner, 204);
+
+        for (long id : new long[] {copy, mine}) {
+            var received = exchange(get(messages + "/" + id + "?reveal=true"), stranger, 200);
+
+            var frozen = (ObjectNode) received.at("/share/print");
+            var expected = (ObjectNode) shared(print);
+
+            assertThat(frozen.without("imageUrl")).isEqualTo(expected.without("imageUrl"));
+            assertThat(received.at("/share/spoiler").asBoolean()).isTrue();
+            assertThat(exchange(get(messages + "/" + id + "/anchor?reveal=true"), stranger, 200)
+                    .at("/textHash").asString()).isEqualTo("hash");
+        }
+
+        expire();
+        assertThat(stored(print.get("imageUrl").asString())).exists();
+    }
+
+    private long forward(String sender, String messages, long source) throws Exception {
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "quoteMessageId", source);
+
+        return json(sender, messages, body, 201).get("id").asLong();
+    }
+
+    @Test
+    void theFileNameOnAForwardedCardDoesNotIdentifyTheFirstSender(@Autowired MockMvc mvc) throws Exception {
+        var print = upload(RECIPE, true);
+        String messages = conversation() + "/messages";
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "objectId", quote);
+        long source = json(owner, messages, body, 201).get("id").asLong();
+        long id = forward(stranger, messages, source);
+
+        var copy = exchange(get(messages + "/" + id), stranger, 200).at("/share/print");
+
+        String path = copy.get("imageUrl").asString();
+        assertThat(path).doesNotContain("/u" + users.getFirst() + "-");
+        assertThat(copy.get("id")).isEqualTo(print.get("id"));
+        assertThat(mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray())
+                .isEqualTo(Files.readAllBytes(stored(print.get("imageUrl").asString())));
+
+        String prefix = path.substring(0, path.lastIndexOf('/') + 1);
+        String photo = print.get("photoUrl").asString();
+        mvc.perform(get(prefix + UUID.randomUUID() + ".jpg")).andExpect(status().isNotFound());
+        mvc.perform(get(prefix + photo.substring(photo.indexOf('-', photo.lastIndexOf('/')) + 1))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void knowingThePrintDoesNotGiveAnotherMemberTheQuote() throws Exception {
+        var print = upload(RECIPE, false);
+        String messages = conversation() + "/messages";
+        var body = Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "objectId", quote, "printId", print.get("id").asLong());
+
+        json(stranger, messages, body, 404);
+        json(stranger, messages, Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "printId", print.get("id").asLong()), 400);
     }
 
     @Test

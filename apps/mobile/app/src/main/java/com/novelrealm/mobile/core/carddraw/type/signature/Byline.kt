@@ -12,6 +12,7 @@ import java.util.Locale
 private const val SCALE_FLOOR = .75f
 private const val JOIN_GAP = 18f
 private const val INLINE_PADDING = 44f
+private const val JOIN = " · "
 
 private data class Face(
     val voice: CardVoice,
@@ -38,7 +39,10 @@ private val plain = Pairing(Face(CardVoice.MODERN, 650, 32f, -.5f), Face(CardVoi
 private val tall = Pairing(Face(CardVoice.POSTER, 400, 40f, 2f), Face(CardVoice.POSTER, 400, 36f, 2f), 44f, true, true)
 private val tech = Pairing(Face(CardVoice.SYSTEM, 500, 33f, 0f), Face(CardVoice.SYSTEM, 500, 30f, 0f), 42f)
 
-internal class CreditText(private val text: String, private val paint: TextPaint, val width: Float) {
+internal class CreditText(private val parts: List<String>, private val paint: TextPaint) {
+    val text = parts.joinToString(JOIN)
+    val width = paint.measureText(text)
+
     fun draw(canvas: Canvas, x: Float, y: Float, color: Int) {
         if (text.isEmpty()) return
 
@@ -49,9 +53,18 @@ internal class CreditText(private val text: String, private val paint: TextPaint
         if (width <= available) return this
 
         val smaller = TextPaint(paint).apply { textSize *= maxOf(SCALE_FLOOR, available / width) }
-        val label = TextUtils.ellipsize(text, smaller, available, TextUtils.TruncateAt.END).toString()
+        val labels = parts.toMutableList()
+        var room = available - smaller.measureText(JOIN) * (parts.size - 1)
 
-        return CreditText(label, smaller, smaller.measureText(label))
+        // Fit short credits first so the longer ones share the remaining room.
+        parts.indices.sortedBy { smaller.measureText(parts[it]) }.forEachIndexed { used, index ->
+            val share = room.coerceAtLeast(0f) / (parts.size - used)
+
+            labels[index] = TextUtils.ellipsize(parts[index], smaller, share, TextUtils.TruncateAt.END).toString()
+            room -= smaller.measureText(labels[index])
+        }
+
+        return CreditText(labels, smaller)
     }
 }
 
@@ -83,28 +96,28 @@ internal fun CardJob.byline(voice: CardVoice): Byline {
     }
 
     val show = recipe.credits
-    val name = if (show.title) title else ""
+    val name = if (show.title) subject.title else ""
     val chapter = if (show.chapterTitle) subject.titledChapter else subject.chapter
     val details = listOfNotNull(
         chapter.takeIf { show.chapter },
         subject.author.takeIf { show.author },
         subject.reader.takeIf { show.reader },
-    ).filter(String::isNotBlank).joinToString(" · ")
+    ).filter(String::isNotBlank)
 
     return Byline(
-        family.title.label(pictures.fonts, name, family.capitals),
+        family.title.label(pictures.fonts, listOf(name), family.capitals),
         family.detail.label(pictures.fonts, details, family.upperDetail),
         if (name.isEmpty()) 0f else family.step,
     )
 }
 
-private fun Face.label(fonts: CardFonts, raw: String, caps: Boolean): CreditText {
-    val text = (if (caps) raw.uppercase(Locale.ENGLISH) else raw).replace('\n', ' ')
+private fun Face.label(fonts: CardFonts, raw: List<String>, caps: Boolean): CreditText {
+    val parts = raw.map { (if (caps) it.uppercase(Locale.ENGLISH) else it).replace('\n', ' ') }
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = fonts.face(voice, weight, italic)
         textSize = size
         letterSpacing = tracking / size
     }
 
-    return CreditText(text, paint, paint.measureText(text))
+    return CreditText(parts, paint)
 }

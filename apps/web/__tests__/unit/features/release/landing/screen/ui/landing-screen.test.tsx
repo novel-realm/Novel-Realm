@@ -1,9 +1,8 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LandingScreen } from '@/features/release/landing/screen/ui/landing-screen'
 import type { LatestReleaseResponse } from '@/lib/api/schema'
-import { renderWithClient } from '../../../../../../support/render-with-client'
+import { openSite } from '../../../../../../support/open-site'
 import { stubApi } from '../../../../../../support/stub-api'
 
 const RELEASE: LatestReleaseResponse = {
@@ -36,7 +35,7 @@ afterEach(() => {
 
 describe('LandingScreen', () => {
   it('names the latest version and links its APK wherever it offers the download', async () => {
-    renderWithClient(<LandingScreen />)
+    await openSite('/')
 
     expect(await screen.findByText('Gratuit, version 1.11.0')).toBeInTheDocument()
     expect(addressesOf(/^Télécharger/)).toEqual([RELEASE.apkUrl, RELEASE.apkUrl, RELEASE.apkUrl])
@@ -48,7 +47,7 @@ describe('LandingScreen', () => {
   ])('leads to the releases of GitHub when the server %s', async (_, answers) => {
     const fetchMock = stubApi(answers)
 
-    renderWithClient(<LandingScreen />)
+    await openSite('/')
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalled()
     })
@@ -57,17 +56,17 @@ describe('LandingScreen', () => {
     expect(addressesOf(/^Télécharger/)).toEqual([LATEST_RELEASE_PAGE, LATEST_RELEASE_PAGE, LATEST_RELEASE_PAGE])
   })
 
-  it('opens in the language of the browser, in English when it has no other', () => {
+  it('opens in the language of the browser, in English when it has no other', async () => {
     browserSpeaks('de-DE')
 
-    renderWithClient(<LandingScreen />)
+    await openSite('/')
 
     expect(screen.getByRole('heading', { name: 'Just one more chapter.' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
   })
 
   it('changes its texts and its captures with the language, both ways', async () => {
-    renderWithClient(<LandingScreen />)
+    await openSite('/')
 
     await userEvent.click(screen.getByRole('button', { name: 'English' }))
 
@@ -84,8 +83,8 @@ describe('LandingScreen', () => {
     )
   })
 
-  it('leads to the community from its bar and from its footer', () => {
-    renderWithClient(<LandingScreen />)
+  it('leads to the community from its bar and from its footer', async () => {
+    await openSite('/')
 
     expect(addressesOf(/^Discord$/)).toEqual(['https://discord.gg/dSVEQmu8nW', 'https://discord.gg/dSVEQmu8nW'])
     expect(screen.getAllByRole('link', { name: 'GitHub' })).toHaveLength(2)

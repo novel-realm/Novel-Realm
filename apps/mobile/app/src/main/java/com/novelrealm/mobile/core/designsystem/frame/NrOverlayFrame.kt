@@ -30,13 +30,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -59,6 +63,8 @@ import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+import com.novelrealm.mobile.core.designsystem.theme.NovelRealmTheme
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 @Composable
 internal fun NrImmersiveFrame(
@@ -71,7 +77,21 @@ internal fun NrImmersiveFrame(
     val sides = Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
 
     Box(modifier.fillMaxSize().background(frame.background)) {
-        NrContentState(feedback, PaddingValues(NrSpace.none), content)
+        val padding = PaddingValues(NrSpace.none)
+
+        if (frame.foreground.isSpecified && feedback.phase != NrPhase.Content) {
+            val owner = feedback.appearance ?: materialAppearance()
+            val dark = frame.background.luminance() < frame.foreground.luminance()
+
+            NovelRealmTheme(owner.copy(dark = dark)) {
+                CompositionLocalProvider(LocalContentColor provides frame.foreground) {
+                    NrContentState(feedback, padding, content)
+                }
+            }
+        } else {
+            NrContentState(feedback, padding, content)
+        }
+
         // The bars include their insets in the slide and fade. With no bar, the messages still clear the system UI.
         Column(Modifier.align(Alignment.TopCenter)) {
             Box {

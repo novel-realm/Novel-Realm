@@ -418,6 +418,16 @@ BEGIN
         author := NEW.author_id;
     ELSE
         author := NEW.sender_id;
+
+        -- The API checks the source message against today's access rules. Only the same passage and print
+        -- from a conversation of this sender can travel without the live quote.
+        IF NEW.print_id IS NOT NULL AND EXISTS (
+            SELECT FROM dm_message m JOIN dm_member mine ON mine.conversation_id = m.conversation_id
+            WHERE m.print_id = NEW.print_id AND m.quote_id = NEW.quote_id AND m.removed_at IS NULL
+                AND mine.user_id = author
+        ) THEN
+            RETURN NEW;
+        END IF;
     END IF;
     NEW.print_id := coalesce(NEW.print_id, shared_quote_print(NEW.quote_id));
     IF NOT EXISTS (SELECT FROM quote_print WHERE id = NEW.print_id AND quote_id = NEW.quote_id AND owner_id = author) THEN
@@ -1029,13 +1039,16 @@ LANGUAGE sql STABLE AS $$
     FROM comment_authors(source, message) author
 $$;
 
--- An excerpt belongs to one message. The root never contributes words or a mark to a reply.
+-- A reply shown outside its thread keeps the protection of its live root.
 CREATE OR REPLACE FUNCTION comment_marked(source text, message bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$
     SELECT coalesce(CASE source
-        WHEN 'POST_COMMENT' THEN (SELECT spoiler FROM social_reply WHERE id = message)
-        WHEN 'CHAPTER_COMMENT' THEN (SELECT spoiler FROM chapter_comment WHERE id = message)
-        WHEN 'PASSAGE_COMMENT' THEN (SELECT spoiler FROM passage_annotation WHERE id = message)
+        WHEN 'POST_COMMENT' THEN (SELECT c.spoiler OR p.spoiler FROM social_reply c
+            LEFT JOIN social_reply p ON p.id = c.parent_id AND p.deleted_at IS NULL WHERE c.id = message)
+        WHEN 'CHAPTER_COMMENT' THEN (SELECT c.spoiler OR p.spoiler FROM chapter_comment c
+            LEFT JOIN chapter_comment p ON p.id = c.parent_id AND p.deleted_at IS NULL WHERE c.id = message)
+        WHEN 'PASSAGE_COMMENT' THEN (SELECT c.spoiler OR p.spoiler FROM passage_annotation c
+            LEFT JOIN passage_annotation p ON p.id = c.parent_id AND p.deleted_at IS NULL WHERE c.id = message)
         END, false)
 $$;
 
@@ -1128,12 +1141,14 @@ CREATE TABLE IF NOT EXISTS dm_message (
         WHEN 'GIF' THEN gif_url IS NOT NULL
         WHEN 'NOVEL' THEN novel_id IS NOT NULL
         WHEN 'CHAPTER' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL
-        WHEN 'QUOTE' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL AND quote_id IS NOT NULL AND quote_text IS NOT NULL
+        WHEN 'QUOTE' THEN CASE WHEN post_id IS NULL
+            THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL AND quote_id IS NOT NULL AND quote_text IS NOT NULL
+            ELSE novel_id IS NULL AND chapter_id IS NULL AND quote_id IS NULL AND quote_text IS NULL END
         WHEN 'POST' THEN post_id IS NOT NULL END)
 );
 
 CREATE OR REPLACE TRIGGER dm_message_print BEFORE INSERT ON dm_message
-    FOR EACH ROW WHEN (NEW.kind = 'QUOTE' AND NEW.removed_at IS NULL) EXECUTE FUNCTION bind_quote_print();
+    FOR EACH ROW WHEN (NEW.kind = 'QUOTE' AND NEW.post_id IS NULL AND NEW.removed_at IS NULL) EXECUTE FUNCTION bind_quote_print();
 CREATE INDEX IF NOT EXISTS dm_message_print ON dm_message (print_id) WHERE print_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dm_message_quote ON dm_message (quote_id) WHERE quote_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dm_message_post ON dm_message (post_id) WHERE post_id IS NOT NULL;
@@ -1455,7 +1470,7 @@ LANGUAGE sql STABLE AS $$
         WHEN entry.removed_at IS NOT NULL THEN false
         WHEN entry.sender_id = viewer THEN true
         WHEN dm_marked(entry) THEN false
-        WHEN entry.kind = 'POST' THEN EXISTS (
+        WHEN entry.post_id IS NOT NULL THEN EXISTS (
             SELECT 1 FROM social_post p
             LEFT JOIN quote_print q ON q.id = p.print_id
             LEFT JOIN review r ON r.id = p.review_id
@@ -1569,7 +1584,8 @@ LANGUAGE sql STABLE AS $$
     CROSS JOIN LATERAL (SELECT CASE WHEN n.reply_id IS NULL THEN coalesce(p.body, '') ELSE coalesce(nullif(r.body, ''), 'GIF') END AS words) excerpt
     WHERE p.id = n.post_id AND (r.id IS NOT NULL OR n.kind IN ('FOLLOWED_POST', 'POST_MENTION', 'POST_LIKE'))
         AND spoiler_excerpt_open(n.user_id, coalesce(r.author_id, p.author_id), p.chapter_id,
-            CASE WHEN r.id IS NULL THEN social_post_marked(p.is_spoiler, q.spoiler, v.spoiler) ELSE r.spoiler END)
+            CASE WHEN r.id IS NULL THEN social_post_marked(p.is_spoiler, q.spoiler, v.spoiler)
+                ELSE comment_marked('POST_COMMENT', r.id) END)
 $$;
 
 -- The vote for is the heart of a comment under a post. An emoji put there stands behind no line.
@@ -1893,5 +1909,8 @@ INSERT INTO schema_migration (name) VALUES
     ('2026-12-27_53_post_comments.sql'),
     ('2026-12-27_54_message_spoilers.sql'),
     ('2026-12-29_55_answer_hearts.sql'),
-    ('2026-12-30_56_quote_prints.sql')
+    ('2026-12-30_56_quote_prints.sql'),
+    ('2026-12-31_57_published_cards.sql'),
+    ('2026-12-31_58_comment_spoilers.sql'),
+    ('2026-12-31_59_message_cards.sql')
 ON CONFLICT (name) DO NOTHING;

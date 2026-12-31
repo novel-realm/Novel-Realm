@@ -17,7 +17,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.Scene
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.app.attachment.AttachmentPanel
+import com.novelrealm.mobile.app.attachment.rememberAttachmentPanel
 import com.novelrealm.mobile.app.navigation.book.BookOpenerPanel
 import com.novelrealm.mobile.app.navigation.book.BookTap
 import com.novelrealm.mobile.app.navigation.book.rememberBookTap
@@ -33,6 +33,7 @@ import com.novelrealm.mobile.app.navigation.library.libraryDestinations
 import com.novelrealm.mobile.app.navigation.member.memberDestinations
 import com.novelrealm.mobile.app.navigation.messages.messageDestinations
 import com.novelrealm.mobile.app.navigation.novel.novelDestinations
+import com.novelrealm.mobile.app.navigation.reader.ReaderInputs
 import com.novelrealm.mobile.app.navigation.reader.readerDestinations
 import com.novelrealm.mobile.app.navigation.settings.preferenceDestinations
 import com.novelrealm.mobile.app.navigation.webview.webViewDestinations
@@ -56,6 +57,7 @@ import com.novelrealm.mobile.core.designsystem.motion.enter
 import com.novelrealm.mobile.core.designsystem.motion.exit
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.ui.attachment.drawer.AttachmentPanel
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteEntries
 import com.novelrealm.mobile.core.ui.backstack.rememberRouteStack
@@ -114,7 +116,8 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
     val books: (CommunityBook) -> Unit = remember(tap) { { tap.value = BookTap(it) } }
 
     val sending = rememberSending()
-    val bubble = BubbleNavigation({ request, exit -> AttachmentPanel(request, exit) },
+    val attachments = rememberAttachmentPanel()
+    val bubble = BubbleNavigation(attachments,
         { stack.pushSingleTop(PublicProfileRoute(it)) }) {
         if (stack.top !is ReaderRoute) stack.showInShell(ShellPlace.Feed)
     }
@@ -127,7 +130,8 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
         BubbleScreen(bubble, stack.routes.lastIndex) { host ->
             stack.ExternalNavigation(navigation, host, books) { notice.value = it }
 
-            val inputs = RootInputs(navigation.onLogout, appearance, sending, books, navigation.openNotice, host)
+            val inputs = RootInputs(navigation.onLogout, appearance, sending, books, navigation.openNotice, host,
+                attachments)
 
             stack.AppBarsEffect(appearance.dark)
             AppStatePanel(immersive = stack.top.immersive) { RootDisplay(stack, inputs) }
@@ -179,9 +183,11 @@ internal fun RouteStack.ExternalNavigation(navigation: RootNavigation, host: Bub
  * What the root's destinations read when they compose; they are built once per back stack. [books] opens a book of
  * the community.
  */
-private data class RootInputs(val onLogout: () -> Unit, val appearance: NrAppearance, val sending: Sending,
+private data class RootInputs(val onLogout: () -> Unit, override val appearance: NrAppearance,
+    override val sending: Sending,
     val books: (CommunityBook) -> Unit,
-    val openNotice: (PushTarget) -> Unit, val bubble: BubbleNavigation.Host)
+    val openNotice: (PushTarget) -> Unit, val bubble: BubbleNavigation.Host,
+    override val attachments: AttachmentPanel) : ReaderInputs
 
 /** Whether a screen fills the phone with a ground of its own, on which the strips of the app's states draw nothing. */
 private val NavKey.immersive: Boolean
@@ -219,12 +225,12 @@ private fun EntryProviderScope<NavKey>.rootDestinations(stack: RouteStack, input
     settingsDestinations(stack, onLogout, inputs)
     memberDestinations(stack, { inputs.value.sending }, books, inputs.value.bubble.open)
     contentDestinations(stack, inputs.value.bubble.open)
-    messageDestinations(stack, books)
+    messageDestinations(stack, books, inputs.value.attachments)
     exploreDestinations(stack)
     migrationDestinations(stack)
     webViewDestinations(stack)
     cardDestinations(stack, { inputs.value.sending }, books)
-    readerDestinations(stack, { inputs.value.appearance }, { inputs.value.sending }, books)
+    readerDestinations(stack, inputs, books)
     libraryDestinations(stack)
 }
 

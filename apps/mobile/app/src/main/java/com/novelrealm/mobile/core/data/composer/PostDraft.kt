@@ -28,6 +28,7 @@ data class PostDraft(
     val review: DraftReview? = null,
     val gif: GifResponse? = null,
     val mentions: Map<Long, String> = emptyMap(),
+    val waitingForNetwork: Boolean = false,
 ) {
     internal fun keepUnsentEdits() = underNewKey().copy(earlierVersionPublished = true)
 
@@ -46,6 +47,10 @@ data class PostDraft(
         return PostDraft(card = card.takeIf { reviewId != null }, images = images, gif = gif,
             book = book?.takeUnless { it.locked }).takeUnless { it.isEmpty }
     }
+
+    /** Whether both posts carry the same quote or the same review. */
+    internal fun shares(other: PostDraft): Boolean =
+        (reviewId != null || card != null) && reviewId == other.reviewId && card?.quoteId == other.card?.quoteId
 
     internal fun withoutUploads() = copy(images = images.map { it.copy(mediaId = null) })
 

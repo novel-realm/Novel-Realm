@@ -8,10 +8,15 @@ import com.novelrealm.mobile.core.database.profile.ProfileKey
 import com.novelrealm.mobile.core.preference.account.SettingsFiles
 import com.novelrealm.mobile.core.preference.account.put
 import com.novelrealm.mobile.core.preference.synced.SyncedPreferenceKey
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,30 +39,78 @@ class PreferenceMirror(
 
     private val repository = SyncedPreferenceRepository(handler)
 
-    /** Mirrors into its file the values each profile opened holds, as the sync changes them. */
+    private val pending = ConcurrentHashMap<ProfileKey, ProfileChanges>()
+
+    private fun changes(profile: ProfileKey) = pending.computeIfAbsent(profile) { ProfileChanges(it) }
+
     fun start() {
         scope.launch {
-            handler.sessions.filterNotNull().collectLatest {
-                handler.onProfileOpen { profile ->
-                    handler.subscribeToList { sync_statusQueries.getPulledPreferences() }.collect { rows ->
-                        files.of(profile).take(decodedSettings(rows.associate { it.key to it.value_ }))
-                    }
-                }
+            handler.sessions.collectLatest { session ->
+                if (session != null) handler.onProfileOpen { profile -> changes(profile).mirror() }
             }
         }
     }
 
-    /**
-     * The member set [key] while [profile] was signed in: its value goes into that profile, which may open only after
-     * the session started, and never into another.
-     */
-    fun record(profile: ProfileKey, key: String) {
-        val kind = SyncedPreferenceKey.of(key)?.kind
-        val value = files.of(profile).all[key]?.let { raw -> kind?.let { encodedSetting(it, raw) } } ?: return
+    internal fun record(profile: ProfileKey, writes: Map<String, PreferenceWrite>) = changes(profile).record(writes)
 
-        scope.launch {
-            handler.sessions.first { it?.key == profile }
-            handler.onProfileOpen { open -> if (open == profile) repository.set(key, value) }
+    fun forget(profile: ProfileKey) {
+        pending.remove(profile)?.clear()
+    }
+
+    private inner class ProfileChanges(private val profile: ProfileKey) {
+        private val edits = MutableStateFlow(emptyMap<String, String>())
+
+        /** Read the latest batch after each write, even if another edit arrived before the observer could restart. */
+        suspend fun mirror() {
+            while (currentCoroutineContext().isActive) {
+                val batch = edits.value
+
+                if (batch.isEmpty()) {
+                    pullUntilEdited()
+                } else {
+                    repository.setAll(batch)
+                    edits.update { now -> now.filter { (key, value) -> batch[key] != value } }
+                }
+            }
+        }
+
+        /** Stop the old query on the first local change. Resume from a fresh snapshot after the write. */
+        private suspend fun pullUntilEdited() = coroutineScope {
+            val observer = launch { pull() }
+
+            edits.first { it.isNotEmpty() }
+            observer.cancel()
+        }
+
+        private suspend fun pull() {
+            handler.subscribeToList { sync_statusQueries.getPulledPreferences() }.collect { rows ->
+                val values = decodedSettings(rows.associate { it.key to it.value_ })
+
+                synchronized(this) {
+                    if (edits.value.isEmpty()) files.of(profile).take(values)
+                }
+            }
+        }
+
+        /** Publish the whole edit at once and keep the latest value per key until this profile can write it. */
+        @Synchronized
+        fun record(writes: Map<String, PreferenceWrite>) {
+            val file = files.of(profile)
+
+            file.edit { writes.values.forEach { write -> write() } }
+
+            val saved = file.all
+            val values = writes.keys.mapNotNull { key ->
+                val kind = SyncedPreferenceKey.of(key)?.kind ?: return@mapNotNull null
+
+                saved[key]?.let { encodedSetting(kind, it) }?.let { key to it }
+            }
+
+            edits.value += values
+        }
+
+        fun clear() {
+            edits.value = emptyMap()
         }
     }
 

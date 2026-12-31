@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.card.prints.styles
 
+import com.novelrealm.mobile.core.data.card.dressing.still
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.PictureSource
@@ -23,6 +24,13 @@ data class SavedStyle(
     val first: Boolean = false,
 )
 
+/** A saved look can be worn on another picture at any framing. Prefer the style just chosen among existing twins. */
+internal fun CardRecipe.matchingStyle(styles: List<SavedStyle>): SavedStyle? {
+    val matches = styles.filter { still(it.look) }
+
+    return matches.find { it.id == look.style } ?: matches.firstOrNull()
+}
+
 class CardStyles internal constructor(
     private val disk: CardDisk,
     private val name: (Int) -> String,
@@ -31,12 +39,14 @@ class CardStyles internal constructor(
     val styles = disk.observe(CardDisk.STYLES) { disk.access { styles().styles }.orEmpty() }
 
     suspend fun keep(recipe: CardRecipe): ApiResult<SavedStyle> = edit { book ->
+        if (recipe.matchingStyle(book.styles) != null) return@edit book
+
         val id = UUID.randomUUID().toString()
         val number = book.styles.maxOfOrNull { number(it.name) } ?: 0
         val painting = recipe.picture.painting?.takeIf { recipe.picture.source == PictureSource.PAINTING }
 
         book.add(SavedStyle(id, name(number + 1), recipe.look, painting))
-    }.map { it.styles.first() }
+    }.map { checkNotNull(recipe.matchingStyle(it.styles)) }
 
     suspend fun rename(id: String, name: String): ApiResult<Unit> {
         val trimmed = name.trim()
@@ -52,8 +62,8 @@ class CardStyles internal constructor(
 
     suspend fun delete(id: String): ApiResult<Unit> = change(id) { it.remove(id) }
 
-    suspend fun undo(style: SavedStyle): ApiResult<Unit> = edit { book ->
-        if (book.styles.any { it.id == style.id }) book else book.add(style)
+    suspend fun undo(style: SavedStyle, before: List<SavedStyle>): ApiResult<Unit> = edit { book ->
+        if (book.styles.any { it.id == style.id }) book else book.add(style).orderedLike(before)
     }.map { }
 
     private fun number(text: String): Int {

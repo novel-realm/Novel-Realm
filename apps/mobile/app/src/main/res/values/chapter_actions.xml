@@ -3,7 +3,6 @@
         <item quantity="one">Delete %1$d downloaded chapter?</item>
         <item quantity="other">Delete %1$d downloaded chapters?</item>
     </plurals>
-    <string name="settings_chapter_swipes_title">Chapter swipes</string>
     <string name="settings_chapter_swipe_left">Swipe left</string>
     <string name="settings_chapter_swipe_right">Swipe right</string>
     <string name="settings_chapter_swipe_none">No action</string>

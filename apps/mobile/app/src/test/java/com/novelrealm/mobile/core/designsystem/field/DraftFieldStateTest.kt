@@ -9,6 +9,16 @@ import org.junit.Test
 class DraftFieldStateTest {
 
     @Test
+    fun aRejectedInsertionPreservesTheCaretAndComposition() {
+        val before = TextFieldValue("Alice", TextRange(1), TextRange(0, 2))
+        val inserted = TextFieldValue("AXlice", TextRange(2))
+        val replaced = TextFieldValue("Anice", TextRange(2))
+
+        assertEquals(before, inserted.within(5, before))
+        assertEquals(replaced, replaced.within(5, before))
+    }
+
+    @Test
     fun aDraftSetFromOutsidePutsTheCursorAtItsEnd() {
         val field = DraftFieldState("")
 

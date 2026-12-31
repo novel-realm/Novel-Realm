@@ -228,6 +228,9 @@ class SocialInboxServiceIntegrationTest {
         assertThat(social.target(request, id).excerpt()).isNull();
 
         rows.read(reader, chapter);
+        assertThat(social.target(request, id).excerpt()).isNull();
+        jdbc.sql("UPDATE passage_annotation SET is_spoiler = false WHERE id = ?").param(root).update();
+
         assertThat(social.target(request, id).excerpt()).isEqualTo("The ending");
         jdbc.sql("UPDATE passage_annotation SET moderator_spoiler = true WHERE id = ?").param(reply).update();
 
@@ -302,9 +305,15 @@ class SocialInboxServiceIntegrationTest {
     }
 
     @Test
-    void anUnmarkedReplyUnderAMarkedCommentQuotesOnlyTheReply() throws Exception {
+    void neitherBellQuotesAnAnswerUnderAMarkedComment() throws Exception {
         long root = passageComment(opener, null, true);
         mention("PASSAGE_COMMENT", passageComment(neighbour, root, false), 3, "Le capitaine meurt");
+
+        assertThat(inbox().at("/items/0/excerpt").isNull()).isTrue();
+        assertThat(bell("").at("/content/0/excerpt").isNull()).isTrue();
+        assertThat(social.alerts(request, 0, 20).getFirst().excerpt()).isNull();
+
+        jdbc.sql("UPDATE passage_annotation SET is_spoiler = false WHERE id = ?").param(root).update();
 
         assertThat(inbox().at("/items/0/excerpt").asString()).isEqualTo("Le capitaine meurt");
         assertThat(bell("").at("/content/0/excerpt").asString()).isEqualTo("Le capitaine meurt");

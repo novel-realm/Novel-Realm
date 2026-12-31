@@ -50,7 +50,8 @@ private val GrowDownwards = TransformOrigin(0.5f, 0f)
 @Composable
 internal fun QuoteToolbar(viewport: SelectionViewportState, showComments: Boolean, onComment: (Int) -> Unit) {
     val quote = viewport.quote
-    val range = quote.drawn ?: return
+
+    val range = quote.drawn?.takeIf { quote.sentenceDrag == null } ?: return
     val text = remember(range, quote) { range.textIn(quote.blocks) }
     val length = text.trim(Character::isWhitespace).length
     val visible = quote.active && viewport.drag == null

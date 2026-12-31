@@ -26,7 +26,7 @@ internal data class CommentDraft(
     val reply: PassageCommentResponse? = null,
     val answers: ComposerTarget.Reply? = null,
 ) : UnsentDraft {
-    override val isEmpty: Boolean get() = text.isBlank() && gif == null
+    override val isEmpty: Boolean get() = !spoiler && text.isBlank() && gif == null
 }
 
 internal fun <R : Any> commentDrafts(folder: DraftFolder?, place: String, scope: CoroutineScope,

@@ -3,10 +3,6 @@ package com.novelrealm.mobile.feature.settings.downloads
 import com.novelrealm.mobile.core.data.category.CategoryRepository
 import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
-import com.novelrealm.mobile.core.data.download.queue.Download
-import com.novelrealm.mobile.core.data.download.work.DownloadQueueRepository
-import com.novelrealm.mobile.core.preference.settings.BasePreferences
-import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -26,20 +22,14 @@ class DownloadSettingsViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
-    private val basePreferences = BasePreferences(InMemoryPreferenceStore())
-
     private class Screen(val bed: DownloadTestbed, val viewModel: DownloadSettingsViewModel) {
         val state get() = viewModel.uiState.value
     }
 
-    private suspend fun TestScope.screen(prepare: suspend (DownloadTestbed) -> Unit = {}): Screen {
+    private suspend fun TestScope.screen(): Screen {
         val bed = DownloadTestbed.open(backgroundScope, UnconfinedTestDispatcher(testScheduler))
 
-        prepare(bed)
-
-        val queue = DownloadQueueRepository(bed.manager, { null }, bed.preferences)
-        val viewModel = DownloadSettingsViewModel(bed.preferences, basePreferences,
-            CategoryRepository(bed.db.handler), queue)
+        val viewModel = DownloadSettingsViewModel(bed.preferences, CategoryRepository(bed.db.handler))
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
@@ -55,12 +45,10 @@ class DownloadSettingsViewModelTest {
         assertTrue(screen.state.isOn(DownloadSwitch.WIFI_ONLY))
 
         screen.viewModel.onAction(DownloadSettingsAction.Toggle(DownloadSwitch.WIFI_ONLY, on = false))
-        screen.viewModel.onAction(DownloadSettingsAction.Toggle(DownloadSwitch.DOWNLOADED_ONLY, on = true))
         runCurrent()
 
         assertFalse(screen.state.isOn(DownloadSwitch.WIFI_ONLY))
         assertFalse(screen.bed.preferences.downloadOnlyOverWifi.get())
-        assertTrue(basePreferences.downloadedOnly.get())
     }
 
     @Test
@@ -96,30 +84,5 @@ class DownloadSettingsViewModelTest {
 
         assertEquals(setOf(summer.key), screen.state.keysOf(DownloadShelves.REMOVE_EXCLUDED))
         assertEquals(setOf(summer.key), screen.bed.preferences.removeExcludeCategories.get())
-    }
-
-    @Test
-    fun theQueueRowTellsHowManyChaptersWaitAndThatTheyArePaused() = runTest {
-        val screen = screen()
-        val (novel, chapters) = screen.bed.novelWithChapters(4)
-
-        screen.bed.manager.downloadChapters(novel, chapters, autoStart = false)
-        runCurrent()
-
-        assertEquals(QueueSummary(4, paused = true), screen.state.queue)
-    }
-
-    @Test
-    fun theQueueRowCountsTheChaptersInErrorAsTheQueueDoes() = runTest {
-        val screen = screen { bed ->
-            val (novel, chapters) = bed.novelWithChapters(3)
-
-            bed.manager.downloadChapters(novel, chapters, autoStart = false)
-            bed.manager.queueState.value.first().status = Download.State.ERROR
-        }
-
-        runCurrent()
-
-        assertEquals(QueueSummary(3, paused = true), screen.state.queue)
     }
 }

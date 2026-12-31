@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.keyboard.nrKeyboardTarget
 import com.novelrealm.mobile.core.designsystem.keyboard.readWhenReady
 import com.novelrealm.mobile.core.designsystem.motion.rememberEntrance
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.feature.reader.page.Community
 import com.novelrealm.mobile.feature.reader.page.PageDisplay
 import com.novelrealm.mobile.feature.reader.quote.highlight.quoteLines
 import com.novelrealm.mobile.feature.reader.quote.selection.ParagraphSelection
@@ -93,9 +95,6 @@ internal fun ParagraphItem(
 @Composable
 private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onOpenThread: () -> Unit) {
     val highlightColor = MaterialTheme.colorScheme.primary
-    val openComments = stringResource(R.string.reader_passage_comments_description)
-    val selectParagraph = stringResource(R.string.reader_paragraph_select_description)
-    val labels = ParagraphLongPressLabels(openComments, selectParagraph)
     val highlight = paragraph.highlight?.let { alpha -> Modifier.passageHighlight(highlightColor, alpha) } ?: Modifier
 
     val lines = if (display.showInTextQuotes) Modifier.quoteLines(paragraph.selection, display.style.foreground)
@@ -109,19 +108,13 @@ private fun ParagraphText(paragraph: ParagraphContent, display: PageDisplay, onO
             .fillMaxWidth()
             .then(highlight)
             .then(lines)
-            .paragraphSemantics(display, paragraph, onOpenThread, labels),
+            .paragraphSemantics(display, paragraph, onOpenThread),
     )
 }
 
-/**
- * A long press opens the comments of the paragraph, whose “Quote” action starts a quote. With the discussions hidden
- * from the text there are no comments to open, so it selects the paragraph to quote instead.
- */
-private data class ParagraphLongPressLabels(val openComments: String, val selectParagraph: String)
-
 @Composable
 private fun Modifier.paragraphSemantics(display: PageDisplay, content: ParagraphContent,
-    onOpenThread: () -> Unit, labels: ParagraphLongPressLabels): Modifier {
+    onOpenThread: () -> Unit): Modifier {
     val selection = content.selection
     val quote = selection.highlight.quote
     var origin by remember(selection) { mutableStateOf<FocusRequester?>(null) }
@@ -132,16 +125,21 @@ private fun Modifier.paragraphSemantics(display: PageDisplay, content: Paragraph
 
     val paragraph = origin?.let { focus -> readWhenReady(focus) { quote.keptQuotes.card == null } } ?: this
 
-    val comments = display.showInTextComments
+    val select = stringResource(R.string.common_select)
+    val comments = stringResource(R.string.reader_passage_comments_description)
     val activate: () -> Boolean = {
-        if (comments) onOpenThread() else selection.selectParagraph()
+        selection.selectSentence()
         true
     }
 
     return paragraph.semantics {
-        if (display.showInTextQuotes) customActions = selection.quoteActions(onOpen)
+        customActions = buildList {
+            if (display.community == Community.READY) add(CustomAccessibilityAction(comments) { onOpenThread(); true })
 
-        onLongClick(if (comments) labels.openComments else labels.selectParagraph, activate)
+            if (display.showInTextQuotes) addAll(selection.quoteActions(onOpen))
+        }
+
+        onLongClick(select, activate)
     }.nrKeyboardTarget(display.style.foreground) { key ->
         if (key == Key.Enter || key == Key.DirectionCenter) activate else null
     }

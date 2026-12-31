@@ -30,6 +30,7 @@ import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuotes
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -53,15 +54,27 @@ class QuoteLinesTest {
     private val lines = ChapterQuoteLines { kept }
 
     @Test
-    fun aTouchPicksTheShortestQuoteEvenOnItsLastLetterAndIgnoresTheBlankEndOfTheLine() {
+    fun aTouchPicksTheFirstSavedQuoteEvenOnTheLastSharedLetterAndIgnoresTheBlankEndOfTheLine() {
         val text = "A blue sea and sky"
         val layout = measure(text).first()
         val small = KeptQuote(2, "sea", QuoteRange.inBlock(0, 7, 10))
 
-        kept = kept.withPlaced(listOf(KeptQuote(1, text, QuoteRange.inBlock(0, 0, text.length)), small))
+        val first = KeptQuote(1, text, QuoteRange.inBlock(0, 0, text.length))
+
+        kept = kept.withPlaced(listOf(small, first))
+        assertEquals(first, lines.at(0, layout.getBoundingBox(9).center, layout))
+
+        kept = kept.without(first.id).withQuote(first.copy(id = -1))
 
         assertEquals(small, lines.at(0, layout.getBoundingBox(9).center, layout))
-        assertEquals(1L, lines.at(0, layout.getBoundingBox(2).center, layout)?.id)
+        assertEquals(-1L, lines.at(0, layout.getBoundingBox(2).center, layout)?.id)
+
+        kept = KeptQuotes().withPlaced(listOf(small.copy(createdAt = Instant.EPOCH.plusSeconds(1)),
+            first.copy(id = 3, createdAt = Instant.EPOCH)))
+        assertEquals(3L, lines.at(0, layout.getBoundingBox(8).center, layout)?.id)
+
+        kept = KeptQuotes().withPlaced(listOf(small, first.copy(id = 3)))
+        assertEquals(small, lines.at(0, layout.getBoundingBox(8).center, layout))
         assertNull(lines.at(0, Offset(layout.getLineRight(0) + 2f, layout.firstBaseline), layout))
     }
 

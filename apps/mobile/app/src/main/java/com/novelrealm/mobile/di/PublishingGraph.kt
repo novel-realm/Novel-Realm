@@ -30,6 +30,7 @@ import com.novelrealm.mobile.core.data.publication.PostViewer
 import com.novelrealm.mobile.core.data.publication.SocialFeedRepository
 import com.novelrealm.mobile.core.data.publication.SocialPublicationRepository
 import com.novelrealm.mobile.core.data.session.SessionStore
+import com.novelrealm.mobile.core.designsystem.connectivity.networkChanges
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,7 @@ class PublishingGraph internal constructor(
         fun queuedCards() = queued.loadQueue(id.toString()).mapNotNull { it.card?.print }
 
         addAll(queuedCards())
-        ComposerDraftStore.stored(localDrafts, id)?.card?.print?.let(::add)
+        addAll(ComposerDraftStore.stored(localDrafts, id).mapNotNull { it.card?.print })
         addAll(queuedCards())
     }
 
@@ -109,8 +110,8 @@ class PublishingGraph internal constructor(
     val images by lazy { DraftImageEncoder(context.applicationContext, File(folder, "images"), Dispatchers.IO) }
 
     val outbox by lazy {
-        PostOutboxRepository(scope, queued,
-            OutboxServers(repository, publications, steps), sessions.isAuthenticated).also(sessions::register)
+        PostOutboxRepository(scope, queued, OutboxServers(repository, publications, steps),
+            sessions.isAuthenticated, network = networkChanges(context)).also(sessions::register)
     }
 }
 

@@ -31,8 +31,8 @@ class ThreadRepliesTest {
     private val compose get() = screen.compose
 
     private val first = ThreadComment(id = 2, userId = 2, pseudo = "Kaito", avatarUrl = null, body = "I have a table")
-    private val second = ThreadComment(id = 3, userId = 3, pseudo = "Nox", avatarUrl = null, body = "Let us see it",
-        mentions = listOf(MentionResponse("Timeless", "Timeless", 9)))
+    private val second = ThreadComment(id = 3, userId = 3, pseudo = "Nox", avatarUrl = null,
+        body = "@Timeless Let us see it", mentions = listOf(MentionResponse("Timeless", "Timeless", 9)))
     private val root = ThreadComment(id = 1, userId = 1, pseudo = "Alice", avatarUrl = null, body = "I take notes",
         replies = listOf(first, second))
 

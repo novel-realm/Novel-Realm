@@ -62,6 +62,27 @@ class QuoteShareContentTest {
     }
 
     @Test
+    fun aPrivateCardOffersSearchAndOtherAppsWithoutAFeedAction() {
+        val texts = RuntimeEnvironment.getApplication()
+        var opened = false
+
+        compose.setContent {
+            NovelRealmTheme {
+                Column {
+                    QuoteShareContent(emptyList(), QuoteShareActions({}, null, { opened = true })) {}
+                }
+            }
+        }
+
+        compose.onNodeWithText(texts.getString(R.string.feed_publish_to_feed_label)).assertDoesNotExist()
+        compose.onNodeWithText(texts.getString(R.string.feed_published_view_label)).assertDoesNotExist()
+        compose.onNodeWithText(texts.getString(R.string.quote_share_search_label)).assertExists()
+        compose.onNodeWithText(texts.getString(R.string.quote_share_other_label)).performClick()
+
+        compose.runOnIdle { assertTrue(opened) }
+    }
+
+    @Test
     fun aPublishedQuoteLeadsToItsPostInsteadOfASecondOne() {
         val texts = RuntimeEnvironment.getApplication()
         var opened = 0

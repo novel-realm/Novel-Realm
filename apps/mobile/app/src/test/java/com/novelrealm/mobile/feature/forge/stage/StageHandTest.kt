@@ -41,6 +41,47 @@ internal class StageHandTest : StageHandFixtureTest() {
     }
 
     @Test
+    fun anImmediateTouchBesideTheCardIsIgnoredButOneOnItBringsTheToolsBack() {
+        touch(word(1))
+        touch(Offset(10f, -40f))
+        assertTrue(view.alone)
+
+        touch(word(1))
+        assertEquals(ForgeView(), view)
+    }
+
+    @Test
+    fun onlyAnOutsideTapAfterFourHundredMillisecondsEndsThePreview() {
+        val beside = Offset(10f, -40f)
+
+        hand.press(word(1))
+        hand.lift(100)
+        hand.press(beside)
+        hand.lift(500)
+        assertTrue(view.alone)
+
+        hand.press(beside)
+        hand.lift(501)
+        assertEquals(ForgeView(), view)
+    }
+
+    @Test
+    fun aSlideOnThePreviewReturnsToTheToolsButAPinchDoesNot() {
+        touch(word(1))
+        hand.press(word(0))
+        hand.pinch(80f)
+        hand.lift()
+        assertTrue(view.alone)
+
+        hand.press(word(0))
+        hand.slide(word(1))
+        hand.lift()
+
+        assertEquals(ForgeView(), view)
+        assertTrue(edits().isEmpty())
+    }
+
+    @Test
     fun theWordsFollowTheFingerAndAreOneEditWhenItLeaves() {
         hand.press(word(1))
         hand.slide(word(1) + Offset(60f, 30f))

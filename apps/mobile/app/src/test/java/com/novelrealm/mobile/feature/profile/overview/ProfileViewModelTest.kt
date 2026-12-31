@@ -67,6 +67,7 @@ class ProfileViewModelTest {
 
         page.onAction(ProfileAction.Change(MemberCommand.Follow))
         assertEquals(FollowAlerts.POSTS, page.uiState.value.alerts)
+        assertEquals(AlertPrompt.Notice, page.uiState.value.alertPrompt)
 
         page.onAction(ProfileAction.Alerts(FollowAlerts.REVIEWS))
         assertEquals(FollowAlerts.REVIEWS, api.alerts)
@@ -75,6 +76,7 @@ class ProfileViewModelTest {
 
         page.onAction(ProfileAction.Change(MemberCommand.Unfollow))
         assertNull(page.uiState.value.alerts)
+        assertEquals(AlertPrompt.None, page.uiState.value.alertPrompt)
     }
 
     @Test
@@ -156,6 +158,7 @@ class ProfileViewModelTest {
         page.onAction(ProfileAction.Change(MemberCommand.Follow))
 
         assertTrue(page.uiState.value.notices.isEmpty())
+        assertEquals(AlertPrompt.None, page.uiState.value.alertPrompt)
         assertEquals(MemberRelationStatus.REQUESTED, page.uiState.value.profile?.member?.relation)
         assertNull(page.uiState.value.profile?.followerCount)
         assertNull(page.uiState.value.alerts)

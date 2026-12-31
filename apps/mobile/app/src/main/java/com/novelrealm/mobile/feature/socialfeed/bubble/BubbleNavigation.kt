@@ -18,14 +18,15 @@ class BubbleNavigation(
 
     @Serializable sealed interface Entry
     @Serializable data object Feed : Entry
-    @Serializable data class Card(val card: DraftCard) : Entry
-    @Serializable data class Review(val id: Long, val review: DraftReview) : Entry
+    @Serializable sealed interface Share : Entry
+    @Serializable data class Card(val card: DraftCard) : Share
+    @Serializable data class Review(val id: Long, val review: DraftReview) : Share
+    @Serializable data class Shared(val key: String) : Entry
     @Serializable data class Edit(val post: SocialPostResponse) : Entry
     @Serializable data class Outbox(val key: String) : Entry
 }
 
-internal suspend fun BubbleNavigation.Entry.attach(draft: PostDraft, sources: PostSources): PostDraft = when (this) {
-    is BubbleNavigation.Card -> draft.withCard(card)
-    is BubbleNavigation.Review -> draft.withReview(id, sources.reviewOf(review))
-    else -> draft
+internal suspend fun BubbleNavigation.Share.start(sources: PostSources): PostDraft = when (this) {
+    is BubbleNavigation.Card -> PostDraft().withCard(card)
+    is BubbleNavigation.Review -> PostDraft().withReview(id, sources.reviewOf(review))
 }

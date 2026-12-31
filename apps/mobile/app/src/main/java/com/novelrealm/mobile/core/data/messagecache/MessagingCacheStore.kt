@@ -94,30 +94,34 @@ data class CachedConversation(val chat: DirectConversationResponse, val messages
  */
 internal val DirectConversationResponse.readOnly: Boolean get() = closed || member.deleted
 
+private fun unavailable(postId: Long, spoiler: Boolean = false, hidden: Boolean = false) =
+    MessagePostResponse(postId = postId, available = false, author = null, excerpt = null, bookTitle = null,
+        thumbnailUrl = null, spoiler = spoiler, spoilerHidden = hidden)
+
 internal fun MessagePostResponse.withoutProfile(member: DirectMemberResponse): MessagePostResponse =
-    if (author?.id == member.id || post?.author?.id == member.id) {
-        MessagePostResponse(postId = postId, available = false, author = null, excerpt = null, bookTitle = null,
-            thumbnailUrl = null, spoiler = spoiler, spoilerHidden = spoilerHidden)
-    } else this
+    if (author?.id == member.id || post?.author?.id == member.id) unavailable(postId, spoiler, spoilerHidden) else this
+
+private fun DirectMessageResponse.withoutProfile(member: DirectMemberResponse): DirectMessageResponse {
+    val revoked = share?.takeIf { it.quoteAuthor?.id == member.id }?.quotePostId
+    val remaining = revoked?.let { unavailable(it) } ?: post?.withoutProfile(member)
+    val lost = revoked != null || post?.available == true && remaining?.available == false
+    val hide = lost && senderId == member.id && text != null
+
+    return copy(post = remaining, share = share.takeIf { revoked == null }, text = text.takeUnless { hide },
+        spoilerHidden = hide || spoilerHidden,
+        mentions = if (hide) emptyList() else mentions.filterNot { it.id == member.id })
+}
 
 // A reply may quote a post older than the cached page. Its source cannot be checked until the history reloads.
 internal fun List<DirectMessageResponse>.withoutProfile(member: DirectMemberResponse): List<DirectMessageResponse> {
-    val stripped = map { message ->
-        val post = message.post?.withoutProfile(member)
-        val lost = message.post?.available == true && post?.available == false
-        val hide = lost && message.senderId == member.id && message.text != null
-
-        message.copy(post = post, text = message.text.takeUnless { hide },
-            spoilerHidden = hide || message.spoilerHidden,
-            mentions = if (hide) emptyList() else message.mentions.filterNot { it.id == member.id })
-    }
-
+    val stripped = map { it.withoutProfile(member) }
+    val lostCards = stripped.filter { it.kind == MessageKind.QUOTE && it.post?.available == false }.map { it.id }
     val available = stripped.filter { it.post?.available == true }.mapTo(mutableSetOf()) { it.id }
 
     return stripped.map { message ->
-        val reply = message.reply
+        val reply = message.reply?.takeIf { it.senderId == member.id } ?: return@map message
 
-        if (reply?.kind == MessageKind.POST && reply.senderId == member.id && reply.id !in available) {
+        if (reply.kind == MessageKind.POST && reply.id !in available || reply.id in lostCards) {
             message.copy(reply = reply.copy(excerpt = null, spoilerHidden = true))
         } else message
     }

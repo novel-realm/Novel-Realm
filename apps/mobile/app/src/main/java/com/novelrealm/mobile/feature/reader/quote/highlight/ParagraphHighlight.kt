@@ -41,7 +41,10 @@ internal fun Modifier.selectionHighlight(highlight: ParagraphHighlight, color: C
     val layout = if (offsets.isEmpty()) null else highlight.layout()
     val boxes = if (layout == null) emptyList() else lineBoxes(layout, offsets)
 
-    val glide = Snapshot.withoutReadObservation { highlight.quote.motion.level.decorated }
+    val glide = Snapshot.withoutReadObservation {
+        highlight.quote.motion.level.decorated && highlight.quote.sentenceDrag == null
+    }
+
     highlight.tween.retarget(boxes, System.nanoTime(), glide)
 
     val paint = HighlightPaint(color, Offset(HorizontalPadding.toPx(), -LineInset.toPx()), CornerSize.toPx())

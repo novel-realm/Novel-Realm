@@ -27,7 +27,7 @@ class NotificationCatchUp(
     private val store: PushStore,
     private val session: SessionStore,
     private val conversationOnScreen: () -> Long? = { null },
-    private val show: (PushMessage) -> Unit,
+    private val show: suspend (PushMessage) -> Unit,
 ) {
 
     private val lock = Mutex()

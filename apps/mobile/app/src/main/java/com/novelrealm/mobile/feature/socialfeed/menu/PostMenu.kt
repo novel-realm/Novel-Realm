@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.publication.textToCopy
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetExit
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
@@ -32,9 +33,11 @@ internal fun PostMenuSheet(post: SocialPostResponse, veil: NrVeilReason?, events
         val pin = events.pin?.takeIf { post.kind == SocialPostKind.QUOTE && !post.attachmentDeleted }
             ?.let { NrMenuItemSpec(stringResource(R.string.feed_pin_profile_label), it, Icons.Outlined.PushPin) }
 
-        AuthorPostSheet(post, AuthorOptions(events.edit, events.delete, listOfNotNull(pin, download)), exit)
+        val options = AuthorOptions(events.edit, events.delete, listOfNotNull(pin, download))
+
+        AuthorPostSheet(post, post.textToCopy, options, exit)
     } else {
-        val copy = if (veil == null) copyOption(post) else null
+        val copy = if (veil == null) copyOption(post.textToCopy) else null
 
         PostActionSheet(otherOptions(post, events, download, copy), exit)
     }

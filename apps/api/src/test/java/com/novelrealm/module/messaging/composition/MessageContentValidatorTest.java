@@ -12,9 +12,9 @@ class MessageContentValidatorTest {
     @Test
     void anInstalledClientsTextAndGifStillMatchTheirStoredReceipts() {
         var text = new DirectMessageRequest(UUID.randomUUID(), MessageKind.TEXT, " Hi ", null, null, null,
-                null, null, null, null, List.of(2L, 1L, 2L), null, null);
+                null, null, null, null, List.of(2L, 1L, 2L), null, null, null, null);
         var gif = new DirectMessageRequest(UUID.randomUUID(), MessageKind.GIF, null, "https://media.klipy.com/book.gif",
-                null, "book", 320, 240, null, null, null, false, null);
+                null, "book", 320, 240, null, null, null, false, null, null, null);
 
         assertThat(MessageContentValidator.from(text).fingerprint(42))
                 .isEqualTo("1ea5fc22203ee0c341118d7191973e08e798e4d8911316b27df6b6cec2f116fe");
@@ -26,9 +26,9 @@ class MessageContentValidatorTest {
     void aRetryKeepsThePrintItSent() {
         var key = UUID.randomUUID();
         var first = new DirectMessageRequest(key, MessageKind.QUOTE, null, null, null, null,
-                null, null, 19L, null, null, null, 1L);
+                null, null, 19L, null, null, null, 1L, null, null);
         var other = new DirectMessageRequest(key, MessageKind.QUOTE, null, null, null, null,
-                null, null, 19L, null, null, null, 2L);
+                null, null, 19L, null, null, null, 2L, null, null);
 
         assertThat(MessageContentValidator.from(first).fingerprint(42))
                 .isNotEqualTo(MessageContentValidator.from(other).fingerprint(42));

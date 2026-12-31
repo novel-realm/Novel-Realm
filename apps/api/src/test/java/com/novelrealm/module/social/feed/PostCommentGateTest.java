@@ -124,7 +124,7 @@ class PostCommentGateTest extends SocialFeedControllerFixtureTest {
     }
 
     @Test
-    void theChapterGateAppliesToDeepLinksAndMarksCoverOnlyTheirOwnWords() throws Exception {
+    void theChapterGateAndTheThreadMarkAlsoProtectRepliesOutsideTheThread() throws Exception {
         var linked = Map.of("text", "Read", "novelId", novel, "chapterId", chapter);
         String post = POSTS + "/" + publish(author, "post", linked, 201).get("id").asLong();
         call(viewer, "PATCH", PREFERENCES, Map.of("spoilers", "ALWAYS"), 200);
@@ -143,9 +143,13 @@ class PostCommentGateTest extends SocialFeedControllerFixtureTest {
 
         call(viewer, "POST", post + "/comments?reveal=true", Map.of("parentId", id, "body", "Answer"), 201);
         var page = get(viewer, post + "/comments?reveal=true");
-        assertThat(page.at("/content/0/replies/0/spoiler").asBoolean()).isFalse();
-        assertThat(get(author, INBOX).at("/items/0/excerpt").asString()).isEqualTo("Answer");
-        assertThat(get(author, INBOX).toString()).doesNotContain("Ending");
+        var answer = page.at("/content/0/replies/0");
+        assertThat(answer.get("spoiler").asBoolean()).isTrue();
+        assertThat(answer.get("ownSpoiler").asBoolean()).isFalse();
+        assertThat(get(author, COMMENTS + answer.get("id").asLong()).at("/comment/spoiler").asBoolean()).isTrue();
+        assertThat(get(author, post + "/replies").toString()).doesNotContain("Answer");
+        assertThat(get(author, INBOX).at("/items/0/excerpt").isNull()).isTrue();
+        assertThat(get(author, INBOX).toString()).doesNotContain("Ending", "Answer");
     }
 
     @Test

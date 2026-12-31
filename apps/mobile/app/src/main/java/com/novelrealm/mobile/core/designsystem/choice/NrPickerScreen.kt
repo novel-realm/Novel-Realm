@@ -53,9 +53,13 @@ data class NrPickerEvents(val onQuery: (TextFieldValue) -> Unit, val onToggle: (
     val onApply: () -> Unit, val onBack: () -> Unit)
 
 private val accents = Regex("\\p{M}+")
+private val punctuation = Regex("\\p{P}+")
 
-internal fun String.foldSearchText(): String =
-    Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(accents, "")
+internal fun String.foldSearchText(ignorePunctuation: Boolean = false): String {
+    val plain = Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(accents, "")
+
+    return if (ignorePunctuation) plain.replace(punctuation, "") else plain
+}
 
 internal fun NrPickerSpec.filteredRows(): List<NrPickerRow> {
     val term = query.text.trim().foldSearchText()

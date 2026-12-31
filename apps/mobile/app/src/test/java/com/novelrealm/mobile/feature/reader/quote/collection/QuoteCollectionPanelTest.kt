@@ -132,7 +132,9 @@ class QuoteCollectionPanelTest {
         }
 
         val paragraph = compose.onNodeWithText(QUOTED).fetchSemanticsNode()
-        compose.runOnIdle { paragraph.config[SemanticsActions.CustomActions].single().action() }
+        val open = compose.activity.getString(R.string.reader_quote_open_action, QUOTED)
+
+        compose.runOnIdle { paragraph.config[SemanticsActions.CustomActions].single { it.label == open }.action() }
         compose.onNodeWithText(text(R.string.common_delete)).performClick()
         openDrawer()
 

@@ -11,6 +11,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.ui.crash.crashReportChooser
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrToast
 import com.novelrealm.mobile.core.designsystem.notice.showNrToast
@@ -28,6 +30,8 @@ import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
+import java.io.IOException
+import kotlinx.coroutines.launch
 
 private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com/"
 
@@ -58,10 +62,10 @@ internal fun advancedSearchScreen(
     return advancedPreferences(backgroundActivity {}, state) {}
 }
 
-/** Mihon's order: the verbose logging on its own, then the background activity, the data and the network. */
 @Composable
 internal fun advancedPreferences(background: BackgroundActivity, network: AdvancedSettingsUiState,
     onAction: (AdvancedSettingsAction) -> Unit): List<Preference> = listOf(
+    crashReportPreference(),
     Preference.Switch(stringResource(R.string.settings_verbose_logging_label), network.verboseLogging,
         { onAction(AdvancedSettingsAction.SetVerboseLogging(it)) },
         PreferenceOptions(stringResource(R.string.settings_verbose_logging_summary))),
@@ -78,7 +82,39 @@ internal fun advancedPreferences(background: BackgroundActivity, network: Advanc
             stringResource(R.string.settings_clear_database_summary)), onClick = background.onClearDatabase),
     )),
     networkPreferences(network, onAction),
+    Preference.Group(stringResource(R.string.settings_library_title), listOf(
+        Preference.Text(stringResource(R.string.settings_refresh_covers_label),
+            onClick = { onAction(AdvancedSettingsAction.RefreshCovers) }),
+    )),
 )
+
+@Composable
+private fun crashReportPreference(): Preference.Text {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var preparing by remember { mutableStateOf(false) }
+
+    return Preference.Text(stringResource(R.string.settings_share_crash_logs_label),
+        PreferenceOptions(stringResource(R.string.settings_share_crash_logs_summary)), onClick = {
+            if (!preparing) {
+                preparing = true
+                scope.launch {
+                    context.shareCrashReport()
+                    preparing = false
+                }
+            }
+        })
+}
+
+private suspend fun Context.shareCrashReport() {
+    try {
+        startActivity(crashReportChooser())
+    } catch (_: IOException) {
+        showNrToast(getString(R.string.settings_crash_report_failed_message))
+    } catch (_: ActivityNotFoundException) {
+        showNrToast(getString(R.string.settings_crash_report_failed_message))
+    }
+}
 
 @Composable
 private fun networkPreferences(state: AdvancedSettingsUiState, onAction: (AdvancedSettingsAction) -> Unit) =

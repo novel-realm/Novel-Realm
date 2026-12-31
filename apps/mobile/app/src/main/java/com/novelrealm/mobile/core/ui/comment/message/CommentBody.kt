@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -148,8 +147,7 @@ private fun NrAppearance.LiveComment(
     appearance: CommentAppearance,
     actions: CommentActions,
 ) {
-    var revealed by rememberSaveable(comment.id, comment.spoiler) { mutableStateOf(false) }
-    val veil = comment.veil(revealed)
+    val veil = appearance.veil.reason
     val menu = rememberCommentDialogState(comment.id)
     val gestures = if (veil == null) menu.gestures(comment, actions) else CommentGestures(onLongPress = null)
     val author = AuthorGestures(actions.onOpenUser, gestures.onLongPress)
@@ -165,7 +163,7 @@ private fun NrAppearance.LiveComment(
             Spacer(Modifier.width(AvatarGap))
             Column(modifier = Modifier.weight(1f).onContentVisible(comment, onSeen)) {
                 CommentHeaderLine(comment, replyTo, appearance.look, author)
-                SpoilerGuard(veil, { revealed = true }, Modifier.padding(top = appearance.look.bodyGap)) {
+                SpoilerGuard(veil, appearance.veil.reveal, Modifier.padding(top = appearance.look.bodyGap)) {
                     this@LiveComment.CommentContent(comment, appearance.look, author, actions.gifHeart)
                 }
 

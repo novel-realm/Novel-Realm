@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.app.navigation.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.novelrealm.mobile.core.ui.visibility.CHOSEN_SHELVES
+import com.novelrealm.mobile.core.ui.visibility.DRAFT_SHELVES
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.update.AboutUpdateScreen
@@ -11,7 +14,6 @@ import com.novelrealm.mobile.core.ui.navigation.dialogScreen
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_PANE
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_TARGET
-import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
 import com.novelrealm.mobile.feature.account.security.AccountScreen
@@ -23,8 +25,7 @@ import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
-import com.novelrealm.mobile.feature.messages.settings.messageNotificationScreen
-import com.novelrealm.mobile.feature.messages.settings.messagePrivacyScreen
+import com.novelrealm.mobile.feature.messages.settings.MessageSettingsRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
@@ -51,6 +52,9 @@ import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsScreen
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation
 import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
 import com.novelrealm.mobile.feature.settings.hub.SettingsScreen
+import com.novelrealm.mobile.feature.settings.more.MoreNavigation
+import com.novelrealm.mobile.feature.settings.more.MoreRoute
+import com.novelrealm.mobile.feature.settings.more.MoreScreen
 import com.novelrealm.mobile.feature.settings.library.SettingsLibraryNavigation
 import com.novelrealm.mobile.feature.settings.library.SettingsLibraryRoute
 import com.novelrealm.mobile.feature.settings.library.SettingsLibraryScreen
@@ -59,6 +63,9 @@ import com.novelrealm.mobile.feature.settings.notifications.NotificationSettings
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyNavigation
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyRoute
 import com.novelrealm.mobile.feature.settings.privacy.PrivacyScreen
+import com.novelrealm.mobile.feature.settings.privacy.ProfileVisibilityNavigation
+import com.novelrealm.mobile.feature.settings.privacy.ProfileVisibilityRoute
+import com.novelrealm.mobile.feature.settings.privacy.ProfileVisibilityScreen
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesNavigation
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesRoute
 import com.novelrealm.mobile.feature.settings.privacy.SharedShelvesScreen
@@ -69,17 +76,13 @@ import com.novelrealm.mobile.feature.settings.storage.StorageSettingsNavigation
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsRoute
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsScreen
 
-/** Who may write to the member, which the messages own and the privacy settings show under the profile. */
-private val privacyMessages: @Composable (Boolean?) -> PreferenceSection = { messagePrivacyScreen(it) }
-
-/** Whether a notification shows the text of a message, which the messages own too. */
-private val notificationMessages: @Composable () -> PreferenceSection = { messageNotificationScreen() }
-
 /** The settings, Mihon's way: the list of categories, its search, and the category screens, which the root opens. */
 internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
+    screen<MoreRoute>(stack) { nav -> MoreScreen(MoreNavigation(nav.back) { nav.navigate(it.route()) }) }
+
     screen<SettingsRoute>(stack) { nav ->
         val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
-            { nav.navigate(SettingsSearchRoute) }, { nav.navigate(NovelRoute(it, fromSource = false)) })
+            { nav.navigate(SettingsSearchRoute) })
 
         SettingsScreen(navigation) { page -> SettingsPane(page, nav, onLogout) }
     }
@@ -91,24 +94,12 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
         SettingsSearchScreen(navigation) { page -> settingsPreferences(page) }
     }
 
-    screen<PrivacyRoute>(stack) { nav ->
-        PrivacyScreen(nav.privacyNavigation(nav.back), messages = privacyMessages)
-    }
+    privacyDestinations(stack)
 
-    dialogScreen<SharedShelvesRoute>(stack) { nav ->
-        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back))
-    }
+    screen<NotificationSettingsRoute>(stack) { nav -> NotificationSettingsScreen(nav.back) }
 
-    screen<BlockedMembersRoute>(stack) { nav ->
-        BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
-    }
-
-    screen<NotificationSettingsRoute>(stack) { nav ->
-        NotificationSettingsScreen(nav.back, messages = notificationMessages)
-    }
-
-    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(nav.downloadSettings(nav.back)) }
-    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(StorageSettingsNavigation(nav.back)) }
+    screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(DownloadSettingsNavigation(nav.back)) }
+    screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.storageNavigation(nav.back)) }
 
     screen<DownloadQueueRoute>(stack) { nav ->
         DownloadQueueScreen(DownloadQueueNavigation(nav.back) { nav.navigate(DownloadSettingsRoute) })
@@ -133,6 +124,33 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
     }
 }
 
+private fun EntryProviderScope<NavKey>.privacyDestinations(stack: RouteStack) {
+    screen<PrivacyRoute>(stack) { nav ->
+        PrivacyScreen(nav.privacyNavigation(nav.back))
+    }
+
+    screen<ProfileVisibilityRoute>(stack) { nav ->
+        ProfileVisibilityScreen(ProfileVisibilityNavigation(nav.back,
+            { id -> nav.navigate(PublicProfileRoute(id, preview = true)) },
+            { enable -> nav.navigate(SharedShelvesRoute(enable)) }))
+    }
+
+    dialogScreen<SharedShelvesRoute>(stack) { nav ->
+        val parent = remember(nav) { stack.handleOf(stack.routes.lastIndex - 1) }
+
+        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back, parent[DRAFT_SHELVES]) { ids ->
+            nav.move {
+                parent[CHOSEN_SHELVES] = ids.toLongArray()
+                pop()
+            }
+        })
+    }
+
+    screen<BlockedMembersRoute>(stack) { nav ->
+        BlockedMembersScreen(BlockedMembersNavigation(nav.back) { id -> nav.navigate(PublicProfileRoute(id)) })
+    }
+}
+
 /** A category beside the list on a tablet: Mihon shows it without a way back, the list being there. */
 @Composable
 private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onLogout: () -> Unit) {
@@ -142,25 +160,26 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         })
         SettingsNavigation.Page.Library ->
             SettingsLibraryScreen(SettingsLibraryNavigation(null) { nav.navigate(CategoryRoute) })
-        SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(nav.downloadSettings(null))
-        SettingsNavigation.Page.Storage -> StorageSettingsScreen(StorageSettingsNavigation(null))
+        SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(DownloadSettingsNavigation(null))
+        SettingsNavigation.Page.Storage -> StorageSettingsScreen(nav.storageNavigation(null))
 
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
         SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, nav.back, onLogout,
             { nav.navigate(EditProfileRoute) }))
-        SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null, messages = notificationMessages)
-        SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null), messages = privacyMessages)
+        SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null)
+        SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null))
         SettingsNavigation.Page.Advanced -> AdvancedSettingsScreen(null, { nav.navigate(ClearDatabaseRoute) })
         SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })
     }
 }
 
-private fun EntryNavigator.downloadSettings(back: (() -> Unit)?) =
-    DownloadSettingsNavigation(back) { navigate(DownloadQueueRoute) }
+private fun EntryNavigator.storageNavigation(back: (() -> Unit)?) =
+    StorageSettingsNavigation(back) { navigate(NovelRoute(it, fromSource = false)) }
 
 private fun EntryNavigator.privacyNavigation(back: (() -> Unit)?) = PrivacyNavigation(back,
-    { id -> navigate(PublicProfileRoute(id, preview = true)) }, { navigate(EditProfileRoute) },
-    { navigate(BlockedMembersRoute()) }, { navigate(BlockedMembersRoute(muted = true)) })
+    { navigate(ProfileVisibilityRoute) },
+    { navigate(BlockedMembersRoute()) }, { navigate(BlockedMembersRoute(muted = true)) },
+    { navigate(MessageSettingsRoute) })
 
 /**
  * Opens the category of a setting the search found, in place of the search, and has it brought in view. On a tablet
@@ -189,4 +208,12 @@ private fun SettingsNavigation.Page.route(): NavKey = when (this) {
     SettingsNavigation.Page.Privacy -> PrivacyRoute
     SettingsNavigation.Page.Advanced -> AdvancedSettingsRoute
     SettingsNavigation.Page.About -> AboutRoute
+}
+
+private fun MoreNavigation.Page.route(): NavKey = when (this) {
+    MoreNavigation.Page.Queue -> DownloadQueueRoute
+    MoreNavigation.Page.Categories -> CategoryRoute
+    MoreNavigation.Page.Storage -> StorageSettingsRoute
+    MoreNavigation.Page.Settings -> SettingsRoute
+    MoreNavigation.Page.About -> AboutRoute
 }

@@ -13,6 +13,43 @@ import com.novelrealm.module.messaging.delivery.DirectPushEvent;
 class MessageShareServiceIntegrationTest extends MessageShareServiceFixtureTest {
 
     @Test
+    void aCardSharedFromAPostLeavesItsCaptionBehindAndKeepsThePostsAccessRules() throws Exception {
+        long quote = quote();
+        long post = postForQuote(quote);
+        jdbc.sql("UPDATE social_post SET body = 'Post caption' WHERE id = ?").param(post).update();
+        var key = UUID.randomUUID();
+        var card = Map.of("clientId", key, "kind", "QUOTE", "quotePostId", post, "text", "My note");
+        var sent = api.call(bob, "POST", messages, card, 201);
+        long id = sent.get("id").asLong();
+
+        var received = message(alice, id, "");
+        assertThat(received.get("kind").asString()).isEqualTo("QUOTE");
+        assertThat(received.get("text").asString()).isEqualTo("My note");
+        assertThat(received.at("/share/quoteText").asString()).isEqualTo("Secret");
+        assertThat(received.get("post").isNull()).isTrue();
+        assertThat(sent.toString()).doesNotContain("Post caption");
+        assertThat(api.call(bob, "POST", messages, card, 201).get("id")).isEqualTo(sent.get("id"));
+        api.call(bob, "POST", messages, Map.of("clientId", key, "kind", "POST", "objectId", post, "text", "My note"), 409);
+
+        api.call(alice, "DELETE", "/api/quotes/" + quote, null, 204);
+        assertThat(message(bob, id, "").at("/share/quoteText").asString()).isEqualTo("Secret");
+        assertThat(message(bob, id, "/anchor?reveal=true").at("/textHash").asString()).isNotEmpty();
+
+        jdbc.sql("UPDATE social_post SET hidden_at = now() WHERE id = ?").param(post).update();
+        assertThat(message(bob, id, "?reveal=true").toString()).doesNotContain("Secret", "Post caption");
+    }
+
+    @Test
+    void onlyAnAccessibleQuotePostCanSupplyACard() throws Exception {
+        long post = postByCarol("Ordinary post");
+        api.call(alice, "POST", messages, Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE", "quotePostId", post), 404);
+
+        long published = postForQuote(quote());
+        api.call(alice, "POST", messages, Map.of("clientId", UUID.randomUUID(), "kind", "QUOTE",
+                "quotePostId", published, "objectId", published), 400);
+    }
+
+    @Test
     void aSharedPostShowsItsAuthorExcerptImageAndBookToBothMembers() throws Exception {
         long post = postByCarol("Ce chapitre   m'a\nretourné.");
         jdbc.sql("""

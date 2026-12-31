@@ -146,7 +146,9 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
                     current.copy(messages = current.messages.map { if (it.id == messageId) result.data else it })
                 }
 
-                change { if (it.draft == draft) it.withoutEdit() else it }
+                change {
+                    if (it.draft == draft || it.edits[messageId] == draft) it.forgetEdit(messageId) else it
+                }
             }
             is ApiResult.Error -> updates.notify(ConversationNotice(result.wording()))
         }
@@ -167,7 +169,7 @@ internal class ConversationOutbox(private val updates: ConversationUpdates,
         change { it.reworked(key) }
     }
 
-    private fun change(change: (UnsentMessages) -> UnsentMessages) {
+    fun change(change: (UnsentMessages) -> UnsentMessages) {
         val id = updates.snapshot().chat?.id ?: return
 
         outbox.change(id, change)

@@ -535,8 +535,6 @@
     <string name="ui_attachment_published_label">Already published</string>
     <string name="ui_chapter_whole_novel_label">Whole novel</string>
     <!-- %1$d is the current card, %2$d the total. -->
-    <!-- %1$s is the novel title credited on an adapted quote. -->
-    <string name="ui_card_adapted_label">After %1$s</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_card_by_label">by %1$s</string>
     <!-- %1$s is the member’s name. -->
@@ -667,6 +665,7 @@
     <string name="notification_channel_social_title">Comment replies</string>
     <string name="notification_channel_reactions_title">Reactions</string>
     <string name="notification_channel_chapters_title">New chapters</string>
+    <string name="notification_group_publications_title">Comments and posts</string>
     <string name="notification_direct_generic_title">New message</string>
     <string name="notification_direct_you_label">You</string>
     <string name="notification_direct_gif">GIF</string>
@@ -749,7 +748,7 @@
     <string name="account_password_title">Password</string>
     <string name="account_title">Account</string>
     <string name="account_identity_title">Identity</string>
-    <string name="account_pseudo_label">Username</string>
+    <string name="account_edit_profile_summary">Photo, username, bio, showcase</string>
     <string name="account_email_label">Email address</string>
     <string name="account_security_title">Security</string>
     <string name="account_sign_in_label">Sign-in method</string>
@@ -776,6 +775,7 @@
     <string name="account_sign_out_remove_shared_details">Your drafts and your posts and messages waiting to be sent are removed from this phone. The downloaded chapters and the sign-ins to the reading sites stay, since another account has data on this phone.</string>
     <string name="account_sign_out_waiting_title">Signing out…</string>
     <string name="account_sign_out_remove_confirm">Remove and sign out</string>
+    <string name="settings_sync_now_label">Sync now</string>
     <string name="settings_sync_title">Sync</string>
     <string name="settings_sync_last_label">Last sync: %1$s</string>
     <string name="settings_sync_never_label">Not synced yet</string>
@@ -819,7 +819,7 @@
     <!-- Title of the screen and of the row, in Settings > Appearance, that choose the language of the app. -->
     <string name="appearance_language_title">App language</string>
     <!-- First choice of the language list: the app follows the phone's language. -->
-    <string name="appearance_language_system_label">System default</string>
+    <string name="appearance_language_system_label">System language</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_display_title">Display</string>
     <string name="appearance_date_format_label">Date format</string>
@@ -1841,7 +1841,6 @@
     <string name="profile_crop_image_label">Crop image</string>
     <string name="profile_customization_colors_title">Profile colors</string>
     <string name="profile_customization_showcase_title">Showcase</string>
-    <string name="profile_customization_visibility_title">Visibility</string>
     <string name="profile_edit_label">Edit profile</string>
     <string name="profile_edit_title">Edit profile</string>
     <string name="profile_expand_bio_label">Read more</string>
@@ -1858,6 +1857,8 @@
     <string name="profile_image_too_large_error">%1$s must not exceed %2$d MB.</string>
     <!-- %1$s: localized join date. -->
     <string name="profile_member_since_message">Member since %1$s</string>
+    <string name="profile_alerts_notice">You’ll be notified when %1$s posts.</string>
+    <string name="profile_alerts_adjust">Adjust</string>
     <string name="profile_alerts_change_description">Change alerts for %1$s</string>
     <string name="profile_alerts_title">Don’t miss a thing</string>
     <string name="profile_alerts_posts">All posts</string>
@@ -2475,8 +2476,6 @@
         <item quantity="one">%1$d comment without a passage</item>
         <item quantity="other">%1$d comments without a passage</item>
     </plurals>
-    <!-- Accessibility description read by TalkBack. -->
-    <string name="reader_paragraph_select_description">Select paragraph</string>
     <!-- Short label or message in the reader. -->
     <string name="reader_passage_title">Comments</string>
     <!-- Short label or message in the reader. -->
@@ -2533,7 +2532,6 @@
     <string name="reader_settings_text_size_value">%1$d sp</string>
     <!-- Heading for display preferences. -->
     <string name="reader_private_label">Private reading</string>
-    <string name="reader_private_summary">Your progress, reading time and history won’t be saved. Bookmarks and social activity still work. Sites can still see requests.</string>
     <string name="reader_settings_display_heading">Display</string>
     <!-- Label for the reading background choices. -->
     <string name="reader_settings_background_label">Reading background</string>
@@ -2564,6 +2562,10 @@
     <!-- Label for the full screen setting. -->
     <string name="reader_settings_fullscreen_label">Full screen</string>
     <!-- Heading for discussion preferences. -->
+    <string name="reader_settings_navigation_heading">Navigation</string>
+    <string name="reader_settings_volume_label">Volume keys</string>
+    <string name="reader_settings_volume_summary">Volume down scrolls down one screen, volume up scrolls back up.</string>
+    <string name="reader_settings_invert_volume_label">Invert volume keys</string>
     <string name="reader_settings_discussions_heading">Discussions</string>
     <!-- Label for inline chapter comments setting. -->
     <string name="reader_settings_inline_comments_label">Comments in the text</string>
@@ -2586,7 +2588,6 @@
     <!-- Title of the reading settings sheet. -->
     <string name="reader_style_title">Reading settings</string>
     <!-- Heading above the reading background choices. -->
-    <string name="reader_style_paper_label">Paper</string>
     <!-- A sample paragraph of a novel, shown in the reader settings to preview the chosen style. -->
     <string name="reader_style_preview_text">The wind rose over the ramparts, carrying the sharp smell of the coming rain. She pulled her cloak tighter and looked to the horizon, where the torches of the enemy army traced an orange line through the night.</string>
     <string name="reader_style_preview_closing_text">She knew there was little time left.</string>
@@ -2770,6 +2771,9 @@
     <string name="settings_about_title">About</string>
     <string name="settings_version_label">Version</string>
     <string name="settings_check_updates_label">Check for updates</string>
+    <string name="settings_whats_new_label">What’s new</string>
+    <string name="settings_discord_label">Discord</string>
+    <string name="settings_github_label">GitHub</string>
     <string name="settings_open_source_licenses_label">Open-source licences</string>
     <string name="settings_licenses_title">Licences</string>
     <string name="settings_license_title">Licence</string>
@@ -2791,6 +2795,10 @@
     <string name="settings_user_agent_label">Default user agent string</string>
     <string name="settings_user_agent_reset_label">Reset default user agent string</string>
     <string name="settings_user_agent_invalid_message">Invalid user agent string</string>
+    <string name="settings_refresh_covers_label">Refresh library covers</string>
+    <string name="settings_share_crash_logs_label">Share crash logs</string>
+    <string name="settings_share_crash_logs_summary">Saves error logs to a file for sharing with the developers</string>
+    <string name="settings_crash_report_failed_message">Failed to get logs</string>
     <string name="settings_verbose_logging_label">Verbose logging</string>
     <string name="settings_verbose_logging_summary">Print the requests to the sites and their Cloudflare checks to the system log (reduces app performance)</string>
     <string name="settings_restart_required_message">Requires app restart to take effect</string>
@@ -2818,8 +2826,10 @@
     <string name="settings_auto_download_title">Automatic downloads</string>
     <string name="settings_download_new_chapters_label">Download new chapters</string>
     <string name="settings_followed_novels_label">Followed novels</string>
+    <string name="settings_more_title">More</string>
+    <string name="settings_private_reading_summary">Pauses progress and reading history</string>
     <string name="settings_downloaded_only_label">Downloaded only</string>
-    <string name="settings_filter_library_novels_label">Filter all library novels</string>
+    <string name="settings_filter_library_novels_label">Filters all entries in your library</string>
     <string name="settings_download_queue_title">Download queue</string>
     <!-- Number of chapters left in the download queue. %1$d: chapters remaining. -->
     <plurals name="settings_download_remaining">
@@ -2833,25 +2843,24 @@
     <string name="settings_unavailable_title">Settings unavailable</string>
     <string name="settings_check_connection_message">Check your connection.</string>
     <string name="settings_appearance_title">Appearance</string>
-    <string name="settings_appearance_summary">Theme, date format</string>
+    <string name="settings_appearance_summary">Theme, language, date format</string>
     <string name="settings_library_title">Library</string>
-    <string name="settings_library_summary">Display, destination category, sorting</string>
+    <string name="settings_library_summary">Categories, updates, gestures</string>
     <string name="settings_reader_title">Reader</string>
     <string name="settings_reader_summary">Background, font, layout, discussions</string>
     <string name="settings_downloads_summary">Wi-Fi, removal, automatic downloads</string>
     <string name="settings_account_title">Account</string>
     <string name="settings_account_summary">Profile, password, session</string>
     <string name="settings_notifications_title">Notifications</string>
-    <string name="settings_notifications_summary">Categories, message previews</string>
+    <string name="settings_notifications_summary">Library, posts, followers, messages</string>
     <string name="settings_storage_title">Data and storage</string>
-    <string name="settings_storage_summary">Storage use, downloaded chapters</string>
+    <string name="settings_storage_summary">Sync, storage, downloads</string>
     <string name="settings_privacy_title">Security and privacy</string>
     <string name="settings_privacy_summary">Private profile, visibility, messages</string>
-    <string name="settings_advanced_summary">Battery optimization, networking</string>
+    <string name="settings_advanced_summary">Battery, network, database</string>
     <string name="settings_search_no_results">No results found</string>
     <string name="settings_search_clear_label">Clear</string>
     <string name="settings_search_hint">Search settings</string>
-    <string name="settings_notifications_device_title">On this device</string>
     <string name="settings_notifications_allow_label">Allow notifications</string>
     <!-- Whether notifications are allowed by the system on this device. -->
     <string name="settings_notifications_enabled_state">Enabled</string>
@@ -2859,8 +2868,6 @@
     <string name="settings_notifications_disabled_state">Disabled</string>
     <string name="settings_notifications_enabled_label">Enabled</string>
     <string name="settings_notifications_disabled_label">Disabled</string>
-    <string name="settings_library_display_title">Display</string>
-    <string name="settings_library_display_mode_label">Display mode</string>
     <string name="settings_shelves_title">Categories</string>
     <string name="settings_shelf_sort_summary">Keep sorting settings separate for each category</string>
     <string name="settings_library_update_title">Global update</string>
@@ -2886,20 +2893,26 @@
     <string name="settings_library_update_metadata_label">Automatically refresh metadata</string>
     <string name="settings_library_update_metadata_summary">Check for new cover and details when updating library</string>
     <string name="settings_library_update_smart_label">Smart update</string>
+    <string name="settings_library_update_smart_off_label">Disabled</string>
     <string name="settings_library_update_skip_unread_label">Skip novels with unread chapter(s)</string>
     <string name="settings_library_update_skip_completed_label">Skip novels with “Completed” status</string>
     <string name="settings_library_update_skip_unstarted_label">Skip unstarted novels</string>
     <string name="settings_library_update_predict_label">Predict next release time</string>
     <string name="settings_library_update_tab_badge_label">Show the count of new chapters on the Recents tab</string>
+    <string name="settings_library_behavior_title">Behavior</string>
+    <string name="settings_duplicate_title">Mark duplicate read chapter as read</string>
+    <string name="settings_duplicate_existing">After reading a chapter</string>
+    <string name="settings_duplicate_new">After fetching new chapter</string>
+    <string name="settings_duplicate_never">Never</string>
+    <string name="settings_hide_missing_label">Hide missing chapter indicators</string>
     <string name="settings_profile_title">Profile</string>
     <string name="settings_private_profile_label">Private profile</string>
     <string name="settings_private_profile_summary">Only approved followers see your posts, quotes and profile activity. Reviews and comments are public. New replies are visible to readers of the post.</string>
-    <string name="settings_view_as_member_label">View my profile as a member</string>
     <string name="settings_profile_visibility_label">Profile visibility</string>
     <string name="settings_profile_comments_label">Comments tab on my profile</string>
+    <string name="settings_direct_messages_summary">Who can message you, read receipts, preview</string>
     <string name="settings_profile_visibility_summary">Comments, statistics, shared library</string>
     <string name="settings_members_title">Members</string>
-    <string name="settings_shared_shelves_title">Shared categories</string>
     <string name="settings_storage_internal_label">Internal storage</string>
     <!-- Storage values. %1$s: available size; %2$s: total size. -->
     <string name="settings_storage_available_total_message">Available: %1$s / Total: %2$s</string>
@@ -3303,7 +3316,11 @@
     <string name="clear_database_confirm_title">Delete these novels?</string>
     <string name="clear_database_confirm_message">The novels of the chosen sources that are not in your library are deleted from this phone, with their list of chapters and their history. Their downloaded chapters stay.</string>
     <string name="clear_database_empty_title">Nothing to clear</string>
-    <string name="clear_database_empty_message">Every novel on this phone is in your library.</string>
+    <string name="clear_database_empty_message">No novels can be deleted with these settings.</string>
+    <plurals name="clear_database_done_message">
+        <item quantity="one">%1$d novel deleted</item>
+        <item quantity="other">%1$d novels deleted</item>
+    </plurals>
     <!-- %1$d is the number of novels. -->
     <plurals name="clear_database_source_count">
         <item quantity="one">%1$d novel outside the library</item>

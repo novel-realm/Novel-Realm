@@ -18,8 +18,11 @@ import com.novelrealm.mobile.core.data.category.CategoryFilter
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import com.novelrealm.mobile.core.database.Novel as NovelRow
+
+private const val DELETE_BATCH_SIZE = 500
 
 class LibraryRepository(private val handler: DatabaseHandler) {
 
@@ -73,16 +76,22 @@ class LibraryRepository(private val handler: DatabaseHandler) {
         novelQueries.getReadNovelNotInLibrary().awaitAsList().map { it.toNovel() }
     }
 
-    /** The number of novels outside the library of each source, by source id, as the database clean-up lists them. */
-    fun subscribeSourceIdWithNonLibraryCount(): Flow<Map<Long, Long>> =
-        handler.subscribeToList { novelQueries.getSourceIdsWithNonLibraryNovel() }
-            .map { rows -> rows.associate { it.source_id to it.novel_count } }
+    fun subscribeSourceIdWithNonLibraryCount(keepRead: Boolean): Flow<Map<Long, Long>> =
+        handler.subscribeToList { novelQueries.deletableNovels(if (keepRead) 1 else 0) }
+            .map { rows -> rows.groupingBy { it.source_id }.fold(0L) { count, _ -> count + 1 } }
+            .flowOn(handler.io)
 
     /**
      * Deletes the novels outside the library from [sourceIds], those the member started reading kept if [keepRead],
      * and those with a change the sync has yet to push always kept.
      */
     suspend fun deleteNonLibraryNovel(sourceIds: List<Long>, keepRead: Boolean) = handler.write {
-        database.novelQueries.deleteNonLibraryNovel(sourceIds, if (keepRead) 1 else 0)
+        val selected = sourceIds.toSet()
+        val ids = database.novelQueries.deletableNovels(if (keepRead) 1 else 0).awaitAsList()
+            .filter { it.source_id in selected }.map { it.id }
+
+        ids.chunked(DELETE_BATCH_SIZE).forEach { database.novelQueries.deleteNonLibraryNovel(it) }
+
+        ids.size
     }
 }

@@ -10,6 +10,7 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.chapter.ChapterResponse;
 import com.novelrealm.module.catalog.locator.LocatorService;
 import com.novelrealm.module.discussion.feedback.CommentAccessService;
+import com.novelrealm.module.discussion.message.CommentProjection.Mark;
 import com.novelrealm.module.discussion.message.SourceKind;
 import com.novelrealm.module.passage.annotation.PassageAnnotationEntity;
 import com.novelrealm.module.passage.annotation.PassageAnnotationRepository;
@@ -63,7 +64,9 @@ class AnnotationAnchorService {
 
         ChapterResponse chapter = chapterCatalog.requireChapter(annotation.getChapterId());
 
-        boolean showExcerpt = reveal || !annotation.isSpoiler() || viewerId.equals(annotation.getUserId());
+        var root = annotation.getThreadRoot();
+        var mark = new Mark(annotation.isSpoiler(), !root.isDeleted() && root.isSpoiler());
+        boolean showExcerpt = reveal || !mark.effective() || viewerId.equals(annotation.getUserId());
 
         return AnnotationAnchorResponse.of(annotation, chapter.novelId(),
                 locators.locate(List.of(chapter), ChapterResponse::novelId, ChapterResponse::id), showExcerpt);

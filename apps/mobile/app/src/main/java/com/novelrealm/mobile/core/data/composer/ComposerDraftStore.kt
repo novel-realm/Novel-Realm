@@ -5,6 +5,7 @@ import java.io.File
 import kotlinx.serialization.Serializable
 
 private const val NAME = "post"
+private const val SHARE = "post-share"
 private const val EDIT = "post-edit"
 
 @Serializable
@@ -21,9 +22,29 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
 
     suspend fun load(): PostDraft? = folder?.let { it.load(NAME, PostDraft.serializer()) ?: moved(it) }
 
+    /** An outside share temporarily occupies its own slot while the ordinary draft waits. */
+    internal suspend fun shared(key: String): PostDraft? {
+        val kept = folder?.load<PostDraft>(SHARE, PostDraft.serializer())
+
+        return kept?.takeIf { it.key == key }
+    }
+
+    /** [share] with the words left on it the last time, when the same quote or review was closed before leaving. */
+    internal suspend fun resumeShare(share: PostDraft): PostDraft {
+        val kept = folder?.load<PostDraft>(SHARE, PostDraft.serializer())?.takeIf { it.shares(share) } ?: return share
+
+        saveShare(null)
+
+        return kept.copy(card = share.card, review = share.review)
+    }
+
+    internal fun saveShare(draft: PostDraft?) {
+        folder?.save(SHARE, PostDraft.serializer(), draft)
+    }
+
     /** Keeps [draft], or forgets the kept one when nothing worth keeping is left. */
     fun save(draft: PostDraft) {
-        folder?.save(NAME, PostDraft.serializer(), draft.takeUnless { it.isEmpty })
+        folder?.save(NAME, PostDraft.serializer(), draft.takeUnless { it.isEmpty && !it.spoiler })
     }
 
     /** [draft] left as a post: only what waited behind its review or quote is still to publish. */
@@ -67,10 +88,11 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
     }
 
     internal companion object {
-        fun stored(drafts: LocalDraftStore, owner: Long) = drafts.stored(owner, NAME)?.let(::postDraft)
+        fun stored(drafts: LocalDraftStore, owner: Long) =
+            listOf(NAME, SHARE).mapNotNull { drafts.stored(owner, it)?.let(::postDraft) }
 
         /** The pictures of the post [owner] was writing, for the account whose data leaves the phone. */
         fun pictures(drafts: LocalDraftStore, owner: Long): List<File> =
-            stored(drafts, owner)?.images.orEmpty().map { File(it.path) }
+            stored(drafts, owner).flatMap { it.images }.map { File(it.path) }
     }
 }

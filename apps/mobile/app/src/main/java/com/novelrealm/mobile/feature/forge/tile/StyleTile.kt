@@ -8,8 +8,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.dressing.SentenceShape
-import com.novelrealm.mobile.core.data.card.dressing.like
-import com.novelrealm.mobile.core.data.card.dressing.wear
 import com.novelrealm.mobile.core.data.card.dressing.wears
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
@@ -23,7 +21,7 @@ import com.novelrealm.mobile.feature.forge.editor.ForgeAction
 import com.novelrealm.mobile.feature.forge.editor.ForgeUiState
 import com.novelrealm.mobile.feature.forge.view.ForgeLayer
 
-private val CardStyle.label: Int get() = when (this) {
+internal val CardStyle.label: Int get() = when (this) {
     CardStyle.GREAT_SKY -> R.string.forge_style_great_sky_label
     CardStyle.PAGE -> R.string.forge_style_page_label
     CardStyle.ETCHING -> R.string.forge_style_etching_label
@@ -41,6 +39,7 @@ private val CardStyle.label: Int get() = when (this) {
 @Immutable
 internal data class ForgeStyle(val look: CardLook, val label: Int? = null, val kept: SavedStyle? = null) {
     val key: String get() = look.style
+    val dress: SceneEdit.Dress get() = SceneEdit.Dress(look, kept?.painting)
 
     companion object {
         fun of(style: CardStyle) = ForgeStyle(style.look, style.label)
@@ -56,16 +55,11 @@ internal val ForgeUiState.keptStyles: List<ForgeStyle> get() = shelf.styles.map(
 internal val ForgeUiState.fittingStyles: List<ForgeStyle>
     get() = SentenceShape.of(sentence).styles.filter(limits::allows).map(ForgeStyle::of)
 
-/**
- * Whether the card wears [style]: a style of the member that is just like the card, which it may have given, takes the
- * ring from the one the look comes from.
- */
+/** Keeping a style selects its new tile without editing the card. Otherwise the chosen identity owns the ring. */
 internal fun ForgeUiState.wears(style: ForgeStyle): Boolean {
     val look = work?.draft?.recipe?.look ?: return false
-    val twins = shelf.styles.map { it.look }.filter(look::like)
-    val twin = twins.find { it.style == look.style } ?: twins.firstOrNull()
 
-    return if (twin == null) look.wears(style.look) else twin.style == style.key
+    return if (justKept != null && matchingStyle?.id == justKept) style.key == justKept else look.wears(style.look)
 }
 
 /** The card of the member wearing a [style]; one of their own opens its menu under a long press. */
@@ -85,9 +79,9 @@ internal fun StyleTile(style: ForgeStyle, size: DpSize, desk: StyleDesk, modifie
 @Composable
 internal fun StylePicture(style: ForgeStyle, size: DpSize, state: ForgeUiState) {
     val draft = state.work?.draft ?: return
-    val worn = draft.recipe.wear(state.limits.dress(style.look), style.kept?.painting)
+    val worn = with(state) { draft.edited(style.dress) }
 
-    TilePicture(TileCard(draft.sample(worn)), size.width, state.tiles)
+    TilePicture(TileCard(worn.sample()), size.width, state.tiles)
 }
 
 @Composable
@@ -101,4 +95,4 @@ internal data class StyleDesk(val state: ForgeUiState, val onAction: (ForgeActio
     fun show(layer: ForgeLayer) = onAction(ForgeAction.Show(state.view.copy(layer = layer)))
 }
 
-internal val ForgeStyle.worn: ForgeAction get() = ForgeAction.Edit(SceneEdit.Dress(look, kept?.painting))
+internal val ForgeStyle.worn: ForgeAction.Edit get() = ForgeAction.Edit(dress)

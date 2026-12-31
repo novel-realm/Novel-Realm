@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -13,10 +15,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Velocity
 import com.novelrealm.mobile.core.designsystem.motion.NrMotion
 import com.novelrealm.mobile.core.designsystem.motion.settleSpring
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val SCROLL_IDLE_MS = 140L
 
 /**
  * A header that slides away with the finger and comes back with it, as X's: [offset] goes from 0, shown, to
@@ -69,7 +79,7 @@ fun rememberNrHidingHeaderState(heightPx: Float): NrHidingHeaderState {
     val follows = materialAppearance().motion == NrMotion.Full
 
     val saver = Saver<NrHidingHeaderState, Float>(
-        save = { if (it.heightPx > 0f) it.offset / it.heightPx else 0f },
+        save = { if (it.heightPx > 0f) it.restingOffset(0f) / it.heightPx else 0f },
         restore = { fraction -> NrHidingHeaderState(heightPx, follows).apply { settleAt(fraction * heightPx) } },
     )
 
@@ -77,25 +87,56 @@ fun rememberNrHidingHeaderState(heightPx: Float): NrHidingHeaderState {
 }
 
 /** Lets the scrolling content below drive [state], without taking any of its scroll. */
-fun Modifier.nrHidingHeader(state: NrHidingHeaderState): Modifier = nestedScroll(HidingHeaderConnection(state))
+@Composable
+fun Modifier.nrHidingHeader(state: NrHidingHeaderState): Modifier {
+    val scope = rememberCoroutineScope()
+    val connection = remember(state, scope) { HidingHeaderConnection(state, scope) }
 
-private class HidingHeaderConnection(private val state: NrHidingHeaderState) : NestedScrollConnection {
+    return nestedScroll(connection).pointerInput(connection) {
+        awaitPointerEventScope {
+            while (true) connection.held = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+        }
+    }
+}
+
+private class HidingHeaderConnection(private val state: NrHidingHeaderState, private val scope: CoroutineScope) :
+    NestedScrollConnection {
+    /** A finger rests on the content: the bars stay under it, wherever it stops. */
+    var held = false
+
+    private var settling: Job? = null
+
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        settling?.cancel()
         state.follow(available.y)
+
+        // A wheel can stop without a fling. Wait for its last step before snapping both bars.
+        if (state.offset < 0f && state.offset > -state.heightPx) {
+            settling = scope.launch {
+                delay(SCROLL_IDLE_MS)
+
+                if (!held) settle(0f)
+            }
+        }
 
         return Offset.Zero
     }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-        val target = state.restingOffset(consumed.y + available.y)
+        settling?.cancel()
+        settling = scope.launch { settle(consumed.y + available.y) }
+
+        return Velocity.Zero
+    }
+
+    private suspend fun settle(velocity: Float) {
+        val target = state.restingOffset(velocity)
 
         if (!state.follows) state.settleAt(target)
         else if (target != state.offset) {
             animate(state.offset, target, animationSpec = settleSpring()) { value, _ ->
-                state.settleAt(value)
+                state.settleAt(if (state.pinned()) 0f else value)
             }
         }
-
-        return Velocity.Zero
     }
 }

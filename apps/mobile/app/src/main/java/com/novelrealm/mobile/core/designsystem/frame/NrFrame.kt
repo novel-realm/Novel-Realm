@@ -42,6 +42,7 @@ sealed interface NrFrame {
         val chromeVisible: Boolean = true,
         val topBar: @Composable () -> Unit = {},
         val bottomBar: @Composable () -> Unit = {},
+        val foreground: Color = Color.Unspecified,
     ) : NrFrame
 
     data class Sheet(

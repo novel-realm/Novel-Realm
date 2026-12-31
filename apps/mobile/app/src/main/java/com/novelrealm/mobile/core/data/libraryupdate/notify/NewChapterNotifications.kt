@@ -28,13 +28,13 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdatedNovel
 import com.novelrealm.mobile.core.data.shade.AlertPlace
 import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.ShadeChannel
 import com.novelrealm.mobile.core.data.shade.chop
 import com.novelrealm.mobile.core.data.shade.openAppIntent
 import com.novelrealm.mobile.core.data.shade.post
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.designsystem.text.resolve
 
-internal const val CHAPTERS_CHANNEL = "library_new_chapters"
 internal const val NEW_CHAPTERS_ID = -301
 private const val NEW_CHAPTERS_GROUP = "com.novelrealm.mobile.library_update"
 private const val NOVEL_TAG_PREFIX = "library-update:"
@@ -165,11 +165,11 @@ internal class NewChapterNotifications(
         .setGroup(NEW_CHAPTERS_GROUP)
         .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
 
-    private fun chaptersBuilder() = NotificationCompat.Builder(context, CHAPTERS_CHANNEL)
+    private fun chaptersBuilder() = NotificationCompat.Builder(context, ShadeChannel.NEW_CHAPTERS.id)
         .setSmallIcon(R.drawable.ic_notification)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        .setPublicVersion(NotificationCompat.Builder(context, CHAPTERS_CHANNEL)
+        .setPublicVersion(NotificationCompat.Builder(context, ShadeChannel.NEW_CHAPTERS.id)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.notification_library_new_chapters_title))

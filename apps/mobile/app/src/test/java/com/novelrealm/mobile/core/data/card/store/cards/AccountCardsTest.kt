@@ -1,10 +1,12 @@
 package com.novelrealm.mobile.core.data.card.store.cards
 
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.prints.styles.CardStyles
 import com.novelrealm.mobile.core.data.card.recipe.CardMark
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardRange
 import com.novelrealm.mobile.core.data.card.recipe.CardRatio
+import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardText
@@ -39,6 +41,18 @@ class AccountCardsTest {
     private val recipe = CardRecipe(picture = CardPicture(PictureSource.PHOTO))
 
     private fun TestScope.disk() = CardDisk(files, 1, StandardTestDispatcher(testScheduler), { "Style $it" }) { true }
+
+    @Test
+    fun theLastPictureEffectTravelsWithThePrivateDraft() = runTest {
+        val draft = CardDraft(CardRecipe(), lastPicture = CardGround.HALF)
+        val cards = AccountCards(disk(), { _, _ -> error("No print expected") }) {}
+
+        cards.writeDraft(7, passage, draft)
+
+        val reopened = AccountCards(disk(), { _, _ -> error("No print expected") }) {}
+
+        assertEquals(draft, reopened.open(7, passage, null))
+    }
 
     @Test
     fun aStaleExcerptIsIgnoredWithoutOverwritingTheStoredDraft() = runTest {
@@ -99,6 +113,30 @@ class AccountCardsTest {
 
         assertEquals(offline, store.latest(snapshot).print)
         assertEquals(3L, snapshot.print?.id)
+    }
+
+    @Test
+    fun clearingTheFavouriteGoesBackToTheLastSaveEvenAfterTryingAnotherStyle() = runTest {
+        val disk = disk()
+        val styles = CardStyles(disk, { "Style $it" }) {}
+        val store = AccountCards(disk, { _, draft -> ApiResult.Success(CardPrint(recipe = draft.recipe)) }) {}
+        val saved = CardDraft(CardRecipe(CardStyle.ETCHING.look.copy(split = .42f)))
+
+        styles.keep(CardRecipe(CardStyle.HALF.look))
+
+        val favourite = styles.styles.first().single()
+
+        styles.chooseFirst(favourite.id)
+        store.save(7, passage, saved)
+        store.writeDraft(8, passage.copy(novelId = 8), CardDraft(CardRecipe(CardStyle.SYSTEM.look)))
+        assertEquals(favourite.look, store.preferences.first().start.look)
+
+        styles.chooseFirst(null)
+
+        val next = store.open(9, passage.copy(novelId = 9), null)
+
+        assertEquals(saved, next)
+        assertEquals(next.recipe, store.preferences.first().start)
     }
 
     @Test

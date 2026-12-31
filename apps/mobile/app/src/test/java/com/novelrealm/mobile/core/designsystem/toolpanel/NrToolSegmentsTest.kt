@@ -37,13 +37,13 @@ class NrToolSegmentsTest {
     private val sides = listOf("Left", "Center", "Right", "Wide").map { NrChoice(it, it) }
 
     @Test
-    fun onlyAnotherSideIsAChange() {
+    fun theChosenSideCanBePickedAgain() {
         val picked = mutableListOf<String>()
         compose.setContent { NovelRealmTheme { NrToolSegments(NrChoiceGroup(sides, "Left"), { picked += it }) } }
 
         compose.onNodeWithText("Left").assertIsSelected().performClick()
         compose.onNodeWithText("Wide").performClick()
-        compose.runOnIdle { assertEquals(listOf("Wide"), picked) }
+        compose.runOnIdle { assertEquals(listOf("Left", "Wide"), picked) }
     }
 
     @Test

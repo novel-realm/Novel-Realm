@@ -17,7 +17,7 @@ internal fun SocialNoticeResponse.publicationPreview(): UiText? = when {
     standaloneReview -> novelTitle?.takeIf(String::isNotBlank)?.let(UiText::Raw)
     postId == null || !publication -> null
     excerpt != null -> excerpt.takeIf(String::isNotBlank)?.let(UiText::Raw)
-    noticeKind in ownWordsKinds -> null
+    noticeKind in heartKinds -> null
     else -> UiText.Resource(R.string.ui_preview_spoiler_hidden)
 }
 
@@ -32,7 +32,7 @@ internal fun SocialNoticeResponse.chapterLabel(): UiText? {
 }
 
 /** A heart is on the member's own words, which nothing hides from them: no excerpt means that there are none. */
-private val ownWordsKinds = setOf(NoticeKind.POST_LIKE, NoticeKind.POST_COMMENT_REACTION)
+internal val heartKinds = setOf(NoticeKind.POST_LIKE, NoticeKind.POST_COMMENT_REACTION)
 
-private val publicationKinds = ownWordsKinds + setOf(NoticeKind.FOLLOWED_POST, NoticeKind.FOLLOWED_REPLY,
+private val publicationKinds = heartKinds + setOf(NoticeKind.FOLLOWED_POST, NoticeKind.FOLLOWED_REPLY,
     NoticeKind.POST_MENTION, NoticeKind.POST_REPLY, NoticeKind.POST_COMMENT_REPLY, NoticeKind.POST_COMMENT_MENTION)

@@ -41,6 +41,7 @@ import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmDialog
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmEvents
 import com.novelrealm.mobile.core.designsystem.dialog.NrConfirmation
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
+import com.novelrealm.mobile.core.designsystem.frame.NrCompactMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
@@ -61,14 +62,16 @@ internal fun ClearDatabaseScreen(navigation: ClearDatabaseNavigation, modifier: 
 internal fun ClearDatabaseContent(state: ClearDatabaseUiState, onAction: (ClearDatabaseAction) -> Unit,
     navigation: ClearDatabaseNavigation, modifier: Modifier = Modifier) {
     val top = NrTopBarSpec(stringResource(R.string.settings_clear_database_label), navigation.onBack) {
-        if (state.items.isNotEmpty()) {
+        if (!state.isLoading && state.items.isNotEmpty()) {
             SelectionScopeActions({ onAction(ClearDatabaseAction.SelectAll) },
                 onInvert = { onAction(ClearDatabaseAction.InvertSelection) })
         }
     }
 
     val frame = NrFrame.Detail(top, bottomBar = {
-        if (state.items.isNotEmpty()) DeleteButton(state) { onAction(ClearDatabaseAction.ShowConfirmation) }
+        if (!state.isLoading && state.items.isNotEmpty()) {
+            DeleteButton(state) { onAction(ClearDatabaseAction.ShowConfirmation) }
+        }
     })
 
     NrToast(state.notices) { onAction(ClearDatabaseAction.NoticeShown(it)) }
@@ -86,13 +89,8 @@ internal fun ClearDatabaseContent(state: ClearDatabaseUiState, onAction: (ClearD
     }
 }
 
-@Composable
-private fun phaseOf(state: ClearDatabaseUiState): NrPhase = when {
-    state.isLoading -> NrPhase.Loading()
-    state.items.isEmpty() -> NrPhase.Empty(NrMessage(stringResource(R.string.clear_database_empty_title),
-        stringResource(R.string.clear_database_empty_message)))
-    else -> NrPhase.Content
-}
+private fun phaseOf(state: ClearDatabaseUiState): NrPhase =
+    if (state.isLoading) NrPhase.Loading() else NrPhase.Content
 
 @Composable
 private fun SourceList(state: ClearDatabaseUiState, onAction: (ClearDatabaseAction) -> Unit, padding: PaddingValues,
@@ -101,6 +99,11 @@ private fun SourceList(state: ClearDatabaseUiState, onAction: (ClearDatabaseActi
         item(key = "keep") {
             NrSwitchRow(NrChoiceRow(stringResource(R.string.clear_database_keep_read_label)), state.keepRead,
                 { onAction(ClearDatabaseAction.SetKeepRead(it)) })
+        }
+
+        if (state.items.isEmpty()) {
+            item { NrCompactMessage(NrMessage(stringResource(R.string.clear_database_empty_title),
+                stringResource(R.string.clear_database_empty_message))) }
         }
 
         items(state.items, key = { it.id }) { item ->

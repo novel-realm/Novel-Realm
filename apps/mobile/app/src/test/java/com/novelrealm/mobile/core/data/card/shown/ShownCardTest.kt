@@ -8,11 +8,14 @@ import com.novelrealm.client.model.QuotePrintResponse
 import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.card.prints.image.cardFields
+import com.novelrealm.mobile.core.data.card.recipe.CardRange
 import com.novelrealm.mobile.core.data.card.recipe.CardRatio
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
 import com.novelrealm.mobile.core.data.publication.socialPost
+import com.novelrealm.mobile.core.data.sendto.SendItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +31,43 @@ class ShownCardTest {
     }
 
     private fun card(post: SocialPostResponse) = checkNotNull(ShownCard.of(post))
+
+    private fun printed(words: CardText): ShownCard {
+        val print = QuotePrintResponse(post.publishedAt, 1350, 7, "/print", null,
+            CardRecipe(words = words).cardFields(), 1080)
+
+        return card(post.copy(content = post.content?.copy(print = print)))
+    }
+
+    private fun excerpt(card: ShownCard) = SendItem.card(post.id, card.source).picture?.excerpt
+
+    @Test
+    fun aSharedPrintKeepsItsOwnCorrectionAndCutWithoutMovingThePassage() {
+        val frozen = printed(CardText(CardRange(4, 8), "The tide withdrew."))
+        val newer = printed(CardText(rewrite = "The waves returned."))
+
+        assertEquals("The waves returned.", excerpt(newer))
+        assertEquals("[…] tide […]", excerpt(frozen))
+        assertEquals("The sea withdrew.", frozen.source.passage.original)
+        assertEquals("The sea withdrew.", excerpt(card(post)))
+    }
+
+    @Test
+    fun aCutMarksOnlyTheMissingPartsOfASentence() {
+        assertEquals("The sea […]", excerpt(printed(CardText(CardRange(0, 7)))))
+        assertEquals("Wait!", excerpt(printed(CardText(CardRange(5, 10), "Run. Wait! Go."))))
+        assertEquals("Wait", excerpt(printed(CardText(CardRange(4, 8), "Run\nWait\nGo"))))
+    }
+
+    @Test
+    fun sendingAPrintKeepsTheOriginalForNavigationAndUsesThePrintedWordsForSharing() {
+        val card = printed(CardText(CardRange(0, 6), "Wait ! The tide is out."))
+        val share = requireNotNull(SendItem.quote(card.source)?.picture)
+
+        assertEquals("Wait\u202f!", share.excerpt)
+        assertEquals("The sea withdrew.", share.passage.original)
+        assertNull(share.copy(print = share.print?.copy(recipe = null)).excerpt)
+    }
 
     @Test
     fun aCardOfAPostKnowsItsPlaceItsAuthorAndTheirQuote() {
@@ -69,6 +109,21 @@ class ShownCardTest {
     fun aPostWithoutAPassageOrBehindAVeilHasNoCard() {
         assertNull(ShownCard.of(socialPost(9, text = "Words")))
         assertNull(ShownCard.of(post.copy(spoilerHidden = true, content = null)))
+    }
+
+    @Test
+    fun aForwardedCardKeepsTheOriginalAuthorAndThePublishedPassage() {
+        val author = DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Margaux")
+        val share = checkNotNull(card(post).source.messageShare()).copy(quotePostId = post.id,
+            quoteAuthor = author, quoteId = null)
+        val draft = MessageDraft(kind = MessageKind.QUOTE, share = share)
+        val message = PendingMessage.from(draft).bubble(chatId = 4, senderId = 2).copy(id = 7)
+
+        val shown = checkNotNull(ShownCard.of(message, null))
+
+        assertEquals(CardOrigin.Post(post.id), shown.origin)
+        assertEquals("Margaux", shown.author?.pseudo)
+        assertFalse(shown.shareable)
     }
 
     @Test

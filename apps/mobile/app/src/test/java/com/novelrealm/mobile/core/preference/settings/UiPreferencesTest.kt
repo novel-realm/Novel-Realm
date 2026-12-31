@@ -19,6 +19,16 @@ import org.junit.Test
 class UiPreferencesTest {
 
     @Test
+    fun storedDatesRecognizeOldNamesAndFallBackToTheSystem() {
+        assertEquals(CalendarDateFormat.DAY_FIRST, CalendarDateFormat.fromStoredName("SHORT"))
+        assertEquals(CalendarDateFormat.DAY_FIRST, CalendarDateFormat.fromStoredName("NUMERIC"))
+        assertEquals(CalendarDateFormat.DAY_MONTH_NAME, CalendarDateFormat.fromStoredName("LONG"))
+        assertEquals(CalendarDateFormat.SYSTEM, CalendarDateFormat.fromStoredName("unknown"))
+        assertEquals(CalendarDateFormat.entries,
+            CalendarDateFormat.entries.map { CalendarDateFormat.fromStoredName(it.name) })
+    }
+
+    @Test
     fun theAppearanceFollowsEachOfItsPreferences() = runTest {
         val preferences = UiPreferences(InMemoryPreferenceStore())
         val seen = mutableListOf<AppAppearance>()

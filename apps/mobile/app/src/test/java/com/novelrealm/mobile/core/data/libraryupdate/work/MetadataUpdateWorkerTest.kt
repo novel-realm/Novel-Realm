@@ -23,7 +23,7 @@ class MetadataUpdateWorkerTest {
             { error("The refresh never asks for the foreground") }) { finished++ }.refresh()
 
         assertEquals(setOf(1L, 2L, 3L), bed.asked.map { it.novel.id }.toSet())
-        assertTrue(bed.asked.all { it.fetchDetails && !it.fetchChapters })
+        assertTrue(bed.asked.all { it.fetchDetails && !it.fetchChapters && it.manualFetch })
         assertEquals(listOf(1, 2), warned.single().sorted())
         assertEquals(1, finished)
     }

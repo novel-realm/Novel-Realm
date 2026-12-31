@@ -7,14 +7,14 @@ import com.novelrealm.mobile.core.data.card.prints.image.CardPrints
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.feature.forge.edit.SceneEdit
 import com.novelrealm.mobile.feature.forge.editor.ForgeExit
 import com.novelrealm.mobile.feature.forge.editor.ForgeTask
-import com.novelrealm.mobile.feature.forge.editor.sent
 import kotlinx.coroutines.launch
 
 /** Sends the card as it stands on the screen, saved or not. */
 internal class CardSending(private val host: ForgeHost, private val prints: CardPrints, private val quoteId: Long?) {
-    fun share() = run(ForgeTask.SHARE, R.string.forge_share_failed_message) { print ->
+    fun share(style: SceneEdit.Dress?) = run(ForgeTask.SHARE, R.string.forge_share_failed_message, style) { print ->
         val shared = CardSource(host.state.value.passage, quoteId, print = print)
 
         host.change { it.copy(exit = ForgeExit(shared)) }
@@ -27,9 +27,10 @@ internal class CardSending(private val host: ForgeHost, private val prints: Card
         }
     }
 
-    private fun run(task: ForgeTask, failure: Int, send: suspend (CardPrint) -> Boolean) {
+    private fun run(task: ForgeTask, failure: Int, style: SceneEdit.Dress? = null,
+        send: suspend (CardPrint) -> Boolean) {
         val state = host.state.value
-        val draft = state.work?.draft?.sent()
+        val draft = state.forPrint(style)
 
         if (draft == null || state.task != null) return
 

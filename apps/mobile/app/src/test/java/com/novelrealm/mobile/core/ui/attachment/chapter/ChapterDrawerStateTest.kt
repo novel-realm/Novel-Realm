@@ -4,7 +4,10 @@ import com.novelrealm.mobile.core.preference.chapter.ChapterFlagChange
 import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -21,10 +24,10 @@ class ChapterDrawerStateTest {
         val rows = (5_000 downTo 1).map { option(it) }
         var reads = 0
         var sorts = 0
-        val state = ChapterDrawerState(this, StandardTestDispatcher(testScheduler)) {
+        val state = ChapterDrawerState(this, StandardTestDispatcher(testScheduler), flow {
             reads++
-            ChapterIndex(1_042) { sorts++; rows }
-        }
+            emit(ChapterIndex(1_042) { sorts++; rows })
+        })
 
         advanceUntilIdle()
 
@@ -66,14 +69,14 @@ class ChapterDrawerStateTest {
     fun filtersApplyImmediatelyAndSortingFlipsWithoutReloading() = runTest {
         val rows = listOf(option(2), option(1))
         var loads = 0
-        val state = ChapterDrawerState(this, StandardTestDispatcher(testScheduler)) {
+        val state = ChapterDrawerState(this, StandardTestDispatcher(testScheduler), flow {
             loads++
-            ChapterIndex(null) { settings ->
+            emit(ChapterIndex(null) { settings ->
                 val kept = rows.filter { settings.unreadFilter == TriStateFilter.DISABLED || !it.read }
 
                 if (settings.sortDescending()) kept else kept.reversed()
-            }
-        }
+            })
+        })
 
         advanceUntilIdle()
         state.change(ChapterFlagChange.UnreadFilter(ChapterSettings.CHAPTER_SHOW_UNREAD))
@@ -100,9 +103,9 @@ class ChapterDrawerStateTest {
     @Test
     fun retryKeepsTheQueryTypedWhileTheListWasUnavailable() = runTest {
         var failed = true
-        val search = ChapterDrawerState(this, StandardTestDispatcher(testScheduler)) {
-            if (failed) null else ChapterIndex(null) { listOf(option(1), option(2)) }
-        }.search
+        val search = ChapterDrawerState(this, StandardTestDispatcher(testScheduler), flow {
+            if (!failed) emit(ChapterIndex(null) { listOf(option(1), option(2)) })
+        }).search
 
         advanceUntilIdle()
 
@@ -116,6 +119,51 @@ class ChapterDrawerStateTest {
         assertFalse(search.failed)
         assertEquals(1, search.rows?.size)
         assertEquals(2L, search.rows?.get(0)?.chapter?.chapterId)
+    }
+
+    @Test
+    fun theCurrentQueryFindsANewChapterWithoutClosingTheDrawer() = runTest {
+        val next = CompletableDeferred<Unit>()
+        val search = ChapterDrawerState(this, StandardTestDispatcher(testScheduler), flow {
+            emit(ChapterIndex(null) { listOf(option(1)) })
+            next.await()
+            emit(ChapterIndex(null) { listOf(option(1), option(12)) })
+        }).search
+
+        advanceUntilIdle()
+        assertEquals(1, search.rows?.size)
+        search.update("12")
+        advanceUntilIdle()
+        assertEquals(0, search.rows?.size)
+
+        next.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("12", search.query)
+        assertEquals(12L, search.rows?.get(0)?.chapter?.chapterId)
+    }
+
+    @Test
+    fun reopeningRestoresTheNovelsFiltersAndTitleOrderWithoutKeepingItsSearch() = runTest {
+        val session = ChapterDrawerChoices()
+        val worker = StandardTestDispatcher(testScheduler)
+        val rows = flowOf(ChapterIndex(null) { listOf(option(1)) })
+
+        fun open(id: Long) = ChapterDrawerState(this, worker, rows, session.forNovel(id))
+
+        val first = open(1)
+        first.change(ChapterFlagChange.DownloadedFilter(ChapterSettings.CHAPTER_SHOW_DOWNLOADED))
+        first.change(ChapterFlagChange.Sorting(ChapterSettings.CHAPTER_SORTING_ALPHABET))
+        first.search.update("12")
+
+        val other = open(2)
+        val again = open(1)
+
+        assertEquals(ChapterSettings.CHAPTER_SORTING_NUMBER, other.settings.sorting)
+        assertFalse(other.settings.chaptersFiltered(false))
+        assertEquals(ChapterSettings.CHAPTER_SORTING_ALPHABET, again.settings.sorting)
+        assertEquals(TriStateFilter.ENABLED_IS, again.settings.downloadedFilter(false))
+        assertEquals("", again.search.query)
     }
 
     private fun option(number: Int) = ChapterOption(SelectedChapter(number.toLong(), "Title", number.toDouble()),

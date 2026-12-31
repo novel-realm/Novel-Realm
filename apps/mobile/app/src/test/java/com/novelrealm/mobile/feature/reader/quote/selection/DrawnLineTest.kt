@@ -73,7 +73,7 @@ class DrawnLineTest {
     }
 
     @Test
-    fun aTouchOnTheInkOfAWordSelectsItAndTheHandlesStandOnItsSides() {
+    fun aTouchFindsTheLetterUnderTheInkAndTheHandlesStandOnTheSidesOfEachWord() {
         val layout = measure(AnnotatedString(sentence), FontFamily.Serif)
         val chapter = ChapterTextLayout(1).apply { geometry = OneParagraph(layout) }
 
@@ -81,11 +81,23 @@ class DrawnLineTest {
             val drawn = inkOf(word, sentence, FontFamily.Serif)
             val range = QuoteRange.inBlock(0, word.first, word.last + 1)
 
-            assertEquals(range, chapter.wordAt(0, drawn.center))
+            assertTrue(requireNotNull(chapter.characterAt(0, drawn.center)) in word)
             assertEquals(range.start, chapter.positionAt(drawn.centerLeft))
             assertEquals(range.end, chapter.positionAt(drawn.centerRight))
             assertEquals(drawn.left, chapter.caret(range.start, QuoteBoundary.START)!!.left, BEARING)
             assertEquals(drawn.right, chapter.caret(range.end, QuoteBoundary.END)!!.left, BEARING)
+        }
+    }
+
+    @Test
+    fun aPressPastTheLineEndStaysOnItsLastVisibleCharacter() {
+        val layout = measure(AnnotatedString(sentence), FontFamily.Serif)
+        val chapter = ChapterTextLayout(1).apply { geometry = OneParagraph(layout) }
+
+        for (line in 0 until layout.lineCount) {
+            val beyond = Offset(layout.getLineRight(line) + BEARING, layout.getLineTop(line) + BEARING)
+
+            assertEquals(layout.getLineEnd(line, visibleEnd = true) - 1, chapter.characterAt(0, beyond))
         }
     }
 

@@ -21,7 +21,10 @@ import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
+import com.novelrealm.mobile.core.ui.novel.chapterHeading
+import java.text.CollationKey
 import java.text.Collator
+import java.util.IdentityHashMap
 import java.util.Locale
 
 private val collator by lazy { Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY } }
@@ -58,7 +61,7 @@ fun getChapterSort(novel: Novel, sortDescending: Boolean = novel.sortDescending(
     val ascending: Comparator<Chapter> = when (novel.sorting) {
         ChapterSettings.CHAPTER_SORTING_NUMBER -> compareBy { it.chapterNumber }
         ChapterSettings.CHAPTER_SORTING_UPLOAD_DATE -> compareBy { it.dateUpload }
-        ChapterSettings.CHAPTER_SORTING_ALPHABET -> compareBy(collator) { it.name }
+        ChapterSettings.CHAPTER_SORTING_ALPHABET -> byTitle()
         // The site lists the newest first: its order read backwards is the oldest first. A chapter the site removed
         // holds the place of the one it came after
         else -> compareByDescending<Chapter> { it.sourceOrder }.thenBy { it.removedAt != null }
@@ -66,4 +69,13 @@ fun getChapterSort(novel: Novel, sortDescending: Boolean = novel.sortDescending(
     }
 
     return if (sortDescending) ascending.reversed() else ascending
+}
+
+/** Parse and collate each title once per sort, even for a list of thousands. */
+private fun byTitle(): Comparator<Chapter> {
+    val titles = IdentityHashMap<Chapter, CollationKey>()
+
+    return compareBy { row ->
+        titles.getOrPut(row) { collator.getCollationKey(row.name.chapterHeading(row.chapterNumber)) }
+    }
 }

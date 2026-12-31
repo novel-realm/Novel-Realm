@@ -20,6 +20,7 @@ import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.comment.message.CommentActions
 import com.novelrealm.mobile.core.ui.comment.message.CommentAppearance
+import com.novelrealm.mobile.core.ui.comment.message.rememberVeil
 import com.novelrealm.mobile.core.ui.comment.message.CommentBody
 import com.novelrealm.mobile.core.ui.comment.message.CommentLook
 import com.novelrealm.mobile.core.ui.comment.message.rememberCommentLook
@@ -102,14 +103,15 @@ fun NrAppearance.CommentThread(
     val foreground = style.foreground.takeOrElse { MaterialTheme.colorScheme.onSurface }
     val look = actions.feedback.rememberCommentLook(foreground)
     val geometry = ThreadGeometry(style.contentInset, look, style.editor)
-    val hasReplies = root.replies.isNotEmpty()
+    val veil = root.rememberVeil()
+    val hasReplies = veil.reason == null && root.replies.isNotEmpty()
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = if (hasReplies) Modifier.railBelowRootAvatar(geometry) else Modifier) {
             appearance.ThreadRow(
                 comment = root,
                 replyTo = null,
-                appearance = CommentAppearance(look, RootAvatarSize, style.contentInset, style.editor),
+                appearance = CommentAppearance(look, RootAvatarSize, style.contentInset, style.editor, veil),
                 actions = actions.boundTo(root, root),
             )
         }

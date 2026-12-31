@@ -28,7 +28,6 @@ import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -41,8 +40,7 @@ internal class CardViewModel(handle: SavedStateHandle, private val anchors: Card
 
     init {
         viewModelScope.launch {
-            styles.styles.map { kept -> kept.map { it.look.unnamed }.toSet() }
-                .collect { looks -> state.update { it.copy(styles = looks) } }
+            styles.styles.collect { saved -> state.update { it.copy(styles = saved) } }
         }
 
         for (card in state.value.cards.filter(ShownCard::shareable)) {
@@ -109,10 +107,12 @@ internal class CardViewModel(handle: SavedStateHandle, private val anchors: Card
     }
 
     private suspend fun keepStyle(card: ShownCard): UiText? {
-        val recipe = card.source.print?.recipe?.takeIf { it.look.unnamed !in state.value.styles } ?: return null
+        val recipe = card.source.print?.recipe?.takeIf { state.value.middle == CardMiddle.KEEP } ?: return null
         val kept = styles.keep(recipe)
 
-        if (kept is ApiResult.Success) state.update { it.copy(styles = it.styles + recipe.look.unnamed) }
+        if (kept is ApiResult.Success) state.update { current ->
+            if (kept.data in current.styles) current else current.copy(styles = current.styles + kept.data)
+        }
 
         return (kept as? ApiResult.Error)?.toUiText()
     }

@@ -11,6 +11,10 @@ import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.MessagePostResponse
 import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.recipe.CardRange
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.communitybook.CommunityNovel
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
@@ -62,6 +66,20 @@ class BubbleBodyTest {
         bubbleActions(failed, events.copy(copy = { copies += it }), labels).single { it.label == "Copy" }.onClick()
 
         assertEquals(listOf("One more chapter\ndance.gif\nLook"), copies)
+    }
+
+    @Test
+    fun copyingAQuoteTakesOnlyThePrintedWordsAndTheNote() {
+        val share = MessageShareResponse(null, 3, 3, null, null, 8, null, "Tides", 9, "Wait. Run.", false, false)
+        val print = CardPrint(recipe = CardRecipe(words = CardText(CardRange(0, 5), "Stop. Run.")))
+        val quote = bubble.copy(message = message.copy(kind = MessageKind.QUOTE, share = share, post = null,
+            text = "Look"), print = print)
+        val labels = BubbleCopy(mapOf(R.string.messages_bubble_copy_label to "Copy").withDefault { "Other" })
+        val copies = mutableListOf<String>()
+
+        bubbleActions(quote, events.copy(copy = { copies += it }), labels).single { it.label == "Copy" }.onClick()
+
+        assertEquals(listOf("Stop.\nLook"), copies)
     }
 
     @Test

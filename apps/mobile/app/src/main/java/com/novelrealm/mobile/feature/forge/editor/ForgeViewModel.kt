@@ -12,6 +12,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.dressing.CardLimits
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrints
+import com.novelrealm.mobile.core.data.card.prints.image.live
 import com.novelrealm.mobile.core.data.card.prints.styles.CardStyles
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.PictureSource
@@ -65,7 +66,7 @@ internal class ForgeViewModel(
 
     private val host = ForgeHost(viewModelScope, uiState, state::update)
     private val painter = StagePainter(host, press)
-    private val styles = StyleKeeper(host, cardStyles)
+    private val styles = StyleKeeper(host, cardStyles, cardStore)
     private val sending = CardSending(host, cardPrints, route.quoteId)
     private val drafts = DraftKeeper(viewModelScope) { cardStore.writeDraft(route.quoteId, passage, it) }
 
@@ -107,7 +108,7 @@ internal class ForgeViewModel(
             }
             ForgeAction.Save -> save()
             ForgeAction.Pause -> viewModelScope.launch { withContext(NonCancellable) { drafts.flush() } }
-            ForgeAction.Share -> sending.share()
+            is ForgeAction.Share -> sending.share(action.style)
             is ForgeAction.Download -> sending.download(action.document)
             ForgeAction.Retry -> viewModelScope.launch(press.worker) { painter.retry() }
             ForgeAction.Left -> state.update { it.copy(exit = null) }
@@ -119,12 +120,12 @@ internal class ForgeViewModel(
         val remote = route.card?.let { bookRefJson.decodeFromString<CardPrint>(it) }
         val draft = restored?.forPassage(passage.original)
             ?: cardStore.open(route.quoteId, passage, remote)
-        val kept = route.quoteId?.let { cardStore.card(it).first() } ?: remote
+        val kept = route.quoteId?.let { cardStore.card(it).first() }.live(remote)
         val first = if (kept == null) draft.dressed(CardLimits(passage.cover != null)) else draft
 
         val styles = shelf.first()
 
-        state.update { it.copy(work = CardWork(first), kept = kept?.draft, shelf = styles) }
+        state.update { it.opened(first, kept?.draft?.forPassage(passage.original), styles) }
 
         if (kept != null && !state.value.fresh) viewModelScope.launch(press.worker) { painter.show(kept) }
     }
@@ -136,14 +137,18 @@ internal class ForgeViewModel(
             work.edited(draft, edit.thread, SystemClock.elapsedRealtime())
         }
 
-        if (edit is WordEdit.Mark) viewModelScope.launch { cardStore.marked() }
+        val current = state.value
+
+        if (edit is WordEdit.Mark && !current.shelf.marked && current.recipe?.words?.let(edit::drawnOn) == true) {
+            viewModelScope.launch { cardStore.marked() }
+        }
     }
 
     private fun commit(change: (CardWork) -> CardWork) {
         val work = state.value.work ?: return
         val next = change(work)
 
-        state.update { it.copy(work = next, preview = null) }
+        state.update { it.copy(work = next, preview = null, justKept = null) }
 
         if (next.draft == work.draft) return
 

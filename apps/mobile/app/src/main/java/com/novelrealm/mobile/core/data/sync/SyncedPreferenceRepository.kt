@@ -15,7 +15,9 @@ class SyncedPreferenceRepository(private val handler: DatabaseHandler) {
         synced_preferenceQueries.getPreferences().awaitAsList().associate { it.key to it.value_ }
     }
 
-    suspend fun set(key: String, value: String) = handler.write {
-        database.synced_preferenceQueries.set(key, value, stamp)
+    suspend fun set(key: String, value: String) = setAll(mapOf(key to value))
+
+    suspend fun setAll(values: Map<String, String>) = handler.write {
+        values.forEach { (key, value) -> database.synced_preferenceQueries.set(key, value, stamp) }
     }
 }

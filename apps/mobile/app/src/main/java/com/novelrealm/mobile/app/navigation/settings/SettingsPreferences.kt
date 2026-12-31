@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.feature.account.security.accountSearchScreen
 import com.novelrealm.mobile.feature.appearance.theme.appearanceSearchScreen
-import com.novelrealm.mobile.feature.messages.settings.messageNotificationScreen
-import com.novelrealm.mobile.feature.messages.settings.messagePrivacyScreen
 import com.novelrealm.mobile.feature.reader.settings.readerSearchScreen
 import com.novelrealm.mobile.feature.settings.about.aboutSearchScreen
 import com.novelrealm.mobile.feature.settings.advanced.advancedSearchScreen
@@ -27,8 +25,8 @@ internal fun settingsPreferences(page: SettingsNavigation.Page): List<Preference
     SettingsNavigation.Page.Storage -> storageSearchScreen()
     SettingsNavigation.Page.Reader -> readerSearchScreen()
     SettingsNavigation.Page.Account -> accountSearchScreen()
-    SettingsNavigation.Page.Notifications -> notificationSearchScreen() + messageNotificationScreen().rows
-    SettingsNavigation.Page.Privacy -> privacySearchScreen() + messagePrivacyScreen(null).rows
+    SettingsNavigation.Page.Notifications -> notificationSearchScreen()
+    SettingsNavigation.Page.Privacy -> privacySearchScreen()
     SettingsNavigation.Page.Advanced -> advancedSearchScreen()
     SettingsNavigation.Page.About -> aboutSearchScreen()
 }

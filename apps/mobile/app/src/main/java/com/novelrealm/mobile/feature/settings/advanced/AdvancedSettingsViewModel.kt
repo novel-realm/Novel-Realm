@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.libraryupdate.work.StartMetadataUpdate
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 internal class AdvancedSettingsViewModel(
     private val settings: NetworkPreferences,
     private val browsing: SiteBrowsingStore,
+    private val refreshCovers: StartMetadataUpdate,
 ) : ViewModel() {
 
     private val notices = MutableStateFlow<List<NrNotice>>(emptyList())
@@ -65,6 +67,10 @@ internal class AdvancedSettingsViewModel(
 
     fun onAction(action: AdvancedSettingsAction) {
         when (action) {
+            AdvancedSettingsAction.RefreshCovers -> viewModelScope.launch {
+                notify(if (refreshCovers.await()) R.string.library_updating_library_message
+                    else R.string.library_update_running_message)
+            }
             AdvancedSettingsAction.ClearCookies -> {
                 browsing.clearCookies()
                 notify(R.string.settings_cookies_cleared_message)
@@ -117,7 +123,8 @@ internal class AdvancedSettingsViewModel(
             initializer {
                 val container = appContainer()
 
-                AdvancedSettingsViewModel(container.networkPreferences, container.siteBrowsingStore)
+                AdvancedSettingsViewModel(container.networkPreferences, container.siteBrowsingStore,
+                    StartMetadataUpdate(container.libraryUpdates::startMetadataUpdate))
             }
         }
     }

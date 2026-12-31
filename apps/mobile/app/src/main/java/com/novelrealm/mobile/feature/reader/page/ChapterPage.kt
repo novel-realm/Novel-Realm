@@ -119,16 +119,11 @@ internal fun ChapterPage(
     // Before the list is measured, so that its first frame shows the opening place, or after a change of type the
     // line that was on top.
     SideEffect {
-        page.type = type
+        page.reflow(type)
 
         if (!screen.placed) {
             screen.placed = true
             page.open(content.opening, topInset)
-        }
-
-        screen.beforeReflow?.takeIf { it.type != type }?.let { reflow ->
-            screen.beforeReflow = null
-            page.requestScrollTo(reflow.anchor)
         }
     }
 

@@ -52,13 +52,15 @@ class ThreadCommentTest {
     }
 
     @Test
-    fun aChapterMarkVeilsTheCommentUntilRevealedAndNeverItsReplyOrItsAuthor() {
-        val root = chapterComment(id = 1).copy(mine = false, spoiler = true, replies = listOf(chapterComment(id = 2)))
+    fun revealingAChapterRootLeavesOnlyTheAnswersOwnMark() {
+        val answer = chapterComment(id = 2).copy(mine = false, spoiler = true, ownSpoiler = false)
+        val root = chapterComment(id = 1).copy(mine = false, spoiler = true, replies = listOf(answer))
         val thread = root.toThreadComment()
 
         assertEquals(NrVeilReason.Marked, thread.veil(revealed = false))
         assertNull(thread.veil(revealed = true))
         assertNull(thread.replies.single().veil(revealed = false))
+        assertEquals(NrVeilReason.Marked, answer.copy(ownSpoiler = true).toThreadComment().veil(false))
         assertNull(root.copy(mine = true).toThreadComment().veil(revealed = false))
     }
 
@@ -121,6 +123,17 @@ class ThreadCommentTest {
     }
 
     @Test
+    fun onlyAnAddressAtTheStartNamesAnotherReaderRegardlessOfMentionOrder() {
+        val address = MentionResponse(handle = "Carole", pseudo = "New name", userId = THIRD_READER)
+        val other = MentionResponse(handle = "Nox", pseudo = "Nox", userId = 4L)
+        val plain = reply(other).copy(body = "I agree with @Nox")
+        val directed = plain.copy(body = "@Carole I agree with @Nox", mentions = listOf(other, address))
+
+        assertNull(replyTargetOf(plain, root()))
+        assertEquals("New name", replyTargetOf(directed, root()))
+    }
+
+    @Test
     fun aReplyToADeletedAccountDoesNotRepeatTheOldHandle() {
         val reply = reply(mention = MentionResponse(handle = "carole", pseudo = "", userId = THIRD_READER))
 
@@ -168,7 +181,7 @@ class ThreadCommentTest {
         userId = REPLY_AUTHOR,
         pseudo = "Bob",
         avatarUrl = null,
-        body = "Réponse",
+        body = mention?.let { "@${it.handle} Réponse" } ?: "Réponse",
         mentions = listOfNotNull(mention),
     )
 }

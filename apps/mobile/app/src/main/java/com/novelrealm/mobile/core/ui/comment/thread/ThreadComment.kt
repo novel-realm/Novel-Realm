@@ -8,6 +8,7 @@ import com.novelrealm.client.model.MentionResponse
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilUiState
 import com.novelrealm.mobile.core.ui.avatar.AvatarIdentity
+import com.novelrealm.mobile.core.ui.mention.findMentionSpans
 
 /** An emoji reaction on a message: the emoji, how many readers set it, and whether the reader is one of them. */
 data class ThreadReaction(
@@ -71,10 +72,15 @@ fun ThreadComment.highlighting(commentId: Long?): ThreadComment = when (commentI
  * The server attaches every reply to the root, so the mention inserted when replying is the only trace of the person
  * aimed at, and it carries an id, so it survives a rename. A reply to the root gets no label: it is the default case.
  */
-internal fun replyTargetOf(reply: ThreadComment, root: ThreadComment): String? =
-    reply.mentions.firstOrNull()
-        ?.takeIf { mention -> mention.userId != root.userId && mention.userId != reply.userId }
-        ?.pseudo?.takeIf { it.isNotBlank() }
+internal fun replyTargetOf(reply: ThreadComment, root: ThreadComment): String? {
+    if (!reply.body.startsWith('@')) return null
+
+    val address = findMentionSpans(reply.body, reply.mentions).firstOrNull { it.start == 0 }?.userId
+
+    return reply.mentions.firstOrNull {
+        it.userId == address && it.userId != root.userId && it.userId != reply.userId
+    }?.pseudo
+}
 
 internal fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<String>): List<ThreadReaction> {
     val mine = myEmojis.toSet()

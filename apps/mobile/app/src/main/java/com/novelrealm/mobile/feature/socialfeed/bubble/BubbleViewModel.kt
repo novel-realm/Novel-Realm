@@ -76,20 +76,23 @@ internal class BubbleViewModel(
                 state.update { it.copy(author = AvatarIdentity(me.id, me.pseudo, me.avatarUrl)) }
             }
 
+            var resume = entry
             val draft = when (entry) {
+                BubbleNavigation.Feed -> drafts.load() ?: PostDraft()
+                is BubbleNavigation.Shared -> drafts.shared(entry.key)
+                is BubbleNavigation.Share -> {
+                    val share = drafts.resumeShare(entry.start(sources))
+
+                    // Restore the edited draft after process death without attaching its original card again.
+                    resume = drafts.startShare(share)
+                    share
+                }
                 is BubbleNavigation.Edit -> sources.edits.draft(entry.post, drafts)
                 is BubbleNavigation.Outbox -> {
                     lastEdit?.join()
                     outbox.held(entry.key)
                 }
-                else -> entry.attach(drafts.load() ?: PostDraft(), sources)
             } ?: return@launch close()
-
-            // Once attached, the card or review belongs to the draft. Replaying the share could undo its removal.
-            val resume = if (entry is BubbleNavigation.Card || entry is BubbleNavigation.Review) {
-                drafts.save(draft)
-                BubbleNavigation.Feed
-            } else entry
 
             state.update { it.copy(draft = draft, ready = true, entry = resume, sheet = action.sheet) }
         }
@@ -152,6 +155,8 @@ internal class BubbleViewModel(
 
         val current = state.value
 
+        if (current.entry is BubbleNavigation.Shared && current.draft.text.isBlank()) drafts.saveShare(null)
+
         if (current.correcting && current.draft.isEmpty) keepEdit(current.draft)
 
         state.update { it.copy(active = false, sheet = null, message = null) }
@@ -168,6 +173,7 @@ internal class BubbleViewModel(
         // An emptied failed post waits for dismissal. The member may be about to type again.
         when {
             current.original != null -> drafts.keep(current.original, draft)
+            current.entry is BubbleNavigation.Shared -> drafts.saveShare(draft)
             !current.correcting -> drafts.save(draft)
             !draft.isEmpty -> keepEdit(draft)
         }
@@ -190,7 +196,7 @@ internal class BubbleViewModel(
             val encoded = wanted.mapNotNull { composer.encodeImage(it) }
             val notice = imagesNotice(unread = wanted.size - encoded.size, left = uris.size - wanted.size)
 
-            change { it.withImages(encoded) }
+            if (state.value.active || current.entry !is BubbleNavigation.Shared) change { it.withImages(encoded) }
             state.update { it.copy(encoding = false, message = notice) }
         }
     }
@@ -213,7 +219,8 @@ internal class BubbleViewModel(
 
         val queued = outbox.offMain {
             send(draft, drafts.owner).also { taken ->
-                if (taken && !current.correcting) drafts.published(current.draft)
+                if (taken && current.entry is BubbleNavigation.Shared) drafts.saveShare(null)
+                else if (taken && !current.correcting) drafts.published(current.draft)
             }
         }
 
@@ -278,4 +285,16 @@ internal class BubbleViewModel(
             }
         }
     }
+}
+
+private suspend fun ComposerDraftStore.startShare(draft: PostDraft): BubbleNavigation.Entry {
+    if (load() == null) {
+        save(draft)
+
+        return BubbleNavigation.Feed
+    }
+
+    saveShare(draft)
+
+    return BubbleNavigation.Shared(draft.key)
 }

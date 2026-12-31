@@ -118,7 +118,8 @@ private fun SendFooter(state: SendToUiState, focus: NrFieldFocus,
                 note.edit(edited)?.let { onAction(SendToAction.Note(it)) }
             }, spec, Modifier.weight(1f).padding(vertical = NrSpace.md).nrFieldFocus(focus, NrSheetField.Note))
 
-            NrSpoilerToggle(state.spoiler) { onAction(SendToAction.ToggleSpoiler) }
+            val toggle = { onAction(SendToAction.ToggleSpoiler) }
+            NrSpoilerToggle(state.spoiler, onToggle = toggle.takeUnless { state.inheritedSpoiler })
         }
 
         LengthBudget(state.note.codePointCount(0, state.note.length), MESSAGE_LIMIT, Modifier.align(Alignment.End))

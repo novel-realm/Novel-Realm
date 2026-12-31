@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.library.LibraryTestbed
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.checkbox.TriStateFilter
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.library.LibrarySort
 import com.novelrealm.mobile.feature.library.pipeline.sort
 import com.novelrealm.mobile.testing.MainDispatcherRule
@@ -37,6 +38,25 @@ class LibrarySettingsViewModelTest {
         runCurrent()
 
         return testbed to viewModel
+    }
+
+    @Test
+    fun theCustomIntervalFilterIsOfferedOnlyWhenPredictingReleases() = runTest {
+        val (bed, viewModel) = shown()
+        val restrictions = bed.libraryPreferences.autoUpdateNovelRestrictions
+
+        assertFalse(restrictions.isSet())
+        assertFalse(viewModel.uiState.value.item.skipOutsideReleasePeriod)
+
+        restrictions.set(setOf(LibraryPreferences.NOVEL_OUTSIDE_RELEASE_PERIOD))
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.item.skipOutsideReleasePeriod)
+
+        restrictions.set(emptySet())
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.item.skipOutsideReleasePeriod)
     }
 
     @Test

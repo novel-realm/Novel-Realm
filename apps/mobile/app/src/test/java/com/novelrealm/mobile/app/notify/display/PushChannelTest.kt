@@ -11,10 +11,13 @@ import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.notification.DeviceChannels
 import com.novelrealm.mobile.core.data.shade.AlertPlace
 import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.ShadeChannelGroup
 import com.novelrealm.mobile.core.data.shade.pushTargetOf
+import com.novelrealm.mobile.core.data.shade.turnOff
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.time.Instant
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -87,7 +90,18 @@ class PushChannelTest {
     }
 
     @Test
-    fun twoMentionsUseOnlyTwoNotificationSlotsEvenAfterReplay() {
+    fun aGroupTurnedOffCountsAsEachOfItsChannelsOff() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        createPushChannels(context)
+
+        context.turnOff(ShadeChannelGroup.FOLLOWERS)
+
+        assertEquals(DeviceChannels(true, setOf(NoticeKind.NEW_FOLLOWER, NoticeKind.FOLLOW_REQUEST,
+            NoticeKind.FOLLOW_REQUEST_ACCEPTED)), deviceChannels(context))
+    }
+
+    @Test
+    fun twoMentionsUseOnlyTwoNotificationSlotsEvenAfterReplay() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = NotificationManagerCompat.from(context)
         val notifier = PushNotifier(context)
@@ -102,7 +116,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun theStackOfTheAlertsLeadsToTheBellAndLeavesWithTheLastOne() {
+    fun theStackOfTheAlertsLeadsToTheBellAndLeavesWithTheLastOne() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = NotificationManagerCompat.from(context)
         val notifier = PushNotifier(context)
@@ -125,7 +139,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun anAlertThatComesLateTellsWhenItsEventHappened() {
+    fun anAlertThatComesLateTellsWhenItsEventHappened() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         createPushChannels(context)
         PushNotifier(context).show(pushMessageOf(inboxNotice("bell-1", "MENTION"), 7))
@@ -138,7 +152,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun aGroupRenewedKeepsItsSlotAndOneTheReaderSwipedStaysAway() {
+    fun aGroupRenewedKeepsItsSlotAndOneTheReaderSwipedStaysAway() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = NotificationManagerCompat.from(context)
         val notifier = PushNotifier(context)

@@ -4,9 +4,13 @@ import com.novelrealm.client.model.EditionAfterRequest
 import com.novelrealm.client.model.EditionChaptersRequest
 import com.novelrealm.client.model.EditionChaptersResponse
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
+import com.novelrealm.mobile.core.data.chaptermark.SetReadStatus
+import com.novelrealm.mobile.core.data.chaptersync.InsertServerChapters
 import com.novelrealm.mobile.core.data.chaptersync.ServerChapter
 import com.novelrealm.mobile.core.data.serverlist.EditionCursor
 import com.novelrealm.mobile.core.data.serverlist.toServerChapter
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -35,10 +39,8 @@ data class ServerStepResult(
 )
 
 /**
- * The server step of the periodic library update, when a member is signed in: the dirty rows are pushed, then the
- * chapters the server knows after the newest each linked library novel was told of are asked in one call, within a
- * budget of two seconds. It runs beside the per-source loop, which never waits for it; what arrives is inserted and
- * announced like a site's chapters, before or after the site of that novel was checked. No site check is skipped.
+ * For signed-in members, scheduled updates request a sync and ask the server for new chapters of linked novels
+ * in the queue. The phone checks the sites at the same time.
  */
 class ServerFirstStep(
     private val parts: ServerStepParts,
@@ -46,12 +48,12 @@ class ServerFirstStep(
     private val time: TimeSource = TimeSource.Monotonic,
 ) {
 
-    suspend fun run(): ServerStepResult {
+    suspend fun run(queuedIds: Set<Long>): ServerStepResult {
         val start = time.markNow()
 
         parts.requestSync()
 
-        val cursors = parts.cursors()
+        val cursors = parts.cursors().filter { it.novelId in queuedIds }
         val byEdition = cursors.associateBy { it.editionId }
         val announced = mutableMapOf<Long, List<Chapter>>()
         val answered = withTimeoutOrNull(budget) {
@@ -78,5 +80,27 @@ class ServerFirstStep(
 
     private companion object {
         val BUDGET = 2.seconds
+    }
+}
+
+// A server row can arrive before the site list, which then treats the duplicate as already stored.
+internal class ServerChapterUpdate(
+    private val insert: InsertServerChapters,
+    private val chapters: GetChaptersByNovelId,
+    private val mark: SetReadStatus,
+    private val preferences: LibraryPreferences,
+) {
+    suspend fun await(novelId: Long, incoming: List<ServerChapter>): List<Chapter> {
+        val added = insert.await(novelId, incoming)
+        val choices = preferences.markDuplicateReadChapterAsRead.get()
+
+        if (added.isEmpty() || LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_NEW !in choices) return added
+
+        val read = chapters.await(novelId).readNumbers()
+        val (duplicates, fresh) = added.partition { it.chapterNumber in read }
+
+        mark.await(true, duplicates)
+
+        return fresh
     }
 }

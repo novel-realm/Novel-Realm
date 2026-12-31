@@ -134,7 +134,7 @@ private fun AloneFoot(state: ForgeUiState, onAction: (ForgeAction) -> Unit, modi
     val filename = { CardMediaRepository.filename(state.passage.chapter) }
     val download = rememberDownload(filename) { onAction(ForgeAction.Download(it)) }
 
-    CardFoot(CardExits({ onAction(ForgeAction.Share) }, download, state.task == ForgeTask.SHARE,
+    CardFoot(CardExits({ onAction(ForgeAction.Share()) }, download, state.task == ForgeTask.SHARE,
         state.task == ForgeTask.DOWNLOAD), modifier)
 }
 

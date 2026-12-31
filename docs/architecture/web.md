@@ -10,7 +10,7 @@ The sources live in `src/`, with `main.tsx`, the entry `index.html` loads, and `
 |---|---|
 | `app` | The start of the application (`bootstrap/`: the query client and the providers) and the router (`router/`: the route tree and the error boundary). |
 | `pages/<domain>` | One route module per page, `<name>.page.tsx`, which the router loads lazily and which composes features. |
-| `features/<domain>/<feature>` | The screens and their parts, grouped by domain. `features/release/landing` is the public page, and `features/admin/` holds one feature per page of the admin space, beside what they share. |
+| `features/<domain>/<feature>` | The screens and their parts, grouped by domain. `features/release/landing` is the public page and the privacy policy, and `features/admin/` holds one feature per page of the admin space, beside what they share. |
 | `modules/<subject>` | What no domain owns and several need, each behind an `index.ts` entry, such as `session`: who is signed in, the sign-in and the gate of the admin space. |
 | `components/<subject>` | Presentational components, such as `async-region`, `data-table` and `chart`; `components/primitives/` holds the shadcn primitives as the shadcn CLI writes them. |
 | `hooks` | Hooks of the interface. The layer is empty today. |
@@ -76,11 +76,23 @@ The admin space goes through [Lingui](https://lingui.dev), which `lingui.config.
 
 ## The public page
 
-`LandingScreen` composes the page from its sections. `LanguageProvider` holds its language, which the bar switches for the visit.
+`LandingScreen` composes the page from its sections. `PublicFrame` surrounds it and the privacy policy with the bar and with `LanguageProvider`, which holds their language: the bar switches it for the visit, and it stays from one page to the other.
 
 The captures of the app live in `src/assets/landing/`, one file per screen, language and theme, such as `library-fr-dark.webp`. `Capture` picks the file: the language is the one of the page, and the theme the one of the device, as for the colours, which [Design system](../design/design-system.md#the-web-site) describes. They show the accounts and the books of a demonstration server. A new capture replaces the file of the same name, and a new screen adds its name to `CaptureName` and its description to `captures.constants.ts`.
 
 The phones and the rift are drawn in the page rather than in the captures. The class `phone` of `src/styles/index.css` puts a body around a capture, sized by `--phone-width`; `TurnedPhone` stacks its outline in depth to give the first one its side. `riftGap` and `riftWall` compute the polygons of the rift from the bends listed in `rift.constants.ts`.
+
+## The privacy policy
+
+`PrivacyScreen` shows the policy at `/privacy`, which the footer of the public pages leads to. Its text is in `privacy/constants/privacy.constants.ts`, once per language, with the day it last changed: a change of the text changes that day.
+
+The policy states facts the code decides, so a change of one of these changes the page in the same commit:
+
+- the backups are kept 14 days, `BACKUP_KEEP_DAYS` in `tools/server/backup.sh`;
+- the copy of a reported content is kept 90 days after the decision, in `ReportQueueService`, or 180 days without one, `pending-evidence-days` in the `application.yml` of the API;
+- `ProfileService.deleteAccount`, and what listens to `AccountDeletedEvent`, choose what the deletion of an account erases and what it leaves under « Compte supprimé »;
+- the admin space shows of a private conversation only the reported message, through `CaseThreadService`;
+- the outside services are Firebase and Gmail, Cloudflare, KLIPY and GitHub, and the app holds no tool of analytics nor of crash reports.
 
 ## The admin space
 
@@ -92,4 +104,4 @@ The charts are drawn in SVG by `components/chart`, without a library: bars for a
 
 ## Routes
 
-`src/lib/routing/paths.constants.ts` lists the paths of the site, and `src/app/router/routes/app.routes.tsx` builds the route tree from them. The public page answers at `/`, the admin space under `/admin`, whose tree is in `admin.routes.tsx`, and a loader sends any other path to the public page, so that the links of the former site still land on a page.
+`src/lib/routing/paths.constants.ts` lists the paths of the site, and `src/app/router/routes/app.routes.tsx` builds the route tree from them. The public page answers at `/`, the privacy policy at `/privacy`, the admin space under `/admin`, whose tree is in `admin.routes.tsx`, and a loader sends any other path to the public page, so that the links of the former site still land on a page.

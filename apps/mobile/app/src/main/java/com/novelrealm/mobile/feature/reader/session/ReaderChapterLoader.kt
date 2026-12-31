@@ -23,7 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** A chapter of the phone's database and its novel, as the reader opens them. */
-data class ReaderChapter(val novel: Novel, val chapter: Chapter, val pageUrl: String? = null)
+data class ReaderChapter(val novel: Novel, val chapter: Chapter, val language: String, val pageUrl: String? = null)
 
 /**
  * Loads what the reader shows: the chapter and its novel, the novel's chapters read once as Mihon's reader does,
@@ -43,10 +43,11 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
      * so that a chapter opened again carries the position and the state written since the list was read.
      */
     suspend fun chapter(chapterId: Long): ReaderChapter? {
-        val chapter = repository.getChapter(chapterId)
-        val novel = chapter?.let { repository.getNovel(it.novelId) }
+        val chapter = repository.getChapter(chapterId) ?: return null
 
-        return if (chapter == null || novel == null) null else ReaderChapter(novel, chapter)
+        return repository.getNovel(chapter.novelId)?.let { novel ->
+            ReaderChapter(novel, chapter, repository.site(novel.listedBy)?.language.orEmpty())
+        }
     }
 
     /**
@@ -58,8 +59,11 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
 
         if (chapters.none { it.id == chapterId }) chapters = repository.getChapters(opened.novel, opened.chapter)
 
-        return viewerChapters(chapters, chapterId) ?: ViewerChapters(opened.chapter, null, null, 0, 0)
+        return viewerChapters(chapters, chapterId, listPending = needsCompletion(opened.novel))
+            ?: ViewerChapters(opened.chapter, null, null, 0, 0)
     }
+
+    private fun needsCompletion(novel: Novel) = novel.chapterListCompleteAt == null && completed != novel.id
 
     /**
      * The chapter of [opened] in the whole list of its novel, when the phone held only some of it, as a chapter opened
@@ -68,7 +72,7 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
     suspend fun completedChapters(opened: ReaderChapter): ViewerChapters? {
         val novel = opened.novel
 
-        if (novel.chapterListCompleteAt != null || completed == novel.id) return null
+        if (!needsCompletion(novel)) return null
 
         repository.completeList(novel, opened.chapter.id)
         completed = novel.id

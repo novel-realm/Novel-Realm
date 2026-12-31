@@ -25,6 +25,7 @@ data class CardFace(
     val novelId: Long = 0,
     val chapterTitle: String = "",
     val language: String? = null,
+    val spokenWords: String = words,
 ) {
     /** The width over the height, known before the picture loads. */
     val ratio: Float get() = image?.run { width.toFloat() / height } ?: NrSocialGeometry.QUOTE_RATIO

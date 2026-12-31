@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.card.prints.image
 
+import com.novelrealm.mobile.core.carddraw.type.setting.printedWords
 import com.novelrealm.mobile.core.data.card.recipe.CARD_WIDTH
 import com.novelrealm.mobile.core.data.card.recipe.CardRatio
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
@@ -27,6 +28,10 @@ data class CardPrint(
         const val WIDTH = CARD_WIDTH
     }
 }
+
+/** A plain quote keeps its passage. A print with an unreadable recipe must never expose a possible cut. */
+internal fun CardPrint?.excerpt(original: String?, language: String?): String? =
+    if (this == null || original == null) original else recipe?.printedWords(original, language)
 
 /** A list can still hold an old server snapshot when a local edit has just been saved. */
 fun CardPrint?.live(remote: CardPrint?): CardPrint? = when {

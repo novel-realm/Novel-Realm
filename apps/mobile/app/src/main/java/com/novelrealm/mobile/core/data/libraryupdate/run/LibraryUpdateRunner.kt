@@ -114,7 +114,8 @@ class LibraryUpdateRunner(private val parts: RunnerParts) {
         }
 
         private suspend fun fetch(novel: Novel, source: Source): List<Chapter> {
-            val update = parts.fetch(RemoteFetch(novel, source, input.fetchDetails, input.fetchChapters))
+            val update = parts.fetch(RemoteFetch(novel, source, input.fetchDetails, input.fetchChapters,
+                manualFetch = !input.fetchChapters))
 
             return if (update.novel.favorite) update.newChapters else emptyList()
         }

@@ -16,7 +16,8 @@ import com.novelrealm.platform.web.ApiException;
 import com.novelrealm.platform.web.SafeTextValidator;
 
 public record MessageContentValidator(MessageKind kind, @Nullable String text, @Nullable GifAttachment gif,
-        @Nullable Long object, @Nullable Long reply, List<Long> mentions, boolean spoiler, @Nullable Long printId) {
+        @Nullable Long object, @Nullable Long reply, List<Long> mentions, boolean spoiler, @Nullable Long printId,
+        @Nullable Long quotePostId, @Nullable Long quoteMessageId) {
 
     public static MessageContentValidator from(DirectMessageRequest request) {
         boolean isText = request.kind() == MessageKind.TEXT;
@@ -27,13 +28,24 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
             throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
         }
 
-        if (isGif != (request.gifUrl() != null) || (isText || isGif) == (request.objectId() != null)) {
+        boolean fromCard = request.quotePostId() != null || request.quoteMessageId() != null;
+
+        if (fromCard && (request.kind() != MessageKind.QUOTE || request.printId() != null
+                || (request.quotePostId() != null && request.quoteMessageId() != null))) {
+            throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
+        }
+
+        if (isGif != (request.gifUrl() != null) || (isText || isGif || fromCard) == (request.objectId() != null)) {
             throw MessagingAccessService.invalid(MessagingErrorKind.CONTENT_KIND_MISMATCH);
         }
 
         return new MessageContentValidator(request.kind(), text(request.kind(), request.text(), mentions),
                 isGif ? gifOf(request) : null, request.objectId(), request.replyToId(), mentions,
-                Boolean.TRUE.equals(request.spoiler()), request.printId());
+                Boolean.TRUE.equals(request.spoiler()), request.printId(), request.quotePostId(), request.quoteMessageId());
+    }
+
+    public @Nullable Long postId() {
+        return kind == MessageKind.POST ? object : quotePostId;
     }
 
     private static GifAttachment gifOf(DirectMessageRequest request) {
@@ -87,6 +99,16 @@ public record MessageContentValidator(MessageKind kind, @Nullable String text, @
             if (printId != null) {
                 digest.update((byte) 2);
                 digest.update(printId.toString().getBytes(StandardCharsets.UTF_8));
+            }
+
+            if (quotePostId != null) {
+                digest.update((byte) 3);
+                digest.update(quotePostId.toString().getBytes(StandardCharsets.UTF_8));
+            }
+
+            if (quoteMessageId != null) {
+                digest.update((byte) 4);
+                digest.update(quoteMessageId.toString().getBytes(StandardCharsets.UTF_8));
             }
 
             return HexFormat.of().formatHex(digest.digest());

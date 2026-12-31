@@ -64,6 +64,7 @@ data class ReaderUiState(
     val loadingAdjacent: Boolean = false,
     val failure: ReaderFailure? = null,
     val chapter: ChapterText? = null,
+    val language: String = "",
     val novel: ReaderNovel? = null,
     val pageUrl: String? = null,
     /** The chapter read among its novel's chapters, once their list is read. */
@@ -136,7 +137,8 @@ data class ReaderUiState(
 
         return copy(isLoading = false, loadingAdjacent = false, failure = null, chapter = chapter.withText(content),
             novel = ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
-            viewer = viewer?.takeIf { it.currChapter.id == chapter.id }, opening = opening, pulled = null,
+            language = opened.language, viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
+            opening = opening, pulled = null,
             isBookmarked = chapter.bookmark, isRead = chapter.read, community = ChapterCommunity(Community.CONNECTING),
             anchors = null, passage = null, thread = null,
             askedQuoteId = askedQuoteId.takeIf { chapter.id == route.chapterId })

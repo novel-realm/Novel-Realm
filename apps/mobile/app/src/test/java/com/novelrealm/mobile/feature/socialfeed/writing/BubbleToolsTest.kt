@@ -111,6 +111,20 @@ class BubbleToolsTest {
     }
 
     @Test
+    fun aSpaceKeepsBothShortcutsInTheEmptyBar() {
+        val context = RuntimeEnvironment.getApplication()
+        val state = BubbleUiState(PostDraft(text = " "), active = true, ready = true)
+        val motion = BubbleMotion().apply { progress = 1f }
+
+        compose.setContent { NovelRealmTheme { BubbleEditor(state, motion, {}, navigation) } }
+
+        compose.onNodeWithContentDescription(context.getString(R.string.feed_tool_quote_label)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.feed_tool_photo_label)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.feed_bubble_expand_description))
+            .assertDoesNotExist()
+    }
+
+    @Test
     fun preparingTheFirstPhotoTakesExactlyOneThumbnailRow() {
         val motion = BubbleMotion().apply { progress = 2f }
         val state = mutableStateOf(BubbleUiState(encoding = true))

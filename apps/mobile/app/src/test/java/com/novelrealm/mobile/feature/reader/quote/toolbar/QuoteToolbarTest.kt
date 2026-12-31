@@ -90,7 +90,8 @@ class QuoteToolbarTest {
     private val uiState = mutableStateOf(ChapterQuoteUiState(selection = QuoteRange.inBlock(0, 3, 10)))
     private val asked = mutableListOf<ChapterQuoteAction>()
     private val commented = mutableListOf<Int>()
-    private val viewport = SelectionViewportState(QuoteSelectionState(blocks, uiState, asked::add), LazyListState())
+    private val viewport = SelectionViewportState(QuoteSelectionState(blocks, uiState, onAction = asked::add),
+        LazyListState())
     private var direction by mutableStateOf(LayoutDirection.Ltr)
 
     @Test

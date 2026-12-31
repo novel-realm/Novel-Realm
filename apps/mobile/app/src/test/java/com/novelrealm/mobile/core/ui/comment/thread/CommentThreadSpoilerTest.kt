@@ -48,17 +48,35 @@ class CommentThreadSpoilerTest {
     }
 
     @Test
-    fun openingAHighlightedReplyLeavesItsMarkedRootCovered() {
-        val reply = passageComment(2, "An answer")
+    fun aHighlightedReplyWaitsForItsMarkedRootToBeRevealed() {
+        val reply = passageComment(2, "An answer").copy(spoiler = true, ownSpoiler = false)
         val root = passageComment(1, "A secret", listOf(reply)).copy(mine = false, spoiler = true)
 
         showThread(unfolded = 1) { root.toThreadComment().highlighting(reply.id) }
 
-        compose.onNodeWithText(reply.body).assertIsDisplayed()
+        compose.onNodeWithText(reply.body).assertDoesNotExist()
         compose.onNodeWithText(root.body).assertDoesNotExist()
 
         compose.onNodeWithText(compose.activity.getString(R.string.kit_spoiler_reveal_label)).performClick()
         compose.onNodeWithText(root.body).assertIsDisplayed()
+        compose.onNodeWithText(reply.body).assertIsDisplayed()
+    }
+
+    @Test
+    fun theReplyToggleWaitsBehindTheRootAndAMarkedAnswerKeepsItsOwnVeil() {
+        val reply = passageComment(2, "An answer").copy(spoiler = true)
+        val root = passageComment(1, "A secret", listOf(reply)).copy(mine = false, spoiler = true)
+        val show = compose.activity.getString(R.string.kit_spoiler_reveal_label)
+        val replies = compose.activity.resources.getQuantityString(R.plurals.ui_thread_show_count, 1, 1)
+
+        showThread { root.toThreadComment() }
+
+        compose.onNodeWithText(replies).assertDoesNotExist()
+        compose.onNodeWithText(show).performClick()
+        compose.onNodeWithText(replies).performClick()
+        compose.onNodeWithText(reply.body).assertDoesNotExist()
+        compose.onNodeWithText(show).performClick()
+        compose.onNodeWithText(reply.body).assertIsDisplayed()
     }
 
     @Test

@@ -41,7 +41,7 @@ class ChapterCommentControllerTest {
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-01T00:00:00Z");
     private static final ChapterCommentResponse COMMENT = new ChapterCommentResponse(
             10L, 3L, "reader", null, "Hello", false, true, false, WRITTEN_AT, WRITTEN_AT,
-            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of(), false, false, true);
+            List.of(), null, null, null, null, null, List.of(), List.of(), 2L, 0L, 1, List.of(), false, false, true, null);
 
     @Autowired
     private MockMvcTester mvc;

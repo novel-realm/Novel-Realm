@@ -75,19 +75,21 @@ internal class ChapterTextLayout(blockCount: Int) {
     /** How far the page has scrolled, as [PageGeometry.shift] says; nothing before a page shows the chapter. */
     val shift: Float get() = geometry?.shift ?: 0f
 
-    fun wordAt(index: Int, local: Offset): QuoteRange? {
+    /** Keep a touch on the last letter of a line on that line, even past the edge of its ink. */
+    fun characterAt(index: Int, local: Offset): Int? {
         val layout = paragraphs[index].textLayout ?: return null
         val text = layout.layoutInput.text.text
         val touched = layout.measured(local)
-        val insertion = layout.getOffsetForPosition(touched).coerceIn(0, text.length)
+        val line = layout.getLineForVerticalPosition(local.y)
+        val end = layout.getLineEnd(line, visibleEnd = true)
+        val insertion = layout.getOffsetForPosition(touched).coerceIn(0, end)
         val previous = if (insertion > 0) text.offsetByCodePoints(insertion, -1) else 0
-        val tapped = if (insertion > 0 && layout.getBoundingBox(previous).contains(touched)) previous else insertion
-        val character = (tapped until text.length).firstOrNull { !text[it].isWhitespace() }
-            ?: text.indexOfLast { !it.isWhitespace() }
 
-        return if (character < 0) null else {
-            val word = layout.getWordBoundary(character)
-            QuoteRange.inBlock(index, word.min, maxOf(word.max, text.offsetByCodePoints(character, 1)))
+        return when {
+            local.y < 0f -> 0
+            local.y >= layout.size.height -> text.length
+            insertion == end || insertion > 0 && layout.getBoundingBox(previous).contains(touched) -> previous
+            else -> insertion
         }
     }
 

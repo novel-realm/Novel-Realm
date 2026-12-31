@@ -25,7 +25,6 @@ internal data class PrivacyUiState(
     val memberId: Long? = null,
     val shelves: List<ShareableShelf>? = null,
     val busy: Boolean = false,
-    val savedShelves: Boolean = false,
     val error: ApiResult.Error? = null,
     val answered: Boolean = false,
 ) {
@@ -35,7 +34,7 @@ internal data class PrivacyUiState(
 }
 
 internal sealed interface PrivacyAction {
-    data class Load(val shelves: Boolean = false) : PrivacyAction
+    data class Load(val shelves: Boolean = false, val preview: Boolean = false) : PrivacyAction
     data class Change(val patch: SocialPreferencesRequest) : PrivacyAction
 }
 
@@ -51,26 +50,48 @@ internal class PrivacyViewModel(
     private val state = MutableStateFlow(PrivacyUiState())
     val uiState: StateFlow<PrivacyUiState> = state.asStateFlow()
 
+    private val pending = ArrayDeque<SocialPreferencesRequest>()
+    private var confirmed: SocialPreferencesResponse? = null
+
     fun onAction(action: PrivacyAction) {
+        if (action is PrivacyAction.Change) {
+            pending.addLast(action.patch)
+            publish(null)
+        }
+
         if (state.value.busy) return
+
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            when (action) {
-                is PrivacyAction.Load -> load(action.shelves)
-                is PrivacyAction.Change -> change(action.patch)
+            if (action is PrivacyAction.Load) load(action)
+
+            while (pending.isNotEmpty()) {
+                val result = members.updatePreferences(pending.first())
+                pending.removeFirst()
+
+                if (result is ApiResult.Success) confirmed = result.data
+
+                publish(result as? ApiResult.Error ?: state.value.error)
             }
 
             state.update { it.copy(busy = false, answered = true) }
         }
     }
 
-    private suspend fun load(withShelves: Boolean) {
+    private fun publish(error: ApiResult.Error?) {
+        val visible = confirmed?.let { pending.fold(it) { prefs, patch -> prefs.preview(patch) } }
+
+        state.update { it.copy(preferences = visible, error = error) }
+    }
+
+    private suspend fun load(action: PrivacyAction.Load) {
         when (val prefs = members.preferences()) {
             is ApiResult.Error -> state.update { it.copy(error = prefs) }
             is ApiResult.Success -> {
-                state.update { it.copy(preferences = prefs.data) }
+                confirmed = prefs.data
+                publish(null)
 
-                if (withShelves) loadShelves() else loadMember()
+                if (action.shelves) loadShelves() else if (action.preview) loadMember()
             }
         }
     }
@@ -92,15 +113,6 @@ internal class PrivacyViewModel(
         }
     }
 
-    private suspend fun change(patch: SocialPreferencesRequest) {
-        when (val result = members.updatePreferences(patch)) {
-            is ApiResult.Error -> state.update { it.copy(error = result) }
-            is ApiResult.Success -> state.update {
-                it.copy(preferences = result.data, savedShelves = patch.sharedShelfIds != null)
-            }
-        }
-    }
-
     companion object {
         val Factory = viewModelFactory {
             initializer {
@@ -110,3 +122,11 @@ internal class PrivacyViewModel(
         }
     }
 }
+
+private fun SocialPreferencesResponse.preview(patch: SocialPreferencesRequest) = copy(
+    privateProfile = patch.privateProfile ?: privateProfile,
+    showComments = patch.showComments ?: showComments,
+    showStats = patch.showStats ?: showStats,
+    shareLibrary = patch.shareLibrary ?: shareLibrary,
+    sharedShelfIds = patch.sharedShelfIds ?: sharedShelfIds,
+)

@@ -67,7 +67,7 @@ class PushComponents(
     private val store = sources.store
     private val sync = sources.sync
     private val conversations = sources.conversations
-    private val notifier = PushNotifier(appContext)
+    private val notifier = PushNotifier(appContext) { session.account.value }
     private val scheduler = PushScheduler(appContext)
     private val direct = DirectMessageNotifier(appContext) { MessageDeliveryWorker.enqueue(appContext, it) }
     private val directSync = DirectAlertSync(session, conversations, store, direct)

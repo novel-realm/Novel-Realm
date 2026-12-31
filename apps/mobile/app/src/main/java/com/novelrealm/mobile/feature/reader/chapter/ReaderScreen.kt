@@ -31,8 +31,8 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.backstack.KeyedPanels
-import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.noticequeue.notices
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
 import com.novelrealm.mobile.feature.reader.overlay.ReaderPageArea
@@ -50,7 +50,6 @@ import com.novelrealm.mobile.feature.reader.page.ReaderEmptyFooter
 import com.novelrealm.mobile.feature.reader.page.ReaderLoading
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
 import com.novelrealm.mobile.feature.reader.page.ReaderTopBar
-import com.novelrealm.mobile.feature.reader.page.Reflow
 import com.novelrealm.mobile.feature.reader.page.rememberReaderScreenState
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlay
 import com.novelrealm.mobile.feature.reader.passage.thread.PassageOverlayPanel
@@ -62,7 +61,7 @@ import com.novelrealm.mobile.feature.reader.quote.creation.QuotePanel
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.quote.toolbar.QuoteSelectionPanel
 import com.novelrealm.mobile.feature.reader.readtime.onEachTouch
-import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
+import com.novelrealm.mobile.feature.reader.style.ReaderSettingsPanel
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
 import kotlinx.coroutines.CoroutineScope
@@ -123,7 +122,7 @@ internal fun NrAppearance.ReaderContent(
         PassageFocus(uiState.requestedBlock, uiState.discussionComment)
     }
 
-    QuotePanel(QuoteChapter(chapterId, blocks)) { quote ->
+    QuotePanel(QuoteChapter(chapterId, blocks, uiState.language)) { quote ->
         val screen = rememberReaderScreenState(ChapterKeys(pageKey, chapterId), quote, focus, navigation.palette)
         val scope = rememberCoroutineScope()
 
@@ -138,14 +137,9 @@ internal fun NrAppearance.ReaderContent(
 private fun ReaderScreenState.act(action: ReaderAction, scope: CoroutineScope, onAction: (ReaderAction) -> Unit) {
     when (action) {
         ReaderAction.ToggleSettings -> chrome.toggleSettings()
-        ReaderAction.CloseSettings -> chrome.closeSettings()
         ReaderAction.OpenQuotes -> chrome.openQuotes()
         is ReaderAction.Quote -> quote.selectParagraph(action.blockIndex)
         is ReaderAction.Seek -> scope.launch { seek(action.fraction) }
-        is ReaderAction.UpdatePreferences, ReaderAction.ResetPreferences -> {
-            beforeReflow = Reflow(page.topAnchor(), page.type)
-            onAction(action)
-        }
         else -> onAction(action)
     }
 }
@@ -185,6 +179,7 @@ private fun ReaderFrame(
     val bottomVisible = visible && !screen.chrome.pageCovered
     val frame = NrFrame.Immersive(
         background = style.background,
+        foreground = style.foreground,
         topBar = {
             if (phase == NrPhase.Content) style.appearance.ReaderTopBar(visible, bars, onAction)
             else style.appearance.ReaderBackBar(bars.surface) { onAction(ReaderAction.Back) }
@@ -229,7 +224,7 @@ private fun NrAppearance.ReaderFrameContent(
     }
 
     if (screen.quote.presented) {
-        QuoteSelectionPanel(screen, uiState.display(style).showInTextComments, style)
+        QuoteSelectionPanel(screen, uiState.community.community == Community.READY, style)
     }
 }
 
@@ -256,9 +251,7 @@ private fun BoxScope.ReaderOverlayPanel(
     val appearance = style.appearance
 
     if (screen.chrome.settingsOpen) {
-        appearance.ReaderSettingsSheet(prefs = uiState.preferences,
-            onUpdate = { onAction(ReaderAction.UpdatePreferences(it)) },
-            onReset = { onAction(ReaderAction.ResetPreferences) }, onDismiss = screen.chrome::closeSettings)
+        appearance.ReaderSettingsPanel(screen.chrome::closeSettings)
     }
 
     // The comments of the chapter are asked for once its end comes near.

@@ -4,6 +4,7 @@ import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.composer.PostDraftStore
 import com.novelrealm.mobile.core.data.session.SessionScoped
+import com.novelrealm.mobile.core.network.isConnectionFailure
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,6 +38,7 @@ class PostOutboxRepository(
     private val servers: OutboxServers,
     signedIn: Flow<Boolean> = emptyFlow(),
     private val io: CoroutineContext = Dispatchers.IO,
+    network: Flow<Boolean> = flowOf(true),
 ) : SessionScoped {
     private val lock = Any()
 
@@ -44,6 +47,7 @@ class PostOutboxRepository(
     /** Changes with each sign-out and each change of account, which a delivery started before stops at. */
     private var session = 0
     private var delivery: Job? = null
+    private var online = false
 
     private val state = MutableStateFlow(drafts.restored(owner))
 
@@ -57,6 +61,18 @@ class PostOutboxRepository(
 
     init {
         scope.launch { signedIn.collect { follow() } }
+        scope.launch {
+            network.collect { available ->
+                synchronized(lock) {
+                    online = available
+
+                    if (available) {
+                        follow()
+                        pump()
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -155,10 +171,13 @@ class PostOutboxRepository(
         session++
         owner = account
         state.value = drafts.restored(account)
+        pump()
     }
 
     private fun commit(posts: List<OutboxPost>, requireSaved: Boolean = false): Boolean {
-        val saved = drafts.saveQueue(posts.map { it.draft }, owner)
+        val saved = drafts.saveQueue(posts.map {
+            if (!online && it.phase == OutboxPhase.Queued) it.draft.copy(waitingForNetwork = true) else it.draft
+        }, owner)
 
         // The composer gives up its copy only after a durable handoff. Delivery can still finish on a full disk.
         if (saved || !requireSaved) state.value = posts
@@ -168,7 +187,7 @@ class PostOutboxRepository(
 
     /** Starts the next post waiting for its turn, unless one is on its way. */
     private fun pump() {
-        if (delivery != null) return
+        if (!online || delivery != null) return
 
         val next = state.value.firstOrNull { it.phase == OutboxPhase.Queued } ?: return
         val track = Track(next.key, owner, session)
@@ -191,12 +210,13 @@ class PostOutboxRepository(
             synchronized(lock) {
                 if (!holds()) return
 
-                when (phase.refusal()) {
-                    "POST_KEY_REUSED" ->
-                        commit(state.value.replaced(key) { OutboxPost(it.draft.keepUnsentEdits(), phase) })
-                    "POST_REMOVED" -> commit(state.value.replaced(key) { OutboxPost(it.draft.keepRemoved(), phase) })
-                    else -> state.value = state.value.replaced(key) { it.copy(phase = phase) }
+                if (phase !is OutboxPhase.Failed) {
+                    state.value = state.value.replaced(key) { it.copy(phase = phase) }
+
+                    return
                 }
+
+                commit(state.value.replaced(key) { it.failed(phase, online) })
             }
         }
 
@@ -251,9 +271,17 @@ class PostOutboxRepository(
     }
 }
 
-/** A queue found on the device was cut by a restart or a sign-out: each post waits for « Réessayer ». */
-private fun PostDraftStore.restored(account: String?): List<OutboxPost> =
-    loadQueue(account).map { OutboxPost(it, OutboxPhase.Failed(PostFailure.Interrupted)) }
+private fun PostFailure.needsNetwork() = when (this) {
+    is PostFailure.Request -> error.isConnectionFailure
+    is PostFailure.Unlinked -> !standing.refused
+    PostFailure.Interrupted -> false
+}
+
+/** Only a post waiting for a connection can resume without a decision from its author. */
+private fun PostDraftStore.restored(account: String?): List<OutboxPost> = loadQueue(account).map {
+    if (it.waitingForNetwork) OutboxPost(it.copy(waitingForNetwork = false), OutboxPhase.Queued)
+    else OutboxPost(it, OutboxPhase.Failed(PostFailure.Interrupted))
+}
 
 private fun List<OutboxPost>.failed(key: String): PostDraft? =
     find { it.key == key && it.phase is OutboxPhase.Failed }?.draft
@@ -268,8 +296,14 @@ private fun forgetImages(before: PostDraft, after: PostDraft?) {
 private fun List<OutboxPost>.replaced(key: String, change: (OutboxPost) -> OutboxPost): List<OutboxPost> =
     map { if (it.key == key) change(it) else it }
 
-/** The code of the server's refusal, null for any other phase. */
-private fun OutboxPhase.refusal(): String? =
-    if (this is OutboxPhase.Failed && reason is PostFailure.Request) reason.error.reason else null
+private fun OutboxPost.failed(failure: OutboxPhase.Failed, online: Boolean): OutboxPost {
+    val reason = failure.reason
+
+    return when ((reason as? PostFailure.Request)?.error?.reason) {
+        "POST_KEY_REUSED" -> OutboxPost(draft.keepUnsentEdits(), failure)
+        "POST_REMOVED" -> OutboxPost(draft.keepRemoved(), failure)
+        else -> copy(phase = if (!online && reason.needsNetwork()) OutboxPhase.Queued else failure)
+    }
+}
 
 private const val ARRIVALS_BUFFER = 16

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -20,6 +21,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
+import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.messageoutbox.FakeMessageServer
 import com.novelrealm.mobile.core.data.messageoutbox.MessageOutboxFixture
 import com.novelrealm.mobile.core.data.messages.ConversationServices
@@ -108,6 +112,18 @@ class SendToScreenTest {
     }
 
     @Test
+    fun thePreviewReadsThePrintedCorrectionAndKeepsTheSpoilerMark() {
+        val words = "The corrected words"
+        val print = CardPrint(id = 9, imageUrl = "/print", recipe = CardRecipe(words = CardText(rewrite = words)))
+        val received = SendItem.Share(item.card.copy(spoiler = true), print, quoteMessageId = 42)
+
+        compose.setContent { NovelRealmTheme { SendTo(SendRequest(received, SendStart.Pick(kaito))) } }
+
+        compose.onNodeWithContentDescription(words, substring = true).assertExists()
+        compose.onNodeWithContentDescription(text(R.string.common_spoiler_label)).assertIsNotEnabled()
+    }
+
+    @Test
     fun aSearchGivesThePeopleTheRoomOfTheItem() {
         val preview = "A passage"
 
@@ -120,6 +136,25 @@ class SendToScreenTest {
 
         compose.runOnIdle { models.single().onAction(SendToAction.Search("")) }
         compose.onNodeWithContentDescription(preview, substring = true).assertExists()
+    }
+
+    @Test
+    fun choosingSomeoneFromSearchBringsBackThePreviewWithTheKeyboardClosed() {
+        compose.setContent { NovelRealmTheme { SendTo(SendRequest(item, SendStart.Search)) } }
+
+        val preview = compose.onNodeWithContentDescription("A passage", substring = true)
+        preview.assertDoesNotExist()
+
+        compose.runOnIdle {
+            models.single().onAction(SendToAction.Search("Kai"))
+            models.single().onAction(SendToAction.Toggle(kaito))
+        }
+
+        preview.assertIsDisplayed()
+        compose.onNodeWithText("Kai").assertIsDisplayed()
+
+        compose.runOnIdle { models.single().onAction(SendToAction.Search("")) }
+        preview.assertIsDisplayed()
     }
 
     @Test

@@ -16,7 +16,6 @@ data class CardSubject(
     val language: String = "en",
     val before: String = "",
     val after: String = "",
-    val adapted: String = title,
     val titledChapter: String = chapter,
 ) {
     companion object {
@@ -31,7 +30,6 @@ data class CardSubject(
                 author = passage.author.orEmpty(),
                 reader = if (reader.isNullOrBlank()) "" else resources.getString(R.string.ui_card_by_label, reader),
                 language = passage.novelRef?.language ?: resources.configuration.locales[0].toLanguageTag(),
-                adapted = resources.getString(R.string.ui_card_adapted_label, passage.novel),
                 titledChapter = chapterLine(passage.chapterTitle, number).resolve(resources),
             )
         }

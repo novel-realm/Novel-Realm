@@ -29,14 +29,17 @@ import com.novelrealm.mobile.core.designsystem.frame.NrRefresh
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.pager.NrCollapsingState
 import com.novelrealm.mobile.core.designsystem.pager.rememberNrCollapsingState
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.lifecycle.PollEffect
 import com.novelrealm.mobile.core.ui.lifecycle.ReadAgainEffect
 import com.novelrealm.mobile.core.ui.lifecycle.ReloadEffect
-import com.novelrealm.mobile.core.ui.noticequeue.memberErrors
+import com.novelrealm.mobile.core.ui.noticequeue.memberNotice
+import com.novelrealm.mobile.core.ui.noticequeue.memberNotices
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.ReportOpened
 import com.novelrealm.mobile.core.ui.profilecard.ProfileTheme
@@ -83,7 +86,7 @@ internal fun ProfileContent(
         heroMode(state, chrome)) { ProfileTopActions(state, navigation, onAction) }
 
     val frame = if (navigation.onBack == null) NrFrame.Tab(bar) else NrFrame.Detail(bar)
-    val queue = memberErrors(state.notices) { onAction(ProfileAction.NoticeHandled(it)) }
+    val queue = state.profileNotices(onAction)
     val refreshes = remember { ProfileRefreshes() }
     val pull = {
         onAction(ProfileAction.Pull)
@@ -102,6 +105,22 @@ internal fun ProfileContent(
             }
         }
     }
+}
+
+private const val FOLLOW_NOTICE_MS = 5_000L
+
+private fun ProfileUiState.profileNotices(send: (ProfileAction) -> Unit) = memberNotices(buildList {
+    if (alertPrompt == AlertPrompt.Notice && alerts != null && profile != null) {
+        val message = UiText.Resource(R.string.profile_alerts_notice, listOf(profile.member.pseudo))
+
+        add(NrNotice("follow", message, UiText.Resource(R.string.profile_alerts_adjust),
+            endsWithScreen = true, timeoutMillis = FOLLOW_NOTICE_MS))
+    }
+
+    addAll(notices.map(::memberNotice))
+}) { id, performed ->
+    if (id == "follow") send(ProfileAction.ChooseAlerts(performed))
+    else send(ProfileAction.NoticeHandled(id))
 }
 
 @Composable

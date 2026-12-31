@@ -26,11 +26,8 @@ fun MultiSelectListPreferenceWidget(preference: ListPreference<String>, selected
     val (title, entries, options) = preference
     var draft by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
-    val chosen = entries.filterKeys { it in selected }.values.joinToString()
-        .ifEmpty { stringResource(R.string.common_none) }
+    TextPreferenceWidget(title, modifier, options) { draft = selected.toList() }
 
-    TextPreferenceWidget(title, modifier, options.copy(subtitle = options.subtitle ?: chosen),
-        onPreferenceClick = { draft = selected.toList() })
     draft?.let { choices ->
         PreferenceListDialog(title, { draft = null }, {
             draft = null

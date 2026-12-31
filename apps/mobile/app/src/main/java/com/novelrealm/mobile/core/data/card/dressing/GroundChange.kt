@@ -8,27 +8,23 @@ import com.novelrealm.mobile.core.data.card.recipe.CardMatter
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.CardPlace
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
+import com.novelrealm.mobile.core.data.card.recipe.PictureSource
 
-/** The card on another [ground], its picture framed anew; [style] is the look its style was made with. */
+/** The card on another [ground] keeps the picture's framing. The renderer clips it to the new shape. */
 internal fun CardRecipe.onto(ground: CardGround, style: CardLook): CardRecipe =
-    copy(look = look.onto(ground, style), picture = picture.copy(panX = null, panY = null))
+    copy(look = look.onto(ground, style))
 
-/**
- * The card with another [picture]. The colours chosen for the last one go, those of the [style] stay; a card without
- * a picture takes it on [ground].
- */
-internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, style: CardLook): CardRecipe = copy(
-    picture = picture,
-    look = if (look.ground.pictured) {
-        look.copy(
-            ink = if (look.ink == style.ink) look.ink else CardColor.AUTO,
-            tint = if (look.tint == style.tint) look.tint else CardColor.AUTO,
-            place = CardPlace.AUTO,
-        )
-    } else {
-        look.onto(ground, style)
-    },
-)
+/** The card with another [picture]: it keeps the zoom, the height and the colours chosen by hand. */
+internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, style: CardLook): CardRecipe {
+    if (look.ground.pictured && picture.source == PictureSource.COVER && this.picture.source == picture.source) {
+        return copy(picture = this.picture.copy(chosen = true))
+    }
+
+    val next = if (look.ground.pictured) look.onto(look.ground, style).copy(split = look.split)
+    else look.onto(ground, style)
+
+    return copy(picture = picture.copy(chosen = true, zoom = this.picture.zoom), look = next)
+}
 
 /**
  * The look on another [ground]: what makes the [style] stays, the page around the words, the strips, the window and

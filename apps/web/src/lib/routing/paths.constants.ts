@@ -3,6 +3,7 @@ const ADMIN = '/admin'
 
 export const paths = {
   home: '/',
+  privacy: '/privacy',
   admin: {
     signIn: `${ADMIN}/connexion`,
     overview: ADMIN,

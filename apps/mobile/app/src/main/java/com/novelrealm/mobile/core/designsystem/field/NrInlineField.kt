@@ -37,7 +37,8 @@ sealed interface NrInlineKind {
 }
 
 data class NrInlineFieldSpec(val hint: String, val kind: NrInlineKind,
-    val transformation: VisualTransformation = VisualTransformation.None, val onSearch: (() -> Unit)? = null)
+    val transformation: VisualTransformation = VisualTransformation.None, val maxLength: Int = Int.MAX_VALUE,
+    val onSearch: (() -> Unit)? = null)
 
 /** Editors drawn directly on their canvas keep focus and IME composition while the owner observes the text. */
 @Composable
@@ -60,7 +61,8 @@ fun NrInlineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, spe
     val labelled = modifier.semantics { contentDescription = spec.hint }
     val actions = spec.onSearch?.let { submit -> KeyboardActions(onSearch = { submit() }) } ?: KeyboardActions.Default
 
-    BasicTextField(value, onChange, labelled, enabled = message?.enabled ?: true, singleLine = oneLine,
+    BasicTextField(value, { onChange(it.within(spec.maxLength, value)) }, labelled,
+        enabled = message?.enabled ?: true, singleLine = oneLine,
         onTextLayout = post?.layout ?: {},
         readOnly = post?.readOnly == true, visualTransformation = spec.transformation, maxLines = maxLines,
         cursorBrush = SolidColor(colors.accentInk),

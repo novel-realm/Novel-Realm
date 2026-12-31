@@ -11,6 +11,7 @@ import com.novelrealm.module.catalog.chapter.ChapterLookupService;
 import com.novelrealm.module.catalog.novel.NovelCatalogService;
 import com.novelrealm.module.messaging.access.MessagingAccessService;
 import com.novelrealm.module.messaging.access.MessagingErrorKind;
+import com.novelrealm.module.messaging.composition.MessageContentValidator;
 import com.novelrealm.module.messaging.composition.MessageKind;
 import com.novelrealm.module.passage.anchor.QuoteAnchorResponse;
 import com.novelrealm.module.passage.anchor.QuoteAnchorService;
@@ -33,34 +34,46 @@ public class MessageShareService {
     }
 
     /** A post keeps only its id because every reader must still have access to the live post. */
-    public @Nullable Snapshot capture(long sender, MessageKind kind, long objectId, @Nullable Long printId) {
-        if (kind == MessageKind.POST) {
-            feed.requireShareable(sender, objectId);
+    public @Nullable Snapshot capture(long sender, MessageContentValidator content) {
+        var objectId = content.object();
+        var kind = content.kind();
 
+        if (content.postId() != null) {
+            feed.requireShareable(sender, content.postId(), kind == MessageKind.QUOTE);
+
+            return null;
+        }
+
+        if (objectId == null) {
             return null;
         }
 
         if (kind == MessageKind.NOVEL) {
             var novel = novels.requireNovel(objectId);
 
-            return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null);
+            return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), null, null, null, null, null, null, false);
         }
 
-        var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId, printId) : null;
+        var quote = kind == MessageKind.QUOTE ? quotes.forSharing(sender, objectId, content.printId()) : null;
         var chapter = chapters.requireChapter(quote == null ? objectId : quote.chapterId());
         var novel = novels.requireNovel(chapter.novelId());
         String excerpt = quote == null ? null : quote.text();
 
         return new Snapshot(novel.id(), novel.title(), novel.coverImageUrl(), chapter.id(), chapter.chapterNumber(),
-                quote == null ? null : objectId, quote == null ? null : quote.blockIndex(), excerpt);
+                quote == null ? null : objectId, quote == null ? null : quote.blockIndex(), excerpt, content.printId(), false);
     }
 
     public record Snapshot(long novelId, String novelTitle, @Nullable String coverUrl, @Nullable Long chapterId,
-            @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText) {}
+            @Nullable Integer chapterNumber, @Nullable Long quoteId, @Nullable Integer blockIndex, @Nullable String quoteText,
+            @Nullable Long printId, boolean spoiler) {}
 
     public QuoteAnchorResponse anchor(long message, @Nullable MessageShareResponse share, boolean reveal) {
         if (share != null && share.spoilerHidden()) {
             throw new ApiException(MessagingErrorKind.SHARED_QUOTE_HIDDEN);
+        }
+
+        if (share != null && share.quotePostId() != null) {
+            return quotes.postAnchor(share.quotePostId(), reveal || !share.spoiler());
         }
 
         if (share == null || share.quoteId() == null) {
@@ -70,12 +83,21 @@ public class MessageShareService {
         return quotes.messageAnchor(message, reveal || !share.spoiler());
     }
 
-    public Map<Long, MessagePostResponse> posts(long viewer, List<PostShare> requested, boolean reveal, boolean preview) {
+    public Map<Long, Attachment> posts(long viewer, List<PostShare> requested, boolean reveal, boolean preview) {
         var seen = feed.posts(viewer, requested.stream().map(PostShare::postId).distinct().toList(), reveal);
 
-        return requested.stream().collect(Collectors.toMap(PostShare::messageId, share -> MessagePostResponse.of(
-                share.postId(), seen.get(share.postId()), preview, share.marked())));
+        return requested.stream().collect(Collectors.toMap(PostShare::messageId, share -> {
+            var post = seen.get(share.postId());
+
+            if (share.cardOnly() && post != null && !post.takenDown() && !post.deleted()) {
+                return new Attachment(null, MessageShareResponse.published(post, preview, share.marked()));
+            }
+
+            return new Attachment(MessagePostResponse.of(share.postId(), post, preview, share.marked()), null);
+        }));
     }
 
-    public record PostShare(long messageId, long postId, boolean marked) {}
+    public record PostShare(long messageId, long postId, boolean marked, boolean cardOnly) {}
+
+    public record Attachment(@Nullable MessagePostResponse post, @Nullable MessageShareResponse card) {}
 }

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The folder of the APK an update downloads (ReleaseRepository), which the FileProvider of the manifest shares with
      the installer of Android, and that of the failures of the last update of the library (core/data/libraryupdate), which a
-     reader of text opens from its notification. -->
+     reader of text opens from its notification, and the crash reports shared from Advanced. -->
 <paths>
+    <cache-path name="crashes" path="crashes/" />
     <cache-path name="updates" path="updates/" />
     <cache-path name="library_update" path="library_update/" />
 </paths>

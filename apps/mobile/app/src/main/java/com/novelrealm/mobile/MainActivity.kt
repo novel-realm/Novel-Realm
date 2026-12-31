@@ -18,6 +18,7 @@ import com.novelrealm.mobile.app.root.AppRootAction
 import com.novelrealm.mobile.app.root.AppRootScreen
 import com.novelrealm.mobile.app.root.AppRootViewModel
 import com.novelrealm.mobile.app.startup.keepSplashTheme
+import com.novelrealm.mobile.app.startup.preparePrivateReading
 import com.novelrealm.mobile.core.data.language.AppLocale
 import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.core.ui.startup.FirstDrawGate
@@ -67,6 +68,8 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, PostExportOwner, Attac
     }
 
     private fun show(savedInstanceState: Bundle?) {
+        app?.appContainer?.basePreferences?.preparePrivateReading(restored = savedInstanceState != null)
+
         // A recreated activity carries the intent it was started with, whose notification was opened already.
         if (savedInstanceState == null) openNotification(intent)
 

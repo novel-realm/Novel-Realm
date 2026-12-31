@@ -74,18 +74,19 @@ class LibraryViewModel(
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
 
     val uiState: StateFlow<LibraryUiState> = combine(
-        library,
+        combine(library, basePreferences.downloadedOnly.changes(), ::Pair),
         combine(searchQuery, selection, dialog, ::Triple),
         combine(activeCategoryIndex, pipeline.display(), pipeline.hasActiveFilters(), ::Triple),
         notices.outcome,
         refresh.state,
-    ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters), outcome,
-        feedback ->
+    ) { (library, downloadedOnly), (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters),
+        outcome, feedback ->
         LibraryUiState(
             isLoading = library == null,
             searchQuery = searchQuery,
             selection = selection.ids,
             hasActiveFilters = hasActiveFilters,
+            downloadedOnly = downloadedOnly,
             display = display,
             dialog = dialog,
             libraryData = library?.data ?: LibraryData(),

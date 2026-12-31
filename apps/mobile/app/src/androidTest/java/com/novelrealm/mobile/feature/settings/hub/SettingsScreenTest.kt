@@ -43,10 +43,12 @@ class SettingsScreenTest {
         val opened = mutableListOf<Any>()
         compose.setContent {
             NovelRealmTheme {
-                SettingsScreen(SettingsNavigation({}, { opened += it }, { opened += "search" }, {})) {}
+                SettingsScreen(SettingsNavigation({}, { opened += it }, { opened += "search" })) {}
             }
         }
 
+        compose.onNodeWithText(text(R.string.settings_appearance_summary)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.settings_sync_title)).assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.common_search)).performClick()
         compose.onNodeWithText(text(R.string.settings_privacy_title)).assertIsDisplayed().performClick()
         assertEquals(listOf("search", Page.Privacy), opened)

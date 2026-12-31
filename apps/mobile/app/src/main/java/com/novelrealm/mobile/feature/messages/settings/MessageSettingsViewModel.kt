@@ -20,6 +20,8 @@ internal data class MessageSettingsUiState(val settings: MessagingSettingsRespon
     val busy: Boolean = true, val error: UiText? = null)
 
 internal sealed interface MessageSettingsAction {
+    /** Reads the settings again; a change the server refused is given up. */
+    data object Load : MessageSettingsAction
     data object Retry : MessageSettingsAction
     data class Change(val patch: MessagingSettingsRequest) : MessageSettingsAction
 }
@@ -37,6 +39,7 @@ internal class MessageSettingsViewModel(private val repository: MessagingSetting
         if (state.value.busy) return
 
         when (action) {
+            MessageSettingsAction.Load -> load(null)
             MessageSettingsAction.Retry -> load(refused)
             is MessageSettingsAction.Change -> load(action.patch)
         }

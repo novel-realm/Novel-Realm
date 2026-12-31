@@ -12,7 +12,7 @@ class QuoteSelectionStateTest {
     private val blocks = listOf("Il pleut.", "Au matin.")
     private val state = mutableStateOf(ChapterQuoteUiState())
     private val actions = mutableListOf<ChapterQuoteAction>()
-    private val selection = QuoteSelectionState(blocks, state, actions::add)
+    private val selection = QuoteSelectionState(blocks, state, onAction = actions::add)
 
     @Test
     fun quotingFromTheThreadSelectsItsWholeParagraphOnThePage() {
@@ -37,7 +37,7 @@ class QuoteSelectionStateTest {
 
     @Test
     fun threadSelectionIgnoresEmptyAndWhitespaceOnlyParagraphs() {
-        val blank = QuoteSelectionState(listOf("", "  "), state, actions::add)
+        val blank = QuoteSelectionState(listOf("", "  "), state, onAction = actions::add)
         blank.selectParagraph(0)
         blank.selectParagraph(1)
 
@@ -47,7 +47,7 @@ class QuoteSelectionStateTest {
     @Test
     fun selectingTheWholeParagraphKeepsPunctuationAndTrailingSpace() {
         val text = "« Une phrase… » La suite.  "
-        val page = QuoteSelectionState(listOf(text), state, actions::add)
+        val page = QuoteSelectionState(listOf(text), state, onAction = actions::add)
         page.selectParagraph(0)
 
         assertEquals(listOf(ChapterQuoteAction.Select(QuoteRange.inBlock(0, 0, text.length))), actions)

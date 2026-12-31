@@ -33,6 +33,8 @@ import com.novelrealm.mobile.core.designsystem.tile.NrTileRowLayout
 import com.novelrealm.mobile.core.designsystem.tile.NrTileRowSpec
 import com.novelrealm.mobile.core.designsystem.tile.NrTileSize
 import com.novelrealm.mobile.core.designsystem.tile.NrTileSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineFieldSpec
+import com.novelrealm.mobile.core.designsystem.field.NrInlineKind
 import com.novelrealm.mobile.core.designsystem.toolpanel.NrHelpLine
 import com.novelrealm.mobile.core.designsystem.toolpanel.NrNoteField
 import com.novelrealm.mobile.core.designsystem.toolpanel.NrToolSegments
@@ -113,8 +115,9 @@ internal fun SignaturePanel() {
         lines = lines.mapIndexed { at, pill -> if (at == index) pill.copy(on = !pill.on) else pill }
     })
 
-    NrNoteField(note, { note = it }, "Votre mot sur la carte, si vous voulez",
-        Modifier.padding(horizontal = NrSpace.lg))
+    val field = NrInlineFieldSpec("Votre mot sur la carte, si vous voulez", NrInlineKind.Line)
+
+    NrNoteField(note, { note = it }, field, Modifier.padding(horizontal = NrSpace.lg))
 }
 
 @Composable

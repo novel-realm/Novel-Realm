@@ -18,31 +18,25 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.novelrealm.mobile.core.data.shade.ShadeChannel
+import com.novelrealm.mobile.core.data.shade.ShadeChannelGroup
+import com.novelrealm.mobile.core.data.shade.groupsOff
+import com.novelrealm.mobile.core.data.shade.isOn
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
-import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 
-/**
- * What the system and the app notify, then what [messages] lends of the messages. [onBack] is null beside the list of
- * the settings on a tablet, which has no way back.
- */
+/** What the system and the app notify. [onBack] is null beside the list of the settings on a tablet. */
 @Composable
 internal fun NotificationSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier,
-    viewModel: NotificationSettingsViewModel = viewModel(factory = NotificationSettingsViewModel.Factory),
-    messages: @Composable () -> PreferenceSection = { PreferenceSection() }) {
+    viewModel: NotificationSettingsViewModel = viewModel(factory = NotificationSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val rows = notificationPreferences(deviceNotifications(), state, notificationSettingsLabels(), viewModel::onAction)
-    val lent = messages()
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_notifications_title), onBack),
-        rows + lent.rows, modifier, lent.feedback)
+        notificationPreferences(deviceNotifications(), state, notificationSettingsLabels(), viewModel::onAction),
+        modifier)
 }
-
-/** The notifications the system lets the app post, by category, opened in the settings of the system. */
-internal data class DeviceNotifications(val enabled: Boolean, val channels: List<Pair<String, Boolean>>,
-    val open: (String?) -> Unit)
 
 @Composable
 internal fun notificationSearchScreen(
@@ -53,59 +47,72 @@ internal fun notificationSearchScreen(
     return notificationPreferences(deviceNotifications(), state, notificationSettingsLabels()) {}
 }
 
-internal data class NotificationSettingsLabels(val device: String, val allow: String, val enabled: String,
-    val disabled: String, val enabledState: String, val disabledState: String, val library: String,
-    val hideTitles: String, val hideTitlesSummary: String)
+/** What the system lets the app show, by channel in the order of the page; [open] leads to its settings. */
+internal data class DeviceNotifications(val enabled: Boolean, val channels: List<ChannelRow>, val open: () -> Unit)
+
+/** A channel of the system, without a [group] when this version of the app does not know it. */
+internal data class ChannelRow(val name: String, val enabled: Boolean, val group: ShadeChannelGroup?,
+    val open: () -> Unit)
+
+internal data class NotificationSettingsLabels(val allow: String, val enabled: String, val disabled: String,
+    val enabledState: String, val disabledState: String, val hideTitles: String, val hideTitlesSummary: String,
+    val groups: Map<ShadeChannelGroup, String>)
 
 @Composable
 private fun notificationSettingsLabels() = NotificationSettingsLabels(
-    stringResource(R.string.settings_notifications_device_title),
     stringResource(R.string.settings_notifications_allow_label),
     stringResource(R.string.settings_notifications_enabled_label),
     stringResource(R.string.settings_notifications_disabled_label),
     stringResource(R.string.settings_notifications_enabled_state),
     stringResource(R.string.settings_notifications_disabled_state),
-    stringResource(R.string.settings_library_title),
     stringResource(R.string.settings_hide_library_titles_label),
     stringResource(R.string.settings_hide_library_titles_summary),
+    ShadeChannelGroup.entries.associateWith { stringResource(it.title) },
 )
 
+/** The channels under their group, those no group knows right under the switch of the whole app. */
 internal fun notificationPreferences(device: DeviceNotifications, state: NotificationSettingsUiState,
-    labels: NotificationSettingsLabels, onAction: (NotificationSettingsAction) -> Unit): List<Preference> = listOf(
-    Preference.Group(labels.device, listOf(
-        Preference.Text(labels.allow,
-            PreferenceOptions(if (device.enabled) labels.enabledState else labels.disabledState),
-            onClick = { device.open(null) }),
-    ) + device.channels.map { (name, enabled) ->
-        Preference.Text(name, PreferenceOptions(if (enabled) labels.enabled else labels.disabled),
-            visible = device.enabled,
-            onClick = { device.open(name) })
-    }),
-    Preference.Group(labels.library, listOf(
-        Preference.Switch(labels.hideTitles, state.hideLibraryTitles,
-            { onAction(NotificationSettingsAction.HideLibraryTitles(it)) },
-            PreferenceOptions(subtitle = labels.hideTitlesSummary)),
-    )),
-)
+    labels: NotificationSettingsLabels, onAction: (NotificationSettingsAction) -> Unit): List<Preference> {
+    val allow = Preference.Text(labels.allow,
+        PreferenceOptions(if (device.enabled) labels.enabledState else labels.disabledState), onClick = device.open)
+
+    val channels = device.channels.groupBy({ it.group }) { channel ->
+        Preference.Text(channel.name, PreferenceOptions(if (channel.enabled) labels.enabled else labels.disabled),
+            visible = device.enabled, onClick = channel.open)
+    }
+
+    val hideTitles = Preference.Switch(labels.hideTitles, state.hideLibraryTitles,
+        { onAction(NotificationSettingsAction.HideLibraryTitles(it)) }, PreferenceOptions(labels.hideTitlesSummary))
+
+    return listOf(allow) + channels[null].orEmpty() + labels.groups.map { (group, title) ->
+        val rows = channels[group].orEmpty() + listOfNotNull(hideTitles.takeIf { group == ShadeChannelGroup.LIBRARY })
+
+        Preference.Group(title, rows, visible = rows.any { it.visible })
+    }
+}
 
 /** What the system allows, read again whenever the screen comes back, as the user may have changed it there. */
 @Composable
 private fun deviceNotifications(): DeviceNotifications {
     val context = LocalContext.current
-    val manager = remember(context) { NotificationManagerCompat.from(context) }
-    var enabled by remember { mutableStateOf(manager.areNotificationsEnabled()) }
-    var channels by remember { mutableStateOf(manager.notificationChannelsCompat.toList()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        enabled = manager.areNotificationsEnabled()
-        channels = manager.notificationChannelsCompat.toList()
+    var device by remember(context) { mutableStateOf(context.readNotifications()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { device = context.readNotifications() }
+
+    return device
+}
+
+private fun Context.readNotifications(): DeviceNotifications {
+    val manager = NotificationManagerCompat.from(this)
+    val groupsOff = manager.groupsOff()
+    val known = ShadeChannel.entries.associateBy { it.id }
+    val channels = manager.notificationChannelsCompat.sortedBy { known[it.id]?.ordinal ?: -1 }.map { channel ->
+        ChannelRow(channel.name.toString(), channel.isOn(groupsOff), known[channel.id]?.group) {
+            // The page of a channel does not turn its group back on: that of the app does.
+            openNotifications(channel.id.takeIf { channel.group !in groupsOff })
+        }
     }
 
-    val byName = channels.sortedBy { it.name.toString() }
-    val rows = byName.map { it.name.toString() to (it.importance != NotificationManagerCompat.IMPORTANCE_NONE) }
-
-    return DeviceNotifications(enabled, rows) { name ->
-        context.openNotifications(byName.firstOrNull { it.name.toString() == name }?.id)
-    }
+    return DeviceNotifications(manager.areNotificationsEnabled(), channels) { openNotifications() }
 }
 
 private fun Context.openNotifications(channelId: String? = null) {

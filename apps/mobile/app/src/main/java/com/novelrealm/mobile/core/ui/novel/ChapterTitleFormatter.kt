@@ -48,23 +48,33 @@ internal fun attachmentChapterLine(title: String, chapterNumber: Number?, short:
     if (chapterNumber == null || chapterNumber.toDouble() < 0) return chapterLine(title, null)
 
     val number = numberLabel(chapterNumber, short)
-    val heading = title.trim().withoutChapterPrefix(chapterNumber)
+    val heading = title.chapterHeading(chapterNumber)
 
     return if (heading.isEmpty()) number
     else UiText.Resource(R.string.ui_attachment_chapter_label, listOf(number, heading))
 }
 
-private fun String.withoutChapterPrefix(number: Number): String {
-    val match = LeadingNumber.find(this) ?: return this
-    val digits = match.groupValues[1]
-    val start = match.value.substringBefore(digits).trim().trimEnd('.').lowercase()
-    val prefix = digits.replace(',', '.').toDoubleOrNull()?.let(::formatChapterNumber)
+internal fun String.chapterHeading(number: Number): String {
+    val expected = formatChapterNumber(number)
 
-    return if (start in ChapterPrefixes && prefix == formatChapterNumber(number)) {
-        val rest = substring(match.range.last + 1).trimStart(' ', '.', ':', '-', '–', '—')
+    fun strip(text: String, repeated: Boolean): String {
+        val match = LeadingNumber.find(text) ?: return text
+        val digits = match.groupValues[1]
+        val start = match.value.substringBefore(digits).trim().trimEnd('.').lowercase()
+        val prefix = digits.replace(',', '.').toDoubleOrNull()?.let(::formatChapterNumber)
+        val rest = text.substring(match.range.last + 1).trimStart()
 
-        if (start.isEmpty()) rest else rest.removePrefix("$digits:").trimStart()
-    } else this
+        // A bare number can belong to the title, as in "Chapter 7 - 7 Wonders".
+        val bare = repeated && start.isEmpty() && rest.firstOrNull()?.let { it !in ".:-–—" } == true
+
+        return if (start !in ChapterPrefixes || prefix != expected || bare) text
+        else rest.trimStart(' ', '.', ':', '-', '–', '—')
+    }
+
+    val title = trim()
+    val heading = strip(title, repeated = false)
+
+    return if (heading == title) title else strip(heading, repeated = true)
 }
 
 /**

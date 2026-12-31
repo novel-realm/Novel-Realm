@@ -55,17 +55,28 @@ private fun DiscussionUiState.afterDraftChange(action: DiscussionAction.DraftCha
         is DiscussionAction.Attachment -> afterAttachment(action)
     }
 
-internal fun DiscussionUiState.withComposerOpen(target: ComposerTarget, draft: String) = copy(
-    composerOpen = true,
-    target = target,
-    targetRecovered = false,
-    spoiler = false,
-    draft = draft,
-    caret = draft.length,
-    sendError = null,
-    mentions = MentionSuggestionsUiState.Closed,
-    attachedGif = null,
-)
+internal fun DiscussionUiState.withComposerOpen(target: ComposerTarget, draft: String): DiscussionUiState {
+    val marked = target is ComposerTarget.Reply && target.markedIn(threads)
+
+    return copy(
+        composerOpen = true,
+        target = target,
+        targetRecovered = false,
+        spoiler = marked,
+        spoilerFromTarget = marked,
+        draft = draft,
+        caret = draft.length,
+        sendError = null,
+        mentions = MentionSuggestionsUiState.Closed,
+        attachedGif = null,
+    )
+}
+
+internal fun ComposerTarget.Reply.markedIn(threads: List<ThreadComment>): Boolean {
+    val root = threads.firstOrNull { it.id == rootId } ?: return false
+
+    return (!root.deleted && root.spoiler) || root.replies.any { it.id == toCommentId && it.spoiler }
+}
 
 internal fun DiscussionUiState.resumesDraft(action: DiscussionAction.Composer): Boolean = when (action) {
     DiscussionAction.OpenComposer -> hasDraft
@@ -75,11 +86,13 @@ internal fun DiscussionUiState.resumesDraft(action: DiscussionAction.Composer): 
     else -> false
 }
 
+private val DiscussionUiState.spoilerChosen: Boolean get() = spoiler != spoilerFromTarget
+
 private val DiscussionUiState.hasDraft: Boolean
-    get() = draft.isNotBlank() || attachedGif != null
+    get() = spoilerChosen || draft.isNotBlank() || attachedGif != null
 
 internal val DiscussionUiState.nothingTyped: Boolean
-    get() = !hasDraft || (attachedGif == null &&
+    get() = !hasDraft || (!spoilerChosen && attachedGif == null &&
         (target as? ComposerTarget.Reply)?.toPseudo?.let { draft.trim() == "@$it" } == true)
 
 internal fun DiscussionUiState.withComposerClosed(): DiscussionUiState {
@@ -94,8 +107,8 @@ internal fun DiscussionUiState.withComposerClosed(): DiscussionUiState {
 }
 
 internal fun DiscussionUiState.withDraftCleared() =
-    copy(target = ComposerTarget.NewThread, targetRecovered = false, spoiler = false, draft = "", caret = 0,
-        attachedGif = null)
+    copy(target = ComposerTarget.NewThread, targetRecovered = false, spoiler = false, spoilerFromTarget = false,
+        draft = "", caret = 0, attachedGif = null)
 
 private fun DiscussionUiState.afterAttachment(action: DiscussionAction.Attachment) = when (action) {
     DiscussionAction.OpenGifPicker -> copy(gifPickerOpen = true)

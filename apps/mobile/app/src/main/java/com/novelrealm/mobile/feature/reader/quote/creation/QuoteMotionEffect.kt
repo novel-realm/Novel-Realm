@@ -48,14 +48,14 @@ internal fun QuoteMotionEffect(quote: QuoteSelectionState, policy: NrMotion) {
                 range != null && previous == null -> {
                     exit?.cancel()
                     quote.shown = range
-                    enter(motion, policy)
+                    enter(quote, policy)
                 }
 
                 range != null -> {
                     quote.shown = range
                     glide?.cancel()
 
-                    if (policy.decorated) glide = launch { tickGlide(motion) }
+                    if (policy.decorated && quote.sentenceDrag == null) glide = launch { tickGlide(motion) }
                 }
 
                 previous != null -> exit = launch {
@@ -69,9 +69,13 @@ internal fun QuoteMotionEffect(quote: QuoteSelectionState, policy: NrMotion) {
     }
 }
 
-private fun CoroutineScope.enter(motion: QuoteMotion, level: NrMotion) {
-    if (!level.decorated) {
-        launch { settleAtOnce(motion) }
+private fun CoroutineScope.enter(quote: QuoteSelectionState, level: NrMotion) {
+    val motion = quote.motion
+
+    if (level.decorated) surge(motion)
+
+    if (!level.decorated || quote.sentenceDrag != null) {
+        launch { settleAtOnce(motion, level) }
 
         return
     }
@@ -87,8 +91,6 @@ private fun CoroutineScope.enter(motion: QuoteMotion, level: NrMotion) {
         delay(HANDLES_DELAY_MILLIS)
         motion.handles.animateTo(1f, level.popSpring())
     }
-
-    surge(motion)
 }
 
 private fun CoroutineScope.surge(motion: QuoteMotion) {
@@ -108,10 +110,13 @@ private fun CoroutineScope.surge(motion: QuoteMotion) {
     }
 }
 
-private suspend fun settleAtOnce(motion: QuoteMotion) {
+private suspend fun settleAtOnce(motion: QuoteMotion, level: NrMotion) {
     motion.presence.snapTo(1f)
     motion.reveal.snapTo(1f)
     motion.handles.snapTo(1f)
+
+    if (level.decorated) return
+
     motion.rise.snapTo(1f)
     motion.bloom.snapTo(1f)
     motion.glow.snapTo(RESTING_GLOW)

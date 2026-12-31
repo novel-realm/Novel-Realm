@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
@@ -22,6 +23,7 @@ import com.novelrealm.mobile.feature.forge.panel.BlankTiles
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,16 +38,34 @@ class StyleTabTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun theRowOpensOnTheStyleOfTheMemberThatHasTheRingRatherThanOnTheOneItComesFrom() {
+    fun theRowShowsTheRingOnThePersonalStyleChosen() {
         val look = CardStyle.GREAT_SKY.look
         val sentence = "Nobody pays the ferryman twice: the river remembers every face it carried. ".repeat(3)
         val state = ForgeUiState(CardPassage(sentence, 3, "Tides", null, 9, "The quay"), BlankTiles,
-            work = CardWork(CardDraft(CardRecipe(look))),
+            work = CardWork(CardDraft(CardRecipe(look.copy(style = "a")))),
             shelf = ForgeShelf(listOf(SavedStyle("a", "Deux moitiés", look.copy(style = "a")))))
 
         compose.setContent { NovelRealmTheme { Column { StyleTab(state) {} } } }
 
         compose.onNodeWithText("Deux moitiés").assertIsDisplayed().assertIsSelected()
+    }
+
+    @Test
+    fun theDieStaysInPlaceOnOpeningAndBetweenRolls() {
+        val sentence = "Nobody pays the ferryman twice: the river remembers every face it carried. ".repeat(3)
+        val passage = CardPassage(sentence, 3, "Tides", "cover", 9, "The quay")
+        var state by mutableStateOf(ForgeUiState(passage, BlankTiles))
+
+        compose.setContent { NovelRealmTheme { Column { StyleTab(state) {} } } }
+
+        val die = compose.onNodeWithText("Mélanger")
+        val start = die.getUnclippedBoundsInRoot()
+
+        for (style in listOf(CardStyle.BOOK, CardStyle.PAGE, CardStyle.GREAT_SKY)) {
+            compose.runOnIdle { state = state.copy(work = CardWork(CardDraft(CardRecipe(style.look)))) }
+
+            assertEquals(start, die.assertIsDisplayed().getUnclippedBoundsInRoot())
+        }
     }
 
     @Test
@@ -59,6 +79,9 @@ class StyleTabTest {
         compose.onNodeWithText("Deux moitiés").assertIsNotSelected()
 
         compose.runOnIdle { state = unknown.copy(work = CardWork(CardDraft(CardRecipe(look)))) }
+        compose.onNodeWithText("Deux moitiés").assertIsNotSelected()
+
+        compose.runOnIdle { state = state.copy(justKept = "a") }
         compose.onNodeWithText("Deux moitiés").assertIsDisplayed().assertIsSelected()
     }
 }

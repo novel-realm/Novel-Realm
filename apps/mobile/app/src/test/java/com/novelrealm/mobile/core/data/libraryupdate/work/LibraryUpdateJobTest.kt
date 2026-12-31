@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.entry
 import com.novelrealm.mobile.core.data.libraryupdate.libraryNovel
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateSummary
+import com.novelrealm.mobile.core.data.serverlist.EditionCursor
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -16,6 +17,16 @@ import org.junit.Test
 class LibraryUpdateJobTest {
     private val clock = object : Clock {
         override fun now() = Instant.fromEpochMilliseconds(100L)
+    }
+
+    @Test
+    fun aManualUpdateChecksUnreadNovelsUntilTheMemberAsksToSkipThem() = runTest {
+        val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1), read = 0)))
+
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = false), clock)
+
+        assertEquals(listOf(1L), bed.asked.map { it.novel.id })
+        assertEquals(0, bed.manualUpdates.first().skipped)
     }
 
     @Test
@@ -112,11 +123,14 @@ class LibraryUpdateJobTest {
     fun scheduledUpdatesStaySilentAndTellWhenTheyRan() = runTest {
         val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1), read = 4)))
 
+        bed.cursors = listOf(EditionCursor(1, 10))
+
         bed.preferences.lastUpdatedTimestamp.set(50L)
         bed.preferences.autoUpdateNovelRestrictions.set(setOf(LibraryPreferences.NOVEL_HAS_UNREAD))
         bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = true), clock)
 
         assertEquals(100L, bed.preferences.lastUpdatedTimestamp.get())
         assertEquals(emptyList<ManualUpdate>(), bed.manualUpdates)
+        assertEquals(emptyList<Long>(), bed.requestedEditions)
     }
 }

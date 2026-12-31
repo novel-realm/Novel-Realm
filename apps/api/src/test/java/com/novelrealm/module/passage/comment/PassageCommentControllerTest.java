@@ -40,7 +40,7 @@ class PassageCommentControllerTest {
     private static final String EMAIL = "reader@example.com";
     private static final PassageCommentResponse COMMENT = new PassageCommentResponse(
             10L, 3L, "reader", null, "Wow", true, true, Instant.parse("2026-12-01T00:00:00Z"), List.of(), null, null,
-            null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of(), false, false, false);
+            null, null, null, List.of(), List.of(), 0L, 0L, 0, List.of(), false, false, false, null);
 
     @Autowired
     private MockMvcTester mvc;

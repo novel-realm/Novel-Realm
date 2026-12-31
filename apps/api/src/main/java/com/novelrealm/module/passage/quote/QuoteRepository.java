@@ -28,9 +28,11 @@ interface QuoteRepository extends JpaRepository<PassageAnnotationEntity, Long> {
             where a.user_id = :#{#search.userId()} and a.kind = 'QUOTE'
               and a.created_at >= :#{#search.since()}
               and (:#{#search.novelIds().isEmpty()} or n.id in (:#{#search.novelIds()}))
-              and (lower(a.quoted_text) like :#{#search.pattern()} escape '!'
-                   or lower(n.title) like :#{#search.pattern()} escape '!'
-                   or lower(c.title) like :#{#search.pattern()} escape '!')
+              and (:#{#search.pattern()} = '%' or exists (
+                  select 1 from (values (a.quoted_text), (n.title), (c.title)) as candidate(words)
+                  where replace(search_fold(candidate.words), '’', '''')
+                      like replace(search_fold(:#{#search.pattern()}), '’', '''') escape '!'
+              ))
             """;
 
     @Modifying

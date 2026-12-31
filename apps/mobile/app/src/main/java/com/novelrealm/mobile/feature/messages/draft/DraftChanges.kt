@@ -15,9 +15,17 @@ import com.novelrealm.mobile.feature.messages.conversation.messageVeil
 
 internal fun MessageDraft.editRequest() = EditRequest(text.trim(), mentionedIds, spoiler)
 
+internal fun UnsentMessages.forgetEdit(id: Long): UnsentMessages = when {
+    draft.editingId == id -> withoutEdit()
+    id in edits -> copy(edits = edits - id)
+    else -> this
+}
+
 /** A draft can edit a message older than the pages currently loaded. */
 internal fun UnsentMessages.reopened(current: ConversationUiState): UnsentMessages {
-    val updated = if (current.messages.any { it.id == draft.editingId && it.removed }) withoutEdit() else this
+    val updated = current.messages.fold(this) { unsent, message ->
+        if (message.removed) unsent.forgetEdit(message.id) else unsent
+    }
 
     return updated.copy(draft = updated.draft.refreshed(current), stash = updated.stash?.refreshed(current),
         pending = pending.map { it.copy(draft = it.draft.refreshed(current)) })
@@ -38,13 +46,11 @@ internal fun UnsentMessages.composed(action: ConversationAction, current: Conver
         is ConversationAction.Text -> copy(draft = draft.withText(action.value))
         ConversationAction.ToggleSpoiler -> copy(draft = draft.copy(spoiler = !draft.spoiler))
         is ConversationAction.Reply -> {
-            val original = if (draft.editingId != null) withoutEdit() else this
+            val original = pauseEdit(current)
 
             original.copy(draft = original.draft.copy(reply = action.message.replyPreview(current)))
         }
-        is ConversationAction.Edit -> copy(stash = stash ?: draft, draft = MessageDraft(
-            text = action.message.text.orEmpty(), editingId = action.message.id, mentions = action.message.mentions,
-            spoiler = action.message.spoiler, kind = action.message.kind))
+        is ConversationAction.Edit -> resumeEdit(action.message, current)
         is ConversationAction.Gif -> copy(draft = draft.withoutAttachment().copy(kind = MessageKind.GIF,
             gif = action.gif))
         is ConversationAction.Share -> copy(draft = draft.withoutAttachment().copy(kind = action.kind,
@@ -56,6 +62,26 @@ internal fun UnsentMessages.composed(action: ConversationAction, current: Conver
             copy(draft = draft.withoutAttachment())
         else -> this
     }
+
+private fun DirectMessageResponse.editDraft() =
+    MessageDraft(text = text.orEmpty(), editingId = id, mentions = mentions, spoiler = spoiler, kind = kind)
+
+private fun UnsentMessages.pauseEdit(current: ConversationUiState): UnsentMessages {
+    val id = draft.editingId ?: return this
+    val sent = current.messages.firstOrNull { it.id == id }
+    val original = withoutEdit()
+
+    return if (draft == sent?.editDraft()) original else original.copy(edits = edits + (id to draft))
+}
+
+private fun UnsentMessages.resumeEdit(message: DirectMessageResponse, current: ConversationUiState): UnsentMessages {
+    if (draft.editingId == message.id) return this
+
+    val original = pauseEdit(current)
+
+    return original.copy(stash = original.draft, draft = edits[message.id] ?: message.editDraft(),
+        edits = original.edits - message.id)
+}
 
 /** Retyping an erased handle as plain text must not restore the old selection. */
 private fun MessageDraft.withText(text: String, picked: DirectMemberResponse? = null): MessageDraft {

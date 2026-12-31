@@ -127,7 +127,10 @@ class LibraryUpdateJob(
     }
 
     private suspend fun fetch(queue: List<LibraryNovel>, profile: RunProfile, withServer: Boolean) = coroutineScope {
-        val server = if (withServer) async { inputs.serverStep.run() } else null
+        val server = if (withServer) async {
+            inputs.serverStep.run(queue.mapTo(HashSet()) { it.novel.id })
+        } else null
+
         val report = runner.run(queue, RunnerInput(preferences.autoUpdateMetadata.get(), outputs.progress,
             stillOpen = { inputs.isCurrent(profile.generation) }))
 

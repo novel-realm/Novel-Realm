@@ -64,7 +64,8 @@ internal class MessageOutboxStore(private val drafts: LocalDraftStore, private v
     private fun read(text: String): Map<Long, UnsentMessages> =
         decoded { bookRefJson.decodeFromString(kept, text) }.orEmpty().mapValues { (_, unsent) ->
             UnsentMessages(unsent.draft?.let(::draft) ?: MessageDraft(), unsent.stash?.let(::draft),
-                unsent.pending.mapNotNull(::message))
+                unsent.pending.mapNotNull(::message),
+                unsent.edits.mapValues { draft(it.value) }.filter { it.key == it.value.editingId })
         }
 
     private fun draft(kept: JsonObject): MessageDraft = decode(MessageDraft.serializer(), kept)
@@ -146,6 +147,6 @@ internal class AccountMessages(private val store: MessageOutboxStore) {
  */
 @Serializable
 private data class KeptMessages(val draft: JsonObject? = null, val stash: JsonObject? = null,
-    val pending: List<JsonObject> = emptyList())
+    val pending: List<JsonObject> = emptyList(), val edits: Map<Long, JsonObject> = emptyMap())
 
 private fun JsonObject.words() = JsonObject(filterKeys { it in WORDS })

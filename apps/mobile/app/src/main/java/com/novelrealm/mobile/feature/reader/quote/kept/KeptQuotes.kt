@@ -2,7 +2,9 @@ package com.novelrealm.mobile.feature.reader.quote.kept
 
 import com.novelrealm.client.model.QuoteResponse
 import com.novelrealm.mobile.core.data.passage.CardSource
+import com.novelrealm.mobile.core.ui.date.parseInstant
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
+import java.time.Instant
 
 /** A quote placed on the phone's blocks. A negative id lasts only until the server answers a creation. */
 data class KeptQuote(
@@ -10,10 +12,11 @@ data class KeptQuote(
     val text: String,
     val range: QuoteRange,
     val source: CardSource? = null,
+    val createdAt: Instant? = null,
 ) {
     companion object {
         fun of(quote: QuoteResponse, range: QuoteRange) =
-            KeptQuote(quote.id, quote.quotedText, range, CardSource.of(quote))
+            KeptQuote(quote.id, quote.quotedText, range, CardSource.of(quote), parseInstant(quote.createdAt))
     }
 }
 

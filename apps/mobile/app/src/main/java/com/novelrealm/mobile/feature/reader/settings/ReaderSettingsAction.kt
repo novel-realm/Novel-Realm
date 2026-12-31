@@ -8,14 +8,10 @@ sealed interface ReaderSettingsAction {
 
     data object Reset : ReaderSettingsAction
 
-    data class ResolveReset(val id: Long, val undo: Boolean) : ReaderSettingsAction
+    data class UndoReset(val id: Long) : ReaderSettingsAction
 
     data class Spoilers(val mode: SpoilerMode) : ReaderSettingsAction
 
     /** Asks the account again for what just failed: its spoiler setting, or the choice it refused. */
     data object RetrySpoilers : ReaderSettingsAction
-
-    data class PrivateReading(val enabled: Boolean) : ReaderSettingsAction
-
-    data object Back : ReaderSettingsAction
 }

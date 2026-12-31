@@ -7,7 +7,7 @@ The following diagram shows the tabs and the first-level screens they open:
 ```mermaid
 flowchart TB
   accTitle: The tabs and the first-level screens of the app
-  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the messages or the search for readers, which opens a public profile, and the Profile opens the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
+  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the messages or the search for readers, which opens a public profile, and the Profile opens More, which leads to the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
   subgraph shell["Shell: the five tabs"]
     library["Library"]
     recents["Recents"]
@@ -27,6 +27,7 @@ flowchart TB
   post["Post"]
   messages["Messages"]
   inbox["Inbox"]
+  more["More"]
   settings["Settings"]
   library --> novel
   library --> reader
@@ -43,7 +44,7 @@ flowchart TB
   feed --> messages
   feed --> readers
   readers --> member
-  profile --> settings
+  profile --> more --> settings
   novel --> reader
   novel --> reviews
   shell -- "Bell" --> inbox
@@ -61,7 +62,7 @@ The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a 
 | Feed | **Fil** | `FeedRoute` | The feed of posts, the quill, reader search and messages. A dot on the tab marks unread messages. |
 | Profile | **Profil** | `ProfileRoute` | The member's own profile and the way to the settings; the tab shows the member's avatar in place of an icon, ringed while it is selected. |
 
-Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. On the Fil alone, the bottom bar leaves with the feed's header as the list scrolls down, as X's does, by the distance scrolled, and comes back as soon as the list scrolls up; it is shown at the top of the list, when a sheet opens, when the Fil's tab is tapped again, and while TalkBack explores the screen (`NrHidingBar` in `core/designsystem/hidingheader/`). Every other tab keeps it in place. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
+Switching tabs keeps the state of each tab, and tapping the selected tab again scrolls it back to the top. On the Fil alone, the bottom bar leaves with the feed's header as the list scrolls down, as X's does, by the distance scrolled, and comes back as soon as the list scrolls up. Both bars settle fully in or out of view when scrolling stops, including after a mouse wheel movement. The bottom bar is shown at the top of the list, when a sheet opens, when the Fil's tab is tapped again, and while TalkBack explores the screen (`NrHidingBar` in `core/designsystem/hidingheader/`). Every other tab keeps it in place. Every tab's bar shows the bell, whose badge counts the unread notifications and which opens the inbox above the shell. `TopLevelDestination` declares the five tabs, in this order, and their labels and icons.
 
 The [post bubble](../features/social.md#posts-and-the-feed) sits over the active destination. Dismissing it keeps the current back stack. Publishing takes the member to the top of the Fil.
 
@@ -93,8 +94,11 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Photo gallery | `GalleryRoute` | A photo attached to a post, starting with the one tapped |
 | Messages | `MailboxRoute`, `ConversationRoute`, `NewMessageRoute` | The feed, a profile, a shared post or a message notification |
 | Inbox | `InboxRoute` | The bell of any tab, or the stack of its notifications in the shade |
-| Settings | `SettingsRoute` and its sub-screens | The profile |
+| More | `MoreRoute` | The gear on the profile |
+| Settings | `SettingsRoute` and its sub-screens | More |
 | Web page | `WebViewRoute` | An extension of Explorer, the browse of a source, a failed page of a source, the novel of a site, or the novel of the server whose extension is added |
+
+More holds Downloaded only and Private reading and opens the queue, categories, Data and storage, Settings and About. On tablets, Data and storage opens full screen from More and beside the list from Settings. Search covers the categories of Settings and leaves out the rows of More.
 
 The settings open their own sub-screens: appearance, reader settings, account and profile editing, library, downloads and storage, notifications, privacy and blocked members, advanced settings, about and licences, and a search across all of them. Their routes are declared in `app/navigation/settings/` and `app/root/AppNavHost.kt`. Forward and back navigation between these screens slide along one axis, and a switch of tab fades through in place, as [Design system](design-system.md#movement-and-touch) describes.
 

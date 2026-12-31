@@ -38,7 +38,7 @@ data class ShownCard(
     val author: CardAuthor? = null,
     val date: String? = null,
 ) {
-    /** The member's own card, while the quote it comes from is there: they can change it and send it. */
+    /** The member's own card, while the quote it comes from is there: they can send it. */
     val shareable: Boolean get() = author == null && source.quoteId != null
 
     companion object {
@@ -49,10 +49,14 @@ data class ShownCard(
 
         /** The card the [message] shares, from its [sender]; null for the member's own message. */
         internal fun of(message: DirectMessageResponse, sender: DirectMemberResponse?): ShownCard? {
-            val source = message.share?.let(CardSource::of) ?: return null
-            val author = sender?.let { CardAuthor(it.id, it.pseudo, it.avatarUrl, it.deleted) }
+            val share = message.share
+            val source = share?.let(CardSource::of) ?: return null
+            val origin = source.postId?.let(CardOrigin::Post)
+                ?: CardOrigin.Message(message.conversationId, message.id)
+            val writer = if (origin is CardOrigin.Post) share.quoteAuthor else sender
+            val author = writer?.let { CardAuthor(it.id, it.pseudo, it.avatarUrl, it.deleted) }
 
-            return ShownCard(source, CardOrigin.Message(message.conversationId, message.id), author, message.createdAt)
+            return ShownCard(source, origin, author, message.createdAt)
         }
 
         /** A quote of the member's own, whose card is live. */

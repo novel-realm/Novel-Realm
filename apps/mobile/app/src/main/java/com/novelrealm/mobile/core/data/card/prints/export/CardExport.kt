@@ -10,7 +10,6 @@ import com.novelrealm.mobile.core.data.card.prints.media.CardShipment
 import com.novelrealm.mobile.core.data.card.prints.media.mediaOrNull
 import com.novelrealm.mobile.core.data.card.shown.PlainCards
 import com.novelrealm.mobile.core.data.card.shown.face
-import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
@@ -25,7 +24,7 @@ class CardExport internal constructor(private val prints: () -> CardPrints, priv
     suspend fun share(card: CardSource): Intent? {
         val print = card.print ?: return mediaOrNull { media.share(shipment(card)) }
 
-        return prints().share(print, caption(card.passage))
+        return prints().share(print, caption(card))
     }
 
     /** Saves the picture in the gallery, or in the [document] chosen on Android 8 and 9; says why when it could not. */
@@ -43,10 +42,13 @@ class CardExport internal constructor(private val prints: () -> CardPrints, priv
             ?: plain.draw(PlainCard(face.copy(cover = null)), CardPrint.WIDTH)
             ?: throw IOException("The card cannot be drawn")
 
-        return CardShipment(listOf(picture), card.passage.chapter, caption(card.passage))
+        return CardShipment(listOf(picture), card.passage.chapter, caption(card))
     }
 
-    private fun caption(passage: CardPassage) =
-        media.resources.getString(R.string.ui_card_share_caption, passage.original,
-            passage.reference.resolve(media.resources))
+    private fun caption(card: CardSource): String {
+        val reference = card.passage.reference.resolve(media.resources)
+        val words = card.excerpt ?: return reference
+
+        return media.resources.getString(R.string.ui_card_share_caption, words, reference)
+    }
 }

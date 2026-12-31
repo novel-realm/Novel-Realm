@@ -59,10 +59,8 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
     val autoUpdateDeviceRestrictions: Preference<Set<String>> =
         preferenceStore.getStringSet("library_update_restriction", setOf(DEVICE_ONLY_ON_WIFI))
 
-    val autoUpdateNovelRestrictions: Preference<Set<String>> = preferenceStore.getStringSet(
-        "library_update_manga_restriction",
-        setOf(NOVEL_HAS_UNREAD, NOVEL_NON_COMPLETED, NOVEL_NON_READ, NOVEL_OUTSIDE_RELEASE_PERIOD),
-    )
+    val autoUpdateNovelRestrictions: Preference<Set<String>> =
+        preferenceStore.getStringSet("library_update_manga_restriction")
 
     val autoUpdateMetadata: Preference<Boolean> = preferenceStore.getBoolean("auto_update_metadata", false)
 

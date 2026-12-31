@@ -57,7 +57,7 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 data class NrMenuItemSpec(val label: String, val onClick: () -> Unit, val icon: ImageVector? = null,
     val checked: Boolean? = null, val enabled: Boolean = true, val destructive: Boolean = false,
-    val labelRole: NrTextRole = NrTextRole.Inherit)
+    val labelRole: NrTextRole = NrTextRole.Inherit, val showIconInDropdown: Boolean = false)
 
 data class NrMenuSpec(val expanded: Boolean, val actions: List<NrMenuItemSpec>, val title: String? = null,
     val preview: (@Composable () -> Unit)? = null)
@@ -175,7 +175,7 @@ private fun StandardMenu(menu: NrMenuSpec, close: () -> Unit) {
         menu.actions.forEachIndexed { index, item ->
             val initial = if (index == first) Modifier.focusRequester(focus) else Modifier
 
-            NrMenuRow(item.copy(icon = null), close, initial)
+            NrMenuRow(if (item.showIconInDropdown) item else item.copy(icon = null), close, initial)
         }
     }
 }

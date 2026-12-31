@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.designsystem.connectivity
 
+import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Handler
@@ -8,8 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 private object NetworkAvailability {
     var online by mutableStateOf(true)
@@ -54,3 +61,17 @@ internal fun networkAvailable(): Boolean {
 
     return NetworkAvailability.online
 }
+
+/** The same connection changes for deliveries that outlive the visible screen. */
+internal fun networkChanges(context: Context): Flow<Boolean> = flow {
+    val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        ?: return@flow emit(true)
+
+    NetworkAvailability.start(manager)
+
+    try {
+        emitAll(snapshotFlow { NetworkAvailability.online })
+    } finally {
+        NetworkAvailability.stop()
+    }
+}.flowOn(Dispatchers.Main.immediate)

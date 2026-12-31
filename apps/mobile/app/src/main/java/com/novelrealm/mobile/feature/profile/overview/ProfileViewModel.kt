@@ -73,12 +73,8 @@ class ProfileViewModel(
 
     fun onAction(action: ProfileAction) {
         when (action) {
-            ProfileAction.Refresh -> if (!writing) refresh()
-            ProfileAction.Poll -> poll()
-            ProfileAction.Pull -> if (!writing) {
-                state.update { it.copy(refreshing = true) }
-                refresh()
-            }
+            ProfileAction.Refresh, ProfileAction.Pull, ProfileAction.Poll -> requestRefresh(action)
+            is ProfileAction.ChooseAlerts -> state.update { it.chooseAlerts(action.open) }
             is ProfileAction.Alerts -> setAlerts(action.level)
             is ProfileAction.Change -> state.value.profile?.member?.id?.let { change(it, action.command) }
             is ProfileAction.AskBlock -> state.update { current ->
@@ -93,10 +89,16 @@ class ProfileViewModel(
         }
     }
 
-    private fun poll() {
-        if (writing || read?.isActive == true || state.value.profile == null) return
+    private fun requestRefresh(action: ProfileAction) {
+        val poll = action == ProfileAction.Poll
 
-        refresh(poll = true)
+        if (writing) return
+
+        if (poll && (read?.isActive == true || state.value.profile == null)) return
+
+        if (action == ProfileAction.Pull) state.update { it.copy(refreshing = true) }
+
+        refresh(poll = poll)
     }
 
     private fun refresh(poll: Boolean = false) {

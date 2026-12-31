@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.card.dressing.CardLimits
 import com.novelrealm.mobile.core.data.card.dressing.CardOffer
 import com.novelrealm.mobile.core.data.card.dressing.shown
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
+import com.novelrealm.mobile.core.data.card.prints.styles.matchingStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardColor
 import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
@@ -74,6 +75,7 @@ internal data class ForgeUiState(
     val work: CardWork? = null,
     val preview: CardEdit? = null,
     val kept: CardDraft? = null,
+    val justKept: String? = null,
     val shelf: ForgeShelf = ForgeShelf(),
     val limits: CardLimits = CardLimits(passage.cover != null),
     val stage: ForgeStage = ForgeStage(),
@@ -98,7 +100,23 @@ internal data class ForgeUiState(
 
     val offer: CardOffer? = recipe?.let { CardOffer(it.look, sentence, limits) }
 
-    val fresh: Boolean get() = work != null && work.draft.sent() != kept?.sent()
+    val fresh: Boolean get() = work != null && work.draft.differsFrom(kept)
+
+    fun opened(draft: CardDraft, saved: CardDraft?, shelf: ForgeShelf): ForgeUiState {
+        val previous = saved?.takeIf { draft.differsFrom(it) }
+
+        return copy(work = CardWork(draft, past = listOfNotNull(previous)), kept = saved, shelf = shelf)
+    }
+
+    /** An equivalent look disables keeping a second copy, regardless of the selected tile. */
+    val matchingStyle: SavedStyle? by lazy {
+        work?.draft?.recipe?.matchingStyle(shelf.styles)
+    }
+
+    /** A style chosen in the send menu belongs only to this print. */
+    fun forPrint(style: SceneEdit.Dress?): CardDraft? = work?.draft?.let { current ->
+        (if (style == null) current else current.edited(style)).sent()
+    }
 
     fun CardDraft.edited(edit: CardEdit): CardDraft = edited(edit, base(recipe.look.style))
 
@@ -106,9 +124,11 @@ internal data class ForgeUiState(
         CardBase(passage.original, shelf.look(style), work?.ground ?: CardGround.COVER, limits)
 }
 
-/** The draft as it leaves the phone: a photo no longer on the card stays with its author. */
+private fun CardDraft.differsFrom(saved: CardDraft?): Boolean = sent() != saved?.sent()
+
+/** Only what renders the print counts toward a save. */
 internal fun CardDraft.sent(): CardDraft =
-    if (recipe.picture.source == PictureSource.PHOTO) this else copy(photo = null)
+    CardDraft(recipe, photo.takeIf { recipe.picture.source == PictureSource.PHOTO })
 
 /** The stage and slider read the live preview directly. Other changes still reach the tools mid-gesture. */
 internal fun Flow<ForgeUiState>.controls(): Flow<ForgeUiState> = distinctUntilChanged { before, next ->

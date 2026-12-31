@@ -34,7 +34,12 @@ internal data class MessageDraft(
     val spoiler: Boolean = false,
     val book: DraftBook? = null,
     val print: CardPrint? = null,
+    val quoteMessageId: Long? = null,
 ) {
+    val ownQuoteId get() = share?.quoteId?.takeIf {
+        kind == MessageKind.QUOTE && share.quotePostId == null && quoteMessageId == null
+    }
+
     val valid get() = (kind != MessageKind.TEXT || text.isNotBlank()) && text.codePointCount(0,
         text.length) <= MESSAGE_LIMIT
     val attached get() = kind != MessageKind.TEXT
@@ -55,7 +60,7 @@ internal data class MessageDraft(
         val objectId = when (kind) {
             MessageKind.NOVEL -> share?.novelId
             MessageKind.CHAPTER -> share?.chapterId
-            MessageKind.QUOTE -> share?.quoteId
+            MessageKind.QUOTE -> ownQuoteId
             MessageKind.POST -> post?.postId
             else -> null
         }
@@ -63,7 +68,9 @@ internal data class MessageDraft(
         return DirectMessageRequest(clientId, kind, gifUrl = gif?.url, gifPreviewUrl = gif?.previewUrl,
             gifId = gif?.id?.takeIf { it.isNotBlank() }, gifWidth = gif?.width, gifHeight = gif?.height,
             mentionedUserIds = mentionedIds.takeIf { it.isNotEmpty() },
-            printId = if (kind == MessageKind.QUOTE) print?.id ?: share?.print?.id else null,
+            quotePostId = share?.quotePostId.takeIf { kind == MessageKind.QUOTE },
+            quoteMessageId = quoteMessageId,
+            printId = if (ownQuoteId != null) print?.id ?: share?.print?.id else null,
             objectId = objectId, replyToId = reply?.id, text = text.trim().ifBlank { null }, spoiler = spoiler)
     }
 }

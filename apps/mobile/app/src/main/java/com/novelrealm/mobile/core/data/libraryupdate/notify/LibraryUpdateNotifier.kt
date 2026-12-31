@@ -18,23 +18,23 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.SystemClock
-import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.work.ForegroundInfo
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.libraryupdate.progress.PROGRESS_CHANNEL
 import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressNotification
 import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressPublisher
 import com.novelrealm.mobile.core.data.libraryupdate.progress.ProgressSnapshot
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateFailure
 import com.novelrealm.mobile.core.data.libraryupdate.run.UpdateReport
+import com.novelrealm.mobile.core.data.shade.ShadeChannel
+import com.novelrealm.mobile.core.data.shade.createShadeChannels
 import com.novelrealm.mobile.core.data.shade.post
 import kotlinx.coroutines.CoroutineScope
 
-private const val ERROR_CHANNEL = "library_update_errors"
-internal val libraryUpdateChannels = setOf(PROGRESS_CHANNEL, ERROR_CHANNEL, CHAPTERS_CHANNEL)
+internal val libraryUpdateChannels =
+    setOf(ShadeChannel.NEW_CHAPTERS, ShadeChannel.LIBRARY_PROGRESS, ShadeChannel.LIBRARY_ERRORS)
 private const val PROGRESS_ID = -101
 private const val ERROR_ID = -102
 private const val SIZE_WARNING_ID = -103
@@ -63,16 +63,7 @@ class LibraryUpdateNotifier(
     }
 
     /** Android keeps the name a channel was created with: a change of language creates them again. */
-    fun createChannels() {
-        manager.createNotificationChannelsCompat(listOf(
-            NotificationChannelCompat.Builder(PROGRESS_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(context.getString(R.string.notification_library_progress_channel_title)).build(),
-            NotificationChannelCompat.Builder(ERROR_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(context.getString(R.string.notification_library_errors_channel_title)).build(),
-            NotificationChannelCompat.Builder(CHAPTERS_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                .setName(context.getString(R.string.notification_channel_chapters_title)).build(),
-        ))
-    }
+    fun createChannels() = createShadeChannels(context, libraryUpdateChannels)
 
     fun foregroundInfo(): ForegroundInfo {
         val preparing = notification.preparing()
@@ -104,7 +95,7 @@ class LibraryUpdateNotifier(
 
         val text = context.getString(R.string.notification_library_size_warning_message)
 
-        manager.post(context, SIZE_WARNING_ID, NotificationCompat.Builder(context, PROGRESS_CHANNEL)
+        manager.post(context, SIZE_WARNING_ID, NotificationCompat.Builder(context, ShadeChannel.LIBRARY_PROGRESS.id)
             .setContentTitle(context.getString(R.string.notification_library_warning_title))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(android.R.drawable.stat_sys_warning)
@@ -122,7 +113,7 @@ class LibraryUpdateNotifier(
         val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-        manager.post(context, ERROR_ID, NotificationCompat.Builder(context, ERROR_CHANNEL)
+        manager.post(context, ERROR_ID, NotificationCompat.Builder(context, ShadeChannel.LIBRARY_ERRORS.id)
             .setContentTitle(context.resources.getQuantityString(R.plurals.notification_library_update_error_title,
                 failed, failed))
             .setContentText(context.getString(R.string.notification_library_show_errors_message))

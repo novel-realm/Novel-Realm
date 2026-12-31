@@ -416,7 +416,6 @@
     <string name="ui_attachment_quote_yesterday_label">hier</string>
     <string name="ui_attachment_published_label">Déjà publiée</string>
     <string name="ui_chapter_whole_novel_label">Roman entier</string>
-    <string name="ui_card_adapted_label">D’après %1$s</string>
     <string name="ui_card_by_label">par %1$s</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_card_reference_label">%1$s, chapitre %2$s</string>
@@ -527,6 +526,7 @@
     <string name="notification_channel_social_title">Réponses aux commentaires</string>
     <string name="notification_channel_reactions_title">Réactions</string>
     <string name="notification_channel_chapters_title">Nouveaux chapitres</string>
+    <string name="notification_group_publications_title">Commentaires et publications</string>
     <string name="notification_direct_generic_title">Nouveau message</string>
     <string name="notification_direct_you_label">Vous</string>
     <string name="notification_direct_gif">GIF</string>
@@ -612,7 +612,7 @@
     <string name="account_password_title">Mot de passe</string>
     <string name="account_title">Compte</string>
     <string name="account_identity_title">Identité</string>
-    <string name="account_pseudo_label">Pseudo</string>
+    <string name="account_edit_profile_summary">Photo, pseudo, bio, vitrine</string>
     <string name="account_email_label">Adresse e-mail</string>
     <string name="account_security_title">Sécurité</string>
     <string name="account_sign_in_label">Connexion</string>
@@ -641,6 +641,7 @@
     <string name="account_sign_out_remove_shared_details">Vos brouillons, vos publications et vos messages en attente sont effacés de ce téléphone. Les chapitres téléchargés et les connexions aux sites de lecture restent, car un autre compte a des données sur ce téléphone.</string>
     <string name="account_sign_out_waiting_title">Déconnexion en cours…</string>
     <string name="account_sign_out_remove_confirm">Effacer et se déconnecter</string>
+    <string name="settings_sync_now_label">Synchroniser maintenant</string>
     <string name="settings_sync_title">Synchronisation</string>
     <string name="settings_sync_last_label">Dernière synchronisation : %1$s</string>
     <string name="settings_sync_never_label">Pas encore synchronisé</string>
@@ -1502,7 +1503,6 @@
     <string name="profile_crop_image_label">Recadrer l’image</string>
     <string name="profile_customization_colors_title">Couleurs du profil</string>
     <string name="profile_customization_showcase_title">Vitrine</string>
-    <string name="profile_customization_visibility_title">Sur mon profil</string>
     <string name="profile_edit_label">Modifier le profil</string>
     <string name="profile_edit_title">Modifier le profil</string>
     <string name="profile_expand_bio_label">Lire la suite</string>
@@ -1517,6 +1517,8 @@
     <string name="profile_image_unreadable_error">Image illisible. Choisissez un autre fichier.</string>
     <string name="profile_image_too_large_error">%1$s ne doit pas dépasser %2$d Mo.</string>
     <string name="profile_member_since_message">Membre depuis %1$s</string>
+    <string name="profile_alerts_notice">Vous serez prévenu quand %1$s publie.</string>
+    <string name="profile_alerts_adjust">Régler</string>
     <string name="profile_alerts_change_description">Modifier les alertes de %1$s</string>
     <string name="profile_alerts_title">Ne rien manquer</string>
     <string name="profile_alerts_posts">Toutes ses publications</string>
@@ -1882,7 +1884,6 @@
         <item quantity="many">%1$d commentaires sans passage</item>
         <item quantity="other">%1$d commentaires sans passage</item>
     </plurals>
-    <string name="reader_paragraph_select_description">Sélectionner le paragraphe</string>
     <string name="reader_passage_title">Commentaires</string>
     <string name="reader_passage_quote_label">Citer le passage</string>
     <string name="reader_passage_moved_message">Ce passage n’est plus dans le chapitre : le texte a changé depuis.</string>
@@ -1911,7 +1912,6 @@
     <string name="reader_settings_text_size_label">Taille du texte</string>
     <string name="reader_settings_text_size_value">%1$d sp</string>
     <string name="reader_private_label">Lecture privée</string>
-    <string name="reader_private_summary">La progression, le temps de lecture et l’historique ne sont pas enregistrés. Les signets et les interactions restent actifs. Les sites voient toujours les requêtes.</string>
     <string name="reader_settings_display_heading">Affichage</string>
     <string name="reader_settings_background_label">Fond de lecture</string>
     <string name="reader_settings_font_label">Police</string>
@@ -1927,6 +1927,10 @@
     <string name="reader_settings_screen_heading">Écran</string>
     <string name="reader_settings_keep_screen_on_label">Garder l’écran allumé</string>
     <string name="reader_settings_fullscreen_label">Plein écran</string>
+    <string name="reader_settings_navigation_heading">Navigation</string>
+    <string name="reader_settings_volume_label">Avancer avec les boutons de volume</string>
+    <string name="reader_settings_volume_summary">Volume bas pour descendre d’un écran, volume haut pour remonter.</string>
+    <string name="reader_settings_invert_volume_label">Inverser les boutons de volume</string>
     <string name="reader_settings_discussions_heading">Discussions</string>
     <string name="reader_settings_inline_comments_label">Commentaires dans le texte</string>
     <string name="reader_settings_paragraph_reactions_label">Réactions sous les paragraphes</string>
@@ -1939,7 +1943,6 @@
     <string name="reader_settings_progress_mode_always_label">Toujours</string>
     <string name="reader_settings_progress_mode_never_label">Jamais</string>
     <string name="reader_style_title">Réglages de lecture</string>
-    <string name="reader_style_paper_label">Papier</string>
     <string name="reader_style_preview_text">Le vent se leva sur les remparts, portant avec lui l’odeur âcre de la pluie à venir. Elle resserra sa cape et regarda l’horizon, là où les torches de l’armée ennemie traçaient une ligne orange dans la nuit.</string>
     <string name="reader_style_preview_closing_text">Elle savait qu’il ne restait plus beaucoup de temps.</string>
 
@@ -2101,6 +2104,9 @@
     <string name="settings_about_title">À propos</string>
     <string name="settings_version_label">Version</string>
     <string name="settings_check_updates_label">Rechercher une mise à jour</string>
+    <string name="settings_whats_new_label">Quoi de neuf</string>
+    <string name="settings_discord_label">Discord</string>
+    <string name="settings_github_label">GitHub</string>
     <string name="settings_open_source_licenses_label">Licences open source</string>
     <string name="settings_licenses_title">Licences</string>
     <string name="settings_license_title">Licence</string>
@@ -2121,6 +2127,10 @@
     <string name="settings_user_agent_label">Agent utilisateur par défaut</string>
     <string name="settings_user_agent_reset_label">Réinitialiser l’agent utilisateur par défaut</string>
     <string name="settings_user_agent_invalid_message">Agent utilisateur invalide</string>
+    <string name="settings_refresh_covers_label">Actualiser les couvertures de la bibliothèque</string>
+    <string name="settings_share_crash_logs_label">Partager les rapports de plantage</string>
+    <string name="settings_share_crash_logs_summary">Enregistre les rapports de plantage dans un fichier pour les partager avec les développeurs</string>
+    <string name="settings_crash_report_failed_message">Impossible de récupérer les rapports</string>
     <string name="settings_verbose_logging_label">Rapports détaillés</string>
     <string name="settings_verbose_logging_summary">Inclut les requêtes aux sites et leurs vérifications Cloudflare dans les traces système (réduit les performances de l’application)</string>
     <string name="settings_restart_required_message">Nécessite un redémarrage de l’application pour prendre effet</string>
@@ -2148,6 +2158,8 @@
     <string name="settings_auto_download_title">Téléchargement automatique</string>
     <string name="settings_download_new_chapters_label">Télécharger les nouveaux chapitres</string>
     <string name="settings_followed_novels_label">Des romans suivis</string>
+    <string name="settings_more_title">Plus</string>
+    <string name="settings_private_reading_summary">Suspend la progression et l’historique</string>
     <string name="settings_downloaded_only_label">Téléchargés uniquement</string>
     <string name="settings_filter_library_novels_label">Filtrer tous les romans de la bibliothèque</string>
     <string name="settings_download_queue_title">File de téléchargement</string>
@@ -2162,32 +2174,29 @@
     <string name="settings_unavailable_title">Réglages indisponibles</string>
     <string name="settings_check_connection_message">Vérifiez votre connexion.</string>
     <string name="settings_appearance_title">Apparence</string>
-    <string name="settings_appearance_summary">Thème, format de date</string>
+    <string name="settings_appearance_summary">Thème, langue, format de date</string>
     <string name="settings_library_title">Bibliothèque</string>
-    <string name="settings_library_summary">Affichage, catégorie de destination, tri</string>
+    <string name="settings_library_summary">Catégories, mises à jour, gestes</string>
     <string name="settings_reader_title">Lecteur</string>
     <string name="settings_reader_summary">Fond, police, mise en page, discussions</string>
     <string name="settings_downloads_summary">Wi-Fi, suppression, téléchargement automatique</string>
     <string name="settings_account_title">Compte</string>
     <string name="settings_account_summary">Profil, mot de passe, session</string>
     <string name="settings_notifications_title">Notifications</string>
-    <string name="settings_notifications_summary">Catégories, aperçu des messages</string>
+    <string name="settings_notifications_summary">Bibliothèque, publications, abonnés, messages</string>
     <string name="settings_storage_title">Données et stockage</string>
-    <string name="settings_storage_summary">Utilisation du stockage, chapitres téléchargés</string>
+    <string name="settings_storage_summary">Synchronisation, stockage, téléchargements</string>
     <string name="settings_privacy_title">Sécurité et confidentialité</string>
     <string name="settings_privacy_summary">Profil privé, visibilité, messages</string>
-    <string name="settings_advanced_summary">Optimisation de la batterie, réseau</string>
+    <string name="settings_advanced_summary">Batterie, réseau, base de données</string>
     <string name="settings_search_no_results">Aucun résultat trouvé</string>
     <string name="settings_search_clear_label">Effacer</string>
     <string name="settings_search_hint">Rechercher les paramètres</string>
-    <string name="settings_notifications_device_title">Sur cet appareil</string>
     <string name="settings_notifications_allow_label">Autoriser les notifications</string>
     <string name="settings_notifications_enabled_state">Activées</string>
     <string name="settings_notifications_disabled_state">Désactivées</string>
     <string name="settings_notifications_enabled_label">Activé</string>
     <string name="settings_notifications_disabled_label">Désactivé</string>
-    <string name="settings_library_display_title">Affichage</string>
-    <string name="settings_library_display_mode_label">Mode d’affichage</string>
     <string name="settings_shelves_title">Catégories</string>
     <string name="settings_shelf_sort_summary">Rendre les réglages de tri propres à chaque catégorie</string>
     <string name="settings_library_update_title">Mise à jour globale</string>
@@ -2204,29 +2213,35 @@
     <string name="settings_library_update_charging_label">Lors de la charge</string>
     <string name="settings_library_update_shelves_label">Catégories</string>
     <!-- %1$s: the names of the categories the update includes. -->
-    <string name="settings_library_update_include_summary">Inclure : %1$s</string>
+    <string name="settings_library_update_include_summary">Inclure : %1$s</string>
     <!-- %1$s: the names of the categories the update excludes. -->
-    <string name="settings_library_update_exclude_summary">Exclure : %1$s</string>
+    <string name="settings_library_update_exclude_summary">Exclure : %1$s</string>
     <string name="settings_library_update_all_shelves_label">Toutes</string>
     <string name="settings_library_update_no_shelf_label">Aucune</string>
     <string name="settings_library_update_shelves_details">Les romans des catégories exclues ne seront pas mis à jour, même s’ils sont aussi dans des catégories incluses.</string>
     <string name="settings_library_update_metadata_label">Actualiser automatiquement les métadonnées</string>
     <string name="settings_library_update_metadata_summary">Vérifier s’il y a une nouvelle couverture ou un nouveau synopsis lors des mises à jour de la bibliothèque</string>
     <string name="settings_library_update_smart_label">Mise à jour intelligente</string>
+    <string name="settings_library_update_smart_off_label">Désactivée</string>
     <string name="settings_library_update_skip_unread_label">Exclure s’il reste des chapitres à lire</string>
-    <string name="settings_library_update_skip_completed_label">Exclure si le statut est « Terminé »</string>
+    <string name="settings_library_update_skip_completed_label">Exclure si le statut est « Terminé »</string>
     <string name="settings_library_update_skip_unstarted_label">Exclure si la lecture n’a pas débuté</string>
     <string name="settings_library_update_predict_label">Prédire la prochaine date de sortie</string>
     <string name="settings_library_update_tab_badge_label">Afficher le nombre de nouveaux chapitres sur l’onglet Récents</string>
+    <string name="settings_library_behavior_title">Comportement</string>
+    <string name="settings_duplicate_title">Marquer un chapitre dupliqué comme lu</string>
+    <string name="settings_duplicate_existing">Après avoir lu un chapitre</string>
+    <string name="settings_duplicate_new">Après avoir reçu un nouveau chapitre</string>
+    <string name="settings_duplicate_never">Jamais</string>
+    <string name="settings_hide_missing_label">Masquer les indicateurs de chapitres manquants</string>
     <string name="settings_profile_title">Profil</string>
     <string name="settings_private_profile_label">Profil privé</string>
     <string name="settings_private_profile_summary">Seuls vos abonnés approuvés voient vos publications, vos citations et votre activité sur votre profil. Vos avis et commentaires restent publics. Vos nouvelles réponses sont visibles par les lecteurs de la publication.</string>
-    <string name="settings_view_as_member_label">Voir mon profil comme un membre</string>
     <string name="settings_profile_visibility_label">Visibilité du profil</string>
     <string name="settings_profile_comments_label">Onglet Commentaires de mon profil</string>
+    <string name="settings_direct_messages_summary">Qui peut vous écrire, confirmations de lecture, aperçu</string>
     <string name="settings_profile_visibility_summary">Commentaires, statistiques, bibliothèque partagée</string>
     <string name="settings_members_title">Membres</string>
-    <string name="settings_shared_shelves_title">Catégories partagées</string>
     <string name="settings_storage_internal_label">Stockage interne</string>
     <string name="settings_storage_available_total_message">Disponible : %1$s / Total : %2$s</string>
     <string name="settings_delete_downloads_confirm">Supprimer tous les téléchargements ?</string>
@@ -2620,7 +2635,12 @@
     <string name="clear_database_confirm_title">Supprimer ces romans ?</string>
     <string name="clear_database_confirm_message">Les romans des sources choisies qui ne sont pas dans votre bibliothèque sont supprimés de ce téléphone, avec leur liste de chapitres et leur historique. Leurs chapitres téléchargés restent.</string>
     <string name="clear_database_empty_title">Rien à vider</string>
-    <string name="clear_database_empty_message">Tous les romans de ce téléphone sont dans votre bibliothèque.</string>
+    <string name="clear_database_empty_message">Aucun roman ne peut être supprimé avec ces réglages.</string>
+    <plurals name="clear_database_done_message">
+        <item quantity="one">%1$d roman supprimé</item>
+        <item quantity="many">%1$d romans supprimés</item>
+        <item quantity="other">%1$d romans supprimés</item>
+    </plurals>
     <!-- %1$d is the number of novels. -->
     <plurals name="clear_database_source_count">
         <item quantity="one">%1$d roman hors de la bibliothèque</item>

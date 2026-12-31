@@ -21,13 +21,13 @@ enum class SettingsPage(
     val choice: BySelector? = null,
 ) {
     // The categories, by the subtitles of their rows: some of their titles name other screens too.
-    Appearance(By.text("Thème, format de date"), By.text("Noir pur"), choice = By.text("Format de date")),
+    Appearance(By.text("Thème, langue, format de date"), By.text("Noir pur"), choice = By.text("Format de date")),
     Account(By.text("Profil, mot de passe, session"), By.text("Changer le mot de passe")),
     Downloads(By.text("Wi-Fi, suppression, téléchargement automatique"), By.text("Télécharger uniquement en Wi-Fi")),
-    Notifications(By.text("Catégories, aperçu des messages"), By.text("Autoriser les notifications")),
-    Storage(By.text("Utilisation du stockage, chapitres téléchargés"), By.text("Stockage interne")),
+    Notifications(By.text("Bibliothèque, publications, abonnés, messages"), By.text("Autoriser les notifications")),
+    Storage(By.text("Synchronisation, stockage, téléchargements"), By.text("Stockage interne")),
     Privacy(By.text("Profil privé, visibilité, messages"), By.text("Profil privé")),
-    Advanced(By.text("Optimisation de la batterie, réseau"), By.text("Activité en arrière-plan")),
+    Advanced(By.text("Batterie, réseau, base de données"), By.text("Activité en arrière-plan")),
     About(By.text("À propos"), By.text("Licences open source")),
 
     BlockedMembers(By.text("Membres bloqués"), BLOCKED_MEMBERS),
@@ -47,10 +47,12 @@ private const val SEARCH_QUERY = "notif"
 private val SEARCH_FOUND: BySelector = By.text("Notifications > Sur cet appareil")
 
 fun UiDevice.openSettings() {
-    enter(SETTINGS_BUTTON, SETTINGS_LIST, "the settings")
+    enter(SETTINGS_BUTTON, SETTINGS_TITLE, "More")
+    enter(SETTINGS_TITLE, SETTINGS_LIST, "the settings")
 }
 
 fun UiDevice.closeSettings() {
+    backTo(By.text("File de téléchargement"), "More")
     backTo(PROFILE_HEADER, "the profile, the settings closed")
 }
 

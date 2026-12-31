@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.ui.date
 
+import androidx.compose.runtime.Composable
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import java.time.Clock
@@ -24,8 +25,8 @@ internal fun parseInstant(iso: String?): Instant? {
         .getOrElse { runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull() }
 }
 
-fun relativeDayLabel(iso: String?, clock: Clock = Clock.systemDefaultZone()): UiText =
-    relativeDayLabel(iso, LocalDay.from(clock))
+@Composable
+fun relativeDayLabel(iso: String?): UiText = relativeDayLabel(iso, rememberLocalDay())
 
 internal fun relativeDayLabel(iso: String?, day: LocalDay): UiText =
     parseInstant(iso)?.let { relativeDayLabel(it, day) } ?: UiText.Resource(R.string.ui_date_earlier_label)

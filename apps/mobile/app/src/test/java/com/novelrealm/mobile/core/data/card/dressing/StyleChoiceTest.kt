@@ -28,6 +28,17 @@ class StyleChoiceTest {
     }
 
     @Test
+    fun anAwakeningNoticeLeadsWithSystemEvenWithoutBrackets() {
+        val message = "Votre talent s’éveille. Il vous reste dix secondes pour choisir."
+
+        assertEquals(CardStyle.SYSTEM, SentenceShape.of(message).styles.first())
+        assertEquals(SentenceShape.SYSTEM, SentenceShape.of("Ta compétence s'éveille !"))
+        assertEquals(SentenceShape.SYSTEM, SentenceShape.of("Your skill has awakened."))
+        assertNotEquals(SentenceShape.SYSTEM, SentenceShape.of("Votre talent pour le dessin s’éveille enfin."))
+        assertNotEquals(SentenceShape.SYSTEM, SentenceShape.of("Le village s’éveille."))
+    }
+
+    @Test
     fun aMessageOfTheSystemIsKnownByItsShape() {
         listOf(
             "[You have slain a Dormant Beast.]", "【Ding! A new skill awakens】", "Level: 12", "Niveau 4 atteint.",
@@ -40,13 +51,14 @@ class StyleChoiceTest {
 
     @Test
     fun aDrawKeepsTheSentenceAndThePicture() {
-        val card = CardRecipe(CardStyle.PAGE.look, picture = CardPicture(PictureSource.PHOTO),
+        val card = CardRecipe(CardStyle.HALF.look, picture = CardPicture(PictureSource.PHOTO, panY = 32, zoom = 12),
             words = CardText(marks = listOf(CardMark(0, 2))))
 
         repeat(40) { seed ->
             val mixed = card.mixed("La nuit sourit.", CardLimits(), Random(seed))
 
-            assertNotEquals(CardStyle.PAGE.id, mixed.look.style)
+            assertNotEquals(card.look.style, mixed.look.style)
+            assertTrue(mixed.look.ground.pictured)
             assertEquals(card.words to card.picture, mixed.words to mixed.picture)
         }
     }

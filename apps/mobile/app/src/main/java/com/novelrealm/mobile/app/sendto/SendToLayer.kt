@@ -66,10 +66,14 @@ internal fun BoxScope.SendToLayer(sending: Sending, stack: RouteStack, host: Bub
     }
 
     val post = (request?.start as? SendStart.Destinations)?.postId
-    val share = QuoteShareActions(sending::choose, feed = {
+    val quote = request?.quote()
+    val feed: () -> Unit = {
         if (post != null) stack.push(PostRoute(post))
-        else request?.quote()?.let { host.open(BubbleNavigation.Card(it)) }
-    }, other = { request?.let(sending::export) }, published = post != null)
+        else quote?.let { host.open(BubbleNavigation.Card(it)) }
+    }
+
+    val share = QuoteShareActions(sending::choose, feed.takeIf { post != null || quote != null },
+        other = { request?.let(sending::export) }, published = post != null)
 
     val navigation = SendToNavigation(cards, share, sending::close) { route -> stack.push(route.asRoute()) }
 

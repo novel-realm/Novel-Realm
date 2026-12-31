@@ -132,7 +132,9 @@ class MessageOutboxStoreTest {
     @Test
     fun whatAnAccountHasNotSentIsReadBackWhole() = runTest {
         val answering = message("Moi aussi", reply)
-        val unsent = mapOf(CHAT to UnsentMessages(mentioning, MessageDraft("De côté"), listOf(plain, answering)))
+        val correction = mentioning.copy(editingId = 5, spoiler = true)
+        val unsent = mapOf(CHAT to UnsentMessages(mentioning, MessageDraft("De côté"), listOf(plain, answering),
+            edits = mapOf(5L to correction)))
 
         store().save(AUTHOR, unsent)
 
