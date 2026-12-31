@@ -665,6 +665,7 @@
     <string name="notification_channel_social_title">Comment replies</string>
     <string name="notification_channel_reactions_title">Reactions</string>
     <string name="notification_channel_chapters_title">New chapters</string>
+    <string name="notification_group_publications_title">Comments and posts</string>
     <string name="notification_direct_generic_title">New message</string>
     <string name="notification_direct_you_label">You</string>
     <string name="notification_direct_gif">GIF</string>

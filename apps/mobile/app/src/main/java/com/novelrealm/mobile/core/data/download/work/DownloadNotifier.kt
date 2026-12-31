@@ -19,7 +19,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.StringRes
-import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.ForegroundInfo
@@ -31,7 +30,9 @@ import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
 import com.novelrealm.mobile.core.data.download.queue.DownloadWarning
 import com.novelrealm.mobile.core.data.shade.AlertPlace
 import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.ShadeChannel
 import com.novelrealm.mobile.core.data.shade.chop
+import com.novelrealm.mobile.core.data.shade.createShadeChannels
 import com.novelrealm.mobile.core.data.shade.openAppIntent
 import com.novelrealm.mobile.core.data.shade.post
 import com.novelrealm.mobile.core.designsystem.text.resolve
@@ -40,9 +41,7 @@ import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import com.novelrealm.mobile.core.ui.siteerror.message
 import kotlinx.coroutines.flow.StateFlow
 
-private const val PROGRESS_CHANNEL = "downloader_progress"
-private const val ERROR_CHANNEL = "downloader_error"
-internal val downloadChannels = setOf(PROGRESS_CHANNEL, ERROR_CHANNEL)
+internal val downloadChannels = setOf(ShadeChannel.DOWNLOAD_PROGRESS, ShadeChannel.DOWNLOAD_ERRORS)
 private const val PROGRESS_ID = -201
 private const val PAUSED_ID = -202
 private const val ERROR_ID = -203
@@ -96,7 +95,7 @@ class DownloadNotifier(
     }
 
     override fun onPaused() {
-        manager.post(appContext, PAUSED_ID, builder(PROGRESS_CHANNEL)
+        manager.post(appContext, PAUSED_ID, builder(ShadeChannel.DOWNLOAD_PROGRESS)
             .setContentTitle(appContext.getString(R.string.notification_download_paused_title))
             .setContentText(appContext.getString(R.string.notification_download_paused_message))
             .setSmallIcon(android.R.drawable.ic_media_pause)
@@ -112,7 +111,7 @@ class DownloadNotifier(
     override fun onWarning(warning: DownloadWarning) {
         val text = appContext.getString(warning.message)
 
-        manager.post(appContext, ERROR_ID, builder(ERROR_CHANNEL)
+        manager.post(appContext, ERROR_ID, builder(ShadeChannel.DOWNLOAD_ERRORS)
             .setContentTitle(appContext.getString(R.string.notification_download_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -129,7 +128,7 @@ class DownloadNotifier(
         val title = download?.let { "${it.novel.title}: ${it.chapterTitle(appContext)}" }
             ?: appContext.getString(R.string.notification_download_title)
 
-        manager.post(appContext, ERROR_ID, builder(ERROR_CHANNEL)
+        manager.post(appContext, ERROR_ID, builder(ShadeChannel.DOWNLOAD_ERRORS)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -147,7 +146,7 @@ class DownloadNotifier(
         // A chapter just finished tells its progress before it leaves the queue
         val remaining = queue.value.count { it.status != Download.State.DOWNLOADED }
 
-        return builder(PROGRESS_CHANNEL)
+        return builder(ShadeChannel.DOWNLOAD_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(download?.title(appContext) ?: appContext.getString(R.string.notification_download_title))
             .setContentText(appContext.resources.getQuantityString(
@@ -161,21 +160,14 @@ class DownloadNotifier(
             .build()
     }
 
-    private fun builder(channel: String) = NotificationCompat.Builder(appContext, channel)
+    private fun builder(channel: ShadeChannel) = NotificationCompat.Builder(appContext, channel.id)
         .setOnlyAlertOnce(true)
         .setSilent(true)
         .setContentIntent(openAppIntent(appContext, AlertPlace.DownloadQueue))
 }
 
 /** The channels of the downloads, named again when the language changes. */
-fun createDownloadChannels(context: Context) {
-    NotificationManagerCompat.from(context).createNotificationChannelsCompat(listOf(
-        NotificationChannelCompat.Builder(PROGRESS_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-            .setName(context.getString(R.string.notification_downloads_channel_title)).build(),
-        NotificationChannelCompat.Builder(ERROR_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-            .setName(context.getString(R.string.notification_download_errors_channel_title)).build(),
-    ))
-}
+fun createDownloadChannels(context: Context) = createShadeChannels(context, downloadChannels)
 
 /** Mihon's Show manga: the page of [novelId] in [profile], the profile open, when there is one. */
 private fun NotificationCompat.Builder.showNovel(context: Context, profile: String?, novelId: Long?):

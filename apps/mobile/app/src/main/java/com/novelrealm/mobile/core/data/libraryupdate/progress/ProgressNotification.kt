@@ -5,11 +5,11 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.libraryupdate.notify.LibraryUpdateReceiver
+import com.novelrealm.mobile.core.data.shade.ShadeChannel
 import com.novelrealm.mobile.core.data.shade.chop
 import java.math.RoundingMode
 import java.text.NumberFormat
 
-internal const val PROGRESS_CHANNEL = "library_update_progress"
 private const val TITLE_LENGTH = 40
 
 /** Only the private version may include a current title. The public version has counts alone. */
@@ -55,7 +55,7 @@ internal class ProgressNotification(private val context: Context) {
         return format.format(state.done.toDouble() / state.total.coerceAtLeast(1))
     }
 
-    private fun builder() = NotificationCompat.Builder(context, PROGRESS_CHANNEL)
+    private fun builder() = NotificationCompat.Builder(context, ShadeChannel.LIBRARY_PROGRESS.id)
         .setSmallIcon(R.drawable.ic_notification)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setOngoing(true)

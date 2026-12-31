@@ -11,7 +11,9 @@ import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.notification.DeviceChannels
 import com.novelrealm.mobile.core.data.shade.AlertPlace
 import com.novelrealm.mobile.core.data.shade.PushTarget
+import com.novelrealm.mobile.core.data.shade.ShadeChannelGroup
 import com.novelrealm.mobile.core.data.shade.pushTargetOf
+import com.novelrealm.mobile.core.data.shade.turnOff
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.time.Instant
@@ -85,6 +87,17 @@ class PushChannelTest {
 
             assertEquals(listOf(off), PushChannel.entries.filterNot(device::allows))
         }
+    }
+
+    @Test
+    fun aGroupTurnedOffCountsAsEachOfItsChannelsOff() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        createPushChannels(context)
+
+        context.turnOff(ShadeChannelGroup.FOLLOWERS)
+
+        assertEquals(DeviceChannels(true, setOf(NoticeKind.NEW_FOLLOWER, NoticeKind.FOLLOW_REQUEST,
+            NoticeKind.FOLLOW_REQUEST_ACCEPTED)), deviceChannels(context))
     }
 
     @Test

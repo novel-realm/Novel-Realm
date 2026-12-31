@@ -64,7 +64,8 @@ class PushNotifier(context: Context, private val account: () -> AccountKey? = { 
     /** Updates of the application are independent of a reader's account. */
     @Synchronized
     fun clearAccount() {
-        val owned = downloadChannels + libraryUpdateChannels + PushChannel.entries.map { it.id }
+        val channels = downloadChannels + libraryUpdateChannels + PushChannel.entries.map { it.channel }
+        val owned = channels.map { it.id }
 
         manager.activeNotifications.filter { it.notification.channelId in owned }
             .forEach { manager.cancel(it.tag, it.id) }

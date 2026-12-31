@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ApplicationProvider
+import com.novelrealm.mobile.core.data.shade.ShadeChannel
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,9 +21,9 @@ class LinkLaneNoticeTest {
     fun theForegroundNoticeOfTheLaneIsSilentOnItsOwnChannel() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val info = linkLaneForeground(context)
-        val channel = NotificationManagerCompat.from(context).getNotificationChannelCompat(LINK_LANE_CHANNEL)
+        val channel = NotificationManagerCompat.from(context).getNotificationChannelCompat(ShadeChannel.LINK_LANE.id)
 
-        assertEquals(LINK_LANE_CHANNEL, info.notification.channelId)
+        assertEquals(ShadeChannel.LINK_LANE.id, info.notification.channelId)
         assertEquals(NotificationManagerCompat.IMPORTANCE_LOW, channel?.importance)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, info.foregroundServiceType)
     }

@@ -526,6 +526,7 @@
     <string name="notification_channel_social_title">Réponses aux commentaires</string>
     <string name="notification_channel_reactions_title">Réactions</string>
     <string name="notification_channel_chapters_title">Nouveaux chapitres</string>
+    <string name="notification_group_publications_title">Commentaires et publications</string>
     <string name="notification_direct_generic_title">Nouveau message</string>
     <string name="notification_direct_you_label">Vous</string>
     <string name="notification_direct_gif">GIF</string>
