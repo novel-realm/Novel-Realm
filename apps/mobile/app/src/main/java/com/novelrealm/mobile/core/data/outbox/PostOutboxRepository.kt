@@ -212,6 +212,7 @@ class PostOutboxRepository(
 
                 if (phase !is OutboxPhase.Failed) {
                     state.value = state.value.replaced(key) { it.copy(phase = phase) }
+
                     return
                 }
 

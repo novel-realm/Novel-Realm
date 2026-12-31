@@ -75,11 +75,11 @@ fun ThreadComment.highlighting(commentId: Long?): ThreadComment = when (commentI
 internal fun replyTargetOf(reply: ThreadComment, root: ThreadComment): String? {
     if (!reply.body.startsWith('@')) return null
 
-    val address = findMentionSpans(reply.body, reply.mentions).firstOrNull { it.start == 0 } ?: return null
+    val address = findMentionSpans(reply.body, reply.mentions).firstOrNull { it.start == 0 }?.userId
 
-    if (address.userId == root.userId || address.userId == reply.userId) return null
-
-    return reply.mentions.firstOrNull { it.userId == address.userId }?.pseudo
+    return reply.mentions.firstOrNull {
+        it.userId == address && it.userId != root.userId && it.userId != reply.userId
+    }?.pseudo
 }
 
 internal fun threadReactions(tallies: List<EmojiTallyResponse>, myEmojis: List<String>): List<ThreadReaction> {

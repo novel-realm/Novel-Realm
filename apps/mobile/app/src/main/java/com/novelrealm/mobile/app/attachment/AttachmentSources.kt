@@ -116,5 +116,5 @@ internal fun Novel.attachmentChapters(rows: Flow<List<Chapter>>, refresh: suspen
         }
 
         send(rows.first())
-    }.conflate().map { rows -> rows.filter { it.removedAt == null } }
+    }.conflate().map { chapters -> chapters.filter { it.removedAt == null } }
         .filter { it.isNotEmpty() }.distinctUntilChanged()

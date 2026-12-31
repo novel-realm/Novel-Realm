@@ -44,6 +44,9 @@ data class ProfileUiState(
         }
     }
 
+    internal fun chooseAlerts(open: Boolean) =
+        copy(alertPrompt = if (open && alerts != null) AlertPrompt.Sheet else AlertPrompt.None)
+
     val owner: Boolean get() = profile?.audience == MemberAudience.OWNER
 }
 

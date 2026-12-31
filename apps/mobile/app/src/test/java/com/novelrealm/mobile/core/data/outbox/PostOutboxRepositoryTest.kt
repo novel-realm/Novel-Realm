@@ -34,7 +34,7 @@ import org.junit.rules.TemporaryFolder
 import retrofit2.HttpException
 import retrofit2.Response
 
-abstract class OutboxFixture {
+open class OutboxFixture {
     @get:Rule
     val dispatcher = MainDispatcherRule()
 
