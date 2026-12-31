@@ -124,7 +124,7 @@ class ReaderSettingsViewModelTest {
         val before = ReaderSettings(fontSize = 23, lineHeight = 2.1f, paragraphGap = 1.8f,
             font = ReaderFont.SERIF, justify = true, theme = ReaderTheme.OLED, keepScreenOn = false,
             fullscreen = false, margin = 32, volumeKeys = true, volumeKeysInverted = true,
-             inTextComments = false, inTextReactions = true, inTextQuotes = false)
+            inTextComments = false, inTextReactions = true, inTextQuotes = false)
         store.set(before)
 
         val model = ReaderSettingsViewModel(store, members())
@@ -134,7 +134,7 @@ class ReaderSettingsViewModelTest {
         assertEquals(ReaderSettings.DEFAULT, store.settings())
 
         val id = requireNotNull(model.uiState.value.resetId)
-        model.onAction(ReaderSettingsAction.ResolveReset(id, undo = true))
+        model.onAction(ReaderSettingsAction.UndoReset(id))
 
         assertEquals(before, store.settings())
         assertNull(model.uiState.value.resetId)
@@ -152,7 +152,7 @@ class ReaderSettingsViewModelTest {
         val id = requireNotNull(model.uiState.value.resetId)
 
         store.update { it.copy(theme = ReaderTheme.SEPIA) }
-        model.onAction(ReaderSettingsAction.ResolveReset(id, undo = true))
+        model.onAction(ReaderSettingsAction.UndoReset(id))
 
         assertEquals(ReaderSettings(theme = ReaderTheme.SEPIA), store.settings())
     }

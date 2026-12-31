@@ -27,13 +27,13 @@ internal class ReaderSettingsEditor(private val preferences: ReaderPreferences) 
         preferences.set(ReaderSettings.DEFAULT)
     }
 
-    fun resolve(id: Long, undo: Boolean) {
+    fun undo(id: Long) {
         val entry = previous.value ?: return
 
         if (entry.first != id) return
 
         previous.value = null
 
-        if (undo && preferences.settings() == ReaderSettings.DEFAULT) preferences.set(entry.second)
+        if (preferences.settings() == ReaderSettings.DEFAULT) preferences.set(entry.second)
     }
 }

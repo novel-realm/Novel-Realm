@@ -8,7 +8,7 @@ sealed interface ReaderSettingsAction {
 
     data object Reset : ReaderSettingsAction
 
-    data class ResolveReset(val id: Long, val undo: Boolean) : ReaderSettingsAction
+    data class UndoReset(val id: Long) : ReaderSettingsAction
 
     data class Spoilers(val mode: SpoilerMode) : ReaderSettingsAction
 

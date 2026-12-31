@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,7 +19,6 @@ import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
-import com.novelrealm.mobile.core.designsystem.settingsitem.SliderSetting as PreferenceSliderSetting
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
@@ -31,11 +29,8 @@ import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsUpdate
-import com.novelrealm.mobile.feature.reader.style.ReaderSlider
-import com.novelrealm.mobile.feature.reader.style.SliderSetting
 import com.novelrealm.mobile.feature.reader.style.discussionSwitches
 import com.novelrealm.mobile.feature.reader.style.displayChoices
-import kotlin.math.roundToInt
 
 @Composable
 fun ReaderSettingsScreen(navigation: ReaderSettingsNavigation, modifier: Modifier = Modifier,
@@ -74,16 +69,13 @@ internal fun readerSearchScreen(
 internal fun readerPreferences(state: ReaderSettingsUiState, appearance: NrAppearance,
     onAction: (ReaderSettingsAction) -> Unit): List<Preference> {
     val prefs = state.preferences
-    val locale = LocalConfiguration.current.locales[0]
     val update: ReaderSettingsUpdate = { onAction(ReaderSettingsAction.Update(it)) }
     val reset = state.resetId
-    val size = SliderSetting(stringResource(R.string.reader_settings_text_size_label),
-        stringResource(R.string.reader_settings_text_size_value, prefs.fontSize), ReaderSlider.FONT_SIZE)
 
     return listOf(
         Preference.Group(stringResource(R.string.reader_settings_display_heading),
             displayChoices(prefs, update, appearance) +
-                (listOf(size) + readerLayoutSliders(prefs, locale)).map { slider(it, prefs, update) } +
+                readerLayoutSliders(prefs, update) +
                 Preference.Switch(stringResource(R.string.reader_settings_justify_label), prefs.justify,
                     { value -> update { it.copy(justify = value) } })),
         Preference.Group(stringResource(R.string.reader_settings_screen_heading), listOf(
@@ -105,7 +97,7 @@ internal fun readerPreferences(state: ReaderSettingsUiState, appearance: NrAppea
                 Preference.Info(stringResource(R.string.reader_settings_spoiler_info)),
             )),
         resetPreference(prefs, reset) {
-            onAction(reset?.let { ReaderSettingsAction.ResolveReset(it, true) } ?: ReaderSettingsAction.Reset)
+            onAction(reset?.let(ReaderSettingsAction::UndoReset) ?: ReaderSettingsAction.Reset)
         },
     )
 }
@@ -137,17 +129,3 @@ private fun spoilerModes(): Map<SpoilerMode?, String> = mapOf(
     SpoilerMode.ALWAYS to stringResource(R.string.reader_settings_progress_mode_always_label),
     SpoilerMode.NEVER to stringResource(R.string.reader_settings_progress_mode_never_label),
 )
-
-/** A slider of the reader, on the positions of its steps, as the settings draw sliders. */
-@Composable
-private fun slider(setting: SliderSetting, prefs: ReaderSettings, update: ReaderSettingsUpdate):
-    Preference.Slider {
-    val slider = setting.slider
-    val intervals = slider.steps + 1
-    val stepSize = (slider.range.endInclusive - slider.range.start) / intervals
-    val position = ((slider.read(prefs) - slider.range.start) / stepSize).roundToInt()
-
-    return Preference.Slider(PreferenceSliderSetting(setting.label, 0..intervals, valueText = setting.valueLabel,
-        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-        position, { index -> update { slider.write(it, slider.range.start + index * stepSize) } })
-}

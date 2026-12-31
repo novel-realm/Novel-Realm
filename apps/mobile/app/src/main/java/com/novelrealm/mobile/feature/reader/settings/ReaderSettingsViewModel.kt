@@ -51,7 +51,7 @@ class ReaderSettingsViewModel(
         when (action) {
             is ReaderSettingsAction.Update -> editor.update(action.transform)
             ReaderSettingsAction.Reset -> editor.reset()
-            is ReaderSettingsAction.ResolveReset -> editor.resolve(action.id, action.undo)
+            is ReaderSettingsAction.UndoReset -> editor.undo(action.id)
             is ReaderSettingsAction.Spoilers -> chooseSpoilers(action.mode)
             ReaderSettingsAction.RetrySpoilers -> if (spoilers.value.error != null) attempt()
         }
