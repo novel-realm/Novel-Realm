@@ -96,7 +96,7 @@ internal fun CardJob.byline(voice: CardVoice): Byline {
     }
 
     val show = recipe.credits
-    val name = if (show.title) title else ""
+    val name = if (show.title) subject.title else ""
     val chapter = if (show.chapterTitle) subject.titledChapter else subject.chapter
     val details = listOfNotNull(
         chapter.takeIf { show.chapter },

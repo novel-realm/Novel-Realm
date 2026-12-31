@@ -134,7 +134,7 @@ Every change shows at once and can be undone, up to 50 steps. When you reopen a 
 
 **Aux deux bouts** (At both ends) shortens long credits to leave room for each selected name.
 
-**Raccourcir** (Shorten) keeps the words a finger slides over and marks what is left out. **Corriger** (Correct) rewrites the sentence, and the signature then says **D’après** (After) the novel. **Tout remettre** (Restore) brings back the original words. An unfinished correction or style name and its selection return with the open dialog when Android recreates the editor. Only confirmation applies the change.
+**Raccourcir** (Shorten) keeps the words a finger slides over and marks what is left out. **Corriger** (Correct) rewrites the sentence and leaves the novel title unchanged. **Tout remettre** (Restore) brings back the original words. An unfinished correction or style name and its selection return with the open dialog when Android recreates the editor. Only confirmation applies the change.
 
 Android's photo picker lets you choose a photo without giving the app access to the rest of your gallery. Saving or sending a card uploads the source photo while it remains the chosen picture, even when **Sans image** hides it. Choosing a painting or cover replaces the photo as the source.
 

@@ -18,6 +18,8 @@ import com.novelrealm.mobile.core.data.card.recipe.CardLook
 import com.novelrealm.mobile.core.data.card.recipe.CardMoves
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.CardSignature
+import com.novelrealm.mobile.core.data.card.recipe.CardText
+import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
@@ -41,6 +43,27 @@ class SignaturePlaceTest {
     private val palette = CardPalette(
         Color.BLUE, Color.CYAN, Color.BLACK, Color.GRAY, Color.WHITE, Color.WHITE, Color.BLACK,
     )
+
+    @Test
+    fun correctingTheWordsKeepsTheSameNovelTitleInTheSignature() {
+        val app = RuntimeEnvironment.getApplication()
+        val pictures = CardPictures(null, palette, ForgeFonts(app.assets))
+        val passage = CardPassage("The son rose.", 1, "Lost Novel", null, 2, "Dawn")
+        val subject = CardSubject.from(passage, null, app.resources)
+        val recipe = CardRecipe(CardLook(ground = CardGround.PLAIN, signature = CardSignature.LEFT))
+        val corrected = recipe.copy(words = CardText(rewrite = "The sun rose."))
+        val before = createBitmap(WIDTH, HEIGHT)
+        val after = createBitmap(WIDTH, HEIGHT)
+
+        CardPress.compose(recipe, subject, pictures).draw(Canvas(before), CardPart.SIGNATURE)
+        CardPress.compose(corrected, subject, pictures).draw(Canvas(after), CardPart.SIGNATURE)
+
+        val job = CardJob(corrected, subject, pictures, CardMode.FULL)
+        val label = job.byline(recipe.look.voice).fit(820f, sideBySide = false, strip = false)
+
+        assertEquals("Lost Novel", label.title.text)
+        assertTrue(before.sameAs(after))
+    }
 
     @Test
     fun aLongCreditShortensWithoutHidingEitherNameAtTheEnds() {

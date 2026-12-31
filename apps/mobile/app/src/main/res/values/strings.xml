@@ -535,8 +535,6 @@
     <string name="ui_attachment_published_label">Already published</string>
     <string name="ui_chapter_whole_novel_label">Whole novel</string>
     <!-- %1$d is the current card, %2$d the total. -->
-    <!-- %1$s is the novel title credited on an adapted quote. -->
-    <string name="ui_card_adapted_label">After %1$s</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_card_by_label">by %1$s</string>
     <!-- %1$s is the member’s name. -->

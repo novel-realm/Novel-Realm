@@ -32,6 +32,4 @@ internal class CardJob(
         page && look.signature == CardSignature.UNDER -> CardSignature.LEFT
         else -> look.signature
     }
-
-    val title = if (recipe.words.rewrite == null) subject.title else subject.adapted
 }

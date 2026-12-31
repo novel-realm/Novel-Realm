@@ -416,7 +416,6 @@
     <string name="ui_attachment_quote_yesterday_label">hier</string>
     <string name="ui_attachment_published_label">Déjà publiée</string>
     <string name="ui_chapter_whole_novel_label">Roman entier</string>
-    <string name="ui_card_adapted_label">D’après %1$s</string>
     <string name="ui_card_by_label">par %1$s</string>
     <!-- %1$s is the member’s name. -->
     <string name="ui_card_reference_label">%1$s, chapitre %2$s</string>
