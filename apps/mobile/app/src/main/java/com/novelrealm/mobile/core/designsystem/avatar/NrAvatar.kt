@@ -22,9 +22,11 @@ import java.util.Locale
 
 private val swatches = listOf(Accents.violet, Accents.azure, Accents.emerald, Accents.amber, Accents.ember,
     Accents.crimson)
-private const val INITIAL_SCALE = 0.42f
+internal const val INITIAL_SCALE = 0.42f
 
 internal fun avatarColorIndex(key: Int, count: Int): Int = Math.floorMod(key, count)
+
+internal fun avatarBackground(key: Int) = swatches[avatarColorIndex(key, swatches.size)].inkLight
 
 internal fun avatarInitial(name: String?): String {
     val value = name.orEmpty().trim()
@@ -46,7 +48,7 @@ fun NrAvatar(avatar: NrAvatarSpec, modifier: Modifier = Modifier, picture: @Comp
 fun NrAppearance.NrAvatar(avatar: NrAvatarSpec, modifier: Modifier = Modifier,
     picture: @Composable (BoxScope.() -> Unit)? = null) {
     val ink = this.colors.onMedia
-    val color = swatches[avatarColorIndex(avatar.colorKey, swatches.size)].inkLight
+    val color = avatarBackground(avatar.colorKey)
 
     Box(modifier.size(avatar.size).clip(NrShape.circle).background(color).clearAndSetSemantics {
         avatar.description?.let { contentDescription = it }

@@ -2,6 +2,7 @@ package com.novelrealm.mobile.app.notify.display
 
 import android.app.Notification
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.os.bundleOf
@@ -12,6 +13,7 @@ import com.novelrealm.mobile.core.data.inbox.NoticeKind
 import com.novelrealm.mobile.core.data.inbox.noticeKind
 import com.novelrealm.mobile.core.data.inbox.publication
 import com.novelrealm.mobile.core.data.libraryupdate.notify.libraryUpdateChannels
+import com.novelrealm.mobile.core.data.session.AccountKey
 import com.novelrealm.mobile.core.data.shade.openAppIntent
 import com.novelrealm.mobile.core.data.shade.post
 import com.novelrealm.mobile.core.designsystem.text.resolve
@@ -33,20 +35,30 @@ private val SocialNoticeResponse.mayChange: Boolean
  * notification replace it and only the first rings. Each is dated by its event, which may be long past when the
  * catch-up brings it. They stack in the group of the bell.
  */
-class PushNotifier(context: Context) {
+class PushNotifier(context: Context, private val account: () -> AccountKey? = { null }) {
 
     private val appContext: Context = context
     private val manager: NotificationManagerCompat = NotificationManagerCompat.from(appContext)
 
-    @Synchronized
-    fun show(message: PushMessage) {
+    suspend fun show(message: PushMessage) = publish(message, renew = false)
+
+    /** A swipe or a sign-out during the image request must still win. */
+    private suspend fun publish(message: PushMessage, renew: Boolean) {
+        val owner = account()
         val channel = channelOf(message.notice.noticeKind)
 
         if (!deviceChannels(appContext).allows(channel)) return
 
-        val posted = manager.post(appContext, NOTIFICATION_ID, notificationOf(message, channel), message.notice.id)
+        val portrait = appContext.heartPortrait(message.notice)
 
-        if (posted) manager.postSummary(appContext, AlertGroup.BELL, channel)
+        synchronized(this) {
+            if (account() !== owner || (renew && !needsUpdate(message))) return
+
+            val alert = notificationOf(message, channel, portrait)
+
+            if (manager.post(appContext, NOTIFICATION_ID, alert, message.notice.id))
+                manager.postSummary(appContext, AlertGroup.BELL, channel)
+        }
     }
 
     /** Updates of the application are independent of a reader's account. */
@@ -70,12 +82,14 @@ class PushNotifier(context: Context) {
     }
 
     /** An edit may veil words already posted. Never bring back an alert the reader swiped away. */
-    @Synchronized
-    fun renew(message: PushMessage) {
-        val current = manager.activeNotifications.firstOrNull { key(it.tag) == message.notice.id }?.notification
-            ?: return
+    suspend fun renew(message: PushMessage) {
+        if (needsUpdate(message)) publish(message, renew = true)
+    }
 
-        if (!current.displays(message)) show(message)
+    private fun needsUpdate(message: PushMessage): Boolean {
+        val current = manager.activeNotifications.firstOrNull { key(it.tag) == message.notice.id }?.notification
+
+        return current?.displays(message) == false
     }
 
     private fun Notification.displays(message: PushMessage): Boolean {
@@ -89,12 +103,13 @@ class PushNotifier(context: Context) {
     @Synchronized
     fun dismissRead(ids: Set<String>) = manager.dismissAlerts { key(it.tag) in ids }
 
-    private fun notificationOf(message: PushMessage, channel: PushChannel): Notification {
+    private fun notificationOf(message: PushMessage, channel: PushChannel, portrait: Bitmap?): Notification {
         val text = pushTextOf(message)
         val happenedAt = parseInstant(message.notice.createdAt)?.toEpochMilli() ?: System.currentTimeMillis()
 
         return NotificationCompat.Builder(appContext, channel.id)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(portrait)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setWhen(happenedAt)
             .stackedIn(AlertGroup.BELL)

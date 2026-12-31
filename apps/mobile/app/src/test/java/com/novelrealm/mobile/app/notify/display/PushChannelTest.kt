@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.shade.pushTargetOf
 import com.novelrealm.mobile.feature.inbox.feed.inboxNotice
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.time.Instant
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -87,7 +88,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun twoMentionsUseOnlyTwoNotificationSlotsEvenAfterReplay() {
+    fun twoMentionsUseOnlyTwoNotificationSlotsEvenAfterReplay() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = NotificationManagerCompat.from(context)
         val notifier = PushNotifier(context)
@@ -102,7 +103,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun theStackOfTheAlertsLeadsToTheBellAndLeavesWithTheLastOne() {
+    fun theStackOfTheAlertsLeadsToTheBellAndLeavesWithTheLastOne() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = NotificationManagerCompat.from(context)
         val notifier = PushNotifier(context)
@@ -125,7 +126,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun anAlertThatComesLateTellsWhenItsEventHappened() {
+    fun anAlertThatComesLateTellsWhenItsEventHappened() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         createPushChannels(context)
         PushNotifier(context).show(pushMessageOf(inboxNotice("bell-1", "MENTION"), 7))
@@ -138,7 +139,7 @@ class PushChannelTest {
     }
 
     @Test
-    fun aGroupRenewedKeepsItsSlotAndOneTheReaderSwipedStaysAway() {
+    fun aGroupRenewedKeepsItsSlotAndOneTheReaderSwipedStaysAway() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = NotificationManagerCompat.from(context)
         val notifier = PushNotifier(context)
