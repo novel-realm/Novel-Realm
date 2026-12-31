@@ -4,9 +4,13 @@ import com.novelrealm.client.model.EditionAfterRequest
 import com.novelrealm.client.model.EditionChaptersRequest
 import com.novelrealm.client.model.EditionChaptersResponse
 import com.novelrealm.mobile.core.data.chapter.Chapter
+import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
+import com.novelrealm.mobile.core.data.chaptermark.SetReadStatus
+import com.novelrealm.mobile.core.data.chaptersync.InsertServerChapters
 import com.novelrealm.mobile.core.data.chaptersync.ServerChapter
 import com.novelrealm.mobile.core.data.serverlist.EditionCursor
 import com.novelrealm.mobile.core.data.serverlist.toServerChapter
+import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -76,5 +80,27 @@ class ServerFirstStep(
 
     private companion object {
         val BUDGET = 2.seconds
+    }
+}
+
+// A server row can arrive before the site list, which then treats the duplicate as already stored.
+internal class ServerChapterUpdate(
+    private val insert: InsertServerChapters,
+    private val chapters: GetChaptersByNovelId,
+    private val mark: SetReadStatus,
+    private val preferences: LibraryPreferences,
+) {
+    suspend fun await(novelId: Long, incoming: List<ServerChapter>): List<Chapter> {
+        val added = insert.await(novelId, incoming)
+        val choices = preferences.markDuplicateReadChapterAsRead.get()
+
+        if (added.isEmpty() || LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_NEW !in choices) return added
+
+        val read = chapters.await(novelId).readNumbers()
+        val (duplicates, fresh) = added.partition { it.chapterNumber in read }
+
+        mark.await(true, duplicates)
+
+        return fresh
     }
 }

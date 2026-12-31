@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.libraryupdate.run.LibraryUpdateRunner
 import com.novelrealm.mobile.core.data.libraryupdate.run.ManualUpdateStore
 import com.novelrealm.mobile.core.data.libraryupdate.run.NewChapterDownloads
 import com.novelrealm.mobile.core.data.libraryupdate.run.RunnerParts
+import com.novelrealm.mobile.core.data.libraryupdate.run.ServerChapterUpdate
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerFirstStep
 import com.novelrealm.mobile.core.data.libraryupdate.run.ServerStepParts
 import com.novelrealm.mobile.core.data.link.LinkReason
@@ -199,10 +200,12 @@ class LibraryUpdates(
 
     private fun serverStep(): ServerFirstStep {
         val api = remote.retrofit.create(EditionChapterApi::class.java)
+        val update = ServerChapterUpdate(interactors.insertServerChapters, interactors.getChaptersByNovelId,
+            interactors.setReadStatus, input.library)
 
         return ServerFirstStep(ServerStepParts(remote.requestSync, LinkLookups(input.handler)::getLibraryCursors,
             { request -> (safeApiCall { api.chaptersAfter(request) } as? ApiResult.Success)?.data },
-            interactors.insertServerChapters::await))
+            update::await))
     }
 
     private suspend fun requestLinks(novelIds: List<Long>) {
