@@ -71,7 +71,7 @@ internal fun MessageAttachment(item: SendItem, display: CardDisplay, modifier: M
             if (post != null) SharedPost(post, display)
 
             if (display.veil != null && display.reveal != null) {
-                NrSpoilerLine(display.veil, display.reveal, Modifier.padding(top = NrSpace.sm))
+                NrSpoilerLine(display.veil, display.reveal, Modifier.padding(top = NrSpace.sm), labelOnly = true)
             }
         }
     }

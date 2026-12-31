@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.novelrealm.client.model.DirectMemberResponse
+import com.novelrealm.client.model.MessageKind
+import com.novelrealm.client.model.MessageShareResponse
 import com.novelrealm.client.model.ReactionResponse
 import com.novelrealm.mobile.core.data.messageoutbox.MessageDraft
 import com.novelrealm.mobile.core.data.messageoutbox.PendingMessage
@@ -90,6 +92,22 @@ class MessageBubbleTest {
     }
 
     private val messageBottom get() = compose.onNodeWithTag(MESSAGE).getUnclippedBoundsInRoot().bottom
+
+    @Test
+    fun aHiddenChapterOpensOnlyFromTheRevealButton() {
+        val chapter = MessageShareResponse(null, null, 3, null, null, 8, null, "Tides", null, null, true, true)
+        item = received.copy(message = message.copy(kind = MessageKind.CHAPTER, share = chapter, text = null))
+        show()
+
+        compose.onNodeWithText("Tides", useUnmergedTree = true).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle { assertTrue(sent.none { it is ConversationAction.Reveal }) }
+
+        compose.onNodeWithText("Afficher", useUnmergedTree = true).performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(listOf(ConversationAction.Reveal(message.id)), sent.filterIsInstance<ConversationAction.Reveal>())
+        }
+    }
 
     @Test
     fun theReactionsHangOnTheLowerRightCornerWhoeverWroteTheMessage() {

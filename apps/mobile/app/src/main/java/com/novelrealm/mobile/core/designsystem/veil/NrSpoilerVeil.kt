@@ -36,21 +36,21 @@ private const val SCRIM = 0.9f
 
 /**
  * The one veil of the app, one line of text tall, as X marks sensitive content: « Au-delà de votre lecture · Afficher »
- * or « Spoiler · Afficher », in the size of the words around it, [style]. A tap on the line reveals, with no
- * confirmation.
+ * or « Spoiler · Afficher », in the size of the words around it, [style]. In a message only « Afficher » reveals,
+ * elsewhere the whole line does.
  */
 @Composable
 fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    style: TextStyle = MaterialTheme.typography.bodyMedium, labelOnly: Boolean = false) {
     val label = stringResource(reason.label)
     val colors = MaterialTheme.colorScheme
 
+    val reveal = stringResource(R.string.kit_spoiler_reveal_label)
+    val action = Modifier.clickable(onClickLabel = reveal, role = Role.Button, onClick = onReveal)
+
     // The line keeps the height of a line of text; the clip only rounds the press ripple.
     Row(
-        modifier.clip(NrShape.small)
-            .clickable(onClickLabel = stringResource(R.string.kit_spoiler_reveal_label), role = Role.Button,
-                onClick = onReveal)
-            .padding(vertical = NrSpace.hair),
+        modifier.clip(NrShape.small).then(if (labelOnly) Modifier else action).padding(vertical = NrSpace.hair),
         horizontalArrangement = Arrangement.spacedBy(NrSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -59,7 +59,7 @@ fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier
         Text(label, Modifier.weight(1f, fill = false), style = style.copy(fontStyle = FontStyle.Italic),
             color = colors.onSurfaceVariant)
         Text("·", style = style, color = colors.onSurfaceVariant)
-        Text(stringResource(R.string.kit_spoiler_reveal_label), style = style.copy(fontWeight = FontWeight.Medium),
+        Text(reveal, if (labelOnly) action else Modifier, style = style.copy(fontWeight = FontWeight.Medium),
             color = colors.primary)
     }
 }
