@@ -4,6 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.novelrealm.mobile.core.ui.backstack.entryHandle
+import com.novelrealm.mobile.core.ui.visibility.DRAFT_SHELVES
+import com.novelrealm.mobile.core.ui.visibility.ProfileVisibility
+import com.novelrealm.mobile.core.ui.visibility.ProfileVisibilityRows
+import com.novelrealm.mobile.core.ui.visibility.VisibilityActions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,7 +35,17 @@ internal fun CustomizeSections(state: CustomizeUiState, onAction: (CustomizeActi
         ShowcaseRows(state, navigation)
 
         PreferenceGroupHeader(stringResource(R.string.settings_profile_visibility_label))
-        ProfileVisibilityRows(state, onAction, navigation)
+
+        val handle = LocalViewModelStoreOwner.current.entryHandle
+        val visibility = ProfileVisibility(draft.showComments, draft.showStats, draft.shareLibrary, draft.sharedIds,
+            state.preferences?.privateProfile == true, !state.saving, Icons.Outlined.CollectionsBookmark)
+
+        ProfileVisibilityRows(visibility, VisibilityActions(
+            { onAction(CustomizeAction.ShowComments(it)) }, { onAction(CustomizeAction.ShowStats(it)) },
+            { onAction(CustomizeAction.ShareLibrary(it)) }, { enable ->
+                handle?.set(DRAFT_SHELVES, state.changes?.sharedShelfIds?.toLongArray())
+                navigation.onShelves(enable)
+            }, { onAction(CustomizeAction.ChooseShelves(it)) }))
 
         state.profile?.let { profile ->
             val preview = NrButtonSpec(

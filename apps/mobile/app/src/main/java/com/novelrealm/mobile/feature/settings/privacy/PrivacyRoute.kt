@@ -16,4 +16,4 @@ data class SharedShelvesRoute(val enableSharing: Boolean) : NavKey
 data class PrivacyNavigation(val onBack: (() -> Unit)?, val onPreview: (Long) -> Unit, val onCustomize: () -> Unit,
     val onBlocked: () -> Unit, val onMuted: () -> Unit, val onMessages: () -> Unit)
 
-data class SharedShelvesNavigation(val onBack: () -> Unit)
+data class SharedShelvesNavigation(val onBack: () -> Unit, val draft: LongArray?, val onApply: (List<Long>) -> Unit)

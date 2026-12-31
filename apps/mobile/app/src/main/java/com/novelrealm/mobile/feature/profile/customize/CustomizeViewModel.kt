@@ -128,5 +128,6 @@ private fun CustomizeUiState.loaded(fresh: SocialPreferencesResponse?,
 
 private fun SocialPreferencesRequest.applyTo(base: CustomizeDraft) = CustomizeDraft(
     (accent ?: base.accent)?.ifEmpty { null },
-    showComments ?: base.showComments, showStats ?: base.showStats, shareLibrary ?: base.shareLibrary,
+    showComments ?: base.showComments, showStats ?: base.showStats, (shareLibrary ?: base.shareLibrary) &&
+        (sharedShelfIds?.isNotEmpty() ?: base.sharedIds.isNotEmpty()), sharedShelfIds?.toSet() ?: base.sharedIds,
 )

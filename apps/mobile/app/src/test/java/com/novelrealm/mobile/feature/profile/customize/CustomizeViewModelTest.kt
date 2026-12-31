@@ -35,7 +35,7 @@ class CustomizeViewModelTest {
     private val fixture = MemberApiFixture()
     private var offline = false
     private var server = SocialPreferencesResponse(accent = "azure", pinnedPostId = null, privateProfile = false,
-        shareLibrary = true, sharedShelfIds = emptyList(), showComments = true, showStats = false,
+        shareLibrary = true, sharedShelfIds = listOf(1L), showComments = true, showStats = false,
         showcaseNovelIds = emptyList(), spoilers = SpoilerMode.READING)
     private val profiles = object : MemberProfileApi by unusedApi() {
         override suspend fun profile(id: Long, preview: Boolean?) =

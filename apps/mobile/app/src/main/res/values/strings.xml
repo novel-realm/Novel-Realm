@@ -2898,7 +2898,6 @@
     <string name="settings_direct_messages_summary">Who can message you, read receipts, preview</string>
     <string name="settings_profile_visibility_summary">Comments, statistics, shared library</string>
     <string name="settings_members_title">Members</string>
-    <string name="settings_shared_shelves_title">Shared categories</string>
     <string name="settings_storage_internal_label">Internal storage</string>
     <!-- Storage values. %1$s: available size; %2$s: total size. -->
     <string name="settings_storage_available_total_message">Available: %1$s / Total: %2$s</string>

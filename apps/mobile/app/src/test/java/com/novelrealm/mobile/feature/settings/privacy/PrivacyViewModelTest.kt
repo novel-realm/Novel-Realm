@@ -89,7 +89,6 @@ class PrivacyViewModelTest {
         assertEquals(initial, model.uiState.value.preferences)
         assertEquals(31L, model.uiState.value.memberId)
         assertEquals(offline, model.uiState.value.error)
-        assertFalse(model.uiState.value.savedShelves)
 
         model.onAction(PrivacyAction.Load())
         assertNull(model.uiState.value.error)

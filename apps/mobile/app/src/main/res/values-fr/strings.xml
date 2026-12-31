@@ -2227,7 +2227,6 @@
     <string name="settings_direct_messages_summary">Qui peut vous écrire, confirmations de lecture, aperçu</string>
     <string name="settings_profile_visibility_summary">Commentaires, statistiques, bibliothèque partagée</string>
     <string name="settings_members_title">Membres</string>
-    <string name="settings_shared_shelves_title">Catégories partagées</string>
     <string name="settings_storage_internal_label">Stockage interne</string>
     <string name="settings_storage_available_total_message">Disponible : %1$s / Total : %2$s</string>
     <string name="settings_delete_downloads_confirm">Supprimer tous les téléchargements ?</string>

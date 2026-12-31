@@ -1,6 +1,9 @@
 package com.novelrealm.mobile.app.navigation.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.novelrealm.mobile.core.ui.visibility.CHOSEN_SHELVES
+import com.novelrealm.mobile.core.ui.visibility.DRAFT_SHELVES
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.app.update.AboutUpdateScreen
@@ -93,7 +96,14 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
     }
 
     dialogScreen<SharedShelvesRoute>(stack) { nav ->
-        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back))
+        val parent = remember(nav) { stack.handleOf(stack.routes.lastIndex - 1) }
+
+        SharedShelvesScreen(nav.route(), SharedShelvesNavigation(nav.back, parent[DRAFT_SHELVES]) { ids ->
+            nav.move {
+                parent[CHOSEN_SHELVES] = ids.toLongArray()
+                pop()
+            }
+        })
     }
 
     screen<BlockedMembersRoute>(stack) { nav ->

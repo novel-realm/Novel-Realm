@@ -25,7 +25,6 @@ internal data class PrivacyUiState(
     val memberId: Long? = null,
     val shelves: List<ShareableShelf>? = null,
     val busy: Boolean = false,
-    val savedShelves: Boolean = false,
     val error: ApiResult.Error? = null,
     val answered: Boolean = false,
 ) {
@@ -96,7 +95,7 @@ internal class PrivacyViewModel(
         when (val result = members.updatePreferences(patch)) {
             is ApiResult.Error -> state.update { it.copy(error = result) }
             is ApiResult.Success -> state.update {
-                it.copy(preferences = result.data, savedShelves = patch.sharedShelfIds != null)
+                it.copy(preferences = result.data)
             }
         }
     }
