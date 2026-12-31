@@ -29,6 +29,15 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
         return kept?.takeIf { it.key == key }
     }
 
+    /** [share] with the words left on it the last time, when the same quote or review was closed before leaving. */
+    internal suspend fun resumeShare(share: PostDraft): PostDraft {
+        val kept = folder?.load<PostDraft>(SHARE, PostDraft.serializer())?.takeIf { it.shares(share) } ?: return share
+
+        saveShare(null)
+
+        return kept.copy(card = share.card, review = share.review)
+    }
+
     internal fun saveShare(draft: PostDraft?) {
         folder?.save(SHARE, PostDraft.serializer(), draft)
     }

@@ -48,6 +48,10 @@ data class PostDraft(
             book = book?.takeUnless { it.locked }).takeUnless { it.isEmpty }
     }
 
+    /** Whether both posts carry the same quote or the same review. */
+    internal fun shares(other: PostDraft): Boolean =
+        (reviewId != null || card != null) && reviewId == other.reviewId && card?.quoteId == other.card?.quoteId
+
     internal fun withoutUploads() = copy(images = images.map { it.copy(mediaId = null) })
 
     /** The old key and uploaded media belong to the accepted post. Only a new, explicit send may reuse the files. */

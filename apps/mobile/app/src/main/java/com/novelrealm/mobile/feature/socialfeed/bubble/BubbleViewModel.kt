@@ -81,11 +81,11 @@ internal class BubbleViewModel(
                 BubbleNavigation.Feed -> drafts.load() ?: PostDraft()
                 is BubbleNavigation.Shared -> drafts.shared(entry.key)
                 is BubbleNavigation.Share -> {
-                    val fresh = entry.start(sources)
+                    val share = drafts.resumeShare(entry.start(sources))
 
                     // Restore the edited draft after process death without attaching its original card again.
-                    resume = drafts.startShare(fresh)
-                    fresh
+                    resume = drafts.startShare(share)
+                    share
                 }
                 is BubbleNavigation.Edit -> sources.edits.draft(entry.post, drafts)
                 is BubbleNavigation.Outbox -> {
@@ -155,7 +155,7 @@ internal class BubbleViewModel(
 
         val current = state.value
 
-        if (current.entry is BubbleNavigation.Shared) drafts.saveShare(null)
+        if (current.entry is BubbleNavigation.Shared && current.draft.text.isBlank()) drafts.saveShare(null)
 
         if (current.correcting && current.draft.isEmpty) keepEdit(current.draft)
 

@@ -155,7 +155,7 @@ An image can lose its post: the composer was closed before publishing, or the po
 
 ## The post outbox
 
-The bubble saves each change in the account's `ComposerDraftStore`, including a novel selected before the first word. A novel alone waits for content. Starting a post from outside the bubble puts an unfinished draft aside, including its words, mentions, attachments and Spoiler setting. Opening the quill brings it back intact after the new post is published, dismissed or left in the outbox. Choosing an attachment inside the bubble adds it to the current draft. Each account has one separate edit draft for an already published post. Editing a failed post writes to its own outbox row and leaves the ordinary draft alone.
+The bubble saves each change in the account's `ComposerDraftStore`, including a novel selected before the first word. A novel alone waits for content. Starting a post from outside the bubble puts an unfinished draft aside, including its words, mentions, attachments and Spoiler setting. Opening the quill brings it back intact after the new post is published, dismissed or left in the outbox. Words written on a shared quote or review stay with it when the bubble closes, and return the next time the member shares the same one. Choosing an attachment inside the bubble adds it to the current draft. Each account has one separate edit draft for an already published post. Editing a failed post writes to its own outbox row and leaves the ordinary draft alone.
 
 The gallery offers only the places left of the four pictures of a post. The app says how many it left out when a gallery without a limit gives more. It keeps the pictures in the order selected. At the next start it deletes any files that no draft or waiting post names.
 
