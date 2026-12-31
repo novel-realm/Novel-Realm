@@ -2861,7 +2861,6 @@
     <string name="settings_search_no_results">No results found</string>
     <string name="settings_search_clear_label">Clear</string>
     <string name="settings_search_hint">Search settings</string>
-    <string name="settings_notifications_device_title">On this device</string>
     <string name="settings_notifications_allow_label">Allow notifications</string>
     <!-- Whether notifications are allowed by the system on this device. -->
     <string name="settings_notifications_enabled_state">Enabled</string>

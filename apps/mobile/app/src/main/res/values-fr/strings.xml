@@ -2192,7 +2192,6 @@
     <string name="settings_search_no_results">Aucun résultat trouvé</string>
     <string name="settings_search_clear_label">Effacer</string>
     <string name="settings_search_hint">Rechercher les paramètres</string>
-    <string name="settings_notifications_device_title">Sur cet appareil</string>
     <string name="settings_notifications_allow_label">Autoriser les notifications</string>
     <string name="settings_notifications_enabled_state">Activées</string>
     <string name="settings_notifications_disabled_state">Désactivées</string>
