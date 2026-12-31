@@ -121,6 +121,17 @@ class ThreadCommentTest {
     }
 
     @Test
+    fun onlyAnAddressAtTheStartNamesAnotherReaderRegardlessOfMentionOrder() {
+        val address = MentionResponse(handle = "Carole", pseudo = "New name", userId = THIRD_READER)
+        val other = MentionResponse(handle = "Nox", pseudo = "Nox", userId = 4L)
+        val plain = reply(other).copy(body = "I agree with @Nox")
+        val directed = plain.copy(body = "@Carole I agree with @Nox", mentions = listOf(other, address))
+
+        assertNull(replyTargetOf(plain, root()))
+        assertEquals("New name", replyTargetOf(directed, root()))
+    }
+
+    @Test
     fun aReplyToADeletedAccountDoesNotRepeatTheOldHandle() {
         val reply = reply(mention = MentionResponse(handle = "carole", pseudo = "", userId = THIRD_READER))
 
@@ -168,7 +179,7 @@ class ThreadCommentTest {
         userId = REPLY_AUTHOR,
         pseudo = "Bob",
         avatarUrl = null,
-        body = "Réponse",
+        body = mention?.let { "@${it.handle} Réponse" } ?: "Réponse",
         mentions = listOfNotNull(mention),
     )
 }
