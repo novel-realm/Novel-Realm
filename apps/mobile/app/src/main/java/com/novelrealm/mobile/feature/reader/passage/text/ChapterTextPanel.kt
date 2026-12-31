@@ -27,8 +27,8 @@ import com.novelrealm.mobile.feature.reader.page.paragraphAt
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 import com.novelrealm.mobile.feature.reader.quote.selection.rememberParagraphSelection
+import com.novelrealm.mobile.feature.reader.quote.sentence.sentenceGesture
 import kotlin.math.roundToInt
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val HIGHLIGHT_FADE_MILLIS = 600
 
@@ -63,7 +63,7 @@ internal fun ChapterTextPanel(
     // The fade is read where the highlight is drawn, so that it redraws one paragraph instead of recomposing them all.
     val highlight = remember(highlightAlpha) { { highlightAlpha.value } }
     val openThread = remember(viewModel) { { index: Int -> viewModel.onAction(PassageSocialAction.OpenThread(index)) } }
-    val touches = PageTouches(screen, display, reactions, haptic, openThread)
+    val touches = PageTouches(screen, display, reactions, haptic)
 
     Box(Modifier.fillMaxSize()) {
         list(Modifier.pageGestures(touches)) { index ->
@@ -99,17 +99,11 @@ private fun Modifier.pageGestures(touches: PageTouches): Modifier {
     val doubleTap = touches.display.showInTextReactions && touches.screen.quoteCard == null
 
     return pointerInput(touches, doubleTap) {
-        val warmAfter = viewConfiguration.longPressTimeoutMillis / 2
-
         detectTapGestures(
-            onPress = { position ->
-                if (withTimeoutOrNull(warmAfter) { tryAwaitRelease() } == null) touches.warm(position)
-            },
             onTap = { position -> touches.screen.tapPage(position, touches.display.showInTextQuotes) },
             onDoubleTap = if (doubleTap) { position -> touches.doubleTap(position, this) } else null,
-            onLongPress = touches::longPress,
         )
-    }
+    }.sentenceGesture(touches.screen.quote, touches.haptic, touches.screen.page::paragraphAt)
 }
 
 /** Hit testing stays on the list so that the marks and discussion can take their own touches first. */
@@ -118,7 +112,6 @@ private data class PageTouches(
     val display: PageDisplay,
     val reactions: ParagraphReactionsState,
     val haptic: NrHaptics,
-    val openThread: (Int) -> Unit,
 ) {
     fun doubleTap(position: Offset, density: Density) {
         val index = screen.page.paragraphAt(position)?.first
@@ -127,22 +120,6 @@ private data class PageTouches(
         if (index != null && window != null) {
             haptic.tick()
             reactions.openReactionBar(index, touchAnchor(window, density))
-        }
-    }
-
-    /** Lays out the paragraph under [position] ahead of a long press, which then finds its layout ready. */
-    fun warm(position: Offset) {
-        screen.page.paragraphAt(position)
-    }
-
-    fun longPress(position: Offset) {
-        val (index, local) = screen.page.paragraphAt(position) ?: return
-
-        if (display.showInTextComments) {
-            haptic.longPress()
-            openThread(index)
-        } else if (screen.quote.selectWord(index, local)) {
-            haptic.longPress()
         }
     }
 }

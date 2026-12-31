@@ -50,6 +50,7 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
     /** How far the chapter has scrolled, which turns a place in the chapter into one on screen. */
     val shift: Float get() = quote.layout.shift
     private val documentOrigin: Offset get() = bounds.topLeft + Offset(0f, shift)
+    val finger: Offset? get() = drag?.finger ?: quote.sentenceDrag?.finger?.minus(bounds.topLeft)
 
     fun handle(boundary: QuoteBoundary): SelectionHandle? {
         val point = quote.drawn?.at(boundary) ?: return null
@@ -78,6 +79,8 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
     }
 
     fun updateEndpoint(): Boolean {
+        quote.sentenceDrag?.extend()
+
         val held = drag ?: return false
         val point = quote.move(held.boundary, documentOrigin + held.finger + held.grip, held.origin)?.at(held.boundary)
         val crossed = point != null && tickedAt?.let { crossesWord(quote.blocks, it, point) } == true
@@ -88,12 +91,6 @@ internal class SelectionViewportState(val quote: QuoteSelectionState, val scroll
     }
 
     fun paragraphUnder(finger: Offset): Pair<Int, Offset>? = quote.layout.paragraphUnder(documentOrigin + finger)
-
-    fun selectWordAt(finger: Offset): Boolean {
-        val under = paragraphUnder(finger) ?: return false
-
-        return quote.selectWord(under.first, under.second)
-    }
 
     fun release() {
         drag = null

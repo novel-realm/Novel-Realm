@@ -8,6 +8,7 @@ class ChapterSentencesTest {
     @Test
     fun closingQuotesStayWithTheirDialogueAcrossSpacesAndDashes() {
         checkSentences("fr", "« Tu viens !? »", "— Peut-être…", "— Demain.", "« Bien.\u202f»")
+        checkSentences("fr", "« Ici ! »", "« Là ? »", "— Non.")
         checkSentences("en", "“Wait!”", "Mr. Jones turned.", "’Good night.’", "He left.")
         checkSentences("fr", "D’abord, je n’en crus pas mes yeux.", "Puis…", "Il revint.")
     }

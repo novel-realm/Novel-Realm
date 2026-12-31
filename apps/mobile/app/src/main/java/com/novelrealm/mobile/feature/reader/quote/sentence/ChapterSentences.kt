@@ -3,6 +3,7 @@ package com.novelrealm.mobile.feature.reader.quote.sentence
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteRange
 import java.text.BreakIterator
 import java.util.Locale
+import java.util.regex.Pattern
 
 /** Only paragraphs reached by a selection need an index. A slide can visit the same one many times per frame. */
 internal class ChapterSentences(private val blocks: List<String>, language: String) {
@@ -51,8 +52,8 @@ private fun List<IntRange>.nearest(offset: Int): IntRange? {
 
 private const val WORD_JOINER = '\u2060'
 private const val PARAGRAPH_SEPARATOR = '\u2029'
-private val title = Regex("""\bMr\.""")
-private val dialogueGap = Regex("""(?<=[.!?…])[\p{Zs}\t]+(?=[»”’\]«—–])""")
+private val title = Pattern.compile("""\bMr\.""")
+private val dialogueGap = Pattern.compile("""(?<=[.!?…»”’\]])[\p{Zs}\t]+(?=[»”’\]«—–])""")
 
 /**
  * Keep the iterator's UTF-16 offsets in the original text. A title continues into its name, an ellipsis can end
@@ -61,15 +62,18 @@ private val dialogueGap = Regex("""(?<=[.!?…])[\p{Zs}\t]+(?=[»”’\]«—�
  */
 private fun String.forSentenceBreaks(): String {
     val letters = replace('…', '.').toCharArray()
+    // Reuse each matcher. Restarting a search at each match copies the paragraph on Android.
+    val titles = title.matcher(this)
+    val gaps = dialogueGap.matcher(this)
 
-    for (match in title.findAll(this)) letters[match.range.last] = WORD_JOINER
+    while (titles.find()) letters[titles.end() - 1] = WORD_JOINER
 
-    for (gap in dialogueGap.findAll(this)) {
-        val mark = gap.range.last + 1
+    while (gaps.find()) {
+        val mark = gaps.end()
         val opens = this[mark] in "«—–" || this[mark] == '’' && getOrNull(mark + 1)?.isLetter() == true
 
-        if (opens) letters[gap.range.last] = PARAGRAPH_SEPARATOR
-        else letters.fill(WORD_JOINER, gap.range.first, mark)
+        if (opens) letters[mark - 1] = PARAGRAPH_SEPARATOR
+        else letters.fill(WORD_JOINER, gaps.start(), mark)
     }
 
     return letters.concatToString()

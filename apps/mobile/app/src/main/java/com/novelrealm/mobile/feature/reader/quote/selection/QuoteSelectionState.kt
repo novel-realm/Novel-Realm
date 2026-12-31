@@ -18,6 +18,7 @@ import com.novelrealm.mobile.feature.reader.quote.highlight.ChapterQuoteLines
 import com.novelrealm.mobile.feature.reader.quote.kept.KeptQuote
 import com.novelrealm.mobile.feature.reader.quote.motion.QuoteMotion
 import com.novelrealm.mobile.feature.reader.quote.sentence.ChapterSentences
+import com.novelrealm.mobile.feature.reader.quote.sentence.SentenceDrag
 import kotlinx.coroutines.flow.StateFlow
 
 @Stable
@@ -31,7 +32,7 @@ class QuoteSelectionState(
     val keptQuotes by derivedStateOf { uiState.keptQuotes }
     internal val lines = ChapterQuoteLines { keptQuotes }
     internal val layout = ChapterTextLayout(blocks.size)
-    internal val sentences = ChapterSentences(blocks, language)
+    private val sentences = ChapterSentences(blocks, language)
     internal val range by derivedStateOf { uiState.selection?.takeIf { it.fits(blocks) } }
     val active by derivedStateOf { range != null }
     internal val motion = QuoteMotion()
@@ -42,12 +43,20 @@ class QuoteSelectionState(
 
     val presented by derivedStateOf { active || shown != null }
 
-    internal fun selectWord(block: Int, local: Offset): Boolean {
-        val word = layout.wordAt(block, local) ?: return false
-        motion.origin = layout.paragraphs[block].bounds.topLeft + local
-        onAction(ChapterQuoteAction.Select(word))
+    internal var sentenceDrag by mutableStateOf<SentenceDrag?>(null)
 
-        return true
+    internal fun sentenceAt(block: Int, local: Offset): QuoteRange? =
+        layout.characterAt(block, local)?.let { sentences.at(block, it) }
+
+    internal fun beginSentence(block: Int, local: Offset): SentenceDrag? {
+        val first = sentenceAt(block, local) ?: return null
+        val origin = layout.paragraphs[block].bounds.topLeft + local
+        val drag = SentenceDrag(this, first, origin - Offset(0f, layout.shift))
+        sentenceDrag = drag
+        motion.origin = origin
+        onAction(ChapterQuoteAction.Select(first))
+
+        return drag
     }
 
     internal fun selectFirstSentence(index: Int) {

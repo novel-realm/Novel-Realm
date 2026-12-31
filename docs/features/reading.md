@@ -54,6 +54,10 @@ The reader overflow menu starts with **Mes citations** (my quotes), which leads 
 
 ## Reader controls
 
+Long-press a sentence to select it. Keep your finger down and slide in either direction to extend or shrink the selection by whole sentences, even across paragraphs. Holding near the top or bottom scrolls the page. Lift to show **Citer** (Quote), **Commenter** (Comment) and **Copier** (Copy). Use the handles to adjust the words, or long-press elsewhere to start again. A selection longer than 500 characters can still be copied.
+
+For a selection within one paragraph, **Commenter** opens its thread even if the paragraph has no mark or the marks are hidden. The mark under a commented paragraph also opens the thread. The quote button in the thread selects the whole paragraph. Double-tap the text for emoji reactions.
+
 Tap the page to show or hide the reader bars. When a quote card is open, the first tap closes it and the next tap can show the bars. Starting a selection also closes the card. The comment and reaction marks, chapter navigation and discussion keep their own actions. With the page focused, Enter or Space performs the page action. On a focused paragraph, Enter or the TalkBack long click selects the first sentence. TalkBack lists **Ouvrir les commentaires** (Open comments) alongside the underlined quotes in the paragraph’s actions. Tab and the arrows move between the controls of a selection or quote card. With a selection handle focused, Left and Right move that end by one word. Escape clears the selection, closes the card or hides the bars.
 
 Scrolling quickly in either direction hides the bars and closes the quote card. Scrolling back leaves them hidden. A slow scroll leaves them in place, as does moving the page with the progress slider or bringing a passage or quote into view. In full screen the system bars follow the reader bars. Otherwise they stay visible. The page keeps its place throughout.
@@ -177,7 +181,7 @@ The reader has its own settings, independent of the theme of the app, and they a
 | Justified text | on or off | off |
 | Keep the screen on (app only) | on or off | on |
 | Full screen, the bars coming back on a tap (app only) | on or off | on |
-| Comments in the text: marks in the margin of commented paragraphs and their threads | on or off | on |
+| Comments in the text (marks under commented paragraphs) | on or off | on |
 | Reactions under paragraphs: emoji chips and the quick reaction bar | on or off | on |
 | Quotes in the text (underlines and tap to open) | on or off | on |
 

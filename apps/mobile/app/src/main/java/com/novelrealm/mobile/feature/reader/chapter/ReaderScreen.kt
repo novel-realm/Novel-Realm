@@ -229,7 +229,7 @@ private fun NrAppearance.ReaderFrameContent(
     }
 
     if (screen.quote.presented) {
-        QuoteSelectionPanel(screen, uiState.display(style).showInTextComments, style)
+        QuoteSelectionPanel(screen, uiState.community.community == Community.READY, style)
     }
 }
 

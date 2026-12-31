@@ -44,10 +44,10 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
      */
     suspend fun chapter(chapterId: Long): ReaderChapter? {
         val chapter = repository.getChapter(chapterId) ?: return null
-        val novel = repository.getNovel(chapter.novelId) ?: return null
-        val language = repository.site(novel.listedBy)?.language.orEmpty()
 
-        return ReaderChapter(novel, chapter, language)
+        return repository.getNovel(chapter.novelId)?.let { novel ->
+            ReaderChapter(novel, chapter, repository.site(novel.listedBy)?.language.orEmpty())
+        }
     }
 
     /**
