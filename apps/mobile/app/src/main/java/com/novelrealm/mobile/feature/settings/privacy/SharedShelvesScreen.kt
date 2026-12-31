@@ -48,21 +48,20 @@ internal fun SharedShelvesScreen(route: SharedShelvesRoute, navigation: SharedSh
     MoveWhenResumed(state.savedShelves) { navigation.onBack() }
 
     val shelves = state.shelves.orEmpty()
-    val original = state.preferences?.sharedShelfIds.orEmpty()
-    val selected = (draft?.toSet() ?: original.toSet()).intersect(shelves.map { it.id }.toSet())
+    val selection = ShelfSelection(state.preferences?.sharedShelfIds.orEmpty(), shelves, draft)
     val ready = state.canEditShelves
-    val canApply = ready && (route.enableSharing || selected != original.toSet())
+    val canApply = ready && selection.canApply(route.enableSharing)
     val apply = {
         viewModel.onAction(PrivacyAction.Change(SocialPreferencesRequest(
-            shareLibrary = true.takeIf { route.enableSharing }, sharedShelfIds = selected.sorted())))
+            shareLibrary = true.takeIf { route.enableSharing }, sharedShelfIds = selection.ids.sorted())))
     }
 
     NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.hero), modifier) {
         Column(Modifier.padding(NrSpace.xxl)) {
             NrText(NrTextRole.Subhead, stringResource(R.string.settings_shared_shelves_title))
             Spacer(Modifier.height(NrSpace.lg))
-            ShelfCheckboxes(shelves, selected, ready) { id ->
-                draft = selected.toggleShelf(id)
+            ShelfCheckboxes(shelves, selection.ids, ready) { id ->
+                draft = selection.ids.toggleShelf(id)
             }
 
             if (state.busy) NrProgress(null, Modifier.fillMaxWidth())
@@ -98,3 +97,11 @@ private val PrivacyUiState.canEditShelves: Boolean
 
 private fun Set<Long>.toggleShelf(id: Long): LongArray =
     (if (id in this) this - id else this + id).toLongArray()
+
+internal class ShelfSelection(original: List<Long>, shelves: List<ShareableShelf>, draft: LongArray?) {
+    private val shared = original.toSet()
+    private val visible = shelves.map { it.id }.toSet()
+    val ids = (shared - visible) + (draft?.toSet() ?: shared).intersect(visible)
+
+    fun canApply(enabling: Boolean): Boolean = ids.isNotEmpty() && (enabling || ids != shared)
+}
