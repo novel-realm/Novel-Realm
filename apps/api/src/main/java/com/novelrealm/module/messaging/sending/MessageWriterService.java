@@ -93,7 +93,7 @@ public class MessageWriterService {
                 .param("quote", share == null ? null : share.quoteId()).param("block", share == null ? null : share.blockIndex())
                 .param("title", share == null ? null : share.novelTitle()).param("number", share == null ? null : share.chapterNumber())
                 .param("cover", share == null ? null : share.coverUrl()).param("excerpt", share == null ? null : share.quoteText())
-                .param("print", content.printId()).param("post", content.kind() == MessageKind.POST ? content.object() : null)
+                .param("print", content.printId()).param("post", content.postId())
                 .query(Long.class).single();
 
         linkMentions(id, viewer, content.text(), content.mentions());

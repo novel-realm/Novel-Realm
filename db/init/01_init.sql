@@ -1128,12 +1128,14 @@ CREATE TABLE IF NOT EXISTS dm_message (
         WHEN 'GIF' THEN gif_url IS NOT NULL
         WHEN 'NOVEL' THEN novel_id IS NOT NULL
         WHEN 'CHAPTER' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL
-        WHEN 'QUOTE' THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL AND quote_id IS NOT NULL AND quote_text IS NOT NULL
+        WHEN 'QUOTE' THEN CASE WHEN post_id IS NULL
+            THEN novel_id IS NOT NULL AND chapter_id IS NOT NULL AND quote_id IS NOT NULL AND quote_text IS NOT NULL
+            ELSE novel_id IS NULL AND chapter_id IS NULL AND quote_id IS NULL AND quote_text IS NULL END
         WHEN 'POST' THEN post_id IS NOT NULL END)
 );
 
 CREATE OR REPLACE TRIGGER dm_message_print BEFORE INSERT ON dm_message
-    FOR EACH ROW WHEN (NEW.kind = 'QUOTE' AND NEW.removed_at IS NULL) EXECUTE FUNCTION bind_quote_print();
+    FOR EACH ROW WHEN (NEW.kind = 'QUOTE' AND NEW.post_id IS NULL AND NEW.removed_at IS NULL) EXECUTE FUNCTION bind_quote_print();
 CREATE INDEX IF NOT EXISTS dm_message_print ON dm_message (print_id) WHERE print_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dm_message_quote ON dm_message (quote_id) WHERE quote_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dm_message_post ON dm_message (post_id) WHERE post_id IS NOT NULL;
@@ -1455,7 +1457,7 @@ LANGUAGE sql STABLE AS $$
         WHEN entry.removed_at IS NOT NULL THEN false
         WHEN entry.sender_id = viewer THEN true
         WHEN dm_marked(entry) THEN false
-        WHEN entry.kind = 'POST' THEN EXISTS (
+        WHEN entry.post_id IS NOT NULL THEN EXISTS (
             SELECT 1 FROM social_post p
             LEFT JOIN quote_print q ON q.id = p.print_id
             LEFT JOIN review r ON r.id = p.review_id

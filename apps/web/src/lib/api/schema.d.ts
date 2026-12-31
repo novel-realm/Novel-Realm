@@ -3482,6 +3482,8 @@ export interface components {
             /** Format: int64 */
             printId?: number | null;
             /** Format: int64 */
+            quotePostId?: number | null;
+            /** Format: int64 */
             replyToId?: number | null;
             spoiler?: boolean | null;
             text?: string | null;
@@ -4016,8 +4018,11 @@ export interface components {
             novelRef: components["schemas"]["NovelRefResponse"] | null;
             novelTitle: string;
             print?: components["schemas"]["QuotePrintResponse"] | null;
+            quoteAuthor?: components["schemas"]["DirectMemberResponse"] | null;
             /** Format: int64 */
             quoteId: number | null;
+            /** Format: int64 */
+            quotePostId?: number | null;
             quoteText: string | null;
             spoiler: boolean;
             spoilerHidden: boolean;

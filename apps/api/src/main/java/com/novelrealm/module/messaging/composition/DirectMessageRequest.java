@@ -26,7 +26,8 @@ public record DirectMessageRequest(
         @Nullable @Size(max = DirectMessageRequest.MAX_MENTIONS, message = "{TOO_MANY_MESSAGE_MENTIONS}")
         List<@NotNull(message = "{MENTION_MEMBER_REQUIRED}") @Positive(message = "{INVALID_MESSAGE_MEMBER}") Long> mentionedUserIds,
         @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean spoiler,
-        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @Positive(message = "{INVALID_SHARED_OBJECT}") Long printId) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @Positive(message = "{INVALID_SHARED_OBJECT}") Long printId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable @Positive(message = "{INVALID_SHARED_OBJECT}") Long quotePostId) {
 
     public static final int MAX_MENTIONS = 5;
 

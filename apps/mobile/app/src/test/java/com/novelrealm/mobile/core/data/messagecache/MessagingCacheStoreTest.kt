@@ -1,10 +1,12 @@
 package com.novelrealm.mobile.core.data.messagecache
 
 import com.novelrealm.client.model.DeliveryStatus
+import com.novelrealm.client.model.MessageKind
 import com.novelrealm.client.model.ReactionResponse
 import com.novelrealm.mobile.core.data.messages.chat
 import com.novelrealm.mobile.core.data.messages.messagingCache
 import com.novelrealm.mobile.core.data.messages.conversationWithSharedPost
+import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.publication.socialPost
 import java.io.File
 import kotlinx.coroutines.CoroutineStart
@@ -81,6 +83,22 @@ class MessagingCacheStoreTest {
         assertEquals(page.messages.last().text, kept.last().text)
         assertEquals(true, kept.last().reply?.spoilerHidden)
         assertEquals(null, kept.last().reply?.excerpt)
+    }
+
+    @Test
+    fun losingAccessToAPublicationAlsoRemovesItsCardFromTheCachedThread() {
+        val chat = chat(1)
+        val messages = conversationWithSharedPost(chat).messages
+        val card = CardPassage("Passage", 5, "Book", null, 3, "Castle").messageShare(7)
+            .copy(quotePostId = 9, quoteAuthor = chat.member)
+        val sent = messages.first().copy(kind = MessageKind.QUOTE, share = card, post = null)
+        val reply = messages.last().copy(reply = messages.last().reply?.copy(kind = MessageKind.QUOTE))
+
+        val cleared = listOf(sent, reply).withoutProfile(chat.member)
+
+        assertEquals(null, cleared.first().share)
+        assertEquals(false, cleared.first().post?.available)
+        assertEquals(true, cleared.last().reply?.spoilerHidden)
     }
 
     @Test

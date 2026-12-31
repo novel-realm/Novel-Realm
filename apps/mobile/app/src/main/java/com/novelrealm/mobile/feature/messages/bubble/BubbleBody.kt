@@ -44,6 +44,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.designsystem.veil.NrSpoilerLine
+import com.novelrealm.mobile.core.designsystem.veil.NrVeilPlacement
 import com.novelrealm.mobile.core.designsystem.veil.NrVeilReason
 import com.novelrealm.mobile.core.ui.activity.PostMediaActions
 import com.novelrealm.mobile.core.data.card.shown.ShownCard
@@ -129,7 +130,7 @@ private fun BubbleWords(item: BubbleItem, events: BubbleEvents, controls: Bubble
     val veil = item.veil
 
     Box(Modifier.heightIn(min = NrSize.touch - NrSpace.sm).padding(horizontal = NrSpace.md, vertical = NrSpace.sm)) {
-        if (veil != null) NrSpoilerLine(veil, controls.reveal, labelOnly = true)
+        if (veil != null) NrSpoilerLine(veil, controls.reveal, placement = NrVeilPlacement.Message)
         else CompositionLocalProvider(LocalContentColor provides ink) { MessageText(item.message, item.mine, gestures) }
     }
 }

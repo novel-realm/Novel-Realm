@@ -112,6 +112,21 @@ class ShownCardTest {
     }
 
     @Test
+    fun aForwardedCardKeepsTheOriginalAuthorAndThePublishedPassage() {
+        val author = DirectMemberResponse(avatarUrl = null, id = 3, pseudo = "Margaux")
+        val share = checkNotNull(card(post).source.messageShare()).copy(quotePostId = post.id,
+            quoteAuthor = author, quoteId = null)
+        val draft = MessageDraft(kind = MessageKind.QUOTE, share = share)
+        val message = PendingMessage.from(draft).bubble(chatId = 4, senderId = 2).copy(id = 7)
+
+        val shown = checkNotNull(ShownCard.of(message, null))
+
+        assertEquals(CardOrigin.Post(post.id), shown.origin)
+        assertEquals("Margaux", shown.author?.pseudo)
+        assertFalse(shown.shareable)
+    }
+
+    @Test
     fun aMessageShowsThePictureItCarriesAndNoneIsMadeUp() {
         val share = checkNotNull(card(post).source.messageShare())
         val draft = MessageDraft(kind = MessageKind.QUOTE, share = share)

@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.novelrealm.mobile.R
@@ -31,17 +30,23 @@ import com.novelrealm.mobile.core.designsystem.button.NrToolSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSize
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.theme.post
 
 private const val SCRIM = 0.9f
 
+enum class NrVeilPlacement { Line, Message, Post }
+
 /**
  * The one veil of the app, one line of text tall, as X marks sensitive content: « Au-delà de votre lecture · Afficher »
- * or « Spoiler · Afficher », in the size of the words around it, [style]. In a message only « Afficher » reveals,
+ * or « Spoiler · Afficher », in the size of the words around it. In a message only « Afficher » reveals,
  * elsewhere the whole line does.
  */
 @Composable
 fun NrSpoilerLine(reason: NrVeilReason, onReveal: () -> Unit, modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyMedium, labelOnly: Boolean = false) {
+    placement: NrVeilPlacement = NrVeilPlacement.Line) {
+    val labelOnly = placement == NrVeilPlacement.Message
+    val type = MaterialTheme.typography
+    val style = if (placement == NrVeilPlacement.Post) type.post else type.bodyMedium
     val label = stringResource(reason.label)
     val colors = MaterialTheme.colorScheme
 

@@ -45,7 +45,7 @@ internal suspend fun PendingMessage.send(
     cards: PrintSender,
     remember: suspend (PendingMessage) -> Boolean,
 ): ApiResult<DirectMessageResponse> {
-    val quote = draft.share?.quoteId?.takeIf { draft.kind == MessageKind.QUOTE }
+    val quote = draft.share?.takeIf { draft.kind == MessageKind.QUOTE && it.quotePostId == null }?.quoteId
     val print = draft.print
 
     if (quote == null || print == null) return messages.send(conversation, draft.request(clientId))

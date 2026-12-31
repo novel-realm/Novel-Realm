@@ -110,6 +110,7 @@ internal class BubbleViewModelTest : BubbleViewModelBaseTest() {
         val share = model(sharedReview())
         share.onAction(BubbleAction.RemoveReview)
         share.onAction(BubbleAction.Write("Another caption"))
+
         val restored = model(checkNotNull(share.uiState.value.reopening).entry)
 
         assertEquals("Another caption", restored.uiState.value.draft.text)

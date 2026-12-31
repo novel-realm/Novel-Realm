@@ -125,6 +125,9 @@ internal fun DirectMessageResponse.messageVeil(mine: Boolean, revealed: Boolean 
 /** A sender can see their own note even when the original post is still veiled. */
 internal fun DirectMessageResponse.cardVeil(mine: Boolean, revealed: Boolean = false) =
     messageVeil(mine, revealed) ?: post?.post?.postVeil(revealed)
+        ?: share?.takeIf { it.quotePostId != null }?.let {
+            NrVeilUiState(it.spoilerHidden, it.spoiler, revealed = revealed).reason
+        }
 
 internal fun DirectMessageResponse.withdrawn() = copy(removed = true, text = null, share = null, post = null,
     gifUrl = null, reply = null, reactions = emptyList(), mentions = emptyList())

@@ -84,8 +84,7 @@ internal class BubbleViewModel(
                     val fresh = entry.start(sources)
 
                     // Restore the edited draft after process death without attaching its original card again.
-                    resume = if (drafts.load() == null) BubbleNavigation.Feed else BubbleNavigation.Shared(fresh.key)
-                    saveDraft(resume, fresh)
+                    resume = drafts.startShare(fresh)
                     fresh
                 }
                 is BubbleNavigation.Edit -> sources.edits.draft(entry.post, drafts)
@@ -163,10 +162,6 @@ internal class BubbleViewModel(
         state.update { it.copy(active = false, sheet = null, message = null) }
     }
 
-    private fun saveDraft(entry: BubbleNavigation.Entry, draft: PostDraft) {
-        if (entry is BubbleNavigation.Shared) drafts.saveShare(draft) else drafts.save(draft)
-    }
-
     private fun change(transform: (PostDraft) -> PostDraft) {
         val current = state.value
         val draft = transform(current.draft)
@@ -178,7 +173,8 @@ internal class BubbleViewModel(
         // An emptied failed post waits for dismissal. The member may be about to type again.
         when {
             current.original != null -> drafts.keep(current.original, draft)
-            !current.correcting -> saveDraft(current.entry, draft)
+            current.entry is BubbleNavigation.Shared -> drafts.saveShare(draft)
+            !current.correcting -> drafts.save(draft)
             !draft.isEmpty -> keepEdit(draft)
         }
     }
@@ -289,4 +285,16 @@ internal class BubbleViewModel(
             }
         }
     }
+}
+
+private suspend fun ComposerDraftStore.startShare(draft: PostDraft): BubbleNavigation.Entry {
+    if (load() == null) {
+        save(draft)
+
+        return BubbleNavigation.Feed
+    }
+
+    saveShare(draft)
+
+    return BubbleNavigation.Shared(draft.key)
 }

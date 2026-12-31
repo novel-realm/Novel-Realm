@@ -52,10 +52,11 @@ internal data class MessageDraft(
     )
 
     fun request(clientId: UUID): DirectMessageRequest {
+        val published = share?.quotePostId.takeIf { kind == MessageKind.QUOTE }
         val objectId = when (kind) {
             MessageKind.NOVEL -> share?.novelId
             MessageKind.CHAPTER -> share?.chapterId
-            MessageKind.QUOTE -> share?.quoteId
+            MessageKind.QUOTE -> share?.quoteId.takeIf { published == null }
             MessageKind.POST -> post?.postId
             else -> null
         }
@@ -63,7 +64,8 @@ internal data class MessageDraft(
         return DirectMessageRequest(clientId, kind, gifUrl = gif?.url, gifPreviewUrl = gif?.previewUrl,
             gifId = gif?.id?.takeIf { it.isNotBlank() }, gifWidth = gif?.width, gifHeight = gif?.height,
             mentionedUserIds = mentionedIds.takeIf { it.isNotEmpty() },
-            printId = if (kind == MessageKind.QUOTE) print?.id ?: share?.print?.id else null,
+            quotePostId = published,
+            printId = if (kind == MessageKind.QUOTE && published == null) print?.id ?: share?.print?.id else null,
             objectId = objectId, replyToId = reply?.id, text = text.trim().ifBlank { null }, spoiler = spoiler)
     }
 }

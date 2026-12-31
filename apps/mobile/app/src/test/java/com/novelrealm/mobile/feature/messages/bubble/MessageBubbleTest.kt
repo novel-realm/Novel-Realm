@@ -105,7 +105,7 @@ class MessageBubbleTest {
 
         compose.onNodeWithText("Afficher", useUnmergedTree = true).performTouchInput { click() }
         compose.runOnIdle {
-            assertEquals(listOf(ConversationAction.Reveal(message.id)), sent.filterIsInstance<ConversationAction.Reveal>())
+            assertEquals(listOf(ConversationAction.Reveal(message.id)), sent)
         }
     }
 

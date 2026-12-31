@@ -45,6 +45,6 @@ public record MessageShareProjection(Snapshot snapshot, QuoteCardProjection card
                 veil ? null : snapshot.chapterId(), snapshot.chapterNumber(), veil ? null : snapshot.quoteId(),
                 veil ? null : snapshot.blockIndex(), veil ? null : snapshot.quoteText(), veil, marked,
                 edition, veil ? null : located, writer, veil ? null : title,
-                chapter == null ? null : source == null, source, veil ? null : card.card(), veil ? null : card.print());
+                chapter == null ? null : source == null, source, veil ? null : card.card(), veil ? null : card.print(), null, null);
     }
 }

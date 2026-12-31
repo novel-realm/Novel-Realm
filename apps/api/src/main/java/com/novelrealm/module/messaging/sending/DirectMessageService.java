@@ -35,7 +35,7 @@ public class DirectMessageService {
         var content = MessageContentValidator.from(request);
         long id = writer.prior(viewer, request.clientId(), content.fingerprint(conversation)).orElseGet(() -> {
             conversations.startOrContinue(context);
-            var share = content.object() == null ? null : shares.capture(viewer, content.kind(), content.object(), content.printId());
+            var share = shares.capture(viewer, content);
 
             return writer.send(context, request.clientId(), content, share);
         });

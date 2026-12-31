@@ -153,15 +153,21 @@ public class DirectMessageQueryService {
                 }).list();
 
         var posts = shares.posts(viewer, rows.stream().filter(m -> m.post() != null)
-                .map(m -> new PostShare(m.id(), m.post(), m.spoiler() && viewer != m.sender())).toList(),
+                .map(m -> new PostShare(m.id(), m.post(), m.spoiler() && viewer != m.sender(), m.kind() == MessageKind.QUOTE)).toList(),
                 view == View.REVEAL, view == View.MAILBOX);
         var snapshots = rows.stream().map(Row::share).filter(Objects::nonNull).map(MessageShareProjection::snapshot).toList();
         LocatorProjection located = locators.locate(snapshots, Snapshot::novelId, Snapshot::chapterId);
 
         return rows.stream().map(m -> {
             boolean mine = viewer == m.sender();
-            var share = m.share() == null ? null : m.share().located(located, view == View.REVEAL, view == View.MAILBOX && !mine);
-            var post = posts.get(m.id());
+            var attachment = posts.get(m.id());
+            var post = attachment == null ? null : attachment.post();
+            var share = attachment == null ? null : attachment.card();
+
+            if (m.share() != null) {
+                share = m.share().located(located, view == View.REVEAL, view == View.MAILBOX && !mine);
+            }
+
             boolean missingSource = post != null && !post.available() && view != View.REVEAL
                     && (view == View.MAILBOX || m.text() != null);
             boolean hidden = !mine && ((view == View.MAILBOX && m.spoiler()) || (share != null && share.spoilerHidden())

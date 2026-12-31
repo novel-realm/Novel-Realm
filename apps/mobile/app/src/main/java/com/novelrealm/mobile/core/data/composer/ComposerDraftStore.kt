@@ -23,8 +23,11 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
     suspend fun load(): PostDraft? = folder?.let { it.load(NAME, PostDraft.serializer()) ?: moved(it) }
 
     /** An outside share temporarily occupies its own slot while the ordinary draft waits. */
-    internal suspend fun shared(key: String) =
-        folder?.load(SHARE, PostDraft.serializer())?.takeIf { it.key == key }
+    internal suspend fun shared(key: String): PostDraft? {
+        val kept = folder?.load<PostDraft>(SHARE, PostDraft.serializer())
+
+        return kept?.takeIf { it.key == key }
+    }
 
     internal fun saveShare(draft: PostDraft?) {
         folder?.save(SHARE, PostDraft.serializer(), draft)

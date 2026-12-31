@@ -2335,6 +2335,13 @@
             "nullable": true,
             "type": "integer"
           },
+          "quotePostId": {
+            "exclusiveMinimum": true,
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
           "replyToId": {
             "exclusiveMinimum": true,
             "format": "int64",
@@ -6355,7 +6362,20 @@
             ],
             "nullable": true
           },
+          "quoteAuthor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirectMemberResponse"
+              }
+            ],
+            "nullable": true
+          },
           "quoteId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "quotePostId": {
             "format": "int64",
             "nullable": true,
             "type": "integer"

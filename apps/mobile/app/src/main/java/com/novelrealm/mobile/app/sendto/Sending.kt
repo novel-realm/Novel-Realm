@@ -43,7 +43,7 @@ internal class Sending(initial: PendingShare? = null) {
     }
 
     val printing get() = (pending as? PendingShare.Export)?.card
-    val quoteId get() = (request?.item as? SendItem.Share)?.card?.quoteId
+    val quoteId get() = (request?.item as? SendItem.Share)?.card?.takeIf { it.quotePostId == null }?.quoteId
 
     fun send(item: SendItem) {
         pending = PendingShare.Sheet(SendRequest(item))
@@ -57,7 +57,7 @@ internal class Sending(initial: PendingShare? = null) {
     }
 
     /**
-     * A card shown in full, whoever made it. One of a post leaves as that post, even when its quote is gone; someone
+     * A card shown in full, whoever made it. A post supplies only its card, even when its quote is gone; someone
      * else's in a message was sent to this member alone, and only its picture leaves.
      */
     fun share(card: ShownCard) {
@@ -65,7 +65,7 @@ internal class Sending(initial: PendingShare? = null) {
 
         when {
             origin is CardOrigin.Post -> pending = PendingShare.Sheet(
-                SendRequest(SendItem.card(origin.id, card), SendStart.Destinations(origin.id)))
+                SendRequest(SendItem.card(origin.id, card.source), SendStart.Destinations(origin.id)))
             card.shareable -> share(card.source)
             else -> pending = PendingShare.Export(card.source)
         }
@@ -100,7 +100,7 @@ internal class Sending(initial: PendingShare? = null) {
 }
 
 internal fun SendRequest.quote(): DraftCard? {
-    val source = (item as? SendItem.Share)?.picture ?: return null
+    val source = (item as? SendItem.Share)?.picture?.takeIf { it.postId == null } ?: return null
 
     return source.quoteId?.let { DraftCard(it, source) }
 }
