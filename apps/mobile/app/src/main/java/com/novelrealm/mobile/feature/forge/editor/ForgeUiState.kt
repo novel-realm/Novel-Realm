@@ -99,7 +99,13 @@ internal data class ForgeUiState(
 
     val offer: CardOffer? = recipe?.let { CardOffer(it.look, sentence, limits) }
 
-    val fresh: Boolean get() = work != null && work.draft.sent() != kept?.sent()
+    val fresh: Boolean get() = work != null && work.draft.differsFrom(kept)
+
+    fun opened(draft: CardDraft, saved: CardDraft?, shelf: ForgeShelf): ForgeUiState {
+        val previous = saved?.takeIf { draft.differsFrom(it) }
+
+        return copy(work = CardWork(draft, past = listOfNotNull(previous)), kept = saved, shelf = shelf)
+    }
 
     /** The same match gives a saved style its ring and disables keeping it twice. Prefer the one just chosen. */
     val matchingStyle: SavedStyle? by lazy {
@@ -116,6 +122,8 @@ internal data class ForgeUiState(
     private fun base(style: String): CardBase =
         CardBase(passage.original, shelf.look(style), work?.ground ?: CardGround.COVER, limits)
 }
+
+private fun CardDraft.differsFrom(saved: CardDraft?): Boolean = sent() != saved?.sent()
 
 /** Only what renders the print counts toward a save. */
 internal fun CardDraft.sent(): CardDraft =

@@ -12,6 +12,7 @@ import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.dressing.CardLimits
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrints
+import com.novelrealm.mobile.core.data.card.prints.image.live
 import com.novelrealm.mobile.core.data.card.prints.styles.CardStyles
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
 import com.novelrealm.mobile.core.data.card.recipe.PictureSource
@@ -119,12 +120,12 @@ internal class ForgeViewModel(
         val remote = route.card?.let { bookRefJson.decodeFromString<CardPrint>(it) }
         val draft = restored?.forPassage(passage.original)
             ?: cardStore.open(route.quoteId, passage, remote)
-        val kept = route.quoteId?.let { cardStore.card(it).first() } ?: remote
+        val kept = route.quoteId?.let { cardStore.card(it).first() }.live(remote)
         val first = if (kept == null) draft.dressed(CardLimits(passage.cover != null)) else draft
 
         val styles = shelf.first()
 
-        state.update { it.copy(work = CardWork(first), kept = kept?.draft, shelf = styles) }
+        state.update { it.opened(first, kept?.draft?.forPassage(passage.original), styles) }
 
         if (kept != null && !state.value.fresh) viewModelScope.launch(press.worker) { painter.show(kept) }
     }

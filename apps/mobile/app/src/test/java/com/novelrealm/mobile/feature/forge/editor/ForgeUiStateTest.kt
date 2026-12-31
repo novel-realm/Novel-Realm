@@ -116,6 +116,34 @@ class ForgeUiStateTest {
     }
 
     @Test
+    fun reopeningADifferentDraftPutsTheSavedCardOneUndoAway() {
+        val draft = CardDraft(CardRecipe(CardStyle.PAGE.look), "sea.webp", CardGround.HALF)
+        val opened = state(null).opened(draft, card, ForgeShelf())
+        val afterEdit = opened.applyEdit(photo)
+        val restored = requireNotNull(afterEdit.work).undone()
+        val saved = restored.undone()
+
+        assertEquals(draft, restored.draft)
+        assertEquals(card, saved.draft)
+        assertFalse(saved.canUndo)
+        assertFalse(opened.copy(work = saved).fresh)
+        assertEquals(draft, saved.redone().draft)
+        assertEquals(CardGround.HALF, saved.redone().ground)
+    }
+
+    @Test
+    fun aNewCardOrAnUnchangedPrintHasNoExtraUndoStep() {
+        val draft = card.copy(photo = "unused.webp", lastPicture = CardGround.HALF)
+
+        for (saved in listOf(null, card)) {
+            val work = requireNotNull(state(null).opened(draft, saved, ForgeShelf()).work)
+
+            assertEquals(draft, work.draft)
+            assertFalse(work.canUndo)
+        }
+    }
+
+    @Test
     fun aHiddenEffectOnlyBelongsToTheDraft() {
         val half = state(card).applyEdit(SceneEdit.Ground(CardGround.HALF))
         val bare = half.applyEdit(SceneEdit.Ground(CardGround.PLAIN))
