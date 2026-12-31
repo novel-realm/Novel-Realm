@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.composer.DraftCard
 import com.novelrealm.mobile.core.data.composer.DraftImage
 import com.novelrealm.mobile.core.data.composer.PostDraft
 import com.novelrealm.mobile.core.data.passage.CardPassage
+import com.novelrealm.mobile.core.data.passage.quote
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import org.junit.Assert.assertEquals
@@ -99,6 +100,34 @@ internal class BubbleViewModelTest : BubbleViewModelBaseTest() {
         val restored = model().uiState.value.draft
         assertEquals(listOf(null, null, 1), restored.run { listOf(reviewId, review, images.size) })
         assertEquals("Prologue", kept()?.text)
+    }
+
+    @Test
+    fun anOutsideShareReopensSeparatelyUntilDismissedEvenAfterRemovingTheAttachment() {
+        val original = PostDraft(text = "Prologue", spoiler = true)
+        drafts().save(original)
+
+        val share = model(sharedReview())
+        share.onAction(BubbleAction.RemoveReview)
+        share.onAction(BubbleAction.Write("Another caption"))
+        val restored = model(checkNotNull(share.uiState.value.reopening).entry)
+
+        assertEquals("Another caption", restored.uiState.value.draft.text)
+        assertNull(restored.uiState.value.draft.reviewId)
+        restored.onAction(BubbleAction.Close)
+
+        assertEquals(original, model().uiState.value.draft)
+    }
+
+    @Test
+    fun choosingACardInsideTheBubbleKeepsTheDraft() {
+        val original = PostDraft(text = "Prologue", spoiler = true)
+        drafts().save(original)
+
+        model().onAction(BubbleAction.PickCard(quote(7, 9, 3, "Ship at dawn")))
+
+        assertEquals(7L, kept()?.card?.quoteId)
+        assertEquals(original, kept()?.copy(card = null))
     }
 
     @Test

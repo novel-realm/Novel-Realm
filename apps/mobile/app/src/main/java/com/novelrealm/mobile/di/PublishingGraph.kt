@@ -95,7 +95,7 @@ class PublishingGraph internal constructor(
         fun queuedCards() = queued.loadQueue(id.toString()).mapNotNull { it.card?.print }
 
         addAll(queuedCards())
-        ComposerDraftStore.stored(localDrafts, id)?.card?.print?.let(::add)
+        addAll(ComposerDraftStore.stored(localDrafts, id).mapNotNull { it.card?.print })
         addAll(queuedCards())
     }
 

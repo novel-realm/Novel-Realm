@@ -5,6 +5,7 @@ import java.io.File
 import kotlinx.serialization.Serializable
 
 private const val NAME = "post"
+private const val SHARE = "post-share"
 private const val EDIT = "post-edit"
 
 @Serializable
@@ -20,6 +21,14 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
     val owner: String? get() = folder?.owner?.toString()
 
     suspend fun load(): PostDraft? = folder?.let { it.load(NAME, PostDraft.serializer()) ?: moved(it) }
+
+    /** An outside share temporarily occupies its own slot while the ordinary draft waits. */
+    internal suspend fun shared(key: String) =
+        folder?.load(SHARE, PostDraft.serializer())?.takeIf { it.key == key }
+
+    internal fun saveShare(draft: PostDraft?) {
+        folder?.save(SHARE, PostDraft.serializer(), draft)
+    }
 
     /** Keeps [draft], or forgets the kept one when nothing worth keeping is left. */
     fun save(draft: PostDraft) {
@@ -67,10 +76,11 @@ class ComposerDraftStore(private val folder: DraftFolder?, private val earlier: 
     }
 
     internal companion object {
-        fun stored(drafts: LocalDraftStore, owner: Long) = drafts.stored(owner, NAME)?.let(::postDraft)
+        fun stored(drafts: LocalDraftStore, owner: Long) =
+            listOf(NAME, SHARE).mapNotNull { drafts.stored(owner, it)?.let(::postDraft) }
 
         /** The pictures of the post [owner] was writing, for the account whose data leaves the phone. */
         fun pictures(drafts: LocalDraftStore, owner: Long): List<File> =
-            stored(drafts, owner)?.images.orEmpty().map { File(it.path) }
+            stored(drafts, owner).flatMap { it.images }.map { File(it.path) }
     }
 }
