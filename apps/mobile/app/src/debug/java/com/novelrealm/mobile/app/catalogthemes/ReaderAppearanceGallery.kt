@@ -12,8 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.novelrealm.mobile.app.catalog.CatalogFamily
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
-import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.designsystem.appbar.AppBar
 import com.novelrealm.mobile.core.designsystem.appbar.AppBarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
@@ -21,8 +19,11 @@ import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
+import com.novelrealm.mobile.core.preference.reader.ReaderTheme
+import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsAction
+import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsUiState
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
-import com.novelrealm.mobile.feature.reader.settings.resetPreference
 import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
 
 internal val ReaderAppearanceGallery =
@@ -44,6 +45,9 @@ private fun NrAppearance.ReaderPaper(onBack: () -> Unit) {
         ReaderPreview(preferences, Modifier.padding(padding))
     }
 
-    if (open) appearance.ReaderSettingsSheet(preferences, { preferences = it(preferences) },
-        resetPreference(preferences, null) { preferences = ReaderSettings.DEFAULT }, { open = false })
+    if (open) appearance.ReaderSettingsSheet(ReaderSettingsUiState(preferences), { action ->
+        if (action is ReaderSettingsAction.Update) preferences = action.transform(preferences)
+
+        if (action == ReaderSettingsAction.Reset) preferences = ReaderSettings.DEFAULT
+    }, { open = false })
 }

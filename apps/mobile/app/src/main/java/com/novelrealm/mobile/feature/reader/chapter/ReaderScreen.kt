@@ -31,8 +31,8 @@ import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.backstack.KeyedPanels
-import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.noticequeue.notices
+import com.novelrealm.mobile.core.ui.novel.formatChapterNumber
 import com.novelrealm.mobile.core.ui.readertext.readerBlocks
 import com.novelrealm.mobile.feature.reader.comment.composer.CommentComposerPanel
 import com.novelrealm.mobile.feature.reader.overlay.ReaderPageArea
@@ -61,8 +61,7 @@ import com.novelrealm.mobile.feature.reader.quote.creation.QuotePanel
 import com.novelrealm.mobile.feature.reader.quote.selection.QuoteSelectionState
 import com.novelrealm.mobile.feature.reader.quote.toolbar.QuoteSelectionPanel
 import com.novelrealm.mobile.feature.reader.readtime.onEachTouch
-import com.novelrealm.mobile.feature.reader.settings.resetPreference
-import com.novelrealm.mobile.feature.reader.style.ReaderSettingsSheet
+import com.novelrealm.mobile.feature.reader.style.ReaderSettingsPanel
 import com.novelrealm.mobile.feature.reader.style.ReaderStyle
 import com.novelrealm.mobile.feature.reader.style.rememberReaderStyle
 import kotlinx.coroutines.CoroutineScope
@@ -138,7 +137,6 @@ internal fun NrAppearance.ReaderContent(
 private fun ReaderScreenState.act(action: ReaderAction, scope: CoroutineScope, onAction: (ReaderAction) -> Unit) {
     when (action) {
         ReaderAction.ToggleSettings -> chrome.toggleSettings()
-        ReaderAction.CloseSettings -> chrome.closeSettings()
         ReaderAction.OpenQuotes -> chrome.openQuotes()
         is ReaderAction.Quote -> quote.selectParagraph(action.blockIndex)
         is ReaderAction.Seek -> scope.launch { seek(action.fraction) }
@@ -253,11 +251,7 @@ private fun BoxScope.ReaderOverlayPanel(
     val appearance = style.appearance
 
     if (screen.chrome.settingsOpen) {
-        appearance.ReaderSettingsSheet(prefs = uiState.preferences,
-            onUpdate = { onAction(ReaderAction.UpdatePreferences(it)) },
-            reset = resetPreference(uiState.preferences, uiState.resetId) {
-                onAction(uiState.resetId?.let(ReaderAction::UndoReset) ?: ReaderAction.ResetPreferences)
-            }, onDismiss = screen.chrome::closeSettings)
+        appearance.ReaderSettingsPanel(screen.chrome::closeSettings)
     }
 
     // The comments of the chapter are asked for once its end comes near.

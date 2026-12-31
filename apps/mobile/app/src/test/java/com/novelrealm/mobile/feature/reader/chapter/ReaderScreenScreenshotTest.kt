@@ -2,14 +2,19 @@ package com.novelrealm.mobile.feature.reader.chapter
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -43,6 +49,7 @@ import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialAction
 import com.novelrealm.mobile.feature.reader.passage.social.PassageSocialViewModel
 import com.novelrealm.mobile.feature.reader.session.ChapterCommunity
 import com.novelrealm.mobile.feature.reader.session.ViewerChapters
+import com.novelrealm.mobile.feature.reader.settings.provideReaderSettings
 import com.novelrealm.mobile.feature.reader.style.readerColors
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
@@ -239,6 +246,7 @@ class ReaderScreenScreenshotTest {
         val compose = screenshots.compose
 
         screenshots.provideThePanels(NO_CHAPTER_ID)
+        screenshots.provideReaderSettings()
         screenshots.show {
             CompositionLocalProvider(LocalWindowInfo provides window) { ReaderContent(read, navigation, actions::add) }
         }
@@ -260,16 +268,15 @@ class ReaderScreenScreenshotTest {
     @Test
     fun tryingSeveralTextSizesAndReturningToTheFirstKeepsTheSamePartialLine() {
         val words = paragraphs.joinToString(" ").repeat(8)
-        val state = mutableStateOf(read.copy(chapter = read.chapter?.copy(content = words),
-            opening = ChapterPosition(0, 3953)))
+        val state = read.copy(chapter = read.chapter?.copy(content = words), opening = ChapterPosition(0, 3953))
         val compose = screenshots.compose
         screenshots.provideThePanels(NO_CHAPTER_ID)
+
+        val store = screenshots.provideReaderSettings()
         screenshots.show {
-            ReaderContent(state.value, navigation, { action ->
-                if (action is ReaderAction.UpdatePreferences) {
-                    state.value = state.value.copy(preferences = action.transform(state.value.preferences))
-                }
-            })
+            val prefs by store.settingsChanges().collectAsState(store.settings())
+
+            ReaderContent(state.copy(preferences = prefs), navigation, {})
         }
 
         val passage = compose.onNodeWithText(words)
@@ -279,12 +286,17 @@ class ReaderScreenScreenshotTest {
         passage.performClick()
         compose.onNodeWithContentDescription(text(R.string.reader_bar_settings_description)).performClick()
 
-        val slider = compose.onNodeWithContentDescription(text(R.string.reader_settings_text_size_label))
+        val title = text(R.string.reader_settings_text_size_label)
+        val sheet = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, text(R.string.reader_style_title))
+        compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(sheet))
+            .performScrollToNode(hasText(title))
+        val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and
+            hasParent(hasAnyDescendant(hasText(title))))
 
         for (size in listOf(20f, 24f, 28f, 21f, 17f)) {
-            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(size) }
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(size - ReaderSettings.FONT_SIZE_RANGE.start) }
             compose.waitForIdle()
-            assertEquals(size.toInt(), state.value.preferences.fontSize)
+            assertEquals(size.toInt(), store.settings().fontSize)
 
             if (size == 28f) assertTrue(passage.fetchSemanticsNode().positionInRoot.y < before)
         }

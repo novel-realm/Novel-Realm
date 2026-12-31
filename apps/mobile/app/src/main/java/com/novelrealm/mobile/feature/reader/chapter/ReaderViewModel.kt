@@ -34,7 +34,6 @@ import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
-import com.novelrealm.mobile.core.preference.reader.ReaderSettingsEditor
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.page.Community
@@ -77,14 +76,14 @@ class ReaderViewModel(
     private val anchorRepository: AnchorRepository,
 ) : ViewModel() {
 
-    private val editor = ReaderSettingsEditor(readerPreferences)
     private val route = savedStateHandle.toRoute<ReaderRoute>()
     private val reading = MutableStateFlow(ReaderUiState(route = route, preferences = readerPreferences.settings(),
         askedQuoteId = route.quoteId.takeUnless { savedStateHandle.passageOpened }))
 
-    val uiState: StateFlow<ReaderUiState> = combine(reading, editor.changes) { state, (settings, resetId) ->
-        state.copy(preferences = settings, resetId = resetId)
-    }.tracedUntilFirst(TraceSection.ReaderFirst) { !it.isLoading }
+    val uiState: StateFlow<ReaderUiState> =
+        combine(reading, readerPreferences.settingsChanges()) { state, settings ->
+            state.copy(preferences = settings)
+        }.tracedUntilFirst(TraceSection.ReaderFirst) { !it.isLoading }
         .stateIn(viewModelScope, SharingStarted.Eagerly, reading.value)
 
     private val loader = ReaderChapterLoader(readerRepository, viewModelScope)
@@ -125,7 +124,7 @@ class ReaderViewModel(
 
             is ReaderAction.Heard -> reading.update { it.heard(action, ++noticeId) }
             ReaderAction.RetryCommunity -> viewModelScope.launch { gate.retry(opened) }
-            else -> editor.apply(action)
+            else -> Unit
         }
     }
 

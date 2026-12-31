@@ -1,12 +1,10 @@
 package com.novelrealm.mobile.feature.reader.chapter
 
+import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.data.chapter.ChapterPosition
 import com.novelrealm.mobile.core.data.communitybook.CommunityChapter
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.designsystem.text.UiText
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
-import com.novelrealm.mobile.core.preference.reader.ReaderSettingsEditor
-import com.novelrealm.mobile.core.data.card.shown.ShownCard
 
 sealed interface ReaderAction {
     data object Back : ReaderAction
@@ -98,22 +96,5 @@ sealed interface ReaderAction {
 
     data object ToggleSettings : ReaderAction
 
-    data object CloseSettings : ReaderAction
-
-    data class UpdatePreferences(val transform: (ReaderSettings) -> ReaderSettings) : ReaderAction
-
-    data object ResetPreferences : ReaderAction
-
-    data class UndoReset(val id: Long) : ReaderAction
-
     data class Quote(val blockIndex: Int) : ReaderAction
-}
-
-internal fun ReaderSettingsEditor.apply(action: ReaderAction) {
-    when (action) {
-        is ReaderAction.UpdatePreferences -> update(action.transform)
-        ReaderAction.ResetPreferences -> reset()
-        is ReaderAction.UndoReset -> resolve(action.id, undo = true)
-        else -> Unit
-    }
 }

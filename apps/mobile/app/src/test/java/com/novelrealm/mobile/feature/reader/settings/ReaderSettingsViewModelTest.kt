@@ -4,15 +4,17 @@ import com.novelrealm.client.api.MemberProfileApi
 import com.novelrealm.client.model.SocialPreferencesRequest
 import com.novelrealm.client.model.SocialPreferencesResponse
 import com.novelrealm.client.model.SpoilerMode
-import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.data.account.MemberRepository
+import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.preference.reader.ReaderFont
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.testing.MainDispatcherRule
+import com.novelrealm.mobile.testing.ScreenshotRule
 import com.novelrealm.mobile.testing.unusedApi
+import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -20,7 +22,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import java.io.IOException
 
 class ReaderSettingsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
@@ -45,10 +46,6 @@ class ReaderSettingsViewModelTest {
 
         return MemberRepository(profiles, unusedApi())
     }
-
-    private fun preferences(spoilers: SpoilerMode) = SocialPreferencesResponse(privateProfile = false,
-        shareLibrary = false, sharedShelfIds = emptyList(), showcaseNovelIds = emptyList(), showComments = false,
-        showStats = false, accent = null, pinnedPostId = null, spoilers = spoilers)
 
     @Test
     fun theSpoilerSettingShowsTheChoiceOfTheAccountAndSavesANewOne() = runTest {
@@ -136,3 +133,18 @@ class ReaderSettingsViewModelTest {
         assertEquals(ReaderSettings(theme = ReaderTheme.SEPIA), store.settings())
     }
 }
+
+internal fun ScreenshotRule.provideReaderSettings(): ReaderPreferences {
+    val store = ReaderPreferences(InMemoryPreferenceStore())
+    val profiles = object : MemberProfileApi by unusedApi<MemberProfileApi>() {
+        override suspend fun preferences() = preferences(SpoilerMode.READING)
+    }
+
+    provide(ReaderSettingsViewModel::class.java, ReaderSettingsViewModel(store, MemberRepository(profiles, unusedApi())))
+
+    return store
+}
+
+private fun preferences(spoilers: SpoilerMode) = SocialPreferencesResponse(privateProfile = false,
+    shareLibrary = false, sharedShelfIds = emptyList(), showcaseNovelIds = emptyList(), showComments = false,
+    showStats = false, accent = null, pinnedPostId = null, spoilers = spoilers)

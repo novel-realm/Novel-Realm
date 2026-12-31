@@ -12,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.client.model.SpoilerMode
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
@@ -24,16 +23,18 @@ import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.designsystem.settingsitem.SliderSetting as PreferenceSliderSetting
 import com.novelrealm.mobile.core.designsystem.spacing.padding
 import com.novelrealm.mobile.core.designsystem.text.resolve
+import com.novelrealm.mobile.core.designsystem.theme.NrAppearance
+import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.network.isConnectionFailure
+import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
-import com.novelrealm.mobile.feature.reader.style.ReaderSettingsUpdate
 import com.novelrealm.mobile.feature.reader.style.ReaderPreview
+import com.novelrealm.mobile.feature.reader.style.ReaderSettingsUpdate
 import com.novelrealm.mobile.feature.reader.style.ReaderSlider
 import com.novelrealm.mobile.feature.reader.style.SliderSetting
 import com.novelrealm.mobile.feature.reader.style.discussionSwitches
 import com.novelrealm.mobile.feature.reader.style.displayChoices
-import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import kotlin.math.roundToInt
 
 @Composable
@@ -43,7 +44,7 @@ fun ReaderSettingsScreen(navigation: ReaderSettingsNavigation, modifier: Modifie
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.reader_settings_title), navigation.onBack),
         listOf(Preference.Custom(stringResource(R.string.reader_settings_preview_label)) {
             ReaderPreview(state.preferences, Modifier.padding(vertical = MaterialTheme.padding.small))
-        }) + readerPreferences(state, viewModel::onAction),
+        }) + readerPreferences(state, materialAppearance(), viewModel::onAction),
         modifier, spoilerFeedback(state) { viewModel.onAction(ReaderSettingsAction.RetrySpoilers) })
 }
 
@@ -52,7 +53,7 @@ fun ReaderSettingsScreen(navigation: ReaderSettingsNavigation, modifier: Modifie
  * itself then says why it cannot tell the setting.
  */
 @Composable
-private fun spoilerFeedback(state: ReaderSettingsUiState, retry: () -> Unit): NrScreenFeedback {
+internal fun spoilerFeedback(state: ReaderSettingsUiState, retry: () -> Unit): NrScreenFeedback {
     val quiet = state.spoilers == null && state.spoilerError?.isConnectionFailure == true && !networkAvailable()
     val error = state.spoilerError?.takeUnless { quiet } ?: return NrScreenFeedback.Ready
 
@@ -66,12 +67,12 @@ internal fun readerSearchScreen(
 ): List<Preference> {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    return readerPreferences(state) {}
+    return readerPreferences(state, materialAppearance()) {}
 }
 
 @Composable
-internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSettingsAction) -> Unit):
-    List<Preference> {
+internal fun readerPreferences(state: ReaderSettingsUiState, appearance: NrAppearance,
+    onAction: (ReaderSettingsAction) -> Unit): List<Preference> {
     val prefs = state.preferences
     val locale = LocalConfiguration.current.locales[0]
     val update: ReaderSettingsUpdate = { onAction(ReaderSettingsAction.Update(it)) }
@@ -81,7 +82,7 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
 
     return listOf(
         Preference.Group(stringResource(R.string.reader_settings_display_heading),
-            displayChoices(prefs, update, materialAppearance()) +
+            displayChoices(prefs, update, appearance) +
                 (listOf(size) + readerLayoutSliders(prefs, locale)).map { slider(it, prefs, update) } +
                 Preference.Switch(stringResource(R.string.reader_settings_justify_label), prefs.justify,
                     { value -> update { it.copy(justify = value) } })),
@@ -103,7 +104,7 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
 }
 
 @Composable
-internal fun resetPreference(prefs: ReaderSettings, resetId: Long?, onClick: () -> Unit): Preference.Text {
+private fun resetPreference(prefs: ReaderSettings, resetId: Long?, onClick: () -> Unit): Preference.Text {
     val label = if (resetId == null) R.string.reader_settings_reset_label
         else R.string.reader_settings_reset_cancel_label
 

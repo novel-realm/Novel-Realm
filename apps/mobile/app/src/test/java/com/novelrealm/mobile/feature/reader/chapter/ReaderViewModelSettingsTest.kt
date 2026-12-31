@@ -14,8 +14,6 @@ import com.novelrealm.mobile.testing.ScreenshotApplication
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,25 +36,10 @@ class ReaderViewModelSettingsTest {
         val viewModel = bed.viewModel(chapter.id, session)
         val store = ReaderPreferences(bed.preferences)
 
-        viewModel.onAction(ReaderAction.UpdatePreferences { it.copy(fontSize = LARGE_FONT_SIZE) })
-
+        store.update { it.copy(fontSize = LARGE_FONT_SIZE) }
         viewModel.assertDisplay(ReaderSettings(fontSize = LARGE_FONT_SIZE), store)
 
-        viewModel.onAction(ReaderAction.ResetPreferences)
-
-        viewModel.assertDisplay(ReaderSettings.DEFAULT, store)
-
-        val reset = requireNotNull(viewModel.uiState.value.resetId)
-
-        viewModel.onAction(ReaderAction.UndoReset(reset))
-
-        assertNull(viewModel.uiState.value.resetId)
-        viewModel.assertDisplay(ReaderSettings(fontSize = LARGE_FONT_SIZE), store)
-
-        viewModel.onAction(ReaderAction.ResetPreferences)
-        viewModel.onAction(ReaderAction.UndoReset(reset))
-
-        assertNotNull(viewModel.uiState.value.resetId)
+        store.set(ReaderSettings.DEFAULT)
         viewModel.assertDisplay(ReaderSettings.DEFAULT, store)
     }
 }

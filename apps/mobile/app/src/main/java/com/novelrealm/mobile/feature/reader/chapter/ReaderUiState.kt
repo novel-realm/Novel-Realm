@@ -76,7 +76,6 @@ data class ReaderUiState(
     val isRead: Boolean = false,
     val notices: List<ReaderNotice> = emptyList(),
     val preferences: ReaderSettings = ReaderSettings.DEFAULT,
-    val resetId: Long? = null,
     val community: ChapterCommunity = ChapterCommunity(Community.CONNECTING),
     /** The hashes of the paragraphs of [chapter], which what the member quotes is anchored by, once linked. */
     val anchors: ChapterAnchors? = null,
