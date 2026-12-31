@@ -4,7 +4,6 @@
         <item quantity="many">Supprimer %1$d chapitres téléchargés ?</item>
         <item quantity="other">Supprimer %1$d chapitres téléchargés ?</item>
     </plurals>
-    <string name="settings_chapter_swipes_title">Gestes sur les chapitres</string>
     <string name="settings_chapter_swipe_left">Balayer vers la gauche</string>
     <string name="settings_chapter_swipe_right">Balayer vers la droite</string>
     <string name="settings_chapter_swipe_none">Aucune action</string>

@@ -37,29 +37,32 @@ class SettingsLibraryViewModel(
 
     val uiState: StateFlow<SettingsLibraryUiState> = combine(
         categoryEditRepository.categories(),
-        libraryPreferences.displayMode.changes(),
         combine(libraryPreferences.askCategory.changes(), libraryPreferences.defaultCategory.changes(),
             ::CategoryDefault),
         libraryPreferences.categorizedDisplaySettings.changes(),
-        combine(updateChoice(), combine(libraryPreferences.swipeToStartAction.changes(),
-            libraryPreferences.swipeToEndAction.changes(), ::ChapterSwipeChoices), ::Pair),
-    ) { categories, display, default, grouped, (update, swipes) ->
-        SettingsLibraryUiState(categories, display, default, grouped, update, swipes)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), SettingsLibraryUiState(
-        displayMode = libraryPreferences.displayMode.get(),
-        swipes = ChapterSwipeChoices(libraryPreferences.swipeToStartAction.get(),
-            libraryPreferences.swipeToEndAction.get()),
+        updateChoice(),
+        combine(libraryPreferences.swipeToStartAction.changes(), libraryPreferences.swipeToEndAction.changes(),
+            libraryPreferences.markDuplicateReadChapterAsRead.changes(),
+            libraryPreferences.hideMissingChapters.changes(),
+            ::ChapterBehavior),
+        ::SettingsLibraryUiState,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), SettingsLibraryUiState(
+        behavior = ChapterBehavior(libraryPreferences.swipeToStartAction.get(),
+            libraryPreferences.swipeToEndAction.get(), libraryPreferences.markDuplicateReadChapterAsRead.get(),
+            libraryPreferences.hideMissingChapters.get()),
         categoryDefault = CategoryDefault(libraryPreferences.askCategory.get(),
             libraryPreferences.defaultCategory.get()),
     ))
 
     fun onAction(action: SettingsLibraryAction) {
         when (action) {
-            is SettingsLibraryAction.SetDisplayMode -> libraryPreferences.displayMode.set(action.mode)
             is SettingsLibraryAction.SetDefaultCategory -> setDefaultCategory(action.choice)
             is SettingsLibraryAction.SetCategorizedDisplay -> setCategorizedDisplay(action.enabled)
             is SettingsLibraryAction.SetSwipeToStart -> libraryPreferences.swipeToStartAction.set(action.swipe)
             is SettingsLibraryAction.SetSwipeToEnd -> libraryPreferences.swipeToEndAction.set(action.swipe)
+            is SettingsLibraryAction.SetMarkDuplicates ->
+                libraryPreferences.markDuplicateReadChapterAsRead.set(action.choices)
+            is SettingsLibraryAction.SetHideMissing -> libraryPreferences.hideMissingChapters.set(action.enabled)
             is SettingsLibraryAction.SetUpdateInterval -> libraryPreferences.autoUpdateInterval.set(action.hours)
             is SettingsLibraryAction.SetDeviceRestrictions ->
                 libraryPreferences.autoUpdateDeviceRestrictions.set(action.restrictions)

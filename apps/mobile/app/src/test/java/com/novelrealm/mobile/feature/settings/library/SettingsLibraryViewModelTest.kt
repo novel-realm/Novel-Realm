@@ -82,8 +82,8 @@ class SettingsLibraryViewModelTest {
         val (testbed, viewModel) = shown()
         val preferences = testbed.libraryPreferences
 
-        assertEquals(ChapterSwipeChoices(ChapterSwipe.ToggleBookmark, ChapterSwipe.ToggleRead),
-            viewModel.uiState.value.swipes)
+        assertEquals(ChapterBehavior(ChapterSwipe.ToggleBookmark, ChapterSwipe.ToggleRead),
+            viewModel.uiState.value.behavior)
 
         viewModel.onAction(SettingsLibraryAction.SetSwipeToStart(ChapterSwipe.Download))
         viewModel.onAction(SettingsLibraryAction.SetSwipeToEnd(ChapterSwipe.Disabled))
@@ -91,7 +91,32 @@ class SettingsLibraryViewModelTest {
 
         assertEquals(ChapterSwipe.Download, preferences.swipeToStartAction.get())
         assertEquals(ChapterSwipe.Disabled, preferences.swipeToEndAction.get())
-        assertEquals(ChapterSwipeChoices(ChapterSwipe.Download, ChapterSwipe.Disabled), viewModel.uiState.value.swipes)
+        assertEquals(ChapterBehavior(ChapterSwipe.Download, ChapterSwipe.Disabled), viewModel.uiState.value.behavior)
+    }
+
+    @Test
+    fun duplicateChoicesAndMissingIndicatorsAreIndependent() = runTest {
+        val (bed, viewModel) = shown()
+        val preferences = bed.libraryPreferences
+        val choices = setOf(LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_EXISTING,
+            LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_NEW)
+
+        assertEquals(emptySet<String>(), viewModel.uiState.value.behavior.markDuplicates)
+        assertFalse(viewModel.uiState.value.behavior.hideMissing)
+
+        viewModel.onAction(SettingsLibraryAction.SetMarkDuplicates(choices))
+        viewModel.onAction(SettingsLibraryAction.SetHideMissing(true))
+        runCurrent()
+
+        assertEquals(choices, preferences.markDuplicateReadChapterAsRead.get())
+        assertTrue(preferences.hideMissingChapters.get())
+        assertEquals(choices, viewModel.uiState.value.behavior.markDuplicates)
+
+        viewModel.onAction(SettingsLibraryAction.SetMarkDuplicates(emptySet()))
+        runCurrent()
+
+        assertEquals(emptySet<String>(), viewModel.uiState.value.behavior.markDuplicates)
+        assertTrue(viewModel.uiState.value.behavior.hideMissing)
     }
 
     @Test

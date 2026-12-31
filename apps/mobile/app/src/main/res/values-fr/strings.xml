@@ -2195,8 +2195,6 @@
     <string name="settings_notifications_disabled_state">Désactivées</string>
     <string name="settings_notifications_enabled_label">Activé</string>
     <string name="settings_notifications_disabled_label">Désactivé</string>
-    <string name="settings_library_display_title">Affichage</string>
-    <string name="settings_library_display_mode_label">Mode d’affichage</string>
     <string name="settings_shelves_title">Catégories</string>
     <string name="settings_shelf_sort_summary">Rendre les réglages de tri propres à chaque catégorie</string>
     <string name="settings_library_update_title">Mise à jour globale</string>
@@ -2213,9 +2211,9 @@
     <string name="settings_library_update_charging_label">Lors de la charge</string>
     <string name="settings_library_update_shelves_label">Catégories</string>
     <!-- %1$s: the names of the categories the update includes. -->
-    <string name="settings_library_update_include_summary">Inclure : %1$s</string>
+    <string name="settings_library_update_include_summary">Inclure : %1$s</string>
     <!-- %1$s: the names of the categories the update excludes. -->
-    <string name="settings_library_update_exclude_summary">Exclure : %1$s</string>
+    <string name="settings_library_update_exclude_summary">Exclure : %1$s</string>
     <string name="settings_library_update_all_shelves_label">Toutes</string>
     <string name="settings_library_update_no_shelf_label">Aucune</string>
     <string name="settings_library_update_shelves_details">Les romans des catégories exclues ne seront pas mis à jour, même s’ils sont aussi dans des catégories incluses.</string>
@@ -2224,10 +2222,16 @@
     <string name="settings_library_update_smart_label">Mise à jour intelligente</string>
     <string name="settings_library_update_smart_off_label">Désactivée</string>
     <string name="settings_library_update_skip_unread_label">Exclure s’il reste des chapitres à lire</string>
-    <string name="settings_library_update_skip_completed_label">Exclure si le statut est « Terminé »</string>
+    <string name="settings_library_update_skip_completed_label">Exclure si le statut est « Terminé »</string>
     <string name="settings_library_update_skip_unstarted_label">Exclure si la lecture n’a pas débuté</string>
     <string name="settings_library_update_predict_label">Prédire la prochaine date de sortie</string>
     <string name="settings_library_update_tab_badge_label">Afficher le nombre de nouveaux chapitres sur l’onglet Récents</string>
+    <string name="settings_library_behavior_title">Comportement</string>
+    <string name="settings_duplicate_title">Marquer un chapitre dupliqué comme lu</string>
+    <string name="settings_duplicate_existing">Après avoir lu un chapitre</string>
+    <string name="settings_duplicate_new">Après avoir reçu un nouveau chapitre</string>
+    <string name="settings_duplicate_never">Jamais</string>
+    <string name="settings_hide_missing_label">Masquer les indicateurs de chapitres manquants</string>
     <string name="settings_profile_title">Profil</string>
     <string name="settings_private_profile_label">Profil privé</string>
     <string name="settings_private_profile_summary">Seuls vos abonnés approuvés voient vos publications, vos citations et votre activité sur votre profil. Vos avis et commentaires restent publics. Vos nouvelles réponses sont visibles par les lecteurs de la publication.</string>

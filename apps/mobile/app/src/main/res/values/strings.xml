@@ -2866,8 +2866,6 @@
     <string name="settings_notifications_disabled_state">Disabled</string>
     <string name="settings_notifications_enabled_label">Enabled</string>
     <string name="settings_notifications_disabled_label">Disabled</string>
-    <string name="settings_library_display_title">Display</string>
-    <string name="settings_library_display_mode_label">Display mode</string>
     <string name="settings_shelves_title">Categories</string>
     <string name="settings_shelf_sort_summary">Keep sorting settings separate for each category</string>
     <string name="settings_library_update_title">Global update</string>
@@ -2899,6 +2897,12 @@
     <string name="settings_library_update_skip_unstarted_label">Skip unstarted novels</string>
     <string name="settings_library_update_predict_label">Predict next release time</string>
     <string name="settings_library_update_tab_badge_label">Show the count of new chapters on the Recents tab</string>
+    <string name="settings_library_behavior_title">Behavior</string>
+    <string name="settings_duplicate_title">Mark duplicate read chapter as read</string>
+    <string name="settings_duplicate_existing">After reading a chapter</string>
+    <string name="settings_duplicate_new">After fetching new chapter</string>
+    <string name="settings_duplicate_never">Never</string>
+    <string name="settings_hide_missing_label">Hide missing chapter indicators</string>
     <string name="settings_profile_title">Profile</string>
     <string name="settings_private_profile_label">Private profile</string>
     <string name="settings_private_profile_summary">Only approved followers see your posts, quotes and profile activity. Reviews and comments are public. New replies are visible to readers of the post.</string>
