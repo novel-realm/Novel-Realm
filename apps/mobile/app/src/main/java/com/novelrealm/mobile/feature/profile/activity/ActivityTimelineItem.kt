@@ -33,6 +33,7 @@ import com.novelrealm.client.model.SocialPostKind
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.shown.asArticle
+import com.novelrealm.mobile.core.data.publication.textToCopy
 import com.novelrealm.mobile.core.designsystem.icon.NrIcon
 import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.sheetmotion.NrSheetPresence
@@ -83,7 +84,7 @@ internal fun ActivityTimelineItem(post: SocialPostResponse, place: TimelinePlace
     val menu: (() -> Unit)? = if (events.author == null) null else ({ choosing = true })
 
     NrSheetPresence(events.author.takeIf { choosing }, { choosing = false }) { author, exit ->
-        AuthorPostSheet(post, author, exit)
+        AuthorPostSheet(post, post.textToCopy, author, exit)
     }
 
     Box(modifier.fillMaxWidth().combinedClickable(onLongClick = menu,

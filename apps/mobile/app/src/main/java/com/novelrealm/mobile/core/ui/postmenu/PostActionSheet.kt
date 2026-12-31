@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.client.model.SocialPostResponse
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.passage.printedQuote
 import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheet
 import com.novelrealm.mobile.core.designsystem.sheet.NrSheetActions
@@ -27,19 +26,19 @@ internal class AuthorOptions(val edit: () -> Unit, val delete: () -> Unit,
     val media: List<NrMenuItemSpec> = emptyList())
 
 @Composable
-internal fun AuthorPostSheet(post: SocialPostResponse, options: AuthorOptions, exit: NrSheetExit) {
+internal fun AuthorPostSheet(post: SocialPostResponse, text: String?, options: AuthorOptions, exit: NrSheetExit) {
     val edit = NrMenuItemSpec(stringResource(R.string.common_edit), options.edit, Icons.Outlined.Edit)
     val delete = NrMenuItemSpec(stringResource(R.string.common_delete), options.delete, Icons.Outlined.Delete,
         destructive = true)
-    val rows = listOfNotNull(edit.takeIf { post.editable }) + options.media + listOfNotNull(copyOption(post), delete)
+    val rows = listOfNotNull(edit.takeIf { post.editable }) + options.media + listOfNotNull(copyOption(text), delete)
 
     PostActionSheet(rows, exit)
 }
 
 @Composable
-internal fun copyOption(post: SocialPostResponse): NrMenuItemSpec? {
-    val text = post.content?.run { text ?: post.printedQuote ?: reviewText }
-        ?.takeIf { it.isNotBlank() } ?: return null
+internal fun copyOption(text: String?): NrMenuItemSpec? {
+    if (text.isNullOrBlank()) return null
+
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val clipLabel = stringResource(R.string.common_post_label)
