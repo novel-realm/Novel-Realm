@@ -84,6 +84,7 @@ class NrHidingHeaderStateScrollTest {
         }
 
         compose.mainClock.advanceTimeByFrame()
+
         val resting = header.offset
         assertTrue("Half way at $resting", resting in -399f..-1f)
 
