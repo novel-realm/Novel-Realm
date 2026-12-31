@@ -14,24 +14,14 @@ import com.novelrealm.mobile.core.data.card.recipe.PictureSource
 internal fun CardRecipe.onto(ground: CardGround, style: CardLook): CardRecipe =
     copy(look = look.onto(ground, style))
 
-/**
- * A painting carries the colours chosen by hand onto its ground. A cover or photo replacing a picture starts
- * with the colours of the style again.
- */
+/** The card with another [picture]: it keeps the zoom, the height and the colours chosen by hand. */
 internal fun CardRecipe.picturing(picture: CardPicture, ground: CardGround, style: CardLook): CardRecipe {
     if (look.ground.pictured && picture.source == PictureSource.COVER && this.picture.source == picture.source) {
         return copy(picture = this.picture.copy(chosen = true))
     }
 
-    val next = when {
-        !look.ground.pictured -> look.onto(ground, style)
-        picture.source == PictureSource.PAINTING -> look.onto(look.ground, style)
-        else -> look.copy(
-            ink = if (look.ink == style.ink) look.ink else CardColor.AUTO,
-            tint = if (look.tint == style.tint) look.tint else CardColor.AUTO,
-            place = CardPlace.AUTO,
-        )
-    }
+    val next = if (look.ground.pictured) look.onto(look.ground, style).copy(split = look.split)
+    else look.onto(ground, style)
 
     return copy(picture = picture.copy(chosen = true, zoom = this.picture.zoom), look = next)
 }

@@ -122,12 +122,17 @@ class GroundChangeTest {
     }
 
     @Test
-    fun anotherPictureDropsTheColoursChosenForTheLastOne() {
+    fun everyPictureKeepsTheColoursAndTheHeightChosenByHand() {
         val sky = CardStyle.GREAT_SKY.look
-        val card = CardRecipe(sky.copy(ink = CardColor.DEEP, tint = CardColor.PALE, place = CardPlace.TOP))
-        val photo = CardPicture(PictureSource.PHOTO)
+        val chosen = sky.copy(ground = CardGround.HALF, ink = CardColor.DEEP, tint = CardColor.PALE, split = .7f)
+        val pictures = listOf(CardPicture(chosen = true), CardPicture(PictureSource.PHOTO),
+            CardPicture(PictureSource.PAINTING, "vesuvius"))
 
-        assertEquals(CardRecipe(sky, picture = photo), card.picturing(photo, CardGround.FADE, sky))
+        for (last in pictures) for (next in pictures - last) {
+            val card = CardRecipe(chosen.copy(place = CardPlace.TOP), picture = last)
+
+            assertEquals(CardRecipe(chosen, picture = next), card.picturing(next, CardGround.FADE, sky))
+        }
     }
 
     @Test
