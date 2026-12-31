@@ -67,10 +67,7 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
     val calls = SourceCalls()
     val asked = CopyOnWriteArrayList<RemoteFetch>()
     val novels = library.associate { it.novel.id to it.novel }
-    val preferences = LibraryPreferences(InMemoryPreferenceStore()).apply {
-        autoUpdateNovelRestrictions.set(emptySet())
-    }
-
+    val preferences = LibraryPreferences(InMemoryPreferenceStore())
     val reports = mutableListOf<UpdateReport>()
     val manualUpdates = mutableListOf<ManualUpdate>()
     val linked = mutableListOf<List<Long>>()

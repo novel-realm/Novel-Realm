@@ -19,6 +19,16 @@ class LibraryUpdateJobTest {
     }
 
     @Test
+    fun aManualUpdateChecksUnreadNovelsUntilTheMemberAsksToSkipThem() = runTest {
+        val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1), read = 0)))
+
+        bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = false), clock)
+
+        assertEquals(listOf(1L), bed.asked.map { it.novel.id })
+        assertEquals(0, bed.manualUpdates.first().skipped)
+    }
+
+    @Test
     fun aShelfWithNothingToCheckStillTellsWhenItWasUpdated() = runTest {
         val skipped = entry(libraryNovel(1), read = 4).copy(categories = listOf(2L))
         val bed = LibraryUpdateTestbed(listOf(skipped, entry(libraryNovel(2), read = 4)))
