@@ -100,7 +100,7 @@ class StageSemanticsTest {
 
         card.performSemanticsAction(SemanticsActions.OnClick)
 
-        assertEquals(listOf(ForgeAction.Show(background.aloneOnScreen())), actions)
+        assertEquals(listOf(ForgeAction.Show(background.copy(alone = true, held = null, layer = picker))), actions)
     }
 
     @Test
