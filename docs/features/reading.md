@@ -62,6 +62,8 @@ Tap the page to show or hide the reader bars. When a quote card is open, the fir
 
 Scrolling quickly in either direction hides the bars and closes the quote card. Scrolling back leaves them hidden. A slow scroll leaves them in place, as does moving the page with the progress slider or bringing a passage or quote into view. In full screen the system bars follow the reader bars. Otherwise they stay visible. The page keeps its place throughout. Trying different text sizes keeps the same passage in view. Returning to the original layout before scrolling restores even a partly visible line.
 
+The bars appear once when the reader reaches the bottom of the last available chapter, even if it opens there. The reader waits for the chapter list to confirm there is no next chapter. An open quote card or selection takes priority. After a tap hides the bars, they stay hidden until the next tap or another arrival at the bottom.
+
 The [design kit](../design/design-system.md#movement-and-touch) measures a drag or fling on the chapter list. The threshold is more than 1,860 pixels per second, the equivalent of Mihon's 31 pixels per frame at 60 Hz. The same rule applies at the end of the chapter and in its discussion.
 
 ## Progress
@@ -180,7 +182,7 @@ The reader has its own settings, independent of the theme of the app, and they a
 | Side margin (app only) | 0 to 40 dp | 20 dp |
 | Justified text | on or off | off |
 | Keep the screen on (app only) | on or off | on |
-| Full screen, the bars coming back on a tap (app only) | on or off | on |
+| Full screen, the bars coming back on a tap or at the end of the last chapter (app only) | on or off | on |
 | Comments in the text (marks under commented paragraphs) | on or off | on |
 | Reactions under paragraphs: emoji chips and the quick reaction bar | on or off | on |
 | Quotes in the text (underlines and tap to open) | on or off | on |

@@ -19,6 +19,7 @@ import com.novelrealm.mobile.core.designsystem.theme.materialDark
 import com.novelrealm.mobile.core.preference.reader.ReaderTheme
 import com.novelrealm.mobile.core.ui.opening.Opening
 import com.novelrealm.mobile.core.ui.opening.OpeningTrace
+import com.novelrealm.mobile.feature.reader.overlay.LastChapterEffect
 import com.novelrealm.mobile.feature.reader.overlay.barsShown
 import com.novelrealm.mobile.feature.reader.page.PageOpening
 import com.novelrealm.mobile.feature.reader.page.ReaderScreenState
@@ -57,6 +58,8 @@ internal fun ReaderEffect(
     ReadTimeEffect(screen, onAction)
     ReadingPositionEffect(uiState, screen, onAction)
     QuoteOpeningEffect(uiState.askedQuoteId, screen) { onAction(ReaderAction.QuoteOpened) }
+
+    if (uiState.viewer?.isLast == true) LastChapterEffect(screen)
 }
 
 @Composable

@@ -14,10 +14,33 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderChapterLoaderTest {
+
+    @Test
+    fun theOnlyChapterOnThePhoneIsNotLastWhenTheListFindsAnotherAfterIt() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+        val novel = bed.database.novel()
+        val opened = checkNotNull(loader.chapter(bed.database.chapters(novel.id, 1).single().id))
+        val next = networkChapter(novel.id, 2).copy(sourceOrder = 0)
+        bed.completeList = { _, _ ->
+            ChapterListRepository(bed.database.handler).updateFromRemote(ChapterListChange(added = listOf(next)))
+        }
+
+        assertFalse(loader.viewerChapters(opened).isLast)
+
+        val listed = checkNotNull(loader.completedChapters(opened))
+        val following = checkNotNull(listed.nextChapter)
+
+        assertEquals(next.url, following.url)
+        assertFalse(listed.isLast)
+        assertTrue(loader.viewerChapters(opened.copy(chapter = following)).isLast)
+    }
 
     @Test
     fun aTranslationUsesTheListingLanguageAndSharesTheFamilyDownload() = runTest {
