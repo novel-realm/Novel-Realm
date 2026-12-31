@@ -123,6 +123,23 @@ class SendToScreenTest {
     }
 
     @Test
+    fun choosingSomeoneFromSearchBringsBackThePreviewWithTheKeyboardClosed() {
+        compose.setContent { NovelRealmTheme { SendTo(SendRequest(item, SendStart.Search)) } }
+        val preview = compose.onNodeWithContentDescription("A passage", substring = true)
+        preview.assertDoesNotExist()
+
+        compose.runOnIdle {
+            models.single().onAction(SendToAction.Search("Kai"))
+            models.single().onAction(SendToAction.Toggle(kaito))
+        }
+        preview.assertIsDisplayed()
+        compose.onNodeWithText("Kai").assertIsDisplayed()
+
+        compose.runOnIdle { models.single().onAction(SendToAction.Search("")) }
+        preview.assertIsDisplayed()
+    }
+
+    @Test
     fun theShareSheetGoesOnToTheSearchWithoutClosing() {
         var request by mutableStateOf(SendRequest(item, SendStart.Destinations()))
 

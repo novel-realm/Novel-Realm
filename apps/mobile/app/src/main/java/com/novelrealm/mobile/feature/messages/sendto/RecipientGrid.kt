@@ -54,7 +54,7 @@ import com.novelrealm.mobile.feature.messages.chrome.NewSearchEffect
 
 private val CELL = NrAvatarSize.card + NrSpace.xxl
 
-/** Whether the people take the room of the item: from « Chercher », and as long as the search field is in use. */
+/** Whether the people take the room of the item: until someone is picked or while typing a search. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SendToUiState.searches(focus: NrFieldFocus): Boolean {
@@ -62,7 +62,7 @@ private fun SendToUiState.searches(focus: NrFieldFocus): Boolean {
     val keyboard = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current) > 0
     val typing = focus.focused == NrSheetField.Search && keyboard
 
-    return start == SendStart.Search || query.isNotBlank() || typing
+    return typing || picked.isEmpty() && (start == SendStart.Search || query.isNotBlank())
 }
 
 @Composable
