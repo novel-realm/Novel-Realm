@@ -47,10 +47,12 @@ private const val SEARCH_QUERY = "notif"
 private val SEARCH_FOUND: BySelector = By.text("Notifications > Sur cet appareil")
 
 fun UiDevice.openSettings() {
-    enter(SETTINGS_BUTTON, SETTINGS_LIST, "the settings")
+    enter(SETTINGS_BUTTON, SETTINGS_TITLE, "More")
+    enter(SETTINGS_TITLE, SETTINGS_LIST, "the settings")
 }
 
 fun UiDevice.closeSettings() {
+    backTo(By.text("File de téléchargement"), "More")
     backTo(PROFILE_HEADER, "the profile, the settings closed")
 }
 

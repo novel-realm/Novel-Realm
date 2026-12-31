@@ -54,6 +54,9 @@ import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsScreen
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation
 import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
 import com.novelrealm.mobile.feature.settings.hub.SettingsScreen
+import com.novelrealm.mobile.feature.settings.more.MoreNavigation
+import com.novelrealm.mobile.feature.settings.more.MoreRoute
+import com.novelrealm.mobile.feature.settings.more.MoreScreen
 import com.novelrealm.mobile.feature.settings.library.SettingsLibraryNavigation
 import com.novelrealm.mobile.feature.settings.library.SettingsLibraryRoute
 import com.novelrealm.mobile.feature.settings.library.SettingsLibraryScreen
@@ -80,6 +83,8 @@ private val notificationMessages: @Composable () -> PreferenceSection = { messag
 
 /** The settings, Mihon's way: the list of categories, its search, and the category screens, which the root opens. */
 internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
+    screen<MoreRoute>(stack) { nav -> MoreScreen(MoreNavigation(nav.back) { nav.navigate(it.route()) }) }
+
     screen<SettingsRoute>(stack) { nav ->
         val navigation = SettingsNavigation(nav.back, { page -> nav.navigate(page.route()) },
             { nav.navigate(SettingsSearchRoute) })
@@ -210,4 +215,12 @@ private fun SettingsNavigation.Page.route(): NavKey = when (this) {
     SettingsNavigation.Page.Privacy -> PrivacyRoute
     SettingsNavigation.Page.Advanced -> AdvancedSettingsRoute
     SettingsNavigation.Page.About -> AboutRoute
+}
+
+private fun MoreNavigation.Page.route(): NavKey = when (this) {
+    MoreNavigation.Page.Queue -> DownloadQueueRoute
+    MoreNavigation.Page.Categories -> CategoryRoute
+    MoreNavigation.Page.Storage -> StorageSettingsRoute
+    MoreNavigation.Page.Settings -> SettingsRoute
+    MoreNavigation.Page.About -> AboutRoute
 }

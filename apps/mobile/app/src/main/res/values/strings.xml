@@ -2816,8 +2816,10 @@
     <string name="settings_auto_download_title">Automatic downloads</string>
     <string name="settings_download_new_chapters_label">Download new chapters</string>
     <string name="settings_followed_novels_label">Followed novels</string>
+    <string name="settings_more_title">More</string>
+    <string name="settings_private_reading_summary">Pauses progress and reading history</string>
     <string name="settings_downloaded_only_label">Downloaded only</string>
-    <string name="settings_filter_library_novels_label">Filter all library novels</string>
+    <string name="settings_filter_library_novels_label">Filters all entries in your library</string>
     <string name="settings_download_queue_title">Download queue</string>
     <!-- Number of chapters left in the download queue. %1$d: chapters remaining. -->
     <plurals name="settings_download_remaining">

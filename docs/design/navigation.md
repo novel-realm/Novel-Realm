@@ -7,7 +7,7 @@ The following diagram shows the tabs and the first-level screens they open:
 ```mermaid
 flowchart TB
   accTitle: The tabs and the first-level screens of the app
-  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the messages or the search for readers, which opens a public profile, and the Profile opens the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
+  accDescr: The shell holds five tabs, Library, Recents, Explore, Feed and Profile. Library and Recents open a novel or the reader, Explore opens the browse of a source, the global search, the novel of a site and the migration, which the library and a novel open too, the Feed opens a post, the messages or the search for readers, which opens a public profile, and the Profile opens More, which leads to the settings. The browse of a source and the global search open the novel of a site, which gives way to the novel once the server keeps it. A novel opens the reader and its reviews, and the bell of every tab opens the inbox.
   subgraph shell["Shell: the five tabs"]
     library["Library"]
     recents["Recents"]
@@ -27,6 +27,7 @@ flowchart TB
   post["Post"]
   messages["Messages"]
   inbox["Inbox"]
+  more["More"]
   settings["Settings"]
   library --> novel
   library --> reader
@@ -43,7 +44,7 @@ flowchart TB
   feed --> messages
   feed --> readers
   readers --> member
-  profile --> settings
+  profile --> more --> settings
   novel --> reader
   novel --> reviews
   shell -- "Bell" --> inbox
@@ -93,8 +94,11 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Photo gallery | `GalleryRoute` | A photo attached to a post, starting with the one tapped |
 | Messages | `MailboxRoute`, `ConversationRoute`, `NewMessageRoute` | The feed, a profile, a shared post or a message notification |
 | Inbox | `InboxRoute` | The bell of any tab, or the stack of its notifications in the shade |
-| Settings | `SettingsRoute` and its sub-screens | The profile |
+| More | `MoreRoute` | The gear on the profile |
+| Settings | `SettingsRoute` and its sub-screens | More |
 | Web page | `WebViewRoute` | An extension of Explorer, the browse of a source, a failed page of a source, the novel of a site, or the novel of the server whose extension is added |
+
+More holds Downloaded only and Private reading and opens the queue, categories, Data and storage, Settings and About. On tablets, Data and storage opens full screen from More and beside the list from Settings. Search covers the categories of Settings and leaves out the rows of More.
 
 The settings open their own sub-screens: appearance, reader settings, account and profile editing, library, downloads and storage, notifications, privacy and blocked members, advanced settings, about and licences, and a search across all of them. Their routes are declared in `app/navigation/settings/` and `app/root/AppNavHost.kt`. Forward and back navigation between these screens slide along one axis, and a switch of tab fades through in place, as [Design system](design-system.md#movement-and-touch) describes.
 

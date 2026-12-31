@@ -2148,6 +2148,8 @@
     <string name="settings_auto_download_title">Téléchargement automatique</string>
     <string name="settings_download_new_chapters_label">Télécharger les nouveaux chapitres</string>
     <string name="settings_followed_novels_label">Des romans suivis</string>
+    <string name="settings_more_title">Plus</string>
+    <string name="settings_private_reading_summary">Suspend la progression et l’historique</string>
     <string name="settings_downloaded_only_label">Téléchargés uniquement</string>
     <string name="settings_filter_library_novels_label">Filtrer tous les romans de la bibliothèque</string>
     <string name="settings_download_queue_title">File de téléchargement</string>
