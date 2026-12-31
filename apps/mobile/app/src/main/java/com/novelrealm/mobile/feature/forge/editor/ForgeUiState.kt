@@ -6,8 +6,8 @@ import com.novelrealm.mobile.core.carddraw.picture.art.Painting
 import com.novelrealm.mobile.core.data.card.dressing.CardLimits
 import com.novelrealm.mobile.core.data.card.dressing.CardOffer
 import com.novelrealm.mobile.core.data.card.dressing.shown
-import com.novelrealm.mobile.core.data.card.dressing.still
 import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
+import com.novelrealm.mobile.core.data.card.prints.styles.matchingStyle
 import com.novelrealm.mobile.core.data.card.recipe.CardColor
 import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
@@ -103,10 +103,7 @@ internal data class ForgeUiState(
 
     /** The same match gives a saved style its ring and disables keeping it twice. Prefer the one just chosen. */
     val matchingStyle: SavedStyle? by lazy {
-        val card = work?.draft?.recipe ?: return@lazy null
-        val matches = shelf.styles.filter { card.still(it.look) }
-
-        matches.find { it.id == card.look.style } ?: matches.firstOrNull()
+        work?.draft?.recipe?.matchingStyle(shelf.styles)
     }
 
     /** A style chosen in the send menu belongs only to this print. */

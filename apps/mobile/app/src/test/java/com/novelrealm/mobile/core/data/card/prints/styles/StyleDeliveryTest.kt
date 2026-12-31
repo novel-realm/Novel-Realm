@@ -39,6 +39,20 @@ class StyleDeliveryTest {
     private fun styles(disk: CardDisk) = CardStyles(disk, { "Style $it" }) {}
 
     @Test
+    fun keepingTheSameLookTwiceReturnsTheOriginalStyleEvenWithNewFraming() = runTest {
+        val disk = phone()
+        val local = styles(disk)
+        val framed = recipe.copy(picture = recipe.picture.copy(zoom = 50, panX = 80))
+        val saved = requireNotNull(local.keep(framed).dataOrNull())
+        val other = requireNotNull(local.keep(CardRecipe(CardStyle.HALF.look)).dataOrNull())
+        val again = local.keep(recipe.copy(look = saved.look)).dataOrNull()
+
+        assertEquals(saved, again)
+        assertEquals(listOf(other, saved), local.styles.first())
+        assertEquals(2, disk.files.styles().changes.size)
+    }
+
+    @Test
     fun aStyleKeptBeforeTheServerUpdateReachesTheOtherPhoneAfterwards() = runTest {
         val disk = phone()
         val local = styles(disk)

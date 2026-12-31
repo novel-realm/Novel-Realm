@@ -1,7 +1,8 @@
 package com.novelrealm.mobile.feature.card
 
 import android.net.Uri
-import com.novelrealm.mobile.core.data.card.recipe.CardLook
+import com.novelrealm.mobile.core.data.card.prints.styles.SavedStyle
+import com.novelrealm.mobile.core.data.card.prints.styles.matchingStyle
 import com.novelrealm.mobile.core.data.card.shown.ShownCard
 import com.novelrealm.mobile.core.data.communitybook.CommunityBook
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -16,7 +17,7 @@ internal enum class CardMiddle { CUSTOMIZE, KEEP, KEPT }
 internal data class CardUiState(
     val cards: List<ShownCard>,
     val index: Int = 0,
-    val styles: Set<CardLook> = emptySet(),
+    val styles: List<SavedStyle> = emptyList(),
     val task: CardTask? = null,
     val novel: CommunityBook? = null,
     val notice: CardNotice? = null,
@@ -29,19 +30,16 @@ internal data class CardUiState(
 
     val middle: CardMiddle? get() {
         val card = current ?: return null
-        val look = card.source.print?.recipe?.look?.unnamed
+        val recipe = card.source.print?.recipe
 
         return when {
             card.shareable -> CardMiddle.CUSTOMIZE
-            look == null -> null
-            look in styles -> CardMiddle.KEPT
+            recipe == null -> null
+            recipe.matchingStyle(styles) != null -> CardMiddle.KEPT
             else -> CardMiddle.KEEP
         }
     }
 }
-
-/** The look alone: a style kept takes a name of its own, and stays the same style. */
-internal val CardLook.unnamed: CardLook get() = copy(style = "")
 
 internal data class CardNotice(val id: Int, val message: UiText)
 
