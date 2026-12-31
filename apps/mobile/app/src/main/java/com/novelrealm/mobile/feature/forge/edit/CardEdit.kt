@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.card.recipe.CardGlow
 import com.novelrealm.mobile.core.data.card.recipe.CardGround
 import com.novelrealm.mobile.core.data.card.recipe.CardLook
 import com.novelrealm.mobile.core.data.card.recipe.CardMatter
+import com.novelrealm.mobile.core.data.card.recipe.CardMark
 import com.novelrealm.mobile.core.data.card.recipe.CardMoves
 import com.novelrealm.mobile.core.data.card.recipe.CardPen
 import com.novelrealm.mobile.core.data.card.recipe.CardPicture
@@ -16,6 +17,7 @@ import com.novelrealm.mobile.core.data.card.recipe.CardPlace
 import com.novelrealm.mobile.core.data.card.recipe.CardRange
 import com.novelrealm.mobile.core.data.card.recipe.CardRatio
 import com.novelrealm.mobile.core.data.card.recipe.CardSignature
+import com.novelrealm.mobile.core.data.card.recipe.CardText
 import com.novelrealm.mobile.core.data.card.recipe.CardVoice
 
 /** What an edit is made against: the [style] the card came from and the last [ground] that showed a picture. */
@@ -65,7 +67,9 @@ internal sealed interface WordEdit : CardEdit {
     data object Restore : WordEdit
 
     /** A finger over [range] with [pen], null being the eraser. */
-    data class Mark(val range: CardRange, val pen: CardPen?) : WordEdit
+    data class Mark(val range: CardRange, val pen: CardPen?) : WordEdit {
+        fun drawnOn(words: CardText): Boolean = pen != null && CardMark(range.start, range.end, pen) in words.marks
+    }
 
     data class Credit(val line: CreditLine) : WordEdit
 

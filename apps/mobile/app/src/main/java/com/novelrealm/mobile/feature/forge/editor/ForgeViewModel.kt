@@ -137,7 +137,11 @@ internal class ForgeViewModel(
             work.edited(draft, edit.thread, SystemClock.elapsedRealtime())
         }
 
-        if (edit is WordEdit.Mark) viewModelScope.launch { cardStore.marked() }
+        val current = state.value
+
+        if (edit is WordEdit.Mark && !current.shelf.marked && current.recipe?.words?.let(edit::drawnOn) == true) {
+            viewModelScope.launch { cardStore.marked() }
+        }
     }
 
     private fun commit(change: (CardWork) -> CardWork) {

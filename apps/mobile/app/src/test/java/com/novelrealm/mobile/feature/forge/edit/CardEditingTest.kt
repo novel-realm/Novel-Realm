@@ -16,6 +16,7 @@ import com.novelrealm.mobile.core.data.card.recipe.CardSignature
 import com.novelrealm.mobile.core.data.card.recipe.PictureSource
 import com.novelrealm.mobile.core.data.card.store.cards.CardDraft
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,6 +55,21 @@ class CardEditingTest {
 
         assertEquals(CardSignature.LEFT, bare.edited(WordEdit.Credit(CreditLine.TITLE), base).look.signature)
         assertEquals(CardSignature.NONE, bare.edited(WordEdit.Credit(CreditLine.CHAPTER), base).look.signature)
+    }
+
+    @Test
+    fun onlyAStrokeThatLandsOnTheCardRetiresTheMarkingHint() {
+        val card = CardRecipe()
+        val stroke = WordEdit.Mark(CardRange(3, 8), CardPen.PEN)
+        val eraser = stroke.copy(pen = null)
+        val empty = card.edited(eraser, base)
+        val marked = empty.edited(stroke, base)
+
+        assertEquals(card, empty)
+        assertFalse(eraser.drawnOn(empty.words))
+        assertFalse(stroke.drawnOn(empty.words))
+        assertTrue(stroke.drawnOn(marked.words))
+        assertFalse(stroke.drawnOn(marked.edited(stroke, base).words))
     }
 
     @Test
