@@ -9,8 +9,16 @@ class ChapterSentencesTest {
     fun closingQuotesStayWithTheirDialogueAcrossSpacesAndDashes() {
         checkSentences("fr", "« Tu viens !? »", "— Peut-être…", "— Demain.", "« Bien.\u202f»")
         checkSentences("fr", "« Ici ! »", "« Là ? »", "— Non.")
+        checkSentences("fr", "« Il dort. »", "Elle ouvrit la fenêtre.")
         checkSentences("en", "“Wait!”", "Mr. Jones turned.", "’Good night.’", "He left.")
         checkSentences("fr", "D’abord, je n’en crus pas mes yeux.", "Puis…", "Il revint.")
+    }
+
+    @Test
+    fun aTitleStaysWithTheNameInTheMiddleOfASentence() {
+        checkSentences("en", "The young curate came in, however, and Mrs. Westenra asked him to stay for supper.",
+            "Dr. Seward left.")
+        checkSentences("fr", "Il salua M. Durand.", "Il sourit.")
     }
 
     @Test
@@ -25,6 +33,7 @@ class ChapterSentencesTest {
     fun aHeadingAnUnfinishedLineAndASystemWindowCanStandAlone() {
         checkSentences("en", "Chapter Five")
         checkSentences("en", "[System: Level up!]", "A light appeared")
+        checkSentences("en", "[Quest complete]", "A light appeared.")
         checkSentences("en", "At dawn...", "The road was empty")
     }
 

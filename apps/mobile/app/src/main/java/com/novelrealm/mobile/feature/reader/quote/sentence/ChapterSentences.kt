@@ -52,28 +52,29 @@ private fun List<IntRange>.nearest(offset: Int): IntRange? {
 
 private const val WORD_JOINER = '\u2060'
 private const val PARAGRAPH_SEPARATOR = '\u2029'
-private val title = Pattern.compile("""\bMr\.""")
-private val dialogueGap = Pattern.compile("""(?<=[.!?…»”’\]])[\p{Zs}\t]+(?=[»”’\]«—–])""")
+private val title = Pattern.compile("""\b(?:Mr|Mrs|Ms|Dr|Prof|M)\.""")
+private val sentenceGap = Pattern.compile("""(?<=[.!?…»”’\]])[\p{Zs}\t]+""")
 
 /**
  * Keep the iterator's UTF-16 offsets in the original text. A title continues into its name, an ellipsis can end
- * a sentence, and the space inside a closing guillemet belongs inside the sentence. A dialogue dash or an opening
- * quote after a stop starts the next sentence even on platforms that treat it as continuation punctuation.
+ * a sentence, and spaces inside a closing guillemet stay inside the sentence. Dialogue can start with a dash
+ * or a quote, and a bracketed system message can end without a stop before the narration resumes.
  */
 private fun String.forSentenceBreaks(): String {
     val letters = replace('…', '.').toCharArray()
     // Reuse each matcher. Restarting a search at each match copies the paragraph on Android.
     val titles = title.matcher(this)
-    val gaps = dialogueGap.matcher(this)
+    val gaps = sentenceGap.matcher(this)
 
     while (titles.find()) letters[titles.end() - 1] = WORD_JOINER
 
     while (gaps.find()) {
-        val mark = gaps.end()
-        val opens = this[mark] in "«—–" || this[mark] == '’' && getOrNull(mark + 1)?.isLetter() == true
+        val next = getOrNull(gaps.end()) ?: break
+        val dialogue = next in "«“‘—–" || next == '’' && getOrNull(gaps.end() + 1)?.isLetter() == true
+        val afterWindow = this[gaps.start() - 1] == ']' && (next.isUpperCase() || next == '[')
 
-        if (opens) letters[mark - 1] = PARAGRAPH_SEPARATOR
-        else letters.fill(WORD_JOINER, gaps.start(), mark)
+        if (dialogue || afterWindow) letters[gaps.end() - 1] = PARAGRAPH_SEPARATOR
+        else if (next in "»”’]") letters.fill(WORD_JOINER, gaps.start(), gaps.end())
     }
 
     return letters.concatToString()
