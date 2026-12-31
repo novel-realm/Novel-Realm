@@ -1,14 +1,19 @@
 package com.novelrealm.mobile.feature.messages.settings
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import com.novelrealm.client.api.MessagingSettingsApi
 import com.novelrealm.client.model.AudienceChoice
 import com.novelrealm.client.model.EffectiveAudience
 import com.novelrealm.client.model.MessagingSettingsRequest
 import com.novelrealm.client.model.MessagingSettingsResponse
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.messages.MessagingSettingsRepository
-import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
-import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
-import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 import com.novelrealm.mobile.testing.SCREENSHOT_DEVICE
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
@@ -29,9 +34,14 @@ class MessageSettingsScreenTest {
 
     private val account = CompletableDeferred<MessagingSettingsResponse>()
     private val patches = mutableListOf<MessagingSettingsRequest>()
+    private var reads = 0
     private var refusing = false
     private val api = object : MessagingSettingsApi {
-        override suspend fun settings(): MessagingSettingsResponse = account.await()
+        override suspend fun settings(): MessagingSettingsResponse {
+            reads++
+
+            return account.await()
+        }
 
         override suspend fun update(messagingSettingsRequest: MessagingSettingsRequest): MessagingSettingsResponse {
             patches += messagingSettingsRequest
@@ -42,15 +52,21 @@ class MessageSettingsScreenTest {
         }
     }
 
-    private var section = PreferenceSection()
+    private val model by lazy { MessageSettingsViewModel(MessagingSettingsRepository(api)) }
 
-    private val preview get() = (section.rows.single() as Preference.Group).items.single() as Preference.Switch
+    private val preview get() = row(R.string.messages_settings_notification_preview)
 
-    private fun show() {
-        val model = MessageSettingsViewModel(MessagingSettingsRepository(api))
-        screen.show {
-            section = messageNotificationScreen(model)
-        }
+    private fun row(title: Int) = screen.compose.onNodeWithText(screen.compose.activity.getString(title))
+
+    private fun show() = screen.show { MessageSettingsScreen(MessageSettingsNavigation {}, viewModel = model) }
+
+    private fun refusePreviews() {
+        show()
+        answer()
+        refusing = true
+        preview.performClick()
+        screen.compose.waitForIdle()
+        refusing = false
     }
 
     private fun answer() {
@@ -76,41 +92,44 @@ class MessageSettingsScreenTest {
 
     @Test
     fun aRefusedChangeIsSentAgainByTheRetry() {
-        show()
-        answer()
-        refusing = true
-        screen.compose.runOnIdle { preview.onChange(true) }
-        screen.compose.waitForIdle()
+        refusePreviews()
+        preview.assertIsOff()
 
-        refusing = false
-        screen.compose.runOnIdle { checkNotNull(section.feedback.banner?.action).onClick() }
+        row(R.string.common_retry).performClick()
         screen.compose.waitForIdle()
 
         assertEquals(List(2) { MessagingSettingsRequest(pushPreviews = true) }, patches)
-        assertEquals(true, preview.checked)
-        assertEquals(NrScreenFeedback.Ready, section.feedback)
+        preview.assertIsOn()
+        row(R.string.common_retry).assertDoesNotExist()
     }
 
     @Test
-    fun thePreviewShowsTheServerDefaultDisabledUntilTheAccountAnswers() {
-        show()
+    fun comingBackReadsTheSettingsAndGivesTheRefusedChangeUp() {
+        refusePreviews()
 
-        assertEquals(listOf(true, true, false), listOf(preview.visible, preview.checked, preview.options.enabled))
+        with(screen.compose.activityRule.scenario) {
+            moveToState(Lifecycle.State.CREATED)
+            moveToState(Lifecycle.State.RESUMED)
+        }
 
-        answer()
-
-        assertEquals(listOf(true, false, true), listOf(preview.visible, preview.checked, preview.options.enabled))
-    }
-
-    @Test
-    fun thePreviewIsChangedFromTheNotifications() {
-        show()
-        answer()
-
-        screen.compose.runOnIdle { preview.onChange(true) }
         screen.compose.waitForIdle()
 
+        assertEquals(2, reads)
         assertEquals(listOf(MessagingSettingsRequest(pushPreviews = true)), patches)
-        assertEquals(true, preview.checked)
+        preview.assertIsOff()
+        row(R.string.common_retry).assertDoesNotExist()
+    }
+
+    @Test
+    fun thePageHoldsTheThreeSettingsOfThePrivateMessages() {
+        show()
+        answer()
+
+        row(R.string.notification_channel_direct_title).assertIsDisplayed()
+        row(R.string.messages_settings_who_can_write).assertIsEnabled()
+        row(R.string.messages_settings_read_receipts).assertIsOn()
+        preview.assertIsOff().performClick().assertIsOn()
+
+        assertEquals(listOf(MessagingSettingsRequest(pushPreviews = true)), patches)
     }
 }

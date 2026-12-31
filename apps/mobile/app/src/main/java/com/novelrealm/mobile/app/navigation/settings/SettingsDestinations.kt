@@ -14,7 +14,6 @@ import com.novelrealm.mobile.core.ui.navigation.dialogScreen
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_PANE
 import com.novelrealm.mobile.core.ui.settings.PREFERENCE_TARGET
-import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 import com.novelrealm.mobile.feature.account.security.AccountNavigation
 import com.novelrealm.mobile.feature.account.security.AccountRoute
 import com.novelrealm.mobile.feature.account.security.AccountScreen
@@ -26,7 +25,6 @@ import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
-import com.novelrealm.mobile.feature.messages.settings.messageNotificationScreen
 import com.novelrealm.mobile.feature.messages.settings.MessageSettingsRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.profile.edit.EditProfileRoute
@@ -78,9 +76,6 @@ import com.novelrealm.mobile.feature.settings.storage.StorageSettingsNavigation
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsRoute
 import com.novelrealm.mobile.feature.settings.storage.StorageSettingsScreen
 
-/** Whether a notification shows the text of a message, which the messages own too. */
-private val notificationMessages: @Composable () -> PreferenceSection = { messageNotificationScreen() }
-
 /** The settings, Mihon's way: the list of categories, its search, and the category screens, which the root opens. */
 internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack, onLogout: () -> Unit) {
     screen<MoreRoute>(stack) { nav -> MoreScreen(MoreNavigation(nav.back) { nav.navigate(it.route()) }) }
@@ -101,9 +96,7 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
 
     privacyDestinations(stack)
 
-    screen<NotificationSettingsRoute>(stack) { nav ->
-        NotificationSettingsScreen(nav.back, messages = notificationMessages)
-    }
+    screen<NotificationSettingsRoute>(stack) { nav -> NotificationSettingsScreen(nav.back) }
 
     screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(DownloadSettingsNavigation(nav.back)) }
     screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.storageNavigation(nav.back)) }
@@ -173,7 +166,7 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
         SettingsNavigation.Page.Account -> AccountScreen(AccountNavigation(null, nav.back, onLogout,
             { nav.navigate(EditProfileRoute) }))
-        SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null, messages = notificationMessages)
+        SettingsNavigation.Page.Notifications -> NotificationSettingsScreen(null)
         SettingsNavigation.Page.Privacy -> PrivacyScreen(nav.privacyNavigation(null))
         SettingsNavigation.Page.Advanced -> AdvancedSettingsScreen(null, { nav.navigate(ClearDatabaseRoute) })
         SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })

@@ -22,22 +22,16 @@ import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
-import com.novelrealm.mobile.core.ui.settings.PreferenceSection
 
-/**
- * What the system and the app notify, then what [messages] lends of the messages. [onBack] is null beside the list of
- * the settings on a tablet, which has no way back.
- */
+/** What the system and the app notify. [onBack] is null beside the list of the settings on a tablet. */
 @Composable
 internal fun NotificationSettingsScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier,
-    viewModel: NotificationSettingsViewModel = viewModel(factory = NotificationSettingsViewModel.Factory),
-    messages: @Composable () -> PreferenceSection = { PreferenceSection() }) {
+    viewModel: NotificationSettingsViewModel = viewModel(factory = NotificationSettingsViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val rows = notificationPreferences(deviceNotifications(), state, notificationSettingsLabels(), viewModel::onAction)
-    val lent = messages()
 
     PreferenceScaffold(NrTopBarSpec(stringResource(R.string.settings_notifications_title), onBack),
-        rows + lent.rows, modifier, lent.feedback)
+        notificationPreferences(deviceNotifications(), state, notificationSettingsLabels(), viewModel::onAction),
+        modifier)
 }
 
 /** The notifications the system lets the app post, by category, opened in the settings of the system. */
