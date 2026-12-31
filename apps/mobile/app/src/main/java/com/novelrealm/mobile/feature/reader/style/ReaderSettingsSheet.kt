@@ -52,8 +52,7 @@ import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preferencescreen.PreferenceRow
 import com.novelrealm.mobile.core.designsystem.row.ListGroupHeader
-import com.novelrealm.mobile.core.designsystem.row.NrListRow
-import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
+import com.novelrealm.mobile.feature.reader.settings.resetPreference
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.sheet.AdaptiveSheet
 import com.novelrealm.mobile.core.designsystem.spacing.NrLayout
@@ -77,7 +76,7 @@ internal fun ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: ReaderSettings
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: ReaderSettingsUpdate,
-    onReset: () -> Unit, onDismiss: () -> Unit) {
+    onReset: () -> Unit, onDismiss: () -> Unit, resetId: Long? = null) {
     val appearance = this
     val title = stringResource(R.string.reader_style_title)
     val exit = rememberSheetExit(onDismiss)
@@ -95,8 +94,7 @@ internal fun NrAppearance.ReaderSettingsSheet(prefs: ReaderSettings, onUpdate: R
                     PaperChoices(prefs.theme) { theme -> onUpdate { it.copy(theme = theme) } }
                     appearance.ReaderTypography(prefs, onUpdate)
                     ReaderSwitches(prefs, onUpdate)
-                    appearance.NrListRow(NrRowSpec(stringResource(R.string.reader_settings_reset_label),
-                        enabled = prefs != ReaderSettings.DEFAULT, onClick = onReset))
+                    PreferenceRow(resetPreference(prefs, resetId, onReset), highlighted = false)
                 }
             }
         }

@@ -34,6 +34,7 @@ import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
+import com.novelrealm.mobile.feature.reader.settings.ReaderSettingsEditor
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.reader.page.Community
@@ -71,17 +72,18 @@ class ReaderViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val readerRepository: ReaderRepository,
     private val readerProgressRepository: ReaderProgressRepository,
-    private val readerPreferences: ReaderPreferences,
+    readerPreferences: ReaderPreferences,
     sessionStore: SessionStore,
     private val anchorRepository: AnchorRepository,
 ) : ViewModel() {
 
+    private val editor = ReaderSettingsEditor(readerPreferences)
     private val route = savedStateHandle.toRoute<ReaderRoute>()
     private val reading = MutableStateFlow(ReaderUiState(route = route, preferences = readerPreferences.settings(),
         askedQuoteId = route.quoteId.takeUnless { savedStateHandle.passageOpened }))
 
-    val uiState: StateFlow<ReaderUiState> = combine(reading, readerPreferences.settingsChanges()) { state, settings ->
-        state.copy(preferences = settings)
+    val uiState: StateFlow<ReaderUiState> = combine(reading, editor.changes) { state, (settings, resetId) ->
+        state.copy(preferences = settings, resetId = resetId)
     }.tracedUntilFirst(TraceSection.ReaderFirst) { !it.isLoading }
         .stateIn(viewModelScope, SharingStarted.Eagerly, reading.value)
 
@@ -123,7 +125,10 @@ class ReaderViewModel(
 
             is ReaderAction.Heard -> reading.update { it.heard(action, ++noticeId) }
             ReaderAction.RetryCommunity -> viewModelScope.launch { gate.retry(opened) }
-            else -> readerPreferences.apply(action)
+            is ReaderAction.UpdatePreferences -> editor.update(action.transform)
+            ReaderAction.ResetPreferences -> editor.reset()
+            is ReaderAction.UndoReset -> editor.resolve(action.id, undo = true)
+            else -> Unit
         }
     }
 

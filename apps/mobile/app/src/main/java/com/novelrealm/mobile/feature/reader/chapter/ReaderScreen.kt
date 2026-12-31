@@ -254,7 +254,8 @@ private fun BoxScope.ReaderOverlayPanel(
     if (screen.chrome.settingsOpen) {
         appearance.ReaderSettingsSheet(prefs = uiState.preferences,
             onUpdate = { onAction(ReaderAction.UpdatePreferences(it)) },
-            onReset = { onAction(ReaderAction.ResetPreferences) }, onDismiss = screen.chrome::closeSettings)
+            onReset = { onAction(uiState.resetId?.let(ReaderAction::UndoReset) ?: ReaderAction.ResetPreferences) },
+            onDismiss = screen.chrome::closeSettings, resetId = uiState.resetId)
     }
 
     // The comments of the chapter are asked for once its end comes near.

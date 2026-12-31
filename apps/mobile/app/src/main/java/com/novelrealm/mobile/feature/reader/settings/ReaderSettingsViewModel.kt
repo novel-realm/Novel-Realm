@@ -10,7 +10,6 @@ import com.novelrealm.client.model.SpoilerMode
 import com.novelrealm.mobile.core.data.account.MemberRepository
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
-import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,21 +28,18 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
  * so that the web and the app agree.
  */
 class ReaderSettingsViewModel(
-    private val preferences: ReaderPreferences,
+    preferences: ReaderPreferences,
     private val members: MemberRepository,
     private val base: BasePreferences,
 ) : ViewModel() {
 
-    private var sequence = 0L
-    private val reset = MutableStateFlow<Pair<Long, ReaderSettings>?>(null)
+    private val editor = ReaderSettingsEditor(preferences)
     private val spoilers = MutableStateFlow(SpoilerSetting())
     private var attempt: () -> Unit = ::readSpoilers
 
     val uiState: StateFlow<ReaderSettingsUiState> =
-        combine(preferences.settingsChanges(), reset, spoilers, base.incognitoMode.changes()) {
-            settings, previous, spoiler, privateReading ->
-            val resetId = previous?.first?.takeIf { settings == ReaderSettings.DEFAULT }
-
+        combine(editor.changes, spoilers, base.incognitoMode.changes()) {
+            (settings, resetId), spoiler, privateReading ->
             ReaderSettingsUiState(settings, resetId, spoiler.mode, spoiler.error, privateReading)
         }
         .stateIn(
@@ -58,19 +54,9 @@ class ReaderSettingsViewModel(
 
     fun onAction(action: ReaderSettingsAction) {
         when (action) {
-            is ReaderSettingsAction.Update -> {
-                reset.value = null
-                preferences.update(action.transform)
-            }
-            ReaderSettingsAction.Reset -> {
-                val previous = preferences.settings()
-
-                if (previous != ReaderSettings.DEFAULT) {
-                    reset.value = ++sequence to previous
-                    preferences.set(ReaderSettings.DEFAULT)
-                }
-            }
-            is ReaderSettingsAction.ResolveReset -> resolve(action)
+            is ReaderSettingsAction.Update -> editor.update(action.transform)
+            ReaderSettingsAction.Reset -> editor.reset()
+            is ReaderSettingsAction.ResolveReset -> editor.resolve(action.id, action.undo)
             is ReaderSettingsAction.Spoilers -> chooseSpoilers(action.mode)
             ReaderSettingsAction.RetrySpoilers -> attempt()
             is ReaderSettingsAction.PrivateReading -> base.incognitoMode.set(action.enabled)
@@ -101,16 +87,6 @@ class ReaderSettingsViewModel(
                 spoilers.value = SpoilerSetting(previous, result)
             }
         }
-    }
-
-    private fun resolve(action: ReaderSettingsAction.ResolveReset) {
-        val entry = reset.value ?: return
-
-        if (entry.first != action.id) return
-
-        reset.value = null
-
-        if (action.undo && preferences.settings() == ReaderSettings.DEFAULT) preferences.set(entry.second)
     }
 
     companion object {

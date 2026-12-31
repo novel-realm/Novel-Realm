@@ -468,5 +468,13 @@ class ReaderViewModelTest {
 
         assertEquals(ReaderSettings.DEFAULT, store.settings())
         assertEquals(ReaderSettings.DEFAULT, viewModel.uiState.value.preferences)
+
+        val reset = requireNotNull(viewModel.uiState.value.resetId)
+
+        viewModel.onAction(ReaderAction.UndoReset(reset))
+
+        assertNull(viewModel.uiState.value.resetId)
+        assertEquals(LARGE_FONT_SIZE, viewModel.uiState.value.preferences.fontSize)
+        assertEquals(LARGE_FONT_SIZE, store.settings().fontSize)
     }
 }

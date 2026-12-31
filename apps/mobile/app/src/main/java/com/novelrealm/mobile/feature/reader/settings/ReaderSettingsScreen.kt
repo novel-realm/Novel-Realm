@@ -111,12 +111,19 @@ internal fun readerPreferences(state: ReaderSettingsUiState, onAction: (ReaderSe
                 spoilerPreference(state, onAction),
                 Preference.Info(stringResource(R.string.reader_settings_spoiler_info)),
             )),
-        Preference.Text(stringResource(if (reset == null) R.string.reader_settings_reset_label
-            else R.string.reader_settings_reset_cancel_label),
-            PreferenceOptions(enabled = reset != null || !state.isDefault), onClick = {
-                onAction(reset?.let { ReaderSettingsAction.ResolveReset(it, true) } ?: ReaderSettingsAction.Reset)
-            }),
+        resetPreference(prefs, reset) {
+            onAction(reset?.let { ReaderSettingsAction.ResolveReset(it, true) } ?: ReaderSettingsAction.Reset)
+        },
     )
+}
+
+@Composable
+internal fun resetPreference(prefs: ReaderSettings, resetId: Long?, onClick: () -> Unit): Preference.Text {
+    val label = if (resetId == null) R.string.reader_settings_reset_label
+        else R.string.reader_settings_reset_cancel_label
+
+    return Preference.Text(stringResource(label),
+        PreferenceOptions(enabled = resetId != null || prefs != ReaderSettings.DEFAULT), onClick = onClick)
 }
 
 /** The row shows disabled until the account has told its setting. */
