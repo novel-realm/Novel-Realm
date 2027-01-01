@@ -42,6 +42,8 @@ import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.data.startup.AppFolders
 import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.sitenetwork.checks.MemberCheck
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.images.ImageCalls
 import com.novelrealm.mobile.core.sitenetwork.images.SourceClients
@@ -75,6 +77,7 @@ internal class ExtensionsGraph(
     private val scope: CoroutineScope,
     val sourcePreferences: SourcePreferences,
     private val networkPreferences: NetworkPreferences,
+    private val isShown: () -> Boolean,
 ) {
 
     private val appContext: Context = context.applicationContext
@@ -89,6 +92,14 @@ internal class ExtensionsGraph(
 
         SiteNetwork(SiteNetworkConfig(appContext, cache, doh, userAgent, verbose))
     }
+
+    /** The check of a site the member is asked to pass, which the root of the app shows. */
+    val memberCheck: MemberCheck by lazy {
+        MemberCheck(network.cookieJar) { isShown() && WebViewSupport.isAvailable(appContext) }
+    }
+
+    /** What an extension asks when its site answers with a check. A step that comes first is tried first. */
+    val siteChecks: SiteChecks by lazy { SiteChecks(listOf(memberCheck), scope) }
 
     val browsingStore: SiteBrowsingStore by lazy {
         SiteBrowsingStore(appContext, network, Dispatchers.Main, Dispatchers.IO)

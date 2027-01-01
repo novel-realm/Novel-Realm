@@ -24,6 +24,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -39,14 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.novelrealm.mobile.BuildConfig
+import com.novelrealm.mobile.core.sitenetwork.checks.isCloudflarePage
 import com.novelrealm.mobile.core.sitenetwork.webview.html
 import com.novelrealm.mobile.core.sitenetwork.webview.setDefaultSettings
 import com.novelrealm.mobile.core.sitenetwork.webview.setUserAgent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-/** What Mihon reads in a page to offer its help: the script and the footer of a Cloudflare check. */
-private val CHALLENGE_MARKERS = listOf("window._cf_chl_opt", "Ray ID is")
+import kotlinx.coroutines.withContext
 
 internal data class WebPageEvents(
     val onPage: (url: String, title: String?) -> Unit,
@@ -71,6 +72,9 @@ internal class WebPageState(private var saved: Bundle? = null) {
 
     private var view: WebView? = null
 
+    // Chromium shows a page of its own in place of one it could not load, under the address asked for.
+    private var failed = false
+
     fun back() {
         view?.takeIf { it.canGoBack() }?.goBack()
     }
@@ -81,6 +85,14 @@ internal class WebPageState(private var saved: Bundle? = null) {
 
     fun reload() {
         view?.reload()
+    }
+
+    /** The address and the HTML of the page, null while it loads and when it could not. */
+    suspend fun content(): Pair<String, String>? {
+        val webView = view?.takeUnless { loading || failed } ?: return null
+        val url = webView.url ?: return null
+
+        return url to webView.html()
     }
 
     internal fun attach(webView: WebView?) {
@@ -98,6 +110,15 @@ internal class WebPageState(private var saved: Bundle? = null) {
 
     /** What the WebView keeps of itself for the one built after the activity, through the state the activity saves. */
     internal fun save(): Bundle? = view?.let { webView -> Bundle().also(webView::saveState) } ?: saved
+
+    internal fun onError() {
+        failed = true
+    }
+
+    internal fun onStarted(webView: WebView) {
+        failed = false
+        follow(webView, loading = true)
+    }
 
     internal fun follow(webView: WebView, loading: Boolean = this.loading) {
         this.loading = loading
@@ -150,7 +171,7 @@ private class PageClient(
 ) : WebViewClient() {
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-        page.follow(view, loading = true)
+        page.onStarted(view)
         url?.let { events.onPage(it, null) }
     }
 
@@ -160,8 +181,12 @@ private class PageClient(
         scope.launch {
             val html = view.html()
 
-            events.onChecked(CHALLENGE_MARKERS.any { it in html })
+            events.onChecked(withContext(Dispatchers.Default) { isCloudflarePage(html) })
         }
+    }
+
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+        if (request.isForMainFrame) page.onError()
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {

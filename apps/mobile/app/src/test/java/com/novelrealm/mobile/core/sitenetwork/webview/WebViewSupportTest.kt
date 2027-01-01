@@ -74,6 +74,13 @@ class WebViewSupportTest {
     }
 
     @Test
+    fun theHtmlOfAPageComesOutOfTheStringItsScriptReturns() {
+        assertEquals("<title>L\u2019\u00c9t\u00e9 \"1\"</title>", """"\u003Ctitle>L\u2019Été \"1\"\u003C/title>"""".unquoted())
+        assertEquals("", "null".unquoted())
+        assertEquals("", "".unquoted())
+    }
+
+    @Test
     fun theUserAgentOfAWebViewIsTheOneItIsGiven() {
         val webView = WebView(context)
 

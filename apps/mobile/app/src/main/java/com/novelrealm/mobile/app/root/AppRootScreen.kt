@@ -48,6 +48,7 @@ import com.novelrealm.mobile.feature.auth.stage.AuthScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
+import com.novelrealm.mobile.feature.webview.check.SiteCheckScreen
 import java.net.URI
 
 /**
@@ -101,6 +102,7 @@ fun AppRootScreen(
             val terms by viewModel.terms.collectAsStateWithLifecycle()
             terms?.let { CommunityTermsPanel(it, viewModel::acceptRules) }
 
+            SiteCheckScreen()
             AppUpdatePanel()
             NotificationPermissionPanel(canAsk = uiState.isSignedIn && update.offer == null)
         }

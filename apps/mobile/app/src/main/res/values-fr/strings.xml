@@ -2140,6 +2140,7 @@
     <string name="webview_clear_cookies_label">Effacer les cookies</string>
     <string name="webview_cloudflare_title">Vérification Cloudflare</string>
     <string name="webview_cloudflare_message">Terminez la vérification sur cette page, puis revenez en arrière et réessayez.</string>
+    <string name="webview_site_check_title">Vérification sur %1$s</string>
     <string name="webview_unavailable_title">WebView est requis</string>
     <string name="webview_unavailable_message">Installez ou activez Android System WebView pour ouvrir cette page.</string>
     <string name="settings_blocked_members_title">Membres bloqués</string>

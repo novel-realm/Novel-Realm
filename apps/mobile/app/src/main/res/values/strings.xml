@@ -2808,6 +2808,7 @@
     <string name="webview_clear_cookies_label">Clear cookies</string>
     <string name="webview_cloudflare_title">Cloudflare check</string>
     <string name="webview_cloudflare_message">Complete the check on this page, then go back and try again.</string>
+    <string name="webview_site_check_title">Check on %1$s</string>
     <string name="webview_unavailable_title">WebView is required</string>
     <string name="webview_unavailable_message">Install or turn on Android System WebView to open this page.</string>
     <string name="settings_blocked_members_title">Blocked members</string>
