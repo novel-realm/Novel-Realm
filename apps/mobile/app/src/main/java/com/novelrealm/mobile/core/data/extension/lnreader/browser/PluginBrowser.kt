@@ -37,30 +37,21 @@ internal fun interface PluginBrowser {
     suspend fun open(address: HttpUrl, options: BrowseOptions): BrowsedPage
 }
 
-/**
- * Opens the page at [address]. When the site shows a check in its place, [checks] get past it and the page opens
- * again, once, as `fetch` does.
- *
- * @throws BrowserCheckException when the check was not passed, or when the site shows it again
- */
+/** Reopens the same page with its original options after each successful check. */
 internal suspend fun PluginBrowser.openThroughChecks(
     address: HttpUrl,
     options: BrowseOptions,
     checks: SiteChecks,
 ): BrowsedPage {
-    val first = open(address, options)
+    val attempt = checks.Attempt()
 
-    if (!first.isCheck) return first
+    while (true) {
+        val page = open(address, options)
 
-    val check = SiteCheck(first.url.toHttpUrlOrNull() ?: address, options.userAgent)
+        if (!page.isCheck) return page
 
-    if (!checks.pass(check)) throw BrowserCheckException(first.url)
+        val check = SiteCheck(page.url.toHttpUrlOrNull() ?: address, options.userAgent)
 
-    val second = open(address, options)
-
-    if (!second.isCheck) return second
-
-    checks.didNotHelp(check)
-
-    throw BrowserCheckException(second.url)
+        if (!attempt.pass(check)) throw BrowserCheckException(check.url.toString())
+    }
 }

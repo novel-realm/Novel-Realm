@@ -13,31 +13,44 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
-/**
- * Sends [request] and lets [read] consume the answer whatever its code. When the site answers with a check in
- * place of the page, [checks] get past it and the request leaves again, once.
- *
- * @throws BrowserCheckException when the check was not passed, or when the site answers with it again
- */
+/** Reads an extension response, preserving its HTTP status and cancelling a slow read with the caller. */
 suspend fun <T> OkHttpClient.callThroughChecks(
     request: Request,
     checks: SiteChecks,
     reading: CoroutineDispatcher = Dispatchers.IO,
     read: (Response) -> T,
 ): T {
-    var retried = false
+    val (call, response) = checkedResponse(request, checks, reading)
+
+    return response.use { call.readOn(reading) { read(it) } }
+}
+
+/**
+ * The caller owns the final response. A check must be closed before waiting for a browser, outside the call timeout.
+ * A site can return its check with 200 and a cache lifetime: a replay must reach the site.
+ */
+internal suspend fun OkHttpClient.checkedResponse(
+    request: Request,
+    checks: SiteChecks,
+    reading: CoroutineDispatcher = Dispatchers.IO,
+): Pair<Call, Response> {
+    val attempt = checks.Attempt()
+    val first = request.newBuilder().tag(SiteChecks::class.java, checks).build()
+    var next = first
 
     while (true) {
-        val call = newCall(request)
-        val check = call.await().use { response ->
-            call.readOn(reading) { response.siteCheck() } ?: return call.readOn(reading) { read(response) }
+        val call = newCall(next)
+        val response = call.await()
+        val check = runCatching { call.readOn(reading) { response.siteCheck() } }
+            .onFailure { response.close() }.getOrThrow() ?: return call to response
+
+        response.close()
+
+        if (request.body?.isOneShot() == true || !attempt.pass(check)) {
+            throw BrowserCheckException(check.url.toString())
         }
 
-        if (retried) checks.didNotHelp(check)
-
-        if (retried || !checks.pass(check)) throw BrowserCheckException(check.url.toString())
-
-        retried = true
+        next = first.newBuilder().addHeader("Cache-Control", "no-cache").build()
     }
 }
 

@@ -22,7 +22,10 @@ package com.novelrealm.mobile.core.sitenetwork.sites
 
 import android.content.Context
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareCheck
 import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareInterceptor
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.HiddenWebView
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.dns.dnsOverHttps
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.HostRateLimits
@@ -64,25 +67,25 @@ class SiteNetwork(private val config: SiteNetworkConfig) {
 
     val userAgent: SiteUserAgent get() = config.userAgent
 
-    // The order of Mihon: no exception but an IOException leaves the chain, every request has a user agent, and a
-    // challenge is solved before the budget of the host counts the request again. A source adds its own interceptors
-    // after these with `client.newBuilder()`.
-    val client: OkHttpClient by lazy {
-        browser.newBuilder()
-            .addInterceptor(CloudflareInterceptor(config.context, cookieJar, config.userAgent::current,
-                config.log ?: {}))
-            .addInterceptor(RateLimitInterceptor(rateLimits))
-            .addNetworkInterceptor(HttpsOnlyInterceptor())
-            .build()
+    internal val hiddenCheck by lazy {
+        val browser = HiddenWebView(config.context, cookieJar, config.userAgent::current)
+
+        CloudflareCheck(cookieJar, browser, config.log ?: {})
     }
 
-    /**
-     * The client an extension of a repository reads its site with: that of the sources, but it reads plain http too,
-     * and a check the site answers with comes back as it is, for the engine to hand to `SiteChecks`.
-     */
-    val extensionClient: OkHttpClient by lazy {
-        browser.newBuilder().addInterceptor(RateLimitInterceptor(rateLimits)).build()
-    }
+    /** The index, repositories, files and images with no known source never ask for a page on screen. */
+    val client: OkHttpClient by lazy { sourceClient() }
+
+    /** The sources in the app read over HTTPS. Their calls can wait for the member in the calling coroutine. */
+    internal fun sourceClient(checks: SiteChecks? = null): OkHttpClient =
+        siteBuilder(checks).addNetworkInterceptor(HttpsOnlyInterceptor()).build()
+
+    /** An extension can read plain HTTP too. Its engine hands pages to the checks and its covers use raw calls. */
+    val extensionClient: OkHttpClient by lazy { siteBuilder(null).build() }
+
+    private fun siteBuilder(checks: SiteChecks?) = browser.newBuilder()
+        .addInterceptor(CloudflareInterceptor(hiddenCheck, checks))
+        .addInterceptor(RateLimitInterceptor(rateLimits))
 
     // What both clients share, their connections and their cache included.
     private val browser: OkHttpClient by lazy {

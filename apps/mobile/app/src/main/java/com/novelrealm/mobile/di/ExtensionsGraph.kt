@@ -81,9 +81,8 @@ private const val SITE_LOG_TAG = "Sites"
 /**
  * What reading the novel sites needs, apart from the API: the client of the sites with its network settings and what
  * the device keeps of the visits, the index of the extensions and the sources of those the member added, what Explorer
- * reads of them, and the cache of the texts of the chapters read from the sites. The index and every source go through
- * that one client, so through its user agent, Cloudflare, cookies and budget per host. The client reads the settings
- * once, when built.
+ * reads of them, and the cache of the texts of the chapters read from the sites. The sources share the user agent,
+ * site checks, cookies and budget per host. The network reads the settings once, when built.
  */
 internal class ExtensionsGraph(
     context: Context,
@@ -112,8 +111,8 @@ internal class ExtensionsGraph(
         MemberCheckStore(network.cookieJar) { isShown() && WebViewSupport.isAvailable(appContext) }
     }
 
-    /** What an extension asks when its site answers with a check. A step that comes first is tried first. */
-    val siteChecks: SiteChecks by lazy { SiteChecks(listOf(memberCheckStore), scope) }
+    /** One check per host for all sources, the hidden browser first. */
+    val siteChecks: SiteChecks by lazy { SiteChecks(listOf(network.hiddenCheck, memberCheckStore), scope) }
 
     val browsingStore: SiteBrowsingStore by lazy {
         SiteBrowsingStore(appContext, network, Dispatchers.Main, Dispatchers.IO)
@@ -133,7 +132,7 @@ internal class ExtensionsGraph(
     // a site whose source fails to build is left out and logged, as Mihon logs an extension that fails to load.
     val sourceRegistry: SourceRegistry by lazy {
         val factory = SourceFactory(
-            network.client,
+            network.sourceClient(siteChecks),
             File(folders.cache, "source_filters"),
             scope,
             budgets = network.rateLimits::limit,

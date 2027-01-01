@@ -13,7 +13,7 @@ private val PAGE_TYPES = setOf("html", "xhtml+xml")
  * A check a site answered with in place of the page asked for: the address [url] that shows it in a browser, and the
  * [userAgent] of the request, since a site ties what it grants to the browser that earned it.
  */
-data class SiteCheck(val url: HttpUrl, val userAgent: String?)
+data class SiteCheck(val url: HttpUrl, val userAgent: String?, val referer: String? = null)
 
 /**
  * The check this answer is, null when it is the page asked for or another failure. The answer stays whole for its
@@ -24,7 +24,7 @@ fun Response.siteCheck(): SiteCheck? {
     val check = isChallenge(this) || holdsPage() && isCheckPage(peekBody(HEAD_BYTES).string())
     val address = if (request.method == "GET") request.url else request.url.newBuilder("/")?.build()
 
-    return address?.takeIf { check }?.let { SiteCheck(it, request.header("User-Agent")) }
+    return address?.takeIf { check }?.let { SiteCheck(it, request.header("User-Agent"), request.header("Referer")) }
 }
 
 private fun Response.holdsPage(): Boolean = body.contentType()?.let { it.subtype in PAGE_TYPES } ?: true

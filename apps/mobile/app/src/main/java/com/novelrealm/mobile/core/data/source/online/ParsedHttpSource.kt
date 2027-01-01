@@ -14,7 +14,7 @@
 package com.novelrealm.mobile.core.data.source.online
 
 import com.novelrealm.mobile.core.data.source.filter.FilterList
-import com.novelrealm.mobile.core.data.source.http.awaitSuccess
+import com.novelrealm.mobile.core.data.source.http.call
 import com.novelrealm.mobile.core.data.source.http.getRequest
 import com.novelrealm.mobile.core.data.source.novel.NovelsPage
 import com.novelrealm.mobile.core.data.source.novel.SChapter
@@ -130,7 +130,7 @@ abstract class ParsedHttpSource(network: OkHttpClient) :
 
     override fun chapterTextRequest(chapter: SChapter): Request = getRequest(baseUrl + chapter.url, headers)
 
-    private suspend fun fetchDocument(request: Request): Document = client.newCall(request).awaitSuccess().asJsoup()
+    private suspend fun fetchDocument(request: Request): Document = client.call(request).asJsoup()
 
     private suspend fun fetchListing(
         request: Request,

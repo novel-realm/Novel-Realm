@@ -57,12 +57,12 @@ class SiteNetworkTest {
     }
 
     @Test
-    fun anExtensionReadsItsSiteAsTheSourcesDoButMeetsItsChecksItself() {
+    fun anExtensionSharesTheHiddenCheckAndTheSiteSessionWithTheSources() {
         val network = network(DohProvider.CLOUDFLARE, log = {})
         val (client, extensions) = network.client to network.extensionClient
-        val withoutSolver = client.interceptors.map { it::class } - CloudflareInterceptor::class
+        val siteInterceptors = client.interceptors.map { it::class }
 
-        assertEquals(withoutSolver, extensions.interceptors.map { it::class })
+        assertEquals(siteInterceptors, extensions.interceptors.map { it::class })
         assertSame(client.cookieJar, extensions.cookieJar)
         assertSame(client.cache, extensions.cache)
         assertSame(client.dns, extensions.dns)

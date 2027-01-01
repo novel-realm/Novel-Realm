@@ -10,7 +10,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -44,8 +43,7 @@ class CheckedCallsTest {
 
     private val request = Request.Builder().url(site.address("novels.example")).build()
 
-    /** The member, who does [action] when a check is shown to them. */
-    private class Member(private val action: () -> Boolean) : CheckStep {
+    private class Step(override val needsMember: Boolean = true, private val action: () -> Boolean) : CheckStep {
         var useless = 0
 
         override suspend fun pass(check: SiteCheck): Boolean = action()
@@ -55,8 +53,8 @@ class CheckedCallsTest {
         }
     }
 
-    private fun send(member: Member): Result<Pair<Int, String>> = runBlocking {
-        val checks = SiteChecks(listOf(member), CoroutineScope(coroutineContext))
+    private fun send(vararg steps: CheckStep): Result<Pair<Int, String>> = runBlocking {
+        val checks = SiteChecks(steps.toList(), this)
 
         runCatching { site.client.callThroughChecks(request, checks) { it.code to it.body.string() } }
     }
@@ -99,21 +97,32 @@ class CheckedCallsTest {
 
     @Test
     fun theRequestLeavesAgainOnceTheCheckIsPassedAndTheAnswerComesBackWhateverItsCode() {
-        val answer = send(Member { true.also { cleared = true } })
+        val answer = send(Step { true.also { cleared = true } })
 
         assertEquals(NOT_FOUND to "no such chapter", answer.getOrThrow())
         assertEquals(2, requests.get())
     }
 
     @Test
+    fun aCheckThatComesBackAfterTheHiddenBrowserCanStillBePassedByTheMember() {
+        val hidden = Step(needsMember = false) { true }
+        val member = Step { true.also { cleared = true } }
+
+        assertEquals(NOT_FOUND to "no such chapter", send(hidden, member).getOrThrow())
+        assertEquals(3, requests.get())
+        assertEquals(1, hidden.useless)
+        assertEquals(0, member.useless)
+    }
+
+    @Test
     fun theRequestFailsAsACheckWhenItIsNotPassed() {
-        assertTrue(send(Member { false }).exceptionOrNull() is BrowserCheckException)
+        assertTrue(send(Step { false }).exceptionOrNull() is BrowserCheckException)
         assertEquals(1, requests.get())
     }
 
     @Test
     fun aCheckThatComesBackIsNotAskedTwice() {
-        val member = Member { true }
+        val member = Step { true }
 
         assertTrue(send(member).exceptionOrNull() is BrowserCheckException)
         assertEquals(2, requests.get())
@@ -124,7 +133,7 @@ class CheckedCallsTest {
     fun aPageOfTheSiteAsksNothingOfTheMember() {
         cleared = true
 
-        assertEquals(NOT_FOUND, send(Member { error("Nothing to pass") }).getOrThrow().first)
+        assertEquals(NOT_FOUND, send(Step { error("Nothing to pass") }).getOrThrow().first)
         assertEquals(1, requests.get())
     }
 }

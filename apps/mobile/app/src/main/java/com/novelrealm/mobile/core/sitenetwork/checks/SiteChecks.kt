@@ -30,35 +30,56 @@ class SiteChecks(steps: List<CheckStep>, private val scope: CoroutineScope) {
 
     private val alone = Round(steps.filterNot { it.needsMember })
     private val withMember = Round(steps.filter { it.needsMember })
-    private val passedBy = ConcurrentHashMap<String, CheckStep>()
 
-    /** Whether [check] was passed: the caller then sends its request again, once. */
-    suspend fun pass(check: SiteCheck): Boolean {
-        val mayAsk = currentCoroutineContext()[Unattended.Key] == null
+    /**
+     * The attempts belong to the request, even when several requests wait for the same check. A site may still
+     * refuse one page after accepting another, or ask again just after the hidden browser reported success.
+     */
+    inner class Attempt {
+        private var passed: CheckStep? = null
 
-        return withMember.underWay(check)?.await() ?: (alone.pass(check) || mayAsk && withMember.pass(check))
-    }
+        /** Whether to send the same request again. Only the step that led to a refused replay is told about it. */
+        suspend fun pass(check: SiteCheck): Boolean {
+            val previous = passed
 
-    /** To call when the request sent again met [check] once more. */
-    fun didNotHelp(check: SiteCheck) {
-        passedBy[check.url.host]?.didNotHelp(check)
+            previous?.didNotHelp(check)
+
+            if (previous?.needsMember == true) return false
+
+            val showing = withMember.underWay(check)
+            val mayAsk = currentCoroutineContext()[Unattended.Key] == null
+
+            passed = if (showing != null) {
+                showing.await()
+            } else {
+                val hidden = if (previous == null) alone.pass(check) else null
+
+                hidden ?: if (mayAsk) withMember.pass(check) else null
+            }
+
+            return passed != null
+        }
     }
 
     private inner class Round(private val steps: List<CheckStep>) {
-        private val running = ConcurrentHashMap<String, Deferred<Boolean>>()
+        private val running = ConcurrentHashMap<String, Deferred<CheckStep?>>()
 
-        fun underWay(check: SiteCheck): Deferred<Boolean>? = running[check.url.host]?.takeUnless { it.isCompleted }
+        fun underWay(check: SiteCheck): Deferred<CheckStep?>? =
+            running[check.url.host]?.takeUnless { it.isCompleted }
 
-        suspend fun pass(check: SiteCheck): Boolean = checkNotNull(running.compute(check.url.host) { _, current ->
-            current?.takeUnless { it.isCompleted } ?: scope.async(start = CoroutineStart.LAZY) { tried(check) }
-        }).await()
+        suspend fun pass(check: SiteCheck): CheckStep? {
+            if (steps.isEmpty()) return null
 
-        private suspend fun tried(check: SiteCheck): Boolean {
-            val step = steps.firstOrNull { it.pass(check) } ?: return false
+            val host = check.url.host
+            val task = checkNotNull(running.compute(host) { _, current ->
+                current?.takeUnless { it.isCompleted } ?: scope.async(start = CoroutineStart.LAZY) {
+                    steps.firstOrNull { it.pass(check) }
+                }
+            })
 
-            passedBy[check.url.host] = step
+            task.invokeOnCompletion { running.remove(host, task) }
 
-            return true
+            return task.await()
         }
     }
 }
