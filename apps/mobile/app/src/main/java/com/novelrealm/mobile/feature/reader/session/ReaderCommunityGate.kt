@@ -40,6 +40,7 @@ class ReaderCommunityGate(private val repository: ReaderRepository, private val 
                 link.serverChapterId != null && link.serverNovelId != null -> ChapterCommunity(Community.READY, link)
                 link.settled && asked -> ChapterCommunity(Community.OFF)
                 link.standing == LinkStanding.REFUSED -> ChapterCommunity(Community.REFUSED)
+                link.standing == LinkStanding.PERSONAL -> ChapterCommunity(Community.PERSONAL)
                 overdue || (link.standing == LinkStanding.DELAYED && asked) -> ChapterCommunity(link.delayed())
                 else -> ChapterCommunity(Community.CONNECTING)
             }

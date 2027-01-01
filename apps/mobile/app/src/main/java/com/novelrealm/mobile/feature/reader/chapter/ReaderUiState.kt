@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.chaptertext.SOURCE_MISSING
 import com.novelrealm.mobile.core.data.chaptertext.withText
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -21,7 +22,6 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import com.novelrealm.mobile.feature.reader.failure.ReaderSiteFailure
 import com.novelrealm.mobile.feature.reader.failure.readerSiteFailure
@@ -209,9 +209,10 @@ internal fun breakableHeading(title: String): String = title.replace(HYPHEN_IN_W
 /** What the reader says when the community of the chapter is asked for before it is ready. */
 internal fun communityNotice(community: Community): UiText = when (community) {
     Community.OFF -> UiText.Resource(R.string.reader_community_off_notice)
-    Community.DELAYED -> unlinkedNovelText(refused = false)
+    Community.DELAYED -> LinkStanding.DELAYED.notice
     Community.CHAPTER_DELAYED -> UiText.Resource(R.string.reader_community_off_message)
-    Community.REFUSED -> unlinkedNovelText(refused = true)
+    Community.REFUSED -> LinkStanding.REFUSED.notice
+    Community.PERSONAL -> LinkStanding.PERSONAL.notice
     Community.READY, Community.CONNECTING -> UiText.Resource(R.string.reader_community_connecting_notice)
 }
 

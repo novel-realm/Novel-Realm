@@ -456,6 +456,7 @@
     <string name="ui_community_book_unavailable">Ce livre ne peut pas s’ouvrir pour l’instant.</string>
     <string name="ui_community_link_pending">Novel Realm ne connaît pas encore ce roman. Réessayez dans un instant.</string>
     <string name="ui_community_link_refused">Novel Realm n’a pas pu ajouter ce roman.</string>
+    <string name="ui_community_link_personal">Ce roman vient de votre serveur, il reste privé.</string>
     <string name="ui_novel_add_description">Ajouter à votre bibliothèque</string>
     <string name="ui_comment_copy_text_label">Copier le texte</string>
     <string name="ui_comment_title">Commentaire</string>

@@ -26,7 +26,6 @@ import com.novelrealm.mobile.core.ui.activity.photos
 import com.novelrealm.mobile.core.ui.bookcard.displayNumber
 import com.novelrealm.mobile.core.ui.error.toUiText
 import com.novelrealm.mobile.core.ui.gif.attachedGif
-import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.mention.writtenHandles
 import com.novelrealm.mobile.core.ui.postmenu.editable
 
@@ -81,7 +80,7 @@ internal class PostEdits(
             session !== posts.reportReceipts.session || !drafts.owns(post) -> null
             answer != null && answer.book == null -> {
                 posts.announce(PostChange.Edited(post))
-                unlinkedNovelText(answer.standing.refused)
+                answer.standing.notice
             }
             else -> submit(post, request.linked(answer?.book), drafts)
         }

@@ -583,6 +583,7 @@
     <string name="ui_community_book_unavailable">This book can’t be opened right now.</string>
     <string name="ui_community_link_pending">Novel Realm doesn’t know this novel yet. Try again in a moment.</string>
     <string name="ui_community_link_refused">Novel Realm could not add this novel.</string>
+    <string name="ui_community_link_personal">This novel comes from your server, it stays private.</string>
     <!-- Spoken by TalkBack on the library button. -->
     <string name="ui_novel_add_description">Add to library</string>
     <string name="ui_comment_copy_text_label">Copy text</string>

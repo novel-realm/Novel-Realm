@@ -2,9 +2,11 @@ package com.novelrealm.mobile.core.data.link
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.novelrealm.mobile.core.database.profile.DatabaseHandler
-import kotlin.time.Instant
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.database.Link_job as LinkJobRow
+import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import kotlin.time.Instant
 
 /**
  * Why a novel waits for its server ids. The lane takes the most urgent first: a community surface the member opened,
@@ -41,18 +43,32 @@ enum class LinkStanding {
 
     /** The server refused the novel. */
     REFUSED,
+
+    /** The novel is on a server of the reader: it stays private, and no report of it ever leaves. */
+    PERSONAL,
     ;
 
-    val refused: Boolean get() = this == REFUSED
+    /** Whether asking again brings the same answer. */
+    val refused: Boolean get() = this == REFUSED || this == PERSONAL
 
     /** Whether waiting longer brings the member nothing. */
     val failed: Boolean get() = this == DELAYED || refused
+
+    /** What every community surface says of a novel the server did not name. */
+    val notice: UiText
+        get() = UiText.Resource(
+            when (this) {
+                PERSONAL -> R.string.ui_community_link_personal
+                REFUSED -> R.string.ui_community_link_refused
+                else -> R.string.ui_community_link_pending
+            }
+        )
 
     companion object {
         /** The standing of the novel whose [job] the lane holds, null when it holds none. */
         fun of(job: LinkJobRow?, now: Instant): LinkStanding = when {
             job == null -> NONE
-            job.refused_at != null -> REFUSED
+            job.refused_at != null -> if (job.next_at == NEVER) PERSONAL else REFUSED
             job.last_error != null && job.next_at > now.toEpochMilliseconds() -> DELAYED
             else -> WAITING
         }

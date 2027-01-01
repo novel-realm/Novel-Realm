@@ -38,7 +38,6 @@ import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import java.io.File
 
 /**
@@ -120,6 +119,6 @@ private fun OutboxPost.failureLabel(reason: PostFailure): String = when {
 
 private fun PostFailure.label(): UiText = when (this) {
     PostFailure.Interrupted -> UiText.Resource(R.string.ui_post_interrupted_message)
-    is PostFailure.Unlinked -> unlinkedNovelText(standing.refused)
+    is PostFailure.Unlinked -> standing.notice
     is PostFailure.Request -> error.toUiText()
 }

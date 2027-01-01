@@ -36,7 +36,6 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNoticeResult
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences.ChapterSwipe
 import com.novelrealm.mobile.core.ui.backstack.toRoute
-import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.opening.RoutePreparation
 import com.novelrealm.mobile.core.ui.selection.SelectionSet
 import com.novelrealm.mobile.core.ui.siteerror.siteErrorText
@@ -101,7 +100,7 @@ class NovelViewModel(
     private val refresh = NovelRefresh(refreshes, viewModelScope, { page.shownChapterIds(it) }) { notify(it.notice()) }
     private val reviews = NovelReviews(links, viewModelScope, { change ->
         local.update { it.copy(reviews = change(it.reviews)) }
-    }) { standing -> notify(NrNotice("reviews-failure", unlinkedNovelText(standing.refused))) }
+    }) { standing -> notify(NrNotice("reviews-failure", standing.notice)) }
 
     private val favorites = NovelFavoriteActions(edits, page, viewModelScope, FavoriteEvents(
         onAskCategories = { show(NovelDialog.Categories(it)) },

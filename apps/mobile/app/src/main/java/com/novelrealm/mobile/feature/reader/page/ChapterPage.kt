@@ -65,7 +65,7 @@ data class PageDisplay(
  * the server knows, refused when the server refused the novel, or off when the server will not know the chapter. The
  * text reads alike in all of them.
  */
-enum class Community { READY, CONNECTING, DELAYED, CHAPTER_DELAYED, REFUSED, OFF }
+enum class Community { READY, CONNECTING, DELAYED, CHAPTER_DELAYED, REFUSED, PERSONAL, OFF }
 
 /** Where the page shows its chapter first. */
 sealed interface PageOpening {
