@@ -16,7 +16,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A novel as one source publishes it: the pair of the family key of its source and its address there is its identity,
+ * A novel as one source publishes it: the pair of its source, a family key or a fixed name, and its address there is its identity,
  * and its language is that of the variant of the source that lists it. One member, {@code reportedBy}, alone writes the
  * fields of its work, and {@code lastReportedAt} is when a report last did. The first is null once the account of that
  * member is deleted, both are for an edition stored before the reports: the next member to report it takes it over.

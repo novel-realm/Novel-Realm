@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param novelId     the work of its edition
  * @param editionId   the edition it belongs to
- * @param address     its address at the source of its edition, relative to its site
+ * @param address     its address at the source of its edition, as a report kept it
  * @param createdAt   when the server learnt of it
  * @param publishedAt when its source published it, as the report gave it; null when the source does not say
  */
