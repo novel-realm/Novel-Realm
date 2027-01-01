@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.preferences.OwnAvatarStore
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.data.syncschedule.AppForeground
+import com.novelrealm.mobile.core.data.tabbadge.TabBadgeRepository
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
@@ -48,7 +49,7 @@ class ShellViewModelTest {
 
     private val viewModel by lazy {
         ShellViewModel(notifications, session, avatars, messaging,
-            TabCounts(LibraryUpdateRepository(libraryPreferences).unseen, extensionUpdates), AppForeground())
+            TabBadgeRepository(LibraryUpdateRepository(libraryPreferences), extensionUpdates), AppForeground())
     }
 
     private var messageUnread = 0L
