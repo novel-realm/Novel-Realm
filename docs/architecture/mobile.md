@@ -66,7 +66,7 @@ A feature is named after what the reader does, and the features never import eac
 | `profile` | The **Profil** tab and the public profile of another member: shelves, showcase, quotes, comments, statistics, editing and reports | [The feed and members](../features/social.md) |
 | `reader` | The reader: the text, passages and their threads, chapter comments, reactions, quotes and the reader settings | [Reading](../features/reading.md) |
 | `review` | The reviews of a novel and their rating | [Comments, reviews and quotes](../features/community.md) |
-| `settings` | More, the settings hub and its pages: library, downloads, notifications, privacy, blocked members, storage, advanced settings, search, about | [Navigation](../design/navigation.md) |
+| `settings` | More, the settings hub and its pages: library, downloads, Explorer, notifications, privacy, blocked members, storage, advanced settings, search, about | [Navigation](../design/navigation.md) |
 | `socialfeed` | The **Fil** tab: the timeline, a post and its discussion, the post bubble and the suggested readers | [The feed and members](../features/social.md) |
 | `updates` | The **Nouveautés** page of the Recents tab: the new chapters of the library | [The library](../features/library.md) |
 | `webview` | A page of a site in a WebView (`page`), opened with the headers of its source, to pass a Cloudflare check or sign in to the site; the page, its history and its forms are kept across a rotation, where Mihon's activity of the WebView handles the change itself. `check` shows the check a site asks for over any screen and closes it once passed | [The shared core](#the-shared-core) |

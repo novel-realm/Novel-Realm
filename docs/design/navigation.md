@@ -81,10 +81,10 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Reviews | `ReviewsRoute` | A novel |
 | Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
 | Global search | `GlobalSearchRoute` | The bar of the Sources page of Explorer, or the title or the author on the novel of a site |
-| Languages | `LanguageFilterRoute` | The bar of the Sources or Extensions page of Explorer |
+| Languages | `LanguageFilterRoute` | The bar of the Sources page of Explorer, or the menu of its Extensions page |
 | Extension details | `ExtensionDetailsRoute` | An added extension on the Extensions page |
 | Source settings | `SourceSettingsRoute` | A configurable source in the details of an extension |
-| Extension repositories | `RepositoriesRoute` | The menu of the Extensions tab, its empty list, the languages of the sources, a link that offers a repository |
+| Extension repositories | `RepositoriesRoute` | The menu of the Extensions tab, its empty list, the settings of Explorer, a link that offers a repository |
 | Novels of a source to migrate | `MigrateNovelsRoute` | A source of the Migrate page of Explorer |
 | Target sources of a migration | `MigrationConfigRoute` | The novels selected of a source to migrate, the selection of the library, or the menu of a novel of the library |
 | Migration list | `MigrationListRoute` | The target sources of several novels, in place of their screen |
@@ -103,7 +103,7 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 
 More holds Downloaded only and Private reading and opens the queue, categories, Data and storage, Settings and About. On tablets, Data and storage opens full screen from More and beside the list from Settings. Search covers the categories of Settings and leaves out the rows of More.
 
-The settings open their own sub-screens: appearance, reader settings, account and profile editing, library, downloads and storage, notifications, privacy and blocked members, advanced settings, about and licences, and a search across all of them. Their routes are declared in `app/navigation/settings/` and `app/root/AppNavHost.kt`. Forward and back navigation between these screens slide along one axis, and a switch of tab fades through in place, as [Design system](design-system.md#movement-and-touch) describes.
+The settings open their own sub-screens: appearance, reader settings, account and profile editing, library, downloads, Explorer and storage, notifications, privacy and blocked members, advanced settings, about and licences, and a search across all of them. Their routes are declared in `app/navigation/settings/` and `app/root/AppNavHost.kt`. Forward and back navigation between these screens slide along one axis, and a switch of tab fades through in place, as [Design system](design-system.md#movement-and-touch) describes.
 
 ## Deep links
 
