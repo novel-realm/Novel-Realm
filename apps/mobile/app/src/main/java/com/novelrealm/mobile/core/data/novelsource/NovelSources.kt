@@ -5,6 +5,9 @@ import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.sourcedb.StoredSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * The site a novel of the phone reads from: the row of its source's family ([stored]), and the [source] built from the
@@ -31,4 +34,8 @@ class NovelSources(private val sources: SourceRepository, private val registry: 
 
         return NovelSite(stored, source, stored != null && registry.isPersonal(stored.key))
     }
+
+    /** The site of [novel], again each time the extension that reads it comes, changes or leaves. */
+    fun follow(novel: Novel): Flow<NovelSite> =
+        combine(sources.subscribe(novel.source), registry.sources) { _, _ -> of(novel) }.distinctUntilChanged()
 }

@@ -28,6 +28,7 @@ import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelEditRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelPageRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelRefreshRepository
+import com.novelrealm.mobile.core.data.novelpage.NovelSiteFacts
 import com.novelrealm.mobile.core.database.driver.SubscriberGate
 import com.novelrealm.mobile.core.database.trace.TraceSection
 import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
@@ -202,14 +203,23 @@ class NovelViewModel(
         edits.markClosed(route.novelId)
     }
 
-    /** Mihon's first collect: the site resolved, then what the phone lacks fetched. */
+    /** Mihon's first collect: the site resolved, then what the phone lacks fetched, as when a missing site is back. */
     private suspend fun open() {
         val first = novel.first()
-        val facts = local.value.site ?: page.site(first)
 
-        local.update { it.copy(site = facts) }
-        refresh.open(RefreshTarget(first, facts.site, page.link(route.novelId).first()))
+        local.value.site?.let { fetchMissing(first, it) }
+
+        page.sites(first).collect { facts ->
+            val known = local.value.site
+
+            local.update { it.copy(site = facts) }
+
+            if (known == null || known.site.stub && !facts.site.stub) fetchMissing(novel.first(), facts)
+        }
     }
+
+    private suspend fun fetchMissing(row: Novel, facts: NovelSiteFacts) =
+        refresh.open(RefreshTarget(row, facts.site, page.link(route.novelId).first()))
 
     private suspend fun target(row: Novel): RefreshTarget? {
         val site = local.value.site ?: return null

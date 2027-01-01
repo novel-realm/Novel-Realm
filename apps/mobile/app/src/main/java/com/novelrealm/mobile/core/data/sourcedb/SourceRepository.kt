@@ -44,6 +44,11 @@ class SourceRepository(private val handler: DatabaseHandler) {
         .map { sources -> sources.map { it.toStoredSource() } }
         .distinctUntilChanged()
 
+    /** The source [id] again each time it changes, null while the phone does not know it. */
+    fun subscribe(id: Long): Flow<StoredSource?> = handler.subscribeToOneOrNull { sourceQueries.findOne(id) }
+        .map { it?.toStoredSource() }
+        .distinctUntilChanged()
+
     suspend fun getSource(id: Long): StoredSource? = handler.await {
         sourceQueries.findOne(id).awaitAsOneOrNull()?.toStoredSource()
     }

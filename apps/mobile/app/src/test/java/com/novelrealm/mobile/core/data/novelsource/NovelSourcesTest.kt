@@ -13,7 +13,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -41,17 +40,18 @@ class NovelSourcesTest {
         phone.addLnReader()
         rows.store(phone.sources.rows.first())
 
-        val named = sources.of(novel)
+        val named = sources.follow(novel).first { it.stored?.name == "Home" }
 
         phone.install(HOME)
         rows.store(phone.sources.rows.first())
 
-        val read = sources.of(novel)
+        val read = sources.follow(novel).first { !it.stub }
 
         assertEquals(listOf(HOME, "Home", "Home"), listOf(alone, named, read).map { it.stored?.name })
         assertNull(named.source)
         assertEquals(false, named.stored?.installed)
         assertEquals(novel.source, read.source?.id)
-        assertTrue(read.personal && read.stored?.installed == true)
+        assertEquals(listOf(false, true, true), listOf(alone, named, read).map { it.personal })
+        assertEquals(true, read.stored?.installed)
     }
 }

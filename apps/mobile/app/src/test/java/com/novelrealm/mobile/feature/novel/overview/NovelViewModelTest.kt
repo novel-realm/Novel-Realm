@@ -148,6 +148,9 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
     val downloads = DownloadTestbed.over(harness.fixture, background, page.worker)
     val downloadedOnly = MutableStateFlow(false)
 
+    /** The site of every novel, which an extension installed or removed changes. */
+    val site = MutableStateFlow(NovelSite(page.stored, page.source))
+
     init {
         val handler = harness.fixture.handler
         val library = harness.preferences
@@ -174,8 +177,7 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
             syncRequests++
         }
 
-        pages = NovelPageRepository(harness.novels, harness.chapters, links, { NovelSite(page.stored, page.source) },
-            library, page.worker)
+        pages = NovelPageRepository(harness.novels, harness.chapters, links, { site }, library, page.worker)
         edits = NovelEditRepository(interactors, harness.novels, scope, harness.clock)
 
         val listing = ChapterDownloads(downloads.manager, downloadedOnly)

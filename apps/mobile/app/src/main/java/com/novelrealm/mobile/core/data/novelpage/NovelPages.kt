@@ -56,7 +56,7 @@ class NovelPages(context: Context, handler: DatabaseHandler, private val interac
 
     val workerFactory: WorkerFactory get() = LinkWorker.Factory(lane, session)
 
-    val page by lazy { NovelPageRepository(novels, ChapterRepository(handler), links, sources::of, remote.library) }
+    val page by lazy { NovelPageRepository(novels, ChapterRepository(handler), links, sources::follow, remote.library) }
     val edits by lazy { NovelEditRepository(interactors, novels, remote.scope) }
     val refresh by lazy { NovelRefreshRepository(interactors, server) }
 
