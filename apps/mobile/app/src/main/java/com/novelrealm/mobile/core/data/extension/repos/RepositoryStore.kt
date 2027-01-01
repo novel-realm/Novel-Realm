@@ -16,7 +16,6 @@ package com.novelrealm.mobile.core.data.extension.repos
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionTools
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,9 +28,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-
-/** As Mihon's check of its extensions: a launch asks the repositories once a day at most. */
-private val CHECK_INTERVAL_MILLIS = TimeUnit.DAYS.toMillis(1)
 
 /** What came of a link the member gave. */
 sealed interface RepositoryLink {
@@ -52,7 +48,6 @@ class RepositoryStore(
     private val tools: ExtensionTools,
     private val manager: ExtensionManager,
     private val ioDispatcher: CoroutineDispatcher,
-    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val files = tools.lists
     private val lock = Mutex()
@@ -87,26 +82,14 @@ class RepositoryStore(
     /** Removes the repository [key]. Its extensions stay installed without a list to update them from. */
     suspend fun remove(key: String) = change(key, null)
 
-    /** Asks every repository for its list again. Each failed refresh leaves the last list in place. */
-    suspend fun refresh(): Boolean = askAll(onlyWhenDue = false).all { it }
-
-    /** As [refresh], once a day at most. True when at least one new list was saved. */
-    suspend fun refreshWhenDue(): Boolean = askAll(onlyWhenDue = true).any { it }
-
-    private suspend fun askAll(onlyWhenDue: Boolean): List<Boolean> = withContext(ioDispatcher) {
+    /** Asks every repository for its list again, and tells which did. A failure leaves the last list in place. */
+    suspend fun refresh(): List<Boolean> = withContext(ioDispatcher) {
         refreshLock.withLock {
             val all = read()
-            val checked = files.checkedAt
-            val recent = checked != null && clock() - checked in 0 until CHECK_INTERVAL_MILLIS
 
-            if (all.isEmpty() || onlyWhenDue && recent) return@withLock emptyList()
+            if (all.isEmpty()) return@withLock emptyList()
 
-            val answers = coroutineScope { all.map { async { it to newListOf(it) } }.awaitAll() }
-
-            // An opening without a network leaves the check of the day to the next one.
-            if (answers.any { (_, list) -> list != null }) files.keepCheck(clock())
-
-            saveAnswers(answers)
+            saveAnswers(coroutineScope { all.map { async { it to newListOf(it) } }.awaitAll() })
         }
     }
 

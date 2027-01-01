@@ -80,7 +80,9 @@ class MainActivity : ComponentActivity(), FirstDrawOwner, PostExportOwner, Attac
             rootViewModel.uiState.map { it.themeMode }.distinctUntilChanged().collect(::keepSplashTheme)
         }
 
-        gate.hold(findViewById(android.R.id.content)) { window.decorView.post { app?.onFirstFrame() } }
+        gate.hold(findViewById(android.R.id.content)) {
+            window.decorView.post { app?.onFirstFrame(restored = savedInstanceState != null) }
+        }
     }
 
     /** Cancels the draws of the window, and so keeps the splash, until the hold is released. */

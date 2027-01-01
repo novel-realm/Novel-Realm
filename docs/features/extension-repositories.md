@@ -22,7 +22,7 @@ flowchart LR
 | `identity` | The name of a repository, the fixed name of an extension and the register of the former names |
 | `repos` | The repositories of the member, the lists they publish and when they were last read |
 | `manager` | The installed extensions: the download, the check, the exchange of the files, the removal |
-| `updates` | The daily look for updates and its notification |
+| `updates` | The look for updates as the app opens, and its notification |
 | `engine` | What an engine has to do, whatever its format |
 | `lnreader` | The engine of LNReader's extensions |
 
@@ -34,7 +34,7 @@ The name is what the backup, the server and the history keep, so it never change
 
 ## The repositories
 
-`RepositoryStore` reads a link before it adds it: the address must be https, answer, and hold a list one of the engines can read. It keeps the last list of each repository, so that the Extensions tab opens offline. `refreshWhenDue` asks the repositories again when the app opens, until one of them answers that day, and a list that fails leaves the previous one in place. Removing a repository leaves its extensions installed: they go on working and are marked as orphaned, since nothing updates them.
+`RepositoryStore` reads a link before it adds it: the address must be https, answer, and hold a list one of the engines can read. It keeps the last list of each repository, so that the Extensions tab opens offline. `refresh` asks the repositories again each time the app or the Extensions tab opens, and a list that fails leaves the previous one in place. Removing a repository leaves its extensions installed: they go on working and are marked as orphaned, since nothing updates them.
 
 The repositories and the installed extensions belong to the phone, as Mihon's do, and not to the account. A novel whose source is missing on a phone stays in the library under the name of that source, and the app says which one it lacks.
 
@@ -42,7 +42,7 @@ The repositories and the installed extensions belong to the phone, as Mihon's do
 
 `ExtensionManager` installs an extension and updates it in the same way. It downloads the file, opens it once with its engine, which refuses a file that does not run or that is not the extension asked for, and only then writes it beside the one installed. The card of the extension names the file in use, and replacing that card, in one move, is what changes the version. A cut download or a broken file therefore leaves the version that worked. The replaced file stays until the next start of the app, for the sources already open. An update only comes from the repository the extension was installed from.
 
-An extension that no longer starts is kept with its error, and its source is not built; the others start as usual. The daily look for updates, in `updates`, counts them on the Explorer tab and tells them in [a notification](notifications.md).
+An extension that no longer starts is kept with its error, and its source is not built; the others start as usual. The look for updates as the app opens, in `updates`, counts them on the Explorer tab and tells them in [a notification](notifications.md).
 
 ## The engine of LNReader
 

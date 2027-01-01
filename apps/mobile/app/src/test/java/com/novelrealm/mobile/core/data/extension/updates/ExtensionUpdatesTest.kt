@@ -18,13 +18,12 @@ import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.io.IOException
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +45,6 @@ class ExtensionUpdatesTest {
     private val shade = shadowOf(manager)
     private var list = "alpha Alpha en 1.0.0\nbeta Beta fr 1.0.0\ngamma Gamma en 1.0.0"
     private var offline = false
-    private var now = 0L
 
     private val site = SiteStub { request ->
         if (offline) throw IOException("Offline")
@@ -58,15 +56,15 @@ class ExtensionUpdatesTest {
     fun allowNotifications() = shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
     private fun TestScope.phone() = PhoneOfExtensions(folder.root, backgroundScope,
-        StandardTestDispatcher(testScheduler), site, clock = { now })
+        StandardTestDispatcher(testScheduler), site)
 
     /** The app opened again on the same phone, its first frame drawn. */
-    private suspend fun TestScope.open(): PhoneOfExtensions {
+    private suspend fun TestScope.open(restored: Boolean = false): PhoneOfExtensions {
         val phone = phone()
         val updates = ExtensionUpdates(phone.store, phone.manager, ExtensionUpdateNotifier(context), backgroundScope)
 
         updates.start()
-        updates.check()
+        updates.onOpen(restored)?.join()
         runCurrent()
 
         return phone
@@ -102,16 +100,12 @@ class ExtensionUpdatesTest {
     }
 
     @Test
-    fun anOpeningWithNothingNewOrWithinTheDaySaysNothing() = runTest {
+    fun anOpeningWithNothingNewSaysNothing() = runTest {
         phone().run {
             addLnReader()
             install("lnreader:alpha", "lnreader:beta")
         }
 
-        open()
-
-        list = list.replace("1.0.0", "1.1.0")
-        now += 23.hours.inWholeMilliseconds
         open()
 
         assertEquals(emptyList<Pair<String, String>>(), told())
@@ -164,19 +158,28 @@ class ExtensionUpdatesTest {
     }
 
     @Test
-    fun anUpdateLeftWaitingIsToldAgainTheNextDayAndNotBefore() = runTest {
+    fun eachOpeningTellsAgainAnUpdateLeftWaiting() = runTest {
         leaveUpdatesBehind()
-        open()
 
-        val first = shade.allNotifications.single()
+        listOf(false, false, true).forEach { restored ->
+            open(restored)
+            assertEquals(listOf("2 extension updates available" to "Alpha, Beta"), told())
+            manager.cancelAll()
+        }
+    }
 
-        now += 1.hours.inWholeMilliseconds
-        open()
-        assertEquals(listOf(first), shade.allNotifications)
+    @Test
+    fun theScreenDrawnAgainInTheSameProcessAsksNothing() = runTest {
+        leaveUpdatesBehind()
 
+        val phone = phone()
+        val updates = ExtensionUpdates(phone.store, phone.manager, ExtensionUpdateNotifier(context), backgroundScope)
+
+        updates.start()
+        updates.onOpen(restored = false)?.join()
         manager.cancelAll()
-        now += 1.days.inWholeMilliseconds
-        open()
-        assertEquals(listOf("2 extension updates available" to "Alpha, Beta"), told())
+
+        assertNull(updates.onOpen(restored = true))
+        assertEquals(emptyList<Pair<String, String>>(), told())
     }
 }

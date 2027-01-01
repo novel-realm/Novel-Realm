@@ -120,7 +120,7 @@ class ExtensionListRepository(
 
     /** Asks the index and every repository again, silently; false when one of them did not answer. */
     suspend fun refresh(): Boolean = coroutineScope {
-        val lists = async { repositories.refresh() }
+        val lists = async { repositories.refresh().all { it } }
         val refreshed = index.refresh() != IndexRefresh.FAILED
 
         lists.await() && refreshed

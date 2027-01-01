@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 
 class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : ViewModel() {
     private val dialog = MutableStateFlow<RepositoryDialog?>(null)
-    private val refresh = ExtensionRefresh(viewModelScope, repositoryStore::refresh)
+    private val refresh = ExtensionRefresh(viewModelScope) { repositoryStore.refresh().all { it } }
     private var adding: Job? = null
 
     val uiState: StateFlow<RepositoriesUiState> =

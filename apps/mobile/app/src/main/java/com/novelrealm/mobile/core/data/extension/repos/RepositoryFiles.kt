@@ -7,8 +7,6 @@ import kotlinx.serialization.builtins.ListSerializer
 
 private const val REPOSITORIES = "repositories.json"
 
-private const val CHECKED = "checked"
-
 /** The repositories the member added and the last list of each, as files under [root], whatever account is open. */
 class RepositoryFiles(root: File) {
     private val files = JsonFiles(root)
@@ -42,12 +40,6 @@ class RepositoryFiles(root: File) {
     fun refreshList(key: String, list: String): Boolean = isWritten { keepList(key, list) }
 
     private fun keepList(key: String, list: String) = files.store.write(listPath(key), list.encodeToByteArray())
-
-    /** When a repository last answered, by the clock of the phone. */
-    val checkedAt: Long? get() = files.store.read(CHECKED)?.decodeToString()?.toLongOrNull()
-
-    /** Keeps the time of a check. Without room for it, the next opening asks again. */
-    fun keepCheck(at: Long): Boolean = isWritten { files.store.write(CHECKED, at.toString().encodeToByteArray()) }
 
     private fun isWritten(write: () -> Unit): Boolean = try {
         write()

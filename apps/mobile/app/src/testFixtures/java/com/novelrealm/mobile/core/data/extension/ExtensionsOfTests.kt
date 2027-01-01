@@ -118,14 +118,13 @@ class PhoneOfExtensions(
     dispatcher: CoroutineDispatcher,
     site: SiteStub,
     names: FormerNames = FormerNames(),
-    clock: () -> Long = { 0 },
 ) {
     val engine = TestEngine()
     val files = ExtensionFiles(File(folder, "installed"))
     private val tools = ExtensionTools(files, RepositoryFiles(folder), ExtensionDownloads(site.client, dispatcher),
         listOf(engine), names)
     val manager = ExtensionManager(tools, scope, dispatcher)
-    val store = RepositoryStore(tools, manager, dispatcher, clock)
+    val store = RepositoryStore(tools, manager, dispatcher)
     val sources = ExtensionSources(manager, names)
 
     /** Installs or updates [extensions] and waits for each to be there or to fail. */

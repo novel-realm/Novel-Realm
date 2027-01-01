@@ -7,15 +7,12 @@ import com.novelrealm.mobile.core.data.source.SiteStub
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -30,7 +27,6 @@ class RepositoryStoreTest {
 
     private val lists = mutableMapOf(LNREADER_LIST to "alpha Alpha en 1.0.0", OTHER to "alpha Alpha en 1.0.0")
     private var offline = false
-    private var now = 0L
 
     private val site = SiteStub { request ->
         if (offline) throw IOException("Offline")
@@ -39,7 +35,7 @@ class RepositoryStoreTest {
     }
 
     private fun TestScope.phone() = PhoneOfExtensions(folder.root, backgroundScope,
-        StandardTestDispatcher(testScheduler), site, clock = { now })
+        StandardTestDispatcher(testScheduler), site)
 
     private suspend fun PhoneOfExtensions.add(link: String) = store.add(store.find(link) as RepositoryLink.Found)
 
@@ -88,7 +84,7 @@ class RepositoryStoreTest {
 
         val phone = phone()
 
-        assertFalse(phone.store.refresh())
+        assertEquals(listOf(false), phone.store.refresh())
         assertEquals(listOf("lnreader:alpha 1.0.0"), phone.offered())
     }
 
@@ -101,30 +97,6 @@ class RepositoryStoreTest {
 
         assertEquals(emptyList<String>(), phone.offered())
         assertEquals(emptyList<ExtensionRepository>(), phone().store.read())
-    }
-
-    @Test
-    fun theRepositoriesAreAskedOnceADayAtMost() = runTest {
-        val store = phone().apply { add(LNREADER_LIST) }.store
-
-        val asked = listOf(0, 1, 24, 30, 48).map { hour ->
-            now = hour.hours.inWholeMilliseconds
-            store.refreshWhenDue()
-        }
-
-        assertEquals(listOf(true, false, true, false, true), asked)
-    }
-
-    @Test
-    fun anOpeningWithoutANetworkLeavesTheCheckOfTheDayToTheNextOne() = runTest {
-        val store = phone().apply { add(LNREADER_LIST) }.store
-
-        val asked = listOf(true, false, false).map { isOffline ->
-            offline = isOffline
-            store.refreshWhenDue()
-        }
-
-        assertEquals(listOf(false, true, false), asked)
     }
 
     @Test
@@ -155,26 +127,16 @@ class RepositoryStoreTest {
     }
 
     @Test
-    fun theDailyCheckCanFailToWriteWithoutLosingTheList() = runTest {
+    fun eachRepositoryTellsWhetherItAnswered() = runTest {
         val phone = phone()
 
-        phone.add(LNREADER_LIST)
-        folder.newFolder("checked")
-
-        assertTrue(phone.store.refreshWhenDue())
-        assertEquals(listOf("lnreader:alpha 1.0.0"), phone.offered())
-    }
-
-    @Test
-    fun twoOpeningsAtOnceAskOnlyOnce() = runTest {
-        val phone = phone()
+        assertEquals(emptyList<Boolean>(), phone.store.refresh())
 
         phone.add(LNREADER_LIST)
+        phone.add(OTHER)
+        lists -= LNREADER_LIST
 
-        val first = async { phone.store.refreshWhenDue() }
-        val second = async { phone.store.refreshWhenDue() }
-
-        assertEquals(1, listOf(first.await(), second.await()).count { it })
+        assertEquals(listOf(false, true), phone.store.refresh())
     }
 
     @Test

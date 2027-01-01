@@ -195,7 +195,6 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             appContainer.appScope.launch { appContainer.composer.sweepImages(startedAt) }
             appContainer.appScope.launch { appContainer.extensionIndexRepository.refreshWhenDue() }
             appContainer.extensionUpdates.start()
-            appContainer.appScope.launch { appContainer.extensionUpdates.check() }
             // The queue of the profile comes back, and the reader's text cache is cleared when the settings ask
             appContainer.appScope.launch { appContainer.downloads }
             appContainer.appScope.launch { appContainer.novelPages.followSignIn() }
@@ -243,8 +242,11 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 
-    /** The activity drew its first frame: the push and the downloads may start. */
-    fun onFirstFrame() = deferredStart.onFirstFrame()
+    /** The activity, [restored] or new, drew its first frame: the push and the downloads may start. */
+    fun onFirstFrame(restored: Boolean) {
+        deferredStart.onFirstFrame()
+        deferredStart.afterStart { appContainer.extensionUpdates.onOpen(restored) }
+    }
 
     /** Back in the app, perhaps from the settings of Android: the server learns what changed. */
     fun onAppVisible() = deferredStart.afterStart { pushComponents.onAppVisible() }
