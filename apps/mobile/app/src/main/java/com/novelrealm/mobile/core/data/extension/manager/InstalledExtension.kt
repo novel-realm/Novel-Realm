@@ -27,6 +27,14 @@ class LoadedExtension(val extension: InstalledExtension, val sources: List<HttpS
 /** Where the installation or the update of an extension stands, Mihon's `InstallStep`. */
 enum class InstallStep { PENDING, DOWNLOADING, INSTALLING, FAILED }
 
+/** The names of the extensions of [installed] whose repository offers a newer version among [listed]. */
+internal fun updatesOf(listed: List<ListedExtension>, installed: List<LoadedExtension>): Set<String> {
+    val versions = installed.associate { it.extension.name to it.extension.offer.version }
+
+    return listed.filter { item -> versions[item.name]?.let { isNewer(item.offer.version, it) } == true }
+        .map { it.name }.toSet()
+}
+
 private const val DECIMAL = 10
 
 /** Whether [version] comes after [other], number by number: `1.10.0` after `1.9.2`. */

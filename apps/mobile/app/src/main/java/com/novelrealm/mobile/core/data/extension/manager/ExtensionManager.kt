@@ -25,6 +25,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,24 +72,21 @@ class ExtensionManager(
     /** What the repositories list, from the last answer of each. */
     val listed: StateFlow<List<ListedExtension>> = listedState.asStateFlow()
 
-    /** The extensions installed, null until the phone was read. */
+    /** The extensions installed, null until the phone was read, the last list of each repository included. */
     val loaded: StateFlow<List<LoadedExtension>?> = loadedState.asStateFlow()
 
     /** The installations and the updates that run or failed, by the name of the extension. */
     val steps: StateFlow<Map<String, InstallStep>> = stepState.asStateFlow()
 
     /** The names of the extensions whose repository lists a newer version than the one installed. */
-    val updates: Flow<Set<String>> = combine(listed, loaded.filterNotNull()) { offered, here ->
-        val installed = here.associate { it.extension.name to it.extension.offer.version }
-
-        offered.filter { item -> installed[item.name]?.let { isNewer(item.offer.version, it) } == true }
-            .map { it.name }.toSet()
-    }.distinctUntilChanged()
+    val updates: Flow<Set<String>> =
+        combine(listed, loaded.filterNotNull(), ::updatesOf).distinctUntilChanged()
 
     init {
         scope.launch(ioDispatcher) {
-            loadedState.value = files.installed().map(::load)
+            // The lists come first: an extension known before them would look like one its repository dropped.
             readLists(lists.repositories())
+            loadedState.value = files.installed().map(::load)
         }
     }
 
@@ -128,8 +127,13 @@ class ExtensionManager(
         jobs[name]?.cancel() ?: stepState.update { it - name }
     }
 
-    /** Removes the extension [name] and all it kept. The novels read with it stay in the library. */
-    suspend fun uninstall(name: String) = withContext(ioDispatcher) {
+    /**
+     * Removes the extension [name] and all it kept, and stops its update if one runs. The novels read with it stay in
+     * the library. A removal goes to its end, even when the screen that asked for it closes.
+     */
+    suspend fun uninstall(name: String) = withContext(ioDispatcher + NonCancellable) {
+        jobs[name]?.cancelAndJoin()
+
         lock.withLock {
             tools.engines.forEach { it.release(name) }
             files.remove(name)
@@ -175,10 +179,14 @@ class ExtensionManager(
             engine.sources(files.placeOf(extension))
         }
 
-        return LoadedExtension(extension, sources.getOrDefault(emptyList()), sources.exceptionOrNull()?.toString())
+        return LoadedExtension(extension, sources.getOrDefault(emptyList()), sources.exceptionOrNull()?.rootMessage)
     }
 
     private fun step(item: ListedExtension, step: InstallStep) = stepState.update { it + (item.name to step) }
 
     private fun engineOf(format: String?): ExtensionEngine? = tools.engines.firstOrNull { it.format == format }
 }
+
+/** What went wrong first, in the words of the program that failed. */
+private val Throwable.rootMessage: String
+    get() = generateSequence(this) { it.cause }.last().let { it.message ?: it.toString() }

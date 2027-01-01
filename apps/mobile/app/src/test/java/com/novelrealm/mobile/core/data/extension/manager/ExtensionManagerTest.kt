@@ -115,6 +115,31 @@ class ExtensionManagerTest {
     }
 
     @Test
+    fun anExtensionRemovedWhileItIsUpdatedStaysRemoved() = runTest {
+        val phone = phoneWith("lnreader:alpha")
+
+        list = "alpha Alpha en 2.0.0"
+        phone.store.refresh()
+        phone.manager.install("lnreader:alpha")
+        phone.manager.uninstall("lnreader:alpha")
+        runCurrent()
+
+        assertEquals(emptyList<LoadedExtension>(), phone.manager.installed())
+        assertEquals(emptyMap<String, InstallStep>(), phone.manager.steps.value)
+    }
+
+    @Test
+    fun theListsAreReadBeforeTheExtensionsInstalledAreGiven() = runTest {
+        phoneWith("lnreader:alpha")
+
+        val phone = phone()
+
+        phone.manager.installed()
+
+        assertEquals(listOf("lnreader:alpha", "lnreader:beta"), phone.manager.listed.value.map { it.name })
+    }
+
+    @Test
     fun anExtensionItsAuthorRenamedKeepsItsFirstNameAndAnswersToBoth() = runTest {
         phoneWith("lnreader:alpha")
         list = "alpha-api Alpha en 2.0.0"
