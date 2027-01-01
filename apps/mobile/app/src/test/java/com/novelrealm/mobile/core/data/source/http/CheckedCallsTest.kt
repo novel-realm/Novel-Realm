@@ -14,17 +14,25 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Cache
 import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 private const val CHECK_HTML = "<html><head><title>Just a moment...</title></head></html>"
 private const val UNAVAILABLE = 503
 private const val NOT_FOUND = 404
 
 class CheckedCallsTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private val requests = AtomicInteger()
 
@@ -112,6 +120,47 @@ class CheckedCallsTest {
         assertEquals(3, requests.get())
         assertEquals(1, hidden.useless)
         assertEquals(0, member.useless)
+    }
+
+    @Test
+    fun aCheckCachedAsASuccessfulPageDoesNotReplaceTheChapterOnReplay() = runBlocking {
+        val checks = SiteChecks(listOf(Step(false) { true }), this)
+
+        LoopbackSite { exchange ->
+            val body = if (requests.incrementAndGet() == 1) CHECK_HTML else "Moon"
+
+            exchange.responseHeaders.add("Cache-Control", "public, max-age=600")
+            exchange.responseHeaders.add("Content-Type", "text/html")
+            exchange.sendResponseHeaders(200, body.length.toLong())
+            exchange.responseBody.write(body.toByteArray())
+        }.use { cached ->
+            Cache(folder.root, 1024 * 1024).use { cache ->
+                val client = cached.client.newBuilder().cache(cache).build()
+                val chapter = Request.Builder().url(cached.address("cached.test")).build()
+                val text = client.callThroughChecks(chapter, checks) { it.body.string() }
+
+                assertEquals("Moon", text)
+                assertEquals(2, requests.get())
+            }
+        }
+    }
+
+    @Test
+    fun aRequestWhoseBodyWasConsumedIsNeverRetried() = runBlocking {
+        val body = object : RequestBody() {
+            override fun contentType() = null
+
+            override fun isOneShot() = true
+
+            override fun writeTo(sink: BufferedSink) = Unit
+        }
+
+        val search = request.newBuilder().post(body).build()
+        val checks = SiteChecks(listOf(Step { error("The form cannot be sent again") }), this)
+        val result = runCatching { site.client.callThroughChecks(search, checks) { it.code } }
+
+        assertTrue(result.exceptionOrNull() is BrowserCheckException)
+        assertEquals(1, requests.get())
     }
 
     @Test
