@@ -12,6 +12,7 @@ import java.util.function.ToLongFunction;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
+import com.novelrealm.module.catalog.extension.SourceKeyValidator;
 import com.novelrealm.module.sync.exchange.SyncNovelId;
 import com.novelrealm.module.sync.exchange.SyncRejectionKind;
 import com.novelrealm.module.sync.exchange.SyncRequest.SyncCategoryPush;
@@ -85,9 +86,9 @@ class SyncSettingValidator {
             if (HistoryClearProjection.EVERYTHING.equals(clear.scope())) {
                 valid.add(new SyncHistoryClear(clear.scope(), findings.stamp(clear.at(), Named.wholeHistory(),
                         SyncGroup.HISTORY_CLEAR)));
-            } else if (!SyncValidator.isSourceKey(novel.source())) {
+            } else if (!SourceKeyValidator.isSourceKey(novel.source())) {
                 findings.refuse(named, SyncRejectionKind.SYNC_SOURCE_INVALID);
-            } else if (!SyncValidator.isSiteAddress(novel.url())) {
+            } else if (!SyncValidator.isNovelAddress(novel.source(), novel.url())) {
                 findings.refuse(named, SyncRejectionKind.SYNC_ADDRESS_INVALID);
             } else {
                 valid.add(new SyncHistoryClear(clear.scope(), findings.stamp(clear.at(), named,
