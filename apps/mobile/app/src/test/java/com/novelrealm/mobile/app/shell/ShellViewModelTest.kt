@@ -23,6 +23,7 @@ import com.novelrealm.mobile.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -43,10 +44,11 @@ class ShellViewModelTest {
     private val session = SessionStore(TokenStore(InMemoryTokenVault()) { InMemorySharedPreferences() })
     private val avatars = OwnAvatarStore(InMemorySharedPreferences())
     private val libraryPreferences = LibraryPreferences(InMemoryPreferenceStore())
+    private val extensionUpdates = MutableSharedFlow<Int>(replay = 1)
 
     private val viewModel by lazy {
         ShellViewModel(notifications, session, avatars, messaging,
-            LibraryUpdateRepository(libraryPreferences), AppForeground())
+            TabCounts(LibraryUpdateRepository(libraryPreferences).unseen, extensionUpdates), AppForeground())
     }
 
     private var messageUnread = 0L
@@ -153,5 +155,18 @@ class ShellViewModelTest {
         libraryPreferences.newShowUpdatesCount.set(false)
 
         assertEquals(0L, viewModel.uiState.value.newUpdates)
+    }
+
+    @Test
+    fun theExtensionsToUpdateCountOnceTheyAreReadAndNothingWaitsForThem() = runTest {
+        notificationApi.onUnreadCount = { UnreadCountResponse(5) }
+
+        assertEquals(5L to 0, viewModel.uiState.value.run { unreadCount to extensionUpdates })
+
+        extensionUpdates.emit(2)
+        assertEquals(5L to 2, viewModel.uiState.value.run { unreadCount to extensionUpdates })
+
+        extensionUpdates.emit(0)
+        assertEquals(0, viewModel.uiState.value.extensionUpdates)
     }
 }

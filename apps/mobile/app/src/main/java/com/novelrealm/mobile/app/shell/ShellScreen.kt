@@ -95,7 +95,8 @@ fun ShellScreen(
     val account = AvatarIdentity(shell.accountId, shell.pseudo, shell.avatarUrl)
     val hiding = rememberNrHidingBarState()
     val bar: @Composable () -> Unit = {
-        val style = ShellBarStyle(rail = rail, messages = shell.messageUnread > 0, updates = shell.newUpdates)
+        val style = ShellBarStyle(rail = rail, messages = shell.messageUnread > 0, updates = shell.newUpdates,
+            extensions = shell.extensionUpdates)
 
         ShellNavigationBar(selected, account, style) { tab ->
             stacks.selectTab(selected, tab) { requests.getValue(tab).tryEmit(Unit) }

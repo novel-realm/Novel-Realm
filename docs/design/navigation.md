@@ -58,7 +58,7 @@ The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a 
 |---|---|---|---|
 | Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with Mihon's sheet of its filters, its order and its display. |
 | Recents | **Récents** | `RecentsRoute` | Two pages, Updates (**Nouveautés**) and History (**Historique**); the tab opens on Updates. |
-| Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the sites of the index and the sources the library reads its novels through. |
+| Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the sites of the index and the sources the library reads its novels through. A number on the tab counts the extensions to update. |
 | Feed | **Fil** | `FeedRoute` | The feed of posts, the quill, reader search and messages. A dot on the tab marks unread messages. |
 | Profile | **Profil** | `ProfileRoute` | The member's own profile and the way to the settings; the tab shows the member's avatar in place of an icon, ringed while it is selected. |
 

@@ -48,12 +48,11 @@ class TopLevelDestinationTest {
     }
 
     @Test
-    fun onlyTheRecentsTabCountsTheNewChapters() {
-        val style = ShellBarStyle(updates = 4)
+    fun recentsCountsTheNewChaptersAndExplorerTheExtensionsToUpdate() {
+        val style = ShellBarStyle(updates = 4, extensions = 2)
 
-        val counts = TopLevelDestination.entries.associateWith { badgeCount(it, style) }
+        val counts = TopLevelDestination.entries.associateWith { badgeCount(it, style) }.filterValues { it != 0L }
 
-        assertEquals(4L, counts.getValue(TopLevelDestination.Recents))
-        assertEquals(0L, counts.filterKeys { it != TopLevelDestination.Recents }.values.sum())
+        assertEquals(mapOf(TopLevelDestination.Recents to 4L, TopLevelDestination.Explore to 2L), counts)
     }
 }
