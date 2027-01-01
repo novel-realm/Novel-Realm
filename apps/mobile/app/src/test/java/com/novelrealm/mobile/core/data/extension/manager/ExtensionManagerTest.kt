@@ -245,4 +245,21 @@ class ExtensionManagerTest {
         assertEquals(InstallStep.FAILED, phone.manager.steps.value["lnreader:alpha"])
         assertEquals("one", phone().running()["lnreader:alpha"])
     }
+
+    @Test
+    fun aRestartFreesTheSpaceOfAnInterruptedUpdateAndKeepsTheInstalledCodeAndSettings() = runTest {
+        val phone = phoneWith("lnreader:alpha")
+        val installed = phone.manager.installed().single().extension
+        val place = phone.files.placeOf(installed)
+
+        place.folder.resolve("storage.json").writeText("settings")
+        place.folder.resolve("code-unpublished").writeText("two")
+        place.folder.resolve("extension.json123.part").writeText("unfinished")
+
+        val reopened = phone()
+
+        assertEquals("one", reopened.running()["lnreader:alpha"])
+        assertEquals("settings", place.folder.resolve("storage.json").readText())
+        assertEquals(setOf(place.code.name, "extension.json", "storage.json"), place.folder.list()?.toSet())
+    }
 }

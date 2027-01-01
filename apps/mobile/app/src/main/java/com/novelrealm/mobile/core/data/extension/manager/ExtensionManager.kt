@@ -134,6 +134,7 @@ class ExtensionManager(
      * the library. A removal goes to its end, even when the screen that asked for it closes.
      */
     suspend fun uninstall(name: String) = withContext(ioDispatcher + NonCancellable) {
+        installed()
         jobs[name]?.cancelAndJoin()
 
         lock.withLock {
@@ -147,6 +148,7 @@ class ExtensionManager(
 
     private suspend fun install(item: ListedExtension) {
         try {
+            installed()
             step(item, InstallStep.DOWNLOADING)
 
             val format = lists.repositories().firstOrNull { it.key == item.repository }?.format

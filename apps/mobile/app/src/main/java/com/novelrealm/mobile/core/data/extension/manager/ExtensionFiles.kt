@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.extension.manager
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionPlace
 import com.novelrealm.mobile.core.data.source.index.sha256Hex
 import java.io.File
+import java.nio.file.Files
 
 private const val CARD = "extension.json"
 
@@ -16,8 +17,17 @@ class ExtensionFiles(private val root: File) {
     private val files = JsonFiles(root)
 
     /** The extensions of the phone as the app starts, without the code their updates replaced or left unfinished. */
-    fun installed(): List<InstalledExtension> = root.list().orEmpty().sorted()
-        .mapNotNull { files.read("$it/$CARD", InstalledExtension.serializer()) }.onEach(::dropOtherCode)
+    fun installed(): List<InstalledExtension> = root.list().orEmpty().sorted().mapNotNull { name ->
+        val folder = File(root, name)
+        val installed = files.read("$name/$CARD", InstalledExtension.serializer())
+
+        // A missing card leaves no program to keep. An unreadable one may still name a working program.
+        if (installed != null || Files.notExists(File(folder, CARD).toPath())) {
+            discardUnused(folder, installed?.file)
+        }
+
+        installed
+    }
 
     /** Puts [extension] in place with its [code]. */
     fun keep(extension: InstalledExtension, code: String): InstalledExtension {
@@ -30,9 +40,11 @@ class ExtensionFiles(private val root: File) {
         return kept
     }
 
-    private fun dropOtherCode(extension: InstalledExtension) = File(root, extension.name)
-        .listFiles { file -> file.name.startsWith("code-") && file.name != extension.file }
-        ?.forEach(File::delete)
+    private fun discardUnused(folder: File, current: String?) {
+        folder.listFiles { file ->
+            (file.name.startsWith("code-") && file.name != current) || file.name.endsWith(".part")
+        }?.forEach(File::delete)
+    }
 
     fun remove(name: String) {
         // Without its card an extension is no longer there, even if what follows is cut.
