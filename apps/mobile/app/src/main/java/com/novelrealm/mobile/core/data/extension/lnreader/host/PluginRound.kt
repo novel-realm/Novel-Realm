@@ -1,0 +1,93 @@
+package com.novelrealm.mobile.core.data.extension.lnreader.host
+
+import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.binding.asyncFunction
+import com.dokar.quickjs.binding.function
+import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val OVER = "The program already answered"
+
+/** One call of a program at a time, and all it waits for meanwhile, dropped when it answers. */
+internal class PluginRound {
+
+    private val timers = HashMap<String, CompletableDeferred<Unit>>()
+    private var job: Job? = null
+
+    @Volatile
+    private var waits = 0
+
+    @Volatile
+    private var moved = System.nanoTime()
+
+    val isRunning: Boolean get() = job != null
+
+    /** How long the program has run without waiting for anything. */
+    fun busyTime(): Duration = if (waits > 0) Duration.ZERO else (System.nanoTime() - moved).nanoseconds
+
+    suspend fun <T> during(block: suspend () -> T): T {
+        val round = Job(currentCoroutineContext().job)
+
+        job = round
+        moved = System.nanoTime()
+
+        try {
+            return block()
+        } finally {
+            round.cancel()
+            job = null
+        }
+    }
+
+    fun end() {
+        job?.cancel()
+    }
+
+    /** Runs [block] for the program, until the call is over. */
+    suspend fun <T> waitFor(block: suspend () -> T): T {
+        val round = job?.takeIf { it.isActive } ?: throw IOException(OVER)
+
+        waits++
+
+        try {
+            return withContext(round) { block() }
+        } catch (stop: CancellationException) {
+            currentCoroutineContext().ensureActive()
+
+            throw IOException(OVER, stop)
+        } finally {
+            waits--
+            moved = System.nanoTime()
+        }
+    }
+
+    fun bind(js: QuickJs) {
+        js.asyncFunction("__delay") { (id, wait) -> isDue(id.toString(), wait.toString().toDouble().milliseconds) }
+        js.function("__cancel") { args -> timers.remove(args.first().toString())?.complete(Unit) }
+    }
+
+    /** Waits for the timer [id] of the program: whether its time came, rather than its end. */
+    private suspend fun isDue(id: String, wait: Duration): Boolean {
+        val timer = CompletableDeferred<Unit>()
+
+        timers[id] = timer
+
+        return try {
+            waitFor { withTimeoutOrNull(wait) { timer.await() } == null }
+        } catch (_: IOException) {
+            false
+        } finally {
+            timers.remove(id)
+        }
+    }
+}
