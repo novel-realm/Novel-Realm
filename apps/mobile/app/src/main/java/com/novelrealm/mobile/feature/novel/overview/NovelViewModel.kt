@@ -28,7 +28,6 @@ import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelEditRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelPageRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelRefreshRepository
-import com.novelrealm.mobile.core.data.novelpage.NovelSiteFacts
 import com.novelrealm.mobile.core.database.driver.SubscriberGate
 import com.novelrealm.mobile.core.database.trace.TraceSection
 import com.novelrealm.mobile.core.database.trace.tracedUntilFirst
@@ -207,19 +206,16 @@ class NovelViewModel(
     private suspend fun open() {
         val first = novel.first()
 
-        local.value.site?.let { fetchMissing(first, it) }
+        target(first)?.let { refresh.open(it) }
 
         page.sites(first).collect { facts ->
             val known = local.value.site
 
             local.update { it.copy(site = facts) }
 
-            if (known == null || known.site.stub && !facts.site.stub) fetchMissing(novel.first(), facts)
+            if (known == null || known.site.stub && !facts.site.stub) target(novel.first())?.let { refresh.open(it) }
         }
     }
-
-    private suspend fun fetchMissing(row: Novel, facts: NovelSiteFacts) =
-        refresh.open(RefreshTarget(row, facts.site, page.link(route.novelId).first()))
 
     private suspend fun target(row: Novel): RefreshTarget? {
         val site = local.value.site ?: return null
