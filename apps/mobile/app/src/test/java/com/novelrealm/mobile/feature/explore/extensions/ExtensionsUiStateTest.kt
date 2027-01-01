@@ -6,9 +6,11 @@ import com.novelrealm.mobile.core.data.source.extensions.Extensions
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Added
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Available
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Updates
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.AddedHeader
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.Item
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.LanguageHeader
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.UpdatesHeader
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,6 +18,8 @@ private val ALPHA = ExtensionItem("alpha", "Alpha", "en", "https://alpha.example
 private val LUMIERE = ExtensionItem("lumiere", "Lumière", "fr", "https://lumiere.example.org")
 private val MULTI = ExtensionItem("multi", "Multi", "all", "https://polyglot.example.org")
 private val TOKYO = ExtensionItem("tokyo", "Tokyo", "ja", "https://tokyo.example.org")
+private val DELTA = ExtensionItem("lnreader:delta", "Delta", "en", "https://delta.example.org", version = "1.0.0",
+    repository = "LNReader")
 
 class ExtensionsUiStateTest {
 
@@ -68,4 +72,49 @@ class ExtensionsUiStateTest {
         assertEquals(listOf(true, false, false), listOf(Item(ALPHA, Available), Item(future, Available),
             Item(ALPHA, Added)).map { it.canAdd })
     }
+
+    @Test
+    fun theUpdatesLeadTheListEachWithItsUpdateButton() {
+        val items = items(Extensions(updates = listOf(DELTA), added = listOf(ALPHA)))
+
+        assertEquals(listOf(UpdatesHeader, Item(DELTA, Updates), AddedHeader, Item(ALPHA, Added)), items)
+        assertEquals(listOf(ExtensionButton.Settings, ExtensionButton.Update), Item(DELTA, Updates).buttons)
+    }
+
+    @Test
+    fun anInstallationCanOnlyBeCancelledAndAFailureTriedAgain() {
+        val running = items(Extensions(available = listOf(DELTA)), mapOf(DELTA.key to InstallStep.DOWNLOADING))
+        val failed = items(Extensions(available = listOf(DELTA)), mapOf(DELTA.key to InstallStep.FAILED))
+
+        assertEquals(listOf(ExtensionButton.Cancel), (running.last() as Item).buttons)
+        assertEquals(listOf(ExtensionButton.WebView, ExtensionButton.Retry), (failed.last() as Item).buttons)
+    }
+
+    @Test
+    fun anExtensionThatDoesNotStartOpensItsInfoAndAnOrphanedOneThatRunsItsSettings() {
+        val failed = DELTA.copy(failure = "It does not start")
+        val orphaned = DELTA.copy(obsolete = true)
+
+        assertEquals(listOf(ExtensionButton.Info), Item(failed, Added).buttons)
+        assertEquals(listOf(ExtensionButton.Settings), Item(orphaned, Added).buttons)
+    }
+
+    @Test
+    fun theRowsNameTheirRepositoryOnceThereAreSeveral() {
+        val other = DELTA.copy(key = "other:moon", name = "Moon", repository = "someone/plugins")
+
+        assertEquals(emptyList<String>(), named(Extensions(available = listOf(ALPHA, DELTA))))
+        assertEquals(listOf("Alpha", "Delta", "Moon"), named(Extensions(available = listOf(ALPHA, DELTA, other))))
+    }
+
+    @Test
+    fun aSiteReadTwiceNamesTheRepositoryOfEachRow() {
+        val twin = ALPHA.copy(key = "lnreader:alpha", repository = "LNReader")
+
+        assertEquals(listOf("Alpha", "Alpha"),
+            named(Extensions(added = listOf(ALPHA), available = listOf(twin, DELTA))))
+    }
+
+    private fun named(extensions: Extensions) =
+        items(extensions).filterIsInstance<Item>().filter { it.namesRepository }.map { it.extension.name }
 }
