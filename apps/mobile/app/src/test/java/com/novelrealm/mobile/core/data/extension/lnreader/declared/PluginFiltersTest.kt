@@ -37,7 +37,7 @@ class PluginFiltersTest {
     @Test
     fun whatTheMemberSetsReachesTheProgramUnderTheKeyOfEachFilter() {
         val filters = filters("""{
-            "order":{"type":"Picker","label":"Order","value":"","options":$OPTIONS},
+            "order":{"type":"Picker","label":"Order","value":"1","options":$OPTIONS},
             "genre":{"type":"Checkbox","label":"Genre","value":[],"options":$OPTIONS},
             "tags":{"type":"XCheckbox","label":"Tags","value":{},"options":$OPTIONS}
         }""")
@@ -48,6 +48,17 @@ class PluginFiltersTest {
             Filter.TriState.STATE_EXCLUDE
 
         assertChosen("""{"order":"3","genre":["3"],"tags":{"include":[],"exclude":["1"]}}""", filters)
+    }
+
+    @Test
+    fun aChoiceSetToNoneOfItsOptionsStaysSoUntilTheMemberPicksOne() {
+        val filters = filters("""{"genre":{"type":"Picker","label":"Genre","value":"","options":$OPTIONS}}""")
+
+        assertChosen("""{"genre":""}""", filters)
+
+        filters.named<Filter.Select<*>>("Genre").state = 1
+
+        assertChosen("""{"genre":"1"}""", filters)
     }
 
     @Test

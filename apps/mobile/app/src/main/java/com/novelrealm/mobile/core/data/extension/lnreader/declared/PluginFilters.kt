@@ -39,7 +39,7 @@ private class SwitchFilter(override val key: String, input: DeclaredInput) :
 }
 
 private class PickerFilter(override val key: String, input: DeclaredInput) :
-    OptionSelect(input.label, optionsOf(input), indexOf(input)), DeclaredFilter {
+    OptionSelect(input.label, choicesOf(input), indexOf(input)), DeclaredFilter {
 
     override fun chosen() = JsonPrimitive(selectedValue())
 }
@@ -104,6 +104,14 @@ private fun filterOf(key: String, input: DeclaredInput): Filter<*>? = when (inpu
 }
 
 private fun optionsOf(input: DeclaredInput) = input.options.map { FilterOption(it.label, it.value) }
+
+/** A value that is none of the options, as for no genre at all, comes before them: the first would be sent in its place. */
+private fun choicesOf(input: DeclaredInput): List<FilterOption> {
+    val options = optionsOf(input)
+    val own = input.value.text()
+
+    return if (options.any { it.value == own }) options else listOf(FilterOption(FilterLabel.ANY.key, own)) + options
+}
 
 private fun indexOf(input: DeclaredInput) =
     input.options.indexOfFirst { it.value == input.value.text() }.coerceAtLeast(0)
