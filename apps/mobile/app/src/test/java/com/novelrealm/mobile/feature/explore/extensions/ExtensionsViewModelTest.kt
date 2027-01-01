@@ -120,6 +120,7 @@ class ExtensionsViewModelTest {
         model.refreshed()
         model.onAction(ExtensionsAction.Search("de"))
         runCurrent()
+        assertEquals(3, model.uiState.value.updates)
         model.onAction(ExtensionsAction.UpdateAll)
         runCurrent()
         model.onAction(ExtensionsAction.Search(null))

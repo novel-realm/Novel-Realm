@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.extensions.Extensions
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Added
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Available
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Updates
@@ -26,6 +27,22 @@ class ExtensionsUiStateTest {
 
     private fun items(extensions: Extensions, steps: Map<String, InstallStep> = emptyMap(), query: String? = null) =
         extensionItems(extensions, steps, query)
+
+    @Test
+    fun languageCodesWithTheSameDisplayNameKeepBothExtensions() {
+        val pair = listOf(ALPHA.copy(language = "zh-CN"), DELTA.copy(language = "zh-Hans"))
+        val rows = items(Extensions(available = pair))
+
+        assertEquals(pair.toSet(), rows.filterIsInstance<Item>().map { it.extension }.toSet())
+    }
+
+    @Test
+    fun aSourceNumberFindsItsExtensionEvenWhenTwoHaveTheSameName() {
+        val twin = DELTA.copy(name = ALPHA.name)
+        val id = HttpSource.generateId(twin.key)
+
+        assertEquals(listOf(twin), listOf(ALPHA, twin).filter(searchPredicate("missing, $id")))
+    }
 
     @Test
     fun theAddedSitesComeFirstThenTheOthersByLanguage() {

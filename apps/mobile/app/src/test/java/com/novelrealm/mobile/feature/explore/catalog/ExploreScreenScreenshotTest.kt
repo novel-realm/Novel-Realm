@@ -7,6 +7,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
+import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
+import com.novelrealm.mobile.core.data.extension.addLnReader
+import com.novelrealm.mobile.core.data.extension.phoneWithoutRepository
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
@@ -67,7 +71,7 @@ class ExploreScreenScreenshotTest {
 
     private val navigation = ExploreNavigation({ _, _ -> }, {}, {}, { _, _ -> }, onExtensionDetails = { details += it })
 
-    private fun provideModels() {
+    private fun provideModels(phone: PhoneOfExtensions = phoneWithoutRepository(folder.root, CoroutineScope(sites))) {
         val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
@@ -81,8 +85,30 @@ class ExploreScreenScreenshotTest {
 
         screenshots.provide(SourcesViewModel::class.java, SourcesViewModel(SourceListRepository(registry, preferences)))
         screenshots.provide(ExtensionsViewModel::class.java,
-            ExtensionsViewModel(extensions.list(preferences, CoroutineScope(sites))))
+            ExtensionsViewModel(extensions.list(preferences, phone)))
         screenshots.provide(MigrateSourcesViewModel::class.java, migrateModel(preferences, registry))
+    }
+
+    @Test
+    fun theExtensionsTabCountsUpdatesAndDropsItsBadgeAfterTheLastOne() {
+        val listed = ListedExtensions("moon Moon en 1.0.0")
+        val phone = listed.phone(folder.root, CoroutineScope(sites), sites)
+
+        runBlocking {
+            phone.addLnReader()
+            phone.install("lnreader:moon")
+            listed.list = "moon Moon en 2.0.0"
+            phone.store.refresh()
+        }
+
+        provideModels(phone)
+        screenshots.show { ExploreScreen(navigation) }
+
+        val tab = screenshots.compose.onNode(hasText("Extensions") and hasText("1"))
+
+        tab.assertExists()
+        runBlocking { phone.install("lnreader:moon") }
+        tab.assertDoesNotExist()
     }
 
     @Test

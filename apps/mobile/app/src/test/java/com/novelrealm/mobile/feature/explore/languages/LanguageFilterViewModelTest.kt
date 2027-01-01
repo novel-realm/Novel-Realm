@@ -57,7 +57,19 @@ class LanguageFilterViewModelTest {
         StandardTestDispatcher(testScheduler), SiteStub { SiteAnswer("alpha Alpha en 1.0.0") }).store
 
     private fun LanguageFilterViewModel.summary() = uiState.value.groups.map { group ->
-        "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.shown}" }
+        "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.enabled}" }
+    }
+
+    @Test
+    fun theEnabledLanguageMovesAheadOfTheOthersWithoutReopeningTheFilter() = runTest {
+        val model = viewModel(sources = true)
+
+        runCurrent()
+        model.onAction(LanguageFilterAction.ToggleLanguage("fr"))
+        model.onAction(LanguageFilterAction.ToggleLanguage("en"))
+        runCurrent()
+
+        assertEquals(listOf("fr:true Lumière=true", "en:false"), model.summary())
     }
 
     @Test

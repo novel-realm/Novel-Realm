@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * The languages Explorer shows, as Mihon's two filter screens: with [sources], those of the added sources and, under
- * each enabled language, its sources to hide; otherwise every language of the index of the extensions.
+ * each enabled language, its sources to hide; otherwise the languages of the index and the repositories.
  */
 @Serializable
 data class LanguageFilterRoute(val sources: Boolean) : NavKey

@@ -8,15 +8,15 @@
 // specific language governing permissions and limitations under the License.
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/domain/source/service/SourcePreferences.kt.
-// Modified for Novel Realm: the extensions are site files the member adds, kept by their keys with the name and
-// language each had, rather than installed packages; no repository, content warning, incognito extension, update
-// count or trust list; the migration sorts with the app's own enums.
+// Modified for Novel Realm: these preferences keep the sites added from the index and their last names and languages.
+// RepositoryStore and ExtensionManager keep the repositories and their installed extensions on the phone.
 package com.novelrealm.mobile.core.preference.settings
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortMode
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
+import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.preference.store.Preference
 import com.novelrealm.mobile.core.preference.store.PreferenceStore
@@ -26,9 +26,6 @@ import com.novelrealm.mobile.core.preference.store.getLongArray
 import java.util.Locale
 
 private const val STUB_SEPARATOR = '\u001F'
-
-/** The language code of the sites of several languages. */
-const val ALL_LANGUAGES = "all"
 
 /** The name and language of an extension the member added, kept for when it leaves the index. */
 data class ExtensionStub(val key: String, val name: String, val language: String)
@@ -48,7 +45,7 @@ class SourcePreferences(
 
     /** As Mihon's default: the sites of several languages, English, and the language of the device. */
     val enabledLanguages: Preference<Set<String>> =
-        preferenceStore.getStringSet("source_languages", setOf(ALL_LANGUAGES, "en", deviceLanguage))
+        preferenceStore.getStringSet("source_languages", setOf(SourceLanguages.MULTI, "en", deviceLanguage))
 
     /** What the sites show, by rating, that Explorer leaves out. */
     val hiddenRatings: Preference<Set<ContentRating>> = preferenceStore.getEnumSet(HIDDEN_RATINGS_KEY, emptySet())

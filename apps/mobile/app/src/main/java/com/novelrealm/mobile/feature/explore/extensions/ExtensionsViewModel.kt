@@ -24,7 +24,6 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.di.appContainer
 import java.util.UUID
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,14 +42,14 @@ class ExtensionsViewModel(private val extensionListRepository: ExtensionListRepo
     private val notices = MutableStateFlow<List<NrNotice>>(emptyList())
 
     // Off the main thread, apart from the text of the search, which its field has to show at once.
-    private val items: Flow<List<ExtensionListItem>?> =
-        combine(extensionListRepository.extensions, extensionListRepository.steps, query, ::extensionItems)
-            .flowOn(extensionListRepository.computation).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val rows = combine(extensionListRepository.extensions, extensionListRepository.steps, query) {
+        extensions, steps, search ->
+        ExtensionsUiState(isLoading = false, items = extensionItems(extensions, steps, search),
+            updates = extensions.updates.size)
+    }.flowOn(extensionListRepository.computation).stateIn(viewModelScope, SharingStarted.Eagerly, ExtensionsUiState())
 
-    val uiState: StateFlow<ExtensionsUiState> = combine(query, refreshing, notices, items) { search, busy, shown,
-        rows ->
-        ExtensionsUiState(isLoading = rows == null, isRefreshing = busy, searchQuery = search,
-            items = rows.orEmpty(), notices = shown)
+    val uiState: StateFlow<ExtensionsUiState> = combine(query, refreshing, notices, rows) { search, busy, shown, list ->
+        list.copy(isRefreshing = busy, searchQuery = search, notices = shown)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ExtensionsUiState())
 
     init {

@@ -49,6 +49,17 @@ class ExtensionListRepositoryTest {
     }
 
     @Test
+    fun anExtensionDroppedByItsRepositoryComesBeforeTheOtherAddedOnes() = runTest {
+        val (repository, phone) = repositoryWithList("moon Moon en 1.0.0")
+
+        repository.add("alpha")
+        phone.install("lnreader:moon")
+        phone.store.remove("lnreader")
+
+        assertEquals(listOf("Moon", "Alpha"), repository.extensions.first().added.map { it.name })
+    }
+
+    @Test
     fun theSitesOfTheEnabledLanguagesAreOfferedByNameWithThoseThisBuildCannotRead() = runTest {
         val extensions = repository().extensions.first()
 
@@ -105,7 +116,7 @@ class ExtensionListRepositoryTest {
         val repository = repository()
         val before = repository.languages.first()
 
-        repository.toggleLanguage("en")
+        preferences.enabledLanguages.set(setOf("fr"))
 
         assertEquals(listOf("en", "fr", "ja"), before)
         assertEquals(listOf("fr", "en", "ja"), repository.languages.first())

@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.preference.settings
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationFlag
+import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
 import com.novelrealm.mobile.core.preference.library.LibraryDisplayMode
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.Preference
@@ -15,7 +16,7 @@ class SourcePreferencesTest {
 
     @Test
     fun explorerStartsOnTheSitesOfSeveralLanguagesEnglishAndTheLanguageOfThePhone() {
-        assertEquals(setOf(ALL_LANGUAGES, "en", "fr"), preferences.enabledLanguages.get())
+        assertEquals(setOf(SourceLanguages.MULTI, "en", "fr"), preferences.enabledLanguages.get())
         assertEquals(LibraryDisplayMode.CompactGrid, preferences.sourceDisplayMode.get())
         assertEquals(-1L, preferences.lastUsedSource.get())
     }

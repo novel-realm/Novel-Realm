@@ -11,7 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 private const val LNREADER = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
 
 /** The extensions a repository lists, one per line as [TestEngine] reads them, and the [names] some had. */
-class ListedExtensions(list: String, private val names: FormerNames = FormerNames()) {
+class ListedExtensions(var list: String, private val names: FormerNames = FormerNames()) {
 
     private val site = SiteStub { request ->
         SiteAnswer(if (request.url.host == "files.test") "code of ${request.url.encodedPath}" else list)

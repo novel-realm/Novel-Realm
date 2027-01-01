@@ -41,10 +41,9 @@ class LanguageFilterViewModel(
     private val sources = saved.toRoute<LanguageFilterRoute>().sources
 
     private val groups: Flow<List<LanguageGroup>> = if (sources) {
-        combine(sourceListRepository.languagesWithSources, sourceListRepository.enabledLanguages,
-            sourceListRepository.hiddenSources, ::sourceGroups)
+        combine(sourceListRepository.languagesWithSources, sourceListRepository.enabledLanguages, ::sourceGroups)
     } else {
-        combine(extensionListRepository.languages, extensionListRepository.enabledLanguages, ::languageGroups)
+        combine(extensionListRepository.languages, sourceListRepository.enabledLanguages, ::languageGroups)
     }
 
     val uiState: StateFlow<LanguageFilterUiState> = combine(

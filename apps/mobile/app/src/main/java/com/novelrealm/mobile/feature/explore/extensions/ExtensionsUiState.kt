@@ -25,6 +25,7 @@ data class ExtensionsUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val searchQuery: String? = null,
+    val updates: Int = 0,
     val items: List<ExtensionListItem> = emptyList(),
     /** A refresh of the index or of a repository that failed, the list kept as it was. */
     val notices: List<NrNotice> = emptyList(),
@@ -122,7 +123,7 @@ private fun Extensions.alike(): Set<String> {
         .map { it.key }.toSet()
 }
 
-/** Mihon's search of the extensions: any of the comma-separated terms, in the name or the address of the site. */
+/** Mihon's search of the extensions: any of the comma-separated terms, in the name, address or source number. */
 internal fun searchPredicate(query: String): (ExtensionItem) -> Boolean {
     val terms = query.split(",").map { it.trim() }.filterNot { it.isBlank() }
 
@@ -131,7 +132,8 @@ internal fun searchPredicate(query: String): (ExtensionItem) -> Boolean {
     return { extension ->
         terms.any { term ->
             extension.name.contains(term, ignoreCase = true) ||
-                extension.baseUrl?.contains(term, ignoreCase = true) == true
+                extension.baseUrl?.contains(term, ignoreCase = true) == true ||
+                term.toLongOrNull()?.let { it == extension.sourceId } == true
         }
     }
 }

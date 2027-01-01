@@ -4,7 +4,6 @@ import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
-import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
@@ -90,7 +89,7 @@ internal fun exploreNavigation(open: (Any) -> Unit) = ExploreNavigation(
 )
 
 private fun siteRoute(url: String, extension: ExtensionItem) =
-    WebViewRoute(url, extension.name, HttpSource.generateId(extension.key))
+    WebViewRoute(url, extension.name, extension.sourceId)
 
 /**
  * Mihon's link of a store: the page of the repositories, which asks whether to add the one at [link]. It opens over the

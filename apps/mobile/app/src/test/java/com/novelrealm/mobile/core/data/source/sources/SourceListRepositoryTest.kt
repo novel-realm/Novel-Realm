@@ -93,7 +93,7 @@ class SourceListRepositoryTest {
         val byLanguage = repository.languagesWithSources.first()
 
         assertEquals(listOf("en", "ja", "fr"), byLanguage.keys.toList())
-        assertEquals(listOf("Zeta", "Alpha"), byLanguage.getValue("en").map { it.name })
+        assertEquals(listOf("Zeta", "Alpha"), byLanguage.getValue("en").map { it.source.name })
     }
 
     @Test
@@ -102,7 +102,8 @@ class SourceListRepositoryTest {
         val logo = logoPath(SITES[1])
 
         val listed = repository.enabledSources.first().associate { it.name to it.logo() }
-        val byLanguage = repository.languagesWithSources.first().values.flatten().associate { it.name to it.logo() }
+        val byLanguage = repository.languagesWithSources.first().values.flatten()
+            .associate { it.source.name to it.source.logo() }
 
         assertEquals(mapOf("Alpha" to logo, "Lumière" to logo, "Zeta" to null), listed)
         assertEquals(listed + ("Tokyo" to null), byLanguage)
@@ -115,7 +116,8 @@ class SourceListRepositoryTest {
         repository.toggleRating(ContentRating.SAFE)
 
         assertEquals(emptyList<SourceEntry>(), repository.enabledSources.first())
-        assertEquals(listOf("Alpha", "Zeta"), repository.languagesWithSources.first().getValue("en").map { it.name })
+        assertEquals(listOf("Alpha", "Zeta"),
+            repository.languagesWithSources.first().getValue("en").map { it.source.name })
         assertEquals(true, repository.sourcesOf("alpha").first().single().enabled)
 
         repository.toggleRating(ContentRating.SAFE)

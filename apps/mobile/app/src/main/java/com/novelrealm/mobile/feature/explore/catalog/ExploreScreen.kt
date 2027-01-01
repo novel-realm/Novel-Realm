@@ -65,7 +65,7 @@ import kotlinx.coroutines.flow.filter
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
 /**
- * Explorer, as Mihon's Browse: the sources of the added extensions, the extensions of the index, and the sources of
+ * Explorer, as Mihon's Browse: added sources, extensions from the index and repositories, and sources of
  * the library to migrate from. The search of the bar is the Extensions tab's, as in Mihon; the Sources tab searches
  * every source from its global search.
  */
@@ -120,8 +120,13 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
                     },
                 ))
 
-            NrPagerTabRow(NrPagerTabs(ExploreTab.entries.map { CountedTab(stringResource(it.label)) }, pager,
-                pinned = true))
+            val tabs = ExploreTab.entries.map { page ->
+                val count = extensions.updates.takeIf { page == ExploreTab.Extensions && it > 0 }
+
+                CountedTab(stringResource(page.label), count)
+            }
+
+            NrPagerTabRow(NrPagerTabs(tabs, pager, pinned = true))
         }
     }), options = ScaffoldOptions(contentWindowInsets = NoInsets)) { padding ->
         HorizontalPager(pager, Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1,

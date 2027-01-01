@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.source.extensions
 import com.novelrealm.mobile.core.data.extension.identity.isExtensionName
 import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 
 /**
@@ -26,6 +27,8 @@ data class ExtensionItem(
     val repository: ExtensionRepository? = null,
     val failure: String? = null,
 ) {
+    val sourceId: Long get() = HttpSource.generateId(key)
+
     /** Whether an added extension can be read: a site off the index has no file, an extension keeps its program. */
     val runs: Boolean get() = unavailable == null && failure == null && (!obsolete || isExtensionName(key))
 }

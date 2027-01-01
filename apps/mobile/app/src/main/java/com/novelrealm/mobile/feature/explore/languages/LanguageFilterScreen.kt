@@ -9,7 +9,7 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/browse/SourcesFilterScreen.kt and
 // ExtensionFilterScreen.kt.
-// Modified for Novel Realm: one screen for both filters; a source shows the initial of its name for an icon. The list
+// Modified for Novel Realm: one screen for both filters; a source shows its logo or its initial. The list
 // of the sources has Mihon's fast scroller, that of the languages of the extensions its plain list.
 package com.novelrealm.mobile.feature.explore.languages
 
@@ -129,7 +129,7 @@ private fun LazyListScope.languageGroup(group: LanguageGroup, onAction: (Languag
         val source = row.source
 
         NrCheckRow(NrChoiceRow(source.name, leading = { SourceIcon(source.name, source.icon) }),
-            ToggleableState(row.shown), { onAction(LanguageFilterAction.ToggleSource(source.id)) },
+            ToggleableState(row.enabled), { onAction(LanguageFilterAction.ToggleSource(source.id)) },
             Modifier.animateItem())
     }
 }

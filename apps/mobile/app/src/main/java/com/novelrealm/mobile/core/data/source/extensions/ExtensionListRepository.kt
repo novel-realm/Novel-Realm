@@ -30,7 +30,6 @@ import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.getAndSet
-import com.novelrealm.mobile.core.preference.store.toggle
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -56,7 +55,7 @@ class ExtensionListRepository(
     val computation: CoroutineDispatcher = Dispatchers.Default,
 ) {
 
-    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages.changes()
+    private val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages.changes()
 
     /** The keys of the extensions the member added, Mihon's installed extensions. */
     val addedExtensions: Flow<Set<String>> =
@@ -86,15 +85,16 @@ class ExtensionListRepository(
         filter) { listed, installed, byKey, filter -> RepositoryExtensions(listed, installed, byKey).shown(filter) }
 
     val extensions: Flow<Extensions> = combine(sites, ofRepositories) { sites, others ->
-        Extensions(others.updates.sortedWith(byName), (sites.added + others.added).sortedWith(byName),
-            (sites.available + others.available).sortedWith(byName))
+        val added = (sites.added + others.added).sortedWith(compareBy<ExtensionItem> { !it.obsolete }.then(byName))
+
+        Extensions(others.updates.sortedWith(byName), added, (sites.available + others.available).sortedWith(byName))
     }
 
     /** Mihon's `GetExtensionLanguages`: the languages of the index and of the repositories, the enabled ones first. */
     val languages: Flow<List<String>> =
         combine(enabledLanguages, index.catalog, manager.listed) { enabled, catalog, listed ->
             (catalog.items().map { it.language } + listed.map { it.offer.language }).distinct()
-                .sortedWith(compareBy<String> { it !in enabled }.then(SourceLanguages.order))
+                .sortedWith(SourceLanguages.enabledFirst(enabled))
         }
 
     /** Adds the extension [key], or updates it: a site at once, one of a repository once it is installed. */
@@ -108,8 +108,6 @@ class ExtensionListRepository(
     suspend fun remove(key: String) {
         if (isExtensionName(key)) manager.uninstall(key) else preferences.addedExtensions.getAndSet { it - key }
     }
-
-    fun toggleLanguage(language: String) = preferences.enabledLanguages.toggle(language)
 
     // As Mihon's obsolete extensions: those the member added that the index no longer lists, once an index is read.
     private fun obsolete(added: Set<String>, listed: List<ExtensionItem>, catalog: ExtensionCatalog) =
