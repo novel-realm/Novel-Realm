@@ -10,9 +10,9 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/data/coil/MangaCoverFetcher.kt.
 // Modified for Novel Realm: manga renamed novel; one factory takes a Novel or a NovelCover; no local source, so no
 // content URI; the call goes through the calls of the images of the app, which reach a site through its source's
-// client, with the headers of the novel's source when it is built; the image loader's own interceptor already shares
-// a request made twice at once, so the fetcher does not again; the writes to the cover cache are in CoverFiles; an
-// answer copied into the cover cache is closed; the steps of a fetch are split into functions of fewer returns.
+// client, whatever the host of the cover; the image loader's own interceptor already shares a request made twice at
+// once, so the fetcher does not again; the writes to the cover cache are in CoverFiles; an answer copied into the
+// cover cache is closed; the steps of a fetch are split into functions of fewer returns.
 package com.novelrealm.mobile.core.data.cover
 
 import coil3.Extras
@@ -29,11 +29,12 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.NovelCover
 import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.source.http.await
+import com.novelrealm.mobile.core.sitenetwork.images.SourceClient
+import com.novelrealm.mobile.core.sitenetwork.images.imageOf
 import java.io.File
 import java.io.IOException
 import okhttp3.CacheControl
 import okhttp3.Call
-import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
 import okio.FileSystem
@@ -44,11 +45,11 @@ private const val HTTP_NOT_MODIFIED = 304
 private val CACHE_CONTROL_NO_STORE = CacheControl.Builder().noStore().build()
 private val CACHE_CONTROL_NO_NETWORK_NO_CACHE = CacheControl.Builder().noCache().onlyIfCached().build()
 
-/** What every cover fetch shares: the calls of the images, the cover cache, and the headers of a source by its id. */
+/** What every cover fetch shares: the calls of the images, the cover cache, and what a source reads its site with. */
 class CoverFetching(
     val calls: Lazy<Call.Factory>,
     val coverCache: CoverCache,
-    val sourceHeaders: (sourceId: Long) -> Headers?,
+    val source: suspend (sourceId: Long) -> SourceClient?,
 )
 
 /**
@@ -177,10 +178,8 @@ class NovelCoverFetcher(
         return response
     }
 
-    private fun newRequest(url: String): Request {
-        val request = Request.Builder().url(url)
-
-        fetching.sourceHeaders(cover.sourceId)?.let(request::headers)
+    private suspend fun newRequest(url: String): Request {
+        val request = Request.Builder().url(url).imageOf(fetching.source(cover.sourceId))
 
         // A request without the network fails with 504 Unsatisfiable Request; the site's cache keeps no cover.
         val cacheControl = if (options.networkCachePolicy.readEnabled) CACHE_CONTROL_NO_STORE

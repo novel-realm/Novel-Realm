@@ -7,6 +7,7 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import coil3.serviceLoaderEnabled
 import com.novelrealm.mobile.core.data.novel.NovelCover
+import com.novelrealm.mobile.core.sitenetwork.images.SourceClient
 import com.novelrealm.mobile.testing.SCREENSHOT_SDK
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import kotlin.time.Instant
@@ -22,6 +23,7 @@ import okio.Path.Companion.toOkioPath
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +40,9 @@ private const val SOURCE_ID = 7L
 private val IMAGE = byteArrayOf(9, 8, 7, 6)
 
 private val CUSTOM = byteArrayOf(1, 1, 2, 3, 5)
+
+/** What the source of the covers of the tests reads its site with. */
+private val SOURCE = SourceClient(OkHttpClient(), Headers.headersOf("Referer", "https://alpha.example.org/"))
 
 /** The covers as Mihon fetches them: a library novel's kept in the cover cache, its custom cover first. */
 @RunWith(RobolectricTestRunner::class)
@@ -61,9 +66,7 @@ class NovelCoverFetcherTest {
     private val coverCache by lazy { CoverCache { folder.newFolder("files") } }
 
     private val fetching by lazy {
-        CoverFetching(lazy { calls }, coverCache) { id ->
-            Headers.headersOf("Referer", "https://alpha.example.org/").takeIf { id == SOURCE_ID }
-        }
+        CoverFetching(lazy { calls }, coverCache) { id -> SOURCE.takeIf { id == SOURCE_ID } }
     }
 
     private val loader by lazy {
@@ -84,7 +87,7 @@ class NovelCoverFetcherTest {
     private fun SourceFetchResult.bytes(): ByteArray = source.use { it.source().readByteArray() }
 
     @Test
-    fun aLibraryCoverIsAskedOnceWithTheHeadersOfItsSourceThenReadFromTheCoverCache() {
+    fun aLibraryCoverIsAskedOnceAsAnImageOfItsSourceThenReadFromTheCoverCache() {
         val first = fetch(cover(favorite = true))
         val second = fetch(cover(favorite = true))
 
@@ -92,7 +95,7 @@ class NovelCoverFetcherTest {
         assertArrayEquals(IMAGE, second.bytes())
         assertEquals(DataSource.DISK, second.dataSource)
         assertEquals(1, requests.size)
-        assertEquals("https://alpha.example.org/", requests.single().header("Referer"))
+        assertSame(SOURCE, requests.single().tag(SourceClient::class.java))
         assertTrue(checkNotNull(coverCache.getCoverFile(COVER)).exists())
     }
 

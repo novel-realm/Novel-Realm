@@ -366,6 +366,7 @@ class AppContainer(context: Context) {
 
     /** The calls of the images: those of the API share its connections, those of a site go through its source. */
     val imageCalls: Call.Factory by lazy { extensions.imageCalls(network.downloadClient) }
+    val sourceClients get() = extensions.sourceClients
     val siteBrowsingStore get() = extensions.browsingStore
     val extensionIndexRepository get() = extensions.indexRepository
     val sourceRegistry get() = extensions.sourceRegistry

@@ -53,7 +53,6 @@ import com.novelrealm.mobile.core.data.seed.SeedReceiver
 import com.novelrealm.mobile.core.data.seed.SeedShelves
 import com.novelrealm.mobile.core.data.seed.SeedStores
 import com.novelrealm.mobile.core.data.seed.SyntheticLibrary
-import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.siteicon.LinkedIconMapper
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconFetcher
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconKeyer
@@ -258,8 +257,8 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         // The sources are read when a cover is fetched, on Coil's fetcher threads, never while the loader is built.
-        val covers = CoverFetching(lazy { appContainer.imageCalls }, appContainer.database.coverCache) { sourceId ->
-            (appContainer.sourceRegistry.sources.value[sourceId] as? HttpSource)?.headers
+        val covers = CoverFetching(lazy { appContainer.imageCalls }, appContainer.database.coverCache) {
+            appContainer.sourceClients.of(it)
         }
 
         return ImageLoader.Builder(context)

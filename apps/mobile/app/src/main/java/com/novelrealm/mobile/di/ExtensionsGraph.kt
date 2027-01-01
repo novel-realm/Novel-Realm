@@ -20,6 +20,7 @@ import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
 import com.novelrealm.mobile.core.data.novelchange.RemoteFetch
 import com.novelrealm.mobile.core.data.novelchange.RemoteNovelUpdate
 import com.novelrealm.mobile.core.data.novelsource.NovelSources
+import com.novelrealm.mobile.core.data.sitenetwork.RegisteredSourceClients
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.browse.BrowsedRows
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
@@ -40,21 +41,18 @@ import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.registry.readsSite
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
-import com.novelrealm.mobile.core.data.source.theme.KeiSource
 import com.novelrealm.mobile.core.data.startup.AppFolders
 import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.images.ImageCalls
-import com.novelrealm.mobile.core.sitenetwork.images.SiteHosts
-import com.novelrealm.mobile.core.sitenetwork.images.SourceClient
+import com.novelrealm.mobile.core.sitenetwork.images.SourceClients
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteHeaders
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import com.novelrealm.mobile.core.sitenetwork.webview.WebViewSupport
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -141,6 +139,9 @@ internal class ExtensionsGraph(
 
     val repositories: RepositoryStore by lazy { RepositoryStore(extensionTools, manager, Dispatchers.IO) }
 
+    /** What each source reads its site with, for its images and the pages the WebView opens. */
+    val sourceClients: SourceClients by lazy { RegisteredSourceClients(indexRepository.catalog, sourceRegistry) }
+
     // As Mihon's: the entries in the cache folder, which the system may clear, their indexes out of it.
     val chapterCache: ChapterCache by lazy {
         val cacheFolders = CacheFolders(File(folders.cache, Downloads.CHAPTER_CACHE_FOLDER),
@@ -155,39 +156,14 @@ internal class ExtensionsGraph(
 
     val migrationPickStore by lazy { MigrationPickStore() }
 
-    /**
-     * The calls of the images, as Mihon's: those of a site through the client of its source, built on first use as for
-     * a novel of the library, those of the API through [api].
-     */
-    fun imageCalls(api: Call.Factory): Call.Factory = ImageCalls(BuildConfig.BASE_URL.toHttpUrl().host, api,
-        network.client, sourceClients(indexRepository.catalog, sourceRegistry::sourceOfSite))
+    /** The calls of the images, as Mihon's: those of a site through the client of its source, the API's through [api]. */
+    fun imageCalls(api: Call.Factory): Call.Factory =
+        ImageCalls(BuildConfig.BASE_URL.toHttpUrl().host, api, network.client, sourceClients)
 }
 
 /** Keeps the Chrome version of the user agent at least at the floor the newest index of the extensions gives. */
 internal fun CoroutineScope.followChromeFloor(catalog: StateFlow<ExtensionCatalog>, userAgent: SiteUserAgent) =
     catalog.onEach { userAgent.setChromeVersionFloor(it.userAgentChromeFloor) }.launchIn(this)
-
-/**
- * The client, the headers and the address of the images of the source of the site at a host, that source built on
- * first use by [sourceOfSite]; the hosts of the sites of the [catalog] are read again when it changes.
- */
-internal fun sourceClients(
-    catalog: StateFlow<ExtensionCatalog>,
-    sourceOfSite: (String) -> CatalogueSource?,
-): (String) -> SourceClient? {
-    val hosts = AtomicReference<Pair<ExtensionCatalog, SiteHosts>?>()
-
-    return { host ->
-        val current = catalog.value
-        val known = hosts.get()?.takeIf { it.first === current }?.second
-            ?: SiteHosts(current.sites.associate { it.key to listOf(it.baseUrl) + it.mirrors + it.coverHosts })
-                .also { hosts.set(current to it) }
-
-        (known.siteAt(host)?.let(sourceOfSite) as? HttpSource)?.let { source ->
-            SourceClient(source.client, source.headers) { url -> (source as? KeiSource)?.imageUrl(url) ?: url }
-        }
-    }
-}
 
 /** Gives the WebView the headers of each source, so that it opens a page of a site as its source asks for it. */
 internal fun CoroutineScope.registerSourceHeaders(

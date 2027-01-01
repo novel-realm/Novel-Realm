@@ -22,42 +22,30 @@ package com.novelrealm.mobile.core.sitenetwork.images
 
 import okhttp3.CacheControl
 import okhttp3.Call
-import okhttp3.Headers
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
-
-private const val REFERER = "Referer"
 
 // Coil keeps the images on a disk cache of its own: they would only push the pages of the sites out of theirs.
 private val NO_STORE = CacheControl.Builder().noStore().build()
 
 /**
- * What a source reads its site with: its client, the headers it sends, and the address it reads an image of its site
- * from, which differs when the host of the images of the site moved.
- */
-class SourceClient(val client: Call.Factory, val headers: Headers, val imageUrl: (HttpUrl) -> HttpUrl = { it })
-
-/**
  * The calls of the images, as Mihon's cover fetcher makes them: an image of a site leaves through the client of its
  * source with the headers of that source, so with its cookies, its user agent, Cloudflare and the budgets of its host.
- * Its source is the one whose site [sourceAt] finds at its host, or else at the host of its `Referer`, since a cover
- * served from another host is asked with the headers of its source, and an image kept at a host its site left is asked
- * at the host that took it over. An image of the API leaves through [api], which shares the connections of the API,
- * and any other through [sites], the client of the sites, as Mihon's image loader sends every image that is not a
- * cover.
+ * Its source is the one [imageOf] named, whose covers may be served from any host, or else the one whose site is at
+ * the host of the image; an image kept at a host its site left is asked at the host that took it over. An image of the
+ * API leaves through [api], which shares the connections of the API, and any other through [sites], the client of the
+ * sites, as Mihon's image loader sends every image that is not a cover.
  */
 class ImageCalls(
     private val apiHost: String,
     private val api: Call.Factory,
     private val sites: Call.Factory,
-    private val sourceAt: (host: String) -> SourceClient?,
+    private val sources: SourceClients,
 ) : Call.Factory {
 
     override fun newCall(request: Request): Call {
         if (request.url.host == apiHost) return api.newCall(request)
 
-        val source = sourceAt(request.url.host) ?: request.header(REFERER)?.toHttpUrlOrNull()?.host?.let(sourceAt)
+        val source = request.tag(SourceClient::class.java) ?: sources.at(request.url.host)
         val sent = request.newBuilder().url(source?.imageUrl(request.url) ?: request.url).cacheControl(NO_STORE)
 
         source?.headers?.forEach { (name, value) -> if (request.header(name) == null) sent.header(name, value) }
