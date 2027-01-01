@@ -4,8 +4,9 @@
     <string name="settings_explore_summary">Sources, extensions</string>
     <string name="settings_explore_hide_library_label">Hide novels in my library</string>
     <string name="settings_explore_content_label">Allowed content warnings</string>
-    <string name="settings_explore_safe_label">Safe</string>
-    <string name="settings_explore_mixed_label">Mixed</string>
+    <string name="explore_rating_safe_label">Safe</string>
+    <string name="explore_rating_mixed_label">Mixed</string>
+    <string name="explore_rating_adult_label">18+</string>
     <string name="settings_explore_installed_label">Also apply to installed extensions</string>
     <string name="settings_explore_installed_summary">When off, extensions you already installed keep loading and updating regardless of their warning</string>
     <string name="settings_explore_content_info">Installed extensions that aren’t loaded stay listed without their sources; ones you haven’t installed are hidden. This does not prevent unofficial or potentially incorrectly flagged extensions from surfacing 18+ content within the app.</string>

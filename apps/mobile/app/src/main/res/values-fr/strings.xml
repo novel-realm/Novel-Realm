@@ -783,7 +783,6 @@
     <string name="explore_extension_downloading_label">Téléchargement</string>
     <string name="explore_extension_installing_label">Installation</string>
     <string name="explore_extension_remove_label">Retirer</string>
-    <string name="explore_extension_adult_label">18+</string>
     <string name="explore_extension_needs_update_label">Mise à jour de l’app requise</string>
     <string name="explore_extension_load_failed_title">Impossible de charger l’extension</string>
     <string name="explore_extension_broken_label">Indisponible</string>
@@ -801,7 +800,10 @@
     <string name="explore_extension_enable_all_label">Tout activer</string>
     <string name="explore_extension_disable_all_label">Tout désactiver</string>
     <string name="explore_extension_obsolete_message">Ce site a quitté l’index des extensions. Il peut ne plus fonctionner correctement. Il est recommandé de le retirer.</string>
-    <string name="explore_extension_filtered_message">Le contenu de cette extension ne fait pas partie de ceux que vous autorisez : ses sources ne sont pas disponibles.</string>
+    <string name="explore_extension_filtered_message">%1$s Vous avez choisi de ne pas voir ce contenu. Pour la retrouver, cochez « %2$s » dans Paramètres &gt; Explorer &gt; Contenu autorisé. Les romans déjà dans votre bibliothèque restent lisibles.</string>
+    <string name="explore_extension_safe_message">Cette extension est tout public.</string>
+    <string name="explore_extension_mixed_message">Cette extension peut contenir des romans 18+.</string>
+    <string name="explore_extension_adult_message">Cette extension contient surtout des romans 18+.</string>
     <string name="explore_extension_unlisted_message">Fonctionne encore, sans mises à jour.</string>
     <string name="explore_extension_needs_update_message">Ce site demande une version plus récente de l’app. Mettez l’app à jour pour le lire, ou retirez-le.</string>
     <string name="explore_extension_broken_message">Le fichier de ce site est illisible. Une actualisation des extensions peut le rétablir. Sinon, retirez-le.</string>

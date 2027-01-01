@@ -12,7 +12,6 @@
 // Modified for Novel Realm: the window of the content is that of the kit, and no row asks for the lock of the phone.
 package com.novelrealm.mobile.feature.settings.explore
 
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -22,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
+import com.novelrealm.mobile.core.data.source.sources.label
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
@@ -71,11 +71,3 @@ private fun allowedContent(allowed: Set<ContentRating>, onAction: (ExploreSettin
         allowed.map { it.name }.toSet(), ContentRating.entries.associate { it.name to stringResource(it.label) },
         { picked -> onAction(ExploreSettingsAction.AllowRatings(picked.map(ContentRating::valueOf).toSet())) },
         stringResource(R.string.common_none))
-
-@get:StringRes
-private val ContentRating.label: Int
-    get() = when (this) {
-        ContentRating.SAFE -> R.string.settings_explore_safe_label
-        ContentRating.MIXED -> R.string.settings_explore_mixed_label
-        ContentRating.ADULT -> R.string.explore_extension_adult_label
-    }

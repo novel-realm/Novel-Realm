@@ -62,7 +62,7 @@ class ExtensionListRepositoryTest {
 
         assertEquals(emptyList<ExtensionItem>(), extensions.added)
         assertEquals(listOf("Alpha", "Future", "Lumière", "Zeta"), extensions.available.map { it.name })
-        assertEquals(listOf(true, false, false, false), extensions.available.map { it.adult })
+        assertEquals(listOf(ContentRating.MIXED, ContentRating.SAFE), extensions.available.map { it.rating }.distinct())
         assertEquals(UnavailableExtension.Reason.NEEDS_NEWER_APP, extensions.available[1].unavailable)
     }
 

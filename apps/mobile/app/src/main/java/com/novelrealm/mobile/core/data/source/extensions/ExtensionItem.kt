@@ -2,24 +2,25 @@ package com.novelrealm.mobile.core.data.source.extensions
 
 import com.novelrealm.mobile.core.data.extension.identity.isExtensionName
 import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 
 /**
  * An extension as the list of extensions shows it: a site of the index of the app, or an extension of a [repository]
- * the member added. [unavailable] says why this build cannot read a site, such as a newer
- * engine than it has, and [failure] why the program of an extension does not start; [adult] marks one that holds adult
- * novels, as Mihon's « 18+ »; [filtered] marks an added one whose content the member does not allow; [obsolete] marks
- * one the member added that left its list, Mihon's obsolete extension; [icon] is its logo; [version] is the revision of
- * a site file, unknown for a site the app cannot read, or the version of an extension.
+ * the member added. [unavailable] says why this build cannot read a site, such as a newer engine than it has, and
+ * [failure] why the program of an extension does not start; [rating] says whether it holds adult novels, Mihon's
+ * content warning; [filtered] marks an added one whose content the member does not allow; [obsolete] marks one the
+ * member added that left its list, Mihon's obsolete extension; [icon] is its logo; [version] is the revision of a site
+ * file, unknown for a site the app cannot read, or the version of an extension.
  */
 data class ExtensionItem(
     val key: String,
     val name: String,
     val language: String,
     val baseUrl: String? = null,
-    val adult: Boolean = false,
+    val rating: ContentRating = ContentRating.SAFE,
     val unavailable: UnavailableExtension.Reason? = null,
     val obsolete: Boolean = false,
     val filtered: Boolean = false,

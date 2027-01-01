@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
+import com.novelrealm.mobile.core.data.source.sources.label
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
@@ -78,12 +80,13 @@ private fun RepositoryName(title: String, page: String) {
 
 @Composable
 private fun ExtensionFacts(extension: ExtensionItem) {
-    val adult = stringResource(R.string.explore_extension_adult_label)
+    val rating = stringResource(extension.rating.label)
     val facts = listOfNotNull(
         extension.version?.let { it to stringResource(R.string.explore_extension_version_label) },
         extension.language.takeIf { it.isNotEmpty() }
             ?.let { sourceLanguageName(it) to stringResource(R.string.explore_extension_language_label) },
-        (adult to stringResource(R.string.explore_extension_warning_label)).takeIf { extension.adult },
+        (rating to stringResource(R.string.explore_extension_warning_label))
+            .takeIf { extension.rating != ContentRating.SAFE },
     )
 
     Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),

@@ -129,7 +129,7 @@ A page that lacks what its engine reads, such as the title of a novel or the pos
 
 ## The sites
 
-The eight site files each name a Kotlin class in the app. Explorer marks a site 18+ when its `contentRating` is `mixed` or `adult`. Chikari and Royal Road are `safe`. Archive of Our Own and Wattpad are `mixed` because they include explicit or mature works. NovelBin and NovelFrance are also `mixed` because their catalogues include adult genres.
+The eight site files each name a Kotlin class in the app. Explorer marks a site **Mixed** when its `contentRating` is `mixed` and **18+** when it is `adult`, the names of the content allowed in the settings. Chikari and Royal Road are `safe`. Archive of Our Own and Wattpad are `mixed` because they include explicit or mature works. NovelBin and NovelFrance are also `mixed` because their catalogues include adult genres.
 
 | Site file | Language | Read by | Cloudflare | robots.txt | Checked against the site |
 |---|---|---|---|---|---|

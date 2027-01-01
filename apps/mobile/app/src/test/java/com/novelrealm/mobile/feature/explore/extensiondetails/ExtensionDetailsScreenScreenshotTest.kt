@@ -9,6 +9,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
@@ -95,6 +96,21 @@ class ExtensionDetailsScreenScreenshotTest {
 
         assertEquals(setOf(lumiere.toString()), hidden)
         assertEquals(setOf("tidewater"), preferences.addedExtensions.get())
+    }
+
+    @Test
+    fun aFilteredExtensionSaysWhatItHoldsAndWhichBoxToTick() {
+        preferences.hiddenRatings += ContentRating.MIXED
+        provide("lumiere")
+
+        screenshots.capture("extension-details-filtered", {
+            screenshots.compose.onAllNodes(hasText("Lumière Nocturne")).fetchSemanticsNodes().isNotEmpty()
+        }) {
+            ExtensionDetailsScreen(ExtensionDetailsNavigation({}, { _, _ -> }))
+        }
+
+        screenshots.compose.onNode(hasText("peut contenir des romans 18+", substring = true)
+            and hasText("cochez «\u00a0Mixte\u00a0»", substring = true)).assertExists()
     }
 
     @Test

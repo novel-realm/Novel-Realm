@@ -929,8 +929,6 @@
     <string name="explore_extension_downloading_label">Downloading</string>
     <string name="explore_extension_installing_label">Installing</string>
     <string name="explore_extension_remove_label">Remove</string>
-    <!-- Marks a site that holds adult novels. -->
-    <string name="explore_extension_adult_label">18+</string>
     <!-- A site that needs a newer version of the app. -->
     <string name="explore_extension_needs_update_label">Needs an app update</string>
     <string name="explore_extension_load_failed_title">Couldn’t load extension</string>
@@ -953,7 +951,11 @@
     <string name="explore_extension_enable_all_label">Enable all</string>
     <string name="explore_extension_disable_all_label">Disable all</string>
     <string name="explore_extension_obsolete_message">This site left the extension index. It may no longer work properly. Removing it is recommended.</string>
-    <string name="explore_extension_filtered_message">This extension’s content warning isn’t one you chose to load, so its sources aren’t available.</string>
+    <!-- Why an added extension is filtered: first what it holds, one of the three sentences below, then the name of the box to tick. -->
+    <string name="explore_extension_filtered_message">%1$s You chose not to see this content. To get it back, tick “%2$s” in Settings &gt; Explore &gt; Allowed content warnings. Novels already in your library can still be read.</string>
+    <string name="explore_extension_safe_message">This extension is for everyone.</string>
+    <string name="explore_extension_mixed_message">This extension may hold 18+ novels.</string>
+    <string name="explore_extension_adult_message">This extension holds mostly 18+ novels.</string>
     <string name="explore_extension_unlisted_message">Still works, but no longer receives updates.</string>
     <string name="explore_extension_needs_update_message">This site needs a newer version of the app. Update the app to read it, or remove it.</string>
     <string name="explore_extension_broken_message">The file of this site can’t be read. A refresh of the extensions may bring it back. Otherwise, remove it.</string>

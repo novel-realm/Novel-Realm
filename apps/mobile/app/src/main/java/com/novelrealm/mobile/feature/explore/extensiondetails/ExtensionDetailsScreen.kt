@@ -16,6 +16,7 @@
 // extension not loaded.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,9 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.data.source.sources.ExtensionSource
+import com.novelrealm.mobile.core.data.source.sources.label
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -139,6 +142,15 @@ private fun detailsFeedback(state: ExtensionDetailsUiState): NrScreenFeedback {
     return NrScreenFeedback(phase = phase, banner = state.extension?.let { notLoadedWarning(it) })
 }
 
+/** What an extension holds, in the words of Mihon's content warnings. */
+@get:StringRes
+private val ContentRating.reason: Int
+    get() = when (this) {
+        ContentRating.SAFE -> R.string.explore_extension_safe_message
+        ContentRating.MIXED -> R.string.explore_extension_mixed_message
+        ContentRating.ADULT -> R.string.explore_extension_adult_message
+    }
+
 /** Mihon's warning of an obsolete extension, and the reason an extension is not loaded. */
 @Composable
 private fun notLoadedWarning(extension: ExtensionItem): NrMessage? {
@@ -146,7 +158,8 @@ private fun notLoadedWarning(extension: ExtensionItem): NrMessage? {
 
     return when {
         extension.filtered -> NrMessage(stringResource(R.string.explore_extension_filtered_label),
-            stringResource(R.string.explore_extension_filtered_message))
+            stringResource(R.string.explore_extension_filtered_message, stringResource(extension.rating.reason),
+                stringResource(extension.rating.label)))
         failure != null -> NrMessage(stringResource(R.string.explore_extension_broken_label), failure)
         extension.obsolete -> NrMessage(stringResource(R.string.explore_extension_obsolete_label), stringResource(
             if (extension.runs) R.string.explore_extension_unlisted_message

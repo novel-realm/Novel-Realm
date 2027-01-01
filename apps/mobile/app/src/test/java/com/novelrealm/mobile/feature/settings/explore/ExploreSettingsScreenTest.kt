@@ -79,7 +79,7 @@ class ExploreSettingsScreenTest {
     fun theContentAllowedIsReadOnItsRowAndChangesOnlyOnceApplied() {
         show()
         press(R.string.settings_explore_content_label)
-        pressInWindow(R.string.settings_explore_mixed_label)
+        pressInWindow(R.string.explore_rating_mixed_label)
 
         val before = preferences.hiddenRatings.get()
 
@@ -87,8 +87,8 @@ class ExploreSettingsScreenTest {
 
         assertEquals(emptySet<ContentRating>(), before)
         assertEquals(setOf(ContentRating.MIXED), preferences.hiddenRatings.get())
-        screen.compose.onNodeWithText(listOf(R.string.settings_explore_safe_label,
-            R.string.explore_extension_adult_label).joinToString { words(it) }).assertExists()
+        screen.compose.onNodeWithText(listOf(R.string.explore_rating_safe_label,
+            R.string.explore_rating_adult_label).joinToString { words(it) }).assertExists()
     }
 
     @Test

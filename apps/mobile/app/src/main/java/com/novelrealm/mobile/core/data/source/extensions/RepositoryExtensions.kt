@@ -18,7 +18,6 @@ import com.novelrealm.mobile.core.data.extension.manager.ListedExtension
 import com.novelrealm.mobile.core.data.extension.manager.LoadedExtension
 import com.novelrealm.mobile.core.data.extension.manager.updatesOf
 import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
-import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.sources.ContentFilter
 import com.novelrealm.mobile.core.data.source.siteicon.LinkedIcon
 
@@ -51,6 +50,6 @@ internal class RepositoryExtensions(
             .copy(obsolete = obsolete, filtered = !content.loads(extension.offer.rating), failure = failure)
 
     private fun ExtensionOffer.item(name: String, repository: ExtensionRepository?) =
-        ExtensionItem(name, title, language, site, adult = rating != ContentRating.SAFE,
+        ExtensionItem(name, title, language, site, rating = rating,
             icon = icon?.let(::LinkedIcon), version = version, repository = repository)
 }

@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.extension.manager.InstallStep
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.core.data.source.sources.label
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
@@ -164,7 +166,7 @@ private fun supportingText(item: ExtensionListItem.Item): String =
 /**
  * Plain text for what an extension is, in the order of Mihon's metadata line: the name of its language where no header
  * gives it and its version, then where its installation stands, then why it is not loaded or whether it left its list,
- * then 18+.
+ * then its content warning.
  */
 @Composable
 private fun extensionMetadata(item: ExtensionListItem.Item): String {
@@ -178,7 +180,7 @@ private fun extensionMetadata(item: ExtensionListItem.Item): String {
         stringResource(R.string.explore_extension_filtered_label).takeIf { extension.filtered },
         stringResource(R.string.explore_extension_broken_label).takeIf { extension.failure != null },
         stringResource(R.string.explore_extension_obsolete_label).takeIf { extension.obsolete },
-        stringResource(R.string.explore_extension_adult_label).takeIf { extension.adult },
+        stringResource(extension.rating.label).takeIf { extension.rating != ContentRating.SAFE },
     ).joinToString(METADATA_SEPARATOR)
 }
 

@@ -20,7 +20,6 @@ import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
 import com.novelrealm.mobile.core.data.extension.manager.InstallStep
 import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
-import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
@@ -141,7 +140,7 @@ private fun ExtensionCatalog.items(added: Set<String>, content: ContentFilter): 
 }
 
 private fun SiteDefinition.item(icon: ExtensionIcon?, filtered: Boolean) =
-    ExtensionItem(key, name, language, baseUrl, adult = contentRating != ContentRating.SAFE, filtered = filtered,
+    ExtensionItem(key, name, language, baseUrl, rating = contentRating, filtered = filtered,
         icon = icon, version = revision.toString())
 
 private fun UnavailableExtension.item(icon: ExtensionIcon?) =
