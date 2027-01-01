@@ -9,6 +9,7 @@ data class LanguageFilterUiState(
     val groups: List<LanguageGroup> = emptyList(),
     val hiddenRatings: Set<ContentRating> = emptySet(),
     val hideInLibraryItems: Boolean = false,
+    val repositories: Int = 0,
 )
 
 /** A language and whether Explorer shows it; under an enabled language, its sources and whether each is shown. */

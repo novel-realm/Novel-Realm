@@ -1,7 +1,11 @@
 package com.novelrealm.mobile.feature.explore.languages
 
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
+import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
+import com.novelrealm.mobile.core.data.source.SiteAnswer
+import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
@@ -46,8 +50,12 @@ class LanguageFilterViewModelTest {
         runCurrent()
 
         return LanguageFilterViewModel(SourceListRepository(registry, preferences),
-            ExtensionListRepository(extensions.index, preferences), SavedStateHandle(mapOf("sources" to sources)))
+            ExtensionListRepository(extensions.index, preferences), repositories(),
+            SavedStateHandle(mapOf("sources" to sources)))
     }
+
+    private fun TestScope.repositories() = PhoneOfExtensions(folder.root, backgroundScope,
+        StandardTestDispatcher(testScheduler), SiteStub { SiteAnswer("alpha Alpha en 1.0.0") }).store
 
     private fun LanguageFilterViewModel.summary() = uiState.value.groups.map { group ->
         "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.shown}" }
@@ -66,6 +74,17 @@ class LanguageFilterViewModelTest {
         runCurrent()
 
         assertEquals(listOf("en:true Alpha=true Zeta=false", "fr:true Lumière=true"), model.summary())
+    }
+
+    @Test
+    fun thePageCountsTheRepositoriesTheMemberAdded() = runTest {
+        repositories().run { add(find("https://example.org/list.json") as RepositoryLink.Found) }
+
+        val model = viewModel(sources = true)
+
+        runCurrent()
+
+        assertEquals(1, model.uiState.value.repositories)
     }
 
     @Test

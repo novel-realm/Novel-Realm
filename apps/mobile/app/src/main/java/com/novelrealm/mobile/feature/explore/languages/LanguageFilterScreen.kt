@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,7 @@ import com.novelrealm.mobile.core.designsystem.preference.InfoWidget
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.preference.TextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preference.TogglePreference
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.scaffold.ScaffoldBars
@@ -57,18 +59,18 @@ fun LanguageFilterScreen(navigation: LanguageFilterNavigation, modifier: Modifie
         AppBar(title, options = AppBarOptions(navigateUp = navigation.onBack, scrollBehavior = scroll))
     })) { padding ->
         if (state.isLoading) LoadingScreen(Modifier.padding(padding))
-        else LanguageList(state, padding, viewModel::onAction)
+        else LanguageList(state, padding, navigation.onRepositories, viewModel::onAction)
     }
 }
 
 /** Mihon's FastScrollLazyColumn of the sources by language, and its plain LazyColumn of the extension languages. */
 @Composable
-private fun LanguageList(state: LanguageFilterUiState, padding: PaddingValues,
+private fun LanguageList(state: LanguageFilterUiState, padding: PaddingValues, onRepositories: () -> Unit,
     onAction: (LanguageFilterAction) -> Unit) {
     val list = rememberLazyListState()
     val content = @Composable {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = padding) {
-            browseOptions(state, onAction)
+            browseOptions(state, onRepositories, onAction)
 
             if (state.groups.isNotEmpty()) {
                 item { PreferenceGroupHeader(stringResource(R.string.explore_languages_description)) }
@@ -85,12 +87,19 @@ private fun LanguageList(state: LanguageFilterUiState, padding: PaddingValues,
     }
 }
 
-private fun LazyListScope.browseOptions(state: LanguageFilterUiState, onAction: (LanguageFilterAction) -> Unit) {
+private fun LazyListScope.browseOptions(state: LanguageFilterUiState, onRepositories: () -> Unit,
+    onAction: (LanguageFilterAction) -> Unit) {
     if (state.sources) {
         item {
             SwitchPreferenceWidget(TogglePreference(stringResource(R.string.explore_hide_library_label),
                 state.hideInLibraryItems, PreferenceOptions(stringResource(R.string.explore_hide_library_summary))),
                 { onAction(LanguageFilterAction.ToggleHideInLibrary) })
+        }
+
+        item {
+            TextPreferenceWidget(stringResource(R.string.explore_repositories_title), options = PreferenceOptions(
+                pluralStringResource(R.plurals.explore_repositories_count, state.repositories, state.repositories)),
+                onPreferenceClick = onRepositories)
         }
     }
 

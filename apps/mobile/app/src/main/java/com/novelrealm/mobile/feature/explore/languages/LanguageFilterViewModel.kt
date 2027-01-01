@@ -18,6 +18,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.ui.backstack.toRoute
@@ -26,12 +27,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** The languages Explorer shows, and in the Sources mode the sources it hides. */
 class LanguageFilterViewModel(
     private val sourceListRepository: SourceListRepository,
     extensionListRepository: ExtensionListRepository,
+    repositoryStore: RepositoryStore,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val sources = saved.toRoute<LanguageFilterRoute>().sources
@@ -47,10 +51,15 @@ class LanguageFilterViewModel(
         groups,
         sourceListRepository.hiddenRatings,
         sourceListRepository.hideInLibraryItems,
-    ) { current, hidden, hideInLibrary ->
+        repositoryStore.repositories.filterNotNull(),
+    ) { current, hidden, hideInLibrary, repositories ->
         LanguageFilterUiState(sources, isLoading = false, groups = current, hiddenRatings = hidden,
-            hideInLibraryItems = hideInLibrary)
+            hideInLibraryItems = hideInLibrary, repositories = repositories.size)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LanguageFilterUiState(sources))
+
+    init {
+        viewModelScope.launch { repositoryStore.read() }
+    }
 
     fun onAction(action: LanguageFilterAction) {
         when (action) {
@@ -67,7 +76,7 @@ class LanguageFilterViewModel(
                 val container = appContainer()
 
                 LanguageFilterViewModel(container.sourceListRepository, container.extensionListRepository,
-                    createSavedStateHandle())
+                    container.repositoryStore, createSavedStateHandle())
             }
         }
     }
