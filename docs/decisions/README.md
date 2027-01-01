@@ -26,5 +26,6 @@ The following table lists the records:
 | [0016 Ship the extensions as JSON files of the repository](0016-ship-the-extensions-as-json-files-of-the-repository.md) | proposed | 2026-12-14 |
 | [0017 Record each migration once](0017-record-each-migration-once.md) | proposed | 2026-12-27 |
 | [0018 Freeze quotes when they are shared](0018-freeze-quotes-when-they-are-shared.md) | proposed | 2026-12-30 |
+| [0019 Run the extensions of other repositories](0019-run-the-extensions-of-other-repositories.md) | proposed | 2026-12-31 |
 
 The guides that these decisions shape are listed in [Novel Realm documentation](../README.md).

@@ -52,6 +52,7 @@ The feature guides follow one part of the product end to end, through the app, t
 | [Explore](features/explore.md) | The Sources, Extensions and Migrate tabs, the browse of a source and its filters, the global search, the page of a novel read on its site and its report to the server | Explanation |
 | [Migration](features/migration.md) | The move of a novel of the library to another source: the target sources, the search of the candidates on the device, the options of Mihon and the move of the entry on the server | Explanation |
 | [Extensions](features/extensions.md) | The site and theme files of `extensions/`, their index and how the app refreshes it, the sources of the app: Chikari, Wattpad, Archive of Our Own, Royal Road, NovelBin and NovelFrance | Explanation |
+| [Extension repositories](features/extension-repositories.md) | The repositories a member adds by a link, the fixed names of their sources, the installation and the updates of an extension, the engine that runs those of LNReader, and how to add an engine | Explanation |
 | [Sheet reports](features/sheets.md) | How the app tells the server what it read on a source: the report of a sheet and its chapters, the lookup of known novels, the server copy of the index of the extensions | Explanation |
 | [Sync](features/sync.md) | The exchange that keeps a member's library on the server and their other devices, the custom covers, the chapter lists by edition and the locators of novels and chapters, and how the phone runs it | Explanation |
 

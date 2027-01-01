@@ -97,7 +97,7 @@ An extension names the host of its site, which may only speak plain http, while 
 
 `localhost`, `127.0.0.1` and `10.0.2.2`, where a development API answers, are always accepted. A debug build also accepts the host its API was built with, for a phone that reaches it over Wi-Fi.
 
-The app never passes the check of the site of an extension for the member, and shows it only while the member has the app in front of them, as [The shared core](mobile.md#the-shared-core) explains.
+The one step the app has past the check of the site of an extension is its page, which the member passes, and it shows that page only while the member has the app in front of them, as [The shared core](mobile.md#the-shared-core) explains.
 
 ## Privacy and blocking
 
