@@ -71,10 +71,14 @@ class ExtensionSourcesTest {
     }
 
     @Test
-    fun theLibraryOfTheReaderIsPersonalAndTheOthersAreNot() = runTest {
-        val sources = phone().also { it.install(ALPHA, "lnreader:home") }.sources
+    fun theLibraryOfTheReaderIsPersonalWhetherItsExtensionIsHereOrNot() = runTest {
+        val phone = phone()
+        val names = listOf(ALPHA, RENAMED, "lnreader:home", "lnreader:unknown")
+        val listed = names.map(phone.sources::isPersonal)
 
-        assertEquals(listOf(false, true), listOf(ALPHA, "lnreader:home")
-            .map { sources.cardOf(HttpSource.generateId(it))?.personal })
+        phone.install(ALPHA, "lnreader:home")
+
+        assertEquals(listOf(false, false, true, false), listed)
+        assertEquals(listed, names.map(phone.sources::isPersonal))
     }
 }

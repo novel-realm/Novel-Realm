@@ -77,6 +77,9 @@ class SourceRegistry(
     /** What the app knows of the source [sourceId] beside itself, null when no extension at hand gives it. */
     fun cardOf(sourceId: Long): SourceCard? = sites.cardOf(sourceId) ?: extensions.cardOf(sourceId)
 
+    /** Whether the source [key] is a server of the reader, whose novels stay out of the community. */
+    fun isPersonal(key: String): Boolean = isExtensionName(key) && extensions.isPersonal(key)
+
     fun iconOf(sourceId: Long): SiteIcon? = cardOf(sourceId)?.icon
 
     /** As [ofSite], from what is at hand alone: null before the providers were read, for a caller that cannot wait. */

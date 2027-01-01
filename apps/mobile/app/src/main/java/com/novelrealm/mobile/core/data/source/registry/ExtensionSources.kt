@@ -50,6 +50,14 @@ class ExtensionSources(private val manager: ExtensionManager, private val names:
         SourceCard(name, name, offer.rating, loaded.logo(), offer.personal)
     }
 
+    /** Whether [key] is a server of the reader, as its extension says, or its repository while it is not here. */
+    fun isPersonal(key: String): Boolean {
+        val here = manager.loaded.value.orEmpty().asSequence().map { it.extension.name to it.extension.offer }
+        val offered = manager.listed.value.asSequence().map { it.name to it.offer }
+
+        return (here + offered).firstOrNull { (name, _) -> key in names.allOf(name) }?.second?.personal == true
+    }
+
     private fun find(loaded: List<LoadedExtension>, sourceId: Long): HttpSource? =
         giving(loaded, sourceId)?.sources?.let { all -> all.firstOrNull { it.id == sourceId } ?: all.first() }
 

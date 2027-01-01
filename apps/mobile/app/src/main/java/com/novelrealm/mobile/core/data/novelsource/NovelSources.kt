@@ -29,6 +29,6 @@ class NovelSources(private val sources: SourceRepository, private val registry: 
         val stored = sources.getSource(novel.source)
         val source = registry.ofNovel(novel.source, stored?.key)
 
-        return NovelSite(stored, source, registry.cardOf(novel.source)?.personal == true)
+        return NovelSite(stored, source, stored != null && registry.isPersonal(stored.key))
     }
 }
