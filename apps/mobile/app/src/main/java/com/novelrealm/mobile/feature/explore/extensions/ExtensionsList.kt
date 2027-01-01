@@ -15,12 +15,15 @@ package com.novelrealm.mobile.feature.explore.extensions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
+import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefresh
 import com.novelrealm.mobile.core.designsystem.refresh.PullRefreshSpec
@@ -36,7 +39,9 @@ internal fun ExtensionsList(state: ExtensionsUiState, navigation: ExtensionsNavi
             state.isLoading -> LoadingScreen()
             state.isEmpty -> EmptyScreen(stringResource(
                 if (state.searchQuery.isNullOrBlank()) R.string.explore_extensions_empty
-                else R.string.common_no_results_empty))
+                else R.string.common_no_results_empty), actions = listOf(EmptyScreenCommand(
+                    stringResource(R.string.explore_repositories_title), Icons.Rounded.Settings,
+                    navigation.onOpenRepositories)))
             else -> ExtensionRows(state.items, navigation, onAction)
         }
     }
@@ -73,9 +78,10 @@ private fun ExtensionListItem.key(): String = when (this) {
     is ExtensionListItem.Item -> "extension-${extension.key}"
 }
 
-/** What the Extensions tab opens: the home page of a site in the WebView, and the details of an added site. */
+/** What the Extensions tab opens: a site in the WebView, the details of an added one, and the repositories. */
 data class ExtensionsNavigation(
     val onOpenSite: (url: String, name: String) -> Unit,
     val onOpenDetails: (key: String) -> Unit,
+    val onOpenRepositories: () -> Unit,
     val scrollToTop: Flow<Unit>,
 )

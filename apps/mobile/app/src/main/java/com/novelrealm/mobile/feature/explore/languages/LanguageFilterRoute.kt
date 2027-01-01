@@ -10,4 +10,4 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LanguageFilterRoute(val sources: Boolean) : NavKey
 
-data class LanguageFilterNavigation(val onBack: () -> Unit)
+data class LanguageFilterNavigation(val onBack: () -> Unit, val onRepositories: () -> Unit = {})

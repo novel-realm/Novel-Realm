@@ -60,7 +60,7 @@ class LanguageFilterScreenScreenshotTest {
         screenshots.provide(LanguageFilterViewModel::class.java, model)
         screenshots.capture("language-filter", { screenshots.compose.onAllNodes(hasText("Lumière Nocturne"))
             .fetchSemanticsNodes().isNotEmpty() }) {
-            LanguageFilterScreen(LanguageFilterNavigation {})
+            LanguageFilterScreen(LanguageFilterNavigation({}))
         }
     }
 }

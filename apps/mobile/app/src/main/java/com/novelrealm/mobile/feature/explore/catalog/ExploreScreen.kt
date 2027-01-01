@@ -39,6 +39,8 @@ import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrToast
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabRow
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabs
@@ -79,7 +81,7 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
     }
 
     val extensionsNavigation = remember(navigation, pager) {
-        ExtensionsNavigation(navigation.onOpenSite, navigation.onExtensionDetails,
+        ExtensionsNavigation(navigation.onOpenSite, navigation.onExtensionDetails, navigation.onRepositories,
             navigation.scrollToTop.whileShown(ExploreTab.Extensions, pager))
     }
 
@@ -124,8 +126,8 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
 }
 
 /**
- * Mihon's actions of each tab: the global search and the filter of the sources, the filter of the extensions; the
- * Migrate tab has none, its guide being Mihon's own site.
+ * Mihon's actions of each tab: the global search and the filter of the sources, the filter and the repositories of the
+ * extensions; the Migrate tab has none, its guide being Mihon's own site.
  */
 @Composable
 private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigation) {
@@ -137,8 +139,13 @@ private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigati
             NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList),
                 { navigation.onLanguages(true) })
         }
-        ExploreTab.Extensions -> NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label),
-            Icons.Outlined.FilterList), { navigation.onLanguages(false) })
+        ExploreTab.Extensions -> {
+            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList),
+                { navigation.onLanguages(false) })
+
+            NrMenuButton(listOf(NrMenuItemSpec(stringResource(R.string.explore_repositories_title),
+                navigation.onRepositories)))
+        }
         ExploreTab.Migrate -> Unit
     }
 }
