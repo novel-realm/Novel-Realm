@@ -29,6 +29,11 @@ class PluginRowsTest {
     }
 
     @Test
+    fun aGenreTheSiteRepeatsIsKeptOnce() {
+        assertEquals(listOf("Alpha", "Revenge"), PluginNovel(genres = "Alpha, Revenge,Alpha").row().genres)
+    }
+
+    @Test
     fun aChapterWithoutATitleIsNamedAfterTheEndOfItsAddress() {
         assertEquals("chapter-12", PluginChapter(name = " ", path = "novel/moon/chapter-12/").row().name)
     }

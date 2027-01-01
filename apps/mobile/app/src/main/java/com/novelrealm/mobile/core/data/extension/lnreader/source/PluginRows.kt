@@ -37,7 +37,7 @@ internal data class PluginNovel(
         author = author,
         status = statusOf(status),
         description = summary,
-        genres = genres.split(',').map(String::trim).filter(String::isNotEmpty),
+        genres = genres.split(',').map(String::trim).filter(String::isNotEmpty).distinct(),
         memo = memoOf(page),
     )
 
