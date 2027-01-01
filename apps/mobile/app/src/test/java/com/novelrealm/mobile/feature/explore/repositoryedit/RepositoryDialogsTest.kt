@@ -56,6 +56,16 @@ class RepositoryDialogsTest {
     }
 
     @Test
+    fun aRepositoryThatJustJoinedTheOthersIsNotCalledAlreadyThere() {
+        entry = entry.copy(offered = NEW, adding = true)
+        open()
+        entry = entry.copy(links = listOf(THERE, NEW))
+
+        compose.onNodeWithText(NEW).assertExists()
+        compose.onNodeWithText(context.getString(R.string.explore_repository_taken_error)).assertDoesNotExist()
+    }
+
+    @Test
     fun aLinkThatFailsTwiceTheSameWayCanStillBeTriedAgain() {
         open()
         compose.onNode(hasSetTextAction()).performTextReplacement(NEW)

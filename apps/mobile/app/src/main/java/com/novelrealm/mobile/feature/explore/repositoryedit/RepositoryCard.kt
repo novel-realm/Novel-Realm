@@ -41,8 +41,8 @@ import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
-/** The lines a link may take in its card, past which it is cut: the copy keeps it whole. */
-private const val LINK_LINES = 2
+/** The lines a name or a link may take in its card, past which it is cut: the copy keeps the link whole. */
+private const val LINES = 2
 
 /** What the buttons of a repository do. */
 internal data class RepositoryCardActions(val openPage: () -> Unit, val copyLink: () -> Unit, val remove: () -> Unit)
@@ -54,8 +54,9 @@ internal fun RepositoryCard(title: String, link: String, actions: RepositoryCard
         Column {
             Column(Modifier.fillMaxWidth().padding(start = NrSpace.lg, top = NrSpace.lg, end = NrSpace.lg)
                 .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-                NrText(NrTextRole.Inherit, title)
-                NrText(NrTextRole.Detail, link, options = NrTextOptions(maxLines = LINK_LINES,
+                NrText(NrTextRole.Inherit, title, options = NrTextOptions(maxLines = LINES,
+                    overflow = TextOverflow.Ellipsis))
+                NrText(NrTextRole.Detail, link, options = NrTextOptions(maxLines = LINES,
                     overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant))
             }
 

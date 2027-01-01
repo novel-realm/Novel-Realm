@@ -46,7 +46,8 @@ internal fun RepositoryAddDialog(entry: RepositoryEntry, onDismissRequest: () ->
     }
 
     val link = typed.text.trim()
-    val taken = link in entry.links
+    // The repository joins the others a moment before the dialog that adds it closes.
+    val taken = !entry.adding && link in entry.links
     val error = if (taken) stringResource(R.string.explore_repository_taken_error)
         else entry.refused?.takeIf { it.link == link }?.reason?.resolve()
     val field = NrFieldModel(typed, stringResource(R.string.explore_repository_link_label), NrFieldKind.Link)

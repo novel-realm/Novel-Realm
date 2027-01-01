@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -114,7 +115,7 @@ private fun RepositoryList(repositories: List<ExtensionRepository>, list: LazyLi
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
-    LazyColumn(Modifier.fillMaxSize().padding(padding), list, contentPadding = PaddingValues(NrSpace.lg),
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding + PaddingValues(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         items(repositories, key = { it.key }) { repository ->
             RepositoryCard(repository.title, repository.link, RepositoryCardActions(
