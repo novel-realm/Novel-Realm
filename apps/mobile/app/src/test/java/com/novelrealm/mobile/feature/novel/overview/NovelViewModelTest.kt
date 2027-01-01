@@ -114,7 +114,7 @@ internal class PagedCatalogue(private val paged: PagedSource) : CatalogueSource,
 }
 
 /** A [site] whose page of a novel gives what [read] makes of it, or fails as it does. */
-private class DetailsOf(private val site: CatalogueSource, private val read: (SNovel) -> SNovel) :
+internal class DetailsOf(private val site: CatalogueSource, private val read: (SNovel) -> SNovel) :
     CatalogueSource by site {
     override suspend fun getNovelUpdate(novel: SNovel, chapters: List<SChapter>, fetchDetails: Boolean,
         fetchChapters: Boolean): SNovelUpdate = SNovelUpdate(read(novel), emptyList())

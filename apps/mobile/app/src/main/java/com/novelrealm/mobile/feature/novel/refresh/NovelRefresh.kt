@@ -125,20 +125,25 @@ internal class NovelRefresh(
         }
     }
 
-    /** The site's list again, after it failed. */
+    /** The site's list again, after it failed, and the details when the site never gave them. */
     fun retry(target: RefreshTarget) {
         val source = target.site.source ?: return onFailure(RefreshFailure.NoSource)
 
-        scope.launch { listChapters(target, source, manual = true)?.let(onFailure) }
+        scope.launch { fetch(target, source, manual = true, withDetails = !target.novel.initialized) }
     }
 
     /**
      * The details and the list at once, both when the member asks, otherwise what the device lacks. One failure is
      * told: a site that fails both would say the same thing twice.
      */
-    private suspend fun fetch(target: RefreshTarget, source: Source, manual: Boolean) = coroutineScope {
+    private suspend fun fetch(
+        target: RefreshTarget,
+        source: Source,
+        manual: Boolean,
+        withDetails: Boolean = manual || !target.novel.initialized,
+    ) = coroutineScope {
         val novel = target.novel
-        val details = async { if (manual || !novel.initialized) fetchDetails(novel, source, manual) else null }
+        val details = async { if (withDetails) fetchDetails(novel, source, manual) else null }
         val listed = if (manual || novel.chapterListCompleteAt == null) listChapters(target, source, manual) else null
 
         (listed ?: details.await())?.let(onFailure)
