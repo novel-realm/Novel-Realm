@@ -1,13 +1,14 @@
 package com.novelrealm.mobile.core.data.extension.engine
 
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.sitenetwork.sites.WordedException
 import java.io.File
 
 /**
  * What is wrong with an extension: its file is not what its list says, its program fails as it starts, or it ends a
  * call on an error of its own, in the words of its author.
  */
-class ExtensionException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class ExtensionException(message: String, cause: Throwable? = null) : WordedException(message, cause)
 
 /** An extension on the phone, for its engine: its fixed [name], its [folder], and what [ExtensionEngine.open] keeps. */
 class ExtensionPlace(val name: String, val offer: ExtensionOffer, val folder: File, val code: File, val facts: String)

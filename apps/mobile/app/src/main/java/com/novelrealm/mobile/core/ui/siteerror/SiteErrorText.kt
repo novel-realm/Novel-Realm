@@ -2,10 +2,10 @@ package com.novelrealm.mobile.core.ui.siteerror
 
 import androidx.annotation.StringRes
 import com.novelrealm.mobile.R
-import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
+import com.novelrealm.mobile.core.sitenetwork.sites.WordedException
 import java.io.IOException
 
 /** What the reader and the notification of a download say of a chapter its site did not give. */
@@ -27,12 +27,12 @@ val SiteFailure.message: Int
  */
 fun siteErrorText(error: Throwable): UiText = when (error) {
     is SiteException -> error.text()
-    is ExtensionException -> error.words()?.let(UiText::Raw) ?: UiText.Resource(R.string.error_site_failed_message)
+    is WordedException -> error.words()?.let(UiText::Raw) ?: UiText.Resource(R.string.error_site_failed_message)
     is IOException -> UiText.Resource(R.string.error_site_connection_message)
     else -> UiText.Resource(R.string.error_site_failed_message)
 }
 
-private fun ExtensionException.words(): String? = message?.takeIf(String::isNotBlank)
+private fun WordedException.words(): String? = message?.takeIf(String::isNotBlank)
 
 private fun SiteException.text(): UiText = when (val failure = failure) {
     SiteFailure.CHALLENGE, SiteFailure.RATE_LIMITED -> UiText.Resource(failure.message)
