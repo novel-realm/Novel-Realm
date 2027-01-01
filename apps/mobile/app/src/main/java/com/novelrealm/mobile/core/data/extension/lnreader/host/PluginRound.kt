@@ -22,6 +22,8 @@ private const val OVER = "The program already answered"
 internal class PluginRound {
 
     private val timers = HashMap<String, CompletableDeferred<Unit>>()
+
+    @Volatile
     private var job: Job? = null
 
     @Volatile
@@ -32,14 +34,15 @@ internal class PluginRound {
 
     val isRunning: Boolean get() = job != null
 
-    /** How long the program has run without waiting for anything. */
-    fun busyTime(): Duration = if (waits > 0) Duration.ZERO else (System.nanoTime() - moved).nanoseconds
+    /** How long the program has run without waiting for anything; none between two calls, however long it rested. */
+    fun busyTime(): Duration =
+        if (!isRunning || waits > 0) Duration.ZERO else (System.nanoTime() - moved).nanoseconds
 
     suspend fun <T> during(block: suspend () -> T): T {
         val round = Job(currentCoroutineContext().job)
 
-        job = round
         moved = System.nanoTime()
+        job = round
 
         try {
             return block()
