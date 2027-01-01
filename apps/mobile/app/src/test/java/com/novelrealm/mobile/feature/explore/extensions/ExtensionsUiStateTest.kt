@@ -18,7 +18,7 @@ class ExtensionsUiStateTest {
 
     @Test
     fun theAddedSitesComeFirstThenTheOthersByLanguage() {
-        val items = extensionItems(Extensions(listOf(TOKYO), listOf(LUMIERE, ALPHA, MULTI)), query = null)
+        val items = extensionItems(Extensions(added = listOf(TOKYO), available = listOf(LUMIERE, ALPHA, MULTI)), query = null)
 
         assertEquals(
             listOf(AddedHeader, Item(TOKYO, added = true), LanguageHeader("all"), Item(MULTI, added = false),
@@ -38,7 +38,7 @@ class ExtensionsUiStateTest {
 
     @Test
     fun withNothingAddedTheListHasNoAddedHeader() {
-        val items = extensionItems(Extensions(emptyList(), listOf(ALPHA)), query = "alpha")
+        val items = extensionItems(Extensions(available = listOf(ALPHA)), query = "alpha")
 
         assertEquals(listOf(LanguageHeader("en"), Item(ALPHA, added = false)), items)
     }

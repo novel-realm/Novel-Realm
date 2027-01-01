@@ -62,7 +62,7 @@ enum class ExtensionButton { Settings, Info, WebView, Add }
 
 internal fun extensionItems(extensions: Extensions, query: String?): List<ExtensionListItem> {
     val matches = searchPredicate(query.orEmpty())
-    val added = extensions.added.filter(matches).map { ExtensionListItem.Item(it, added = true) }
+    val added = (extensions.updates + extensions.added).filter(matches).map { ExtensionListItem.Item(it, added = true) }
     val byLanguage = extensions.available.filter(matches).groupBy { it.language }
         .toSortedMap(SourceLanguages.order)
         .flatMap { (language, sites) ->

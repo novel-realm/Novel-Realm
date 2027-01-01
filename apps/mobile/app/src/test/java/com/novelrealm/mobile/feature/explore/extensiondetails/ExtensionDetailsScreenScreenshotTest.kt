@@ -9,7 +9,6 @@ import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
@@ -60,7 +59,7 @@ class ExtensionDetailsScreenScreenshotTest {
         SITES.forEach { preferences.addedExtensions += it.key }
 
         screenshots.provide(ExtensionDetailsViewModel::class.java, ExtensionDetailsViewModel(
-            SavedStateHandle(mapOf("key" to key)), ExtensionListRepository(extensions.index, preferences),
+            SavedStateHandle(mapOf("key" to key)), extensions.list(preferences, CoroutineScope(sites)),
             SourceListRepository(registry, preferences), browsing()))
 
         return registry

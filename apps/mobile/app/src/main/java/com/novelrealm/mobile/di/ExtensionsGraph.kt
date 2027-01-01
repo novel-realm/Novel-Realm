@@ -195,7 +195,9 @@ internal class ExtensionsGraph(
 
     val sourceListRepository by lazy { SourceListRepository(sourceRegistry, sourcePreferences) }
 
-    val extensionListRepository by lazy { ExtensionListRepository(indexRepository, sourcePreferences) }
+    val extensionListRepository by lazy {
+        ExtensionListRepository(indexRepository, repositories, manager, sourcePreferences)
+    }
 
     val migrationPickStore by lazy { MigrationPickStore() }
 

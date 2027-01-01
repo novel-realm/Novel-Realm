@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -64,7 +63,7 @@ class ExtensionDetailsViewModelTest {
         sources = SourceListRepository(registry, preferences)
 
         return ExtensionDetailsViewModel(SavedStateHandle(mapOf("key" to key)),
-            ExtensionListRepository(extensions.index, preferences), sources,
+            extensions.list(preferences, backgroundScope), sources,
             SiteBrowsingStore(context, network, mainDispatcherRule.dispatcher, mainDispatcherRule.dispatcher))
     }
 
@@ -77,7 +76,7 @@ class ExtensionDetailsViewModelTest {
         val state = model.uiState.value
 
         assertEquals(false, state.isLoading)
-        assertEquals("Alpha" to 1, state.extension?.let { it.name to it.version })
+        assertEquals("Alpha" to "1", state.extension?.let { it.name to it.version })
         assertEquals(listOf("Alpha" to true), state.sources.map { it.source.name to it.enabled })
     }
 

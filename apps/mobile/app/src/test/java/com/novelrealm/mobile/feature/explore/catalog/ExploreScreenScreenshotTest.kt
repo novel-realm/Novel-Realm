@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performClick
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
@@ -82,7 +81,7 @@ class ExploreScreenScreenshotTest {
 
         screenshots.provide(SourcesViewModel::class.java, SourcesViewModel(SourceListRepository(registry, preferences)))
         screenshots.provide(ExtensionsViewModel::class.java,
-            ExtensionsViewModel(ExtensionListRepository(extensions.index, preferences)))
+            ExtensionsViewModel(extensions.list(preferences, CoroutineScope(sites))))
         screenshots.provide(MigrateSourcesViewModel::class.java, migrateModel(preferences, registry))
     }
 

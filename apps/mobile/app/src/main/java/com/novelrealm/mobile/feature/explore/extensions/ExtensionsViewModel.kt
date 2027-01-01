@@ -53,8 +53,8 @@ class ExtensionsViewModel(private val extensionListRepository: ExtensionListRepo
     fun onAction(action: ExtensionsAction) {
         when (action) {
             is ExtensionsAction.Search -> query.value = action.query
-            is ExtensionsAction.Add -> extensionListRepository.setAdded(action.key, added = true)
-            is ExtensionsAction.Remove -> extensionListRepository.setAdded(action.key, added = false)
+            is ExtensionsAction.Add -> extensionListRepository.add(action.key)
+            is ExtensionsAction.Remove -> viewModelScope.launch { extensionListRepository.remove(action.key) }
             ExtensionsAction.Refresh -> refresh()
             is ExtensionsAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
         }

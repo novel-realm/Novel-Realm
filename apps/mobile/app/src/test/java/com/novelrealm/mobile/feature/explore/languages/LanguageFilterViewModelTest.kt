@@ -8,7 +8,6 @@ import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -50,7 +49,7 @@ class LanguageFilterViewModelTest {
         runCurrent()
 
         return LanguageFilterViewModel(SourceListRepository(registry, preferences),
-            ExtensionListRepository(extensions.index, preferences), repositories(),
+            extensions.list(preferences, backgroundScope), repositories(),
             SavedStateHandle(mapOf("sources" to sources)))
     }
 

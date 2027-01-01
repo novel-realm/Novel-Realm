@@ -6,7 +6,6 @@ import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -58,7 +57,7 @@ class LanguageFilterScreenScreenshotTest {
 
         val repositories = PhoneOfExtensions(folder.root, CoroutineScope(sites), sites, SiteStub { null })
         val model = LanguageFilterViewModel(SourceListRepository(registry, preferences),
-            ExtensionListRepository(extensions.index, preferences), repositories.store,
+            extensions.list(preferences, repositories), repositories.store,
             SavedStateHandle(mapOf("sources" to true)))
 
         screenshots.provide(LanguageFilterViewModel::class.java, model)

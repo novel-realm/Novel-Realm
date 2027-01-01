@@ -785,7 +785,7 @@
     <string name="explore_extension_details_title">Infos sur l’extension</string>
     <string name="explore_extension_version_label">Version</string>
     <!-- The version of a site in its row of the extensions, as « v3 ». -->
-    <string name="explore_extension_version_value">v%1$d</string>
+    <string name="explore_extension_version_value">v%1$s</string>
     <string name="explore_extension_language_label">Langue</string>
     <string name="explore_extension_warning_label">Avertissement</string>
     <string name="explore_extension_enable_all_label">Tout activer</string>

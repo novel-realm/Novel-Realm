@@ -9,8 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/details/
 // ExtensionDetailsViewModel.kt.
-// Modified for Novel Realm: the extension is a site the member added, removed at once rather than uninstalled; its
-// sources are shown or hidden as the filter of the Sources tab does; the cookies cleared are those of its address.
+// Modified for Novel Realm: the extension is a site of the app or one of a repository, removed at once; its sources are
+// shown or hidden as the filter of the Sources tab does; the cookies cleared are those of its address.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
 import androidx.lifecycle.SavedStateHandle
@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** The details of an added extension: its sources to show or hide, its cookies, and its removal. */
 class ExtensionDetailsViewModel(
@@ -43,12 +44,12 @@ class ExtensionDetailsViewModel(
         extensionListRepository.extensions,
         sourceListRepository.sourcesOf(key),
     ) { added, extensions, sources ->
-        detailsState(key in added, extensions.added.firstOrNull { it.key == key }, sources)
+        detailsState(key in added, extensions.addedOne(key), sources)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ExtensionDetailsUiState())
 
     fun onAction(action: ExtensionDetailsAction) {
         when (action) {
-            ExtensionDetailsAction.Remove -> extensionListRepository.setAdded(key, added = false)
+            ExtensionDetailsAction.Remove -> viewModelScope.launch { extensionListRepository.remove(key) }
             is ExtensionDetailsAction.ToggleSource -> sourceListRepository.toggleHidden(action.sourceId)
             is ExtensionDetailsAction.SetAllSources ->
                 sourceListRepository.setShown(uiState.value.sources.map { it.source.id }, action.enabled)

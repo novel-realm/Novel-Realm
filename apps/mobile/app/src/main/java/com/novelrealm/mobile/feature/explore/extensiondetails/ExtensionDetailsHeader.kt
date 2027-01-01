@@ -64,7 +64,7 @@ internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Un
 private fun ExtensionFacts(extension: ExtensionItem) {
     val adult = stringResource(R.string.explore_extension_adult_label)
     val facts = listOfNotNull(
-        extension.version?.let { it.toString() to stringResource(R.string.explore_extension_version_label) },
+        extension.version?.let { it to stringResource(R.string.explore_extension_version_label) },
         extension.language.takeIf { it.isNotEmpty() }
             ?.let { sourceLanguageName(it) to stringResource(R.string.explore_extension_language_label) },
         (adult to stringResource(R.string.explore_extension_warning_label)).takeIf { extension.adult },

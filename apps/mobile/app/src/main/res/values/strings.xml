@@ -933,8 +933,8 @@
     <string name="explore_extension_details_description">Details</string>
     <string name="explore_extension_details_title">Extension info</string>
     <string name="explore_extension_version_label">Version</string>
-    <!-- The version of a site in its row of the extensions, as « v3 ». -->
-    <string name="explore_extension_version_value">v%1$d</string>
+    <!-- The version of an extension in its row, as « v3 » or « v1.4.2 ». -->
+    <string name="explore_extension_version_value">v%1$s</string>
     <string name="explore_extension_language_label">Language</string>
     <!-- Under the content warning of an extension, such as 18+. -->
     <string name="explore_extension_warning_label">Warning</string>

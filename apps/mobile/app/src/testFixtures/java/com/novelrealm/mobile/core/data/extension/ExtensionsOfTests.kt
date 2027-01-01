@@ -21,6 +21,8 @@ import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.ExtensionSources
+import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
+import com.novelrealm.mobile.core.data.source.setting.SourceSetting
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,9 @@ class TestEngine : ExtensionEngine {
     val released = mutableListOf<String>()
     var novels = emptyList<SNovel>()
 
+    /** The settings the sources declare, none by default. */
+    var settings = emptyList<SourceSetting>()
+
     override val format = "test"
 
     override fun read(list: String): List<ExtensionOffer>? = list.takeUnless { it.startsWith("<") }?.lines()
@@ -53,7 +58,8 @@ class TestEngine : ExtensionEngine {
     override suspend fun open(offer: ExtensionOffer, code: String): String =
         if (code == BROKEN_CODE) throw ExtensionException("It does not start") else code
 
-    override fun sources(place: ExtensionPlace): List<HttpSource> = listOf(TestExtensionSource(place) { novels })
+    override fun sources(place: ExtensionPlace): List<HttpSource> = listOf(
+        if (settings.isEmpty()) TestExtensionSource(place) { novels } else ConfigurableTestSource(place, settings))
 
     override fun release(name: String) {
         released += name
@@ -61,7 +67,7 @@ class TestEngine : ExtensionEngine {
 }
 
 /** The source of an extension of the tests, which only finds [novels]: its [code] is the version that runs. */
-class TestExtensionSource(place: ExtensionPlace, private val novels: () -> List<SNovel>) :
+open class TestExtensionSource(place: ExtensionPlace, private val novels: () -> List<SNovel>) :
     HttpSource(OkHttpClient()) {
     val code = place.code.readText()
 
@@ -85,6 +91,17 @@ class TestExtensionSource(place: ExtensionPlace, private val novels: () -> List<
     ): SNovelUpdate = throw NoChaptersException(novel.url)
 
     override suspend fun getChapterText(chapter: SChapter): String = code
+}
+
+/** A source of the tests with settings of its own, which it keeps in memory. */
+class ConfigurableTestSource(place: ExtensionPlace, private var kept: List<SourceSetting>) :
+    TestExtensionSource(place, { emptyList() }), ConfigurableSource {
+
+    override suspend fun settings() = kept
+
+    override suspend fun keep(setting: SourceSetting) {
+        kept = kept.map { if (it.key == setting.key) setting else it }
+    }
 }
 
 /** The extensions of a phone under [folder], which reads the repositories through [site]. */
@@ -111,9 +128,11 @@ class PhoneOfExtensions(
     }
 }
 
-/** The sources of a phone without any extension. */
-fun noExtensions(
+fun phoneWithoutRepository(
     folder: File,
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
-): ExtensionSources = PhoneOfExtensions(folder, scope, dispatcher, SiteStub { null }).sources
+) = PhoneOfExtensions(folder, scope, dispatcher, SiteStub { null })
+
+/** The sources of a phone without any extension. */
+fun noExtensions(folder: File, scope: CoroutineScope): ExtensionSources = phoneWithoutRepository(folder, scope).sources

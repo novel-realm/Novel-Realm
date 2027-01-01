@@ -2,7 +2,6 @@ package com.novelrealm.mobile.feature.explore.extensions
 
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.minusAssign
@@ -33,7 +32,7 @@ class ExtensionsViewModelTest {
     private fun TestScope.viewModel(): ExtensionsViewModel {
         val extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
 
-        return ExtensionsViewModel(ExtensionListRepository(extensions.index, preferences))
+        return ExtensionsViewModel(extensions.list(preferences, backgroundScope))
     }
 
     private fun ExtensionsViewModel.rows() = uiState.value.items.map {
