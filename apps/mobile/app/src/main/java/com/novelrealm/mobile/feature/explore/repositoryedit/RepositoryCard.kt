@@ -9,8 +9,7 @@
 //
 // Ported from mihonapp/mihon at 762f71d, app/src/main/java/eu/kanade/presentation/more/settings/screen/browse/
 // components/ExtensionStoresContent.kt (ExtensionStoresListItem).
-// Modified for Novel Realm: the card of the kit; the link of the repository under its name, in place of the icon it
-// does not have.
+// Modified for Novel Realm: the card of the kit; every repository has Mihon's icon of a store without one.
 package com.novelrealm.mobile.feature.explore.repositoryedit
 
 import androidx.compose.foundation.layout.Arrangement
@@ -19,45 +18,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
 import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrSurface
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
 import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
 import com.novelrealm.mobile.core.designsystem.text.NrText
-import com.novelrealm.mobile.core.designsystem.text.NrTextOptions
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 
-/** The lines a name or a link may take in its card, past which it is cut: the copy keeps the link whole. */
-private const val LINES = 2
-
-/** What the buttons of a repository do. */
-internal data class RepositoryCardActions(val openPage: () -> Unit, val copyLink: () -> Unit, val remove: () -> Unit)
-
 @Composable
-internal fun RepositoryCard(title: String, link: String, actions: RepositoryCardActions,
-    modifier: Modifier = Modifier) {
+internal fun RepositoryCard(title: String, actions: RepositoryCardActions, modifier: Modifier = Modifier) {
     NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.medium, NrElevation.raised), modifier) {
         Column {
-            Column(Modifier.fillMaxWidth().padding(start = NrSpace.lg, top = NrSpace.lg, end = NrSpace.lg)
-                .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(NrSpace.xs)) {
-                NrText(NrTextRole.Inherit, title, options = NrTextOptions(maxLines = LINES,
-                    overflow = TextOverflow.Ellipsis))
-                NrText(NrTextRole.Detail, link, options = NrTextOptions(maxLines = LINES,
-                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant))
+            Row(Modifier.fillMaxWidth().padding(start = NrSpace.lg, top = NrSpace.lg, end = NrSpace.lg),
+                Arrangement.spacedBy(NrSpace.lg), Alignment.CenterVertically) {
+                NrIcon(NrIconSpec(Icons.AutoMirrored.Rounded.Label))
+                NrText(NrTextRole.Section, title)
             }
 
             Row(Modifier.fillMaxWidth().padding(end = NrSpace.sm), horizontalArrangement = Arrangement.End) {
@@ -71,3 +61,6 @@ internal fun RepositoryCard(title: String, link: String, actions: RepositoryCard
         }
     }
 }
+
+/** What the buttons of a repository do. */
+internal data class RepositoryCardActions(val openPage: () -> Unit, val copyLink: () -> Unit, val remove: () -> Unit)

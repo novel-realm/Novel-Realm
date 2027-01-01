@@ -118,7 +118,7 @@ private fun RepositoryList(repositories: List<ExtensionRepository>, list: LazyLi
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding + PaddingValues(NrSpace.lg),
         verticalArrangement = Arrangement.spacedBy(NrSpace.sm)) {
         items(repositories, key = { it.key }) { repository ->
-            RepositoryCard(repository.title, repository.link, RepositoryCardActions(
+            RepositoryCard(repository.title, RepositoryCardActions(
                 openPage = { context.openInBrowser(repository.page) },
                 copyLink = {
                     val link = ClipData.newPlainText(repository.title, repository.link)

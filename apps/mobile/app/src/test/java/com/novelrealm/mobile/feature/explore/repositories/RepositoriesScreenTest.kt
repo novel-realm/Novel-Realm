@@ -63,14 +63,14 @@ class RepositoriesScreenTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = SCREENSHOT_DEVICE)
-    fun eachRepositoryIsACardWithItsNameAndItsLink() {
+    fun eachRepositoryIsACardWithItsNameAndNotItsLink() {
         provideModel(LNREADER, OTHER)
 
         screenshots.capture("explore-repositories", {
             screenshots.compose.onAllNodes(hasText("LNReader")).fetchSemanticsNodes().isNotEmpty()
         }) { RepositoriesScreen(navigation) }
 
-        screenshots.compose.onNodeWithText(OTHER).assertExists()
+        screenshots.compose.onNodeWithText(OTHER).assertDoesNotExist()
     }
 
     @Test
