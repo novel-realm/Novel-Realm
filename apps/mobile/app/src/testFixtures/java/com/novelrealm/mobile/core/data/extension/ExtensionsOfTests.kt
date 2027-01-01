@@ -58,18 +58,25 @@ class TestEngine : ExtensionEngine {
     override suspend fun open(offer: ExtensionOffer, code: String): String =
         if (code == BROKEN_CODE) throw ExtensionException("It does not start") else code
 
-    override fun sources(place: ExtensionPlace): List<HttpSource> = listOf(
-        if (settings.isEmpty()) TestExtensionSource(place) { novels } else ConfigurableTestSource(place, settings))
+    override fun sources(place: ExtensionPlace): List<HttpSource> {
+        if (!place.code.isFile) throw ExtensionException("Its file is missing")
+
+        return listOf(
+            if (settings.isEmpty()) TestExtensionSource(place) { novels } else ConfigurableTestSource(place, settings))
+    }
 
     override fun release(name: String) {
         released += name
     }
 }
 
-/** The source of an extension of the tests, which only finds [novels]: its [code] is the version that runs. */
-open class TestExtensionSource(place: ExtensionPlace, private val novels: () -> List<SNovel>) :
+/**
+ * The source of an extension of the tests, which only finds [novels]: its [code] is the version that runs, and the text
+ * of its chapters. As an engine starts a program at its first call, it opens its file when it is asked.
+ */
+open class TestExtensionSource(private val place: ExtensionPlace, private val novels: () -> List<SNovel>) :
     HttpSource(OkHttpClient()) {
-    val code = place.code.readText()
+    val code get() = place.code.readText()
 
     override val key = place.name
     override val name = place.offer.title

@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.extension.identity.FormerNames
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
+import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -74,6 +75,28 @@ class ExtensionManagerTest {
 
         assertEquals(emptySet<String>(), phone.manager.updates.first())
         assertEquals(mapOf("lnreader:alpha" to "two", "lnreader:beta" to "one"), phone.running())
+    }
+
+    @Test
+    fun aNovelReadDuringAnUpdateGoesOnAndItsNextChapterComesFromTheNewVersion() = runTest {
+        val phone = phoneWith("lnreader:alpha")
+        val chapter = SChapter("/c/1", "Chapter 1")
+        val read = suspend { phone.sources.get(HttpSource.generateId("lnreader:alpha"))?.getChapterText(chapter) }
+        val open = phone.manager.installed().single().sources.single()
+
+        list = "alpha Alpha en 2.0.0"
+        codes["/alpha"] = "two"
+        phone.store.refresh()
+        phone.manager.install("lnreader:alpha")
+
+        assertEquals("one", read())
+
+        phone.manager.steps.first { it.isEmpty() }
+
+        assertEquals("two", read())
+        assertEquals("one", open.getChapterText(chapter))
+        assertEquals(mapOf("lnreader:alpha" to "two"), phone().running())
+        assertEquals(1, folder.root.walk().count { it.name.startsWith("code-") })
     }
 
     @Test
