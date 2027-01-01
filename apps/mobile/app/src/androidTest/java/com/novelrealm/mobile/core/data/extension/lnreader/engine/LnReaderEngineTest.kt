@@ -15,6 +15,7 @@ import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
 import com.novelrealm.mobile.core.data.source.setting.SourceSetting
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -98,6 +101,15 @@ class LnReaderEngineTest {
         val error = assertThrows(ExtensionException::class.java) { installed("throw new Error('Made for a newer app');") }
 
         assertEquals("Made for a newer app", error.message)
+    }
+
+    @Test
+    fun anInstallationCancelledByTheCallerIsNotAProgramThatFailedToStart() = runBlocking {
+        val started = withTimeoutOrNull(250.milliseconds) {
+            engine.open(offer, "setTimeout(() => {}, 5000); $PROGRAM")
+        }
+
+        assertNull(started)
     }
 
     @Test

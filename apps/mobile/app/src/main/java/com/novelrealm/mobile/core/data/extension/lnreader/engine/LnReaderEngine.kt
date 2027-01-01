@@ -7,7 +7,6 @@ import com.novelrealm.mobile.core.data.extension.engine.ExtensionPlace
 import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginHost
 import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginStorage
 import com.novelrealm.mobile.core.data.extension.lnreader.listing.pluginOffers
-import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginAnswer
 import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginCall
 import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginProgram
 import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginRunner
@@ -15,12 +14,7 @@ import com.novelrealm.mobile.core.data.extension.lnreader.source.PluginSource
 import com.novelrealm.mobile.core.data.extension.lnreader.source.SetPluginSource
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-
-private val LONGEST_START = 30.seconds
 
 /**
  * Runs the extensions of LNReader as LNReader 2.1.5 does, each in contexts of its own: the JavaScript of the extension,
@@ -39,7 +33,8 @@ internal class LnReaderEngine(script: (String) -> String, private val host: Plug
         val program = PluginProgram(offer.id, PluginStorage()) { code }
 
         val facts = try {
-            PluginFacts.of(start(program).data)
+            // The worker times startup too. A second clock would charge the program for the member's check.
+            PluginFacts.of(runner.run(program, PluginCall("facts")).data)
         } finally {
             runner.close(program)
         }
@@ -47,12 +42,6 @@ internal class LnReaderEngine(script: (String) -> String, private val host: Plug
         if (facts.id != offer.id) throw ExtensionException("The file is the extension ${facts.id}, not ${offer.id}")
 
         return facts.copy(site = facts.site?.takeIf { it.toHttpUrlOrNull() != null }).text()
-    }
-
-    private suspend fun start(program: PluginProgram): PluginAnswer = try {
-        withTimeout(LONGEST_START) { runner.run(program, PluginCall("facts")) }
-    } catch (error: TimeoutCancellationException) {
-        throw ExtensionException("The extension did not start in time", error)
     }
 
     override fun sources(place: ExtensionPlace): List<HttpSource> {
