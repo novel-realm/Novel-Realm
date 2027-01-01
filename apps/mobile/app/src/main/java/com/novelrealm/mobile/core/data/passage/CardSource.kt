@@ -7,11 +7,12 @@ import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.card.prints.image.excerpt
 import com.novelrealm.mobile.core.data.card.prints.image.live
 import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
+import com.novelrealm.mobile.core.data.language.writtenIn
 import kotlinx.serialization.Serializable
 
 /** The words a post can copy even when the book can no longer be opened. */
 internal val SocialPostResponse.printedQuote: String?
-    get() = content?.run { print?.toCardPrint().excerpt(quotedText, book?.novelRef?.language) }
+    get() = content?.run { print?.toCardPrint().excerpt(quotedText, book?.novelRef?.writtenIn) }
 
 /** A quote and the print to show or attach, with an optional link to its publication. */
 @Serializable
@@ -22,7 +23,7 @@ data class CardSource(
     val print: CardPrint? = null,
     val spoiler: Boolean = false,
 ) {
-    internal val excerpt: String? get() = print.excerpt(passage.original, passage.novelRef?.language)
+    internal val excerpt: String? get() = print.excerpt(passage.original, passage.novelRef?.writtenIn)
 
     /** With the card this phone holds, when it is newer than the one the server gave. */
     fun live(held: CardPrint?): CardSource = copy(print = held.live(print))

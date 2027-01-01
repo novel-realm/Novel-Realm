@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.card.prints.image.excerpt
 import com.novelrealm.mobile.core.data.card.prints.image.toCardPrint
+import com.novelrealm.mobile.core.data.language.writtenIn
 import com.novelrealm.mobile.core.data.passage.printedQuote
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeCommand
 import com.novelrealm.mobile.core.designsystem.gesture.NrSwipeRow
@@ -99,7 +100,7 @@ private fun copyAction(item: BubbleItem, events: BubbleEvents, copy: BubbleCopy)
     val share = message.share
     val attachment = when {
         share?.quoteText != null -> (item.print ?: share.print?.toCardPrint())
-            .excerpt(share.quoteText, share.novelRef?.language)
+            .excerpt(share.quoteText, share.novelRef?.writtenIn)
         item.send == SendStatus.Sent -> null
         share != null -> listOfNotNull(share.novelTitle, share.chapterTitle ?: share.chapterNumber).joinToString(" · ")
         message.gifUrl != null -> message.gifUrl

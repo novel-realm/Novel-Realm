@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.carddraw.picture.art.Painting
 import com.novelrealm.mobile.core.data.card.prints.image.CardPrint
 import com.novelrealm.mobile.core.data.card.recipe.CardRecipe
 import com.novelrealm.mobile.core.data.card.recipe.PictureSource
+import com.novelrealm.mobile.core.data.language.writtenIn
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.data.passage.CardSource
 import com.novelrealm.mobile.core.ui.activity.PostDisplay
@@ -23,7 +24,7 @@ internal fun SocialPostResponse.asArticle(): PostDisplay {
 }
 
 private fun CardPassage.face(image: CardImage?, spokenWords: String = original) =
-    CardFace(original, novel, sourceNumber, cover, image, novelId, chapterTitle, novelRef?.language, spokenWords)
+    CardFace(original, novel, sourceNumber, cover, image, novelId, chapterTitle, novelRef?.writtenIn, spokenWords)
 
 private val CardPrint.image get() = CardImage(imageUrl, local, width, height)
 

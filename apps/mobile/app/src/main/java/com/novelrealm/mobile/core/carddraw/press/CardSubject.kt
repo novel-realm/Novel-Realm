@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.carddraw.press
 
 import android.content.res.Resources
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.language.writtenIn
 import com.novelrealm.mobile.core.data.passage.CardPassage
 import com.novelrealm.mobile.core.designsystem.text.resolve
 import com.novelrealm.mobile.core.ui.novel.chapterLine
@@ -29,7 +30,7 @@ data class CardSubject(
                 chapter = chapter.resolve(resources),
                 author = passage.author.orEmpty(),
                 reader = if (reader.isNullOrBlank()) "" else resources.getString(R.string.ui_card_by_label, reader),
-                language = passage.novelRef?.language ?: resources.configuration.locales[0].toLanguageTag(),
+                language = passage.novelRef?.writtenIn ?: resources.configuration.locales[0].toLanguageTag(),
                 titledChapter = chapterLine(passage.chapterTitle, number).resolve(resources),
             )
         }
