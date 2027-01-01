@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.session.TokenStore
 import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
+import com.novelrealm.mobile.core.sitenetwork.sites.HttpsOnlyInterceptor
 import com.novelrealm.mobile.testing.InMemorySharedPreferences
 import com.novelrealm.mobile.testing.InMemoryTokenVault
 import okhttp3.OkHttpClient
@@ -40,6 +41,19 @@ class AppNetworkTest {
             assertSame(network.apiClient.connectionPool, client.connectionPool)
             assertSame(network.apiClient.dispatcher, client.dispatcher)
         }
+    }
+
+    @Test
+    fun noClientOfTheApiNorOfTheDownloadsSpeaksPlainHttp() {
+        val network = network()
+        val cards = network.cards { true }.callFactory() as OkHttpClient
+
+        listOf(network.apiClient, network.downloadClient, network.liveClient, cards).forEach { client ->
+            assertEquals(1, client.networkInterceptors.count { it is HttpsOnlyInterceptor })
+        }
+
+        assertEquals(setOf("192.168.1.20"), plainApiHosts(debug = true, "http://192.168.1.20:8080/"))
+        assertEquals(emptySet<String>(), plainApiHosts(debug = false, "http://192.168.1.20:8080/"))
     }
 
     @Test

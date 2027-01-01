@@ -24,8 +24,8 @@ plugins {
 //   emulator         http://10.0.2.2:8080/
 //   phone over USB   http://localhost:8080/ with `adb reverse tcp:8080 tcp:8080`
 //   phone over Wi-Fi http://<LAN-IP-of-the-machine>:8080/
-// These local addresses are plain http: res/xml/network_security_config.xml lets every build reach the first two, and
-// only the debug build reaches a LAN address.
+// These local addresses are plain http: HttpsOnlyInterceptor lets every build reach the first two, and only the debug
+// build reaches a LAN address.
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }

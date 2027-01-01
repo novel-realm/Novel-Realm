@@ -72,12 +72,13 @@ class SiteNetwork(private val config: SiteNetworkConfig) {
             .addInterceptor(CloudflareInterceptor(config.context, cookieJar, config.userAgent::current,
                 config.log ?: {}))
             .addInterceptor(RateLimitInterceptor(rateLimits))
+            .addNetworkInterceptor(HttpsOnlyInterceptor())
             .build()
     }
 
     /**
-     * The client an extension of a repository reads its site with: that of the sources, but a check the site answers
-     * with comes back as it is, for the engine to hand to `SiteChecks`.
+     * The client an extension of a repository reads its site with: that of the sources, but it reads plain http too,
+     * and a check the site answers with comes back as it is, for the engine to hand to `SiteChecks`.
      */
     val extensionClient: OkHttpClient by lazy {
         browser.newBuilder().addInterceptor(RateLimitInterceptor(rateLimits)).build()

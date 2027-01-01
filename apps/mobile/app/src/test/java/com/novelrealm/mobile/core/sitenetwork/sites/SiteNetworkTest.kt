@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.sitenetwork.sites
 
 import android.content.Context
+import com.novelrealm.mobile.core.data.source.LoopbackSite
 import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
 import com.novelrealm.mobile.core.network.LanguageInterceptor
@@ -10,7 +11,9 @@ import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimitInterceptor
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.io.File
+import java.net.ProtocolException
 import okhttp3.Dns
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.brotli.BrotliInterceptor
 import okhttp3.dnsoverhttps.DnsOverHttps
@@ -68,6 +71,19 @@ class SiteNetworkTest {
     }
 
     @Test
+    fun onlyTheExtensionsReadASiteInPlainHttp() {
+        LoopbackSite().use { site ->
+            val network = network()
+            val page = Request.Builder().url(site.address("plain.example")).build()
+
+            fun read(client: OkHttpClient) = client.newBuilder().dns(site.client.dns).build().newCall(page).execute()
+
+            assertEquals(200, read(network.extensionClient).use { it.code })
+            assertThrows(ProtocolException::class.java) { read(network.client) }
+        }
+    }
+
+    @Test
     fun aHostThatAskedTheSourcesForAPauseIsLeftAloneByTheExtensionsToo() {
         val network = network()
         val page = Request.Builder().url("https://novels.example/").build()
@@ -79,9 +95,12 @@ class SiteNetworkTest {
 
     @Test
     fun theClientLogsTheHeadersOfTheSitesOnlyWithTheVerboseLoggingAndNeverTheirCookies() {
-        val logging = network(log = {}).client.networkInterceptors.single() as HttpLoggingInterceptor
+        fun logging(log: ((String) -> Unit)?) =
+            network(log = log).client.networkInterceptors.filterIsInstance<HttpLoggingInterceptor>()
 
-        assertTrue(network().client.networkInterceptors.isEmpty())
+        val logging = logging {}.single()
+
+        assertTrue(logging(null).isEmpty())
         assertEquals(HttpLoggingInterceptor.Level.HEADERS, logging.level)
         assertTrue(headersRedacted(logging, "Cookie", "Set-Cookie", "Authorization"))
     }

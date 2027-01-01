@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.network.AuthInterceptor
 import com.novelrealm.mobile.core.network.CacheFallbackInterceptor
 import com.novelrealm.mobile.core.network.LanguageInterceptor
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
+import com.novelrealm.mobile.core.sitenetwork.sites.HttpsOnlyInterceptor
 import java.io.File
 import java.io.IOException
 import java.math.BigDecimal
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import okhttp3.Cache
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -66,9 +68,12 @@ internal class AppNetwork(
     // OkHttp allows 5 calls at once to a host by default, and a screen such as the novel page starts eight: the others
     // waited for a free slot, a whole round trip more on the network of a real phone. The whole API sits on one host.
     // Every client of the app derives from this one, so that the API, its images and the downloads share one pool of
-    // connections and one set of threads.
+    // connections and one set of threads, and none of them ever speaks plain http but to a development API.
     private val transport: OkHttpClient by lazy {
-        OkHttpClient.Builder().dispatcher(Dispatcher().apply { maxRequestsPerHost = maxRequests }).build()
+        OkHttpClient.Builder()
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = maxRequests })
+            .addNetworkInterceptor(HttpsOnlyInterceptor(plainApiHosts(BuildConfig.DEBUG, BuildConfig.BASE_URL)))
+            .build()
     }
 
     // The API lets its clients keep the chapters and the page of a novel on condition that they revalidate them by
@@ -133,6 +138,10 @@ internal class AppNetwork(
             .build()
     }
 }
+
+/** The host of the API a debug build is made for, which may be at a LAN address in plain http; none in a release. */
+internal fun plainApiHosts(debug: Boolean, baseUrl: String): Set<String> =
+    if (debug) setOf(baseUrl.toHttpUrl().host) else emptySet()
 
 /**
  * A debug build logs one line per call: its bodies, the 420 KB chapter list of a long novel among them, took longer to
