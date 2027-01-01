@@ -52,8 +52,6 @@ class PluginRunnerTest {
     /** What [body] answers as the text of a chapter at `/one`. */
     private fun read(body: String): String = read(program("parseChapter: async function (path) { $body }"))
 
-    // The site tells what it was asked, but for a page that is a check, one that nothing reaches, and one that answers
-    // the second time only.
     private fun site(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val path = request.url.encodedPath
@@ -217,7 +215,9 @@ class PluginRunnerTest {
     fun aLostRequestCannotShortenTheChapterList() {
         val source = program("""
             async parseNovel() {
-                await require('@libs/fetch').fetchText('https://site.test/lost');
+                const post = body => require('@libs/fetch').fetchText('https://site.test/second', { method: 'POST', body });
+                await post('page=1');
+                await post('page=2');
                 return { chapters: [{ path: 'kept' }] };
             }
         """)

@@ -82,6 +82,9 @@ class Request {
     }
 }
 
+// A retry of the same form must have the same bytes within a call.
+var __formBoundary;
+
 function __outgoing(body, headers) {
     if (body == null) return undefined;
     let type = 'text/plain;charset=UTF-8', content = body;
@@ -89,7 +92,7 @@ function __outgoing(body, headers) {
         type = 'application/x-www-form-urlencoded;charset=UTF-8';
         content = body.toString();
     } else if (body instanceof FormData) {
-        const boundary = '----NovelRealm' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        const boundary = __formBoundary ??= '----NovelRealm' + Math.random().toString(36).slice(2) + Date.now().toString(36);
         content = body.encode(boundary);
         headers.set('Content-Type', 'multipart/form-data; boundary=' + boundary);
     } else if (typeof body !== 'string') {

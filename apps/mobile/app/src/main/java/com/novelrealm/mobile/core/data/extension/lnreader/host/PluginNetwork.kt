@@ -30,6 +30,8 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.Buffer
+import okio.ByteString
 
 /** The headers OkHttp writes itself, from the request it sends. */
 private val MANAGED = setOf("host", "connection", "content-length", "accept-encoding", "transfer-encoding")
@@ -39,6 +41,9 @@ private val CHAPTER_CALLS = setOf("novel", "page", "chapter")
 private val WITH_BODY = setOf("POST", "PUT", "PATCH")
 
 private val lenient = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
+
+/** A form can ask a single address for several pages. Only the same request can recover a lost one. */
+private data class PageRequest(val url: HttpUrl, val method: String = "GET", val body: ByteString? = null)
 
 /** The octets of an answer, until each of its [readers] took them. */
 private class Page(val octets: ByteArray, val charset: String) {
@@ -54,8 +59,8 @@ internal class PluginNetwork(
     private val pages = HashMap<Int, Page>()
     private var last = 0
 
-    /** A dropped request or a server error stays lost until the same address answers on a retry. */
-    private val lost = LinkedHashMap<HttpUrl, IOException>()
+    /** A dropped request or a server error stays lost until the same request succeeds on a retry. */
+    private val lost = LinkedHashMap<PageRequest, IOException>()
     private var refused: SiteException? = null
 
     fun begin() {
@@ -107,35 +112,46 @@ internal class PluginNetwork(
         return content(page)
     }
 
-    private suspend fun fetch(request: Request): String = reaching(request.url) {
-        val (response, octets) = host.client.callThroughChecks(request, host.checks, reading) { it to it.body.bytes() }
+    private suspend fun fetch(request: Request): String {
+        val body = request.body?.let { Buffer().also(it::writeTo).readByteString() }
+        val page = PageRequest(request.url, request.method, body)
 
-        record(request.url, if (response.isSuccessful) null else response.failure())
+        return reaching(page) {
+            val (response, octets) = host.client.callThroughChecks(request, host.checks, reading) {
+                it to it.body.bytes()
+            }
 
-        answer(response, octets)
+            record(page, if (response.isSuccessful) null else response.failure())
+
+            answer(response, octets)
+        }
     }
 
-    private suspend fun browse(address: HttpUrl, options: BrowseOptions): String = reaching(address) {
-        val page = host.browser.openThroughChecks(address, options, host.checks)
+    private suspend fun browse(address: HttpUrl, options: BrowseOptions): String {
+        val page = PageRequest(address)
 
-        record(address, null)
+        return reaching(page) {
+            val result = host.browser.openThroughChecks(address, options, host.checks)
 
-        Json.encodeToString(page)
+            record(page, null)
+
+            Json.encodeToString(result)
+        }
     }
 
-    private suspend fun reaching(address: HttpUrl, block: suspend () -> String): String = try {
+    private suspend fun reaching(page: PageRequest, block: suspend () -> String): String = try {
         block()
     } catch (error: IOException) {
-        record(address, error)
+        record(page, error)
 
         throw error
     }
 
-    private fun record(address: HttpUrl, error: IOException?) {
+    private fun record(page: PageRequest, error: IOException?) {
         when {
-            error == null -> lost.remove(address)
+            error == null -> lost.remove(page)
             error is HttpException && error.code < HTTP_INTERNAL_ERROR -> refused = error
-            else -> lost[address] = error
+            else -> lost[page] = error
         }
     }
 

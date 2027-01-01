@@ -112,6 +112,7 @@ var __raised = [TypeError, SyntaxError, ReferenceError, RangeError];
 function __run(operation, path, page, chosen) {
     // A relative date such as "one hour ago" belongs to this call alone.
     __known.clear();
+    __formBoundary = undefined;
     __invoke(operation, path, page, chosen).then(
         ([data, empty]) => __answer(data, empty),
         error => __failed(String(error?.message ?? error), __raised.some(kind => error instanceof kind))
