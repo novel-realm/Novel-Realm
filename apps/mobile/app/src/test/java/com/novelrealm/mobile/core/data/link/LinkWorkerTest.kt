@@ -175,6 +175,21 @@ class LinkWorkerTest {
     }
 
     @Test
+    fun aNovelOnAServerOfTheReaderIsRefusedWithNoReportAndNeverWakesTheLane() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.listedBefore(harness.fixture.novel())
+        val source = PagedSource(emptyList())
+        val lane = LaneFixture(harness, FakeSheets(), source, LaneSite("lnreader:home", "en", source, personal = true))
+
+        // Asked again as the member opens its reviews, it is refused again
+        repeat(2) { lane.report(novel.id) }
+
+        assertEquals(LinkStanding.REFUSED, harness.fixture.standing(novel.id, FLOW_START + 9_999.days))
+        assertNull(lane.jobs.nextAt())
+        assertEquals(0, lane.api.reports.size)
+    }
+
+    @Test
     fun aDeltaCarriesOnlyTheChaptersNewerThanTheLastLinkedOne() {
         val rows = listOf(row(4, 0), row(3, 1), row(2, 2), row(1, 3))
 

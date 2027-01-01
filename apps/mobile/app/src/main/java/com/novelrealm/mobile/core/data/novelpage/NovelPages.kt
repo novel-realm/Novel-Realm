@@ -86,6 +86,6 @@ class NovelPages(context: Context, handler: DatabaseHandler, private val interac
         val variant = novel.variant?.let { storedSources.getSource(it) }?.takeIf { it.installed }
         val reported = variant ?: family
 
-        return LaneSite(reported.key, reported.language, site.source, family.key)
+        return LaneSite(reported.key, reported.language, site.source, family.key, site.personal)
     }
 }

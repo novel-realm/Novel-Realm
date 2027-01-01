@@ -59,6 +59,9 @@ enum class LinkStanding {
     }
 }
 
+/** The time of a novel the lane leaves alone until the member asks for it. */
+private const val NEVER = Long.MAX_VALUE
+
 /** A novel waiting in the link lane: why, from when, how many times it failed, and since when the server refuses it. */
 data class LinkJob(
     val novelId: Long,
@@ -70,10 +73,10 @@ data class LinkJob(
 )
 
 /**
- * A failed report: when the novel goes again, why, and since when the server refuses it, if it does. One the server
- * only asked to wait is not [counted], so that its next failure waits no longer for it.
+ * A failed report: when the novel goes again, null when it does not by itself, why, and since when it is refused, if it
+ * is. One the server only asked to wait is not [counted], so that its next failure waits no longer for it.
  */
-data class LinkFailure(val nextAt: Instant, val error: String, val refusedAt: Instant? = null,
+data class LinkFailure(val nextAt: Instant?, val error: String, val refusedAt: Instant? = null,
     val counted: Boolean = true)
 
 /** The novels of the link lane, on this device only: the sync never reads the table. */
@@ -97,14 +100,14 @@ class LinkJobRepository(private val handler: DatabaseHandler) {
         link_jobQueries.getDueJobs(now.toEpochMilliseconds(), limit).awaitAsList().map { it.toLinkJob() }
     }
 
-    /** When the next job is due, or null when the lane is empty. */
+    /** When the next job is due, or null when none goes by itself. */
     suspend fun nextAt(): Instant? = handler.await {
-        link_jobQueries.getNextAt().awaitAsOne().next_at?.let(Instant::fromEpochMilliseconds)
+        link_jobQueries.getNextAt().awaitAsOne().next_at?.takeIf { it != NEVER }?.let(Instant::fromEpochMilliseconds)
     }
 
     suspend fun recordFailure(novelId: Long, failure: LinkFailure) = handler.write {
         val queries = database.link_jobQueries
-        val nextAt = failure.nextAt.toEpochMilliseconds()
+        val nextAt = failure.nextAt?.toEpochMilliseconds() ?: NEVER
         val refusedAt = failure.refusedAt
 
         when {

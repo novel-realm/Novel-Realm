@@ -332,6 +332,27 @@ internal class NovelViewModelTest : NovelViewModelTestBase() {
     }
 
     @Test
+    fun aNovelIsLookedUpAtTheAddressItsExtensionGaveItAndNeverOnAServerOfTheReader() = runTest {
+        val asked = mutableListOf<String>()
+        val sheets = object : SheetApi by unusedApi() {
+            override suspend fun lookup(sheetLookupRequest: SheetLookupRequest): List<SheetLookupResponse> {
+                asked += sheetLookupRequest.propertyEntries.map { it.address }
+
+                return emptyList()
+            }
+        }
+
+        val page = fixture { it.copy(sheets = sheets, signedIn = true) }
+        val novel = page.harness.fixture.novel().copy(url = "https://alpha.example.org/fiction/1")
+        val stored = StoredSource(novel.source, "lnreader:alpha", "lnreader:alpha", "Alpha", "en", installed = true)
+
+        page.refresh.lookUp(novel, NovelSite(stored, null))
+        page.refresh.lookUp(novel, NovelSite(stored, null, personal = true))
+
+        assertEquals(listOf(novel.url), asked)
+    }
+
+    @Test
     fun aPullToRefreshReadsTheRatingAgainHoweverRecentTheOneShown() = runTest {
         var rating = 4.0
         val sheets = object : SheetApi by unusedApi() {
