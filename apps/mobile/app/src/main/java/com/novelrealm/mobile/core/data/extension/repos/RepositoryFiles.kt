@@ -16,47 +16,42 @@ class RepositoryFiles(root: File) {
     fun repositories(): List<ExtensionRepository> =
         files.read(REPOSITORIES, ListSerializer(ExtensionRepository.serializer())).orEmpty()
 
-    // A new link writes beside the old list. Only replacing the repositories file switches both at once.
+    // The repositories come before the list: a list cut short is asked for again, a repository forgotten is not.
     fun change(
         before: List<ExtensionRepository>,
         key: String,
         found: RepositoryLink.Found?,
     ): List<ExtensionRepository> {
-        val previous = before.firstOrNull { it.key == key }
-        val next = found?.repository?.copy(alternateList = previous?.alternateList == false)
+        val next = found?.repository
         val changed = when {
             next == null -> before.filter { it.key != key }
-            previous == null -> before + next
+            before.none { it.key == key } -> before + next
             else -> before.map { if (it.key == key) next else it }
         }
 
-        if (next != null) keepList(next, found.list)
-
         files.write(REPOSITORIES, ListSerializer(ExtensionRepository.serializer()), changed)
-        previous?.let { files.store.delete(listPath(it)) }
+
+        if (found == null) files.store.delete(listPath(key)) else keepList(key, found.list)
 
         return changed
     }
 
-    /** The last list of [repository], null before the first one. */
-    fun list(repository: ExtensionRepository): String? =
-        files.store.read(listPath(repository))?.decodeToString()
+    /** The last list the repository [key] answered, null before the first one. */
+    fun list(key: String): String? = files.store.read(listPath(key))?.decodeToString()
 
-    fun refreshList(repository: ExtensionRepository, list: String): Boolean = try {
-        keepList(repository, list)
+    fun refreshList(key: String, list: String): Boolean = try {
+        keepList(key, list)
         true
     } catch (_: IOException) {
         false
     }
 
-    private fun keepList(repository: ExtensionRepository, list: String) =
-        files.store.write(listPath(repository), list.encodeToByteArray())
+    private fun keepList(key: String, list: String) = files.store.write(listPath(key), list.encodeToByteArray())
 
     /** When the lists were last asked for, by the clock of the phone. */
     var checkedAt: Long?
         get() = files.store.read(CHECKED)?.decodeToString()?.toLongOrNull()
         set(value) = files.store.write(CHECKED, value.toString().encodeToByteArray())
 
-    private fun listPath(repository: ExtensionRepository) =
-        if (repository.alternateList) "lists/alternate/${repository.key}" else "lists/${repository.key}"
+    private fun listPath(key: String) = "lists/$key"
 }

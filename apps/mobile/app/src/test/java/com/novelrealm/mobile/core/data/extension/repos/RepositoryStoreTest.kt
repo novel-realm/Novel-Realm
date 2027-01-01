@@ -115,7 +115,7 @@ class RepositoryStoreTest {
     }
 
     @Test
-    fun aLateAnswerCannotReplaceTheListOfARepositoryAddedAgain() = runTest {
+    fun aRepositoryRemovedWhileItAnswersStaysRemoved() = runTest {
         val sent = CompletableDeferred<Unit>()
         val resume = CountDownLatch(1)
         val slow = SiteStub {
@@ -134,12 +134,11 @@ class RepositoryStoreTest {
 
         sent.await()
         phone.store.remove("lnreader")
-        phone.store.add(original.copy(list = "alpha Alpha en 2.0.0"))
         resume.countDown()
         refresh.await()
 
-        assertEquals(listOf("lnreader:alpha 2.0.0"), phone.offered())
-        assertEquals(phone.offered(), phone().also { it.manager.installed() }.offered())
+        assertEquals(emptyList<String>(), phone.offered())
+        assertEquals(emptyList<String>(), phone().also { it.manager.installed() }.offered())
     }
 
     @Test

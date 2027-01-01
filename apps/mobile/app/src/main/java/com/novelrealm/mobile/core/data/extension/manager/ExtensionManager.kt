@@ -98,7 +98,7 @@ class ExtensionManager(
     /** Lists again what [repositories] offer, from the last answer kept of each. */
     fun readLists(repositories: List<ExtensionRepository>) {
         listedState.value = repositories.flatMap { repository ->
-            val offers = lists.list(repository)?.let { engineOf(repository.format)?.read(it) }.orEmpty()
+            val offers = lists.list(repository.key)?.let { engineOf(repository.format)?.read(it) }.orEmpty()
 
             offers.map { offer ->
                 ListedExtension(tools.names.kept(extensionName(repository.key, offer.id)), repository.key, offer)

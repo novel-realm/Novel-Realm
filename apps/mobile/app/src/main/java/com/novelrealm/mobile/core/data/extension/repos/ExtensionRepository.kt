@@ -15,13 +15,7 @@ private val TITLES = mapOf("lnreader" to "LNReader")
  * sources, the [title] the screens show, and the [format] that says which engine runs its extensions.
  */
 @Serializable
-data class ExtensionRepository(
-    val key: String,
-    val link: String,
-    val title: String,
-    val format: String,
-    internal val alternateList: Boolean = false,
-) {
+data class ExtensionRepository(val key: String, val link: String, val title: String, val format: String) {
     /** The page of the repository in a browser. */
     val page: String get() = repositoryPageOf(link.toHttpUrl())
 }

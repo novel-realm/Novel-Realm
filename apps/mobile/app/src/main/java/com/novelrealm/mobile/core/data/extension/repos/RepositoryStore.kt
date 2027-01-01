@@ -121,9 +121,9 @@ class RepositoryStore(
         return lock.withLock {
             val current = state.value.orEmpty()
 
-            // Even the same link may have been removed and added again while its old answer was on the way.
-            val saved = answers.filter { (asked, _) -> current.any { it === asked } }.map { (repository, list) ->
-                list != null && files.refreshList(repository, list)
+            // One removed while its list was on its way stays removed.
+            val saved = answers.filter { (asked, _) -> asked in current }.map { (repository, list) ->
+                list != null && files.refreshList(repository.key, list)
             }
 
             if (saved.any { it }) manager.readLists(current)
