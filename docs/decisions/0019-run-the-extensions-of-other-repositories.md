@@ -8,7 +8,7 @@ decision-makers: the owner
 
 ## Context and problem statement
 
-The app reads seven sites, which the owner writes and repairs alone ([record 0016](0016-ship-the-extensions-as-json-files-of-the-repository.md)). Readers ask for more sites than one person can maintain, and communities already maintain hundreds of them: LNReader's repository lists 394 extensions in JavaScript, and other projects have their own format. Mihon left the sites to outside repositories, which a reader adds by a link, and keeps the app as what runs them. The question was how Novel Realm runs the extensions of other projects without giving up what its readers already have: their library, their place in a novel, and a community that recognises the novel they read.
+The app reads a handful of sites, which the owner writes and repairs alone ([record 0016](0016-ship-the-extensions-as-json-files-of-the-repository.md)). Readers ask for more sites than one person can maintain, and communities already maintain hundreds of them: LNReader's repository lists 394 extensions in JavaScript, and other projects have their own format. Mihon left the sites to outside repositories, which a reader adds by a link, and keeps the app as what runs them. The question was how Novel Realm runs the extensions of other projects without giving up what its readers already have: their library, their place in a novel, and a community that recognises the novel they read.
 
 ## Considered options
 
@@ -24,7 +24,7 @@ The app does not moderate the extensions: it runs them, with the tools, the pace
 
 A source is named after its repository and its extension, as in `lnreader:royalroad`, and its number on the phone comes from that name. The name never changes, a register maps the names an extension left behind, and an update only comes from the repository the extension was installed from. The same site read through two providers is therefore two sources, and a reader moves a novel from one to the other with the migration they know.
 
-The behaviour a reader sees is Mihon's: a repository is added by its link, after a question; the updates are looked for once a day when the app opens, counted on the tab and told by a notification; an extension its repository dropped is marked and keeps working; a broken one shows its error and leaves the others alone. When a site asks whether the visitor is a person, the app shows its page, then goes on by itself.
+The behaviour a reader sees is Mihon's: a repository is added by its link, after a question; the updates are looked for when the app opens, at most once a day, counted on the tab and told by a notification; an extension its repository dropped is marked and keeps working; a broken one shows its error and leaves the others alone. When a site asks whether the visitor is a person, the app shows its page, then goes on by itself.
 
 The server accepts the novels of every source. A novel read on a personal server, such as Komga, is saved with the account and stays out of the community.
 

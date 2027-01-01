@@ -1,10 +1,10 @@
 # Extension repositories
 
-A member adds the link of a repository, and the app lists its extensions beside [the sites of the app](extensions.md), installs the ones they choose and keeps them up to date. An extension is the program of another project, which the app runs as it is. This page explains the parts of the system under `core/data/extension` in the Android app, from the name of a source to the engine that runs LNReader's extensions, and ends with how to add an engine. [Explore](explore.md) describes the screens, [Sheet reports](sheets.md) what the server keeps of the novels read this way, and [record 0019](../decisions/0019-run-the-extensions-of-other-repositories.md) why the app runs the extensions of others.
+A member adds the link of a repository, and the app lists its extensions beside [the sites of the app](extensions.md), installs the ones they choose and tells them when one has an update. An extension is the program of another project, which the app runs as it is. This page explains the parts of the system under `core/data/extension` in the Android app, from the name of a source to the engine that runs LNReader's extensions, and ends with how to add an engine. [Explore](explore.md) describes the screens, [Sheet reports](sheets.md) what the server keeps of the novels read this way, and [record 0019](../decisions/0019-run-the-extensions-of-other-repositories.md) why the app runs the extensions of others.
 
 ## The parts
 
-The following diagram shows how an extension goes from its repository to a source of the app. Nothing outside `core/data/extension` knows what an extension is written in: the rest of the app sees a source like any other, which `SourceRegistry` in `core/data/source/registry` gives it.
+The following diagram shows how an extension goes from its repository to a source of the app. Nothing outside `core/data/extension` knows what an extension is written in, but for `ExtensionsGraph`, which builds the engines: the rest of the app sees a source like any other, which `SourceRegistry` in `core/data/source/registry` gives it.
 
 ```mermaid
 flowchart LR
@@ -28,19 +28,19 @@ flowchart LR
 
 ## The names
 
-A source is known everywhere by one name, `<repository>:<id>`, such as `lnreader:royalroad`. `repositoryKeyOf` in `identity` takes the first half from the link, the GitHub account and project without the branch, so that every phone gives a repository the same name with nothing to synchronise; the repositories the app knows have a short name. The second half is the identifier its author gave the extension. The number that Mihon's database wants comes from that name, as it comes from the key of a site of the app.
+A source is known everywhere by one name, `<repository>:<id>`, such as `lnreader:royalroad`. `repositoryKeyOf` in `identity` takes the first half from the link, the GitHub account and project without the branch, so that every phone gives a repository the same name with nothing to synchronise; the repositories the app knows have a short name, and a list kept outside of GitHub is named after its host and its folder. The second half is the identifier its author gave the extension. The number that Mihon's database wants comes from that name, as it comes from the key of a site of the app.
 
-The name is what the backup, the server and the history keep, so it never changes. When an extension or a repository is renamed, `FormerNames` maps the name it left to the first one it had. The same site in two repositories is two sources, and a member moves a novel from one to the other with [the migration](migration.md).
+The name is what the backup, the server and the history keep, so it never changes. When an author renames an extension, `FormerNames` leads the new name to the first one the extension had here, which stays its name. The same site in two repositories is two sources, and a member moves a novel from one to the other with [the migration](migration.md).
 
 ## The repositories
 
-`RepositoryStore` reads a link before it adds it: the address must be https, answer, and hold a list one of the engines can read. It keeps the last list of each repository, so that the Extensions tab opens offline. `refreshWhenDue` asks the repositories again when the app opens, once a day, and a list that fails leaves the previous one in place. Removing a repository leaves its extensions installed: they go on working and are marked as orphaned, since nothing updates them.
+`RepositoryStore` reads a link before it adds it: the address must be https, answer, and hold a list one of the engines can read. It keeps the last list of each repository, so that the Extensions tab opens offline. `refreshWhenDue` asks the repositories again when the app opens, until one of them answers that day, and a list that fails leaves the previous one in place. Removing a repository leaves its extensions installed: they go on working and are marked as orphaned, since nothing updates them.
 
 The repositories and the installed extensions belong to the phone, as Mihon's do, and not to the account. A novel whose source is missing on a phone stays in the library under the name of that source, and the app says which one it lacks.
 
 ## The installation
 
-`ExtensionManager` installs an extension and updates it in the same way. It downloads the file beside the installed one, opens it with its engine, which refuses a file that does not run or that is not the extension asked for, and only then puts it in place in one move. A cut download or a broken file therefore leaves the version that worked. An update only comes from the repository the extension was installed from.
+`ExtensionManager` installs an extension and updates it in the same way. It downloads the file, opens it once with its engine, which refuses a file that does not run or that is not the extension asked for, and only then writes it beside the one installed. The card of the extension names the file in use, and replacing that card, in one move, is what changes the version. A cut download or a broken file therefore leaves the version that worked. The replaced file stays until the next start of the app, for the sources already open. An update only comes from the repository the extension was installed from.
 
 An extension that no longer starts is kept with its error, and its source is not built; the others start as usual. The daily look for updates, in `updates`, counts them on the Explorer tab and tells them in [a notification](notifications.md).
 
@@ -58,10 +58,10 @@ An extension runs in contexts of its own, on one of four threads, two calls side
 
 ## Add an engine
 
-An engine implements `ExtensionEngine`, four functions that know the format: `read` turns the list of a repository into offers, or answers null when the list is not its own; `open` starts a file once and returns the facts worth keeping; `sources` builds the sources of an installed extension from these facts, without running it; `release` closes what runs under a name.
+An engine implements `ExtensionEngine`: its `format`, the name under which a repository remembers it, and four functions. `read` turns the list of a repository into offers, or answers null when the list is not its own; `open` starts a file once and returns the facts worth keeping; `sources` builds the sources of an installed extension from these facts, without running it; `release` closes what runs under a name.
 
 1. Write the engine in a package of its own under `core/data/extension`, with the official tools of its provider.
-2. Add it to the engines of `ExtensionsGraph`, which offers each list to them in order.
+2. Add it to the engines of `ExtensionsGraph`. `RepositoryStore` offers the list of a new repository to each of them in order, and keeps the format of the first that reads it.
 3. Record a few real extensions and their pages as fixtures, and test the engine on them as `lnreader` does.
 
 ## Tests
