@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.chaptertext.extensionError
 import com.novelrealm.mobile.core.data.chaptertext.siteError
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrPhase
@@ -79,6 +80,14 @@ class ReaderSiteFailureTest {
 
         message(R.string.reader_site_not_found_title, R.string.reader_site_not_found_message).assertIsDisplayed()
         screen.compose.onNodeWithText(text(R.string.reader_site_open_webview_label)).assertDoesNotExist()
+    }
+
+    @Test
+    fun anExtensionSaysWhatIsWrongInTheWordsOfItsAuthor() {
+        show(checkNotNull(extensionError(PAGE, "Buy this chapter on the site").readerSiteFailure()))
+
+        screen.compose.onNodeWithText("Buy this chapter on the site", substring = true).assertIsDisplayed()
+        screen.compose.onNodeWithText("Ouvrir dans la WebView").assertIsDisplayed()
     }
 
     @Test
