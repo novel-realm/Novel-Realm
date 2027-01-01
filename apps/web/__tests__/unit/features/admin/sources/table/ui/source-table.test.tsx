@@ -45,4 +45,10 @@ describe('SourceTable', () => {
 
     expect(screen.getByRole('link', { name: 'Chikari' })).toHaveAttribute('href', '/admin/sources/chikari')
   })
+
+  it('leads to a source of a repository under its fixed name', () => {
+    renderWithClient(<SourceTable sources={[sourceAnswer('lnreader:a%20b', {})]} readers={90} />)
+
+    expect(screen.getByRole('link', { name: 'lnreader:a%20b' })).toHaveAttribute('href', '/admin/sources/lnreader:a%2520b')
+  })
 })

@@ -15,9 +15,9 @@ const nameLanguage = (tag: string) => (tag === 'all' ? t`All languages` : (langu
 
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
-/** « Royal Road », for the key `royalroad` of a source. */
+/** « Royal Road », for the key `royalroad` of a source; the fixed name of a source of a repository stays as it is. */
 export function formatSource(key: string): string {
-  return SOURCE_NAMES[key] ?? capitalised(key)
+  return SOURCE_NAMES[key] ?? (key.includes(':') ? key : capitalised(key))
 }
 
 /** « French », for the tag `fr`, and « Unknown » for an account that never said its language. */
