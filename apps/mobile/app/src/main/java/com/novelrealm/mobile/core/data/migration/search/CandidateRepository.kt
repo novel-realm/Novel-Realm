@@ -22,13 +22,13 @@ import com.novelrealm.mobile.core.data.novelchange.UpdateNovelFromRemote
 import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
 import com.novelrealm.mobile.core.data.novellookup.toDomainNovel
 import com.novelrealm.mobile.core.data.novelsource.NovelSite
+import com.novelrealm.mobile.core.data.sheetreport.addressOf
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.catalogue.getNovelDetails
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
 import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.data.source.novel.urlWithoutDomain
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
 import com.novelrealm.mobile.core.data.source.sources.sourceFilter
 import kotlinx.coroutines.CoroutineDispatcher
@@ -134,13 +134,18 @@ class CandidateRepository(
             if (mode.deep) engine.deepSearch(action, titles) else engine.regularSearch(action, titles)
         }.getOrNull() ?: return null
 
-        // A novel is known by the key of the family of its site, which the language variants of the site share
-        val sameEdition = registry.cardOf(sourceId)?.family == novel.siteKey &&
-            urlWithoutDomain(found.url) == urlWithoutDomain(novel.address)
-
-        return if (sameEdition) null else registry.get(sourceId)?.let { source ->
+        return if (isEdition(novel, sourceId, found.url)) null else registry.get(sourceId)?.let { source ->
             candidate(source, rows.networkToLocalNovel(found.toDomainNovel(sourceId)))
         }
+    }
+
+    // A novel is known by the key of the family of its site, which the language variants of the site share, or by a
+    // name its extension had
+    private suspend fun isEdition(novel: MigratedNovel, sourceId: Long, address: String): Boolean {
+        val key = novel.siteKey
+        val sameSite = registry.cardOf(sourceId)?.family == key || registry.ofSite(key)?.id == sourceId
+
+        return sameSite && addressOf(key, address) == addressOf(key, novel.address)
     }
 
     /**

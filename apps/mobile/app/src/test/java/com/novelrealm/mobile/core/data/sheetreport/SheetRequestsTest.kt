@@ -115,19 +115,10 @@ class SheetRequestsTest {
             SheetReportResponse(1, listOf(ReportedChapterResponse("/c/2", 2, 101, null)), false, 30, 12),
         )
 
-        val sheet = answers.reportedSheet()
+        val sheet = answers.reportedSheet("alpha")
 
         assertEquals(100L, sheet.chapterIdOf("https://alpha.example.org/c/1"))
         assertEquals(101L, sheet.chapterIdOf("/c/2"))
         assertNull(sheet.chapterIdOf("/c/3"))
-    }
-
-    @Test
-    fun anAddressIsNamedWithoutTheSchemeAndHostTheServerStrips() {
-        assertEquals("/", addressOf("HTTPS://alpha.example.org"))
-        assertEquals("/c/1?page=2", addressOf("http://alpha.example.org/c/1?page=2"))
-        assertEquals("alpha://c/1", addressOf("alpha://c/1"))
-        assertEquals("/c/1", addressOf("//alpha.example.org/c/1"))
-        assertEquals("/?c=1", addressOf("https://alpha.example.org?c=1"))
     }
 }

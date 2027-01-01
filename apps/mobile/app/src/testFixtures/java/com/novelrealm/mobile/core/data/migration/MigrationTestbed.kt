@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.category.SetNovelCategories
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.chaptermark.UpdateChapter
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationParts
@@ -36,8 +37,8 @@ val MIGRATION_SITES = listOf(TestSite("alpha", "Alpha"), TestSite("beta", "Beta"
 
 /**
  * The migration of the tests, under [folder] on [dispatcher]: the extensions of [sites] answering as chikari.moe was
- * recorded, the preferences of Explorer, those of the migration among them, and a database in memory the matches are
- * stored in.
+ * recorded, those of the repository of [phone], the preferences of Explorer, those of the migration among them, and a
+ * database in memory the matches are stored in.
  */
 class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: CoroutineScope,
     private val sites: List<TestSite> = MIGRATION_SITES) {
@@ -45,7 +46,8 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
     val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")
     val picks = MigrationPickStore()
     val extensions = ExtensionsFixture(sites, folder, dispatcher)
-    val registry = extensions.registry(preferences.addedExtensions, scope)
+    val phone = ListedExtensions("alpha Alpha en 1.0.0").phone(folder, scope, dispatcher)
+    val registry = extensions.registry(preferences.addedExtensions, scope, installed = phone.sources)
 
     // The database of the tests opens on the caller's thread, with nothing to wait for.
     val rows = runBlocking { BrowseRowsFixture(DatabaseFixture.open(), File(folder, "covers")) }

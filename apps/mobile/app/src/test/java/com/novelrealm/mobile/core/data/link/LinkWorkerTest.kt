@@ -156,17 +156,36 @@ class LinkWorkerTest {
     }
 
     @Test
+    fun aNovelOfAnExtensionIsReportedAndNamedAtTheAddressesItsExtensionGives() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.fixture.novel()
+        val source = PagedSource(listOf(listOf(SChapter("https://alpha.example.org/c/2", "Two", 2f),
+            SChapter("https://alpha.example.org/c/1", "One", 1f))))
+        val lane = LaneFixture(harness, FakeSheets(), source, LaneSite("lnreader:alpha", "all", source))
+
+        lane.report(novel.id)
+
+        val report = lane.api.reports.single()
+        val linked = lane.links.getChapterLinks(novel.id).map { it.serverChapterId }
+
+        assertEquals("lnreader:alpha" to "all", report.source to report.language)
+        assertEquals(listOf("https://alpha.example.org/c/1", "https://alpha.example.org/c/2"),
+            report.chapters.map { it.address })
+        assertEquals(setOf(FakeSheets.idOf("/1"), FakeSheets.idOf("/2")), linked.toSet())
+    }
+
+    @Test
     fun aDeltaCarriesOnlyTheChaptersNewerThanTheLastLinkedOne() {
         val rows = listOf(row(4, 0), row(3, 1), row(2, 2), row(1, 3))
 
-        assertEquals(listOf(4L), chaptersToReport(rows, linked = setOf(3, 2, 1)).map { it.id })
+        assertEquals(listOf(4L), chaptersToReport("paged", rows, linked = setOf(3, 2, 1)).map { it.id })
     }
 
     @Test
     fun aChapterInsertedMidListSendsTheCompleteListAgain() {
         val rows = listOf(row(3, 0), row(5, 1), row(2, 2), row(1, 3), row(9, 4, provisional = true))
 
-        assertEquals(listOf(3L, 5L, 2L, 1L), chaptersToReport(rows, linked = setOf(3, 2, 1)).map { it.id })
+        assertEquals(listOf(3L, 5L, 2L, 1L), chaptersToReport("paged", rows, linked = setOf(3, 2, 1)).map { it.id })
     }
 
     @Test
@@ -174,8 +193,8 @@ class LinkWorkerTest {
         val tooLong = row(2, 2).copy(url = "/" + "c".repeat(512))
         val rows = listOf(row(4, 0), row(3, 1), tooLong, row(1, 3))
 
-        assertEquals(listOf(4L, 3L, 1L), chaptersToReport(rows, linked = emptySet()).map { it.id })
-        assertEquals(listOf(4L), chaptersToReport(rows, linked = setOf(3, 1)).map { it.id })
+        assertEquals(listOf(4L, 3L, 1L), chaptersToReport("paged", rows, linked = emptySet()).map { it.id })
+        assertEquals(listOf(4L), chaptersToReport("paged", rows, linked = setOf(3, 1)).map { it.id })
     }
 
     @Test

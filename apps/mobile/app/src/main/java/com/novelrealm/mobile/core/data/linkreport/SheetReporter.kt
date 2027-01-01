@@ -50,7 +50,7 @@ internal class SheetReporter(
             }
         }
 
-        val reported = answers.reportedSheet()
+        val reported = answers.reportedSheet(sheet.siteKey)
 
         locks.withLock(novelId) {
             links.saveReport(novelId, ServerIds(reported.novelId, reported.editionId), sheet.chapters.links(reported))

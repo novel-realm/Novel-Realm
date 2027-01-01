@@ -100,7 +100,7 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
         val site = parts.sites(novel)
         val listed = site?.source?.let { completeList(novel, it) } ?: return null
         val linked = parts.links.getChapterLinks(novel.id).mapTo(HashSet()) { it.chapterId }
-        val chapters = chaptersToReport(parts.chapters.getChaptersByNovelId(novel.id), linked)
+        val chapters = chaptersToReport(site.key, parts.chapters.getChaptersByNovelId(novel.id), linked)
 
         // A first report of a migration's target joins the work of the novel it was moved from
         val known = parts.links.getNovelLink(novel.id)?.serverNovelId != null
