@@ -1,6 +1,8 @@
 package com.novelrealm.mobile.feature.explore.languages
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
@@ -65,5 +67,7 @@ class LanguageFilterScreenScreenshotTest {
             .fetchSemanticsNodes().isNotEmpty() }) {
             LanguageFilterScreen(LanguageFilterNavigation({}))
         }
+
+        screenshots.compose.onNodeWithText("日本語").assertIsDisplayed()
     }
 }

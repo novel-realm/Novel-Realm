@@ -36,7 +36,6 @@ import com.novelrealm.mobile.core.designsystem.choice.NrCheckRow
 import com.novelrealm.mobile.core.designsystem.choice.NrChoiceRow
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
 import com.novelrealm.mobile.core.designsystem.preference.CheckboxPreferenceWidget
-import com.novelrealm.mobile.core.designsystem.preference.InfoWidget
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.preference.PreferenceOptions
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
@@ -115,8 +114,6 @@ private fun LazyListScope.browseOptions(state: LanguageFilterUiState, onReposito
         CheckboxPreferenceWidget(stringResource(label), rating !in state.hiddenRatings,
             onCheckedChange = { onAction(LanguageFilterAction.ToggleRating(rating)) })
     }
-
-    item { InfoWidget(stringResource(R.string.explore_content_summary)) }
 }
 
 private fun LazyListScope.languageGroup(group: LanguageGroup, onAction: (LanguageFilterAction) -> Unit) {
