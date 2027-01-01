@@ -169,7 +169,8 @@ class MemberProfileService {
                 LEFT JOIN novel_editions e ON e.id = mn.edition_id
                 WHERE x.user_id = ? AND x.category_id = ? AND x.member AND mn.id < ? AND %s
                 ORDER BY mn.id DESC LIMIT ?
-                """.formatted(SHOWN_NOVEL)).params(member, shelf, CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1)
+                """.formatted(SHOWN_NOVEL))
+                .params(member, shelf, CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1)
                 .query((r, i) -> new ShelvedNovel(r.getLong("row_id"), r.getObject("novel_id", Long.class),
                         r.getObject("edition_id", Long.class), r.getString("title"), r.getString("author"),
                         r.getString("cover_url"), r.getString("source"), r.getString("address")))
@@ -212,8 +213,11 @@ class MemberProfileService {
                 LEFT JOIN member_novel_category x ON x.category_id = c.id AND x.member
                 LEFT JOIN member_novel mn ON mn.id = x.member_novel_id AND %s
                 WHERE s.user_id = ? GROUP BY c.id ORDER BY c.position, c.uuid
-                """.formatted(SHOWN_NOVEL)).param(member).query((r, i) -> new SharedShelfResponse(r.getLong("id"), r.getString("name"),
-                        r.getLong("novel_count"), List.of((String[]) r.getArray("covers").getArray()))).list();
+                """.formatted(SHOWN_NOVEL))
+                .param(member)
+                .query((r, i) -> new SharedShelfResponse(r.getLong("id"), r.getString("name"), r.getLong("novel_count"),
+                        List.of((String[]) r.getArray("covers").getArray())))
+                .list();
     }
 
     private Counts counts(long viewer, long member) {
