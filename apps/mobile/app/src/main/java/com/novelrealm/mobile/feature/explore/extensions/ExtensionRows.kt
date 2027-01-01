@@ -163,7 +163,7 @@ private fun supportingText(item: ExtensionListItem.Item): String =
 
 /**
  * Plain text for what an extension is, in the order of Mihon's metadata line: the name of its language where no header
- * gives it and its version, then where its installation stands, then why it is unavailable or whether it left its list,
+ * gives it and its version, then where its installation stands, then why it is not loaded or whether it left its list,
  * then 18+.
  */
 @Composable
@@ -175,6 +175,7 @@ private fun extensionMetadata(item: ExtensionListItem.Item): String {
         extension.version?.let { stringResource(R.string.explore_extension_version_value, it) },
         item.step?.label?.let { stringResource(it) },
         extension.unavailable?.let { stringResource(it.label) },
+        stringResource(R.string.explore_extension_filtered_label).takeIf { extension.filtered },
         stringResource(R.string.explore_extension_broken_label).takeIf { extension.failure != null },
         stringResource(R.string.explore_extension_obsolete_label).takeIf { extension.obsolete },
         stringResource(R.string.explore_extension_adult_label).takeIf { extension.adult },

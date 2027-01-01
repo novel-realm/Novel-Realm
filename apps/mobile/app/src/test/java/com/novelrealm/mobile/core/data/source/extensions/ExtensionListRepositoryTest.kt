@@ -166,6 +166,35 @@ class ExtensionListRepositoryTest {
     }
 
     @Test
+    fun anAddedExtensionOfAHiddenRatingIsMarkedFilteredUnlessTheInstalledOnesAreSpared() = runTest {
+        val repository = repository()
+
+        repository.add("alpha")
+        repository.add("zeta")
+        preferences.hiddenRatings.set(setOf(ContentRating.MIXED))
+
+        val filtered = repository.extensions.first().added
+
+        preferences.applyRatingsToInstalled.set(false)
+
+        val spared = repository.extensions.first().added
+
+        assertEquals(listOf("Alpha" to false, "Zeta" to true), filtered.map { it.name to it.runs })
+        assertEquals(listOf("Alpha" to true, "Zeta" to true), spared.map { it.name to it.runs })
+        assertEquals(listOf(true, false), (filtered + spared).filter { it.name == "Alpha" }.map { it.filtered })
+    }
+
+    @Test
+    fun anExtensionNobodyAddedStaysHiddenByItsRatingEvenWhenTheInstalledOnesAreSpared() = runTest {
+        val repository = repository()
+
+        preferences.hiddenRatings.set(setOf(ContentRating.MIXED))
+        preferences.applyRatingsToInstalled.set(false)
+
+        assertFalse(repository.extensions.first().available.any { it.name == "Alpha" })
+    }
+
+    @Test
     fun theExtensionsOfARepositoryStandBesideTheSites() = runTest {
         val (repository, phone) = repositoryWithList("delta Delta en 1.0.0\nnihon Nihon ja 1.0.0\nmoon Moon fr 1.0.0")
 

@@ -50,6 +50,10 @@ class SourcePreferences(
     /** What the sites show, by rating, that Explorer leaves out. */
     val hiddenRatings: Preference<Set<ContentRating>> = preferenceStore.getEnumSet(HIDDEN_RATINGS_KEY, emptySet())
 
+    /** Whether [hiddenRatings] leave out the extensions already installed as well, as Mihon does by default. */
+    val applyRatingsToInstalled: Preference<Boolean> =
+        preferenceStore.getBoolean("apply_content_warnings_to_installed", true)
+
     val hideInLibraryItems: Preference<Boolean> = preferenceStore.getBoolean("browse_hide_in_library_items", false)
 
     /** The keys of the site files the member added, Mihon's installed extensions. */

@@ -60,7 +60,9 @@ class GlobalSearchRepository(
     }
 
     /** Whether the member added an extension at all: without one, no filter of the search finds a source. */
-    suspend fun hasSources(): Boolean = registry.getCatalogueSources().isNotEmpty()
+    suspend fun hasSources(): Boolean = preferences.sourceFilter().let { filter ->
+        registry.getCatalogueSources().any { filter.loads(it, registry) }
+    }
 
     /** Mihon's filter of a global search that shows only the sources with results, kept from one search to the next. */
     val hasResultsOnly: Flow<Boolean> get() = preferences.globalSearchFilterState.changes()

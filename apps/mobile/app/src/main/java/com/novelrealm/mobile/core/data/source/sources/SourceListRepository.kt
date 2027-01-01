@@ -26,11 +26,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** The sources of the extensions the member added, and the choices that filter them: languages, pins, hidden ones. */
+/**
+ * The sources of the extensions the member added, less those the content filter leaves out, and the choices that filter
+ * them: languages, pins, hidden ones.
+ */
 class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferences) {
-
-    private val sources: Flow<List<Pair<CatalogueSource, SiteIcon?>>> =
-        combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
 
     val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatings.changes()
 
@@ -38,7 +38,12 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
 
     val enabledLanguages = preferences.enabledLanguages.changes()
     private val hiddenSources = preferences.disabledSources.changes()
-    private val filter = combine(enabledLanguages, hiddenSources, hiddenRatings, ::SourceFilter)
+    private val filter = combine(enabledLanguages, hiddenSources, preferences.contentFilters(), ::SourceFilter)
+
+    private val sources: Flow<List<Pair<CatalogueSource, SiteIcon?>>> =
+        combine(registry.sources, registry.icons, filter) { sources, icons, filter ->
+            sources.values.filter { filter.loads(it, registry) }.map { it to icons[it.id] }
+        }
 
     private val extensionSources = combine(hiddenSources, sources) { hidden, sources ->
         sources.map { (source, icon) ->
@@ -75,8 +80,8 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
                 .toSortedMap(SourceLanguages.enabledFirst(languages))
         }
 
-    /** Whether an added extension gives a source, shown or not: when none shows, the filter hides them all. */
-    val hasSources: Flow<Boolean> = registry.sources.map { it.isNotEmpty() }.distinctUntilChanged()
+    /** Whether an added extension gives a source, shown or not: when none shows, the languages hide them all. */
+    val hasSources: Flow<Boolean> = sources.map { it.isNotEmpty() }.distinctUntilChanged()
 
     /** The switches on the details of [key] reflect the same choices as the language filter. */
     fun sourcesOf(key: String): Flow<List<ExtensionSource>> = extensionSources.map { sources ->

@@ -10,9 +10,9 @@ import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
  * An extension as the list of extensions shows it: a site of the index of the app, or an extension of a [repository]
  * the member added. [unavailable] says why this build cannot read a site, such as a newer
  * engine than it has, and [failure] why the program of an extension does not start; [adult] marks one that holds adult
- * novels, as Mihon's « 18+ »; [obsolete] marks one the member added that left its list, Mihon's obsolete extension;
- * [icon] is its logo; [version] is the revision of a site file, unknown for a site the app cannot read, or the version
- * of an extension.
+ * novels, as Mihon's « 18+ »; [filtered] marks an added one whose content the member does not allow; [obsolete] marks
+ * one the member added that left its list, Mihon's obsolete extension; [icon] is its logo; [version] is the revision of
+ * a site file, unknown for a site the app cannot read, or the version of an extension.
  */
 data class ExtensionItem(
     val key: String,
@@ -22,6 +22,7 @@ data class ExtensionItem(
     val adult: Boolean = false,
     val unavailable: UnavailableExtension.Reason? = null,
     val obsolete: Boolean = false,
+    val filtered: Boolean = false,
     val icon: SiteIcon? = null,
     val version: String? = null,
     val repository: ExtensionRepository? = null,
@@ -30,7 +31,8 @@ data class ExtensionItem(
     val sourceId: Long get() = HttpSource.generateId(key)
 
     /** Whether an added extension can be read: a site off the index has no file, an extension keeps its program. */
-    val runs: Boolean get() = unavailable == null && failure == null && (!obsolete || isExtensionName(key))
+    val runs: Boolean
+        get() = unavailable == null && failure == null && !filtered && (!obsolete || isExtensionName(key))
 }
 
 /** Mihon's `Extensions`: those with an update, the others the member added, then the rest of the enabled languages. */

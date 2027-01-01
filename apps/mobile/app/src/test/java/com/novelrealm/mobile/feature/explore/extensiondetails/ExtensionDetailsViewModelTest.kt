@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.setting.SourceSetting
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
@@ -111,6 +112,24 @@ class ExtensionDetailsViewModelTest {
 
         assertEquals(listOf("Zeta") to false, hidden to switch)
         assertEquals(listOf("Alpha", "Zeta"), sources.enabledSources.first().map { it.name })
+    }
+
+    @Test
+    fun anExtensionOfAContentTheMemberDoesNotAllowKeepsItsDetailsWithoutItsSource() = runTest {
+        val model = viewModel()
+
+        preferences.hiddenRatings += ContentRating.MIXED
+        runCurrent()
+
+        val filtered = model.uiState.value
+
+        preferences.applyRatingsToInstalled.set(false)
+        runCurrent()
+
+        val loaded = model.uiState.value
+
+        assertEquals(listOf(true, false), listOf(filtered, loaded).map { it.extension?.filtered })
+        assertEquals(listOf(0, 1), listOf(filtered, loaded).map { it.sources.size })
     }
 
     @Test

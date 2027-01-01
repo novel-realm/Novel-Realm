@@ -937,6 +937,7 @@
     <string name="explore_extension_broken_label">Unavailable</string>
     <!-- Mihon's « Orphaned »: an extension the member added that left the index of the extensions. -->
     <string name="explore_extension_obsolete_label">Orphaned</string>
+    <string name="explore_extension_filtered_label">Filtered</string>
     <string name="explore_extensions_empty">No extensions match your filters.</string>
     <!-- Spoken by TalkBack on the button of an added extension that opens its details, Mihon's settings button. -->
     <string name="explore_extension_settings_description">Settings</string>
@@ -952,6 +953,7 @@
     <string name="explore_extension_enable_all_label">Enable all</string>
     <string name="explore_extension_disable_all_label">Disable all</string>
     <string name="explore_extension_obsolete_message">This site left the extension index. It may no longer work properly. Removing it is recommended.</string>
+    <string name="explore_extension_filtered_message">This extension’s content warning isn’t one you chose to load, so its sources aren’t available.</string>
     <string name="explore_extension_unlisted_message">Still works, but no longer receives updates.</string>
     <string name="explore_extension_needs_update_message">This site needs a newer version of the app. Update the app to read it, or remove it.</string>
     <string name="explore_extension_broken_message">The file of this site can’t be read. A refresh of the extensions may bring it back. Otherwise, remove it.</string>

@@ -27,7 +27,9 @@ import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.IndexRefresh
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.core.data.source.sources.ContentFilter
 import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
+import com.novelrealm.mobile.core.data.source.sources.contentFilters
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.getAndSet
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,11 +69,11 @@ class ExtensionListRepository(
     val steps: StateFlow<Map<String, InstallStep>> = manager.steps
 
     private val filter: Flow<ExtensionFilter> =
-        combine(enabledLanguages, preferences.hiddenRatings.changes(), ::ExtensionFilter)
+        combine(enabledLanguages, preferences.contentFilters(), ::ExtensionFilter)
 
     private val sites: Flow<Extensions> =
         combine(filter, preferences.addedExtensions.changes(), index.catalog) { filter, added, catalog ->
-            val items = catalog.items(added, filter.hiddenRatings)
+            val items = catalog.items(added, filter.content)
             val (mine, others) = items.partition { it.key in added }
 
             Extensions(added = mine + obsolete(added, items, catalog),
@@ -93,7 +95,7 @@ class ExtensionListRepository(
     /** Mihon's `GetExtensionLanguages`: the languages of the index and of the repositories, the enabled ones first. */
     val languages: Flow<List<String>> =
         combine(enabledLanguages, index.catalog, manager.listed) { enabled, catalog, listed ->
-            (catalog.items().map { it.language } + listed.map { it.offer.language }).distinct()
+            (catalog.languages() + listed.map { it.offer.language }).distinct()
                 .sortedWith(SourceLanguages.enabledFirst(enabled))
         }
 
@@ -127,13 +129,20 @@ class ExtensionListRepository(
     }
 }
 
-private fun ExtensionCatalog.items(added: Set<String> = emptySet(), hidden: Set<ContentRating> = emptySet()) =
-    sites.filter { it.key in added || it.contentRating !in hidden }.map { it.item(icons[it.key]) } +
-        unavailable.filter { it.language != null }.map { it.item(icons[it.key]) }
+private fun ExtensionCatalog.languages(): List<String> =
+    sites.map { it.language } + unavailable.mapNotNull { it.language }
 
-private fun SiteDefinition.item(icon: ExtensionIcon?) =
-    ExtensionItem(key, name, language, baseUrl, adult = contentRating != ContentRating.SAFE, icon = icon,
-        version = revision.toString())
+private fun ExtensionCatalog.items(added: Set<String>, content: ContentFilter): List<ExtensionItem> {
+    val (mine, others) = sites.partition { it.key in added }
+
+    return mine.map { it.item(icons[it.key], filtered = !content.loads(it.contentRating)) } +
+        others.filter { content.offers(it.contentRating) }.map { it.item(icons[it.key], filtered = false) } +
+        unavailable.filter { it.language != null }.map { it.item(icons[it.key]) }
+}
+
+private fun SiteDefinition.item(icon: ExtensionIcon?, filtered: Boolean) =
+    ExtensionItem(key, name, language, baseUrl, adult = contentRating != ContentRating.SAFE, filtered = filtered,
+        icon = icon, version = revision.toString())
 
 private fun UnavailableExtension.item(icon: ExtensionIcon?) =
     ExtensionItem(key, name ?: key, language.orEmpty(), unavailable = reason, icon = icon)

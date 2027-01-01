@@ -788,6 +788,7 @@
     <string name="explore_extension_load_failed_title">Impossible de charger l’extension</string>
     <string name="explore_extension_broken_label">Indisponible</string>
     <string name="explore_extension_obsolete_label">Obsolète</string>
+    <string name="explore_extension_filtered_label">Filtrée</string>
     <string name="explore_extensions_empty">Aucune extension ne correspond à vos filtres.</string>
     <string name="explore_extension_settings_description">Paramètres</string>
     <string name="explore_extension_details_description">Détails</string>
@@ -800,6 +801,7 @@
     <string name="explore_extension_enable_all_label">Tout activer</string>
     <string name="explore_extension_disable_all_label">Tout désactiver</string>
     <string name="explore_extension_obsolete_message">Ce site a quitté l’index des extensions. Il peut ne plus fonctionner correctement. Il est recommandé de le retirer.</string>
+    <string name="explore_extension_filtered_message">Le contenu de cette extension ne fait pas partie de ceux que vous autorisez : ses sources ne sont pas disponibles.</string>
     <string name="explore_extension_unlisted_message">Fonctionne encore, sans mises à jour.</string>
     <string name="explore_extension_needs_update_message">Ce site demande une version plus récente de l’app. Mettez l’app à jour pour le lire, ou retirez-le.</string>
     <string name="explore_extension_broken_message">Le fichier de ce site est illisible. Une actualisation des extensions peut le rétablir. Sinon, retirez-le.</string>

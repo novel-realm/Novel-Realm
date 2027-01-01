@@ -145,6 +145,8 @@ private fun notLoadedWarning(extension: ExtensionItem): NrMessage? {
     val failure = extension.failure
 
     return when {
+        extension.filtered -> NrMessage(stringResource(R.string.explore_extension_filtered_label),
+            stringResource(R.string.explore_extension_filtered_message))
         failure != null -> NrMessage(stringResource(R.string.explore_extension_broken_label), failure)
         extension.obsolete -> NrMessage(stringResource(R.string.explore_extension_obsolete_label), stringResource(
             if (extension.runs) R.string.explore_extension_unlisted_message
