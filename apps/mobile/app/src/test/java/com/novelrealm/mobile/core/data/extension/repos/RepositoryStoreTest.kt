@@ -4,7 +4,11 @@ import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -108,5 +112,97 @@ class RepositoryStoreTest {
         }
 
         assertEquals(listOf(true, false, true, false, true), asked)
+    }
+
+    @Test
+    fun aLateAnswerCannotReplaceTheListOfARepositoryAddedAgain() = runTest {
+        val sent = CompletableDeferred<Unit>()
+        val resume = CountDownLatch(1)
+        val slow = SiteStub {
+            sent.complete(Unit)
+            resume.await(10, TimeUnit.SECONDS)
+
+            SiteAnswer("alpha Alpha en 1.0.0")
+        }
+
+        val phone = PhoneOfExtensions(folder.root, backgroundScope, StandardTestDispatcher(testScheduler), slow)
+        val original = phone().store.find(LINK) as RepositoryLink.Found
+
+        phone.store.add(original)
+
+        val refresh = async { phone.store.refresh() }
+
+        sent.await()
+        phone.store.remove("lnreader")
+        phone.store.add(original.copy(list = "alpha Alpha en 2.0.0"))
+        resume.countDown()
+        refresh.await()
+
+        assertEquals(listOf("lnreader:alpha 2.0.0"), phone.offered())
+        assertEquals(phone.offered(), phone().also { it.manager.installed() }.offered())
+    }
+
+    @Test
+    fun theDailyCheckCanFailToWriteWithoutLosingTheList() = runTest {
+        val phone = phone()
+
+        phone.add(LINK)
+        folder.newFolder("checked")
+
+        assertFalse(phone.store.refreshWhenDue())
+        assertEquals(listOf("lnreader:alpha 1.0.0"), phone.offered())
+    }
+
+    @Test
+    fun twoOpeningsAtOnceAskOnlyOnce() = runTest {
+        val phone = phone()
+
+        phone.add(LINK)
+
+        val first = async { phone.store.refreshWhenDue() }
+        val second = async { phone.store.refreshWhenDue() }
+
+        assertEquals(1, listOf(first.await(), second.await()).count { it })
+    }
+
+    @Test
+    fun aListOnAShortLocalHostCanBeAdded() = runTest {
+        val phone = phone()
+        val link = "https://a/list"
+
+        lists[link] = "alpha Alpha en 1.0.0"
+        phone.add(link)
+
+        assertEquals(listOf("a~:alpha 1.0.0"), phone.offered())
+    }
+
+    @Test
+    fun aNewLinkThatCannotBeSavedLeavesTheOldListWithTheOldLink() = runTest {
+        val phone = phone()
+        val next = LINK.replace("v3", "v4")
+
+        phone.add(LINK)
+        lists[next] = "alpha Alpha en 2.0.0"
+
+        val manifest = folder.root.resolve("repositories.json")
+        val previous = manifest.readBytes()
+
+        manifest.delete()
+        manifest.mkdir()
+
+        try {
+            phone.add(next)
+        } catch (_: IOException) {
+            // The old file is still there when the phone has no space for its replacement.
+            manifest.delete()
+            manifest.writeBytes(previous)
+        }
+
+        val opened = phone()
+
+        opened.manager.installed()
+
+        assertEquals(listOf(LINK), opened.store.read().map { it.link })
+        assertEquals(listOf("lnreader:alpha 1.0.0"), opened.offered())
     }
 }

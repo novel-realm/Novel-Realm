@@ -124,4 +124,35 @@ class RepositoriesViewModelTest {
 
         assertEquals(listOf("LNReader"), refreshed.titles())
     }
+
+    @Test
+    fun aLinkCanBeRetriedWhenThePhoneCannotStoreTheList() = runTest {
+        val model = RepositoriesViewModel(phone().store)
+        val blocked = folder.newFile("lists")
+
+        val refused = model.after(typing, add) { it.entry?.refused != null }
+
+        blocked.delete()
+
+        val added = model.after(add) { !it.isEmpty }
+
+        assertEquals(false, refused.entry?.adding)
+        assertEquals(listOf("LNReader"), added.titles())
+    }
+
+    @Test
+    fun aFailedRemovalKeepsTheRepositoryAndItsOffers() = runTest {
+        val phone = phone()
+        val model = RepositoriesViewModel(phone.store)
+
+        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        model.after { !it.isEmpty }
+        folder.root.resolve("repositories.json").delete()
+        folder.newFolder("repositories.json")
+
+        val failed = model.after(RepositoriesAction.Remove("lnreader")) { it.notices.isNotEmpty() }
+
+        assertEquals(listOf("LNReader"), failed.titles())
+        assertEquals("alpha Alpha en 1.0.0", folder.root.resolve("lists/lnreader").readText())
+    }
 }

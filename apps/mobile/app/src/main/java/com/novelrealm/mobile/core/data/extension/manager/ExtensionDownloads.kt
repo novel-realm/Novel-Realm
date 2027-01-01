@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.extension.manager
 
 import com.novelrealm.mobile.core.data.source.http.call
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_PARTIAL
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import okhttp3.CacheControl
@@ -16,7 +17,11 @@ class ExtensionDownloads(private val client: OkHttpClient, private val ioDispatc
     /** @throws IOException when the address does not answer with a file */
     suspend fun text(link: HttpUrl): String = withContext(ioDispatcher) {
         client.call(Request.Builder().url(link).cacheControl(CacheControl.FORCE_NETWORK).build())
-            .use { it.body.string() }
+            .use { response ->
+                if (response.code == HTTP_PARTIAL) throw IOException("Incomplete file at $link")
+
+                response.body.string()
+            }
     }
 
     /** @throws IOException when [link] is no web address, or does not answer with a file */

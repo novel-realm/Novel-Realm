@@ -14,6 +14,7 @@
     <string name="explore_repository_no_link_error">Ce n’est pas un lien https.</string>
     <string name="explore_repository_no_answer_error">Rien ne répond à ce lien.</string>
     <string name="explore_repository_no_list_error">Ce lien ne mène à aucune liste d’extensions.</string>
+    <string name="explore_repository_storage_error">Impossible d’enregistrer les dépôts sur cet appareil.</string>
     <string name="explore_repository_remove_title">Retirer le dépôt</string>
     <string name="explore_repository_remove_confirm">Voulez-vous retirer le dépôt « %1$s » (%2$s) ?</string>
 </resources>

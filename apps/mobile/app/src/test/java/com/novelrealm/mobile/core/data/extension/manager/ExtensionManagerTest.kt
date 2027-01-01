@@ -9,9 +9,14 @@ import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import java.net.HttpURLConnection.HTTP_PARTIAL
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -188,5 +193,56 @@ class ExtensionManagerTest {
 
         assertEquals(emptyMap<String, InstallStep>(), phone.manager.steps.value)
         assertEquals(emptyList<LoadedExtension>(), phone.manager.installed())
+    }
+
+    @Test
+    fun twoRequestsForOneExtensionFinishWithOneDownload() = runTest {
+        val lifetime = Job()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val phone = PhoneOfExtensions(folder.root, CoroutineScope(lifetime), dispatcher, site)
+
+        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.install("lnreader:alpha", "lnreader:alpha")
+        runCurrent()
+        lifetime.complete()
+
+        assertEquals(mapOf("lnreader:alpha" to "one"), phone.running())
+        assertEquals(1, site.paths.count { it == "/alpha" })
+        assertEquals(true, lifetime.isCompleted)
+    }
+
+    @Test
+    fun cancellationAsTheDownloadEndsLeavesTheInstalledVersion() = runTest {
+        val phone = phoneWith("lnreader:alpha")
+
+        list = "alpha Alpha en 2.0.0"
+        codes["/alpha"] = "two"
+        phone.store.refresh()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            phone.manager.steps.first { it["lnreader:alpha"] == InstallStep.INSTALLING }
+            phone.manager.cancel("lnreader:alpha")
+        }
+
+        phone.install("lnreader:alpha")
+
+        assertEquals("one", phone().running()["lnreader:alpha"])
+    }
+
+    @Test
+    fun aPartialDownloadCannotReplaceTheInstalledProgram() = runTest {
+        phoneWith("lnreader:alpha")
+
+        val partial = SiteStub { request ->
+            if (request.url.host == "files.test") SiteAnswer("two", HTTP_PARTIAL)
+            else SiteAnswer("alpha Alpha en 2.0.0")
+        }
+
+        val phone = PhoneOfExtensions(folder.root, backgroundScope, StandardTestDispatcher(testScheduler), partial)
+
+        phone.store.refresh()
+        phone.install("lnreader:alpha")
+
+        assertEquals(InstallStep.FAILED, phone.manager.steps.value["lnreader:alpha"])
+        assertEquals("one", phone().running()["lnreader:alpha"])
     }
 }

@@ -277,4 +277,14 @@ class ExtensionIndexRepositoryTest {
         assertEquals(mapOf("gamma" to 1), reopened.sites.associate { it.key to it.revision })
         assertEquals(mapOf("gamma" to 2), repository(offline).current().sites.associate { it.key to it.revision })
     }
+
+    @Test
+    fun aLaunchStillReadsTheBundledSitesWhenTheTimeOfTheCheckCannotBeWritten() = runTest {
+        val repository = repository(offline)
+
+        folder.root.resolve("extensions/index.checked").mkdir()
+
+        assertEquals(IndexRefresh.FAILED, repository.refreshWhenDue())
+        assertEquals(mapOf("alpha" to 1, "beta" to 1), repository.revisions)
+    }
 }

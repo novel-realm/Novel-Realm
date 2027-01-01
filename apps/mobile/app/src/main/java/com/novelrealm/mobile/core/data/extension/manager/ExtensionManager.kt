@@ -27,6 +27,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,7 +98,7 @@ class ExtensionManager(
     /** Lists again what [repositories] offer, from the last answer kept of each. */
     fun readLists(repositories: List<ExtensionRepository>) {
         listedState.value = repositories.flatMap { repository ->
-            val offers = lists.list(repository.key)?.let { engineOf(repository.format)?.read(it) }.orEmpty()
+            val offers = lists.list(repository)?.let { engineOf(repository.format)?.read(it) }.orEmpty()
 
             offers.map { offer ->
                 ListedExtension(tools.names.kept(extensionName(repository.key, offer.id)), repository.key, offer)
@@ -109,14 +111,14 @@ class ExtensionManager(
         val item = listed.value.firstOrNull { it.name == name } ?: return
         val job = scope.launch(ioDispatcher, CoroutineStart.LAZY) { install(item) }
 
-        if (jobs.putIfAbsent(name, job) != null) return
+        if (jobs.putIfAbsent(name, job) != null) return job.cancel()
 
         stepState.update { it + (name to InstallStep.PENDING) }
 
         job.invokeOnCompletion { cause ->
-            jobs.remove(name, job)
-
             if (cause is CancellationException) stepState.update { it - name }
+
+            jobs.remove(name, job)
         }
 
         job.start()
@@ -166,6 +168,8 @@ class ExtensionManager(
 
     // Under the lock, so that a removal and an update of one extension never leave half of each.
     private suspend fun place(extension: InstalledExtension, code: String) = lock.withLock {
+        currentCoroutineContext().ensureActive()
+
         val kept = files.keep(extension, code)
 
         engineOf(extension.format)?.release(extension.name)

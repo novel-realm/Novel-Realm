@@ -58,6 +58,7 @@ class RepositoryStore(
 ) {
     private val files = tools.lists
     private val lock = Mutex()
+    private val refreshLock = Mutex()
     private val state = MutableStateFlow<List<ExtensionRepository>?>(null)
 
     /** Null until the phone was read by [read]. */
@@ -83,60 +84,65 @@ class RepositoryStore(
     } ?: RepositoryLink.NotAList
 
     /** Adds the repository [found], or moves the one of the same project to its new link. */
-    suspend fun add(found: RepositoryLink.Found) = change { all ->
-        files.keepList(found.repository.key, found.list)
+    suspend fun add(found: RepositoryLink.Found) = change(found.repository.key, found)
 
-        if (all.any { it.key == found.repository.key }) {
-            all.map { if (it.key == found.repository.key) found.repository else it }
-        } else {
-            all + found.repository
+    /** Removes the repository [key]. Its extensions stay installed without a list to update them from. */
+    suspend fun remove(key: String) = change(key, null)
+
+    /** Asks every repository for its list again. Each failed refresh leaves the last list in place. */
+    suspend fun refresh(): Boolean = askAll(onlyWhenDue = false).all { it }
+
+    /** As [refresh], once a day at most. True when at least one new list was saved. */
+    suspend fun refreshWhenDue(): Boolean = askAll(onlyWhenDue = true).any { it }
+
+    private suspend fun askAll(onlyWhenDue: Boolean): List<Boolean> = withContext(ioDispatcher) {
+        refreshLock.withLock {
+            val all = read()
+            val checked = files.checkedAt
+            val recent = checked != null && clock() - checked in 0 until CHECK_INTERVAL_MILLIS
+
+            if (all.isEmpty() || onlyWhenDue && recent) return@withLock emptyList()
+
+            try {
+                files.checkedAt = clock()
+            } catch (_: IOException) {
+                return@withLock listOf(false)
+            }
+
+            val answers = coroutineScope { all.map { async { it to newListOf(it) } }.awaitAll() }
+
+            saveAnswers(answers)
         }
     }
 
-    /** Removes the repository [key]: its extensions stay installed, and no longer have a list to be updated from. */
-    suspend fun remove(key: String) = change { all ->
-        files.dropList(key)
-        all.filter { it.key != key }
-    }
+    private suspend fun saveAnswers(answers: List<Pair<ExtensionRepository, String?>>): List<Boolean> {
+        manager.installed()
 
-    /** Asks every repository for its list again; false when one did not answer, whose last list stays. */
-    suspend fun refresh(): Boolean = askAll().all { it != null }
+        return lock.withLock {
+            val current = state.value.orEmpty()
 
-    /** As [refresh], when the last one is more than a day old; whether it asked and one of them answered. */
-    suspend fun refreshWhenDue(): Boolean {
-        val checked = withContext(ioDispatcher) { files.checkedAt }
-        val due = checked == null || clock() - checked !in 0 until CHECK_INTERVAL_MILLIS
+            // Even the same link may have been removed and added again while its old answer was on the way.
+            val saved = answers.filter { (asked, _) -> current.any { it === asked } }.map { (repository, list) ->
+                list != null && files.refreshList(repository, list)
+            }
 
-        return due && read().isNotEmpty() && askAll().any { it != null }
-    }
+            if (saved.any { it }) manager.readLists(current)
 
-    /** The new list of each repository, null for one that did not answer. */
-    private suspend fun askAll(): Collection<String?> {
-        val all = read()
-
-        withContext(ioDispatcher) { files.checkedAt = clock() }
-
-        val answers = coroutineScope { all.map { async { it.key to newListOf(it) } }.awaitAll() }.toMap()
-
-        // One removed while its list was on its way stays removed.
-        change { current ->
-            current.onEach { repository -> answers[repository.key]?.let { files.keepList(repository.key, it) } }
+            saved
         }
-
-        return answers.values
     }
 
     private suspend fun newListOf(repository: ExtensionRepository): String? =
         (find(repository.link) as? RepositoryLink.Found)?.takeIf { it.repository.format == repository.format }?.list
 
-    private suspend fun change(action: (List<ExtensionRepository>) -> List<ExtensionRepository>) {
+    private suspend fun change(key: String, found: RepositoryLink.Found?) {
         read()
+        manager.installed()
 
         withContext(ioDispatcher) {
             lock.withLock {
-                val changed = action(state.value.orEmpty())
+                val changed = files.change(state.value.orEmpty(), key, found)
 
-                files.keep(changed)
                 state.value = changed
                 manager.readLists(changed)
             }

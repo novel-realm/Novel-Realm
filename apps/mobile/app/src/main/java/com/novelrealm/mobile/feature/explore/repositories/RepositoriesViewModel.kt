@@ -24,6 +24,7 @@ import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.explore.repositoryedit.RefusedLink
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -62,7 +63,11 @@ class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : View
             is RepositoriesAction.Add -> add(action.link)
             // The removal ends even when the page is left while it runs.
             is RepositoriesAction.Remove -> viewModelScope.launch {
-                withContext(NonCancellable) { repositoryStore.remove(action.key) }
+                try {
+                    withContext(NonCancellable) { repositoryStore.remove(action.key) }
+                } catch (_: IOException) {
+                    notifyFailure(UiText.Resource(R.string.explore_repository_storage_error))
+                }
             }
             RepositoriesAction.Refresh -> refresh()
             is RepositoriesAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
@@ -80,9 +85,11 @@ class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : View
         dialog.update { (it as? RepositoryDialog.Add)?.copy(adding = true) }
         adding = viewModelScope.launch {
             when (val answer = repositoryStore.find(link)) {
-                is RepositoryLink.Found -> {
+                is RepositoryLink.Found -> try {
                     repositoryStore.add(answer)
                     dialog.value = null
+                } catch (_: IOException) {
+                    refuse(link, R.string.explore_repository_storage_error)
                 }
                 RepositoryLink.NotALink -> refuse(link, R.string.explore_repository_no_link_error)
                 RepositoryLink.Unreachable -> refuse(link, R.string.explore_repository_no_answer_error)
@@ -104,12 +111,14 @@ class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : View
 
         refreshing.value = true
         viewModelScope.launch {
-            if (!repositoryStore.refresh()) {
-                notices.update { it + NrNotice(UUID.randomUUID().toString(), REFRESH_FAILED) }
-            }
+            if (!repositoryStore.refresh()) notifyFailure(REFRESH_FAILED)
 
             refreshing.value = false
         }
+    }
+
+    private fun notifyFailure(message: UiText) {
+        notices.update { it + NrNotice(UUID.randomUUID().toString(), message) }
     }
 
     companion object {
