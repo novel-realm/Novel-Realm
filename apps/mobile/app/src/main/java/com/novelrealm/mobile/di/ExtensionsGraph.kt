@@ -2,10 +2,14 @@ package com.novelrealm.mobile.di
 
 import android.content.Context
 import android.util.Log
+import android.webkit.WebView
 import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.chaptercache.CacheFolders
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
 import com.novelrealm.mobile.core.data.download.manager.Downloads
+import com.novelrealm.mobile.core.data.extension.lnreader.browser.HiddenBrowser
+import com.novelrealm.mobile.core.data.extension.lnreader.engine.LnReaderEngine
+import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginHost
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionDownloads
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionFiles
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
@@ -54,6 +58,8 @@ import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import com.novelrealm.mobile.core.sitenetwork.webview.WebViewSupport
+import com.novelrealm.mobile.core.sitenetwork.webview.setDefaultSettings
+import com.novelrealm.mobile.core.sitenetwork.webview.setUserAgent
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -150,7 +156,22 @@ internal class ExtensionsGraph(
         val root = File(folders.noBackup, "repositories")
 
         ExtensionTools(ExtensionFiles(File(root, "installed")), RepositoryFiles(root),
-            ExtensionDownloads(network.client, Dispatchers.IO), engines = emptyList())
+            ExtensionDownloads(network.client, Dispatchers.IO), engines = listOf(lnReader))
+    }
+
+    private val lnReader by lazy {
+        val script: (String) -> String = { name ->
+            appContext.assets.open("lnreader/$name").bufferedReader().use { it.readText() }
+        }
+
+        val browser = HiddenBrowser { userAgent ->
+            WebView(appContext).apply {
+                setDefaultSettings()
+                setUserAgent(userAgent ?: network.userAgent.current())
+            }
+        }
+
+        LnReaderEngine(script, PluginHost(network.extensionClient, siteChecks, browser))
     }
 
     val manager: ExtensionManager by lazy { ExtensionManager(extensionTools, scope, Dispatchers.IO) }
