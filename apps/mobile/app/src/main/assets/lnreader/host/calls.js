@@ -37,13 +37,13 @@ function __page(path, novel) {
 }
 
 function __row(novel) {
-    if (!novel?.path) return [];
+    if (!novel?.path && novel?.path !== 0) return [];
     const path = String(novel.path);
     return [{ name: __plain(novel.name), path, page: __page(path, true), cover: __plain(novel.cover) }];
 }
 
 function __chapter(chapter) {
-    if (!chapter?.path) return [];
+    if (!chapter?.path && chapter?.path !== 0) return [];
     const path = String(chapter.path), number = parseFloat(chapter.chapterNumber), credit = chapter.scanlator;
     return [{
         name: __plain(chapter.name) ?? '', path, page: __page(path, false), date: __moment(chapter.releaseTime),
@@ -110,6 +110,8 @@ async function __invoke(operation, path, page, chosen) {
 var __raised = [TypeError, SyntaxError, ReferenceError, RangeError];
 
 function __run(operation, path, page, chosen) {
+    // A relative date such as "one hour ago" belongs to this call alone.
+    __known.clear();
     __invoke(operation, path, page, chosen).then(
         ([data, empty]) => __answer(data, empty),
         error => __failed(String(error?.message ?? error), __raised.some(kind => error instanceof kind))

@@ -144,6 +144,40 @@ class LnReaderEngineTest {
     }
 
     @Test
+    fun aPathGivenAsZeroIdentifiesANovelAndItsChapter() = runBlocking {
+        val source = installed("""
+            exports.default = {
+                id: 'lumiere', site: 'https://lumiere.test/',
+                popularNovels() { return [null, { name: 'Moon', path: 0 }]; },
+                parseNovel() { return { chapters: [{ path: null }, { name: 0, path: 0 }] }; }
+            };
+        """)
+        val novel = source.getPopularNovel(1).novels.single()
+        val chapter = source.getChapterPages(novel).toList().single().single()
+
+        assertEquals("0", novel.url)
+        assertEquals("0" to "0", chapter.name to chapter.url)
+    }
+
+    @Test
+    fun aRelativeDateIsRelativeToTheCallThatReadIt() = runBlocking {
+        val source = installed("""
+            exports.default = {
+                id: 'lumiere', site: 'https://lumiere.test/',
+                parseNovel(path) {
+                    Date.now = () => Number(path) * 3600000;
+                    return { chapters: [{ path: 'one', releaseTime: '1 hour ago' }] };
+                }
+            };
+        """)
+        val times = listOf("2", "3").map { path ->
+            source.getChapterPages(SNovel(url = path, title = "Moon")).toList().single().single().dateUpload
+        }
+
+        assertEquals(listOf(3600000L, 7200000L), times)
+    }
+
+    @Test
     fun aSettingReachesTheProgramAndStaysAfterAnUpdate() {
         val source = installed()
 
