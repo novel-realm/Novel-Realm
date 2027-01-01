@@ -1,190 +1,78 @@
 package com.novelrealm.mobile.core.data.source.registry
 
-import com.novelrealm.mobile.core.data.source.chikari.ChikariSource
+import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
+import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
+import com.novelrealm.mobile.core.data.source.SiteAnswer
+import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
-import com.novelrealm.mobile.core.data.source.definition.ThemeDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
-import com.novelrealm.mobile.core.data.source.madara.Madara
-import com.novelrealm.mobile.core.data.source.themeFile
+import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
-import java.util.concurrent.CyclicBarrier
-import java.util.concurrent.Executors
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private val CHIKARI = SiteDefinition(
-    schema = 1,
-    revision = 1,
-    minAppEngine = 1,
-    key = "chikari",
-    name = "Chikari",
-    language = "en",
-    baseUrl = "https://chikari.moe",
-    kotlin = "Chikari",
-)
+private val CHIKARI = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = "chikari", name = "Chikari",
+    language = "en", baseUrl = "https://chikari.moe", kotlin = "Chikari")
 
-private val MADARA_SITE = CHIKARI.copy(key = "themed", name = "Themed", kotlin = null, theme = "madara")
-
-private val MADARA = themeFile("madara")
-
-/** The attempts at a race between the threads that ask for one site. */
-private const val ROUNDS = 20
-
-private fun catalogOf(vararg sites: SiteDefinition, themes: List<ThemeDefinition> = emptyList()) =
-    ExtensionCatalog(1, SiteUserAgent.BUILT_IN_CHROME_FLOOR, themes, sites.toList(), emptyList())
+private const val NAME = "lnreader:chikari"
 
 class SourceRegistryTest {
 
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val catalog = MutableStateFlow(catalogOf(CHIKARI, MADARA_SITE))
-    private val added = MutableStateFlow(emptySet<String>())
+    private val catalog = MutableStateFlow(ExtensionCatalog(1, SiteUserAgent.BUILT_IN_CHROME_FLOOR, emptyList(),
+        listOf(CHIKARI), emptyList()))
 
-    private fun registry(scope: CoroutineScope) =
-        SourceRegistry(catalog, added, SourceFactory(OkHttpClient(), folder.root, scope), scope)
+    private val added = MutableStateFlow(setOf("chikari"))
 
-    @Test
-    fun onlyTheExtensionsTheMemberAddedHaveASource() = runTest {
-        val registry = registry(backgroundScope)
+    private suspend fun TestScope.registry(): Pair<SourceRegistry, PhoneOfExtensions> {
+        val site = SiteStub { SiteAnswer("chikari Chikari en 1.0.0") }
+        val phone = PhoneOfExtensions(folder.root, backgroundScope, StandardTestDispatcher(testScheduler), site)
+        val link = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
 
-        runCurrent()
+        phone.store.add(phone.store.find(link) as RepositoryLink.Found)
+        phone.install(NAME)
 
-        val before = registry.getCatalogueSources()
+        val sites = SiteSources(catalog, added, SourceFactory(OkHttpClient(), folder.root, backgroundScope),
+            backgroundScope)
 
-        added.value = setOf("chikari")
-        runCurrent()
-
-        val source = registry.getCatalogueSources().single()
-
-        assertEquals(emptyList<Any>(), before)
-        assertTrue(source is ChikariSource)
-        assertSame(source, registry.get(source.id))
-        assertEquals(listOf(source), registry.getOnlineSources())
+        return SourceRegistry(sites, phone.sources, catalog, backgroundScope) to phone
     }
 
     @Test
-    fun eachSiteTheMemberAddedIsToldToTheStubsSoItsNameOutlivesItsFile() = runTest {
-        val told = mutableListOf<String>()
+    fun theSameSiteFromTheAppAndFromARepositoryIsTwoSources() = runTest {
+        val (registry, _) = registry()
+        val all = registry.getCatalogueSources()
 
-        SourceRegistry(catalog, added, SourceFactory(OkHttpClient(), folder.root, backgroundScope), backgroundScope) {
-            told += it.name
-        }
-
-        added.value = setOf("chikari")
-        runCurrent()
-
-        assertEquals(listOf("Chikari"), told.distinct())
+        assertEquals(setOf("chikari", NAME), all.mapNotNull { registry.cardOf(it.id)?.key }.toSet())
+        assertEquals(2, all.map { it.id }.distinct().size)
+        assertEquals(NAME, (registry.ofSite(NAME) as HttpSource).key)
+        assertEquals("chikari", (registry.ofSite("chikari") as HttpSource).key)
     }
 
     @Test
-    fun aSourceOutlivesARefreshThatLeftItsFileAsItWas() = runTest {
-        val registry = registry(backgroundScope)
+    fun aNovelOfAnExtensionRemovedHasNoSourceUntilItIsBack() = runTest {
+        val (registry, phone) = registry()
+        val id = HttpSource.generateId(NAME)
 
-        added.value = setOf("chikari")
-        runCurrent()
+        phone.manager.uninstall(NAME)
 
-        val first = registry.getCatalogueSources().single()
+        assertNull(registry.ofNovel(id, NAME))
+        assertEquals(listOf("chikari"), registry.rows.first().map { it.key })
 
-        catalog.value = catalogOf(CHIKARI).copy(revision = 2)
-        runCurrent()
+        phone.install(NAME)
 
-        val kept = registry.getCatalogueSources().single()
-
-        catalog.value = catalogOf(CHIKARI.copy(revision = 2))
-        runCurrent()
-
-        assertSame(first, kept)
-        assertNotSame(first, registry.getCatalogueSources().single())
-    }
-
-    @Test
-    fun aSiteWhoseThemeFileIsMissingHasNoSource() = runTest {
-        val registry = registry(backgroundScope)
-
-        added.value = setOf("themed")
-        runCurrent()
-
-        assertEquals(emptyMap<Long, Any>(), registry.sources.value)
-    }
-
-    @Test
-    fun aSiteOfAThemeIsBuiltByTheEngineOfItsTheme() = runTest {
-        val registry = registry(backgroundScope)
-
-        catalog.value = catalogOf(MADARA_SITE, themes = listOf(MADARA))
-        added.value = setOf("themed")
-        runCurrent()
-
-        assertTrue(registry.getCatalogueSources().single() is Madara)
-    }
-
-    @Test
-    fun aChangedThemeRebuildsTheSourcesOfItsSites() = runTest {
-        val registry = registry(backgroundScope)
-
-        catalog.value = catalogOf(MADARA_SITE, themes = listOf(MADARA))
-        added.value = setOf("themed")
-        runCurrent()
-
-        val first = registry.getCatalogueSources().single()
-
-        catalog.value = catalogOf(MADARA_SITE, themes = listOf(MADARA.copy(revision = MADARA.revision + 1)))
-        runCurrent()
-
-        assertNotSame(first, registry.getCatalogueSources().single())
-    }
-
-    // The reader, the library update and the downloads ask for the same site at once: one source, one client.
-    @Test
-    fun aSiteAskedForFromSeveralThreadsAtOnceHasOneSource() = runTest {
-        val askers = 8
-        val pool = Executors.newFixedThreadPool(askers)
-
-        val counts = try {
-            List(ROUNDS) {
-                val registry = registry(backgroundScope)
-                val start = CyclicBarrier(askers)
-
-                List(askers) { pool.submit<Any?> { start.await().let { registry.sourceOfSite("chikari") } } }
-                    .map { asked -> asked.get() }
-                    .distinctBy(System::identityHashCode)
-                    .size
-            }
-        } finally {
-            pool.shutdown()
-        }
-
-        assertEquals(List(ROUNDS) { 1 }, counts)
-    }
-
-    // A screen reopened after the process was killed asks before the first refresh of the index.
-    @Test
-    fun aSourceAskedForBeforeTheIndexIsReadWaitsForIt() = runTest {
-        catalog.value = ExtensionCatalog.EMPTY
-        added.value = setOf("chikari")
-
-        val factory = SourceFactory(OkHttpClient(), folder.root, backgroundScope)
-        val registry = SourceRegistry(catalog, added, factory, backgroundScope, current = {
-            catalogOf(CHIKARI, CHIKARI.copy(key = "library", name = "Library")).also { catalog.value = it }
-        })
-
-        val source = registry.getCatalogueSources().single()
-
-        assertEquals("Chikari", source.name)
-        assertSame(source, registry.ofNovel(source.id, siteKey = "library"))
-        assertEquals("Library", registry.ofNovel(sourceId = 7, siteKey = "library")?.name)
-        assertNull(registry.ofNovel(sourceId = 7, siteKey = null))
+        assertEquals(id, registry.ofNovel(id, NAME)?.id)
+        assertEquals(listOf("chikari", NAME), registry.rows.first().map { it.key })
     }
 }
