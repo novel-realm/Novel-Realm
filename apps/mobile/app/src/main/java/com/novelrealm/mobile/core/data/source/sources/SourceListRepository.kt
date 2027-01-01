@@ -17,6 +17,7 @@ package com.novelrealm.mobile.core.data.source.sources
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.getAndSet
@@ -86,9 +87,13 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
         combine(preferences.disabledSources.changes(), sources) { hidden, sources ->
             sources.filter { (source, _) -> registry.cardOf(source.id)?.key == key }
                 .map { (source, icon) ->
-                    ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden)
+                    ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden,
+                        configurable = source is ConfigurableSource)
                 }
         }.distinctUntilChanged()
+
+    /** The source [sourceId] when it has settings of its own, null when it has none or is no longer there. */
+    suspend fun configurable(sourceId: Long): ConfigurableSource? = registry.get(sourceId) as? ConfigurableSource
 
     /** Mihon's « Enable all » and « Disable all » of an extension: shows or hides each of [sourceIds]. */
     fun setShown(sourceIds: List<Long>, shown: Boolean) {

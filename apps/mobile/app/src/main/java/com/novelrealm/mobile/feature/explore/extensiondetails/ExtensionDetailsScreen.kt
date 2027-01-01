@@ -13,7 +13,7 @@
 // Modified for Novel Realm: the frame of the Nr* kit; the bar opens the site in the WebView beside Mihon's overflow,
 // whose « Enable all » and « Disable all » show only for a site with sources and « Clear cookies » for one with an
 // address; the warning of an orphaned extension also tells why an extension is not loaded, Mihon's dialog of an
-// extension not loaded; a source has no preferences.
+// extension not loaded.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -76,8 +77,10 @@ fun ExtensionDetailsScreen(navigation: ExtensionDetailsNavigation, modifier: Mod
                 }
 
                 items(state.sources, key = { it.source.id }, contentType = { "source" }) { source ->
-                    SourceSwitch(source, state.labelAsName,
-                        { onAction(ExtensionDetailsAction.ToggleSource(source.source.id)) }, Modifier.animateItem())
+                    SourceSwitch(source, state.labelAsName, SourceSwitchActions(
+                        toggle = { onAction(ExtensionDetailsAction.ToggleSource(source.source.id)) },
+                        openSettings = { navigation.onOpenSettings(source.source.id) },
+                    ), Modifier.animateItem())
                 }
             }
         }
@@ -113,13 +116,20 @@ private fun DetailsActions(extension: ExtensionItem, hasSources: Boolean, naviga
     }
 }
 
-/** Mihon's `SourceSwitchPreference`: the source by its name or its language, and whether it shows. */
+private data class SourceSwitchActions(val toggle: () -> Unit, val openSettings: () -> Unit)
+
+/** Mihon's `SourceSwitchPreference`: the source by its name or its language, its settings, and whether it shows. */
 @Composable
-private fun SourceSwitch(source: ExtensionSource, labelAsName: Boolean, onToggle: () -> Unit,
+private fun SourceSwitch(source: ExtensionSource, labelAsName: Boolean, actions: SourceSwitchActions,
     modifier: Modifier = Modifier) {
     val title = if (labelAsName) source.source.name else sourceLanguageName(source.source.lang)
+    val settings = @Composable {
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_extension_settings_description),
+            Icons.Rounded.Settings), actions.openSettings)
+    }
 
-    SwitchPreferenceWidget(TogglePreference(title, source.enabled, PreferenceOptions()), { onToggle() }, modifier)
+    SwitchPreferenceWidget(TogglePreference(title, source.enabled, PreferenceOptions(widget =
+        settings.takeIf { source.configurable })), { actions.toggle() }, modifier)
 }
 
 @Composable

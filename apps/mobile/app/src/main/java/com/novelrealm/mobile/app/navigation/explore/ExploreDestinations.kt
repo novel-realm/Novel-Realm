@@ -25,6 +25,9 @@ import com.novelrealm.mobile.feature.explore.repositories.RepositoriesScreen
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceNavigation
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceRoute
 import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceScreen
+import com.novelrealm.mobile.feature.explore.sourcesettings.SourceSettingsNavigation
+import com.novelrealm.mobile.feature.explore.sourcesettings.SourceSettingsRoute
+import com.novelrealm.mobile.feature.explore.sourcesettings.SourceSettingsScreen
 import com.novelrealm.mobile.feature.library.category.CategoryRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
 import com.novelrealm.mobile.feature.webview.page.WebViewRoute
@@ -34,8 +37,8 @@ internal const val OFFERED_REPOSITORY = "offered_repository"
 
 /**
  * The screens Explorer opens over the tabs: a source, the global search, the languages, the repositories, the details
- * of an extension. A novel of a site opens its page on the phone's database; a duplicate opens the dialog that migrates
- * the novel of the library to it.
+ * of an extension and the settings of its source. A novel of a site opens its page on the phone's database; a duplicate
+ * opens the dialog that migrates the novel of the library to it.
  */
 internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
     screen<BrowseSourceRoute>(stack) { nav ->
@@ -68,8 +71,11 @@ internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
 
     screen<ExtensionDetailsRoute>(stack) { nav ->
         ExtensionDetailsScreen(ExtensionDetailsNavigation(nav.back,
-            onOpenSite = { url, extension -> nav.navigate(siteRoute(url, extension)) }))
+            onOpenSite = { url, extension -> nav.navigate(siteRoute(url, extension)) },
+            onOpenSettings = { sourceId -> nav.navigate(SourceSettingsRoute(sourceId)) }))
     }
+
+    screen<SourceSettingsRoute>(stack) { nav -> SourceSettingsScreen(SourceSettingsNavigation(nav.back)) }
 }
 
 /** The screens the two pages of Explorer open over the shell, through [open]. */

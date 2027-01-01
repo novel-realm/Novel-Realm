@@ -16,5 +16,8 @@ data class SourceEntry(
     val icon: SiteIcon? = null,
 )
 
-/** A source of an extension, Mihon's `ExtensionSourceItem`: [enabled] is false when the member hid it. */
-data class ExtensionSource(val source: SourceEntry, val enabled: Boolean)
+/**
+ * A source of an extension, Mihon's `ExtensionSourceItem`: [enabled] is false when the member hid it, and
+ * [configurable] is true when it has settings of its own.
+ */
+data class ExtensionSource(val source: SourceEntry, val enabled: Boolean, val configurable: Boolean = false)
