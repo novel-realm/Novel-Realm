@@ -67,7 +67,7 @@ private fun headerActions(page: () -> NovelPageInput, act: (NovelAction) -> Unit
             onReviews = {
                 state().figures?.let { navigation().onReviews(it.serverNovelId) } ?: act(NovelAction.AskReviews)
             },
-            onWebView = { state().site?.webUrl?.let { navigation().onWebView(it, state().novel?.title) } }),
+            onWebView = { state().site?.webUrl?.let { navigation().onWebView(it, state().novel) } }),
         NovelDescriptionActions(onGenre = { genre -> state().novel?.let { navigation().onGenre(it.source, genre) } },
             onEditNotes = { state().novel?.let { navigation().onNotes(it.id) } }),
         onChapterSettings = { act(chapterSettings) },

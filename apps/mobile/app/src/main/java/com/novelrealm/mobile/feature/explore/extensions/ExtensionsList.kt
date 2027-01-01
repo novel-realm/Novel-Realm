@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreen
 import com.novelrealm.mobile.core.designsystem.placeholder.EmptyScreenCommand
 import com.novelrealm.mobile.core.designsystem.placeholder.LoadingScreen
@@ -64,7 +65,7 @@ private fun ExtensionRows(items: List<ExtensionListItem>, navigation: Extensions
                 is ExtensionListItem.Item -> ExtensionRow(item, ExtensionRowActions(
                     add = { onAction(ExtensionsAction.Add(item.extension.key)) },
                     openDetails = { navigation.onOpenDetails(item.extension.key) },
-                    openSite = { url -> navigation.onOpenSite(url, item.extension.name) },
+                    openSite = { url -> navigation.onOpenSite(url, item.extension) },
                     remove = { onAction(ExtensionsAction.Remove(item.extension.key)) },
                 ), Modifier.animateItem())
             }
@@ -80,7 +81,7 @@ private fun ExtensionListItem.key(): String = when (this) {
 
 /** What the Extensions tab opens: a site in the WebView, the details of an added one, and the repositories. */
 data class ExtensionsNavigation(
-    val onOpenSite: (url: String, name: String) -> Unit,
+    val onOpenSite: (url: String, extension: ExtensionItem) -> Unit,
     val onOpenDetails: (key: String) -> Unit,
     val onOpenRepositories: () -> Unit,
     val scrollToTop: Flow<Unit>,

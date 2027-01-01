@@ -23,24 +23,39 @@ package com.novelrealm.mobile.feature.webview.page
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
+import com.novelrealm.mobile.core.sitenetwork.images.SourceClients
+import com.novelrealm.mobile.core.sitenetwork.images.webViewHeaders
+import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
- * Mihon's WebView ViewModel: the page opens with the headers of the source of its site, found by its address
- * where Mihon is handed the source, and « Clear cookies » clears those of the site shown.
+ * Mihon's WebView ViewModel: the page opens with the headers of its source, or of the source whose site is at its
+ * address when none is named, and « Clear cookies » clears those of the site shown.
  */
-internal class WebViewViewModel(handle: SavedStateHandle, private val browsing: SiteBrowsingStore) : ViewModel() {
+internal class WebViewViewModel(handle: SavedStateHandle, sources: SourceClients,
+    private val browsing: SiteBrowsingStore) : ViewModel() {
 
-    private val state = MutableStateFlow(initialState(handle))
+    private val route: WebViewRoute = handle.toRoute()
+    private val state = MutableStateFlow(WebViewUiState(route, route.url, route.title, browsing.userAgent()))
 
     val uiState: StateFlow<WebViewUiState> = state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val headers = sources.webViewHeaders(route.url, route.sourceId)
+
+            state.update { it.copy(headers = headers) }
+        }
+    }
 
     fun onAction(action: WebViewAction) {
         when (action) {
@@ -50,15 +65,13 @@ internal class WebViewViewModel(handle: SavedStateHandle, private val browsing: 
         }
     }
 
-    private fun initialState(handle: SavedStateHandle): WebViewUiState {
-        val route = WebViewRoute(checkNotNull(handle[WebViewRoute::url.name]), handle[WebViewRoute::title.name])
-
-        return WebViewUiState(route, route.url, route.title, browsing.webViewHeaders(route.url), browsing.userAgent())
-    }
-
     companion object {
         val Factory = viewModelFactory {
-            initializer { WebViewViewModel(createSavedStateHandle(), appContainer().siteBrowsingStore) }
+            initializer {
+                val container = appContainer()
+
+                WebViewViewModel(createSavedStateHandle(), container.sourceClients, container.siteBrowsingStore)
+            }
         }
     }
 }

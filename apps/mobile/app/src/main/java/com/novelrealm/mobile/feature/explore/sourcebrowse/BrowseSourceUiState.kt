@@ -43,7 +43,7 @@ data class BrowseSourceUiState(
 }
 
 /** What the screen shows of the source it browses. */
-data class BrowsedSource(val name: String, val supportsLatest: Boolean, val homeUrl: String?)
+data class BrowsedSource(val id: Long, val name: String, val supportsLatest: Boolean, val homeUrl: String?)
 
 /**
  * Mihon's StubSource: the [name] of a source whose extension is gone, and its [label], with its language. The member

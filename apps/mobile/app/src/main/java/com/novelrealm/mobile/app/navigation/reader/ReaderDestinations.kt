@@ -49,7 +49,7 @@ internal fun EntryProviderScope<NavKey>.readerDestinations(
                     attachments = inputs.value.attachments,
                     onOpenChapter = { nav.openBook(it, books) },
                     onOpenNovel = { nav.move { openNovelRead(it) } },
-                    onOpenWebView = { nav.navigate(WebViewRoute(it)) },
+                    onOpenWebView = { url, sourceId -> nav.navigate(WebViewRoute(url, sourceId = sourceId)) },
                 ),
             )
         }

@@ -67,6 +67,8 @@ data class ReaderUiState(
     val language: String = "",
     val novel: ReaderNovel? = null,
     val pageUrl: String? = null,
+    /** The source of the novel read, once its chapter is, even when its text did not come. */
+    val sourceId: Long? = null,
     /** The chapter read among its novel's chapters, once their list is read. */
     val viewer: ViewerChapters? = null,
     /** Where the page opens [chapter]: the position kept for it, the start for a chapter read. */
@@ -137,7 +139,7 @@ data class ReaderUiState(
 
         return copy(isLoading = false, loadingAdjacent = false, failure = null, chapter = chapter.withText(content),
             novel = ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
-            language = opened.language, viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
+            sourceId = novel.source, language = opened.language, viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
             opening = opening, pulled = null,
             isBookmarked = chapter.bookmark, isRead = chapter.read, community = ChapterCommunity(Community.CONNECTING),
             anchors = null, passage = null, thread = null,
@@ -152,9 +154,9 @@ data class ReaderUiState(
     internal fun loading(): ReaderUiState =
         copy(isLoading = chapter == null, loadingAdjacent = chapter != null, failure = null)
 
-    /** The text that did not come, for [failure]: the loading over, the chapter shown kept. */
-    internal fun failed(failure: ReaderFailure): ReaderUiState =
-        copy(isLoading = false, loadingAdjacent = false, failure = failure)
+    /** The text of a novel of [source] that did not come, for [failure]: the loading over, the chapter shown kept. */
+    internal fun failed(failure: ReaderFailure, source: Long? = sourceId): ReaderUiState =
+        copy(isLoading = false, loadingAdjacent = false, failure = failure, sourceId = source)
 
     /**
      * The passage of the route placed at [landing], its [thread] to open. A comment whose passage is gone opens its

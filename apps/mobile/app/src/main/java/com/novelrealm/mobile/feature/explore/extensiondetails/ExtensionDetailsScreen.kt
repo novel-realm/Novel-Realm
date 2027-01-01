@@ -102,7 +102,7 @@ private fun DetailsActions(extension: ExtensionItem, hasSources: Boolean, naviga
 
     extension.baseUrl?.let { url ->
         NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_open_webview_label), Icons.Outlined.Public),
-            { navigation.onOpenSite(url, extension.name) })
+            { navigation.onOpenSite(url, extension) })
     }
 
     if (actions.isEmpty()) return

@@ -26,7 +26,6 @@ import com.novelrealm.mobile.core.data.source.browse.BrowsedRows
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.browse.Explorer
 import com.novelrealm.mobile.core.data.source.browse.FavoriteRows
-import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.index.AppBuild
@@ -34,7 +33,6 @@ import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.bundledExtensions
-import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.ExtensionSources
 import com.novelrealm.mobile.core.data.source.registry.SiteSources
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
@@ -47,7 +45,6 @@ import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.images.ImageCalls
 import com.novelrealm.mobile.core.sitenetwork.images.SourceClients
-import com.novelrealm.mobile.core.sitenetwork.sites.SiteHeaders
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
@@ -124,7 +121,6 @@ internal class ExtensionsGraph(
             scope, indexRepository::current, stubs)
 
         SourceRegistry(sites, ExtensionSources(manager), indexRepository.catalog, scope)
-            .also { scope.registerSourceHeaders(it.sources, network.headers) }
     }
 
     // An engine per format, in the order a list is offered to them.
@@ -164,14 +160,6 @@ internal class ExtensionsGraph(
 /** Keeps the Chrome version of the user agent at least at the floor the newest index of the extensions gives. */
 internal fun CoroutineScope.followChromeFloor(catalog: StateFlow<ExtensionCatalog>, userAgent: SiteUserAgent) =
     catalog.onEach { userAgent.setChromeVersionFloor(it.userAgentChromeFloor) }.launchIn(this)
-
-/** Gives the WebView the headers of each source, so that it opens a page of a site as its source asks for it. */
-internal fun CoroutineScope.registerSourceHeaders(
-    sources: StateFlow<Map<Long, CatalogueSource>>,
-    headers: SiteHeaders,
-) = sources.onEach { current ->
-    current.values.filterIsInstance<HttpSource>().forEach { headers.register(it.baseUrl, it.headers) }
-}.launchIn(this)
 
 /** Explorer on the sites of [extensions] and the rows of [database], through Mihon's [interactors]. */
 internal fun explorer(extensions: ExtensionsGraph, database: DatabaseGraph, interactors: ReadingInteractors): Explorer {

@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.novel.overview
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novelpage.ChapterMarkRepository
 import com.novelrealm.mobile.core.data.novelpage.NovelPageRepository
 import com.novelrealm.mobile.core.ui.opening.Opening
@@ -37,7 +38,7 @@ data class NovelNavigation(
     val onOpenChapter: (chapterId: Long) -> Unit = {},
     val onGenre: (sourceId: Long, genre: String) -> Unit = { _, _ -> },
     val onSearch: (query: String) -> Unit = {},
-    val onWebView: (url: String, title: String?) -> Unit = { _, _ -> },
+    val onWebView: (url: String, novel: Novel?) -> Unit = { _, _ -> },
     val onReviews: (serverNovelId: Long) -> Unit = {},
     val onMigrate: (novelId: Long) -> Unit = {},
     val onMigrateDuplicate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },

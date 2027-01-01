@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.explore.catalog
 
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.ui.notification.NotificationBellSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -18,7 +19,7 @@ data class ExploreNavigation(
     val onOpenSource: (sourceId: Long, latest: Boolean) -> Unit,
     val onGlobalSearch: () -> Unit,
     val onLanguages: (sources: Boolean) -> Unit,
-    val onOpenSite: (url: String, name: String) -> Unit,
+    val onOpenSite: (url: String, extension: ExtensionItem) -> Unit,
     val onMigrateSource: (siteKey: String) -> Unit = {},
     val onExtensionDetails: (key: String) -> Unit = {},
     val onRepositories: () -> Unit = {},

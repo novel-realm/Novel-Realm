@@ -3,6 +3,8 @@ package com.novelrealm.mobile.app.navigation.explore
 import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
+import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
@@ -39,7 +41,7 @@ internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
     screen<BrowseSourceRoute>(stack) { nav ->
         BrowseSourceScreen(BrowseSourceNavigation(nav.back,
             onOpenNovel = { novelId -> nav.navigate(NovelRoute(novelId, fromSource = true)) },
-            onOpenWebView = { url, title -> nav.navigate(WebViewRoute(url, title)) },
+            onOpenWebView = { url, source -> nav.navigate(WebViewRoute(url, source.name, source.id)) },
             onMigrate = { fromNovelId, toNovelId -> nav.navigate(MigrateDialogRoute(fromNovelId, toNovelId)) },
             onEditCategories = { nav.navigate(CategoryRoute) }))
     }
@@ -66,7 +68,7 @@ internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
 
     screen<ExtensionDetailsRoute>(stack) { nav ->
         ExtensionDetailsScreen(ExtensionDetailsNavigation(nav.back,
-            onOpenSite = { url, name -> nav.navigate(WebViewRoute(url, name)) }))
+            onOpenSite = { url, extension -> nav.navigate(siteRoute(url, extension)) }))
     }
 }
 
@@ -75,11 +77,14 @@ internal fun exploreNavigation(open: (Any) -> Unit) = ExploreNavigation(
     onOpenSource = { sourceId, latest -> open(BrowseSourceRoute(sourceId, latest)) },
     onGlobalSearch = { open(GlobalSearchRoute()) },
     onLanguages = { sources -> open(LanguageFilterRoute(sources)) },
-    onOpenSite = { url, name -> open(WebViewRoute(url, name)) },
+    onOpenSite = { url, extension -> open(siteRoute(url, extension)) },
     onMigrateSource = { siteKey -> open(MigrateNovelsRoute(siteKey)) },
     onExtensionDetails = { key -> open(ExtensionDetailsRoute(key)) },
     onRepositories = { open(RepositoriesRoute) },
 )
+
+private fun siteRoute(url: String, extension: ExtensionItem) =
+    WebViewRoute(url, extension.name, HttpSource.generateId(extension.key))
 
 /**
  * Mihon's link of a store: the page of the repositories, which asks whether to add the one at [link]. It opens over the

@@ -133,6 +133,7 @@ class ReaderViewModelTest {
 
         assertTrue(viewModel.uiState.value.failure?.offline == true)
         assertNull(viewModel.uiState.value.chapter)
+        assertEquals(novel.source, viewModel.uiState.value.sourceId)
 
         bed.source.failure = null
         viewModel.onAction(ReaderAction.Retry)

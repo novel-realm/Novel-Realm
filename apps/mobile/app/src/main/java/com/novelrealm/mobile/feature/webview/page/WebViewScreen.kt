@@ -98,7 +98,7 @@ internal fun WebViewScreen(navigation: WebViewNavigation, modifier: Modifier = M
     }
 
     NrScreen(NrFrame.Detail(bar), webViewFeedback(state), modifier) { padding ->
-        WebPage(page, state, events, Modifier.fillMaxSize().padding(padding))
+        if (state.headers != null) WebPage(page, state, events, Modifier.fillMaxSize().padding(padding))
     }
 }
 

@@ -22,7 +22,7 @@ data class BrowseSourceRoute(
 data class BrowseSourceNavigation(
     val onBack: () -> Unit,
     val onOpenNovel: (novelId: Long) -> Unit,
-    val onOpenWebView: (url: String, title: String) -> Unit,
+    val onOpenWebView: (url: String, source: BrowsedSource) -> Unit,
     val onMigrate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },
     val onEditCategories: () -> Unit = {},
 )

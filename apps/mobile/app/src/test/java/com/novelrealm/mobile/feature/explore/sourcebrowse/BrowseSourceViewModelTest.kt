@@ -133,7 +133,7 @@ class BrowseSourceViewModelTest {
         val state = model.uiState.value
 
         assertEquals(SourceListing.Latest, state.listing)
-        assertEquals(BrowsedSource("Alpha", supportsLatest = true, homeUrl = "https://alpha.example.org"),
+        assertEquals(BrowsedSource(id, "Alpha", supportsLatest = true, homeUrl = "https://alpha.example.org"),
             state.source)
         assertEquals(id, preferences.lastUsedSource.get())
     }

@@ -74,7 +74,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
     val novels = state.novels.collectAsLazyPagingItems()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val source = state.source
-    val openWebView = source?.homeUrl?.let { url -> { navigation.onOpenWebView(url, source.name) } }
+    val openWebView = source?.homeUrl?.let { url -> { navigation.onOpenWebView(url, source) } }
     val onAction = viewModel::onAction
     val haptics = rememberNrHaptics()
 

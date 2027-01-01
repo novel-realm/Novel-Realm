@@ -124,7 +124,7 @@ internal fun WebPage(page: WebPageState, state: WebViewUiState, events: WebPageE
             WebView(context).apply {
                 setDefaultSettings()
                 settings.setSupportMultipleWindows(false)
-                setUserAgent(state.headers.userAgent() ?: state.userAgent)
+                setUserAgent(state.headers?.userAgent() ?: state.userAgent)
                 webViewClient = PageClient(page, state, events, scope)
                 webChromeClient = TitleClient(events)
 
@@ -202,6 +202,6 @@ private class TitleClient(private val events: WebPageEvents) : WebChromeClient()
 
 /** The headers of the source of the route's site, for an address on that site, none elsewhere. */
 private fun WebViewUiState.headersFor(url: String): Map<String, String> =
-    if (url.toUri().host == route.url.toUri().host) headers else emptyMap()
+    headers.takeIf { url.toUri().host == route.url.toUri().host }.orEmpty()
 
 private fun Map<String, String>.userAgent(): String? = entries.firstOrNull { it.key.equals("User-Agent", true) }?.value

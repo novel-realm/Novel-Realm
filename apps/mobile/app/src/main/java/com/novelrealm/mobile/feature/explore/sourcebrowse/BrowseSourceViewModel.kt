@@ -128,8 +128,8 @@ class BrowseSourceViewModel(
         source = found
         sourceBrowseRepository.markUsed(found.id)
         state.update {
-            it.copy(source = BrowsedSource(found.name, found.supportsLatest, sourceBrowseRepository.homeUrl(found)),
-                missing = null, filters = filters)
+            it.copy(source = BrowsedSource(found.id, found.name, found.supportsLatest,
+                sourceBrowseRepository.homeUrl(found)), missing = null, filters = filters)
         }
 
         val query = route.query

@@ -52,17 +52,15 @@ data class SiteNetworkConfig(
 
 /**
  * Mihon's `NetworkHelper`, for the novel sites alone: the client the sources read the sites with, its cookies, shared
- * with every WebView, the budget of each host and the headers of each source. Nothing of the Novel Realm API rides on
- * it, neither the member's token nor the API's cookies, its language or its offline cache: the sites never see who
- * the member is. The DNS the member chose applies from the next start of the app, as in Mihon.
+ * with every WebView, and the budget of each host. Nothing of the Novel Realm API rides on it, neither the member's
+ * token nor the API's cookies, its language or its offline cache: the sites never see who the member is. The DNS the
+ * member chose applies from the next start of the app, as in Mihon.
  */
 class SiteNetwork(private val config: SiteNetworkConfig) {
 
     val cookieJar = AndroidCookieJar()
 
     val rateLimits = HostRateLimits()
-
-    val headers = SiteHeaders()
 
     val userAgent: SiteUserAgent get() = config.userAgent
 
