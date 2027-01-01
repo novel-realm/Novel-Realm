@@ -2,7 +2,7 @@ package com.novelrealm.mobile.feature.explore.extensiondetails
 
 sealed interface ExtensionDetailsAction {
 
-    /** Mihon's « Uninstall »: the site is removed at once, and the screen closes. */
+    /** Mihon's « Uninstall »: the extension is removed at once, and the screen closes. */
     data object Remove : ExtensionDetailsAction
 
     data class ToggleSource(val sourceId: Long) : ExtensionDetailsAction

@@ -950,6 +950,8 @@
     <string name="explore_extension_disable_all_label">Disable all</string>
     <string name="explore_extension_clear_cookies_label">Clear cookies</string>
     <string name="explore_extension_obsolete_message">This site left the extension index. It may no longer work properly. Removing it is recommended.</string>
+    <!-- « It » is an extension of a repository, which goes on working. -->
+    <string name="explore_extension_unlisted_message">No repository lists it any more.</string>
     <string name="explore_extension_needs_update_message">This site needs a newer version of the app. Update the app to read it, or remove it.</string>
     <string name="explore_extension_broken_message">The file of this site can’t be read. A refresh of the extensions may bring it back. Otherwise, remove it.</string>
     <!-- Spoken by TalkBack on the button that opens the global search. -->

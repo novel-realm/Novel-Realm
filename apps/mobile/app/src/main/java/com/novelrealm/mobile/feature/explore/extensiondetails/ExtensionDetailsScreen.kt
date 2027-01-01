@@ -12,8 +12,8 @@
 // app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/details/ExtensionDetailsScreen.kt.
 // Modified for Novel Realm: the frame of the Nr* kit; the bar opens the site in the WebView beside Mihon's overflow,
 // whose « Enable all » and « Disable all » show only for a site with sources and « Clear cookies » for one with an
-// address; the warning of an orphaned extension also tells why a site this build cannot read is not loaded, Mihon's
-// dialog of an extension not loaded; a source has no preferences.
+// address; the warning of an orphaned extension also tells why an extension is not loaded, Mihon's dialog of an
+// extension not loaded; a source has no preferences.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
 import androidx.compose.foundation.lazy.LazyColumn
@@ -132,15 +132,19 @@ private fun detailsFeedback(state: ExtensionDetailsUiState): NrScreenFeedback {
 /** Mihon's warning of an obsolete extension, and the reason an extension is not loaded. */
 @Composable
 private fun notLoadedWarning(extension: ExtensionItem): NrMessage? {
-    val (title, detail) = when {
-        extension.obsolete ->
-            R.string.explore_extension_obsolete_label to R.string.explore_extension_obsolete_message
-        extension.unavailable == UnavailableExtension.Reason.NEEDS_NEWER_APP ->
-            R.string.explore_extension_needs_update_label to R.string.explore_extension_needs_update_message
-        extension.unavailable == UnavailableExtension.Reason.BROKEN ->
-            R.string.explore_extension_broken_label to R.string.explore_extension_broken_message
-        else -> return null
-    }
+    val failure = extension.failure
 
-    return NrMessage(stringResource(title), stringResource(detail))
+    return when {
+        failure != null -> NrMessage(stringResource(R.string.explore_extension_broken_label), failure)
+        extension.obsolete -> NrMessage(stringResource(R.string.explore_extension_obsolete_label), stringResource(
+            if (extension.runs) R.string.explore_extension_unlisted_message
+            else R.string.explore_extension_obsolete_message))
+        extension.unavailable == UnavailableExtension.Reason.NEEDS_NEWER_APP ->
+            NrMessage(stringResource(R.string.explore_extension_needs_update_label),
+                stringResource(R.string.explore_extension_needs_update_message))
+        extension.unavailable == UnavailableExtension.Reason.BROKEN ->
+            NrMessage(stringResource(R.string.explore_extension_broken_label),
+                stringResource(R.string.explore_extension_broken_message))
+        else -> null
+    }
 }

@@ -10,7 +10,7 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/browse/ExtensionDetailsScreen.kt
 // (DetailsHeader, InfoText and InfoDivider).
 // Modified for Novel Realm: the texts and buttons of the Nr* kit; the address of the site where Mihon shows the
-// package, and its key for an orphaned site; the version is the revision of the site file; 18+ is the warning, with no
+// package, and its key when it has none; the version of a site is the revision of its file; 18+ is the warning, with no
 // dialog; « Remove » takes the place of « Uninstall », with no « App info », store, incognito mode or debug copy.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
@@ -38,7 +38,7 @@ import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
 import com.novelrealm.mobile.feature.explore.languages.sourceLanguageName
 
-/** The extension by its icon, name and address, its version, language and warning, and its removal. */
+/** The extension by its icon, name, address and repository, its version, language and warning, and its removal. */
 @Composable
 internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Unit) {
     Column {
@@ -47,6 +47,7 @@ internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Un
             SourceIcon(extension.name, extension.icon, size = NrNovelGeometry.extensionIcon)
             NrText(NrTextRole.Title, extension.name)
             NrText(NrTextRole.Secondary, extension.baseUrl?.let(::siteAddress) ?: extension.key)
+            extension.repository?.let { NrText(NrTextRole.Label, it) }
         }
 
         ExtensionFacts(extension)
