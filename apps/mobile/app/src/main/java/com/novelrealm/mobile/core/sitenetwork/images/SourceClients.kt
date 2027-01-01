@@ -1,10 +1,8 @@
 package com.novelrealm.mobile.core.sitenetwork.images
 
-import com.novelrealm.mobile.core.sitenetwork.webview.toWebViewHeaders
 import okhttp3.Call
 import okhttp3.Headers
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 
 /**
@@ -25,13 +23,3 @@ interface SourceClients {
 
 /** Says that the image asked for is one of [source], whatever the host it is at, as Mihon's cover names its source. */
 fun Request.Builder.imageOf(source: SourceClient?): Request.Builder = tag(SourceClient::class.java, source)
-
-/**
- * The headers a WebView opens the page [url] with, as the source [sourceId] asks for it, its user agent and referer
- * included; without a source, those of the source whose site is there, none for a site no source reads.
- */
-suspend fun SourceClients.webViewHeaders(url: String, sourceId: Long?): Map<String, String> {
-    val source = sourceId?.let { of(it) } ?: url.toHttpUrlOrNull()?.let { at(it.host) }
-
-    return source?.headers?.toWebViewHeaders().orEmpty()
-}

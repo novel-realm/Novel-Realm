@@ -26,9 +26,8 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.novelrealm.mobile.core.data.sitenetwork.GetWebViewHeaders
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
-import com.novelrealm.mobile.core.sitenetwork.images.SourceClients
-import com.novelrealm.mobile.core.sitenetwork.images.webViewHeaders
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +40,7 @@ import kotlinx.coroutines.launch
  * Mihon's WebView ViewModel: the page opens with the headers of its source, or of the source whose site is at its
  * address when none is named, and « Clear cookies » clears those of the site shown.
  */
-internal class WebViewViewModel(handle: SavedStateHandle, sources: SourceClients,
+internal class WebViewViewModel(handle: SavedStateHandle, getHeaders: GetWebViewHeaders,
     private val browsing: SiteBrowsingStore) : ViewModel() {
 
     private val route: WebViewRoute = handle.toRoute()
@@ -51,7 +50,7 @@ internal class WebViewViewModel(handle: SavedStateHandle, sources: SourceClients
 
     init {
         viewModelScope.launch {
-            val headers = sources.webViewHeaders(route.url, route.sourceId)
+            val headers = getHeaders(route.url, route.sourceId)
 
             state.update { it.copy(headers = headers) }
         }
@@ -70,7 +69,8 @@ internal class WebViewViewModel(handle: SavedStateHandle, sources: SourceClients
             initializer {
                 val container = appContainer()
 
-                WebViewViewModel(createSavedStateHandle(), container.sourceClients, container.siteBrowsingStore)
+                WebViewViewModel(createSavedStateHandle(), GetWebViewHeaders(container.sourceClients),
+                    container.siteBrowsingStore)
             }
         }
     }

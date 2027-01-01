@@ -2,6 +2,7 @@ package com.novelrealm.mobile.feature.webview.page
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.core.data.sitenetwork.GetWebViewHeaders
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.sitenetwork.images.SourceClient
 import com.novelrealm.mobile.core.sitenetwork.images.SourceClients
@@ -57,7 +58,7 @@ class WebViewViewModelTest {
     }
 
     private fun viewModel(title: String? = "Novel") = WebViewViewModel(
-        SavedStateHandle(mapOf("url" to PAGE, "title" to title, "sourceId" to SOURCE_ID)), sources,
+        SavedStateHandle(mapOf("url" to PAGE, "title" to title, "sourceId" to SOURCE_ID)), GetWebViewHeaders(sources),
         SiteBrowsingStore(context, network, mainDispatcher.dispatcher, mainDispatcher.dispatcher),
     )
 
