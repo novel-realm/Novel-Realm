@@ -78,7 +78,7 @@ internal class PluginWorker(
 
             throw session.network.reasonOf(error)
         } catch (error: QuickJsException) {
-            throw ExtensionException(error.message.orEmpty(), error)
+            throw ExtensionException(error.words(), error)
         } finally {
             if (!isSound) sessions.remove(lane)?.close()
         }
@@ -111,3 +111,7 @@ internal class PluginWorker(
         }
     }
 }
+
+/** What an error says without the trace the engine writes after it, nor the name that every plain error has. */
+private fun QuickJsException.words(): String =
+    message.orEmpty().substringBefore("\n    at ").trim().removePrefix("Error: ")
