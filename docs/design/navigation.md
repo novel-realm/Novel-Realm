@@ -58,7 +58,7 @@ The app opens on the shell, `ShellRoute`, whose bottom bar holds five tabs in a 
 |---|---|---|---|
 | Library | **Bibliothèque** | `LibraryRoute` | The shelves of the library and their selection, with Mihon's sheet of its filters, its order and its display. |
 | Recents | **Récents** | `RecentsRoute` | Two pages, Updates (**Nouveautés**) and History (**Historique**); the tab opens on Updates. |
-| Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the extensions of the index and of the repositories, and the sources the library reads its novels through. A number on the tab counts the extensions to update. |
+| Explore | **Explorer** | `ExploreRoute` | Three pages, Sources, Extensions and Migrate, as Mihon's Browse: the sources of the added extensions, the extensions of the index and of the repositories, and the sources the library reads its novels through. Explorer and Extensions both show the number of pending extension updates when there are any. |
 | Feed | **Fil** | `FeedRoute` | The feed of posts, the quill, reader search and messages. A dot on the tab marks unread messages. |
 | Profile | **Profil** | `ProfileRoute` | The member's own profile and the way to the settings; the tab shows the member's avatar in place of an icon, ringed while it is selected. |
 
@@ -81,7 +81,9 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Reviews | `ReviewsRoute` | A novel |
 | Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
 | Global search | `GlobalSearchRoute` | The bar of the Sources page of Explorer, or the title or the author on the novel of a site |
-| Languages | `LanguageFilterRoute` | The bar of either page of Explorer |
+| Languages | `LanguageFilterRoute` | The bar of the Sources or Extensions page of Explorer |
+| Extension details | `ExtensionDetailsRoute` | An added extension on the Extensions page |
+| Source settings | `SourceSettingsRoute` | A configurable source in the details of an extension |
 | Extension repositories | `RepositoriesRoute` | The menu of the Extensions tab, its empty list, the languages of the sources, a link that offers a repository |
 | Novels of a source to migrate | `MigrateNovelsRoute` | A source of the Migrate page of Explorer |
 | Target sources of a migration | `MigrationConfigRoute` | The novels selected of a source to migrate, the selection of the library, or the menu of a novel of the library |

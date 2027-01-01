@@ -32,7 +32,7 @@ flowchart LR
 - The memory, which keeps the three texts read last, so that going back to the chapter just left, or forward to the one read ahead, shows it in the frame of the tap.
 - The download, a file under `files/downloads/<family>/<novel>/<chapter>.txt`, named by the family of the site and the hashes of the addresses of the novel and the chapter, as [Offline chapters](#offline-chapters) explains.
 - The chapter cache, `ChapterCache`, ported from Mihon's: a text read online stays there a day. It is kept under the family of the site and the address of the chapter, so that the languages of one site share their texts, and written in the background once the reader has it, as Mihon writes its cache off the path of the page shown.
-- The site, through the source of the novel, or the source of its family when the index no longer lists that one. A site the phone has no source for opens its downloaded chapters only, and says so.
+- The site, through the source of the novel, or the source of its family when the index no longer lists that one. When neither lookup finds a source, only texts already in memory, in downloads or in the chapter cache can open.
 
 As in Mihon, no site is read before the member opens a chapter. Once a chapter is open past a quarter, the reader reads the next one ahead and lays out its first paragraphs, so that it opens at once. The text of a site is kept exactly as the site serves it, so that its blocks and the hashes of its anchors do not move.
 

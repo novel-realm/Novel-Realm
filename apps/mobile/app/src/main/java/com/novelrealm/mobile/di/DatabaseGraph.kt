@@ -88,7 +88,7 @@ private const val DATABASE_LOG_TAG = "Database"
 /**
  * The reading database of the profile open on the device, and its repositories. The sync opens the database of the
  * account signed in at launch, off the main thread, and switches it when the account changes; a repository called
- * before the first open waits for it. The sites of the index are stored as sources each time it loads.
+ * before the first open waits for it. The database follows the sources of the index and installed extensions.
  */
 class DatabaseGraph(
     context: Context,

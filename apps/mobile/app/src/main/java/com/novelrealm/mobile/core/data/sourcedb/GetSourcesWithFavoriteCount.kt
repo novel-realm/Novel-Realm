@@ -9,9 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/domain/source/interactor/
 // GetSourcesWithFavoriteCount.kt and SetMigrateSorting.kt.
-// Modified for Novel Realm: the sources are those the database stores, and one the index no longer lists keeps its
-// id for a name; a source without its extension is the stub; the two interactors of the migration's source list in
-// one file.
+// Modified for Novel Realm: both interactors use the sources stored on the phone. A missing source keeps its last
+// known name. Only a source the phone has never seen uses its id as a name.
 package com.novelrealm.mobile.core.data.sourcedb
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
