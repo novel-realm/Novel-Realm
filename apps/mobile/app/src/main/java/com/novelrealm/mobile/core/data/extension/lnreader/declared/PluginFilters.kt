@@ -105,7 +105,7 @@ private fun filterOf(key: String, input: DeclaredInput): Filter<*>? = when (inpu
 
 private fun optionsOf(input: DeclaredInput) = input.options.map { FilterOption(it.label, it.value) }
 
-/** A value that is none of the options, as for no genre at all, comes before them: the first would be sent in its place. */
+/** A value that is none of the options, as for no genre at all, comes first: else the first option would be sent. */
 private fun choicesOf(input: DeclaredInput): List<FilterOption> {
     val options = optionsOf(input)
     val own = input.value.text()
