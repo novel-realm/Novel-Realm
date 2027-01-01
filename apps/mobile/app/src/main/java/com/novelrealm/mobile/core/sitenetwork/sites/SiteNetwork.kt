@@ -51,10 +51,10 @@ data class SiteNetworkConfig(
 )
 
 /**
- * Mihon's `NetworkHelper`, for the novel sites alone: the client the sources read the sites with, its cookies, shared
- * with every WebView, and the budget of each host. Nothing of the Novel Realm API rides on it, neither the member's
- * token nor the API's cookies, its language or its offline cache: the sites never see who the member is. The DNS the
- * member chose applies from the next start of the app, as in Mihon.
+ * Mihon's `NetworkHelper`, for the novel sites alone: the clients the sources read the sites with, their cookies,
+ * shared with every WebView, and the budget of each host. Nothing of the Novel Realm API rides on them, neither the
+ * member's token nor the API's cookies, its language or its offline cache: the sites never see who the member is. The
+ * DNS the member chose applies from the next start of the app, as in Mihon.
  */
 class SiteNetwork(private val config: SiteNetworkConfig) {
 
@@ -68,6 +68,23 @@ class SiteNetwork(private val config: SiteNetworkConfig) {
     // challenge is solved before the budget of the host counts the request again. A source adds its own interceptors
     // after these with `client.newBuilder()`.
     val client: OkHttpClient by lazy {
+        browser.newBuilder()
+            .addInterceptor(CloudflareInterceptor(config.context, cookieJar, config.userAgent::current,
+                config.log ?: {}))
+            .addInterceptor(RateLimitInterceptor(rateLimits))
+            .build()
+    }
+
+    /**
+     * The client an extension of a repository reads its site with: that of the sources, but a check the site answers
+     * with comes back as it is, for the engine to hand to `SiteChecks`.
+     */
+    val extensionClient: OkHttpClient by lazy {
+        browser.newBuilder().addInterceptor(RateLimitInterceptor(rateLimits)).build()
+    }
+
+    // What both clients share, their connections and their cache included.
+    private val browser: OkHttpClient by lazy {
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -81,11 +98,7 @@ class SiteNetwork(private val config: SiteNetworkConfig) {
         config.log?.let { builder.addNetworkInterceptor(headersLogging(it)) }
         config.doh?.let(builder::dnsOverHttps)
 
-        builder
-            .addInterceptor(CloudflareInterceptor(config.context, cookieJar, config.userAgent::current,
-                config.log ?: {}))
-            .addInterceptor(RateLimitInterceptor(rateLimits))
-            .build()
+        builder.build()
     }
 }
 

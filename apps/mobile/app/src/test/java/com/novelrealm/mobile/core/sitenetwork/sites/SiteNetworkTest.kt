@@ -11,11 +11,13 @@ import com.novelrealm.mobile.core.sitenetwork.ratelimit.RateLimitInterceptor
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import java.io.File
 import okhttp3.Dns
+import okhttp3.Request
 import okhttp3.brotli.BrotliInterceptor
 import okhttp3.dnsoverhttps.DnsOverHttps
 import okhttp3.logging.HttpLoggingInterceptor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +51,30 @@ class SiteNetworkTest {
 
         assertEquals(listOf(UncaughtExceptionInterceptor::class, UserAgentInterceptor::class,
             BrotliInterceptor::class, CloudflareInterceptor::class, RateLimitInterceptor::class), classes)
+    }
+
+    @Test
+    fun anExtensionReadsItsSiteAsTheSourcesDoButMeetsItsChecksItself() {
+        val network = network(DohProvider.CLOUDFLARE, log = {})
+        val (client, extensions) = network.client to network.extensionClient
+        val withoutSolver = client.interceptors.map { it::class } - CloudflareInterceptor::class
+
+        assertEquals(withoutSolver, extensions.interceptors.map { it::class })
+        assertSame(client.cookieJar, extensions.cookieJar)
+        assertSame(client.cache, extensions.cache)
+        assertSame(client.dns, extensions.dns)
+        assertSame(client.connectionPool, extensions.connectionPool)
+        assertEquals(client.callTimeoutMillis, extensions.callTimeoutMillis)
+    }
+
+    @Test
+    fun aHostThatAskedTheSourcesForAPauseIsLeftAloneByTheExtensionsToo() {
+        val network = network()
+        val page = Request.Builder().url("https://novels.example/").build()
+
+        network.rateLimits.window("novels.example").backOff(retryAfterMillis = 60_000)
+
+        assertThrows(SiteRateLimitedException::class.java) { network.extensionClient.newCall(page).execute() }
     }
 
     @Test
