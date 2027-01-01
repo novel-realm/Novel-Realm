@@ -113,7 +113,7 @@ class ExtensionManager(
 
         if (jobs.putIfAbsent(name, job) != null) return job.cancel()
 
-        stepState.update { it + (name to InstallStep.PENDING) }
+        stepState.update { it + (name to InstallStep.Pending) }
 
         job.invokeOnCompletion { cause ->
             if (cause is CancellationException) stepState.update { it - name }
@@ -149,22 +149,22 @@ class ExtensionManager(
     private suspend fun install(item: ListedExtension) {
         try {
             installed()
-            step(item, InstallStep.DOWNLOADING)
+            step(item, InstallStep.Downloading)
 
             val format = lists.repositories().firstOrNull { it.key == item.repository }?.format
             val engine = engineOf(format) ?: throw ExtensionException("No engine reads ${item.name}")
             val code = tools.downloads.text(item.offer.code)
 
-            step(item, InstallStep.INSTALLING)
+            step(item, InstallStep.Installing)
 
             val facts = engine.open(item.offer, code)
 
             place(InstalledExtension(item.name, item.repository, engine.format, item.offer, "", facts), code)
             stepState.update { it - item.name }
         } catch (_: IOException) {
-            step(item, InstallStep.FAILED)
-        } catch (_: ExtensionException) {
-            step(item, InstallStep.FAILED)
+            step(item, InstallStep.Failed())
+        } catch (error: ExtensionException) {
+            step(item, InstallStep.Failed(error.message?.takeIf(String::isNotBlank) ?: error.rootMessage))
         }
     }
 

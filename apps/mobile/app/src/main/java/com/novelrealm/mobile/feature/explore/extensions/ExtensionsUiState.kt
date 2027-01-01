@@ -53,7 +53,9 @@ sealed interface ExtensionListItem {
     ) : ExtensionListItem {
         val added: Boolean get() = group != ExtensionGroup.Available
 
-        val installing: Boolean get() = step != null && step != InstallStep.FAILED
+        val loadFailure: String? get() = (step as? InstallStep.Failed)?.reason
+
+        val installing: Boolean get() = step != null && step !is InstallStep.Failed
 
         /**
          * Mihon's `ExtensionItemActions`: a cancel while the extension is being installed; else for an added one its
@@ -63,12 +65,13 @@ sealed interface ExtensionListItem {
         val buttons: List<ExtensionButton>
             get() = if (installing) listOf(ExtensionButton.Cancel) else listOfNotNull(
                 when {
+                    loadFailure != null -> ExtensionButton.Info
                     added && extension.runs -> ExtensionButton.Settings
                     added -> ExtensionButton.Info
                     else -> ExtensionButton.WebView.takeIf { extension.baseUrl != null }
                 },
                 when {
-                    step == InstallStep.FAILED -> ExtensionButton.Retry
+                    step is InstallStep.Failed -> ExtensionButton.Retry
                     group == ExtensionGroup.Updates -> ExtensionButton.Update
                     group == ExtensionGroup.Available -> ExtensionButton.Add
                     else -> null

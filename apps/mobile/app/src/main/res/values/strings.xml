@@ -931,6 +931,7 @@
     <string name="explore_extension_adult_label">18+</string>
     <!-- A site that needs a newer version of the app. -->
     <string name="explore_extension_needs_update_label">Needs an app update</string>
+    <string name="explore_extension_load_failed_title">Couldn’t load extension</string>
     <string name="explore_extension_broken_label">Unavailable</string>
     <!-- Mihon's « Orphaned »: an extension the member added that left the index of the extensions. -->
     <string name="explore_extension_obsolete_label">Orphaned</string>

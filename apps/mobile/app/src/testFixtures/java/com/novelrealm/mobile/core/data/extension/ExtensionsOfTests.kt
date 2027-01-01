@@ -131,7 +131,7 @@ class PhoneOfExtensions(
     /** Installs or updates [extensions] and waits for each to be there or to fail. */
     suspend fun install(vararg extensions: String) {
         extensions.forEach(manager::install)
-        manager.steps.first { steps -> steps.values.all { it == InstallStep.FAILED } }
+        manager.steps.first { steps -> steps.values.all { it is InstallStep.Failed } }
     }
 }
 

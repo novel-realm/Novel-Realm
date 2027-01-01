@@ -25,7 +25,14 @@ data class InstalledExtension(
 class LoadedExtension(val extension: InstalledExtension, val sources: List<HttpSource>, val failure: String? = null)
 
 /** Where the installation or the update of an extension stands, Mihon's `InstallStep`. */
-enum class InstallStep { PENDING, DOWNLOADING, INSTALLING, FAILED }
+sealed interface InstallStep {
+    data object Pending : InstallStep
+    data object Downloading : InstallStep
+    data object Installing : InstallStep
+
+    /** A download can be tried again. A program that did not load also tells the member why. */
+    data class Failed(val reason: String? = null) : InstallStep
+}
 
 /** The names of the extensions of [installed] whose repository offers a newer version among [listed]. */
 internal fun updatesOf(listed: List<ListedExtension>, installed: List<LoadedExtension>): Set<String> {

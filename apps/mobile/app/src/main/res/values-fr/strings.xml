@@ -783,6 +783,7 @@
     <string name="explore_extension_remove_label">Retirer</string>
     <string name="explore_extension_adult_label">18+</string>
     <string name="explore_extension_needs_update_label">Mise à jour de l’app requise</string>
+    <string name="explore_extension_load_failed_title">Impossible de charger l’extension</string>
     <string name="explore_extension_broken_label">Indisponible</string>
     <string name="explore_extension_obsolete_label">Obsolète</string>
     <string name="explore_extensions_empty">Aucune extension ne correspond à vos filtres.</string>

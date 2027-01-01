@@ -114,7 +114,8 @@ class ExtensionManagerTest {
         phone.store.refresh()
         phone.install("lnreader:alpha", "lnreader:beta")
 
-        assertEquals(setOf(InstallStep.FAILED), phone.manager.steps.value.values.toSet())
+        assertEquals(InstallStep.Failed("It does not start"), phone.manager.steps.value["lnreader:alpha"])
+        assertEquals(InstallStep.Failed(), phone.manager.steps.value["lnreader:beta"])
         assertEquals(mapOf("lnreader:alpha" to "one", "lnreader:beta" to "one"), phone.running())
         assertEquals(phone.running(), phone().running())
     }
@@ -219,7 +220,7 @@ class ExtensionManagerTest {
         codes["/alpha"] = "two"
         phone.store.refresh()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            phone.manager.steps.first { it["lnreader:alpha"] == InstallStep.INSTALLING }
+            phone.manager.steps.first { it["lnreader:alpha"] == InstallStep.Installing }
             phone.manager.cancel("lnreader:alpha")
         }
 
@@ -242,7 +243,7 @@ class ExtensionManagerTest {
         phone.store.refresh()
         phone.install("lnreader:alpha")
 
-        assertEquals(InstallStep.FAILED, phone.manager.steps.value["lnreader:alpha"])
+        assertEquals(InstallStep.Failed(), phone.manager.steps.value["lnreader:alpha"])
         assertEquals("one", phone().running()["lnreader:alpha"])
     }
 

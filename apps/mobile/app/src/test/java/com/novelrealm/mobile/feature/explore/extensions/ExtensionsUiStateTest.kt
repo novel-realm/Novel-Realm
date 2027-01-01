@@ -84,11 +84,23 @@ class ExtensionsUiStateTest {
 
     @Test
     fun anInstallationCanOnlyBeCancelledAndAFailureTriedAgain() {
-        val running = items(Extensions(available = listOf(DELTA)), mapOf(DELTA.key to InstallStep.DOWNLOADING))
-        val failed = items(Extensions(available = listOf(DELTA)), mapOf(DELTA.key to InstallStep.FAILED))
+        val running = items(Extensions(available = listOf(DELTA)), mapOf(DELTA.key to InstallStep.Downloading))
+        val failed = items(Extensions(available = listOf(DELTA)), mapOf(DELTA.key to InstallStep.Failed()))
 
         assertEquals(listOf(ExtensionButton.Cancel), (running.last() as Item).buttons)
         assertEquals(listOf(ExtensionButton.WebView, ExtensionButton.Retry), (failed.last() as Item).buttons)
+    }
+
+    @Test
+    fun aBrokenProgramHasItsReasonBesideRetryUntilAnotherAttempt() {
+        val reason = "It does not start"
+        val failed = Item(DELTA, Available, InstallStep.Failed(reason))
+        val retry = failed.copy(step = InstallStep.Pending)
+
+        assertEquals(listOf(ExtensionButton.Info, ExtensionButton.Retry), failed.buttons)
+        assertEquals(reason, failed.loadFailure)
+        assertEquals(listOf(ExtensionButton.Cancel), retry.buttons)
+        assertEquals(null, retry.loadFailure)
     }
 
     @Test

@@ -30,6 +30,9 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +44,7 @@ import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.designsystem.button.NrButtonStatus
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.dialog.NrDialog
 import com.novelrealm.mobile.core.designsystem.placeholder.NrProgressRing
 import com.novelrealm.mobile.core.designsystem.row.NrListRow
 import com.novelrealm.mobile.core.designsystem.row.NrRowSpec
@@ -108,16 +112,25 @@ private fun ExtensionRowIcon(extension: ExtensionItem, installing: Boolean) {
 
 @Composable
 private fun ExtensionButton(button: ExtensionButton, item: ExtensionListItem.Item, actions: ExtensionRowActions) {
+    val reason = item.loadFailure
+    var showing by remember(reason) { mutableStateOf(false) }
     val state = if (button == ExtensionButton.Add && !item.canAdd) NrButtonStatus.Disabled else NrButtonStatus.Ready
 
     NrIconButton(NrIconButtonSpec(stringResource(button.label), button.icon, state = state), {
         when (button) {
-            ExtensionButton.Settings, ExtensionButton.Info -> actions.openDetails()
+            ExtensionButton.Settings -> actions.openDetails()
+            ExtensionButton.Info -> if (reason == null) actions.openDetails() else showing = true
             ExtensionButton.WebView -> item.extension.baseUrl?.let(actions.openSite)
             ExtensionButton.Add, ExtensionButton.Update, ExtensionButton.Retry -> actions.add()
             ExtensionButton.Cancel -> actions.cancel()
         }
     })
+
+    if (showing && reason != null) {
+        NrDialog(stringResource(R.string.explore_extension_load_failed_title), { showing = false }) {
+            NrText(NrTextRole.Secondary, reason)
+        }
+    }
 }
 
 @get:StringRes
@@ -171,10 +184,10 @@ private fun extensionMetadata(item: ExtensionListItem.Item): String {
 @get:StringRes
 private val InstallStep.label: Int?
     get() = when (this) {
-        InstallStep.PENDING -> R.string.explore_extension_pending_label
-        InstallStep.DOWNLOADING -> R.string.explore_extension_downloading_label
-        InstallStep.INSTALLING -> R.string.explore_extension_installing_label
-        InstallStep.FAILED -> null
+        InstallStep.Pending -> R.string.explore_extension_pending_label
+        InstallStep.Downloading -> R.string.explore_extension_downloading_label
+        InstallStep.Installing -> R.string.explore_extension_installing_label
+        is InstallStep.Failed -> null
     }
 
 @get:StringRes
