@@ -101,13 +101,10 @@ class RepositoryStore(
 
             if (all.isEmpty() || onlyWhenDue && recent) return@withLock emptyList()
 
-            try {
-                files.checkedAt = clock()
-            } catch (_: IOException) {
-                return@withLock listOf(false)
-            }
-
             val answers = coroutineScope { all.map { async { it to newListOf(it) } }.awaitAll() }
+
+            // An opening without a network leaves the check of the day to the next one.
+            if (answers.any { (_, list) -> list != null }) files.keepCheck(clock())
 
             saveAnswers(answers)
         }

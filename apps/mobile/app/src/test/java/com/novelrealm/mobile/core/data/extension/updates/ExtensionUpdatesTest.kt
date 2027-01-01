@@ -102,20 +102,33 @@ class ExtensionUpdatesTest {
     }
 
     @Test
-    fun anOpeningWithoutANetworkOrWithinTheDayOrWithNothingNewSaysNothing() = runTest {
+    fun anOpeningWithNothingNewOrWithinTheDaySaysNothing() = runTest {
+        phone().run {
+            addLnReader()
+            install("lnreader:alpha", "lnreader:beta")
+        }
+
+        open()
+
+        list = list.replace("1.0.0", "1.1.0")
+        now += 23.hours.inWholeMilliseconds
+        open()
+
+        assertEquals(emptyList<Pair<String, String>>(), told())
+    }
+
+    @Test
+    fun anOpeningWithoutANetworkSaysNothingAndTheNextOneTellsTheUpdates() = runTest {
         leaveUpdatesBehind()
         offline = true
         open()
 
-        offline = false
-        now += 23.hours.inWholeMilliseconds
-        open()
-
-        list = list.replace("1.1.0", "1.0.0")
-        now += 2.hours.inWholeMilliseconds
-        open()
-
         assertEquals(emptyList<Pair<String, String>>(), told())
+
+        offline = false
+        open()
+
+        assertEquals(listOf("2 extension updates available" to "Alpha, Beta"), told())
     }
 
     @Test

@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -115,6 +116,18 @@ class RepositoryStoreTest {
     }
 
     @Test
+    fun anOpeningWithoutANetworkLeavesTheCheckOfTheDayToTheNextOne() = runTest {
+        val store = phone().apply { add(LNREADER_LIST) }.store
+
+        val asked = listOf(true, false, false).map { isOffline ->
+            offline = isOffline
+            store.refreshWhenDue()
+        }
+
+        assertEquals(listOf(false, true, false), asked)
+    }
+
+    @Test
     fun aRepositoryRemovedWhileItAnswersStaysRemoved() = runTest {
         val sent = CompletableDeferred<Unit>()
         val resume = CountDownLatch(1)
@@ -148,7 +161,7 @@ class RepositoryStoreTest {
         phone.add(LNREADER_LIST)
         folder.newFolder("checked")
 
-        assertFalse(phone.store.refreshWhenDue())
+        assertTrue(phone.store.refreshWhenDue())
         assertEquals(listOf("lnreader:alpha 1.0.0"), phone.offered())
     }
 
