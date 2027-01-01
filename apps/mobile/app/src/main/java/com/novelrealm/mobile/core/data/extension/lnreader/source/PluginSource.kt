@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.extension.lnreader.source
 
+import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionOffer
 import com.novelrealm.mobile.core.data.extension.lnreader.declared.PluginSettings
 import com.novelrealm.mobile.core.data.extension.lnreader.declared.chosenOf
@@ -16,6 +17,7 @@ import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
 import com.novelrealm.mobile.core.data.source.setting.SourceSetting
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -77,8 +79,13 @@ internal open class PluginSource(
     override fun getChapterPages(novel: SNovel): Flow<List<SChapter>> =
         flow { emitAll(books.pages(books.open(novel, BookPart.CHAPTERS))) }
 
-    override suspend fun getChapterText(chapter: SChapter): String =
+    override suspend fun getChapterText(chapter: SChapter): String = try {
         chapterTextOf(runner.run(program, PluginCall("chapter", chapter.url)).data, getChapterUrl(chapter))
+    } catch (error: IOException) {
+        throw chapterFailure(chapter, getChapterUrl(chapter), error)
+    } catch (error: ExtensionException) {
+        throw chapterFailure(chapter, getChapterUrl(chapter), error)
+    }
 
     /** That of a server of the reader is the one its program gave at its last run. */
     override fun getHomeUrl(): String = facts.site ?: program.storage.site.orEmpty()
