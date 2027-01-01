@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.chaptercache.ChapterTextLoader
 import com.novelrealm.mobile.core.data.chaptercache.MissingSourceException
 import com.novelrealm.mobile.core.data.chaptercache.TextRequest
 import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
+import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.link.LinkReason
 import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -155,6 +156,7 @@ class ReaderRepository(
             is MissingSourceException -> ApiResult.Error(null, failure.message.orEmpty(), ApiErrorKind.Http,
                 reason = SOURCE_MISSING)
             is IOException -> failure.toSiteError(sources.texts.pageUrl(request))
+            is ExtensionException -> extensionError(sources.texts.pageUrl(request), failure.message)
             else -> siteError(SiteFailure.DOWN, sources.texts.pageUrl(request), failure.message)
         }
     }

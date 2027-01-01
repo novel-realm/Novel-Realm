@@ -3,7 +3,10 @@ package com.novelrealm.mobile.core.data.extension.engine
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import java.io.File
 
-/** Why an extension cannot run: its file is not what its list says, or its program fails as it starts. */
+/**
+ * What is wrong with an extension: its file is not what its list says, its program fails as it starts, or it ends a
+ * call on an error of its own, in the words of its author.
+ */
 class ExtensionException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** An extension on the phone, for its engine: its fixed [name], its [folder], and what [ExtensionEngine.open] keeps. */

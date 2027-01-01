@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.ui.siteerror
 
 import androidx.annotation.StringRes
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
@@ -21,13 +22,17 @@ val SiteFailure.message: Int
 
 /**
  * What a screen says of a call to a site that failed: a check of the site and a pause are solved by the member, and an
- * HTTP status is named with the WebView to check the site in, as Mihon's ExceptionFormatter says it.
+ * HTTP status is named with the WebView to check the site in, as Mihon's ExceptionFormatter says it. An extension says
+ * what is wrong in the words of its author.
  */
 fun siteErrorText(error: Throwable): UiText = when (error) {
     is SiteException -> error.text()
+    is ExtensionException -> error.words()?.let(UiText::Raw) ?: UiText.Resource(R.string.error_site_failed_message)
     is IOException -> UiText.Resource(R.string.error_site_connection_message)
     else -> UiText.Resource(R.string.error_site_failed_message)
 }
+
+private fun ExtensionException.words(): String? = message?.takeIf(String::isNotBlank)
 
 private fun SiteException.text(): UiText = when (val failure = failure) {
     SiteFailure.CHALLENGE, SiteFailure.RATE_LIMITED -> UiText.Resource(failure.message)
