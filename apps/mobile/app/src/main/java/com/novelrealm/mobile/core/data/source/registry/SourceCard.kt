@@ -17,8 +17,17 @@ data class SourceCard(
     val personal: Boolean = false,
 )
 
-/** A source as the database of each profile keeps it, so that a novel still names its site without its extension. */
-data class SourceRow(val key: String, val family: String, val name: String, val language: String)
+/**
+ * A source as the database of each profile keeps it, so that a novel still names its site without its extension. One
+ * that is not [installed] is an extension a repository lists and nobody added here, or that fails to load.
+ */
+data class SourceRow(
+    val key: String,
+    val family: String,
+    val name: String,
+    val language: String,
+    val installed: Boolean = true,
+)
 
 /** The sites of the catalog, each with its family. */
 fun ExtensionCatalog.rows(): List<SourceRow> = sites.map { SourceRow(it.key, familyOf(it.key), it.name, it.language) }

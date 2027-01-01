@@ -48,7 +48,7 @@ class SourceRegistry(
         added.keys.mapNotNull { id -> iconOf(id)?.let { id to it } }.toMap()
     }.distinctUntilChanged()
 
-    /** The logo of each site of the app and of each extension installed, by its key. */
+    /** The logo of each site of the app and of each extension installed, by its key or a name it had. */
     val logos: Flow<Map<String, SiteIcon>> =
         combine(catalog, extensions.logos) { latest, installed -> latest.icons + installed }
 

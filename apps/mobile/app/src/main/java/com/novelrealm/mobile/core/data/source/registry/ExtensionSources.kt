@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.source.registry
 
+import com.novelrealm.mobile.core.data.extension.engine.ExtensionOffer
 import com.novelrealm.mobile.core.data.extension.identity.FormerNames
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
 import com.novelrealm.mobile.core.data.extension.manager.LoadedExtension
@@ -7,6 +8,8 @@ import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.siteicon.LinkedIcon
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
@@ -15,13 +18,22 @@ class ExtensionSources(private val manager: ExtensionManager, private val names:
 
     val sources: Flow<Map<Long, HttpSource>> = manager.loaded.map { sourcesOf(it.orEmpty()) }
 
-    val rows: Flow<List<SourceRow>> = manager.loaded.filterNotNull().map { loaded ->
-        loaded.filter { it.failure == null }.flatMap { it.rows() }
-    }
+    /**
+     * The extensions installed, then those the repositories list, as Mihon names a missing source after its
+     * repository: a novel another phone brings is under the name of its source before anyone installs it here.
+     */
+    val rows: Flow<List<SourceRow>> = combine(manager.loaded.filterNotNull(), manager.listed) { loaded, listed ->
+        val here = loaded.flatMap { rowsOf(it.extension.name, it.extension.offer, installed = it.failure == null) }
+        val keys = here.mapTo(HashSet()) { it.key }
 
-    /** The logo of each extension by its name. */
+        here + listed.flatMap { rowsOf(it.name, it.offer, installed = false) }.filterNot { it.key in keys }
+    }.distinctUntilChanged()
+
+    /** The logo of each extension by each name it had. */
     val logos: Flow<Map<String, SiteIcon>> = manager.loaded.map { loaded ->
-        loaded.orEmpty().mapNotNull { one -> one.logo()?.let { one.extension.name to it } }.toMap()
+        loaded.orEmpty().flatMap { one ->
+            one.logo()?.let { logo -> names.allOf(one.extension.name).map { it to logo } }.orEmpty()
+        }.toMap()
     }
 
     /** The source of the number [sourceId], or of another name its extension had, once the phone was read. */
@@ -32,15 +44,19 @@ class ExtensionSources(private val manager: ExtensionManager, private val names:
     /** As [get], from the extensions at hand alone, for a caller that cannot wait. */
     fun atHand(sourceId: Long): HttpSource? = find(manager.loaded.value.orEmpty(), sourceId)
 
-    fun cardOf(sourceId: Long): SourceCard? = manager.loaded.value.orEmpty()
-        .firstOrNull { loaded -> loaded.sources.any { it.id == sourceId } }?.let { loaded ->
-            val (name, _, _, offer) = loaded.extension
+    fun cardOf(sourceId: Long): SourceCard? = giving(manager.loaded.value.orEmpty(), sourceId)?.let { loaded ->
+        val (name, _, _, offer) = loaded.extension
 
-            SourceCard(name, name, offer.rating, loaded.logo(), offer.personal)
-        }
+        SourceCard(name, name, offer.rating, loaded.logo(), offer.personal)
+    }
 
-    private fun find(loaded: List<LoadedExtension>, sourceId: Long): HttpSource? = sourcesOf(loaded)[sourceId]
-        ?: loaded.firstOrNull { sourceId in it.formerIds() }?.sources?.firstOrNull()
+    private fun find(loaded: List<LoadedExtension>, sourceId: Long): HttpSource? =
+        giving(loaded, sourceId)?.sources?.let { all -> all.firstOrNull { it.id == sourceId } ?: all.first() }
+
+    /** The extension of [loaded] that gives the source [sourceId], under its name or under another one it had. */
+    private fun giving(loaded: List<LoadedExtension>, sourceId: Long): LoadedExtension? =
+        loaded.firstOrNull { one -> one.sources.any { it.id == sourceId } }
+            ?: loaded.firstOrNull { it.sources.isNotEmpty() && sourceId in it.formerIds() }
 
     private fun sourcesOf(loaded: List<LoadedExtension>) = loaded.flatMap { it.sources }.associateBy { it.id }
 
@@ -50,7 +66,7 @@ class ExtensionSources(private val manager: ExtensionManager, private val names:
 
     // Each name an extension had keeps a row of its own: the novels stored under it are still those of that name on
     // the account.
-    private fun LoadedExtension.rows() = names.allOf(extension.name).map { name ->
-        SourceRow(name, name, extension.offer.title, extension.offer.language)
+    private fun rowsOf(kept: String, offer: ExtensionOffer, installed: Boolean) = names.allOf(kept).map { name ->
+        SourceRow(name, name, offer.title, offer.language, installed)
     }
 }

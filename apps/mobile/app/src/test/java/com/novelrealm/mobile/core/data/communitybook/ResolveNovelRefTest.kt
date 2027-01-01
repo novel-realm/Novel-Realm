@@ -62,7 +62,7 @@ class ResolveNovelRefTest {
         val family = HttpSource.generateId("archiveofourown")
         fixture.handler.write {
             database.sourceQueries.upsert(HttpSource.generateId("archiveofourown-fr"), "archiveofourown-fr",
-                "archiveofourown", "Archive of Our Own", "fr")
+                "archiveofourown", "Archive of Our Own", "fr", true)
         }
 
         val novel = fixture.stored("/works/9", family)

@@ -19,8 +19,11 @@ import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.SourceRow
 import com.novelrealm.mobile.core.database.Source
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
-/** A site the profile knows: [installed] is false for a stub, whose novels open in the "not installed" state. */
+/** A source the profile knows: [installed] is false for a stub, whose novels open in the "not installed" state. */
 data class StoredSource(
     val id: Long,
     val key: String,
@@ -35,6 +38,11 @@ class SourceRepository(private val handler: DatabaseHandler) {
     suspend fun getAll(): List<StoredSource> = handler.await {
         sourceQueries.findAll().awaitAsList().map { it.toStoredSource() }
     }
+
+    /** Every source again each time one of them changes. */
+    fun subscribeAll(): Flow<List<StoredSource>> = handler.subscribeToList { sourceQueries.findAll() }
+        .map { sources -> sources.map { it.toStoredSource() } }
+        .distinctUntilChanged()
 
     suspend fun getSource(id: Long): StoredSource? = handler.await {
         sourceQueries.findOne(id).awaitAsOneOrNull()?.toStoredSource()
@@ -65,14 +73,15 @@ class SourceRepository(private val handler: DatabaseHandler) {
                     family = row.family,
                     name = row.name,
                     language = row.language,
+                    installed = row.installed,
                 )
             }
 
-            queries.markUninstalled(rows.map { it.key })
+            queries.markUninstalled(rows.filter { it.installed }.map { it.key })
         }
     }
 
-    /** The source of [key], a stub until the index lists it. */
+    /** The source of [key], a stub until the index or a repository lists it. */
     suspend fun ensureSource(key: String): Long {
         val id = HttpSource.generateId(key)
 

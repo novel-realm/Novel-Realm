@@ -1,6 +1,5 @@
 package com.novelrealm.mobile.core.data.library.shelf
 
-import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -9,12 +8,12 @@ import kotlinx.coroutines.flow.map
 data class ShelfSource(val name: String, val language: String)
 
 /**
- * The sources of the library by id, the language variants of a site included. They are read again when the extensions
- * change, never at each change of the library, as Mihon's source manager answers from memory.
+ * The sources of the library by id, the language variants of a site included. They are read again when one of them
+ * changes, never at each change of the library, as Mihon's source manager answers from memory.
  */
-class ShelfSources(private val registry: SourceRegistry, private val sourceRepository: SourceRepository) {
+class ShelfSources(private val sourceRepository: SourceRepository) {
 
-    fun subscribe(): Flow<Map<Long, ShelfSource>> = registry.sources.map { _ ->
-        sourceRepository.getAll().associate { it.id to ShelfSource(it.name, it.language) }
+    fun subscribe(): Flow<Map<Long, ShelfSource>> = sourceRepository.subscribeAll().map { sources ->
+        sources.associate { it.id to ShelfSource(it.name, it.language) }
     }
 }

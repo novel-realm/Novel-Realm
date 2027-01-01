@@ -48,7 +48,7 @@ class ReaderChapterLoaderTest {
         val handler = bed.database.handler
         val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
 
-        handler.write { database.sourceQueries.upsert(2, "french", READER_FAMILY, "Translation", "fr") }
+        handler.write { database.sourceQueries.upsert(2, "french", READER_FAMILY, "Translation", "fr", true) }
 
         val novel = NovelRepository(handler).insertNetworkNovel(listOf(networkNovel().copy(variant = 2))).single()
         val chapter = checkNotNull(loader.chapter(bed.database.chapters(novel.id, 1).single().id))

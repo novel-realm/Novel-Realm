@@ -33,10 +33,12 @@ const val BROKEN_CODE = "broken"
 
 /**
  * An engine of the tests: a list has one extension per line, `id title language version`, whose code is at
- * `https://files.test/<id>`. It keeps the code as what it knows of an extension, and refuses [BROKEN_CODE].
+ * `https://files.test/<id>`, with `personal` at the end for a server of the reader. It keeps the code as what it knows
+ * of an extension, and refuses [BROKEN_CODE]. Every source it gives finds [novels], whatever is searched.
  */
 class TestEngine : ExtensionEngine {
     val released = mutableListOf<String>()
+    var novels = emptyList<SNovel>()
 
     override val format = "test"
 
@@ -44,21 +46,23 @@ class TestEngine : ExtensionEngine {
         ?.filter(String::isNotBlank)?.map { line ->
             val (id, title, language, version) = line.split(' ')
 
-            ExtensionOffer(id, title, language, version, "https://files.test/$id", site = "https://$id.test")
+            ExtensionOffer(id, title, language, version, "https://files.test/$id", site = "https://$id.test",
+                personal = line.endsWith(" personal"))
         }
 
     override suspend fun open(offer: ExtensionOffer, code: String): String =
         if (code == BROKEN_CODE) throw ExtensionException("It does not start") else code
 
-    override fun sources(place: ExtensionPlace): List<HttpSource> = listOf(TestExtensionSource(place))
+    override fun sources(place: ExtensionPlace): List<HttpSource> = listOf(TestExtensionSource(place) { novels })
 
     override fun release(name: String) {
         released += name
     }
 }
 
-/** The source of an extension of the tests, which reads nothing: its [code] is the version that runs. */
-class TestExtensionSource(place: ExtensionPlace) : HttpSource(OkHttpClient()) {
+/** The source of an extension of the tests, which only finds [novels]: its [code] is the version that runs. */
+class TestExtensionSource(place: ExtensionPlace, private val novels: () -> List<SNovel>) :
+    HttpSource(OkHttpClient()) {
     val code = place.code.readText()
 
     override val key = place.name
@@ -67,7 +71,7 @@ class TestExtensionSource(place: ExtensionPlace) : HttpSource(OkHttpClient()) {
     override val baseUrl = place.offer.site.orEmpty()
     override val supportsLatest = false
 
-    override suspend fun getPopularNovel(page: Int) = NovelsPage(emptyList(), hasNextPage = false)
+    override suspend fun getPopularNovel(page: Int) = NovelsPage(novels(), hasNextPage = false)
 
     override suspend fun getLatestUpdates(page: Int) = getPopularNovel(page)
 

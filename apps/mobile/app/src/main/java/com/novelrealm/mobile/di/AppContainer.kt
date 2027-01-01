@@ -358,7 +358,7 @@ class AppContainer(context: Context) {
                     database.coverCache),
                 CategoryEdits(createCategoryWithName, renameCategory, reorderCategory, deleteCategory,
                     resetCategoryFlags),
-                sourceRegistry, database.sourceRepository, Dispatchers.Default)
+                database.sourceRepository, Dispatchers.Default)
         }
     }
 

@@ -196,7 +196,9 @@ class ReaderTestbed private constructor(
 
             val fixture = DatabaseFixture.open()
 
-            fixture.handler.write { database.sourceQueries.upsert(1, READER_FAMILY, READER_FAMILY, "Royal Road", "en") }
+            fixture.handler.write {
+                database.sourceQueries.upsert(1, READER_FAMILY, READER_FAMILY, "Royal Road", "en", true)
+            }
 
             return ReaderTestbed(fixture, Files.createTempDirectory("reader").toFile(), scope, dispatcher)
         }

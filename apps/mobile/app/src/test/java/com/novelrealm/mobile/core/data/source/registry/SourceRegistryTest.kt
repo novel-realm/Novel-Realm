@@ -68,11 +68,11 @@ class SourceRegistryTest {
         phone.manager.uninstall(NAME)
 
         assertNull(registry.ofNovel(id, NAME))
-        assertEquals(listOf("chikari"), registry.rows.first().map { it.key })
+        assertEquals(listOf("chikari" to true, NAME to false), registry.rows.first().map { it.key to it.installed })
 
         phone.install(NAME)
 
         assertEquals(id, registry.ofNovel(id, NAME)?.id)
-        assertEquals(listOf("chikari", NAME), registry.rows.first().map { it.key })
+        assertEquals(listOf("chikari" to true, NAME to true), registry.rows.first().map { it.key to it.installed })
     }
 }
