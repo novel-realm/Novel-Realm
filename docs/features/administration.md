@@ -12,7 +12,7 @@ The rail lists nine pages in four groups. The following table gives what each on
 |---|---|---|
 | Overview | How reading goes over the period, what waits for an administrator, how far the new members got | `insight/overview` |
 | Novels | Which novels are read, by how many members, for how long, and which gain or lose readers | `insight/novels`, `insight/novels/{id}`, `insight/chapters` |
-| Sources | What each source of the index brings: readers, time, novels in the libraries and in the catalogue | `insight/sources` |
+| Sources | What each source of the index, and each source of a repository under its fixed name, brings: readers, time, novels in the libraries and in the catalogue | `insight/sources` |
 | Members | Who reads, who stopped, who never opened a chapter, and the page of one member | `insight/members`, `insight/members/{id}` |
 | Retention | The share of members still there after some days, by week of joining, first novel, first source and language | `insight/retention` |
 | Discussions | What members write, where and who | `insight/discussions`, `insight/messages` |

@@ -180,7 +180,7 @@ The security chain leaves `/api/auth/**`, `GET /api/releases/latest`, `/uploads/
 
 ## Extensions index settings
 
-The block `novelrealm.extensions` of `application.yml` says where the API reads the index of the extensions, the same `index.json` the app reads, with the site files it lists. The API checks a sheet report against it: the source must be listed, publish in the language reported and serve the addresses reported, as [Sheet reports](../features/sheets.md#the-index-of-the-extensions-on-the-server) explains. The following table lists the setting:
+The block `novelrealm.extensions` of `application.yml` says where the API reads the index of the extensions, the same `index.json` the app reads, with the site files it lists. The API checks the sheet report of a source of the index against it: the source must be listed, publish in the language reported and serve the addresses reported, as [Sheet reports](../features/sheets.md#the-index-of-the-extensions-on-the-server) explains. The following table lists the setting:
 
 | Property | Variable | Default | Role |
 |---|---|---|---|
