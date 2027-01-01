@@ -6,6 +6,7 @@ import okhttp3.HttpUrl
 private val SHORT_NAMES = mapOf("lnreader.lnreader-plugins" to "lnreader")
 
 private const val PAGES = ".github.io"
+private const val PROJECTS = "https://github.com/"
 private val GITHUB = setOf("github.com", "www.github.com", "raw.githubusercontent.com")
 private val UNSAFE = Regex("[^a-z0-9._~-]+")
 
@@ -20,6 +21,14 @@ fun repositoryKeyOf(link: HttpUrl): String {
 
     return SHORT_NAMES[name] ?: name
 }
+
+/** The page a person reads of the repository that lists at [link]: its project on GitHub, or the folder of the list. */
+fun repositoryPageOf(link: HttpUrl): String =
+    projectOf(link)?.let { PROJECTS + it.replaceFirst('.', '/') } ?: (link.resolve(".") ?: link).toString()
+
+/** What the screens call the repository that lists at [link]: its project on GitHub, or the address of its page. */
+fun repositoryTitleOf(link: HttpUrl): String =
+    repositoryPageOf(link).removePrefix(PROJECTS).substringAfter("://").trimEnd('/')
 
 private fun projectOf(link: HttpUrl): String? {
     val path = link.pathSegments.filter(String::isNotEmpty)

@@ -20,6 +20,27 @@ class RepositoryKeyTest {
     }
 
     @Test
+    fun thePageOfARepositoryIsItsProjectOrTheFolderOfItsList() {
+        fun pageOf(link: String) = repositoryPageOf(link.toHttpUrl())
+
+        assertEquals("https://github.com/LNReader/lnreader-plugins",
+            pageOf("https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json"))
+        assertEquals("https://github.com/tianshuge/extensions",
+            pageOf("https://tianshuge.github.io/extensions/plugins.min.json"))
+        assertEquals("https://example.org/novels/fr/", pageOf("https://example.org/novels/fr/list.json?v=2"))
+    }
+
+    @Test
+    fun aRepositoryIsCalledByItsProjectOrTheAddressOfItsFolder() {
+        fun titleOf(link: String) = repositoryTitleOf(link.toHttpUrl())
+
+        assertEquals("Tianshuge/extensions",
+            titleOf("https://raw.githubusercontent.com/Tianshuge/extensions/main/plugins.min.json"))
+        assertEquals("novels.example.org/lists/fr", titleOf("https://novels.example.org/lists/fr/list.json"))
+        assertEquals("example.org", titleOf("https://example.org/list.json"))
+    }
+
+    @Test
     fun anotherProjectOrAnotherHostIsAnotherRepository() {
         assertEquals("tianshuge.extensions", keyOf("https://tianshuge.github.io/extensions/plugins.min.json"))
         assertEquals("tianshuge.extensions",
