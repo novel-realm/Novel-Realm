@@ -88,8 +88,12 @@ class HiddenBrowserTest {
     @Test
     fun anErrorPageCannotBecomeTheTextOfAChapter() {
         val error = assertThrows(HttpException::class.java) { open("/busy") }
+        val selected = assertThrows(HttpException::class.java) {
+            open("/busy", BrowseOptions(waitForSelector = "p"))
+        }
 
         assertEquals(503, error.code)
+        assertEquals(503, selected.code)
     }
 
     @Test

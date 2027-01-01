@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.extension.lnreader.browser
 import android.webkit.WebView
 import com.novelrealm.mobile.core.sitenetwork.checks.isCheckPage
 import com.novelrealm.mobile.core.sitenetwork.webview.html
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,7 +47,11 @@ internal class HiddenBrowser(
                 val page = withTimeoutOrNull(options.timeoutMs.milliseconds) { awaitPage(view, visit, options) }
                     ?: view.page(isWhole = false)
 
-                if (!page.isCheck && options.waitForSelector.isNullOrEmpty()) visit.failure?.let { throw it }
+                val failure = visit.failure?.takeIf {
+                    it.code >= HTTP_INTERNAL_ERROR || options.waitForSelector.isNullOrEmpty()
+                }
+
+                if (!page.isCheck && failure != null) throw failure
 
                 page
             } finally {
