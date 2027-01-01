@@ -18,7 +18,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.ui.backstack.toRoute
@@ -27,15 +26,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** The languages Explorer shows, and in the Sources mode the sources it hides. */
 class LanguageFilterViewModel(
     private val sourceListRepository: SourceListRepository,
     extensionListRepository: ExtensionListRepository,
-    repositoryStore: RepositoryStore,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val sources = saved.toRoute<LanguageFilterRoute>().sources
@@ -46,24 +43,12 @@ class LanguageFilterViewModel(
         combine(extensionListRepository.languages, sourceListRepository.enabledLanguages, ::languageGroups)
     }
 
-    val uiState: StateFlow<LanguageFilterUiState> = combine(
-        groups,
-        sourceListRepository.hiddenRatings,
-        sourceListRepository.hideInLibraryItems,
-        repositoryStore.repositories.filterNotNull(),
-    ) { current, hidden, hideInLibrary, repositories ->
-        LanguageFilterUiState(sources, isLoading = false, groups = current, hiddenRatings = hidden,
-            hideInLibraryItems = hideInLibrary, repositories = repositories.size)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, LanguageFilterUiState(sources))
-
-    init {
-        viewModelScope.launch { repositoryStore.read() }
-    }
+    val uiState: StateFlow<LanguageFilterUiState> =
+        groups.map { LanguageFilterUiState(sources, isLoading = false, groups = it) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, LanguageFilterUiState(sources))
 
     fun onAction(action: LanguageFilterAction) {
         when (action) {
-            is LanguageFilterAction.ToggleRating -> sourceListRepository.toggleRating(action.rating)
-            LanguageFilterAction.ToggleHideInLibrary -> sourceListRepository.toggleHideInLibrary()
             is LanguageFilterAction.ToggleLanguage -> sourceListRepository.toggleLanguage(action.language)
             is LanguageFilterAction.ToggleSource -> sourceListRepository.toggleHidden(action.sourceId)
         }
@@ -75,7 +60,7 @@ class LanguageFilterViewModel(
                 val container = appContainer()
 
                 LanguageFilterViewModel(container.sourceListRepository, container.extensionListRepository,
-                    container.repositoryStore, createSavedStateHandle())
+                    createSavedStateHandle())
             }
         }
     }

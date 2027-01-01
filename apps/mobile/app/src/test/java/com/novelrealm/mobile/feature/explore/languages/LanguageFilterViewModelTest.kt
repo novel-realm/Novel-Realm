@@ -1,11 +1,7 @@
 package com.novelrealm.mobile.feature.explore.languages
 
 import androidx.lifecycle.SavedStateHandle
-import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
-import com.novelrealm.mobile.core.data.source.SiteAnswer
-import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
@@ -26,7 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"), TestSite("lumiere", "Lumière", "fr"))
+private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"),
+    TestSite("lumiere", "Lumière", "fr", adult = true))
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], application = ScreenshotApplication::class)
@@ -49,12 +46,8 @@ class LanguageFilterViewModelTest {
         runCurrent()
 
         return LanguageFilterViewModel(SourceListRepository(registry, preferences),
-            extensions.list(preferences, backgroundScope), repositories(),
-            SavedStateHandle(mapOf("sources" to sources)))
+            extensions.list(preferences, backgroundScope), SavedStateHandle(mapOf("sources" to sources)))
     }
-
-    private fun TestScope.repositories() = PhoneOfExtensions(folder.root, backgroundScope,
-        StandardTestDispatcher(testScheduler), SiteStub { SiteAnswer("alpha Alpha en 1.0.0") }).store
 
     private fun LanguageFilterViewModel.summary() = uiState.value.groups.map { group ->
         "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.enabled}" }
@@ -88,14 +81,16 @@ class LanguageFilterViewModelTest {
     }
 
     @Test
-    fun thePageCountsTheRepositoriesTheMemberAdded() = runTest {
-        repositories().run { add(find("https://example.org/list.json") as RepositoryLink.Found) }
+    fun aSourceOfAContentTheMemberDoesNotAllowIsNotThereToTick() = runTest {
+        preferences.hiddenRatings += ContentRating.MIXED
 
         val model = viewModel(sources = true)
 
         runCurrent()
+        model.onAction(LanguageFilterAction.ToggleLanguage("fr"))
+        runCurrent()
 
-        assertEquals(1, model.uiState.value.repositories)
+        assertEquals(listOf("en:true Alpha=true Zeta=true"), model.summary())
     }
 
     @Test
@@ -106,27 +101,5 @@ class LanguageFilterViewModelTest {
 
         assertEquals(listOf("en:true", "fr:false"), model.summary())
         assertEquals(false, model.uiState.value.sources)
-    }
-
-    @Test
-    fun sourcesAndExtensionsShareRatingsAndKeepTheLibraryChoiceSeparate() = runTest {
-        val sources = viewModel(sources = true)
-
-        sources.onAction(LanguageFilterAction.ToggleHideInLibrary)
-        sources.onAction(LanguageFilterAction.ToggleRating(ContentRating.ADULT))
-        runCurrent()
-
-        val extensions = viewModel(sources = false)
-
-        runCurrent()
-
-        assertEquals(true, sources.uiState.value.hideInLibraryItems)
-        assertEquals(setOf(ContentRating.ADULT), extensions.uiState.value.hiddenRatings)
-
-        extensions.onAction(LanguageFilterAction.ToggleRating(ContentRating.ADULT))
-        runCurrent()
-
-        assertEquals(emptySet<ContentRating>(), sources.uiState.value.hiddenRatings)
-        assertEquals(true, preferences.hideInLibraryItems.get())
     }
 }

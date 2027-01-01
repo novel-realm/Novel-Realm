@@ -960,7 +960,6 @@
     <!-- Spoken by TalkBack on the button that opens the global search. -->
     <string name="explore_global_search_description">Global search</string>
     <!-- Spoken by TalkBack on the button that opens the languages of the extensions. -->
-    <string name="explore_languages_description">Languages</string>
     <string name="explore_global_search_hint">Search every source</string>
     <string name="explore_global_search_all_label">All</string>
     <!-- The header of the source of the novel a migration searches for, among the sources searched. -->

@@ -806,7 +806,6 @@
     <string name="explore_extension_needs_update_message">Ce site demande une version plus récente de l’app. Mettez l’app à jour pour le lire, ou retirez-le.</string>
     <string name="explore_extension_broken_message">Le fichier de ce site est illisible. Une actualisation des extensions peut le rétablir. Sinon, retirez-le.</string>
     <string name="explore_global_search_description">Recherche globale</string>
-    <string name="explore_languages_description">Langues</string>
     <string name="explore_global_search_hint">Rechercher dans toutes les sources</string>
     <string name="explore_global_search_all_label">Toutes</string>
     <!-- The header of the source of the novel a migration searches for, among the sources searched. -->

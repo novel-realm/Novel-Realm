@@ -54,9 +54,7 @@ internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
             onOpenSource = { sourceId, query -> nav.navigate(BrowseSourceRoute(sourceId, query = query)) }))
     }
 
-    screen<LanguageFilterRoute>(stack) { nav ->
-        LanguageFilterScreen(LanguageFilterNavigation(nav.back) { nav.navigate(RepositoriesRoute) })
-    }
+    screen<LanguageFilterRoute>(stack) { nav -> LanguageFilterScreen(LanguageFilterNavigation(nav.back)) }
 
     screen<RepositoriesRoute>(stack) { nav ->
         val navigation = remember(nav) {

@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="explore_hide_library_label">Masquer les romans de ma bibliothèque</string>
-    <string name="explore_hide_library_summary">Lors de la navigation ou de la recherche dans une seule source</string>
-    <string name="explore_content_header">Afficher les sources selon leur contenu</string>
-    <string name="explore_safe_label">Tout public</string>
-    <string name="explore_mixed_label">Contenu adulte possible</string>
-    <string name="explore_adult_label">Adultes uniquement</string>
-    <string name="explore_library_hidden_empty">Les romans de votre bibliothèque sont masqués. Modifiez ce choix dans les filtres de l’onglet Sources.</string>
+    <string name="explore_library_hidden_empty">Les romans de votre bibliothèque sont masqués. Modifiez ce choix dans Paramètres &gt; Explorer.</string>
     <string name="settings_explore_summary">Sources, extensions</string>
     <string name="settings_explore_hide_library_label">Masquer les romans de ma bibliothèque</string>
     <string name="settings_explore_content_label">Contenu autorisé</string>

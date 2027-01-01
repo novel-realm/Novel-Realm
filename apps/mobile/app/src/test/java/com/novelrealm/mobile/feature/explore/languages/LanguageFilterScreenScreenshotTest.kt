@@ -4,9 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.SavedStateHandle
-import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
-import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
@@ -57,15 +55,13 @@ class LanguageFilterScreenScreenshotTest {
 
         preferences.disabledSources += lumiere.id.toString()
 
-        val repositories = PhoneOfExtensions(folder.root, CoroutineScope(sites), sites, SiteStub { null })
         val model = LanguageFilterViewModel(SourceListRepository(registry, preferences),
-            extensions.list(preferences, repositories), repositories.store,
-            SavedStateHandle(mapOf("sources" to true)))
+            extensions.list(preferences, CoroutineScope(sites)), SavedStateHandle(mapOf("sources" to true)))
 
         screenshots.provide(LanguageFilterViewModel::class.java, model)
         screenshots.capture("language-filter", { screenshots.compose.onAllNodes(hasText("Lumière Nocturne"))
             .fetchSemanticsNodes().isNotEmpty() }) {
-            LanguageFilterScreen(LanguageFilterNavigation({}))
+            LanguageFilterScreen(LanguageFilterNavigation {})
         }
 
         screenshots.compose.onNodeWithText("日本語").assertIsDisplayed()

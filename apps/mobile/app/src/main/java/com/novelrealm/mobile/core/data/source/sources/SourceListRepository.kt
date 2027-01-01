@@ -14,7 +14,6 @@
 package com.novelrealm.mobile.core.data.source.sources
 
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
-import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
@@ -31,10 +30,6 @@ import kotlinx.coroutines.flow.map
  * them: languages, pins, hidden ones.
  */
 class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferences) {
-
-    val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatings.changes()
-
-    val hideInLibraryItems: Flow<Boolean> = preferences.hideInLibraryItems.changes()
 
     val enabledLanguages = preferences.enabledLanguages.changes()
     private val hiddenSources = preferences.disabledSources.changes()
@@ -97,10 +92,6 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
 
         preferences.disabledSources.getAndSet { if (shown) it - ids else it + ids }
     }
-
-    fun toggleRating(rating: ContentRating) = preferences.hiddenRatings.toggle(rating)
-
-    fun toggleHideInLibrary() = preferences.hideInLibraryItems.toggle()
 
     fun togglePin(sourceId: Long) = preferences.pinnedSources.toggle(sourceId.toString())
 
