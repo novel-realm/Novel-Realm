@@ -18,7 +18,6 @@ import java.io.IOException
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -109,13 +108,11 @@ internal class PluginNetwork(
     }
 
     private suspend fun fetch(request: Request): String = reaching(request.url) {
-        host.client.callThroughChecks(request, host.checks).use { response ->
-            val data = answer(response)
+        val (response, octets) = host.client.callThroughChecks(request, host.checks, reading) { it to it.body.bytes() }
 
-            record(request.url, if (response.isSuccessful) null else response.failure())
+        record(request.url, if (response.isSuccessful) null else response.failure())
 
-            data
-        }
+        answer(response, octets)
     }
 
     private suspend fun browse(address: HttpUrl, options: BrowseOptions): String = reaching(address) {
@@ -142,10 +139,9 @@ internal class PluginNetwork(
         }
     }
 
-    private suspend fun answer(response: Response): String {
+    private fun answer(response: Response, octets: ByteArray): String {
         val key = ++last
 
-        val octets = withContext(reading) { response.body.bytes() }
         val charset = response.body.contentType()?.charset()?.name() ?: Charsets.UTF_8.name()
 
         pages[key] = Page(octets, charset)

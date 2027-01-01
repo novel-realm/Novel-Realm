@@ -5,9 +5,16 @@ import com.novelrealm.mobile.core.sitenetwork.checks.CheckStep
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteCheck
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -51,7 +58,40 @@ class CheckedCallsTest {
     private fun send(member: Member): Result<Pair<Int, String>> = runBlocking {
         val checks = SiteChecks(listOf(member), CoroutineScope(coroutineContext))
 
-        runCatching { site.client.callThroughChecks(request, checks).use { it.code to it.body.string() } }
+        runCatching { site.client.callThroughChecks(request, checks) { it.code to it.body.string() } }
+    }
+
+    @Test
+    fun leavingAChapterStopsAReadEvenAfterTheHeadersArrived() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val finish = CountDownLatch(1)
+
+        LoopbackSite { exchange ->
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, 10)
+            exchange.responseBody.flush()
+            finish.await(10, TimeUnit.SECONDS)
+        }.use { slow ->
+            val call = launch {
+                val address = Request.Builder().url(slow.address("slow.test")).build()
+
+                slow.client.callThroughChecks(address, SiteChecks(emptyList(), this)) {
+                    started.complete(Unit)
+                    it.body.string()
+                }
+            }
+
+            try {
+                withTimeout(2.seconds) {
+                    started.await()
+                    call.cancelAndJoin()
+                }
+
+                assertTrue(call.isCancelled)
+            } finally {
+                finish.countDown()
+            }
+        }
     }
 
     @After
