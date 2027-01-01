@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.extension.lnreader.browser.BrowseOptions
 import com.novelrealm.mobile.core.data.extension.lnreader.browser.openThroughChecks
 import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginAnswer
+import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginCall
 import com.novelrealm.mobile.core.data.extension.lnreader.program.ProgramException
 import com.novelrealm.mobile.core.data.source.http.callThroughChecks
 import com.novelrealm.mobile.core.data.source.http.failure
@@ -50,20 +51,26 @@ internal class PluginNetwork(
     private val pages = HashMap<Int, Page>()
     private var last = 0
 
-    private var lost: IOException? = null
+    /** The addresses that gave no answer. One that answers when the program asks it again is no longer lost. */
+    private val lost = LinkedHashMap<HttpUrl, IOException>()
     private var refused: SiteException? = null
 
     fun begin() {
         pages.clear()
-        lost = null
+        lost.clear()
         refused = null
     }
 
-    /** [answer], unless it is empty because the site refused, as a program often hides; a missing page is not that. */
-    fun orRefusal(answer: PluginAnswer): PluginAnswer {
-        val refusal = lost ?: refused?.takeIf { it.failure != SiteFailure.NOT_FOUND }
+    /**
+     * The [answer] to [call], unless the site is why it is empty, as a program often hides; a missing page is not that.
+     * A program that lost a request may also answer a chapter with words of its own, which must not pass for the text.
+     */
+    fun orRefusal(call: PluginCall, answer: PluginAnswer): PluginAnswer {
+        val missing = lost.values.lastOrNull()
+        val refusal = missing ?: refused?.takeIf { it.failure != SiteFailure.NOT_FOUND }
+        val isHidden = answer.isEmpty || missing != null && call.operation == "chapter"
 
-        if (answer.isEmpty && refusal != null) throw refusal
+        if (isHidden && refusal != null) throw refusal
 
         return answer
     }
@@ -73,7 +80,8 @@ internal class PluginNetwork(
      * request failed; the code of an answer says more than an error of the engine; else the words of the author.
      */
     fun reasonOf(error: ProgramException): Exception =
-        lost ?: refused?.takeIf { error.raised } ?: ExtensionException(error.message.orEmpty(), error)
+        lost.values.lastOrNull() ?: refused?.takeIf { error.raised }
+            ?: ExtensionException(error.message.orEmpty(), error)
 
     @OptIn(ExperimentalUnsignedTypes::class)
     fun bind(js: QuickJs) {
@@ -97,15 +105,15 @@ internal class PluginNetwork(
     }
 
     private suspend fun fetch(request: Request): String =
-        reaching { host.client.callThroughChecks(request, host.checks).use { answer(it) } }
+        reaching(request.url) { host.client.callThroughChecks(request, host.checks).use { answer(it) } }
 
     private suspend fun browse(address: HttpUrl, options: BrowseOptions): String =
-        reaching { Json.encodeToString(host.browser.openThroughChecks(address, options, host.checks)) }
+        reaching(address) { Json.encodeToString(host.browser.openThroughChecks(address, options, host.checks)) }
 
-    private suspend fun reaching(block: suspend () -> String): String = try {
-        block()
+    private suspend fun reaching(address: HttpUrl, block: suspend () -> String): String = try {
+        block().also { lost.remove(address) }
     } catch (error: IOException) {
-        lost = error
+        lost[address] = error
 
         throw error
     }

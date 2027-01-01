@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginStorage
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -29,6 +30,7 @@ class PluginRunnerTest {
 
     private val browser = PluginBrowser { address, _ -> BrowsedPage(ok = true, "$address", "<b>Built</b>", "Page") }
     private val count = AtomicInteger()
+    private val asked = ConcurrentHashMap.newKeySet<String>()
     private val runner = runner()
 
     private fun runner(patience: Duration = 30.seconds): PluginRunner {
@@ -49,12 +51,13 @@ class PluginRunnerTest {
     /** What [body] answers as the text of a chapter at `/one`. */
     private fun read(body: String): String = read(program("parseChapter: async function (path) { $body }"))
 
-    // The site tells what it was asked, but for a page that is a check, and one that nothing reaches.
+    // The site tells what it was asked, but for a page that is a check, one that nothing reaches, and one that answers
+    // the second time only.
     private fun site(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val path = request.url.encodedPath
 
-        if (path == "/lost") throw IOException("Lost")
+        if (path == "/lost" || path == "/second" && asked.add(path)) throw IOException("Lost")
 
         val sent = request.body?.let { Buffer().also(it::writeTo).readUtf8() }.orEmpty()
         val isCheck = path == "/check"
@@ -182,6 +185,24 @@ class PluginRunnerTest {
         """) }
 
         assertEquals("Lost", error.message)
+    }
+
+    @Test
+    fun aChapterWhoseRequestWasLostIsNotReadAsTheWordsPutInItsPlace() {
+        val error = assertThrows(IOException::class.java) { read("""
+            const text = await require('@libs/fetch').fetchText('https://site.test/lost');
+            return '<h1>Chapter 1</h1>' + (text || '<p>Not available</p>');
+        """) }
+
+        assertEquals("Lost", error.message)
+    }
+
+    @Test
+    fun aRequestThatAnswersWhenItIsAskedAgainGivesTheChapter() {
+        assertEquals("/second", read("""
+            const ask = () => require('@libs/fetch').fetchText('https://site.test/second');
+            return (await ask() || await ask()).split(' ')[1];
+        """))
     }
 
     @Test

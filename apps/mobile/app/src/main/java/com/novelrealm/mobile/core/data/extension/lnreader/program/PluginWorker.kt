@@ -72,7 +72,7 @@ internal class PluginWorker(
 
             isSound = true
 
-            return session.network.orRefusal(answer)
+            return session.network.orRefusal(call, answer)
         } catch (error: ProgramException) {
             isSound = true
 
