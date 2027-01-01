@@ -1,0 +1,112 @@
+package com.novelrealm.mobile.core.data.extension.repos
+
+import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
+import com.novelrealm.mobile.core.data.source.SiteAnswer
+import com.novelrealm.mobile.core.data.source.SiteStub
+import java.io.IOException
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+private const val RAW = "https://raw.githubusercontent.com"
+private const val LINK = "$RAW/lnreader/lnreader-plugins/v3/list"
+private const val OTHER = "$RAW/other/novels/main/list"
+
+class RepositoryStoreTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val lists = mutableMapOf(LINK to "alpha Alpha en 1.0.0", OTHER to "alpha Alpha en 1.0.0")
+    private var offline = false
+    private var now = 0L
+
+    private val site = SiteStub { request ->
+        if (offline) throw IOException("Offline")
+
+        lists[request.url.toString()]?.let(::SiteAnswer)
+    }
+
+    private fun TestScope.phone() = PhoneOfExtensions(folder.root, backgroundScope,
+        StandardTestDispatcher(testScheduler), site, clock = { now })
+
+    private suspend fun PhoneOfExtensions.add(link: String) = store.add(store.find(link) as RepositoryLink.Found)
+
+    private fun PhoneOfExtensions.offered() = manager.listed.value.map { "${it.name} ${it.offer.version}" }
+
+    @Test
+    fun aLinkThatIsNoListSaysWhy() = runTest {
+        val store = phone().store
+
+        lists[OTHER] = "<html>"
+
+        assertEquals(RepositoryLink.NotALink, store.find("royalroad"))
+        assertEquals(RepositoryLink.NotALink, store.find(LINK.replace("https", "http")))
+        assertEquals(RepositoryLink.Unreachable, store.find("$RAW/none"))
+        assertEquals(RepositoryLink.NotAList, store.find(OTHER))
+    }
+
+    @Test
+    fun theSameSiteOfTwoRepositoriesIsTwoExtensions() = runTest {
+        val phone = phone()
+
+        phone.add(LINK)
+        phone.add(OTHER)
+
+        assertEquals(listOf("lnreader:alpha 1.0.0", "other.novels:alpha 1.0.0"), phone.offered())
+        assertEquals(listOf("LNReader", "other/novels"), phone.store.read().map { it.title })
+    }
+
+    @Test
+    fun aNewerLinkToTheSameProjectReplacesTheOneItHad() = runTest {
+        val phone = phone()
+        val newer = LINK.replace("v3", "v4")
+
+        lists[newer] = "alpha Alpha en 2.0.0"
+        phone.add(LINK)
+        phone.add(newer)
+
+        assertEquals(listOf(newer), phone().store.read().map { it.link })
+        assertEquals(listOf("lnreader:alpha 2.0.0"), phone.offered())
+    }
+
+    @Test
+    fun aRepositoryThatDoesNotAnswerKeepsItsLastList() = runTest {
+        phone().add(LINK)
+        offline = true
+
+        val phone = phone()
+
+        assertFalse(phone.store.refresh())
+        assertEquals(listOf("lnreader:alpha 1.0.0"), phone.offered())
+    }
+
+    @Test
+    fun aRepositoryRemovedNoLongerListsAnything() = runTest {
+        val phone = phone()
+
+        phone.add(LINK)
+        phone.store.remove("lnreader")
+
+        assertEquals(emptyList<String>(), phone.offered())
+        assertEquals(emptyList<ExtensionRepository>(), phone().store.read())
+    }
+
+    @Test
+    fun theRepositoriesAreAskedOnceADayAtMost() = runTest {
+        val store = phone().apply { add(LINK) }.store
+
+        val asked = listOf(0, 1, 24, 30, 48).map { hour ->
+            now = hour.hours.inWholeMilliseconds
+            store.refreshWhenDue()
+        }
+
+        assertEquals(listOf(true, false, true, false, true), asked)
+    }
+}
