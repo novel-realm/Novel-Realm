@@ -143,7 +143,7 @@ internal class BubbleNavigationGateTest : BubbleViewModelBaseTest() {
             NovelRealmTheme {
                 BubbleScreen(navigation, stack.routes.lastIndex, model) { host ->
                     val root = RootNavigation({}, target.value, onOpenTarget = { target.value = null },
-                        socialLink = link.value, consumeLink = { link.value = null })
+                        appLink = link.value, consumeLink = { link.value = null })
 
                     stack.ExternalNavigation(root, host, {}) { error(it) }
 

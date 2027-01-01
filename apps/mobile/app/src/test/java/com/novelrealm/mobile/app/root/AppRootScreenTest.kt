@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.root
 
+import android.net.Uri
 import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.slideInHorizontally
@@ -65,6 +66,17 @@ class AppRootScreenTest {
         assertNull(socialDestination("novelrealm://posts/1/2"))
         assertNull(socialDestination("https://members/4"))
         assertNull(socialDestination("novelrealm://someone@posts/9"))
+    }
+
+    @Test
+    fun aLinkThatOffersARepositoryCarriesItsWholeAddress() {
+        val list = "https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json"
+
+        assertEquals(list, offeredRepository("novelrealm://add-repo?url=$list"))
+        assertEquals("$list?a=1&b=2", offeredRepository("novelrealm://add-repo?url=${Uri.encode("$list?a=1&b=2")}"))
+        assertNull(offeredRepository("novelrealm://add-repo?url="))
+        assertNull(offeredRepository("novelrealm://add-repo"))
+        assertNull(offeredRepository("novelrealm://posts/9?url=$list"))
     }
 
     @Test

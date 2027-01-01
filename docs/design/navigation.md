@@ -82,6 +82,7 @@ Every other screen opens full screen above the shell, so it has no bottom bar an
 | Browse of a source | `BrowseSourceRoute` | A source of Explorer, its **Latest** button, a source of the global search, or a genre on the novel of a site |
 | Global search | `GlobalSearchRoute` | The bar of the Sources page of Explorer, or the title or the author on the novel of a site |
 | Languages | `LanguageFilterRoute` | The bar of either page of Explorer |
+| Extension repositories | `RepositoriesRoute` | The menu of the Extensions tab, its empty list, the languages of the sources, a link that offers a repository |
 | Novels of a source to migrate | `MigrateNovelsRoute` | A source of the Migrate page of Explorer |
 | Target sources of a migration | `MigrationConfigRoute` | The novels selected of a source to migrate, the selection of the library, or the menu of a novel of the library |
 | Migration list | `MigrationListRoute` | The target sources of several novels, in place of their screen |
@@ -104,13 +105,14 @@ The settings open their own sub-screens: appearance, reader settings, account an
 
 ## Deep links
 
-The app declares the `novelrealm` scheme in `apps/mobile/app/src/main/AndroidManifest.xml`, for the hosts `members` and `posts`. The following table gives what each link opens:
+The app declares the `novelrealm` scheme in `apps/mobile/app/src/main/AndroidManifest.xml`, for the hosts `members`, `posts` and `add-repo`. The following table gives what each link opens:
 
 | Link | Opens | Route |
 |---|---|---|
 | `novelrealm://members/<id>` | The public profile of a member | `PublicProfileRoute` |
 | `novelrealm://posts/<id>` | A post of the feed | `PostRoute` |
+| `novelrealm://add-repo?url=<link>` | The extension repositories, which ask whether to add the one at the link | `RepositoriesRoute` |
 
-The identifier is a positive integer, and a link with any other host, a port or user information is ignored (`socialDestination` in `app/root/AppRootScreen.kt`). A link reaches the app when it starts and while it runs, since the activity is `singleTop` and listens for new intents.
+The identifier is a positive integer, and a link with any other host, a port or user information is ignored (`socialDestination` in `app/root/AppRootScreen.kt`, beside `offeredRepository`). A link reaches the app when it starts and while it runs, since the activity is `singleTop` and listens for new intents.
 
 A tap on an Android notification enters the back stack the same way, through `destinationOf` in `app/navigation/inbox/NotificationDestinations.kt`: a direct message opens its conversation, a notification about a chapter opens the reader at that chapter, at the commented block or with its comments open, a notification about a novel opens the novel, and one about a post or a member opens the post, the profile or the list of follow requests. A notification that sums up others names a place instead (`AlertPlace`): the inbox, the mailbox, the download queue for the downloads, or **Nouveautés** for the new chapters, which closes the screens over the shell. Every notification describes where it leads with one type, `PushTarget` in `core/data/shade/`, and opens the app through one function, `openAppIntent`. [Notifications](../features/notifications.md) explains where these notifications come from.

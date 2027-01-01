@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.core.util.Consumer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,7 +64,7 @@ fun AppRootScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val update by updateViewModel.uiState.collectAsStateWithLifecycle()
-    val socialLink = rememberSocialLink()
+    val appLink = rememberAppLink()
     val darkTheme = when (uiState.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -89,8 +90,8 @@ fun AppRootScreen(
                 ReportPanel(uiState.accountId)
                 AppNavHost(RootNavigation(
                     onLogout = discardNavigation,
-                    socialLink = socialLink.value,
-                    consumeLink = { socialLink.value = null },
+                    appLink = appLink.value,
+                    consumeLink = { appLink.value = null },
                     pendingTarget = uiState.pendingTarget,
                     openNotice = { viewModel.onAction(AppRootAction.OpenNotification(it)) },
                     onOpenTarget = { target -> viewModel.onAction(AppRootAction.NotificationOpened(target)) },
@@ -151,12 +152,18 @@ internal fun socialDestination(value: String): Any? {
     }
 }
 
+/** The link of the repository a `novelrealm://add-repo?url=` link offers, Mihon's `tachiyomi://add-repo?url=`. */
+internal fun offeredRepository(value: String): String? =
+    value.toUri().takeIf { it.scheme == "novelrealm" && it.host == "add-repo" }?.getQueryParameter("url")
+        ?.takeIf(String::isNotBlank)
+
+/** The link that opened the app, kept until the navigation follows it, after the sign-in when there is one. */
 @Composable
-internal fun rememberSocialLink(): MutableState<String?> {
+internal fun rememberAppLink(): MutableState<String?> {
     val activity = LocalActivity.current as? ComponentActivity
-    val link = rememberSaveable { mutableStateOf(activity?.intent?.socialLink()) }
+    val link = rememberSaveable { mutableStateOf(activity?.intent?.appLink()) }
     DisposableEffect(activity) {
-        val listener = Consumer<Intent> { intent -> intent.socialLink()?.let { link.value = it } }
+        val listener = Consumer<Intent> { intent -> intent.appLink()?.let { link.value = it } }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }
@@ -164,4 +171,6 @@ internal fun rememberSocialLink(): MutableState<String?> {
     return link
 }
 
-private fun Intent.socialLink() = dataString?.takeIf { action == Intent.ACTION_VIEW && socialDestination(it) != null }
+private fun Intent.appLink() = dataString?.takeIf { link ->
+    action == Intent.ACTION_VIEW && (socialDestination(link) != null || offeredRepository(link) != null)
+}

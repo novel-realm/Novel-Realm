@@ -50,6 +50,8 @@
                 <data android:scheme="novelrealm" />
                 <data android:host="members" />
                 <data android:host="posts" />
+                <!-- Offers a repository of extensions, with its link as « url ». -->
+                <data android:host="add-repo" />
             </intent-filter>
         </activity>
 

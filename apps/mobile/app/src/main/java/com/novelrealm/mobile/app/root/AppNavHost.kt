@@ -25,6 +25,7 @@ import com.novelrealm.mobile.app.navigation.card.DeletedCardsPanel
 import com.novelrealm.mobile.app.navigation.card.cardDestinations
 import com.novelrealm.mobile.app.navigation.explore.exploreDestinations
 import com.novelrealm.mobile.app.navigation.explore.migrationDestinations
+import com.novelrealm.mobile.app.navigation.explore.offerRepository
 import com.novelrealm.mobile.app.navigation.inbox.destinationOf
 import com.novelrealm.mobile.app.navigation.inbox.inboxDestinations
 import com.novelrealm.mobile.app.navigation.inbox.openFromNotification
@@ -147,10 +148,17 @@ internal fun AppNavHost(navigation: RootNavigation, appearance: NrAppearance, mo
 internal fun RouteStack.ExternalNavigation(navigation: RootNavigation, host: BubbleNavigation.Host,
     books: (CommunityBook) -> Unit, notify: (String) -> Unit) {
     val pendingTarget = navigation.pendingTarget
-    SideEffect(navigation.socialLink) {
-        val route = navigation.socialLink?.let(::socialDestination)?.asRoute() ?: return@SideEffect
+    SideEffect(navigation.appLink) {
+        val link = navigation.appLink ?: return@SideEffect
+        val repository = offeredRepository(link)
+        val route = socialDestination(link)?.asRoute()
 
-        if (host.dock.blocked) push(route) else pushSingleTop(route)
+        when {
+            repository != null -> offerRepository(repository, covered = host.dock.blocked)
+            route == null -> Unit
+            host.dock.blocked -> push(route)
+            else -> pushSingleTop(route)
+        }
 
         navigation.consumeLink()
     }
@@ -313,4 +321,4 @@ private fun EntryProviderScope<NavKey>.contentDestinations(stack: RouteStack,
 
 internal data class RootNavigation(val onLogout: () -> Unit, val pendingTarget: PushTarget?,
     val openNotice: (PushTarget) -> Unit = {}, val onOpenTarget: (PushTarget) -> Unit,
-    val socialLink: String? = null, val consumeLink: () -> Unit = {})
+    val appLink: String? = null, val consumeLink: () -> Unit = {})
