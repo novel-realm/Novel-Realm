@@ -10,12 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.core.util.Consumer
@@ -65,7 +66,7 @@ fun AppRootScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val update by updateViewModel.uiState.collectAsStateWithLifecycle()
-    val appLink = rememberAppLink()
+    val (appLink, consumeLink) = rememberAppLink(uiState.accountId)
     val darkTheme = when (uiState.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -91,8 +92,8 @@ fun AppRootScreen(
                 ReportPanel(uiState.accountId)
                 AppNavHost(RootNavigation(
                     onLogout = discardNavigation,
-                    appLink = appLink.value,
-                    consumeLink = { appLink.value = null },
+                    appLink = appLink,
+                    consumeLink = consumeLink,
                     pendingTarget = uiState.pendingTarget,
                     openNotice = { viewModel.onAction(AppRootAction.OpenNotification(it)) },
                     onOpenTarget = { target -> viewModel.onAction(AppRootAction.NotificationOpened(target)) },
@@ -159,18 +160,26 @@ internal fun offeredRepository(value: String): String? =
     value.toUri().takeIf { it.scheme == "novelrealm" && it.host == "add-repo" }?.getQueryParameter("url")
         ?.takeIf(String::isNotBlank)
 
-/** The link that opened the app, kept until the navigation follows it, after the sign-in when there is one. */
+/**
+ * The link that opened the app, until the navigation follows it, and what forgets it then. A sign-in starts the task
+ * again a moment later, which would close the page of the link: once [accountId] changes, the link waits on the intent
+ * of the activity for the new task to follow it.
+ */
 @Composable
-internal fun rememberAppLink(): MutableState<String?> {
+internal fun rememberAppLink(accountId: Long?): Pair<String?, () -> Unit> {
     val activity = LocalActivity.current as? ComponentActivity
-    val link = rememberSaveable { mutableStateOf(activity?.intent?.appLink()) }
+    val openedFor = remember { accountId }
+    var link by rememberSaveable { mutableStateOf(activity?.intent?.appLink()) }
+
     DisposableEffect(activity) {
-        val listener = Consumer<Intent> { intent -> intent.appLink()?.let { link.value = it } }
+        val listener = Consumer<Intent> { intent -> intent.appLink()?.let { link = it } }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }
 
-    return link
+    SideEffect(activity, link) { activity?.intent?.data = link?.toUri() }
+
+    return link.takeIf { accountId == openedFor } to { link = null }
 }
 
 private fun Intent.appLink() = dataString?.takeIf { link ->

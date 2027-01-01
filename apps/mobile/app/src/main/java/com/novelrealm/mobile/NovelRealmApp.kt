@@ -2,6 +2,7 @@
 package com.novelrealm.mobile
 
 import android.app.ActivityManager
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.content.res.Configuration as DeviceConfiguration
@@ -98,7 +99,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
 
     override val dateFormat get() = appContainer.dateFormat
 
-    private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this)) { restartTask() } }
+    private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this), ::restartTask) }
     private val localized by lazy { LocalizedContext(this) }
     private var locales: LocaleList? = null
     private lateinit var deferredStart: DeferredStart
@@ -234,9 +235,11 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         }
     }
 
-    private fun restartTask() {
+    /** Opens the app again in a new task, on the link that waits on the activity [left], if any. */
+    private fun restartTask(left: Activity) {
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
 
+        left.intent.data?.let { link -> intent.setAction(Intent.ACTION_VIEW).data = link }
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 

@@ -1,7 +1,9 @@
 package com.novelrealm.mobile.app.root
 
+import android.content.Intent
 import android.net.Uri
 import android.view.Window
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -14,12 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat.Type.statusBars
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.designsystem.surface.NrDarkSystemBars
 import com.novelrealm.mobile.core.ui.backstack.EntryHandles
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
@@ -45,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val FRAMES = 60
+private const val POST = "novelrealm://posts/9"
 
 private enum class Page { Plain, LightPaper, AlwaysDark }
 
@@ -77,6 +82,43 @@ class AppRootScreenTest {
         assertNull(offeredRepository("novelrealm://add-repo?url="))
         assertNull(offeredRepository("novelrealm://add-repo"))
         assertNull(offeredRepository("novelrealm://posts/9?url=$list"))
+    }
+
+    @Test
+    fun aLinkReceivedSignedOutWaitsForTheTaskTheSignInStarts() {
+        var account by mutableStateOf<Long?>(null)
+        var link: String? = null
+        lateinit var activity: ComponentActivity
+
+        compose.setContent {
+            activity = LocalActivity.current as ComponentActivity
+            link = rememberAppLink(account).first
+        }
+
+        receive(activity)
+        compose.runOnIdle { assertEquals(POST, link) }
+        compose.runOnIdle { account = 5 }
+        compose.runOnIdle { assertEquals(null to POST, link to activity.intent.dataString) }
+    }
+
+    @Test
+    fun aLinkFollowedDoesNotOpenTheNextTask() {
+        var consume = {}
+        lateinit var activity: ComponentActivity
+
+        compose.setContent {
+            activity = LocalActivity.current as ComponentActivity
+            consume = rememberAppLink(accountId = 5).second
+        }
+
+        receive(activity)
+        compose.runOnIdle { consume() }
+        compose.runOnIdle { assertNull(activity.intent.data) }
+    }
+
+    private fun receive(activity: ComponentActivity) = compose.runOnIdle {
+        InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity,
+            Intent(Intent.ACTION_VIEW, POST.toUri()))
     }
 
     @Test
