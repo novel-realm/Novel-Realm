@@ -6,6 +6,12 @@ import com.novelrealm.mobile.BuildConfig
 import com.novelrealm.mobile.core.data.chaptercache.CacheFolders
 import com.novelrealm.mobile.core.data.chaptercache.ChapterCache
 import com.novelrealm.mobile.core.data.download.manager.Downloads
+import com.novelrealm.mobile.core.data.extension.manager.ExtensionDownloads
+import com.novelrealm.mobile.core.data.extension.manager.ExtensionFiles
+import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
+import com.novelrealm.mobile.core.data.extension.manager.ExtensionTools
+import com.novelrealm.mobile.core.data.extension.repos.RepositoryFiles
+import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
 import com.novelrealm.mobile.core.data.link.LinkReason
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationParts
@@ -28,6 +34,8 @@ import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.bundledExtensions
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.ExtensionSources
+import com.novelrealm.mobile.core.data.source.registry.SiteSources
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.registry.readsSite
@@ -114,10 +122,24 @@ internal class ExtensionsGraph(
 
         val stubs: (SiteDefinition) -> Unit = { sourcePreferences.rememberExtension(it.key, it.name, it.language) }
 
-        SourceRegistry(indexRepository.catalog, sourcePreferences.addedExtensions.stateIn(scope), factory, scope,
-            indexRepository::current, stubs)
+        val sites = SiteSources(indexRepository.catalog, sourcePreferences.addedExtensions.stateIn(scope), factory,
+            scope, indexRepository::current, stubs)
+
+        SourceRegistry(sites, ExtensionSources(manager), indexRepository.catalog, scope)
             .also { scope.registerSourceHeaders(it.sources, network.headers) }
     }
+
+    // An engine per format, in the order a list is offered to them.
+    private val extensionTools by lazy {
+        val root = File(folders.noBackup, "repositories")
+
+        ExtensionTools(ExtensionFiles(File(root, "installed")), RepositoryFiles(root),
+            ExtensionDownloads(network.client, Dispatchers.IO), engines = emptyList())
+    }
+
+    val manager: ExtensionManager by lazy { ExtensionManager(extensionTools, scope, Dispatchers.IO) }
+
+    val repositories: RepositoryStore by lazy { RepositoryStore(extensionTools, manager, Dispatchers.IO) }
 
     // As Mihon's: the entries in the cache folder, which the system may clear, their indexes out of it.
     val chapterCache: ChapterCache by lazy {

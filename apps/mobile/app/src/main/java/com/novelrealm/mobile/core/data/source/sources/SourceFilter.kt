@@ -20,7 +20,7 @@ data class SourceFilter(
      * content filter leaves out.
      */
     fun offers(source: CatalogueSource, registry: SourceRegistry): Boolean =
-        source.lang in languages && registry.siteOf(source.id)?.contentRating !in hiddenRatings
+        source.lang in languages && registry.cardOf(source.id)?.rating !in hiddenRatings
 
     /** Whether the member hid [source] by hand: Mihon's disabled sources. */
     fun hides(source: CatalogueSource): Boolean = source.id.toString() in hiddenSources

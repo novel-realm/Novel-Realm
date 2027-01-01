@@ -105,8 +105,9 @@ class CandidateRepository(
         return targetSources().map { it.entry }.filter { it.id in chosen }.sortedBy { chosen.indexOf(it.id) }
     }
 
-    /** The name the index gives the site [key], the key itself when the index lists no such site. */
-    suspend fun siteName(key: String): String = index.current().sites.firstOrNull { it.key == key }?.name ?: key
+    /** The name of the site or of the extension [key], the key itself when nothing at hand names it. */
+    suspend fun siteName(key: String): String =
+        index.current().sites.firstOrNull { it.key == key }?.name ?: registry.ofSite(key)?.name ?: key
 
     /**
      * The title of [novel] and the alternative titles its source lists, read from the site of its edition whether the
@@ -134,7 +135,7 @@ class CandidateRepository(
         }.getOrNull() ?: return null
 
         // A novel is known by the key of the family of its site, which the language variants of the site share
-        val sameEdition = registry.siteOf(sourceId)?.let { index.current().familyOf(it.key) } == novel.siteKey &&
+        val sameEdition = registry.cardOf(sourceId)?.family == novel.siteKey &&
             urlWithoutDomain(found.url) == urlWithoutDomain(novel.address)
 
         return if (sameEdition) null else registry.get(sourceId)?.let { source ->

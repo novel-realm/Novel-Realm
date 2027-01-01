@@ -292,7 +292,7 @@ class AppContainer(context: Context) {
     private val syncSignals: SyncSignals = SyncSignals({ sync.dirtySignal.dirty() }, { sync.scheduler.requestSync() })
 
     // Lazy: the graph starts a job that reaches the preferences, which reach this graph back, on another thread.
-    val database by lazy { DatabaseGraph(appContext, appScope, syncSignals) { extensions.indexRepository.catalog } }
+    val database by lazy { DatabaseGraph(appContext, appScope, syncSignals) { extensions.sourceRegistry.rows } }
 
     // The sync of the reading database, the switch of profile, and their jobs.
     val sync: SyncGraph by lazy {
@@ -369,6 +369,8 @@ class AppContainer(context: Context) {
     val siteBrowsingStore get() = extensions.browsingStore
     val extensionIndexRepository get() = extensions.indexRepository
     val sourceRegistry get() = extensions.sourceRegistry
+    val extensionManager get() = extensions.manager
+    val repositoryStore get() = extensions.repositories
     val sourceListRepository get() = extensions.sourceListRepository
     val extensionListRepository get() = extensions.extensionListRepository
     val explorer by lazy { explorer(extensions, database, interactors) }

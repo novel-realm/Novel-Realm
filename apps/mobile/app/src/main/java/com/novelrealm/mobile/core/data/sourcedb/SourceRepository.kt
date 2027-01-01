@@ -15,8 +15,8 @@ package com.novelrealm.mobile.core.data.sourcedb
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.SourceRow
 import com.novelrealm.mobile.core.database.Source
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
 
@@ -49,26 +49,26 @@ class SourceRepository(private val handler: DatabaseHandler) {
         getSource(sourceId)?.let { HttpSource.generateId(it.family) } ?: sourceId
 
     /**
-     * Stores every site of [catalog], completing the stubs a pull made, and turns the sites it no longer lists into
-     * stubs. An empty catalog, before the first index loads, changes nothing.
+     * Stores every source of [rows], completing the stubs a pull made, and turns the sources no longer there into
+     * stubs. No rows at all, before the sources were read, change nothing.
      */
-    suspend fun storeCatalog(catalog: ExtensionCatalog) {
-        if (catalog.sites.isEmpty()) return
+    suspend fun store(rows: List<SourceRow>) {
+        if (rows.isEmpty()) return
 
         handler.write {
             val queries = database.sourceQueries
 
-            catalog.sites.forEach { site ->
+            rows.forEach { row ->
                 queries.upsert(
-                    id = HttpSource.generateId(site.key),
-                    key = site.key,
-                    family = catalog.familyOf(site.key),
-                    name = site.name,
-                    language = site.language,
+                    id = HttpSource.generateId(row.key),
+                    key = row.key,
+                    family = row.family,
+                    name = row.name,
+                    language = row.language,
                 )
             }
 
-            queries.markUninstalled(catalog.sites.map { it.key })
+            queries.markUninstalled(rows.map { it.key })
         }
     }
 

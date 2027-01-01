@@ -63,7 +63,7 @@ import com.novelrealm.mobile.core.data.history.HistoryRepository
 import com.novelrealm.mobile.core.data.link.LinkRepository
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.novel.NovelRepository
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
+import com.novelrealm.mobile.core.data.source.registry.SourceRow
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.sync.SyncRepository
 import com.novelrealm.mobile.core.data.syncgraph.SyncDatabase
@@ -77,7 +77,7 @@ import com.novelrealm.mobile.core.database.write.NovelWriteLocks
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -94,7 +94,7 @@ class DatabaseGraph(
     context: Context,
     scope: CoroutineScope,
     val signals: SyncSignals,
-    catalog: () -> StateFlow<ExtensionCatalog>,
+    sources: () -> Flow<List<SourceRow>>,
 ) {
 
     private val appContext: Context = context.applicationContext
@@ -140,8 +140,8 @@ class DatabaseGraph(
 
     init {
         scope.launch {
-            combine(profiles.session.filterNotNull(), catalog()) { _, sites -> sites }
-                .collectLatest { sourceRepository.storeCatalog(it) }
+            combine(profiles.session.filterNotNull(), sources()) { _, rows -> rows }
+                .collectLatest { sourceRepository.store(it) }
         }
     }
 }

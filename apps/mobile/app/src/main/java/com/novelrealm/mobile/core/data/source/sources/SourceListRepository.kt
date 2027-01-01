@@ -16,8 +16,8 @@ package com.novelrealm.mobile.core.data.source.sources
 
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.getAndSet
 import com.novelrealm.mobile.core.preference.store.toggle
@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.map
 /** The sources of the extensions the member added, and the choices that filter them: languages, pins, hidden ones. */
 class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferences) {
 
-    private val sources: Flow<List<Pair<CatalogueSource, ExtensionIcon?>>> =
+    private val sources: Flow<List<Pair<CatalogueSource, SiteIcon?>>> =
         combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
 
     val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatings.changes()
@@ -84,7 +84,7 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
      */
     fun sourcesOf(key: String): Flow<List<ExtensionSource>> =
         combine(preferences.disabledSources.changes(), sources) { hidden, sources ->
-            sources.filter { (source, _) -> registry.siteOf(source.id)?.key == key }
+            sources.filter { (source, _) -> registry.cardOf(source.id)?.key == key }
                 .map { (source, icon) ->
                     ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden)
                 }
@@ -108,5 +108,5 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
     fun toggleLanguage(language: String) = preferences.enabledLanguages.toggle(language)
 }
 
-private fun CatalogueSource.entry(pinned: Set<String>, icon: ExtensionIcon?) =
+private fun CatalogueSource.entry(pinned: Set<String>, icon: SiteIcon?) =
     SourceEntry(id, name, lang, supportsLatest, pinned = id.toString() in pinned, icon = icon)
