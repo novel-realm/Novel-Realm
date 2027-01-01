@@ -193,6 +193,8 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             pushComponents.start()
             appContainer.appScope.launch { appContainer.composer.sweepImages(startedAt) }
             appContainer.appScope.launch { appContainer.extensionIndexRepository.refreshWhenDue() }
+            appContainer.extensionUpdates.start()
+            appContainer.appScope.launch { appContainer.extensionUpdates.check() }
             // The queue of the profile comes back, and the reader's text cache is cleared when the settings ask
             appContainer.appScope.launch { appContainer.downloads }
             appContainer.appScope.launch { appContainer.novelPages.followSignIn() }
@@ -222,6 +224,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         createPushChannels(localized)
         createDownloadChannels(localized)
         appContainer.libraryUpdates.createChannels()
+        appContainer.extensionUpdates.createChannel()
     }
 
     /** Plan 2.12's one line after a first sign-in: the reading of this phone joined the account. */

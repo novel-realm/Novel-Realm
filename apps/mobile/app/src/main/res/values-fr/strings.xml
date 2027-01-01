@@ -540,6 +540,12 @@
     <string name="notification_download_errors_channel_title">Erreurs de téléchargement</string>
     <string name="notification_link_lane_channel_title">Liens avec la communauté</string>
     <string name="notification_link_lane_message">Liaison de vos romans avec la communauté</string>
+    <string name="notification_extension_updates_channel_title">Mises à jour des extensions</string>
+    <plurals name="notification_extension_updates_title">
+        <item quantity="one">%1$d mise à jour d’extension disponible</item>
+        <item quantity="many">%1$d mises à jour d’extensions disponibles</item>
+        <item quantity="other">%1$d mises à jour d’extensions disponibles</item>
+    </plurals>
     <string name="notification_download_title">Téléchargement</string>
     <string name="notification_download_paused_title">En pause</string>
     <string name="notification_download_paused_message">Téléchargement en pause</string>

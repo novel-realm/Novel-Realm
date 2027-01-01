@@ -100,7 +100,18 @@ class RepositoryStore(
     }
 
     /** Asks every repository for its list again; false when one did not answer, whose last list stays. */
-    suspend fun refresh(): Boolean {
+    suspend fun refresh(): Boolean = askAll().all { it != null }
+
+    /** As [refresh], when the last one is more than a day old; whether it asked and one of them answered. */
+    suspend fun refreshWhenDue(): Boolean {
+        val checked = withContext(ioDispatcher) { files.checkedAt }
+        val due = checked == null || clock() - checked !in 0 until CHECK_INTERVAL_MILLIS
+
+        return due && read().isNotEmpty() && askAll().any { it != null }
+    }
+
+    /** The new list of each repository, null for one that did not answer. */
+    private suspend fun askAll(): Collection<String?> {
         val all = read()
 
         withContext(ioDispatcher) { files.checkedAt = clock() }
@@ -112,17 +123,7 @@ class RepositoryStore(
             current.onEach { repository -> answers[repository.key]?.let { files.keepList(repository.key, it) } }
         }
 
-        return answers.values.all { it != null }
-    }
-
-    /** As [refresh], when the last one is more than a day old; whether it asked. */
-    suspend fun refreshWhenDue(): Boolean {
-        val checked = withContext(ioDispatcher) { files.checkedAt }
-        val due = checked == null || clock() - checked !in 0 until CHECK_INTERVAL_MILLIS
-
-        if (due && read().isNotEmpty()) refresh()
-
-        return due
+        return answers.values
     }
 
     private suspend fun newListOf(repository: ExtensionRepository): String? =

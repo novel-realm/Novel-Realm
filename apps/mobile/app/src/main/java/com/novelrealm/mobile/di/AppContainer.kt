@@ -374,6 +374,7 @@ class AppContainer(context: Context) {
     val sourceRegistry get() = extensions.sourceRegistry
     val extensionManager get() = extensions.manager
     val repositoryStore get() = extensions.repositories
+    val extensionUpdates get() = extensions.updates
     val sourceListRepository get() = extensions.sourceListRepository
     val extensionListRepository get() = extensions.extensionListRepository
     val explorer by lazy { explorer(extensions, database, interactors) }

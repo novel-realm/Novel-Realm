@@ -89,7 +89,8 @@ class NotificationDestinationsTest {
     @Test
     fun anAlertAboutSeveralThingsLeadsToTheirList() {
         val places = mapOf(AlertPlace.Bell to InboxRoute, AlertPlace.Messages to MailboxRoute(),
-            AlertPlace.NewChapters to ShellPlace.NewChapters, AlertPlace.DownloadQueue to DownloadQueueRoute)
+            AlertPlace.NewChapters to ShellPlace.NewChapters, AlertPlace.DownloadQueue to DownloadQueueRoute,
+            AlertPlace.Extensions to ShellPlace.Extensions)
 
         assertEquals(places, AlertPlace.entries.associateWith { destinationOf(PushTarget.of(it)) })
     }

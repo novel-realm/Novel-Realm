@@ -37,6 +37,8 @@ enum class ShadeChannel(val id: String, val group: ShadeChannelGroup, @StringRes
     DOWNLOAD_PROGRESS("downloader_progress", LIBRARY, R.string.notification_downloads_channel_title, IMPORTANCE_LOW),
     DOWNLOAD_ERRORS("downloader_error", LIBRARY, R.string.notification_download_errors_channel_title, IMPORTANCE_LOW),
     LINK_LANE("link_lane", LIBRARY, R.string.notification_link_lane_channel_title, IMPORTANCE_LOW),
+    EXTENSION_UPDATES("extension_updates", LIBRARY, R.string.notification_extension_updates_channel_title,
+        IMPORTANCE_DEFAULT),
 
     MENTION("mention", PUBLICATIONS, R.string.notification_channel_mention_title, IMPORTANCE_HIGH),
     COMMENT_REPLY("social", PUBLICATIONS, R.string.notification_channel_social_title, IMPORTANCE_HIGH),

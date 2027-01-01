@@ -1,5 +1,8 @@
 package com.novelrealm.mobile.feature.explore.catalog
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -64,8 +68,7 @@ class ExploreScreenScreenshotTest {
 
     private val navigation = ExploreNavigation({ _, _ -> }, {}, {}, { _, _ -> }, onExtensionDetails = { details += it })
 
-    @Test
-    fun theSourcesGroupThePinnedOnesAboveTheLanguagesAndTheExtensionsListTheIndex() {
+    private fun provideModels() {
         val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "fr")
         val extensions = ExtensionsFixture(SITES, folder.root, sites)
         val registry = extensions.registry(preferences.addedExtensions, CoroutineScope(sites))
@@ -81,6 +84,28 @@ class ExploreScreenScreenshotTest {
         screenshots.provide(ExtensionsViewModel::class.java,
             ExtensionsViewModel(ExtensionListRepository(extensions.index, preferences)))
         screenshots.provide(MigrateSourcesViewModel::class.java, migrateModel(preferences, registry))
+    }
+
+    @Test
+    fun aNotificationOfTheUpdatesTurnsToTheExtensionsOnce() {
+        val asked = mutableStateOf(false)
+
+        provideModels()
+        screenshots.show {
+            ExploreScreen(navigation.copy(extensions = asked.value, onExtensions = { asked.value = false }))
+        }
+
+        val tab = screenshots.compose.onNodeWithText("Extensions").assertIsNotSelected()
+
+        asked.value = true
+
+        tab.assertIsSelected()
+        assertFalse(asked.value)
+    }
+
+    @Test
+    fun theSourcesGroupThePinnedOnesAboveTheLanguagesAndTheExtensionsListTheIndex() {
+        provideModels()
 
         screenshots.capture("explore-sources", { screenshots.compose.onAllNodes(hasText("Tidewater Tales"))
             .fetchSemanticsNodes().isNotEmpty() }) { ExploreScreen(navigation) }

@@ -26,8 +26,10 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -88,6 +90,15 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
     val migrate = remember(navigation, pager) {
         MigrateSourcesNavigation(navigation.onMigrateSource,
             navigation.scrollToTop.whileShown(ExploreTab.Migrate, pager))
+    }
+
+    val extensionsShown by rememberUpdatedState(navigation.onExtensions)
+
+    LaunchedEffect(navigation.extensions) {
+        if (navigation.extensions) {
+            pager.scrollToPage(ExploreTab.Extensions.ordinal)
+            extensionsShown()
+        }
     }
 
     NrToast(extensions.notices) { id ->

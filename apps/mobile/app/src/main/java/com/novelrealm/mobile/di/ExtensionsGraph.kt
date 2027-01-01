@@ -12,6 +12,9 @@ import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionTools
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryFiles
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
+import com.novelrealm.mobile.core.data.extension.updates.ExtensionUpdateNotifier
+import com.novelrealm.mobile.core.data.extension.updates.ExtensionUpdates
+import com.novelrealm.mobile.core.data.language.LocalizedContext
 import com.novelrealm.mobile.core.data.link.LinkReason
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationParts
@@ -134,6 +137,9 @@ internal class ExtensionsGraph(
         SourceRegistry(sites, ExtensionSources(manager), indexRepository.catalog, scope)
     }
 
+    /** What each source reads its site with, for its images and the pages the WebView opens. */
+    val sourceClients: SourceClients by lazy { RegisteredSourceClients(indexRepository.catalog, sourceRegistry) }
+
     // An engine per format, in the order a list is offered to them.
     private val extensionTools by lazy {
         val root = File(folders.noBackup, "repositories")
@@ -146,8 +152,9 @@ internal class ExtensionsGraph(
 
     val repositories: RepositoryStore by lazy { RepositoryStore(extensionTools, manager, Dispatchers.IO) }
 
-    /** What each source reads its site with, for its images and the pages the WebView opens. */
-    val sourceClients: SourceClients by lazy { RegisteredSourceClients(indexRepository.catalog, sourceRegistry) }
+    val updates by lazy {
+        ExtensionUpdates(repositories, manager, ExtensionUpdateNotifier(LocalizedContext(appContext)), scope)
+    }
 
     // As Mihon's: the entries in the cache folder, which the system may clear, their indexes out of it.
     val chapterCache: ChapterCache by lazy {
