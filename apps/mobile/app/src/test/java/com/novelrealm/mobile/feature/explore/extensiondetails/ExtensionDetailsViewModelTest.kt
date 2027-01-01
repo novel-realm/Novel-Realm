@@ -171,7 +171,7 @@ class ExtensionDetailsViewModelTest {
         model.onAction(ExtensionDetailsAction.Remove)
         runCurrent()
 
-        assertEquals("LNReader", shown.extension?.repository)
+        assertEquals("LNReader", shown.extension?.repository?.title)
         assertEquals(listOf(true), shown.sources.map { it.configurable })
         assertTrue(model.uiState.value.removed)
         assertEquals(0, phone.manager.installed().size)

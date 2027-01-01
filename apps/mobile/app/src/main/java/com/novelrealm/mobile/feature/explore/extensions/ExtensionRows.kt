@@ -145,7 +145,7 @@ private val ExtensionButton.icon: ImageVector
 /** The repository of the extension where the row names it, on a line of its own as Mihon's store, then its metadata. */
 @Composable
 private fun supportingText(item: ExtensionListItem.Item): String =
-    listOfNotNull(item.extension.repository.takeIf { item.namesRepository }, extensionMetadata(item))
+    listOfNotNull(item.extension.repository?.title.takeIf { item.namesRepository }, extensionMetadata(item))
         .filter { it.isNotEmpty() }.joinToString("\n")
 
 /**

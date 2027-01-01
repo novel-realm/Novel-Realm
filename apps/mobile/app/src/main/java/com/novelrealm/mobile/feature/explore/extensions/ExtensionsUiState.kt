@@ -113,7 +113,7 @@ private fun List<ExtensionListItem>.under(header: ExtensionListItem): List<Exten
 private fun Extensions.alike(): Set<String> {
     val all = updates + added + available
 
-    if (all.mapNotNull { it.repository }.distinct().size > 1) return all.map { it.key }.toSet()
+    if (all.mapNotNull { it.repository?.key }.distinct().size > 1) return all.map { it.key }.toSet()
 
     return all.groupBy { it.name.lowercase() to it.language }.values.filter { it.size > 1 }.flatten()
         .map { it.key }.toSet()

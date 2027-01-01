@@ -1,12 +1,13 @@
 package com.novelrealm.mobile.core.data.source.extensions
 
 import com.novelrealm.mobile.core.data.extension.identity.isExtensionName
+import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 
 /**
- * An extension as the list of extensions shows it: a site of the index of the app, or an extension of the repository
- * the member added under the title [repository]. [unavailable] says why this build cannot read a site, such as a newer
+ * An extension as the list of extensions shows it: a site of the index of the app, or an extension of a [repository]
+ * the member added. [unavailable] says why this build cannot read a site, such as a newer
  * engine than it has, and [failure] why the program of an extension does not start; [adult] marks one that holds adult
  * novels, as Mihon's « 18+ »; [obsolete] marks one the member added that left its list, Mihon's obsolete extension;
  * [icon] is its logo; [version] is the revision of a site file, unknown for a site the app cannot read, or the version
@@ -22,7 +23,7 @@ data class ExtensionItem(
     val obsolete: Boolean = false,
     val icon: SiteIcon? = null,
     val version: String? = null,
-    val repository: String? = null,
+    val repository: ExtensionRepository? = null,
     val failure: String? = null,
 ) {
     /** Whether an added extension can be read: a site off the index has no file, an extension keeps its program. */

@@ -168,7 +168,7 @@ class ExtensionListRepositoryTest {
 
         assertEquals(listOf("Nihon", "Zeta"), extensions.added.map { it.name })
         assertEquals(listOf("Alpha", "Delta", "Future", "Lumière", "Moon"), extensions.available.map { it.name })
-        assertEquals(listOf("LNReader", null), extensions.added.map { it.repository })
+        assertEquals(listOf("LNReader", null), extensions.added.map { it.repository?.title })
         assertEquals(setOf("zeta", "lnreader:nihon"), repository.addedExtensions.first())
     }
 

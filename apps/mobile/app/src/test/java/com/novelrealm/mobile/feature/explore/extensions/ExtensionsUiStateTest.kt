@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.feature.explore.extensions
 
 import com.novelrealm.mobile.core.data.extension.manager.InstallStep
+import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.extensions.Extensions
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
@@ -19,7 +20,7 @@ private val LUMIERE = ExtensionItem("lumiere", "Lumière", "fr", "https://lumier
 private val MULTI = ExtensionItem("multi", "Multi", "all", "https://polyglot.example.org")
 private val TOKYO = ExtensionItem("tokyo", "Tokyo", "ja", "https://tokyo.example.org")
 private val DELTA = ExtensionItem("lnreader:delta", "Delta", "en", "https://delta.example.org", version = "1.0.0",
-    repository = "LNReader")
+    repository = ExtensionRepository("lnreader", "https://example.org/list", "LNReader", "test"))
 
 class ExtensionsUiStateTest {
 
@@ -101,7 +102,8 @@ class ExtensionsUiStateTest {
 
     @Test
     fun theRowsNameTheirRepositoryOnceThereAreSeveral() {
-        val other = DELTA.copy(key = "other:moon", name = "Moon", repository = "someone/plugins")
+        val repository = ExtensionRepository("other", "https://example.com/list", "someone/plugins", "test")
+        val other = DELTA.copy(key = "other:moon", name = "Moon", repository = repository)
 
         assertEquals(emptyList<String>(), named(Extensions(available = listOf(ALPHA, DELTA))))
         assertEquals(listOf("Alpha", "Delta", "Moon"), named(Extensions(available = listOf(ALPHA, DELTA, other))))
@@ -109,7 +111,7 @@ class ExtensionsUiStateTest {
 
     @Test
     fun aSiteReadTwiceNamesTheRepositoryOfEachRow() {
-        val twin = ALPHA.copy(key = "lnreader:alpha", repository = "LNReader")
+        val twin = ALPHA.copy(key = "lnreader:alpha", repository = DELTA.repository)
 
         assertEquals(listOf("Alpha", "Alpha"),
             named(Extensions(added = listOf(ALPHA), available = listOf(twin, DELTA))))

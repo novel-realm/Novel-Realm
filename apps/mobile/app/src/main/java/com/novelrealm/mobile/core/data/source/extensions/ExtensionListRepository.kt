@@ -18,6 +18,7 @@ package com.novelrealm.mobile.core.data.source.extensions
 import com.novelrealm.mobile.core.data.extension.identity.isExtensionName
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
 import com.novelrealm.mobile.core.data.extension.manager.InstallStep
+import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
@@ -78,11 +79,11 @@ class ExtensionListRepository(
                 available = others.filter { it.language in filter.languages })
         }
 
-    private val titles: Flow<Map<String, String>> = repositories.repositories.onStart { repositories.read() }
-        .filterNotNull().map { all -> all.associate { it.key to it.title } }
+    private val byKey: Flow<Map<String, ExtensionRepository>> = repositories.repositories
+        .onStart { repositories.read() }.filterNotNull().map { all -> all.associateBy { it.key } }
 
-    private val ofRepositories: Flow<Extensions> = combine(manager.listed, manager.loaded.filterNotNull(), titles,
-        filter) { listed, installed, titles, filter -> RepositoryExtensions(listed, installed, titles).shown(filter) }
+    private val ofRepositories: Flow<Extensions> = combine(manager.listed, manager.loaded.filterNotNull(), byKey,
+        filter) { listed, installed, byKey, filter -> RepositoryExtensions(listed, installed, byKey).shown(filter) }
 
     val extensions: Flow<Extensions> = combine(sites, ofRepositories) { sites, others ->
         Extensions(others.updates.sortedWith(byName), (sites.added + others.added).sortedWith(byName),

@@ -16,17 +16,18 @@ import com.novelrealm.mobile.core.data.extension.engine.ExtensionOffer
 import com.novelrealm.mobile.core.data.extension.manager.ListedExtension
 import com.novelrealm.mobile.core.data.extension.manager.LoadedExtension
 import com.novelrealm.mobile.core.data.extension.manager.updatesOf
+import com.novelrealm.mobile.core.data.extension.repos.ExtensionRepository
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.siteicon.LinkedIcon
 
 /** What the member lets Explorer offer: the [languages] enabled, less the ratings hidden. */
 internal data class ExtensionFilter(val languages: Set<String>, val hiddenRatings: Set<ContentRating>)
 
-/** The extensions the repositories list and those installed, with the title of each repository by its key. */
+/** The extensions the repositories list and those installed, with the repositories by their key. */
 internal class RepositoryExtensions(
     private val listed: List<ListedExtension>,
     private val installed: List<LoadedExtension>,
-    private val titles: Map<String, String>,
+    private val repositories: Map<String, ExtensionRepository>,
 ) {
 
     fun shown(filter: ExtensionFilter): Extensions {
@@ -37,17 +38,17 @@ internal class RepositoryExtensions(
             .partition { it.key in updates }
 
         return Extensions(toUpdate, upToDate, listed.filter { it.name !in here && filter.offers(it.offer) }
-            .map { it.offer.item(it.name, titles[it.repository]) })
+            .map { it.offer.item(it.name, repositories[it.repository]) })
     }
 
     private fun ExtensionFilter.offers(offer: ExtensionOffer) =
         offer.language in languages && offer.rating !in hiddenRatings
 
     private fun LoadedExtension.item(obsolete: Boolean) =
-        extension.offer.item(extension.name, titles[extension.repository])
+        extension.offer.item(extension.name, repositories[extension.repository])
             .copy(obsolete = obsolete, failure = failure)
 
-    private fun ExtensionOffer.item(name: String, repository: String?) =
+    private fun ExtensionOffer.item(name: String, repository: ExtensionRepository?) =
         ExtensionItem(name, title, language, site, adult = rating != ContentRating.SAFE,
             icon = icon?.let(::LinkedIcon), version = version, repository = repository)
 }
