@@ -2,9 +2,10 @@ package com.novelrealm.mobile.core.data.extension.manager
 
 import com.novelrealm.mobile.core.data.source.LoopbackSite
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -21,6 +22,7 @@ class ExtensionDownloadsTest {
 
     private val over = CountDownLatch(1)
     private val reading = CompletableDeferred<Unit>()
+    private val ioDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
     /** Sends the first letters of a file, then keeps the phone waiting for the rest. */
     private val site = LoopbackSite { exchange ->
@@ -40,12 +42,13 @@ class ExtensionDownloadsTest {
     fun close() {
         over.countDown()
         site.close()
+        ioDispatcher.close()
     }
 
     @Test
     fun aDownloadGivenUpStopsInTheMiddleOfTheFile() = runBlocking {
         val download = launch {
-            ExtensionDownloads(client, Dispatchers.IO).text("${site.address("localhost")}/alpha")
+            ExtensionDownloads(client, ioDispatcher).text("${site.address("localhost")}/alpha")
         }
 
         reading.await()
