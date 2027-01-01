@@ -50,9 +50,10 @@ sealed interface Preference {
         override val subtitle: String? get() = setting.subtitle
     }
 
+    /** A text typed in a dialog; a [secret], such as a password, is never shown, nor found by the search. */
     data class EditText(override val title: String, val value: String, val onChange: (String) -> Unit,
-        override val visible: Boolean = true) : Item {
-        override val subtitle: String get() = value
+        val secret: Boolean = false, override val visible: Boolean = true) : Item {
+        override val subtitle: String? get() = value.takeUnless { secret }
     }
 
     /** A note under the settings it explains; the search skips it. */
