@@ -33,7 +33,8 @@ class ImageCallsTest {
     private val source = Recorder()
     private val sourceHeaders = headersOf("Referer", "https://novels.example/", "User-Agent", "Chrome/150")
 
-    private val calls = ImageCalls(API_HOST, api, sites, SourceAt("novels.example", SourceClient(source, sourceHeaders)))
+    private val calls = ImageCalls(API_HOST, api, sites,
+        SourceAt("novels.example", SourceClient(source, sourceHeaders)))
 
     private fun image(url: String, vararg headers: Pair<String, String>) =
         Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()

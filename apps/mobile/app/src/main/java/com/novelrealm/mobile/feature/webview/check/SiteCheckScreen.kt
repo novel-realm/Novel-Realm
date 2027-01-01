@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
@@ -23,6 +24,8 @@ import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
 import com.novelrealm.mobile.core.designsystem.frame.NrScreen
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
+import com.novelrealm.mobile.core.designsystem.sheet.DialogSystemBars
+import com.novelrealm.mobile.core.designsystem.theme.materialDark
 import com.novelrealm.mobile.feature.webview.page.WebPage
 import com.novelrealm.mobile.feature.webview.page.WebPageEvents
 import com.novelrealm.mobile.feature.webview.page.WebPageState
@@ -39,16 +42,14 @@ private val LOOK_EVERY = 1.seconds
  * closes by itself once they did; the cross and the back gesture leave it, and that request then fails.
  */
 @Composable
-fun SiteCheckScreen(modifier: Modifier = Modifier) = SiteCheckScreen(viewModel(factory = SiteCheckViewModel.Factory),
-    modifier)
-
-@Composable
-internal fun SiteCheckScreen(viewModel: SiteCheckViewModel, modifier: Modifier = Modifier) {
+internal fun SiteCheckScreen(modifier: Modifier = Modifier,
+    viewModel: SiteCheckViewModel = viewModel(factory = SiteCheckViewModel.Factory)) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = uiState.page ?: return
     val leave = { viewModel.onAction(SiteCheckAction.Leave) }
 
     Dialog(leave, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogSystemBars(materialDark(), navigationColor = null)
         key(state.url) { CheckPage(state, viewModel::onAction, modifier) }
     }
 }
@@ -56,14 +57,15 @@ internal fun SiteCheckScreen(viewModel: SiteCheckViewModel, modifier: Modifier =
 @Composable
 private fun CheckPage(state: WebViewUiState, onAction: (SiteCheckAction) -> Unit, modifier: Modifier = Modifier) {
     val page = rememberWebPageState()
-    val leave = { onAction(SiteCheckAction.Leave) }
+    val currentOnAction by rememberUpdatedState(onAction)
+    val leave = { currentOnAction(SiteCheckAction.Leave) }
     val events = remember { WebPageEvents({ _, _ -> }, {}, leave) }
     val title = stringResource(R.string.webview_site_check_title, state.url.toUri().host.orEmpty())
 
     LaunchedEffect(page) {
         while (true) {
             delay(LOOK_EVERY)
-            page.content()?.let { (url, html) -> onAction(SiteCheckAction.PageRead(url, html)) }
+            page.content()?.let { (url, html) -> currentOnAction(SiteCheckAction.PageRead(url, html)) }
         }
     }
 

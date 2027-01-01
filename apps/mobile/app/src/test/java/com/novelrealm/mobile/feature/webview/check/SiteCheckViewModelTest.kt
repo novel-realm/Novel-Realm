@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.feature.webview.check
 
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
-import com.novelrealm.mobile.core.sitenetwork.checks.MemberCheck
+import com.novelrealm.mobile.core.sitenetwork.checks.MemberCheckStore
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteCheck
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
@@ -38,11 +38,11 @@ class SiteCheckViewModelTest {
     private val network = SiteNetwork(SiteNetworkConfig(context, File(context.cacheDir, "sites"), null,
         SiteUserAgent({ 150 }))).also { it.cookieJar.removeAll() }
 
-    private val memberCheck = MemberCheck(network.cookieJar, { 0 }) { true }
+    private val memberCheck = MemberCheckStore(network.cookieJar, { 0 }, mainDispatcher.dispatcher) { true }
 
     private val viewModel by lazy {
         SiteCheckViewModel(memberCheck, SiteBrowsingStore(context, network, mainDispatcher.dispatcher,
-            mainDispatcher.dispatcher), mainDispatcher.dispatcher)
+            mainDispatcher.dispatcher))
     }
 
     private fun TestScope.ask(userAgent: String?) =

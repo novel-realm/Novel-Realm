@@ -139,7 +139,8 @@ data class ReaderUiState(
 
         return copy(isLoading = false, loadingAdjacent = false, failure = null, chapter = chapter.withText(content),
             novel = ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
-            sourceId = novel.source, language = opened.language, viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
+            sourceId = novel.source, language = opened.language,
+            viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
             opening = opening, pulled = null,
             isBookmarked = chapter.bookmark, isRead = chapter.read, community = ChapterCommunity(Community.CONNECTING),
             anchors = null, passage = null, thread = null,

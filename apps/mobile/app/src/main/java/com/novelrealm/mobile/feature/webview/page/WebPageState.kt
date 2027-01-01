@@ -44,6 +44,7 @@ import com.novelrealm.mobile.core.sitenetwork.checks.isCloudflarePage
 import com.novelrealm.mobile.core.sitenetwork.webview.html
 import com.novelrealm.mobile.core.sitenetwork.webview.setDefaultSettings
 import com.novelrealm.mobile.core.sitenetwork.webview.setUserAgent
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,10 +90,9 @@ internal class WebPageState(private var saved: Bundle? = null) {
 
     /** The address and the HTML of the page, null while it loads and when it could not. */
     suspend fun content(): Pair<String, String>? {
-        val webView = view?.takeUnless { loading || failed } ?: return null
-        val url = webView.url ?: return null
+        val webView = view?.takeUnless { loading || failed }
 
-        return url to webView.html()
+        return webView?.url?.let { it to webView.html() }
     }
 
     internal fun attach(webView: WebView?) {
@@ -178,11 +178,7 @@ private class PageClient(
     override fun onPageFinished(view: WebView, url: String?) {
         page.follow(view, loading = false)
         url?.let { events.onPage(it, view.title) }
-        scope.launch {
-            val html = view.html()
-
-            events.onChecked(withContext(Dispatchers.Default) { isCloudflarePage(html) })
-        }
+        scope.launch { events.onChecked(view.holdsCloudflare()) }
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -230,3 +226,9 @@ private fun WebViewUiState.headersFor(url: String): Map<String, String> =
     headers.takeIf { url.toUri().host == route.url.toUri().host }.orEmpty()
 
 private fun Map<String, String>.userAgent(): String? = entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
+
+private suspend fun WebView.holdsCloudflare(worker: CoroutineDispatcher = Dispatchers.Default): Boolean {
+    val html = html()
+
+    return withContext(worker) { isCloudflarePage(html) }
+}

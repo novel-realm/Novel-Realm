@@ -12,7 +12,8 @@ class CheckPageTest {
 
     @Test
     fun aCheckIsKnownByItsTitleWhateverItsCaseAndTheSpacesAround() {
-        val titles = listOf("Just a moment...", " Un instant... ", "BOT VERIFICATION", "Attention Required! | Cloudflare",
+        val titles = listOf("Just a moment...", " Un instant... ", "BOT VERIFICATION",
+            "Attention Required! | Cloudflare",
             "Access denied | novels.example used Cloudflare to restrict access")
 
         assertEquals(titles, titles.filter { isCheckPage(page(it)) })

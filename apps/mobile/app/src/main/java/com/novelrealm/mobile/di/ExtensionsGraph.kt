@@ -42,7 +42,7 @@ import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.data.startup.AppFolders
 import com.novelrealm.mobile.core.preference.settings.NetworkPreferences
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
-import com.novelrealm.mobile.core.sitenetwork.checks.MemberCheck
+import com.novelrealm.mobile.core.sitenetwork.checks.MemberCheckStore
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.images.ImageCalls
@@ -94,12 +94,12 @@ internal class ExtensionsGraph(
     }
 
     /** The check of a site the member is asked to pass, which the root of the app shows. */
-    val memberCheck: MemberCheck by lazy {
-        MemberCheck(network.cookieJar) { isShown() && WebViewSupport.isAvailable(appContext) }
+    val memberCheckStore: MemberCheckStore by lazy {
+        MemberCheckStore(network.cookieJar) { isShown() && WebViewSupport.isAvailable(appContext) }
     }
 
     /** What an extension asks when its site answers with a check. A step that comes first is tried first. */
-    val siteChecks: SiteChecks by lazy { SiteChecks(listOf(memberCheck), scope) }
+    val siteChecks: SiteChecks by lazy { SiteChecks(listOf(memberCheckStore), scope) }
 
     val browsingStore: SiteBrowsingStore by lazy {
         SiteBrowsingStore(appContext, network, Dispatchers.Main, Dispatchers.IO)
@@ -163,7 +163,7 @@ internal class ExtensionsGraph(
 
     val migrationPickStore by lazy { MigrationPickStore() }
 
-    /** The calls of the images, as Mihon's: those of a site through the client of its source, the API's through [api]. */
+    /** The calls of the images, as Mihon's: a site's through the client of its source, the API's through [api]. */
     fun imageCalls(api: Call.Factory): Call.Factory =
         ImageCalls(BuildConfig.BASE_URL.toHttpUrl().host, api, network.client, sourceClients)
 }

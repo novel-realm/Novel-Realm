@@ -27,6 +27,7 @@ import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -75,12 +76,12 @@ fun WebView.setDefaultSettings() {
 }
 
 /** The HTML of the page shown, empty while there is none. */
-suspend fun WebView.html(): String {
+suspend fun WebView.html(worker: CoroutineDispatcher = Dispatchers.Default): String {
     val quoted = suspendCancellableCoroutine { continuation ->
         evaluateJavascript("document.documentElement.outerHTML") { html -> continuation.resume(html.orEmpty()) }
     }
 
-    return withContext(Dispatchers.Default) { quoted.unquoted() }
+    return withContext(worker) { quoted.unquoted() }
 }
 
 /** The text in a JSON string, as `evaluateJavascript` hands one back; empty for the `null` of a page that has none. */
