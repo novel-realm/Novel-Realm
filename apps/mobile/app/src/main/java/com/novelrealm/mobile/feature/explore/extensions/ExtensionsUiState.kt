@@ -42,15 +42,10 @@ sealed interface ExtensionListItem {
 
     data class LanguageHeader(val language: String) : ExtensionListItem
 
-    /**
-     * An [extension] in its [group], with the [step] of its installation while one runs or once it failed. The row
-     * [namesRepository] when nothing else tells the extension from one of another repository.
-     */
     data class Item(
         val extension: ExtensionItem,
         val group: ExtensionGroup,
         val step: InstallStep? = null,
-        val namesRepository: Boolean = false,
     ) : ExtensionListItem {
         val added: Boolean get() = group != ExtensionGroup.Available
 
@@ -92,10 +87,9 @@ enum class ExtensionButton { Settings, Info, WebView, Add, Update, Retry, Cancel
 
 internal fun extensionItems(extensions: Extensions, steps: Map<String, InstallStep>, query: String?):
     List<ExtensionListItem> {
-    val alike = extensions.alike()
     val matches = searchPredicate(query.orEmpty())
     val rows = { found: List<ExtensionItem>, group: ExtensionGroup ->
-        found.filter(matches).map { ExtensionListItem.Item(it, group, steps[it.key], it.key in alike) }
+        found.filter(matches).map { ExtensionListItem.Item(it, group, steps[it.key]) }
     }
 
     val byLanguage = rows(extensions.available, ExtensionGroup.Available).groupBy { it.extension.language }
@@ -108,20 +102,6 @@ internal fun extensionItems(extensions: Extensions, steps: Map<String, InstallSt
 
 private fun List<ExtensionListItem>.under(header: ExtensionListItem): List<ExtensionListItem> =
     if (isEmpty()) emptyList() else listOf(header) + this
-
-/**
- * The keys of the extensions whose row names their repository: all of them once there are several repositories, as
- * Mihon names its stores, else those that share their name and their language with another one, such as a site of the
- * app.
- */
-private fun Extensions.alike(): Set<String> {
-    val all = updates + added + available
-
-    if (all.mapNotNull { it.repository?.key }.distinct().size > 1) return all.map { it.key }.toSet()
-
-    return all.groupBy { it.name.lowercase() to it.language }.values.filter { it.size > 1 }.flatten()
-        .map { it.key }.toSet()
-}
 
 /** Mihon's search of the extensions: any of the comma-separated terms, in the name, address or source number. */
 internal fun searchPredicate(query: String): (ExtensionItem) -> Boolean {

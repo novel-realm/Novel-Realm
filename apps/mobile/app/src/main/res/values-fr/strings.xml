@@ -52,6 +52,9 @@
     <string name="common_chapter_number_short">Ch. %1$s</string>
     <string name="common_display_label">Affichage</string>
     <string name="common_display_mode_label">Mode d’affichage</string>
+    <string name="common_update_label">Mettre à jour</string>
+    <string name="common_clear_cookies_label">Effacer les cookies</string>
+    <string name="common_required">Obligatoire</string>
     <string name="common_filter_label">Filtre</string>
     <string name="common_spoiler_label">Spoiler</string>
     <string name="common_you">Vous</string>
@@ -489,7 +492,6 @@
     <string name="app_state_downloaded_only_label">Téléchargés uniquement</string>
     <string name="app_update_required_title">Mise à jour requise</string>
     <string name="app_update_available_title">Mise à jour disponible</string>
-    <string name="app_update_install_label">Mettre à jour</string>
     <string name="app_update_downloading_state">Téléchargement…</string>
     <string name="app_update_installing_label">Installer</string>
     <string name="app_update_version_available_message">La version %1$s de Novel Realm est disponible, vous avez la %2$s.</string>
@@ -776,7 +778,6 @@
     <string name="explore_extensions_updates_header">Mises à jour en attente</string>
     <string name="explore_extension_update_all_label">Tout mettre à jour</string>
     <string name="explore_extension_add_label">Ajouter</string>
-    <string name="explore_extension_update_label">Mettre à jour</string>
     <string name="explore_extension_pending_label">En attente</string>
     <string name="explore_extension_downloading_label">Téléchargement</string>
     <string name="explore_extension_installing_label">Installation</string>
@@ -797,9 +798,8 @@
     <string name="explore_extension_warning_label">Avertissement</string>
     <string name="explore_extension_enable_all_label">Tout activer</string>
     <string name="explore_extension_disable_all_label">Tout désactiver</string>
-    <string name="explore_extension_clear_cookies_label">Effacer les cookies</string>
     <string name="explore_extension_obsolete_message">Ce site a quitté l’index des extensions. Il peut ne plus fonctionner correctement. Il est recommandé de le retirer.</string>
-    <string name="explore_extension_unlisted_message">Plus aucun dépôt ne la propose.</string>
+    <string name="explore_extension_unlisted_message">Fonctionne encore, sans mises à jour.</string>
     <string name="explore_extension_needs_update_message">Ce site demande une version plus récente de l’app. Mettez l’app à jour pour le lire, ou retirez-le.</string>
     <string name="explore_extension_broken_message">Le fichier de ce site est illisible. Une actualisation des extensions peut le rétablir. Sinon, retirez-le.</string>
     <string name="explore_global_search_description">Recherche globale</string>
@@ -1037,7 +1037,6 @@
     <string name="library_shelf_add_label">Ajouter</string>
     <string name="library_shelf_rename_label">Renommer</string>
     <string name="library_shelf_name_label">Nom</string>
-    <string name="library_shelf_required">Obligatoire</string>
     <string name="library_shelf_deleted_message">Catégorie supprimée</string>
     <string name="library_manage_shelves_label">Modifier les catégories</string>
     <string name="library_shelf_manager_empty">Vous n’avez aucune catégorie. Appuyez sur le bouton « + » pour en créer une afin d’organiser votre bibliothèque.</string>
@@ -2133,7 +2132,6 @@
     <string name="settings_manufacturer_restrictions_title">Restrictions des fabricants</string>
     <string name="settings_manufacturer_restrictions_message">Certains fabricants arrêtent les applications en arrière-plan. Le site Don’t kill my app! explique comment l’éviter.</string>
     <string name="settings_network_title">Réseau</string>
-    <string name="settings_clear_cookies_label">Effacer les cookies</string>
     <string name="settings_clear_webview_data_label">Effacer les données WebView</string>
     <string name="settings_clear_failed_message">Une erreur est survenue pendant l’effacement</string>
     <string name="settings_doh_label">DNS sur HTTPS (DoH)</string>
@@ -2149,9 +2147,7 @@
     <string name="settings_verbose_logging_summary">Inclut les requêtes aux sites et leurs vérifications Cloudflare dans les traces système (réduit les performances de l’application)</string>
     <string name="settings_restart_required_message">Nécessite un redémarrage de l’application pour prendre effet</string>
     <string name="webview_forward_label">Suivant</string>
-    <string name="webview_refresh_label">Actualiser</string>
     <string name="webview_open_in_browser_label">Ouvrir dans le navigateur</string>
-    <string name="webview_clear_cookies_label">Effacer les cookies</string>
     <string name="webview_cloudflare_title">Vérification Cloudflare</string>
     <string name="webview_cloudflare_message">Terminez la vérification sur cette page, puis revenez en arrière et réessayez.</string>
     <string name="webview_site_check_title">Vérification sur %1$s</string>

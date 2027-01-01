@@ -69,7 +69,7 @@ class BrowseSourceScreenScreenshotTest {
             rows.novels.update(NovelUpdate(kept.id) { favoriteAt = Instant.fromEpochMilliseconds(1) })
         }
 
-        val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+        val repository = SourceBrowseRepository(BrowsedSites(registry, preferences), rows.browsed,
             sites)
         val route = SavedStateHandle(mapOf("sourceId" to sourceId))
 
@@ -94,7 +94,7 @@ class BrowseSourceScreenScreenshotTest {
 
         runBlocking { rows.sources.store(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(gone)).rows()) }
 
-        val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+        val repository = SourceBrowseRepository(BrowsedSites(registry, preferences), rows.browsed,
             sites)
 
         runBlocking { extensions.index.current() }

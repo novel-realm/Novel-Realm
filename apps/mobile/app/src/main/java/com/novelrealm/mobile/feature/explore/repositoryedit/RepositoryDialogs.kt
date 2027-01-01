@@ -55,7 +55,7 @@ internal fun RepositoryAddDialog(entry: RepositoryEntry, onDismissRequest: () ->
         if (offered == null) "" else stringResource(R.string.explore_repository_offered_confirm),
         stringResource(R.string.explore_extension_add_label), enabled = link.isNotEmpty() && !taken,
         busy = entry.adding, closable = true, error = error, attempt = entry.refused?.attempt ?: 0,
-        field = if (offered == null) field.copy(help = stringResource(R.string.library_shelf_required))
+        field = if (offered == null) field.copy(help = stringResource(R.string.common_required))
             else field.copy(readOnly = true, lines = 1..Int.MAX_VALUE))
 
     NrConfirmDialog(prompt, NrConfirmEvents({ onAdd(link) }, onDismissRequest, onInput = { typed = it }), modifier)

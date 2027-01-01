@@ -372,7 +372,6 @@ class AppContainer(context: Context) {
     val siteBrowsingStore get() = extensions.browsingStore
     val extensionIndexRepository get() = extensions.indexRepository
     val sourceRegistry get() = extensions.sourceRegistry
-    val extensionManager get() = extensions.manager
     val repositoryStore get() = extensions.repositories
     val extensionUpdates get() = extensions.updates
     val extensionUpdateCount get() = extensions.updateCount

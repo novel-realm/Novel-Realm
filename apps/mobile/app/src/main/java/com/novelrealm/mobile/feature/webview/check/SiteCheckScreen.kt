@@ -76,5 +76,5 @@ private fun CheckPage(state: WebViewUiState, onAction: (SiteCheckAction) -> Unit
 
 @Composable
 private fun ReloadButton(page: WebPageState) = NrIconButton(NrIconButtonSpec(
-    stringResource(R.string.webview_refresh_label), Icons.Outlined.Refresh,
+    stringResource(R.string.kit_page_refresh_label), Icons.Outlined.Refresh,
     state = if (page.loading) NrButtonStatus.Loading else NrButtonStatus.Ready), page::reload)

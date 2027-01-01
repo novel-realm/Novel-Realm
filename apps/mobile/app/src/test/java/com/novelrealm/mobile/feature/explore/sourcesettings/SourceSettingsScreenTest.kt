@@ -35,7 +35,7 @@ class SourceSettingsScreenTest {
         val model = SourceSettingsViewModel(SavedStateHandle(mapOf("sourceId" to 1L)),
             SourceListRepository(registry, preferences))
 
-        screenshots.show { SourceSettingsScreen(SourceSettingsNavigation({}), viewModel = model) }
+        screenshots.show { SourceSettingsScreen(SourceSettingsNavigation {}, viewModel = model) }
 
         val loading = screenshots.compose.onNodeWithContentDescription("Chargement")
 

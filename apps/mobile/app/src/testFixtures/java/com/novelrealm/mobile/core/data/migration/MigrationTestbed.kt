@@ -55,7 +55,7 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
     private val novelSites = NovelSources(rows.sources, registry)
     private val candidateRows = rows.candidates(novelSites::of)
 
-    val candidates = CandidateRepository(BrowsedSites(registry, extensions.index, preferences),
+    val candidates = CandidateRepository(BrowsedSites(registry, preferences),
         GlobalSearchRepository(registry, preferences, rows.browsed, dispatcher), candidateRows, dispatcher)
 
     /** The migrations of the app on those sites; the link lane is left out. */

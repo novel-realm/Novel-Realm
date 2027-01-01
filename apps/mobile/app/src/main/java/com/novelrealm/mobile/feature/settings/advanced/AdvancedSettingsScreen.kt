@@ -119,7 +119,7 @@ private suspend fun Context.shareCrashReport() {
 @Composable
 private fun networkPreferences(state: AdvancedSettingsUiState, onAction: (AdvancedSettingsAction) -> Unit) =
     Preference.Group(stringResource(R.string.settings_network_title), listOf(
-        Preference.Text(stringResource(R.string.settings_clear_cookies_label),
+        Preference.Text(stringResource(R.string.common_clear_cookies_label),
             onClick = { onAction(AdvancedSettingsAction.ClearCookies) }),
         Preference.Text(stringResource(R.string.settings_clear_webview_data_label),
             onClick = { onAction(AdvancedSettingsAction.ClearWebViewData) }),

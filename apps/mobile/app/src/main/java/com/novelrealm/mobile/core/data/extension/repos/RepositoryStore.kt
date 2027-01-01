@@ -35,9 +35,7 @@ private val CHECK_INTERVAL_MILLIS = TimeUnit.DAYS.toMillis(1)
 
 /** What came of a link the member gave. */
 sealed interface RepositoryLink {
-    /** The link answers with a list, which offers [extensions] extensions. */
-    data class Found(val repository: ExtensionRepository, val extensions: Int, internal val list: String) :
-        RepositoryLink
+    data class Found(val repository: ExtensionRepository, internal val list: String) : RepositoryLink
 
     /** What is written is no https address. */
     data object NotALink : RepositoryLink
@@ -80,7 +78,7 @@ class RepositoryStore(
     }
 
     private fun read(link: HttpUrl, list: String): RepositoryLink = tools.engines.firstNotNullOfOrNull { engine ->
-        engine.read(list)?.let { RepositoryLink.Found(repositoryAt(link, engine.format), it.size, list) }
+        engine.read(list)?.let { RepositoryLink.Found(repositoryAt(link, engine.format), list) }
     } ?: RepositoryLink.NotAList
 
     /** Adds the repository [found], or moves the one of the same project to its new link. */

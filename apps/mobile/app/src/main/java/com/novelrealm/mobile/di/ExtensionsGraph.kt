@@ -212,7 +212,7 @@ internal fun CoroutineScope.followChromeFloor(catalog: StateFlow<ExtensionCatalo
 
 /** Explorer on the sites of [extensions] and the rows of [database], through Mihon's [interactors]. */
 internal fun explorer(extensions: ExtensionsGraph, database: DatabaseGraph, interactors: ReadingInteractors): Explorer {
-    val sites = BrowsedSites(extensions.sourceRegistry, extensions.indexRepository, extensions.sourcePreferences)
+    val sites = BrowsedSites(extensions.sourceRegistry, extensions.sourcePreferences)
     val rows = BrowsedRows(interactors.networkToLocalNovel, interactors.getNovel, database.sourceRepository,
         interactors.getFavorites)
     val favorites = with(interactors) {

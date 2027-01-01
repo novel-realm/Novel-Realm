@@ -20,12 +20,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.di.appContainer
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionRefresh
 import com.novelrealm.mobile.feature.explore.repositoryedit.RefusedLink
 import java.io.IOException
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,16 +37,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val REFRESH_FAILED = UiText.Resource(R.string.explore_extensions_refresh_failed_message)
-
 class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : ViewModel() {
     private val dialog = MutableStateFlow<RepositoryDialog?>(null)
-    private val refreshing = MutableStateFlow(false)
-    private val notices = MutableStateFlow<List<NrNotice>>(emptyList())
+    private val refresh = ExtensionRefresh(viewModelScope, repositoryStore::refresh)
     private var adding: Job? = null
 
     val uiState: StateFlow<RepositoriesUiState> =
-        combine(repositoryStore.repositories.filterNotNull(), dialog, refreshing, notices) { all, open, busy, shown ->
+        combine(repositoryStore.repositories.filterNotNull(), dialog, refresh.busy, refresh.notices) {
+            all, open, busy, shown ->
             RepositoriesUiState(isLoading = false, isRefreshing = busy, repositories = all, dialog = open,
                 notices = shown)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, RepositoriesUiState())
@@ -66,11 +63,11 @@ class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : View
                 try {
                     withContext(NonCancellable) { repositoryStore.remove(action.key) }
                 } catch (_: IOException) {
-                    notifyFailure(UiText.Resource(R.string.explore_repository_storage_error))
+                    refresh.failed(UiText.Resource(R.string.explore_repository_storage_error))
                 }
             }
-            RepositoriesAction.Refresh -> refresh()
-            is RepositoriesAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
+            RepositoriesAction.Refresh -> refresh.start()
+            is RepositoriesAction.NoticeShown -> refresh.shown(action.id)
         }
     }
 
@@ -104,21 +101,6 @@ class RepositoriesViewModel(private val repositoryStore: RepositoryStore) : View
 
             it.copy(adding = false, refused = RefusedLink(link, UiText.Resource(reason), attempt))
         }
-    }
-
-    private fun refresh() {
-        if (refreshing.value) return
-
-        refreshing.value = true
-        viewModelScope.launch {
-            if (!repositoryStore.refresh()) notifyFailure(REFRESH_FAILED)
-
-            refreshing.value = false
-        }
-    }
-
-    private fun notifyFailure(message: UiText) {
-        notices.update { it + NrNotice(UUID.randomUUID().toString(), message) }
     }
 
     companion object {

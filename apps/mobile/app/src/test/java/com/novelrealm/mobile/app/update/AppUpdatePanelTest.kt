@@ -52,7 +52,7 @@ class AppUpdatePanelTest {
 
         compose.onNodeWithText(context.getString(R.string.app_update_later_label)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.app_update_whats_new_title)).performClick()
-        compose.onNodeWithText(context.getString(R.string.app_update_install_label)).performClick()
+        compose.onNodeWithText(context.getString(R.string.common_update_label)).performClick()
 
         assertEquals(listOf(notes), opened)
         assertEquals(listOf(AppUpdateAction.Download), actions)

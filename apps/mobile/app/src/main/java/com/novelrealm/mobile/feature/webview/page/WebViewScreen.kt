@@ -109,14 +109,14 @@ private fun WebViewActions(page: WebPageState, url: String, onClearCookies: () -
     val actions = listOf(
         NrMenuItemSpec(stringResource(R.string.common_share), { context.sharePage(url) }),
         NrMenuItemSpec(stringResource(R.string.webview_open_in_browser_label), { context.openInBrowser(url) }),
-        NrMenuItemSpec(stringResource(R.string.webview_clear_cookies_label), onClearCookies),
+        NrMenuItemSpec(stringResource(R.string.common_clear_cookies_label), onClearCookies),
     )
 
     NrIconButton(NrIconButtonSpec(stringResource(R.string.common_back), Icons.AutoMirrored.Outlined.ArrowBack,
         state = status(page.canGoBack)), page::back)
     NrIconButton(NrIconButtonSpec(stringResource(R.string.webview_forward_label),
         Icons.AutoMirrored.Outlined.ArrowForward, state = status(page.canGoForward)), page::forward)
-    NrIconButton(NrIconButtonSpec(stringResource(R.string.webview_refresh_label), Icons.Outlined.Refresh,
+    NrIconButton(NrIconButtonSpec(stringResource(R.string.kit_page_refresh_label), Icons.Outlined.Refresh,
         state = if (page.loading) NrButtonStatus.Loading else NrButtonStatus.Ready), page::reload)
     NrMenu(NrMenuSpec(expanded, actions), { expanded = false }) {
         NrIconButton(NrIconButtonSpec(stringResource(R.string.common_more_options_description),

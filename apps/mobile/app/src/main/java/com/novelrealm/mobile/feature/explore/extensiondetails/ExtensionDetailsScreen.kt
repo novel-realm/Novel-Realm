@@ -99,7 +99,7 @@ private fun DetailsActions(extension: ExtensionItem, hasSources: Boolean, naviga
             { onAction(ExtensionDetailsAction.SetAllSources(enabled = false)) }),
     )
 
-    val cookies = NrMenuItemSpec(stringResource(R.string.explore_extension_clear_cookies_label),
+    val cookies = NrMenuItemSpec(stringResource(R.string.common_clear_cookies_label),
         { onAction(ExtensionDetailsAction.ClearCookies) })
     val actions = switches.takeIf { hasSources }.orEmpty() + listOfNotNull(cookies.takeIf { extension.baseUrl != null })
 

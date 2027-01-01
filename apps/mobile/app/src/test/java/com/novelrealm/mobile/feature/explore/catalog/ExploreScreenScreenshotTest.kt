@@ -112,6 +112,22 @@ class ExploreScreenScreenshotTest {
     }
 
     @Test
+    fun theRowNamesItsRepositoryEvenWhenItIsTheOnlyOne() {
+        val phone = ListedExtensions("moon Moon en 1.0.0").phone(folder.root, CoroutineScope(sites), sites)
+
+        runBlocking {
+            phone.addLnReader()
+            phone.install("lnreader:moon")
+        }
+
+        provideModels(phone)
+        screenshots.show { ExploreScreen(navigation) }
+        screenshots.compose.onNodeWithText("Extensions").performClick()
+
+        screenshots.compose.onNode(hasText("Moon") and hasText("LNReader", substring = true)).assertExists()
+    }
+
+    @Test
     fun aNotificationOfTheUpdatesTurnsToTheExtensionsOnce() {
         val asked = mutableStateOf(false)
 

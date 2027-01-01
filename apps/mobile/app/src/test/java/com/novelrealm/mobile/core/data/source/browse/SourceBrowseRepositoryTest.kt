@@ -42,7 +42,7 @@ class SourceBrowseRepositoryTest {
     private suspend fun TestScope.repository(extensions: ExtensionsFixture): SourceBrowseRepository {
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
 
-        return SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows().browsed,
+        return SourceBrowseRepository(BrowsedSites(registry, preferences), rows().browsed,
             StandardTestDispatcher(testScheduler))
     }
 

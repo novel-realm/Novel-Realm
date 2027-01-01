@@ -74,7 +74,7 @@ class BrowseSourceViewModelTest {
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope, network)
 
         rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
-        repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+        repository = SourceBrowseRepository(BrowsedSites(registry, preferences), rows.browsed,
             StandardTestDispatcher(testScheduler))
         favorites = BrowseFavoriteRepository(rows.favorites, StandardTestDispatcher(testScheduler))
         extensions.index.current()

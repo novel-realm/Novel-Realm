@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.source.sources
 
+import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 
 /**
@@ -21,3 +22,6 @@ data class SourceEntry(
  * [configurable] is true when it has settings of its own.
  */
 data class ExtensionSource(val source: SourceEntry, val enabled: Boolean, val configurable: Boolean = false)
+
+internal fun CatalogueSource.entry(pinned: Set<String>, icon: SiteIcon? = null) =
+    SourceEntry(id, name, lang, supportsLatest, pinned = id.toString() in pinned, icon = icon)

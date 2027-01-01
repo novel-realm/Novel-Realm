@@ -30,6 +30,7 @@ import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.data.source.sources.entry
 import com.novelrealm.mobile.core.data.source.sources.sourceFilter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -79,7 +80,6 @@ class CandidateRepository(
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val registry = sites.registry
-    private val index = sites.index
     private val preferences = sites.preferences
 
     /**
@@ -91,10 +91,7 @@ class CandidateRepository(
         val pinned = preferences.pinnedSources.get()
 
         return registry.getCatalogueSources().filter { filter.offers(it, registry) }.map { source ->
-            val entry = SourceEntry(source.id, source.name, source.lang, source.supportsLatest,
-                pinned = source.id.toString() in pinned, icon = registry.iconOf(source.id))
-
-            TargetSource(entry, hidden = filter.hides(source))
+            TargetSource(source.entry(pinned, registry.iconOf(source.id)), hidden = filter.hides(source))
         }
     }
 
@@ -105,13 +102,9 @@ class CandidateRepository(
         return targetSources().map { it.entry }.filter { it.id in chosen }.sortedBy { chosen.indexOf(it.id) }
     }
 
-    /** The name of the site or of the extension [key], the key itself when nothing at hand names it. */
-    suspend fun siteName(key: String): String =
-        index.current().sites.firstOrNull { it.key == key }?.name ?: registry.ofSite(key)?.name ?: key
-
     /**
-     * The title of [novel] and the alternative titles its source lists, read from the site of its edition whether the
-     * member added that extension or not; the title alone when no source reads the site or the site fails.
+     * A built-in site can give alternative titles even when the member never added it. A repository extension
+     * can only give them while installed. Without an answer, the search uses the title of [novel] alone.
      */
     suspend fun titlesOf(novel: MigratedNovel): List<String> {
         val details = registry.ofSite(novel.siteKey)?.let { site ->

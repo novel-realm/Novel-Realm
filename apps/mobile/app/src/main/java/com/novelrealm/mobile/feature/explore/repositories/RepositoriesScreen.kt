@@ -104,7 +104,7 @@ fun RepositoriesScreen(navigation: RepositoriesNavigation, modifier: Modifier = 
 private fun RefreshButton(refreshing: Boolean, onRefresh: () -> Unit) {
     val status = if (refreshing) NrButtonStatus.Loading else NrButtonStatus.Ready
 
-    NrIconButton(NrIconButtonSpec(stringResource(R.string.webview_refresh_label), Icons.Rounded.Refresh,
+    NrIconButton(NrIconButtonSpec(stringResource(R.string.kit_page_refresh_label), Icons.Rounded.Refresh,
         state = status), onRefresh)
 }
 

@@ -140,7 +140,7 @@ private val ExtensionButton.label: Int
         ExtensionButton.Info -> R.string.explore_extension_details_description
         ExtensionButton.WebView -> R.string.explore_open_webview_label
         ExtensionButton.Add -> R.string.explore_extension_add_label
-        ExtensionButton.Update -> R.string.explore_extension_update_label
+        ExtensionButton.Update -> R.string.common_update_label
         ExtensionButton.Retry -> R.string.common_retry
         ExtensionButton.Cancel -> R.string.common_cancel
     }
@@ -155,10 +155,10 @@ private val ExtensionButton.icon: ImageVector
         ExtensionButton.Cancel -> Icons.Rounded.Close
     }
 
-/** The repository of the extension where the row names it, on a line of its own as Mihon's store, then its metadata. */
+/** The repository of the extension, on a line of its own as Mihon's store, then its metadata. */
 @Composable
 private fun supportingText(item: ExtensionListItem.Item): String =
-    listOfNotNull(item.extension.repository?.title.takeIf { item.namesRepository }, extensionMetadata(item))
+    listOfNotNull(item.extension.repository?.title, extensionMetadata(item))
         .filter { it.isNotEmpty() }.joinToString("\n")
 
 /**

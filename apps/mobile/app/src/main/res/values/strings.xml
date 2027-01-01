@@ -72,6 +72,9 @@
     <!-- Title of the display options of a list. -->
     <string name="common_display_label">Display</string>
     <string name="common_display_mode_label">Display mode</string>
+    <string name="common_update_label">Update</string>
+    <string name="common_clear_cookies_label">Clear cookies</string>
+    <string name="common_required">Required</string>
     <string name="common_filter_label">Filter</string>
     <!-- Marks text that reveals the plot. -->
     <string name="common_spoiler_label">Spoiler</string>
@@ -624,7 +627,6 @@
     <string name="app_state_downloaded_only_label">Downloaded only</string>
     <string name="app_update_required_title">Update required</string>
     <string name="app_update_available_title">Update available</string>
-    <string name="app_update_install_label">Update</string>
     <!-- State shown on the disabled button while the APK downloads. -->
     <string name="app_update_downloading_state">Downloading…</string>
     <string name="app_update_installing_label">Install</string>
@@ -921,7 +923,6 @@
     <string name="explore_extensions_updates_header">Updates pending</string>
     <string name="explore_extension_update_all_label">Update all</string>
     <string name="explore_extension_add_label">Add</string>
-    <string name="explore_extension_update_label">Update</string>
     <!-- Where the installation of an extension stands, in its row. -->
     <string name="explore_extension_pending_label">Pending</string>
     <string name="explore_extension_downloading_label">Downloading</string>
@@ -949,10 +950,8 @@
     <string name="explore_extension_warning_label">Warning</string>
     <string name="explore_extension_enable_all_label">Enable all</string>
     <string name="explore_extension_disable_all_label">Disable all</string>
-    <string name="explore_extension_clear_cookies_label">Clear cookies</string>
     <string name="explore_extension_obsolete_message">This site left the extension index. It may no longer work properly. Removing it is recommended.</string>
-    <!-- « It » is an extension of a repository, which goes on working. -->
-    <string name="explore_extension_unlisted_message">No repository lists it any more.</string>
+    <string name="explore_extension_unlisted_message">Still works, but no longer receives updates.</string>
     <string name="explore_extension_needs_update_message">This site needs a newer version of the app. Update the app to read it, or remove it.</string>
     <string name="explore_extension_broken_message">The file of this site can’t be read. A refresh of the extensions may bring it back. Otherwise, remove it.</string>
     <!-- Spoken by TalkBack on the button that opens the global search. -->
@@ -1240,7 +1239,6 @@
     <string name="library_shelf_add_label">Add</string>
     <string name="library_shelf_rename_label">Rename</string>
     <string name="library_shelf_name_label">Name</string>
-    <string name="library_shelf_required">Required</string>
     <string name="library_shelf_deleted_message">Category deleted</string>
     <string name="library_manage_shelves_label">Manage categories</string>
     <!-- Empty state for members who have not made a category yet. -->
@@ -2804,7 +2802,6 @@
     <string name="settings_manufacturer_restrictions_title">Manufacturer restrictions</string>
     <string name="settings_manufacturer_restrictions_message">Some manufacturers stop background apps. Don’t kill my app! explains how to prevent this.</string>
     <string name="settings_network_title">Networking</string>
-    <string name="settings_clear_cookies_label">Clear cookies</string>
     <string name="settings_clear_webview_data_label">Clear WebView data</string>
     <string name="settings_clear_failed_message">Error occurred while clearing</string>
     <string name="settings_doh_label">DNS over HTTPS (DoH)</string>
@@ -2820,9 +2817,7 @@
     <string name="settings_verbose_logging_summary">Print the requests to the sites and their Cloudflare checks to the system log (reduces app performance)</string>
     <string name="settings_restart_required_message">Requires app restart to take effect</string>
     <string name="webview_forward_label">Forward</string>
-    <string name="webview_refresh_label">Refresh</string>
     <string name="webview_open_in_browser_label">Open in browser</string>
-    <string name="webview_clear_cookies_label">Clear cookies</string>
     <string name="webview_cloudflare_title">Cloudflare check</string>
     <string name="webview_cloudflare_message">Complete the check on this page, then go back and try again.</string>
     <string name="webview_site_check_title">Check on %1$s</string>

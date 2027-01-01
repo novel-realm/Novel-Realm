@@ -103,6 +103,3 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
 
     fun toggleLanguage(language: String) = preferences.enabledLanguages.toggle(language)
 }
-
-private fun CatalogueSource.entry(pinned: Set<String>, icon: SiteIcon?) =
-    SourceEntry(id, name, lang, supportsLatest, pinned = id.toString() in pinned, icon = icon)

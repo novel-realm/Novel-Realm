@@ -87,7 +87,6 @@ class CandidateRepositoryTest {
         val titles = testbed.candidates.titlesOf(NOVEL)
 
         assertEquals(listOf(TITLE, "Demon Sealer", "ISSTH", "我欲封天"), titles)
-        assertEquals("Alpha", testbed.candidates.siteName("alpha"))
     }
 
     @Test
@@ -95,7 +94,6 @@ class CandidateRepositoryTest {
         val testbed = testbed()
 
         assertEquals(listOf("Lost"), testbed.candidates.titlesOf(MigratedNovel(1, " Lost ", "nowhere", "/novels/lost")))
-        assertEquals("nowhere", testbed.candidates.siteName("nowhere"))
     }
 
     @Test

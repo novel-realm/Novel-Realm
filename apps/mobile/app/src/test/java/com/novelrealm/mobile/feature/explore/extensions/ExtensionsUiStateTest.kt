@@ -130,22 +130,22 @@ class ExtensionsUiStateTest {
     }
 
     @Test
-    fun theRowsNameTheirRepositoryOnceThereAreSeveral() {
+    fun eachRowKeepsItsOwnRepository() {
         val repository = ExtensionRepository("other", "https://example.com/list", "someone/plugins", "test")
         val other = DELTA.copy(key = "other:moon", name = "Moon", repository = repository)
 
-        assertEquals(emptyList<String>(), named(Extensions(available = listOf(ALPHA, DELTA))))
-        assertEquals(listOf("Alpha", "Delta", "Moon"), named(Extensions(available = listOf(ALPHA, DELTA, other))))
+        assertEquals(listOf("LNReader"), named(Extensions(available = listOf(ALPHA, DELTA))))
+        assertEquals(listOf("LNReader", "someone/plugins"), named(Extensions(available = listOf(ALPHA, DELTA, other))))
     }
 
     @Test
-    fun aSiteReadTwiceNamesTheRepositoryOfEachRow() {
+    fun aBuiltInSiteDoesNotTakeTheRepositoryOfItsNamesake() {
         val twin = ALPHA.copy(key = "lnreader:alpha", repository = DELTA.repository)
 
-        assertEquals(listOf("Alpha", "Alpha"),
-            named(Extensions(added = listOf(ALPHA), available = listOf(twin, DELTA))))
+        assertEquals(listOf("LNReader"),
+            named(Extensions(added = listOf(ALPHA), available = listOf(twin))))
     }
 
     private fun named(extensions: Extensions) =
-        items(extensions).filterIsInstance<Item>().filter { it.namesRepository }.map { it.extension.name }
+        items(extensions).filterIsInstance<Item>().mapNotNull { it.extension.repository?.title }
 }
