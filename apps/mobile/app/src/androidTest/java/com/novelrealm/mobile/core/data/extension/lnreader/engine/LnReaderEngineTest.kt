@@ -63,6 +63,7 @@ class LnReaderEngineTest {
         PluginHost(OkHttpClient(), SiteChecks(emptyList(), CoroutineScope(Dispatchers.Default)),
             PluginBrowser { _, _ -> error("No browser here") }),
     )
+
     private val offer = ExtensionOffer("lumiere", "Lumiere", "en", "1.0.0", "https://files.test/lumiere.js")
 
     private fun installed(code: String = PROGRAM): HttpSource = runBlocking {
