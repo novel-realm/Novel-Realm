@@ -59,11 +59,12 @@ CREATE TABLE IF NOT EXISTS novels (
 
 -- The editions of a work, one per source that publishes it, keyed by the source and the address of the novel there
 -- (2026-12-14_21_works_and_editions): its path on the site, as the app's extension of the source names it, such as
--- /novels/<slug> on chikari. The source 'legacy' holds the novels stored before the catalogue had a source.
+-- /novels/<slug> on chikari. The source 'legacy' holds the novels stored before the catalogue had a source. A source of
+-- a repository of extensions goes by its fixed name, <repository>:<id> (2027-01-01_60_source_names).
 CREATE TABLE IF NOT EXISTS novel_editions (
     id               BIGSERIAL PRIMARY KEY,
     novel_id         BIGINT NOT NULL REFERENCES novels(id) ON DELETE RESTRICT,
-    source           VARCHAR(32) NOT NULL,
+    source           VARCHAR(200) NOT NULL,
     address          VARCHAR(512) NOT NULL,
     language         VARCHAR(16) NOT NULL,
     reported_by      BIGINT REFERENCES users(id) ON DELETE SET NULL,
@@ -1211,7 +1212,7 @@ CREATE TABLE IF NOT EXISTS sync_device (
 CREATE TABLE IF NOT EXISTS member_novel (
     id                       bigserial PRIMARY KEY,
     user_id                  bigint NOT NULL REFERENCES users ON DELETE CASCADE,
-    source                   varchar(32)  NOT NULL,
+    source                   varchar(200) NOT NULL,
     address                  varchar(512) NOT NULL,
     title                    varchar(255) NOT NULL,
     author                   varchar(255),
@@ -1223,7 +1224,7 @@ CREATE TABLE IF NOT EXISTS member_novel (
     notes_changed_at         bigint NOT NULL DEFAULT 0,
     chapter_flags            bigint NOT NULL DEFAULT 0,
     chapter_flags_changed_at bigint NOT NULL DEFAULT 0,
-    moved_to_source          varchar(32),
+    moved_to_source          varchar(200),
     moved_to_address         varchar(512),
     moved_changed_at         bigint NOT NULL DEFAULT 0,
     custom_cover             char(64),
@@ -1376,7 +1377,7 @@ CREATE INDEX IF NOT EXISTS member_novel_category_category ON member_novel_catego
 -- An empty source and address clear the whole history.
 CREATE TABLE IF NOT EXISTS member_history_clear (
     user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
-    source  varchar(32)  NOT NULL DEFAULT '',
+    source  varchar(200) NOT NULL DEFAULT '',
     address varchar(512) NOT NULL DEFAULT '',
     at      bigint NOT NULL,
     seq     bigint NOT NULL,
@@ -1912,5 +1913,6 @@ INSERT INTO schema_migration (name) VALUES
     ('2026-12-30_56_quote_prints.sql'),
     ('2026-12-31_57_published_cards.sql'),
     ('2026-12-31_58_comment_spoilers.sql'),
-    ('2026-12-31_59_message_cards.sql')
+    ('2026-12-31_59_message_cards.sql'),
+    ('2027-01-01_60_source_names.sql')
 ON CONFLICT (name) DO NOTHING;
