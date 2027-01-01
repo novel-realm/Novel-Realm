@@ -204,7 +204,7 @@ The property wins over the file so that a forgotten local address never ships in
 | Emulator without `adb reverse` | `http://10.0.2.2:8080/` |
 | Phone on the same Wi-Fi | `http://<LAN address of the host>:8080/`, with the host's firewall open |
 
-Those addresses are plain HTTP, which the manifest allows with `usesCleartextTraffic`; production is HTTPS, with the certificate of Cloudflare.
+Those addresses are plain HTTP, which the app accepts for a development API alone, as [Security and privacy](../architecture/security.md#plain-http) explains; production is HTTPS, with the certificate of Cloudflare.
 
 The app targets `compileSdk` 36.1 and `targetSdk` 36, runs from `minSdk` 26 (Android 8.0) and compiles to Java 11 bytecode; `mise dev:setup` installs the matching SDK packages. The release build runs R8 with `isMinifyEnabled` and `isShrinkResources`.
 

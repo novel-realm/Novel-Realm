@@ -84,6 +84,21 @@ A request needs a valid token unless it targets `/api/auth/**`, `GET /api/releas
 
 The CORS settings of `platform.web` accept, on `/api/**` and with credentials, the origin `http://localhost:5173` only. That origin is the web site in development, where the browser calls the API on port 8080 directly. In production nginx serves the web site and relays its requests on one origin, so CORS plays no part, and the app is not subject to it.
 
+## Plain http
+
+An extension names the host of its site, which may only speak plain http, while Android settles what a host may speak in a file fixed at build time. The network configuration of the app therefore accepts plain http everywhere, and the app refuses it itself: `HttpsOnlyInterceptor` stops any request that is not https before it is sent. It sits on the network side of OkHttp, so that each redirection is checked too. The following table gives what each client accepts:
+
+| Client | What goes through it | Plain http |
+|---|---|---|
+| `AppNetwork.transport` and those derived from it | The API: the sign-in, the uploads, the live streams, the synchronisation, the images of the API and the update of the app | Refused |
+| `SiteNetwork.client` and those of the app's own sources | The index and the sites of the app, the lists of the repositories, the files and the logos of the extensions, the GIFs and the images that no source reads | Refused |
+| `SiteNetwork.extensionClient` | The pages and the images of the sites the extensions read | Accepted |
+| The WebView | The page of a site a member opens, or the check it asks for | Accepted |
+
+`localhost`, `127.0.0.1` and `10.0.2.2`, where a development API answers, are always accepted. A debug build also accepts the host its API was built with, for a phone that reaches it over Wi-Fi.
+
+The app never passes the check of the site of an extension for the member, and shows it only while the member has the app in front of them, as [The shared core](mobile.md#the-shared-core) explains.
+
 ## Privacy and blocking
 
 Members choose which shelves, comments and statistics to share in `social_preference`. A private profile limits its posts, quotes, activity and shared shelves to its owner and approved followers. Reviews on a novel and comments on chapters and passages remain public subject to personal restrictions. New replies inherit the post's audience. [Older private replies](data.md#feed) retain an additional privacy check. A profile lookup requires an active account.
