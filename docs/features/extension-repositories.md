@@ -48,6 +48,10 @@ An extension that no longer starts is kept with its error, and its source is not
 
 `LnReaderEngine` runs the JavaScript of LNReader's extensions as LNReader 2.1.5 does, on QuickJS. The libraries an extension may ask for are those LNReader lends, such as cheerio, htmlparser2 and dayjs, bundled under `assets/lnreader/libraries` with their licences in `NOTICE.txt`; the scripts of `assets/lnreader/host` give the extension the functions LNReader gives it, such as `fetch`, its storage and the AES functions. The host loads a library only for an extension that names it.
 
+A page of more than 100,000 characters is parsed by jsoup, in `longpage`, and handed to cheerio as the tree it would have made: on the longest pages, cheerio alone takes more than a second. Nothing else depends on it: without the line `bindLongPages` of `PluginSession`, cheerio reads every page itself.
+
+LNReader never removes a chapter, while this app drops those a source no longer lists. A request lost on the way is therefore an error here, where LNReader would keep what the extension made of it.
+
 An extension runs in contexts of its own, on one of four threads, two calls side by side at most. A context keeps what the extension learnt until it is left unused or its extension is updated. `PluginWorker` interrupts an extension that holds its thread for thirty seconds without waiting for anything; the time it waits for its site, or for the member, does not count.
 
 `PluginNetwork` sends the requests of an extension through `SiteNetwork.extensionClient`, which shares the cookies and the user agent of the app, and through `callThroughChecks`, which [hands a check of the site to `SiteChecks`](../architecture/mobile.md#the-shared-core). An extension that needs a browser to build its page gets one out of sight, `HiddenBrowser`, which stops at a check and hands it over in the same way.
