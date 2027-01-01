@@ -44,7 +44,4 @@ internal class PluginRunner(read: (String) -> String, host: PluginHost, patience
     fun close(program: PluginProgram) {
         seats.remove(program)?.let { it.worker.close(it.lanes) }
     }
-
-    /** Closes what runs under [name]. */
-    fun release(name: String) = seats.keys.filter { it.name == name }.forEach(::close)
 }

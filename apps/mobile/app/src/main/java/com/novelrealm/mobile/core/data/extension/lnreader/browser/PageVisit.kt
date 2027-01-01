@@ -5,6 +5,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
@@ -22,6 +23,9 @@ private const val CHECK_HEADER = "cf-mitigated"
 internal class PageVisit(private val asked: HttpUrl) : WebViewClient() {
 
     private val check = CompletableDeferred<Boolean>()
+
+    var failure: HttpException? = null
+        private set
 
     /**
      * Whether the site answered with a check, told without waiting for the next look.
@@ -47,7 +51,10 @@ internal class PageVisit(private val asked: HttpUrl) : WebViewClient() {
     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, answer: WebResourceResponse) {
         val isCheck = answer.responseHeaders.orEmpty().keys.any { it.equals(CHECK_HEADER, ignoreCase = true) }
 
-        if (request.isForMainFrame && isCheck) check.complete(true)
+        if (!request.isForMainFrame) return
+
+        if (isCheck) check.complete(true)
+        else failure = HttpException(answer.statusCode, request.url.toString())
     }
 }
 

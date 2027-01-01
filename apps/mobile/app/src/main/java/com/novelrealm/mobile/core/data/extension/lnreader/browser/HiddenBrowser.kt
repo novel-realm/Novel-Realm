@@ -43,8 +43,12 @@ internal class HiddenBrowser(
             try {
                 view.loadUrl(address.toString())
 
-                withTimeoutOrNull(options.timeoutMs.milliseconds) { awaitPage(view, visit, options) }
+                val page = withTimeoutOrNull(options.timeoutMs.milliseconds) { awaitPage(view, visit, options) }
                     ?: view.page(isWhole = false)
+
+                if (!page.isCheck && options.waitForSelector.isNullOrEmpty()) visit.failure?.let { throw it }
+
+                page
             } finally {
                 view.stopLoading()
                 view.destroy()

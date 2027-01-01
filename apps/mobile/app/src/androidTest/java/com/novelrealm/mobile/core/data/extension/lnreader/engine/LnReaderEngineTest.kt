@@ -4,6 +4,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionOffer
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionPlace
+import com.novelrealm.mobile.core.data.extension.lnreader.browser.BrowsedPage
 import com.novelrealm.mobile.core.data.extension.lnreader.browser.PluginBrowser
 import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginHost
 import com.novelrealm.mobile.core.data.source.filter.Filter
@@ -14,8 +15,10 @@ import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
 import com.novelrealm.mobile.core.data.source.setting.SourceSetting
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -58,10 +61,18 @@ class LnReaderEngineTest {
     @get:Rule
     val folder = TemporaryFolder(context.cacheDir)
 
+    private val reading = CompletableDeferred<Unit>()
+    private val resume = CompletableDeferred<Unit>()
+
     private val engine = LnReaderEngine(
         { name -> context.assets.open("lnreader/$name").bufferedReader().use { it.readText() } },
         PluginHost(OkHttpClient(), SiteChecks(emptyList(), CoroutineScope(Dispatchers.Default)),
-            PluginBrowser { _, _ -> error("No browser here") }),
+            PluginBrowser { url, _ ->
+                reading.complete(Unit)
+                resume.await()
+
+                BrowsedPage(true, url.toString(), "Read", "Title")
+            }),
     )
 
     private val offer = ExtensionOffer("lumiere", "Lumiere", "en", "1.0.0", "https://files.test/lumiere.js")
@@ -135,6 +146,27 @@ class LnReaderEngineTest {
         val updated = installed(PROGRAM.replace("Read at", "Now read at"))
 
         assertTrue("Now read at http://10.0.0.4/moon/1" in updated.chapter("moon/1"))
+    }
+
+    @Test
+    fun aChapterAnsweredAfterReinstallationCannotRestoreTheOldSettings() = runBlocking {
+        val old = installed(PROGRAM.replace("return '<p>Read", """
+            storage.set('url', 'https://old.test/');
+            await require('@libs/fetch').fetchViaWebview(this.site);
+            return '<p>Read
+        """.trim()))
+        val chapter = async { old.getChapterText(SChapter(url = "moon/1", name = "One")) }
+
+        reading.await()
+        engine.release("lnreader:lumiere")
+        folder.root.resolve("storage.json").delete()
+
+        val fresh = installed()
+
+        resume.complete(Unit)
+        chapter.await()
+
+        assertTrue("https://lumiere.test/moon/1" in fresh.chapter("moon/1"))
     }
 
     @Test

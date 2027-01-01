@@ -34,7 +34,7 @@ internal class PluginRound {
 
     val isRunning: Boolean get() = job != null
 
-    /** How long the program has run without waiting for anything; none between two calls, however long it rested. */
+    /** Only the site and its check stop the clock. A program can keep starting timers forever. */
     fun busyTime(): Duration =
         if (!isRunning || waits > 0) Duration.ZERO else (System.nanoTime() - moved).nanoseconds
 
@@ -56,11 +56,20 @@ internal class PluginRound {
         job?.cancel()
     }
 
-    /** Runs [block] for the program, until the call is over. */
+    /** The time spent waiting for the site belongs to neither the program nor its timers. */
     suspend fun <T> waitFor(block: suspend () -> T): T {
-        val round = job?.takeIf { it.isActive } ?: throw IOException(OVER)
-
         waits++
+
+        try {
+            return whileRunning(block)
+        } finally {
+            moved = System.nanoTime()
+            waits--
+        }
+    }
+
+    private suspend fun <T> whileRunning(block: suspend () -> T): T {
+        val round = job?.takeIf { it.isActive } ?: throw IOException(OVER)
 
         try {
             return withContext(round) { block() }
@@ -68,9 +77,6 @@ internal class PluginRound {
             currentCoroutineContext().ensureActive()
 
             throw IOException(OVER, stop)
-        } finally {
-            waits--
-            moved = System.nanoTime()
         }
     }
 
@@ -86,7 +92,7 @@ internal class PluginRound {
         timers[id] = timer
 
         return try {
-            waitFor { withTimeoutOrNull(wait) { timer.await() } == null }
+            whileRunning { withTimeoutOrNull(wait) { timer.await() } == null }
         } catch (_: IOException) {
             false
         } finally {

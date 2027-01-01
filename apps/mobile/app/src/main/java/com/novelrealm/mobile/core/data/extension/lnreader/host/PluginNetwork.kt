@@ -9,11 +9,13 @@ import com.novelrealm.mobile.core.data.extension.lnreader.browser.openThroughChe
 import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginAnswer
 import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginCall
 import com.novelrealm.mobile.core.data.extension.lnreader.program.ProgramException
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.data.source.http.callThroughChecks
 import com.novelrealm.mobile.core.data.source.http.failure
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,6 +35,8 @@ import okhttp3.Response
 /** The headers OkHttp writes itself, from the request it sends. */
 private val MANAGED = setOf("host", "connection", "content-length", "accept-encoding", "transfer-encoding")
 
+private val CHAPTER_CALLS = setOf("novel", "page", "chapter")
+
 private val WITH_BODY = setOf("POST", "PUT", "PATCH")
 
 private val lenient = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
@@ -51,7 +55,7 @@ internal class PluginNetwork(
     private val pages = HashMap<Int, Page>()
     private var last = 0
 
-    /** The addresses that gave no answer. One that answers when the program asks it again is no longer lost. */
+    /** A dropped request or a server error stays lost until the same address answers on a retry. */
     private val lost = LinkedHashMap<HttpUrl, IOException>()
     private var refused: SiteException? = null
 
@@ -63,12 +67,12 @@ internal class PluginNetwork(
 
     /**
      * The [answer] to [call], unless the site is why it is empty, as a program often hides; a missing page is not that.
-     * A program that lost a request may also answer a chapter with words of its own, which must not pass for the text.
+     * A shorter list would delete chapters, and an error message would replace the text of a chapter.
      */
     fun orRefusal(call: PluginCall, answer: PluginAnswer): PluginAnswer {
         val missing = lost.values.lastOrNull()
         val refusal = missing ?: refused?.takeIf { it.failure != SiteFailure.NOT_FOUND }
-        val isHidden = answer.isEmpty || missing != null && call.operation == "chapter"
+        val isHidden = answer.isEmpty || missing != null && call.operation in CHAPTER_CALLS
 
         if (isHidden && refusal != null) throw refusal
 
@@ -104,24 +108,42 @@ internal class PluginNetwork(
         return content(page)
     }
 
-    private suspend fun fetch(request: Request): String =
-        reaching(request.url) { host.client.callThroughChecks(request, host.checks).use { answer(it) } }
+    private suspend fun fetch(request: Request): String = reaching(request.url) {
+        host.client.callThroughChecks(request, host.checks).use { response ->
+            val data = answer(response)
 
-    private suspend fun browse(address: HttpUrl, options: BrowseOptions): String =
-        reaching(address) { Json.encodeToString(host.browser.openThroughChecks(address, options, host.checks)) }
+            record(request.url, if (response.isSuccessful) null else response.failure())
+
+            data
+        }
+    }
+
+    private suspend fun browse(address: HttpUrl, options: BrowseOptions): String = reaching(address) {
+        val page = host.browser.openThroughChecks(address, options, host.checks)
+
+        record(address, null)
+
+        Json.encodeToString(page)
+    }
 
     private suspend fun reaching(address: HttpUrl, block: suspend () -> String): String = try {
-        block().also { lost.remove(address) }
+        block()
     } catch (error: IOException) {
-        lost[address] = error
+        record(address, error)
 
         throw error
     }
 
+    private fun record(address: HttpUrl, error: IOException?) {
+        when {
+            error == null -> lost.remove(address)
+            error is HttpException && error.code < HTTP_INTERNAL_ERROR -> refused = error
+            else -> lost[address] = error
+        }
+    }
+
     private suspend fun answer(response: Response): String {
         val key = ++last
-
-        if (!response.isSuccessful) refused = response.failure()
 
         val octets = withContext(reading) { response.body.bytes() }
         val charset = response.body.contentType()?.charset()?.name() ?: Charsets.UTF_8.name()

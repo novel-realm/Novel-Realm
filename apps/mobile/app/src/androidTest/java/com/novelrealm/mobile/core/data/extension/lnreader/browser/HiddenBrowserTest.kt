@@ -2,6 +2,7 @@ package com.novelrealm.mobile.core.data.extension.lnreader.browser
 
 import android.webkit.WebView
 import androidx.test.platform.app.InstrumentationRegistry
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.sitenetwork.webview.setDefaultSettings
 import com.novelrealm.mobile.core.sitenetwork.webview.setUserAgent
 import java.net.InetAddress
@@ -47,6 +48,7 @@ class HiddenBrowserTest {
         val path = visit.getInputStream().bufferedReader().readLine().orEmpty().split(' ').getOrElse(1) { "/" }
 
         val (status, body) = when (path) {
+            "/busy" -> "503 Service Unavailable" to "<p>Come back later</p>"
             "/built" -> "200 OK" to BUILT
             "/check" -> "403 Forbidden\r\ncf-mitigated: challenge" to CHECK
             "/away" -> "302 Found\r\nLocation: http://localhost:${site.localPort}/built" to ""
@@ -81,6 +83,13 @@ class HiddenBrowserTest {
 
         assertTrue(page.isCheck)
         assertTrue("$time", time < 10.seconds)
+    }
+
+    @Test
+    fun anErrorPageCannotBecomeTheTextOfAChapter() {
+        val error = assertThrows(HttpException::class.java) { open("/busy") }
+
+        assertEquals(503, error.code)
     }
 
     @Test

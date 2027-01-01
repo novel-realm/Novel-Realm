@@ -14,6 +14,7 @@ import com.novelrealm.mobile.core.data.extension.lnreader.program.PluginRunner
 import com.novelrealm.mobile.core.data.extension.lnreader.source.PluginSource
 import com.novelrealm.mobile.core.data.extension.lnreader.source.SetPluginSource
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -28,6 +29,7 @@ private val LONGEST_START = 30.seconds
 internal class LnReaderEngine(script: (String) -> String, private val host: PluginHost) : ExtensionEngine {
 
     private val runner = PluginRunner(script, host)
+    private val installed = ConcurrentHashMap<String, PluginProgram>()
 
     override val format = "lnreader"
 
@@ -61,8 +63,15 @@ internal class LnReaderEngine(script: (String) -> String, private val host: Plug
         val source = if (facts.settings.isEmpty()) PluginSource(place.offer, facts, program, runner, host.client)
         else SetPluginSource(place.offer, facts, program, runner, host.client)
 
+        installed[place.name] = program
+
         return listOf(source)
     }
 
-    override fun release(name: String) = runner.release(name)
+    override fun release(name: String) {
+        val program = installed.remove(name) ?: return
+
+        program.storage.detach()
+        runner.close(program)
+    }
 }

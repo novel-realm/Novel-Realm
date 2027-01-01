@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.extension.lnreader.browser.BrowsedPage
 import com.novelrealm.mobile.core.data.extension.lnreader.browser.PluginBrowser
 import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginHost
 import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginStorage
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import java.io.IOException
@@ -60,12 +61,19 @@ class PluginRunnerTest {
         if (path == "/lost" || path == "/second" && asked.add(path)) throw IOException("Lost")
 
         val sent = request.body?.let { Buffer().also(it::writeTo).readUtf8() }.orEmpty()
-        val isCheck = path == "/check"
+        val code = when {
+            path == "/check" -> 403
+            path == "/optional" -> 404
+            path == "/busy" || path == "/later" && asked.add(path) -> 503
+            else -> 200
+        }
+
+        val isCheck = code == 403
         val body = if (isCheck) "<html><head><title>Just a moment...</title></head></html>"
         else listOf(request.method, path, request.header("X-Own"), sent).joinToString(" ")
 
         return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("")
-            .code(if (isCheck) 403 else 200).apply { if (isCheck) header("cf-mitigated", "challenge") }
+            .code(code).apply { if (isCheck) header("cf-mitigated", "challenge") }
             .body(body.toResponseBody()).build()
     }
 
@@ -206,6 +214,50 @@ class PluginRunnerTest {
     }
 
     @Test
+    fun aLostRequestCannotShortenTheChapterList() {
+        val source = program("""
+            async parseNovel() {
+                await require('@libs/fetch').fetchText('https://site.test/lost');
+                return { chapters: [{ path: 'kept' }] };
+            }
+        """)
+
+        val error = assertThrows(IOException::class.java) { runBlocking { runner.run(source, PluginCall("novel")) } }
+
+        assertEquals("Lost", error.message)
+    }
+
+    @Test
+    fun aServerErrorCannotShortenAPageOrStandInForChapterText() {
+        val source = program("""
+            async parsePage() {
+                await require('@libs/fetch').fetchText('https://site.test/busy');
+                await require('@libs/fetch').fetchText('https://site.test/optional');
+                return { chapters: [{ path: 'kept' }] };
+            },
+            async parseChapter() {
+                return await require('@libs/fetch').fetchText('https://site.test/busy') || 'Not available';
+            }
+        """)
+
+        val page = assertThrows(HttpException::class.java) { runBlocking { runner.run(source, PluginCall("page")) } }
+        val chapter = assertThrows(HttpException::class.java) { read(source) }
+
+        assertEquals(503, page.code)
+        assertEquals(503, chapter.code)
+    }
+
+    @Test
+    fun anOptionalPageAndARecoveredServerErrorLeaveTheChapterWhole() {
+        assertEquals("/later", read("""
+            const { fetchText } = require('@libs/fetch');
+            await fetchText('https://site.test/optional');
+            const ask = () => fetchText('https://site.test/later');
+            return (await ask() || await ask()).split(' ')[1];
+        """))
+    }
+
+    @Test
     fun aProgramThatNeverEndsIsStoppedAndItsNextCallAnswers() {
         val patient = runner(patience = 1.seconds)
         val program = program("parseChapter(path) { while (path === 'loop'); return path; }")
@@ -215,6 +267,13 @@ class PluginRunnerTest {
         }
 
         assertEquals("/one", runBlocking { patient.run(program, PluginCall("chapter", "/one")).data })
+    }
+
+    @Test
+    fun aProgramCannotKeepItsCallOpenByStartingTimers() {
+        val waiting = program("async parseChapter() { await new Promise(done => setTimeout(done, 4000)); return 'Late'; }")
+
+        assertThrows(ExtensionException::class.java) { runBlocking { runner(1.seconds).run(waiting, PluginCall("chapter")) } }
     }
 
     @Test
