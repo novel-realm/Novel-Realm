@@ -53,7 +53,8 @@ data class PulledPosition(val id: Long, val position: ChapterPosition)
 data class ReaderFailure(val message: UiText, val site: ReaderSiteFailure? = null, val offline: Boolean = false)
 
 internal fun ApiResult.Error.toReaderFailure(): ReaderFailure =
-    if (reason == SOURCE_MISSING) ReaderFailure(UiText.Resource(R.string.reader_source_missing_message))
+    if (reason == SOURCE_MISSING)
+        ReaderFailure(UiText.Resource(R.string.source_not_installed_message, listOf(message)))
     else ReaderFailure(toUiText(), readerSiteFailure(), isConnectionFailure)
 
 data class ReaderUiState(

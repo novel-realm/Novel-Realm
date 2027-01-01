@@ -139,7 +139,10 @@ class ReaderTestbed private constructor(
     val downloadedTexts = DownloadedTexts(File(folder, "downloads"))
     val cache = ChapterCache(CacheFolders(File(folder, "entries"), File(folder, "indexes")), scope.backgroundScope,
         dispatcher)
-    val texts = ChapterTextLoader(downloadedTexts, cache, { source }, dispatcher)
+    val texts = ChapterTextLoader(downloadedTexts, cache, { source.takeIf { isInstalled } }, dispatcher)
+
+    /** False once the extension of the source is removed. */
+    var isInstalled = true
     var linkRequests = 0
         private set
 

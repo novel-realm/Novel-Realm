@@ -130,7 +130,7 @@ private fun MissingSourceScreen(missing: MissingSource, modifier: Modifier = Mod
         EmptyScreenCommand(stringResource(R.string.explore_extension_add_label), Icons.Outlined.Add) { onAdd(key) }
     }
 
-    EmptyScreen(stringResource(R.string.explore_source_not_installed_message, missing.label), modifier,
+    EmptyScreen(stringResource(R.string.source_not_installed_message, missing.label), modifier,
         listOfNotNull(add))
 }
 

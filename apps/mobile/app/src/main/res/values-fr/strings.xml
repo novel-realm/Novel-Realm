@@ -772,7 +772,7 @@
     <string name="explore_hide_source_label">Masquer</string>
     <string name="explore_sources_empty">Aucune source. Ajoutez des extensions dans l’onglet Extensions.</string>
     <string name="explore_sources_filtered_empty">Aucune source ne correspond à vos filtres.</string>
-    <string name="explore_source_not_installed_message">Source non installée : %1$s</string>
+    <string name="source_not_installed_message">Source non installée : %1$s</string>
     <string name="explore_open_webview_label">Ouvrir dans la WebView</string>
     <string name="explore_extensions_added_header">Ajoutées</string>
     <string name="explore_extensions_updates_header">Mises à jour en attente</string>
@@ -1842,7 +1842,6 @@
     <string name="reader_phase_offline_message">Reconnectez-vous pour charger le chapitre.</string>
     <string name="reader_phase_unavailable_title">Chapitre indisponible</string>
     <string name="reader_phase_empty_title">Aucun texte</string>
-    <string name="reader_source_missing_message">Ce site n’est plus disponible : seuls ses chapitres téléchargés s’ouvrent.</string>
     <string name="reader_site_locked_title">Chapitre verrouillé</string>
     <string name="reader_site_locked_message">Le site réserve ce chapitre à ses membres ou pour plus tard. Ouvrez-le dans la WebView pour le débloquer.</string>
     <string name="reader_site_challenge_title">Vérification requise</string>

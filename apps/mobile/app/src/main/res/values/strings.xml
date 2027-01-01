@@ -916,7 +916,7 @@
     <string name="explore_hide_source_label">Hide</string>
     <string name="explore_sources_empty">No sources. Add extensions in the Extensions tab.</string>
     <string name="explore_sources_filtered_empty">No sources match your filters.</string>
-    <string name="explore_source_not_installed_message">Source not installed: %1$s</string>
+    <string name="source_not_installed_message">Source not installed: %1$s</string>
     <string name="explore_open_webview_label">Open in WebView</string>
     <string name="explore_extensions_added_header">Added</string>
     <!-- The first group of the extensions: those whose repository has a newer version. -->
@@ -2396,8 +2396,6 @@
     <string name="reader_phase_unavailable_title">Chapter unavailable</string>
     <!-- Title shown when the chapter has no readable text. -->
     <string name="reader_phase_empty_title">No text</string>
-    <!-- Message shown when the novel's site is no longer in the index of the extensions, so its chapters cannot be read online. -->
-    <string name="reader_source_missing_message">This site is no longer available: only its downloaded chapters open.</string>
     <!-- Title shown when the site of the chapter keeps it for its members or for later. -->
     <string name="reader_site_locked_title">Chapter locked</string>
     <!-- Message below the locked chapter title. -->
