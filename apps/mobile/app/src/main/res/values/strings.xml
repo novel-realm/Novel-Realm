@@ -917,7 +917,15 @@
     <string name="explore_source_not_installed_message">Source not installed: %1$s</string>
     <string name="explore_open_webview_label">Open in WebView</string>
     <string name="explore_extensions_added_header">Added</string>
+    <!-- The first group of the extensions: those whose repository has a newer version. -->
+    <string name="explore_extensions_updates_header">Updates pending</string>
+    <string name="explore_extension_update_all_label">Update all</string>
     <string name="explore_extension_add_label">Add</string>
+    <string name="explore_extension_update_label">Update</string>
+    <!-- Where the installation of an extension stands, in its row. -->
+    <string name="explore_extension_pending_label">Pending</string>
+    <string name="explore_extension_downloading_label">Downloading</string>
+    <string name="explore_extension_installing_label">Installing</string>
     <string name="explore_extension_remove_label">Remove</string>
     <!-- Marks a site that holds adult novels. -->
     <string name="explore_extension_adult_label">18+</string>

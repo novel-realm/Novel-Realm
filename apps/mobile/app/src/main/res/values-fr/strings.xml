@@ -773,7 +773,13 @@
     <string name="explore_source_not_installed_message">Source non installée : %1$s</string>
     <string name="explore_open_webview_label">Ouvrir dans la WebView</string>
     <string name="explore_extensions_added_header">Ajoutées</string>
+    <string name="explore_extensions_updates_header">Mises à jour en attente</string>
+    <string name="explore_extension_update_all_label">Tout mettre à jour</string>
     <string name="explore_extension_add_label">Ajouter</string>
+    <string name="explore_extension_update_label">Mettre à jour</string>
+    <string name="explore_extension_pending_label">En attente</string>
+    <string name="explore_extension_downloading_label">Téléchargement</string>
+    <string name="explore_extension_installing_label">Installation</string>
     <string name="explore_extension_remove_label">Retirer</string>
     <string name="explore_extension_adult_label">18+</string>
     <string name="explore_extension_needs_update_label">Mise à jour de l’app requise</string>

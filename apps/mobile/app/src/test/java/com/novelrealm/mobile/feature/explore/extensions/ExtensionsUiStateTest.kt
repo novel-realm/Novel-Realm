@@ -1,8 +1,11 @@
 package com.novelrealm.mobile.feature.explore.extensions
 
+import com.novelrealm.mobile.core.data.extension.manager.InstallStep
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.extensions.Extensions
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Added
+import com.novelrealm.mobile.feature.explore.extensions.ExtensionGroup.Available
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.AddedHeader
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.Item
 import com.novelrealm.mobile.feature.explore.extensions.ExtensionListItem.LanguageHeader
@@ -16,13 +19,16 @@ private val TOKYO = ExtensionItem("tokyo", "Tokyo", "ja", "https://tokyo.example
 
 class ExtensionsUiStateTest {
 
+    private fun items(extensions: Extensions, steps: Map<String, InstallStep> = emptyMap(), query: String? = null) =
+        extensionItems(extensions, steps, query)
+
     @Test
     fun theAddedSitesComeFirstThenTheOthersByLanguage() {
-        val items = extensionItems(Extensions(added = listOf(TOKYO), available = listOf(LUMIERE, ALPHA, MULTI)), query = null)
+        val items = items(Extensions(added = listOf(TOKYO), available = listOf(LUMIERE, ALPHA, MULTI)))
 
         assertEquals(
-            listOf(AddedHeader, Item(TOKYO, added = true), LanguageHeader("all"), Item(MULTI, added = false),
-                LanguageHeader("en"), Item(ALPHA, added = false), LanguageHeader("fr"), Item(LUMIERE, added = false)),
+            listOf(AddedHeader, Item(TOKYO, Added), LanguageHeader("all"), Item(MULTI, Available),
+                LanguageHeader("en"), Item(ALPHA, Available), LanguageHeader("fr"), Item(LUMIERE, Available)),
             items,
         )
     }
@@ -38,9 +44,9 @@ class ExtensionsUiStateTest {
 
     @Test
     fun withNothingAddedTheListHasNoAddedHeader() {
-        val items = extensionItems(Extensions(available = listOf(ALPHA)), query = "alpha")
+        val items = items(Extensions(available = listOf(ALPHA)), query = "alpha")
 
-        assertEquals(listOf(LanguageHeader("en"), Item(ALPHA, added = false)), items)
+        assertEquals(listOf(LanguageHeader("en"), Item(ALPHA, Available)), items)
     }
 
     @Test
@@ -48,18 +54,18 @@ class ExtensionsUiStateTest {
         val broken = ALPHA.copy(unavailable = UnavailableExtension.Reason.BROKEN)
         val orphaned = ExtensionItem("gone", "Gone", "en", obsolete = true)
 
-        assertEquals(listOf(ExtensionButton.Settings), Item(ALPHA, added = true).buttons)
-        assertEquals(listOf(ExtensionButton.Info), Item(broken, added = true).buttons)
-        assertEquals(listOf(ExtensionButton.Info), Item(orphaned, added = true).buttons)
+        assertEquals(listOf(ExtensionButton.Settings), Item(ALPHA, Added).buttons)
+        assertEquals(listOf(ExtensionButton.Info), Item(broken, Added).buttons)
+        assertEquals(listOf(ExtensionButton.Info), Item(orphaned, Added).buttons)
     }
 
     @Test
     fun anotherSiteShowsItsWebViewThenItsAddWhichASiteTheAppCannotReadDisables() {
         val future = ExtensionItem("future", "Future", "fr", unavailable = UnavailableExtension.Reason.NEEDS_NEWER_APP)
 
-        assertEquals(listOf(ExtensionButton.WebView, ExtensionButton.Add), Item(ALPHA, added = false).buttons)
-        assertEquals(listOf(ExtensionButton.Add), Item(future, added = false).buttons)
-        assertEquals(listOf(true, false, false), listOf(Item(ALPHA, added = false), Item(future, added = false),
-            Item(ALPHA, added = true)).map { it.canAdd })
+        assertEquals(listOf(ExtensionButton.WebView, ExtensionButton.Add), Item(ALPHA, Available).buttons)
+        assertEquals(listOf(ExtensionButton.Add), Item(future, Available).buttons)
+        assertEquals(listOf(true, false, false), listOf(Item(ALPHA, Available), Item(future, Available),
+            Item(ALPHA, Added)).map { it.canAdd })
     }
 }

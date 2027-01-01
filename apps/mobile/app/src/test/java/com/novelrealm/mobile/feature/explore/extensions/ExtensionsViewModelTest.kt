@@ -37,6 +37,7 @@ class ExtensionsViewModelTest {
 
     private fun ExtensionsViewModel.rows() = uiState.value.items.map {
         when (it) {
+            ExtensionListItem.UpdatesHeader -> "# updates"
             ExtensionListItem.AddedHeader -> "# added"
             is ExtensionListItem.LanguageHeader -> "# ${it.language}"
             is ExtensionListItem.Item -> it.extension.name
@@ -91,6 +92,7 @@ class ExtensionsViewModelTest {
 
         model.refreshed()
         model.onAction(ExtensionsAction.Search("zet"))
+        runCurrent()
 
         assertEquals("zet", model.uiState.value.searchQuery)
         assertEquals(listOf("# en", "Zeta"), model.rows())
