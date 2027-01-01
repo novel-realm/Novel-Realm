@@ -1,10 +1,9 @@
 package com.novelrealm.mobile.core.data.source.extensions
 
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
-import com.novelrealm.mobile.core.data.source.SiteAnswer
-import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.index.AppEngine
@@ -22,8 +21,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-
-private const val LINK = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
 
 private val SITES = listOf(
     TestSite("zeta", "Zeta", logo = "zeta"),
@@ -188,7 +185,7 @@ class ExtensionListRepositoryTest {
         val (repository, phone) = repositoryWithList("delta Delta en 1.0.0")
 
         phone.install("lnreader:delta")
-        list = "delta Delta en 1.1.0"
+        listed.list = "delta Delta en 1.1.0"
         phone.store.refresh()
 
         val waiting = repository.extensions.first()
@@ -222,18 +219,16 @@ class ExtensionListRepositoryTest {
         assertEquals(listOf("en", "fr", "ja", "ko"), repository.languages.first().sorted())
     }
 
-    private var list = ""
+    private val listed = ListedExtensions("")
 
     private suspend fun TestScope.repositoryWithList(first: String): Pair<ExtensionListRepository, PhoneOfExtensions> {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val extensions = ExtensionsFixture(SITES, folder.root, dispatcher)
-        val phone = PhoneOfExtensions(folder.root, backgroundScope, dispatcher, SiteStub { request ->
-            if (request.url.host == "files.test") SiteAnswer("code") else SiteAnswer(list)
-        })
+        val phone = listed.phone(folder.root, backgroundScope, dispatcher)
 
-        list = first
+        listed.list = first
         extensions.index.current()
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
 
         return extensions.list(preferences, phone) to phone
     }

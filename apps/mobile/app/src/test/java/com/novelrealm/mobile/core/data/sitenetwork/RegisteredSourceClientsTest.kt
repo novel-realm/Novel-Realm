@@ -1,9 +1,7 @@
 package com.novelrealm.mobile.core.data.sitenetwork
 
-import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
-import com.novelrealm.mobile.core.data.source.SiteAnswer
-import com.novelrealm.mobile.core.data.source.SiteStub
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
@@ -53,13 +51,12 @@ class RegisteredSourceClientsTest {
 
     /** The sources of a phone that holds the extensions [installed]. */
     private suspend fun TestScope.registry(vararg installed: String): SourceRegistry {
-        val list = SiteStub { SiteAnswer("chikari Chikari en 1.0.0\natlas Atlas en 1.0.0") }
-        val phone = PhoneOfExtensions(folder.root, backgroundScope, StandardTestDispatcher(testScheduler), list)
-        val link = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
+        val listed = ListedExtensions("chikari Chikari en 1.0.0\natlas Atlas en 1.0.0")
+        val phone = listed.phone(folder.root, backgroundScope, StandardTestDispatcher(testScheduler))
         val sites = SiteSources(catalog, added, SourceFactory(OkHttpClient(), folder.root, backgroundScope),
             backgroundScope)
 
-        phone.store.add(phone.store.find(link) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install(*installed)
 
         return SourceRegistry(sites, phone.sources, catalog, backgroundScope).also { runCurrent() }

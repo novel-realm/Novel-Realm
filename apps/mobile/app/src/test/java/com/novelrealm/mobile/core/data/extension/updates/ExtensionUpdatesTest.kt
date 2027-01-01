@@ -8,7 +8,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.shade.AlertPlace
 import com.novelrealm.mobile.core.data.shade.PushTarget
 import com.novelrealm.mobile.core.data.shade.ShadeChannel
@@ -33,8 +33,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-
-private const val LINK = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [SCREENSHOT_SDK], application = ScreenshotApplication::class)
@@ -78,7 +76,7 @@ class ExtensionUpdatesTest {
     private suspend fun TestScope.leaveUpdatesBehind() {
         val phone = phone()
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install("lnreader:alpha", "lnreader:beta")
         list = list.replace("1.0.0", "1.1.0")
     }
@@ -117,6 +115,23 @@ class ExtensionUpdatesTest {
         now += 2.hours.inWholeMilliseconds
         open()
 
+        assertEquals(emptyList<Pair<String, String>>(), told())
+    }
+
+    @Test
+    fun aRestartClearsTheOldNotificationIfTheLastInstallFinishedBeforeTheAppStopped() = runTest {
+        leaveUpdatesBehind()
+        open()
+
+        val installer = phone()
+
+        installer.manager.installed()
+        installer.install("lnreader:alpha", "lnreader:beta")
+        assertEquals(listOf("2 extension updates available" to "Alpha, Beta"), told())
+
+        val restarted = open()
+
+        assertEquals(setOf("1.1.0"), restarted.manager.installed().map { it.extension.offer.version }.toSet())
         assertEquals(emptyList<Pair<String, String>>(), told())
     }
 

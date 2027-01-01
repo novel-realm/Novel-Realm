@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.source.setting.SourceSetting
+import com.novelrealm.mobile.core.designsystem.frame.NrPhase
+import com.novelrealm.mobile.core.designsystem.frame.NrScreenFeedback
 import com.novelrealm.mobile.core.designsystem.frame.NrTopBarSpec
 import com.novelrealm.mobile.core.designsystem.preferencescreen.Preference
 import com.novelrealm.mobile.core.ui.settings.PreferenceScaffold
@@ -36,7 +38,7 @@ fun SourceSettingsScreen(navigation: SourceSettingsNavigation, modifier: Modifie
 
     PreferenceScaffold(NrTopBarSpec(state.name, navigation.onBack), state.settings.map { setting ->
         setting.preference(none) { viewModel.onAction(SourceSettingsAction.Change(it)) }
-    }, modifier)
+    }, modifier, NrScreenFeedback(phase = if (state.isLoading) NrPhase.Loading() else NrPhase.Content))
 }
 
 /** This setting as a row of our settings; [none] stands for a choice of several values without any. */

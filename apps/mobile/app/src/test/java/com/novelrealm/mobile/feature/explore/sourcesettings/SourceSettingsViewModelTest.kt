@@ -1,11 +1,9 @@
 package com.novelrealm.mobile.feature.explore.sourcesettings
 
 import androidx.lifecycle.SavedStateHandle
-import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
-import com.novelrealm.mobile.core.data.source.SiteAnswer
-import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.setting.SourceSetting
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
@@ -25,8 +23,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val LINK = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
-
 private val SERVER = SourceSetting.Text("url", "Server", "")
 private val PASSWORD = SourceSetting.Text("password", "Password", "")
 
@@ -42,12 +38,11 @@ class SourceSettingsViewModelTest {
 
     private suspend fun TestScope.viewModels(): () -> SourceSettingsViewModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val phone = PhoneOfExtensions(folder.root, backgroundScope, dispatcher, SiteStub { request ->
-            SiteAnswer(if (request.url.host == "files.test") "code" else "komga Komga en 1.0.0")
-        })
+        val phone = ListedExtensions("komga Komga en 1.0.0 personal")
+            .phone(folder.root, backgroundScope, dispatcher)
 
         phone.engine.settings = listOf(SERVER, PASSWORD)
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install("lnreader:komga")
 
         val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")

@@ -1,8 +1,9 @@
 package com.novelrealm.mobile.feature.explore.repositories
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.extension.LNREADER_LIST
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -17,7 +18,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private const val LINK = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
 private const val OTHER = "https://example.org/list"
 private const val CODE = "https://files.test/alpha"
 
@@ -29,7 +29,7 @@ class RepositoriesViewModelTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val answers = mapOf(LINK to "alpha Alpha en 1.0.0", OTHER to "beta Beta en 1.0.0", CODE to "code")
+    private val answers = mapOf(LNREADER_LIST to "alpha Alpha en 1.0.0", OTHER to "beta Beta en 1.0.0", CODE to "code")
     private var offline = false
 
     private val site = SiteStub { request ->
@@ -54,7 +54,7 @@ class RepositoriesViewModelTest {
     private val RepositoriesUiState.entry get() = dialog as? RepositoryDialog.Add
 
     private val typing = RepositoriesAction.ShowDialog(RepositoryDialog.Add())
-    private val add = RepositoriesAction.Add(LINK)
+    private val add = RepositoriesAction.Add(LNREADER_LIST)
 
     @Test
     fun aLinkThatIsAListAddsItsRepositoryAndClosesTheDialog() = runTest {
@@ -102,7 +102,7 @@ class RepositoriesViewModelTest {
         val phone = phone()
         val model = RepositoriesViewModel(phone.store)
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install("lnreader:alpha")
         model.after { !it.isEmpty }
 
@@ -117,7 +117,7 @@ class RepositoriesViewModelTest {
         val phone = phone()
         val model = RepositoriesViewModel(phone.store)
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         offline = true
 
         val refreshed = model.after(RepositoriesAction.Refresh) { it.notices.isNotEmpty() && !it.isRefreshing }
@@ -145,7 +145,7 @@ class RepositoriesViewModelTest {
         val phone = phone()
         val model = RepositoriesViewModel(phone.store)
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         model.after { !it.isEmpty }
         folder.root.resolve("repositories.json").delete()
         folder.newFolder("repositories.json")

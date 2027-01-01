@@ -1,9 +1,8 @@
 package com.novelrealm.mobile.core.data.source.registry
 
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
-import com.novelrealm.mobile.core.data.source.SiteAnswer
-import com.novelrealm.mobile.core.data.source.SiteStub
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
@@ -36,11 +35,10 @@ class SourceRegistryTest {
     private val added = MutableStateFlow(setOf("chikari"))
 
     private suspend fun TestScope.registry(): Pair<SourceRegistry, PhoneOfExtensions> {
-        val site = SiteStub { SiteAnswer("chikari Chikari en 1.0.0") }
-        val phone = PhoneOfExtensions(folder.root, backgroundScope, StandardTestDispatcher(testScheduler), site)
-        val link = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
+        val listed = ListedExtensions("chikari Chikari en 1.0.0")
+        val phone = listed.phone(folder.root, backgroundScope, StandardTestDispatcher(testScheduler))
 
-        phone.store.add(phone.store.find(link) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install(NAME)
 
         val sites = SiteSources(catalog, added, SourceFactory(OkHttpClient(), folder.root, backgroundScope),

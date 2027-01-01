@@ -3,8 +3,8 @@ package com.novelrealm.mobile.core.data.extension.manager
 import com.novelrealm.mobile.core.data.extension.BROKEN_CODE
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.extension.TestExtensionSource
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.extension.identity.FormerNames
-import com.novelrealm.mobile.core.data.extension.repos.RepositoryLink
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.novel.SChapter
@@ -26,8 +26,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private const val LINK = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
-
 class ExtensionManagerTest {
 
     @get:Rule
@@ -46,7 +44,7 @@ class ExtensionManagerTest {
     private suspend fun TestScope.phoneWith(vararg extensions: String): PhoneOfExtensions {
         val phone = phone()
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install(*extensions)
 
         return phone
@@ -187,7 +185,7 @@ class ExtensionManagerTest {
     fun anInstallationTheMemberStopsInstallsNothing() = runTest {
         val phone = phone()
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.manager.install("lnreader:alpha")
         phone.manager.cancel("lnreader:alpha")
         runCurrent()
@@ -202,7 +200,7 @@ class ExtensionManagerTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val phone = PhoneOfExtensions(folder.root, CoroutineScope(lifetime), dispatcher, site)
 
-        phone.store.add(phone.store.find(LINK) as RepositoryLink.Found)
+        phone.addLnReader()
         phone.install("lnreader:alpha", "lnreader:alpha")
         runCurrent()
         lifetime.complete()

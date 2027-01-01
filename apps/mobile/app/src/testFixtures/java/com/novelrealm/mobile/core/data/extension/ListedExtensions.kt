@@ -8,7 +8,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 
-private const val LNREADER = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
+const val LNREADER_LIST = "https://raw.githubusercontent.com/lnreader/lnreader-plugins/v3/list"
 
 /** The extensions a repository lists, one per line as [TestEngine] reads them, and the [names] some had. */
 class ListedExtensions(var list: String, private val names: FormerNames = FormerNames()) {
@@ -24,5 +24,5 @@ class ListedExtensions(var list: String, private val names: FormerNames = Former
 
 /** Adds the repository `lnreader`, whose extensions [PhoneOfExtensions.install] then finds. */
 suspend fun PhoneOfExtensions.addLnReader() {
-    store.add(store.find(LNREADER) as RepositoryLink.Found)
+    store.add(store.find(LNREADER_LIST) as RepositoryLink.Found)
 }

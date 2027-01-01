@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.extension.repos
 
+import com.novelrealm.mobile.core.data.extension.LNREADER_LIST
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.source.SiteAnswer
 import com.novelrealm.mobile.core.data.source.SiteStub
@@ -19,7 +20,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private const val RAW = "https://raw.githubusercontent.com"
-private const val LINK = "$RAW/lnreader/lnreader-plugins/v3/list"
 private const val OTHER = "$RAW/other/novels/main/list"
 
 class RepositoryStoreTest {
@@ -27,7 +27,7 @@ class RepositoryStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val lists = mutableMapOf(LINK to "alpha Alpha en 1.0.0", OTHER to "alpha Alpha en 1.0.0")
+    private val lists = mutableMapOf(LNREADER_LIST to "alpha Alpha en 1.0.0", OTHER to "alpha Alpha en 1.0.0")
     private var offline = false
     private var now = 0L
 
@@ -51,7 +51,7 @@ class RepositoryStoreTest {
         lists[OTHER] = "<html>"
 
         assertEquals(RepositoryLink.NotALink, store.find("royalroad"))
-        assertEquals(RepositoryLink.NotALink, store.find(LINK.replace("https", "http")))
+        assertEquals(RepositoryLink.NotALink, store.find(LNREADER_LIST.replace("https", "http")))
         assertEquals(RepositoryLink.Unreachable, store.find("$RAW/none"))
         assertEquals(RepositoryLink.NotAList, store.find(OTHER))
     }
@@ -60,7 +60,7 @@ class RepositoryStoreTest {
     fun theSameSiteOfTwoRepositoriesIsTwoExtensions() = runTest {
         val phone = phone()
 
-        phone.add(LINK)
+        phone.add(LNREADER_LIST)
         phone.add(OTHER)
 
         assertEquals(listOf("lnreader:alpha 1.0.0", "other.novels:alpha 1.0.0"), phone.offered())
@@ -70,10 +70,10 @@ class RepositoryStoreTest {
     @Test
     fun aNewerLinkToTheSameProjectReplacesTheOneItHad() = runTest {
         val phone = phone()
-        val newer = LINK.replace("v3", "v4")
+        val newer = LNREADER_LIST.replace("v3", "v4")
 
         lists[newer] = "alpha Alpha en 2.0.0"
-        phone.add(LINK)
+        phone.add(LNREADER_LIST)
         phone.add(newer)
 
         assertEquals(listOf(newer), phone().store.read().map { it.link })
@@ -82,7 +82,7 @@ class RepositoryStoreTest {
 
     @Test
     fun aRepositoryThatDoesNotAnswerKeepsItsLastList() = runTest {
-        phone().add(LINK)
+        phone().add(LNREADER_LIST)
         offline = true
 
         val phone = phone()
@@ -95,7 +95,7 @@ class RepositoryStoreTest {
     fun aRepositoryRemovedNoLongerListsAnything() = runTest {
         val phone = phone()
 
-        phone.add(LINK)
+        phone.add(LNREADER_LIST)
         phone.store.remove("lnreader")
 
         assertEquals(emptyList<String>(), phone.offered())
@@ -104,7 +104,7 @@ class RepositoryStoreTest {
 
     @Test
     fun theRepositoriesAreAskedOnceADayAtMost() = runTest {
-        val store = phone().apply { add(LINK) }.store
+        val store = phone().apply { add(LNREADER_LIST) }.store
 
         val asked = listOf(0, 1, 24, 30, 48).map { hour ->
             now = hour.hours.inWholeMilliseconds
@@ -126,7 +126,7 @@ class RepositoryStoreTest {
         }
 
         val phone = PhoneOfExtensions(folder.root, backgroundScope, StandardTestDispatcher(testScheduler), slow)
-        val original = phone().store.find(LINK) as RepositoryLink.Found
+        val original = phone().store.find(LNREADER_LIST) as RepositoryLink.Found
 
         phone.store.add(original)
 
@@ -145,7 +145,7 @@ class RepositoryStoreTest {
     fun theDailyCheckCanFailToWriteWithoutLosingTheList() = runTest {
         val phone = phone()
 
-        phone.add(LINK)
+        phone.add(LNREADER_LIST)
         folder.newFolder("checked")
 
         assertFalse(phone.store.refreshWhenDue())
@@ -156,7 +156,7 @@ class RepositoryStoreTest {
     fun twoOpeningsAtOnceAskOnlyOnce() = runTest {
         val phone = phone()
 
-        phone.add(LINK)
+        phone.add(LNREADER_LIST)
 
         val first = async { phone.store.refreshWhenDue() }
         val second = async { phone.store.refreshWhenDue() }
@@ -178,9 +178,9 @@ class RepositoryStoreTest {
     @Test
     fun aNewLinkThatCannotBeSavedLeavesTheOldListWithTheOldLink() = runTest {
         val phone = phone()
-        val next = LINK.replace("v3", "v4")
+        val next = LNREADER_LIST.replace("v3", "v4")
 
-        phone.add(LINK)
+        phone.add(LNREADER_LIST)
         lists[next] = "alpha Alpha en 2.0.0"
 
         val manifest = folder.root.resolve("repositories.json")
@@ -201,7 +201,7 @@ class RepositoryStoreTest {
 
         opened.manager.installed()
 
-        assertEquals(listOf(LINK), opened.store.read().map { it.link })
+        assertEquals(listOf(LNREADER_LIST), opened.store.read().map { it.link })
         assertEquals(listOf("lnreader:alpha 1.0.0"), opened.offered())
     }
 }

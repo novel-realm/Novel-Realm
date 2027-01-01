@@ -14,7 +14,6 @@ package com.novelrealm.mobile.core.data.extension.updates
 import com.novelrealm.mobile.core.data.extension.manager.ExtensionManager
 import com.novelrealm.mobile.core.data.extension.repos.RepositoryStore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -33,11 +32,7 @@ class ExtensionUpdates(
     fun start() {
         createChannel()
 
-        // A launch counts no update until the last lists are read, which must not take away a notification of the day
-        // before.
-        scope.launch {
-            manager.updates.dropWhile { it.isEmpty() }.filter { it.isEmpty() }.collect { notifier.dismiss() }
-        }
+        scope.launch { manager.updates.filter { it.isEmpty() }.collect { notifier.dismiss() } }
     }
 
     fun createChannel() = notifier.createChannel()
