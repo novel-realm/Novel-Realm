@@ -16,7 +16,7 @@ package com.novelrealm.mobile.feature.explore.migratesources
 
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortMode
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import com.novelrealm.mobile.core.designsystem.text.UiText
 
 /** A source the library follows novels through, with the count of those novels and the logo of its site. */
@@ -26,7 +26,7 @@ data class LibrarySource(
     val language: String,
     val installed: Boolean,
     val count: Int,
-    val icon: ExtensionIcon? = null,
+    val icon: SiteIcon? = null,
 )
 
 data class MigrateSourcesUiState(

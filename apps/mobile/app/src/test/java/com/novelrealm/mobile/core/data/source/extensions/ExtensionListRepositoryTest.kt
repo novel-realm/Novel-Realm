@@ -3,9 +3,10 @@ package com.novelrealm.mobile.core.data.source.extensions
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
-import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.data.source.index.AppEngine
+import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import kotlinx.coroutines.flow.first
@@ -108,7 +109,7 @@ class ExtensionListRepositoryTest {
     fun eachSiteCarriesItsLogoEvenOneThisBuildCannotRead() = runTest {
         val extensions = repository().extensions.first()
 
-        val logos = extensions.available.associate { it.name to it.icon?.path }
+        val logos = extensions.available.associate { it.name to (it.icon as? ExtensionIcon)?.path }
 
         assertEquals(mapOf("Alpha" to null, "Future" to logoPath(SITES[0]), "Lumière" to null,
             "Zeta" to logoPath(SITES[0])), logos)

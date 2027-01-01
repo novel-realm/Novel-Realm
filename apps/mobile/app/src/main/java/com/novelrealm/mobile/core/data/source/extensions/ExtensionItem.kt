@@ -1,7 +1,7 @@
 package com.novelrealm.mobile.core.data.source.extensions
 
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 
 /**
  * A site of the index as the list of extensions shows it. [unavailable] says why this build cannot read it, such as a
@@ -17,7 +17,7 @@ data class ExtensionItem(
     val adult: Boolean = false,
     val unavailable: UnavailableExtension.Reason? = null,
     val obsolete: Boolean = false,
-    val icon: ExtensionIcon? = null,
+    val icon: SiteIcon? = null,
     val version: Int? = null,
 )
 

@@ -54,6 +54,7 @@ import com.novelrealm.mobile.core.data.seed.SeedShelves
 import com.novelrealm.mobile.core.data.seed.SeedStores
 import com.novelrealm.mobile.core.data.seed.SyntheticLibrary
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.siteicon.LinkedIconMapper
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconFetcher
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconKeyer
 import com.novelrealm.mobile.core.data.startup.DeferredWorkerFactory
@@ -252,8 +253,8 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
     // verbose logging of the network settings, on by default in a debug build, each image that failed goes to the log,
     // as Mihon's DebugLogger does; as Mihon's, the setting applies from the next start, the loader being built once.
     // The logos of the sites, as Mihon's extension icons, come from the files of the extensions at hand, never from the
-    // network. A novel of the phone's database, or its cover, is fetched as Mihon's covers are, a library novel's
-    // cover kept in the cover cache.
+    // network; those of the extensions of a repository come from the address its list gives. A novel of the phone's
+    // database, or its cover, is fetched as Mihon's covers are, a library novel's cover kept in the cover cache.
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         // The sources are read when a cover is fetched, on Coil's fetcher threads, never while the loader is built.
@@ -272,6 +273,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
                 add(OkHttpNetworkFetcherFactory(callFactory = { appContainer.imageCalls }))
                 add(SiteIconFetcher.Factory { appContainer.extensionIndexRepository.iconBytes(it) })
                 add(SiteIconKeyer())
+                add(LinkedIconMapper())
                 add(DuplicateImageInterceptor())
             }
             .crossfade((CROSSFADE_MILLIS * animatorScale).toInt())

@@ -1,6 +1,6 @@
 package com.novelrealm.mobile.core.data.source.sources
 
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 
 /**
  * A source as the list of sources shows it, Mihon's domain `Source`: [usedLast] marks the copy of the source used last
@@ -13,7 +13,7 @@ data class SourceEntry(
     val supportsLatest: Boolean,
     val pinned: Boolean = false,
     val usedLast: Boolean = false,
-    val icon: ExtensionIcon? = null,
+    val icon: SiteIcon? = null,
 )
 
 /** A source of an extension, Mihon's `ExtensionSourceItem`: [enabled] is false when the member hid it. */

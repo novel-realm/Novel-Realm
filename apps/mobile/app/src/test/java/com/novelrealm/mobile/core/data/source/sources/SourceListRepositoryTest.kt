@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.source.sources
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
+import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -19,6 +20,8 @@ import org.junit.rules.TemporaryFolder
 
 private val SITES = listOf(TestSite("zeta", "Zeta"), TestSite("alpha", "Alpha", logo = "alpha"),
     TestSite("lumiere", "Lumière", "fr", logo = "alpha"), TestSite("tokyo", "Tokyo", "ja"))
+
+private fun SourceEntry.logo() = (icon as? ExtensionIcon)?.path
 
 class SourceListRepositoryTest {
 
@@ -98,8 +101,8 @@ class SourceListRepositoryTest {
         val repository = repository()
         val logo = logoPath(SITES[1])
 
-        val listed = repository.enabledSources.first().associate { it.name to it.icon?.path }
-        val byLanguage = repository.languagesWithSources.first().values.flatten().associate { it.name to it.icon?.path }
+        val listed = repository.enabledSources.first().associate { it.name to it.logo() }
+        val byLanguage = repository.languagesWithSources.first().values.flatten().associate { it.name to it.logo() }
 
         assertEquals(mapOf("Alpha" to logo, "Lumière" to logo, "Zeta" to null), listed)
         assertEquals(listed + ("Tokyo" to null), byLanguage)

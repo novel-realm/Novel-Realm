@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.core.data.source.index
 
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import java.security.MessageDigest
 import kotlinx.serialization.Serializable
@@ -55,7 +56,7 @@ data class ExtensionEntry(
  * asks Coil to draw: the sha256 keys the bitmap in the memory cache, and a new logo comes with a new key.
  */
 @Serializable
-data class ExtensionIcon(val path: String, val sha256: String) {
+data class ExtensionIcon(val path: String, val sha256: String) : SiteIcon {
     /** Whether [path] names a logo of `icons/`, and nothing outside the folder of the extensions. */
     val hasSafePath: Boolean get() = SAFE_ICON_PATH.matches(path)
 }
