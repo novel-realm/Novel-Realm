@@ -13,7 +13,7 @@ import org.junit.Test
 private fun checkAt(url: String) = SiteCheck(url.toHttpUrl(), userAgent = null)
 
 /** A step that gives each check it is asked for the answer the test then completes. */
-private class FakeStep : CheckStep {
+private class FakeStep(override val needsMember: Boolean = false) : CheckStep {
     val asked = mutableListOf<Pair<String, CompletableDeferred<Boolean>>>()
     val useless = mutableListOf<String>()
 
@@ -28,6 +28,7 @@ private class FakeStep : CheckStep {
 class SiteChecksTest {
 
     private val step = FakeStep()
+    private val member = FakeStep(needsMember = true)
 
     @Test
     fun theCallsThatMeetTheCheckOfOneHostWaitForOneAnswer() = runTest {
@@ -83,9 +84,60 @@ class SiteChecksTest {
     }
 
     @Test
-    fun aCheckThatDidNotHelpIsToldToEveryStep() = runTest {
-        SiteChecks(listOf(step), backgroundScope).didNotHelp(checkAt("https://a.example/"))
+    fun aCheckThatDidNotHelpIsToldToTheStepThatSaidItWasPassed() = runTest {
+        val checks = SiteChecks(listOf(step, member), backgroundScope)
+        val check = checkAt("https://a.example/")
+        val passed = async { checks.pass(check) }
+
+        runCurrent()
+        step.asked.single().second.complete(true)
+
+        assertTrue(passed.await())
+
+        checks.didNotHelp(check)
 
         assertEquals(listOf("a.example"), step.useless)
+        assertEquals(emptyList<String>(), member.useless)
+    }
+
+    @Test
+    fun whatTheAppDoesByItselfTriesAllButTheMemberWhoIsAskedOnceTheyWantThePage() = runTest {
+        val checks = SiteChecks(listOf(member, step), backgroundScope)
+        val check = checkAt("https://a.example/")
+        val ahead = async(Unattended) { checks.pass(check) }
+
+        runCurrent()
+        step.asked.single().second.complete(false)
+
+        assertFalse(ahead.await())
+        assertTrue(member.asked.isEmpty())
+
+        val opened = async { checks.pass(check) }
+
+        runCurrent()
+        step.asked.last().second.complete(false)
+        runCurrent()
+        member.asked.single().second.complete(true)
+
+        assertTrue(opened.await())
+    }
+
+    @Test
+    fun whatTheAppDoesByItselfWaitsForACheckTheMemberIsPassing() = runTest {
+        val checks = SiteChecks(listOf(step, member), backgroundScope)
+        val check = checkAt("https://a.example/")
+        val opened = async { checks.pass(check) }
+
+        runCurrent()
+        step.asked.single().second.complete(false)
+        runCurrent()
+
+        val ahead = async(Unattended) { checks.pass(check) }
+
+        runCurrent()
+        member.asked.single().second.complete(true)
+
+        assertEquals(listOf(true, true), listOf(opened.await(), ahead.await()))
+        assertEquals(1, step.asked.size)
     }
 }

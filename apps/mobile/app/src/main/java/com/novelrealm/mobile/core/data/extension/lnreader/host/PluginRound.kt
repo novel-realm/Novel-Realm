@@ -4,14 +4,17 @@ import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.function
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,8 +26,9 @@ internal class PluginRound {
 
     private val timers = HashMap<String, CompletableDeferred<Unit>>()
 
+    /** That of the call, which tells what the app does by itself from what the member waits for. */
     @Volatile
-    private var job: Job? = null
+    private var context: CoroutineContext? = null
 
     @Volatile
     private var waits = 0
@@ -32,28 +36,29 @@ internal class PluginRound {
     @Volatile
     private var moved = System.nanoTime()
 
-    val isRunning: Boolean get() = job != null
+    val isRunning: Boolean get() = context != null
 
     /** Only the site and its check stop the clock. A program can keep starting timers forever. */
     fun busyTime(): Duration =
         if (!isRunning || waits > 0) Duration.ZERO else (System.nanoTime() - moved).nanoseconds
 
     suspend fun <T> during(block: suspend () -> T): T {
-        val round = Job(currentCoroutineContext().job)
+        val call = currentCoroutineContext()
+        val round = call + Job(call.job)
 
         moved = System.nanoTime()
-        job = round
+        context = round
 
         try {
             return block()
         } finally {
             round.cancel()
-            job = null
+            context = null
         }
     }
 
     fun end() {
-        job?.cancel()
+        context?.cancel()
     }
 
     /** The time spent waiting for the site belongs to neither the program nor its timers. */
@@ -69,7 +74,7 @@ internal class PluginRound {
     }
 
     private suspend fun <T> whileRunning(block: suspend () -> T): T {
-        val round = job?.takeIf { it.isActive } ?: throw IOException(OVER)
+        val round = context?.takeIf { it.isActive } ?: throw IOException(OVER)
 
         try {
             return withContext(round) { block() }

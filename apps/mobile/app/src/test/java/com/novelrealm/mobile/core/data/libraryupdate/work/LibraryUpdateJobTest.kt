@@ -133,4 +133,13 @@ class LibraryUpdateJobTest {
         assertEquals(emptyList<ManualUpdate>(), bed.manualUpdates)
         assertEquals(emptyList<Long>(), bed.requestedEditions)
     }
+
+    @Test
+    fun anUpdateIsUnattendedEvenWhenTheMemberStartsIt() = runTest {
+        val bed = LibraryUpdateTestbed(listOf(entry(libraryNovel(1))))
+
+        listOf(true, false).forEach { bed.job(testScheduler.timeSource).run(UpdateRequest(periodic = it), clock) }
+
+        assertEquals(listOf(true, true), bed.unattended)
+    }
 }

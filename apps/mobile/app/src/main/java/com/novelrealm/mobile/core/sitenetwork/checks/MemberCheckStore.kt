@@ -68,6 +68,8 @@ class MemberCheckStore(
     /** The check to show, null when no site asks for one. */
     val shown: StateFlow<ShownCheck?> = current.asStateFlow()
 
+    override val needsMember: Boolean get() = true
+
     override suspend fun pass(check: SiteCheck): Boolean =
         mayShow(check) && turn.withLock { mayShow(check) && show(check) }
 

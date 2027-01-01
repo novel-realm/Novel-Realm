@@ -29,11 +29,13 @@ import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -161,6 +163,10 @@ class LinkWorkerTest {
         val novel = harness.fixture.novel()
         val source = PagedSource(listOf(listOf(SChapter("https://alpha.example.org/c/2", "Two", 2f),
             SChapter("https://alpha.example.org/c/1", "One", 1f))))
+        val unattended = mutableListOf<Boolean>()
+
+        source.beforePage = { unattended += currentCoroutineContext()[Unattended.Key] != null }
+
         val lane = LaneFixture(harness, FakeSheets(), source, LaneSite("lnreader:alpha", "all", source))
 
         lane.report(novel.id)
@@ -172,6 +178,7 @@ class LinkWorkerTest {
         assertEquals(listOf("https://alpha.example.org/c/1", "https://alpha.example.org/c/2"),
             report.chapters.map { it.address })
         assertEquals(setOf(FakeSheets.idOf("/1"), FakeSheets.idOf("/2")), linked.toSet())
+        assertEquals(listOf(true), unattended)
     }
 
     @Test

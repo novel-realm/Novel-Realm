@@ -15,8 +15,10 @@ import com.novelrealm.mobile.core.data.sheetreport.chaptersToReport
 import com.novelrealm.mobile.core.data.source.catalogue.Source
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.withContext
 
 /**
  * The site a novel is reported under: the [key] and language of the variant that listed it, else of its [family], the
@@ -72,7 +74,8 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
 
     private suspend fun run(job: LinkJob) {
         // Whatever fails waits its turn again, or this job would hold back those behind it at each run
-        val outcome = sourceResult { report(job.novelId) }.getOrElse { LinkOutcome.Later(it.message.orEmpty()) }
+        val outcome = sourceResult { withContext(Unattended) { report(job.novelId) } }
+            .getOrElse { LinkOutcome.Later(it.message.orEmpty()) }
         val now = clock.now()
 
         when (outcome) {

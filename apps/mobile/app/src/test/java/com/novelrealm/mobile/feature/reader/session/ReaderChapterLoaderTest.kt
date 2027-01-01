@@ -12,6 +12,7 @@ import com.novelrealm.mobile.feature.reader.chapter.READER_FAMILY
 import com.novelrealm.mobile.feature.reader.chapter.ReaderTestbed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,5 +93,20 @@ class ReaderChapterLoaderTest {
         loader.viewerChapters(checkNotNull(loader.chapter(rows[0].id)))
 
         assertEquals(listOf(rows[0].url, rows[1].url, "/moved/2"), loader.chapters.map { it.url })
+    }
+
+    @Test
+    fun theNextChapterPreparedAheadIsUnattendedAndTheOneOpenedIsNot() = runTest {
+        val bed = ReaderTestbed.open(this, UnconfinedTestDispatcher(testScheduler))
+        val loader = ReaderChapterLoader(bed.readerRepository, backgroundScope)
+        val novel = bed.database.novel()
+        val (read, next) = bed.database.chapters(novel.id, 2)
+
+        loader.load(loader.request(checkNotNull(loader.chapter(read.id))))
+        loader.preload(novel, next)
+        runCurrent()
+
+        assertEquals(listOf(read.url, next.url), bed.source.read)
+        assertEquals(listOf(next.url), bed.source.unattended)
     }
 }

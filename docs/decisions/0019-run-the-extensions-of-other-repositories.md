@@ -24,7 +24,7 @@ The app does not moderate the extensions: it runs them, with the tools, the pace
 
 A source is named after its repository and its extension, as in `lnreader:royalroad`, and its number on the phone comes from that name. The name never changes, a register maps the names an extension left behind, and an update only comes from the repository the extension was installed from. The same site read through two providers is therefore two sources, and a reader moves a novel from one to the other with the migration they know.
 
-The behaviour a reader sees is Mihon's: a repository is added by its link, after a question; the updates are looked for when the app opens, at most once a day, counted on the tab and told by a notification; an extension its repository dropped is marked and keeps working; a broken one shows its error and leaves the others alone. When a site asks whether the visitor is a person, the app shows its page, then goes on by itself.
+The behaviour a reader sees is Mihon's: a repository is added by its link, after a question; the updates are looked for when the app opens, at most once a day, counted on the tab and told by a notification; an extension its repository dropped is marked and keeps working; a broken one shows its error and leaves the others alone. When a site asks whether the visitor is a person, the app shows its page, then goes on by itself; what the app does ahead of the reader, such as preparing the next chapter, never brings that page over what they read.
 
 The server accepts the novels of every source. A novel read on a personal server, such as Komga, is saved with the account and stays out of the community.
 

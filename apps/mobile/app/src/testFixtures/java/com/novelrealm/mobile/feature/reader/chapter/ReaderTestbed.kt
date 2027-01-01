@@ -41,9 +41,11 @@ import com.novelrealm.mobile.core.preference.reader.ReaderPreferences
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
 import com.novelrealm.mobile.core.preference.settings.DownloadPreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
 
@@ -56,6 +58,7 @@ fun siteText(url: String): String = "Text of $url.\nSecond paragraph of $url."
 /** A site whose chapters read as [siteText], or throw [failure]; [read] lists the chapters it was asked for. */
 class TextSource : CatalogueSource {
     val read = mutableListOf<String>()
+    val unattended = mutableListOf<String>()
     var failure: IOException? = null
 
     override val id: Long = 1
@@ -75,6 +78,9 @@ class TextSource : CatalogueSource {
 
     override suspend fun getChapterText(chapter: SChapter): String {
         read += chapter.url
+
+        if (currentCoroutineContext()[Unattended.Key] != null) unattended += chapter.url
+
         failure?.let { throw it }
 
         return siteText(chapter.url)
