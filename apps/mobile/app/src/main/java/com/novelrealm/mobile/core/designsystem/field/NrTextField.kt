@@ -65,7 +65,7 @@ fun NrTextField(field: NrFieldModel, events: NrFieldEvents, modifier: Modifier =
             field.autofill?.let { contentType = it }
             field.error?.let { error(it) }
         },
-        enabled = field.enabled, readOnly = field.readOnly, singleLine = field.kind != NrFieldKind.Multiline,
+        enabled = field.enabled, readOnly = field.readOnly, singleLine = field.lines.last == 1,
         minLines = field.lines.first, maxLines = field.lines.last,
         label = field.label.ifEmpty { null }?.let { { Text(it) } }, isError = field.error != null,
         supportingText = field.supportingText(),
