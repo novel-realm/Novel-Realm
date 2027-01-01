@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="explore_repositories_title">Dépôts d’extensions</string>
+    <plurals name="explore_repositories_count">
+        <item quantity="one">%1$d dépôt</item>
+        <item quantity="many">%1$d dépôts</item>
+        <item quantity="other">%1$d dépôts</item>
+    </plurals>
+    <string name="explore_repositories_empty">Vous n’avez pas encore ajouté de dépôt.</string>
+    <string name="explore_repository_add_title">Ajouter un dépôt</string>
+    <string name="explore_repository_offered_confirm">Voulez-vous ajouter le dépôt ci-dessous ?</string>
+    <string name="explore_repository_link_label">Lien du dépôt</string>
+    <string name="explore_repository_taken_error">Vous avez déjà ajouté ce dépôt.</string>
+    <string name="explore_repository_no_link_error">Ce n’est pas un lien https.</string>
+    <string name="explore_repository_no_answer_error">Rien ne répond à ce lien.</string>
+    <string name="explore_repository_no_list_error">Ce lien ne mène à aucune liste d’extensions.</string>
+    <string name="explore_repository_remove_title">Retirer le dépôt</string>
+    <string name="explore_repository_remove_confirm">Voulez-vous retirer le dépôt « %1$s » (%2$s) ?</string>
+</resources>

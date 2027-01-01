@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="explore_repositories_title">Extension repositories</string>
+    <plurals name="explore_repositories_count">
+        <item quantity="one">%1$d repository</item>
+        <item quantity="other">%1$d repositories</item>
+    </plurals>
+    <string name="explore_repositories_empty">You haven’t added a repository yet.</string>
+    <string name="explore_repository_add_title">Add a repository</string>
+    <string name="explore_repository_offered_confirm">Do you wish to add the repository below?</string>
+    <string name="explore_repository_link_label">Link of the repository</string>
+    <string name="explore_repository_taken_error">You already added this repository.</string>
+    <string name="explore_repository_no_link_error">This is not an https link.</string>
+    <string name="explore_repository_no_answer_error">Nothing answers at this link.</string>
+    <string name="explore_repository_no_list_error">This link holds no list of extensions.</string>
+    <string name="explore_repository_remove_title">Remove repository</string>
+    <string name="explore_repository_remove_confirm">Do you wish to remove the repository “%1$s” (%2$s)?</string>
+</resources>
