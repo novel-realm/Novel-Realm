@@ -140,7 +140,7 @@ private fun RepositoryDialogs(state: RepositoriesUiState, onAction: (Repositorie
         is RepositoryDialog.Add -> RepositoryAddDialog(RepositoryEntry(state.repositories.map { it.link },
             dialog.offered, dialog.adding, dialog.refused), dismiss) { onAction(RepositoriesAction.Add(it)) }
         is RepositoryDialog.Remove -> dialog.repository.run {
-            RepositoryRemoveDialog(title, link, dismiss) { onAction(RepositoriesAction.Remove(key)) }
+            RepositoryRemoveDialog(title, dismiss) { onAction(RepositoriesAction.Remove(key)) }
         }
     }
 }

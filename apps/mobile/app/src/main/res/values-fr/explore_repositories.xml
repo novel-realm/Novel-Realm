@@ -16,5 +16,5 @@
     <string name="explore_repository_no_list_error">Ce lien ne mène à aucune liste d’extensions.</string>
     <string name="explore_repository_storage_error">Impossible d’enregistrer les dépôts sur cet appareil.</string>
     <string name="explore_repository_remove_title">Retirer le dépôt</string>
-    <string name="explore_repository_remove_confirm">Retirer « %1$s » (%2$s) ?</string>
+    <string name="explore_repository_remove_confirm">Retirer « %1$s » ?</string>
 </resources>

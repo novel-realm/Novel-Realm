@@ -15,5 +15,5 @@
     <string name="explore_repository_no_list_error">This link isn’t a list of extensions.</string>
     <string name="explore_repository_storage_error">Couldn’t save the repositories on this device.</string>
     <string name="explore_repository_remove_title">Remove repository</string>
-    <string name="explore_repository_remove_confirm">Remove “%1$s” (%2$s)?</string>
+    <string name="explore_repository_remove_confirm">Remove “%1$s”?</string>
 </resources>

@@ -62,9 +62,9 @@ internal fun RepositoryAddDialog(entry: RepositoryEntry, onDismissRequest: () ->
 }
 
 @Composable
-internal fun RepositoryRemoveDialog(title: String, link: String, onDismissRequest: () -> Unit, onRemove: () -> Unit) {
+internal fun RepositoryRemoveDialog(title: String, onDismissRequest: () -> Unit, onRemove: () -> Unit) {
     NrConfirmDialog(NrConfirmation(stringResource(R.string.explore_repository_remove_title),
-        stringResource(R.string.explore_repository_remove_confirm, title, link),
+        stringResource(R.string.explore_repository_remove_confirm, title),
         stringResource(R.string.explore_extension_remove_label), destructive = true), NrConfirmEvents({
             onRemove()
             onDismissRequest()
