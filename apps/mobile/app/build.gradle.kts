@@ -374,6 +374,7 @@ dependencies {
     implementation(libs.okhttp.dnsoverhttps)
     implementation(libs.androidx.webkit)
     implementation(libs.jsoup)
+    implementation(libs.quickjs)
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
     implementation(libs.string.similarity)
