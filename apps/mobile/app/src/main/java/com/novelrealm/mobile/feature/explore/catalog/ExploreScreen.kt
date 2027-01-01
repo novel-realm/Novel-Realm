@@ -142,8 +142,8 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
 }
 
 /**
- * Mihon's actions of each tab: the global search and the filter of the sources, the filter and the repositories of the
- * extensions; the Migrate tab has none, its guide being Mihon's own site.
+ * Mihon's actions of each tab: the global search and the filter of the sources, the menu of the extensions with their
+ * filter and their repositories; the Migrate tab has none, its guide being Mihon's own site.
  */
 @Composable
 private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigation) {
@@ -156,11 +156,10 @@ private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigati
                 { navigation.onLanguages(true) })
         }
         ExploreTab.Extensions -> {
-            NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList),
-                { navigation.onLanguages(false) })
-
-            NrMenuButton(listOf(NrMenuItemSpec(stringResource(R.string.explore_repositories_title),
-                navigation.onRepositories)))
+            NrMenuButton(listOf(
+                NrMenuItemSpec(stringResource(R.string.common_filter_label), { navigation.onLanguages(false) }),
+                NrMenuItemSpec(stringResource(R.string.explore_repositories_title), navigation.onRepositories),
+            ))
         }
         ExploreTab.Migrate -> Unit
     }

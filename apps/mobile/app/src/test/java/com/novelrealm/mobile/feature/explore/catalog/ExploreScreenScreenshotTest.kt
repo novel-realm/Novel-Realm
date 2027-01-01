@@ -5,8 +5,10 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.extension.ListedExtensions
 import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
 import com.novelrealm.mobile.core.data.extension.addLnReader
@@ -158,6 +160,30 @@ class ExploreScreenScreenshotTest {
         screenshots.compose.onAllNodesWithContentDescription("Paramètres")[0].performClick()
 
         assertEquals(listOf("brumes"), details)
+    }
+
+    @Test
+    fun theMenuOfTheExtensionsHoldsTheirFilterAboveTheirRepositories() {
+        val opened = mutableListOf<String>()
+        val filter = screenshots.compose.activity.getString(R.string.common_filter_label)
+        val repositories = screenshots.compose.activity.getString(R.string.explore_repositories_title)
+        val menu = screenshots.compose.activity.getString(R.string.common_more_options_description)
+
+        provideModels()
+        screenshots.show {
+            ExploreScreen(navigation.copy(onLanguages = { sources -> opened += "filter of the sources: $sources" },
+                onRepositories = { opened += "repositories" }))
+        }
+
+        screenshots.compose.onNodeWithText("Extensions").performClick()
+        screenshots.compose.onNodeWithContentDescription(filter).assertDoesNotExist()
+
+        listOf(filter, repositories).forEach { item ->
+            screenshots.compose.onNodeWithContentDescription(menu).performClick()
+            screenshots.compose.onNodeWithText(item).performClick()
+        }
+
+        assertEquals(listOf("filter of the sources: false", "repositories"), opened)
     }
 
     // The Migrate tab beside the Extensions one is composed with it, on an empty library
