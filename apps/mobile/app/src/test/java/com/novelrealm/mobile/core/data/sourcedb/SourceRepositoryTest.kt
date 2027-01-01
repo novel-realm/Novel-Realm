@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.sourcedb
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -35,7 +36,7 @@ class SourceRepositoryTest {
     fun theIndexIsStoredWithTheFamilyOfEachSite() = runTest {
         val repository = SourceRepository(DatabaseFixture.open().handler)
 
-        repository.storeCatalog(CATALOG)
+        repository.store(CATALOG.rows())
 
         val variant = checkNotNull(repository.getSourceByKey(VARIANT))
 
@@ -51,7 +52,7 @@ class SourceRepositoryTest {
 
         assertEquals(StoredSource(id, VARIANT, VARIANT, VARIANT, "", false), repository.getSource(id))
 
-        repository.storeCatalog(CATALOG)
+        repository.store(CATALOG.rows())
 
         assertEquals(ORIGINAL, repository.getSource(id)?.family)
         assertEquals(true, repository.getSource(id)?.installed)
@@ -61,9 +62,9 @@ class SourceRepositoryTest {
     fun aSiteTheIndexDropsBecomesAStub() = runTest {
         val repository = SourceRepository(DatabaseFixture.open().handler)
 
-        repository.storeCatalog(CATALOG)
-        repository.storeCatalog(CATALOG.copy(sites = CATALOG.sites.take(1)))
-        repository.storeCatalog(ExtensionCatalog.EMPTY)
+        repository.store(CATALOG.rows())
+        repository.store(CATALOG.copy(sites = CATALOG.sites.take(1)).rows())
+        repository.store(ExtensionCatalog.EMPTY.rows())
 
         assertEquals(false, repository.getSourceByKey(VARIANT)?.installed)
         assertEquals(true, repository.getSourceByKey(ORIGINAL)?.installed)

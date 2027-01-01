@@ -5,12 +5,15 @@ import androidx.test.core.app.ApplicationProvider
 import com.novelrealm.mobile.core.data.chapter.Chapter
 import com.novelrealm.mobile.core.data.chapter.ChapterListChange
 import com.novelrealm.mobile.core.data.chapter.ChapterListRepository
+import com.novelrealm.mobile.core.data.extension.noExtensions
 import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.SiteSources
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.syncprofile.ProfileDatabases
 import com.novelrealm.mobile.core.data.syncprofile.ProfileFiles
@@ -52,8 +55,10 @@ class DownloadsTest {
 
     private fun TestScope.downloads(fixture: DatabaseFixture): Downloads {
         val store = InMemoryPreferenceStore()
-        val registry = SourceRegistry(MutableStateFlow(ExtensionCatalog.EMPTY), MutableStateFlow(emptySet()),
+        val catalog = MutableStateFlow(ExtensionCatalog.EMPTY)
+        val sites = SiteSources(catalog, MutableStateFlow(emptySet()),
             SourceFactory(OkHttpClient(), folder.root, backgroundScope), backgroundScope, { LISTED })
+        val registry = SourceRegistry(sites, noExtensions(folder.root, backgroundScope), catalog, backgroundScope)
         val phone = ProfileDatabases(ProfileFiles(folder.root), { error("The phone has no other profile") },
             fixture.handler)
         val input = DownloadsInput(fixture.profiles, phone, DownloadPreferences(store), LibraryPreferences(store),
@@ -65,7 +70,7 @@ class DownloadsTest {
 
     /** [count] chapters the profile left in its stored queue, their site listed by its index then. */
     private suspend fun DatabaseFixture.queued(count: Int, favorite: Boolean = true): List<Chapter> {
-        SourceRepository(handler).storeCatalog(LISTED)
+        SourceRepository(handler).store(LISTED.rows())
 
         val chapters = chapters(novel(sourceId = HttpSource.generateId(SITE.key), favorite = favorite).id, count)
 

@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.syncschedule.profileJobTag
 import com.novelrealm.mobile.core.database.DatabaseFixture
@@ -294,7 +295,7 @@ class LinkWorkerTest {
             language = "en", baseUrl = "https://paged.example.org", kotlin = "Paged")
         val installed = HttpSource.generateId("paged")
 
-        SourceRepository(fixture.handler).storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)))
+        SourceRepository(fixture.handler).store(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)).rows())
 
         val forgotten = fixture.novel("Forgotten", sourceId = installed)
         val waiting = fixture.novel("Waiting", sourceId = installed)

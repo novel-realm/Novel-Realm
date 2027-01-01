@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.index.AppEngine
+import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
 import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
@@ -79,7 +80,7 @@ class ExploreScreenScreenshotTest {
         screenshots.provide(SourcesViewModel::class.java, SourcesViewModel(SourceListRepository(registry, preferences)))
         screenshots.provide(ExtensionsViewModel::class.java,
             ExtensionsViewModel(ExtensionListRepository(extensions.index, preferences)))
-        screenshots.provide(MigrateSourcesViewModel::class.java, migrateModel(preferences, extensions))
+        screenshots.provide(MigrateSourcesViewModel::class.java, migrateModel(preferences, registry))
 
         screenshots.capture("explore-sources", { screenshots.compose.onAllNodes(hasText("Tidewater Tales"))
             .fetchSemanticsNodes().isNotEmpty() }) { ExploreScreen(navigation) }
@@ -94,10 +95,10 @@ class ExploreScreenScreenshotTest {
     }
 
     // The Migrate tab beside the Extensions one is composed with it, on an empty library
-    private fun migrateModel(preferences: SourcePreferences, extensions: ExtensionsFixture): MigrateSourcesViewModel {
+    private fun migrateModel(preferences: SourcePreferences, registry: SourceRegistry): MigrateSourcesViewModel {
         val handler = runBlocking { DatabaseFixture.open() }.handler
 
         return MigrateSourcesViewModel(GetSourcesWithFavoriteCount(LibraryRepository(handler),
-            SourceRepository(handler), preferences), SetMigrateSorting(preferences), preferences, extensions.index)
+            SourceRepository(handler), preferences), SetMigrateSorting(preferences), preferences, registry)
     }
 }

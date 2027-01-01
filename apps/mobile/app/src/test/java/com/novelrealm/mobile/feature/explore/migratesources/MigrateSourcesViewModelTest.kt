@@ -37,7 +37,7 @@ class MigrateSourcesViewModelTest {
         rows.fixture.novel("Browsed", beta, favorite = false)
 
         val model = MigrateSourcesViewModel(GetSourcesWithFavoriteCount(rows.library, rows.sources,
-            testbed.preferences), SetMigrateSorting(testbed.preferences), testbed.preferences, testbed.extensions.index)
+            testbed.preferences), SetMigrateSorting(testbed.preferences), testbed.preferences, testbed.registry)
 
         runCurrent()
         model.uiState.first { !it.isLoading && it.items.isNotEmpty() }

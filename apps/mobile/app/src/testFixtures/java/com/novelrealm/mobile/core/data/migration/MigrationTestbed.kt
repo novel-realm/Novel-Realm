@@ -20,14 +20,15 @@ import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.plusAssign
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
-import java.io.File
 
 /** The sites of the migrations of the tests: three in English, and one in French, a language not enabled. */
 val MIGRATION_SITES = listOf(TestSite("alpha", "Alpha"), TestSite("beta", "Beta"), TestSite("gamma", "Gamma"),
@@ -74,7 +75,7 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
      * runs.
      */
     suspend fun start(added: List<String> = sites.map { it.key }) {
-        rows.sources.storeCatalog(extensions.index.current())
+        rows.sources.store(extensions.index.current().rows())
         added.forEach { preferences.addedExtensions += it }
     }
 

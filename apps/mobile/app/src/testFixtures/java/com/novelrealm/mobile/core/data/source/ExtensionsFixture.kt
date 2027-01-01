@@ -1,10 +1,12 @@
 package com.novelrealm.mobile.core.data.source
 
+import com.novelrealm.mobile.core.data.extension.noExtensions
 import com.novelrealm.mobile.core.data.source.index.AppBuild
 import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.sha256Hex
+import com.novelrealm.mobile.core.data.source.registry.SiteSources
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.registry.readsSite
@@ -75,7 +77,9 @@ class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispa
     ): SourceRegistry {
         val factory = SourceFactory(network, File(folder, "filters"), scope)
 
-        return SourceRegistry(index.catalog, added.stateIn(scope), factory, scope, index::current)
+        val sites = SiteSources(index.catalog, added.stateIn(scope), factory, scope, index::current)
+
+        return SourceRegistry(sites, noExtensions(folder, scope), index.catalog, scope)
     }
 }
 
