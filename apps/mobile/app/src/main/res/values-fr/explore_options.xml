@@ -7,4 +7,12 @@
     <string name="explore_mixed_label">Contenu adulte possible</string>
     <string name="explore_adult_label">Adultes uniquement</string>
     <string name="explore_library_hidden_empty">Les romans de votre bibliothèque sont masqués. Modifiez ce choix dans les filtres de l’onglet Sources.</string>
+    <string name="settings_explore_summary">Sources, extensions</string>
+    <string name="settings_explore_hide_library_label">Masquer les romans de ma bibliothèque</string>
+    <string name="settings_explore_content_label">Contenu autorisé</string>
+    <string name="settings_explore_safe_label">Tout public</string>
+    <string name="settings_explore_mixed_label">Mixte</string>
+    <string name="settings_explore_installed_label">Appliquer aussi aux extensions installées</string>
+    <string name="settings_explore_installed_summary">Si cette option est désactivée, les extensions déjà installées continuent de fonctionner et de se mettre à jour, quel que soit leur contenu</string>
+    <string name="settings_explore_content_info">Les extensions installées dont le contenu n’est pas autorisé restent dans la liste, sans leurs sources ; celles que vous n’avez pas installées sont masquées. Cela n’empêche pas des extensions non officielles ou mal classées de montrer du contenu 18+ dans l’app.</string>
 </resources>

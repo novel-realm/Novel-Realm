@@ -8,6 +8,7 @@ import com.novelrealm.mobile.feature.reader.settings.readerSearchScreen
 import com.novelrealm.mobile.feature.settings.about.aboutSearchScreen
 import com.novelrealm.mobile.feature.settings.advanced.advancedSearchScreen
 import com.novelrealm.mobile.feature.settings.downloads.downloadSearchScreen
+import com.novelrealm.mobile.feature.settings.explore.exploreSearchScreen
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation
 import com.novelrealm.mobile.feature.settings.library.librarySearchScreen
 import com.novelrealm.mobile.feature.settings.notifications.notificationSearchScreen
@@ -22,6 +23,7 @@ internal fun settingsPreferences(page: SettingsNavigation.Page): List<Preference
     SettingsNavigation.Page.Appearance -> appearanceSearchScreen()
     SettingsNavigation.Page.Library -> librarySearchScreen()
     SettingsNavigation.Page.Downloads -> downloadSearchScreen()
+    SettingsNavigation.Page.Explore -> exploreSearchScreen()
     SettingsNavigation.Page.Storage -> storageSearchScreen()
     SettingsNavigation.Page.Reader -> readerSearchScreen()
     SettingsNavigation.Page.Account -> accountSearchScreen()
