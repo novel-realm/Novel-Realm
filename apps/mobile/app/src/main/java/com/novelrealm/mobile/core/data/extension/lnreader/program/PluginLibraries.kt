@@ -8,6 +8,7 @@ private val HOST = listOf("host/web.js", "host/address.js", "host/fetch.js", "ho
 /** The libraries, each loaded only for a program that says one of its words. */
 private val LIBRARIES = mapOf(
     "libraries/cheerio.js" to listOf("cheerio", "htmlparser2"),
+    "libraries/long-pages.js" to listOf("cheerio"),
     "libraries/dayjs.js" to listOf("dayjs"),
     "libraries/dayjs-localized-format.js" to listOf("dayjs"),
     "libraries/protobuf.js" to listOf("fetchProto", "protobufjs"),

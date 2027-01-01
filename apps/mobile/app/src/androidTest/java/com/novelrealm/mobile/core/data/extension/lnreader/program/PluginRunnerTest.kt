@@ -123,6 +123,24 @@ class PluginRunnerTest {
     }
 
     @Test
+    fun aLongPageReadsAsCheerioReadsItItself() {
+        assertEquals("true 4000 Chapter 4000 true", read("""
+            const { load } = require('cheerio');
+            const rows = Array.from({ length: 4000 }, (_, at) => `<li><a href="/c/${'$'}{at + 1}">Chapter ${'$'}{at + 1}</a>\r\n`);
+            const html = '<!doctype html><title>Moon</title><noscript><b>Off</b></noscript><ul>' + rows.join('') + '</ul>';
+            const page = load(html), own = load(html, {});
+            const chapters = page('li a[href^="/c/"]');
+            return [html.length > 100000, chapters.length, chapters.last().text(), page.html() === own.html()].join(' ');
+        """))
+    }
+
+    @Test
+    fun namesAreSortedAsThePhoneSortsThem() {
+        assertEquals("A Simple Survey,Absolute Duo,Éden,Zero", read(
+            "return ['Zero', 'Éden', 'Absolute Duo', 'A Simple Survey'].sort((a, b) => a.localeCompare(b)).join();"))
+    }
+
+    @Test
     fun aRequestGoesOutWithTheHeadersOfTheProgram() {
         assertEquals("200 POST /list mine a=b+c", read("""
             const answer = await require('@libs/fetch').fetchApi('https://site.test/list', {

@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginNetwork
 import com.novelrealm.mobile.core.data.extension.lnreader.host.PluginRound
 import com.novelrealm.mobile.core.data.extension.lnreader.host.bindCipher
 import com.novelrealm.mobile.core.data.extension.lnreader.host.bindText
+import com.novelrealm.mobile.core.data.extension.lnreader.longpage.bindLongPages
 import kotlinx.coroutines.CoroutineDispatcher
 
 private const val STACK = 2L shl 20
@@ -64,6 +65,7 @@ internal class PluginSession(
 
         js.bindText()
         js.bindCipher()
+        js.bindLongPages()
         program.storage.bind(js)
         round.bind(js)
         network.bind(js)
