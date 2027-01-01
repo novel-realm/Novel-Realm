@@ -14,6 +14,7 @@
 // paragraphsText, the text in paragraphs the engines of the themes share as keiyoushi's share Element.toMarkdown.
 package com.novelrealm.mobile.core.data.source.online
 
+import com.novelrealm.mobile.core.sitenetwork.checks.ANUBIS_CHECK_ID
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import okhttp3.Response
 import org.jsoup.Jsoup
@@ -22,18 +23,15 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import org.jsoup.select.Elements
 
-/** The script of the check of Anubis, a proof of work a browser solves on its own. */
-private const val ANUBIS_CHECK = "script#anubis_challenge"
-
 /**
  * Parses the body of this answer as HTML, its links resolved against its address, then closes it. Anubis answers 200
- * with its check in place of the page, which the WebView passes and the app does not: it fails as such.
+ * with its check in place of the page, a proof of work which the WebView passes and the app does not: it fails as such.
  */
 fun Response.asJsoup(): Document = use { response ->
     val address = response.request.url.toString()
     val document = Jsoup.parse(response.body.byteStream(), null, address)
 
-    if (document.selectFirst(ANUBIS_CHECK) != null) throw BrowserCheckException(address)
+    if (document.getElementById(ANUBIS_CHECK_ID) != null) throw BrowserCheckException(address)
 
     document
 }
