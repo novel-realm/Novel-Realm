@@ -23,30 +23,55 @@ private object NetworkAvailability {
         private set
     private var readers = 0
     private var service: ConnectivityManager? = null
-    private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = refresh()
-
-        // The service may still name the lost network as the active one while it tells it is lost.
-        override fun onLost(network: Network) = refresh(lost = network)
-    }
+    private var callback: UsableNetwork? = null
 
     fun start(manager: ConnectivityManager) {
+        // Null also while Android holds the app back, so only the first read and the callback may say offline.
+        val usable = manager.activeNetwork != null
+
         if (readers++ == 0) {
+            online = usable
             service = manager
-            manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
-            refresh()
+            callback = UsableNetwork { online = it }.also {
+                manager.registerDefaultNetworkCallback(it, Handler(Looper.getMainLooper()))
+            }
+        } else if (usable) {
+            online = true
         }
     }
 
     fun stop() {
         if (--readers == 0) {
-            service?.unregisterNetworkCallback(callback)
+            callback?.let { service?.unregisterNetworkCallback(it) }
+            callback = null
             service = null
         }
     }
+}
 
-    private fun refresh(lost: Network? = null) {
-        service?.let { online = it.activeNetwork.let { active -> active != null && active != lost } }
+/**
+ * Tells whether the app may use the default network of the phone. Android blocks it for an app away from the screen, to
+ * spare the battery, and a phone that changes network meanwhile tells of its release by the blocked status alone.
+ */
+private class UsableNetwork(private val tell: (Boolean) -> Unit) : ConnectivityManager.NetworkCallback() {
+    private var current: Network? = null
+    private var held = false
+
+    override fun onAvailable(network: Network) {
+        current = network
+        tell(!held)
+    }
+
+    override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+        held = blocked
+        tell(current != null && !blocked)
+    }
+
+    override fun onLost(network: Network) {
+        if (network != current) return
+
+        current = null
+        tell(false)
     }
 }
 
