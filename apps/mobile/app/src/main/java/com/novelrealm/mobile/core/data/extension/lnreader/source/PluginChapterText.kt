@@ -3,7 +3,6 @@ package com.novelrealm.mobile.core.data.extension.lnreader.source
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.extension.lnreader.program.ProgramException
 import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
-import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.text.ChapterBodyReader
@@ -28,16 +27,12 @@ private val reader = ChapterBodyReader(ChapterTextRules(bodySelectors = listOf("
  * The text of the chapter at [url] in [body], the page a program made of it, read as the page of any other source.
  *
  * @throws ChapterTextException.ImagesOnly when it holds images and no text
- * @throws PageChangedException when it holds neither
+ * @throws ChapterTextException.Missing when it holds neither
  */
 internal fun chapterTextOf(body: String, url: String): String {
     if (body.isNotBlank() && !MARKUP.containsMatchIn(body)) return body.trim()
 
-    return try {
-        reader.read(Jsoup.parse(body), url)
-    } catch (_: ChapterTextException.Missing) {
-        throw PageChangedException(url, "the text of the chapter")
-    }
+    return reader.read(Jsoup.parse(body), url)
 }
 
 /**
@@ -46,7 +41,7 @@ internal fun chapterTextOf(body: String, url: String): String {
  */
 internal fun chapterFailure(chapter: SChapter, url: String, failure: Exception): Exception {
     val isWithheld = when (failure) {
-        is PageChangedException -> true
+        is ChapterTextException.Missing -> true
         is HttpException -> failure.code in WITHHELD
         is ExtensionException -> failure.cause is ProgramException
         else -> false

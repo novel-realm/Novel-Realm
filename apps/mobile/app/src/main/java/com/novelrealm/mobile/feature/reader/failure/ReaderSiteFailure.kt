@@ -52,6 +52,7 @@ private val SiteFailure.title: Int
         SiteFailure.CHALLENGE -> R.string.reader_site_challenge_title
         SiteFailure.RATE_LIMITED -> R.string.reader_site_rate_limited_title
         SiteFailure.NOT_FOUND -> R.string.reader_site_not_found_title
+        SiteFailure.NO_TEXT -> R.string.reader_site_no_text_title
         SiteFailure.IMAGES_ONLY -> R.string.reader_site_images_only_title
         SiteFailure.DOWN -> R.string.reader_site_down_title
     }

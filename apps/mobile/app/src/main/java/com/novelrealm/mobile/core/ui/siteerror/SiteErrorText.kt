@@ -16,6 +16,7 @@ val SiteFailure.message: Int
         SiteFailure.CHALLENGE -> R.string.error_site_cloudflare_message
         SiteFailure.RATE_LIMITED -> R.string.error_site_rate_limited_message
         SiteFailure.NOT_FOUND -> R.string.reader_site_not_found_message
+        SiteFailure.NO_TEXT -> R.string.reader_site_no_text_message
         SiteFailure.IMAGES_ONLY -> R.string.reader_site_images_only_message
         SiteFailure.DOWN -> R.string.reader_site_down_message
     }

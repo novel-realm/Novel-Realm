@@ -33,7 +33,7 @@ class SiteErrorTest {
     @Test
     fun eachFailureOfASiteReachesTheReaderAsWhatTheMemberCanDo() {
         assertEquals(SiteFailure.LOCKED, failureOf(ChapterTextException.Locked(PAGE)))
-        assertEquals(SiteFailure.NOT_FOUND, failureOf(ChapterTextException.Missing(PAGE)))
+        assertEquals(SiteFailure.NO_TEXT, failureOf(ChapterTextException.Missing(PAGE)))
         assertEquals(SiteFailure.IMAGES_ONLY, failureOf(ChapterTextException.ImagesOnly(PAGE)))
         assertEquals(SiteFailure.DOWN, failureOf(ChapterTextException.TooShort(PAGE, 12)))
         assertEquals(SiteFailure.CHALLENGE, failureOf(CloudflareChallengeException(API)))

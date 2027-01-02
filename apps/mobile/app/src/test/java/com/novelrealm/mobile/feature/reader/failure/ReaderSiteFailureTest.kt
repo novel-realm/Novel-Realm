@@ -75,6 +75,15 @@ class ReaderSiteFailureTest {
     }
 
     @Test
+    fun aChapterWhoseTextWasNotFoundSaysSoAndOffersItsPage() {
+        show(ReaderSiteFailure(SiteFailure.NO_TEXT, PAGE))
+
+        message(R.string.reader_site_no_text_title, R.string.reader_site_no_text_message).assertIsDisplayed()
+        screen.compose.onNodeWithText("Ouvrir dans la WebView").assertIsDisplayed()
+        assertEquals("Aucun texte trouvé", text(R.string.reader_site_no_text_title))
+    }
+
+    @Test
     fun aFailureWithoutAPageOffersNoWebView() {
         show(ReaderSiteFailure(SiteFailure.NOT_FOUND, null))
 

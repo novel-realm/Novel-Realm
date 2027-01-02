@@ -1852,6 +1852,8 @@
     <string name="reader_site_rate_limited_title">Trop de requêtes</string>
     <string name="reader_site_not_found_title">Chapitre introuvable</string>
     <string name="reader_site_not_found_message">Le site n’a plus ce chapitre.</string>
+    <string name="reader_site_no_text_title">Aucun texte trouvé</string>
+    <string name="reader_site_no_text_message">La source n’a trouvé aucun texte dans ce chapitre. Ouvrez-le dans la WebView pour le lire sur le site.</string>
     <string name="reader_site_images_only_title">Chapitre en images</string>
     <string name="reader_site_images_only_message">Ce chapitre est fait d’images, que le lecteur n’affiche pas. Ouvrez-le dans la WebView pour le lire sur le site.</string>
     <string name="reader_site_down_title">Site indisponible</string>

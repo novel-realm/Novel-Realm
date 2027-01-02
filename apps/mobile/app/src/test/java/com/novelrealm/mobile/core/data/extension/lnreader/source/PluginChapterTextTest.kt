@@ -3,7 +3,6 @@ package com.novelrealm.mobile.core.data.extension.lnreader.source
 import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.extension.lnreader.program.ProgramException
 import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
-import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
 import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
@@ -34,14 +33,14 @@ class PluginChapterTextTest {
     }
 
     @Test
-    fun anAnswerWithNothingInItIsAPageThatChanged() {
-        assertThrows(PageChangedException::class.java) { chapterTextOf("<div> </div>", PAGE) }
-        assertThrows(PageChangedException::class.java) { chapterTextOf("", PAGE) }
+    fun anAnswerWithNothingInItIsAChapterWithoutTextAsForTheOtherSources() {
+        assertThrows(ChapterTextException.Missing::class.java) { chapterTextOf("<div> </div>", PAGE) }
+        assertThrows(ChapterTextException.Missing::class.java) { chapterTextOf("", PAGE) }
     }
 
     @Test
     fun aChapterWithAPadlockIsLockedWhenItsSiteAnswersWithoutTheText() {
-        val silent = listOf(PageChangedException(PAGE, "the text"), HttpException(403, PAGE), words("Unlock it first"))
+        val silent = listOf(ChapterTextException.Missing(PAGE), HttpException(403, PAGE), words("Unlock it first"))
 
         assertEquals(List(3) { true }, silent.map { failureOf("🔒 Chapter 2", it) is ChapterTextException.Locked })
         assertEquals(silent, silent.map { failureOf("Chapter 2", it) })

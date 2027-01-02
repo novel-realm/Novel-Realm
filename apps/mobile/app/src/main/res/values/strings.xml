@@ -2412,6 +2412,10 @@
     <string name="reader_site_not_found_title">Chapter not found</string>
     <!-- Message below the chapter not found title. -->
     <string name="reader_site_not_found_message">The site no longer has this chapter.</string>
+    <!-- Title shown when the site answered and the source found no text in the page of the chapter. -->
+    <string name="reader_site_no_text_title">No text found</string>
+    <!-- Message below the no text found title. -->
+    <string name="reader_site_no_text_message">The source found no text in this chapter. Open it in the WebView to read it on the site.</string>
     <!-- Title shown when the chapter is made of images, which the reader of text does not show. -->
     <string name="reader_site_images_only_title">Chapter in images</string>
     <!-- Message below the chapter in images title. -->
