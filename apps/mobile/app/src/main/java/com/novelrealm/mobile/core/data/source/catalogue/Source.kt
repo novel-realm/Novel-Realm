@@ -38,7 +38,7 @@ interface Source {
 
     val supportsLatest: Boolean
 
-    fun getFilterList(): FilterList = FilterList()
+    suspend fun getFilterList(): FilterList = FilterList()
 
     suspend fun getPopularNovel(page: Int): NovelsPage
 

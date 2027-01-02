@@ -98,7 +98,7 @@ class LightNovelWpTest {
     }
 
     @Test
-    fun theTypesKeptByTheSourceJoinItsFilters() {
+    fun theTypesKeptByTheSourceJoinItsFilters() = runTest {
         val types = listOf(FilterOption("Web Novel", "web-novel"))
 
         filterFileIn(folder.root).writeText(LightNovelWpFilterData(types = types).toJson().toString())

@@ -46,7 +46,7 @@ internal open class PluginSource(
     override fun headersBuilder(): Headers.Builder =
         Headers.Builder().apply { facts.imageHeaders.forEach { (name, value) -> set(name, value) } }
 
-    override fun getFilterList(): FilterList = filterListOf(facts.filters)
+    override suspend fun getFilterList(): FilterList = filterListOf(facts.filters)
 
     override suspend fun getPopularNovel(page: Int): NovelsPage = lists.open(PluginCall("popular", page = page))
 

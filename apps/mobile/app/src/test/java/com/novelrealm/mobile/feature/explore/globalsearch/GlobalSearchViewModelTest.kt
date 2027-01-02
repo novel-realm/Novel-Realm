@@ -3,23 +3,34 @@ package com.novelrealm.mobile.feature.explore.globalsearch
 import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.novel.NovelUpdate
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
+import com.novelrealm.mobile.core.data.source.SiteAnswer
+import com.novelrealm.mobile.core.data.source.SiteStub
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
+import com.novelrealm.mobile.core.data.source.recorded
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.plusAssign
+import com.novelrealm.mobile.core.sitenetwork.checks.CheckStep
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteCheck
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetwork
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteNetworkConfig
+import com.novelrealm.mobile.core.sitenetwork.sites.SiteUserAgent
 import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
 import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import com.novelrealm.mobile.testing.MainDispatcherRule
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,9 +40,21 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"))
+private const val GENRES = "/api/genres"
+
+private class RefusedCheck(override val needsMember: Boolean) : CheckStep {
+    val asked = CompletableDeferred<SiteCheck>()
+
+    override suspend fun pass(check: SiteCheck): Boolean {
+        asked.complete(check)
+
+        return false
+    }
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], application = ScreenshotApplication::class)
@@ -48,10 +71,11 @@ class GlobalSearchViewModelTest {
     private lateinit var repository: GlobalSearchRepository
     private lateinit var rows: BrowseRowsFixture
 
-    private suspend fun TestScope.viewModel(query: String): GlobalSearchViewModel {
+    private suspend fun TestScope.viewModel(query: String, client: OkHttpClient? = null): GlobalSearchViewModel {
         extensions = ExtensionsFixture(SITES, folder.root, StandardTestDispatcher(testScheduler))
 
-        val registry = extensions.registry(preferences.addedExtensions, backgroundScope)
+        val registry = extensions.registry(preferences.addedExtensions, backgroundScope,
+            client ?: extensions.site.client)
 
         rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
         repository = GlobalSearchRepository(registry, preferences, rows.browsed, StandardTestDispatcher(testScheduler))
@@ -71,6 +95,33 @@ class GlobalSearchViewModelTest {
     }
 
     private fun searches() = extensions.site.requests.count { it.url.encodedPath == "/api/series" }
+
+    @Test
+    fun aBuiltInSourceWithNoCachedGenresCanReturnResultsWithoutOpeningACheckForItsFilters() = runTest {
+        val hidden = RefusedCheck(needsMember = false)
+        val member = RefusedCheck(needsMember = true)
+        val checks = SiteChecks(listOf(hidden, member), backgroundScope)
+        val network = SiteNetwork(SiteNetworkConfig(RuntimeEnvironment.getApplication(), folder.newFolder("http"),
+            null, SiteUserAgent({ null })))
+        val site = SiteStub { request ->
+            if (request.url.encodedPath == GENRES) {
+                SiteAnswer("", headers = mapOf("cf-mitigated" to "challenge", "Server" to "cloudflare"))
+            } else {
+                SiteAnswer(recorded("chikari/series.json"))
+            }
+        }
+
+        val client = network.sourceClient(checks).newBuilder().addInterceptor(site).build()
+        val model = viewModel("heavens", client)
+
+        model.answered()
+        assertEquals(GENRES, hidden.asked.await().url.encodedPath)
+        runCurrent()
+
+        assertFalse(member.asked.isCompleted)
+        assertEquals(listOf("Zeta" to 2), model.results())
+        client.cache?.close()
+    }
 
     @Test
     fun theQueryOfTheRouteSearchesThePinnedSources() = runTest {
