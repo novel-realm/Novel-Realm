@@ -18,8 +18,8 @@ private const val SOCKET_TIMEOUT_MILLIS = 5_000
 private const val LONGEST_HOLD_SECONDS = 15L
 
 /**
- * A different loopback host per source. Only the extension sends X-Source. The real hidden WebView gets an ordinary
- * page without a clearance cookie, so the shared service must decide whether to ask the member.
+ * A different loopback host per source. Only the extension sends X-Source. The hidden WebView receives a
+ * clearance cookie only on [clearancePath], so a successful replay must carry the cookie back to the site.
  */
 class CheckSite(number: Int, files: ExtensionFiles) {
     val host = "127.0.0.$number"
@@ -31,6 +31,10 @@ class CheckSite(number: Int, files: ExtensionFiles) {
     val requests = CopyOnWriteArrayList<String>()
     val browserVisits = CopyOnWriteArrayList<String>()
     val allowed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val clearance = "cf_clearance=visit${server.localPort}"
+
+    @Volatile
+    var clearancePath: String? = null
 
     @Volatile
     private var gate: CountDownLatch? = null
@@ -92,8 +96,8 @@ class CheckSite(number: Int, files: ExtensionFiles) {
 
         val input = socket.getInputStream().bufferedReader()
         val path = input.readLine()?.split(' ')?.getOrNull(1) ?: return
-        val source = generateSequence { input.readLine() }.takeWhile { it.isNotBlank() }
-            .any { it.startsWith("X-Source:", ignoreCase = true) }
+        val headers = generateSequence { input.readLine() }.takeWhile { it.isNotBlank() }.toList()
+        val source = headers.any { it.startsWith("X-Source:", ignoreCase = true) }
 
         if (source) {
             requests += path
@@ -102,9 +106,10 @@ class CheckSite(number: Int, files: ExtensionFiles) {
             gate?.await(LONGEST_HOLD_SECONDS, TimeUnit.SECONDS)
         }
 
-        val page = if (source && path !in allowed) "<title>Just a moment...</title>" else "<p>Moon</p>"
-
-        val response = listOf("HTTP/1.1 200 OK", "Content-Type: text/html", "Cache-Control: no-store",
+        val cleared = path == clearancePath && headers.any { clearance in it }
+        val page = if (source && path !in allowed && !cleared) "<title>Just a moment...</title>" else "<p>Moon</p>"
+        val grant = if (!source && path == clearancePath) "Set-Cookie: $clearance; Path=/" else null
+        val response = listOfNotNull("HTTP/1.1 200 OK", "Content-Type: text/html", "Cache-Control: no-store", grant,
             "Connection: close", "", page).joinToString("\r\n")
 
         socket.getOutputStream().write(response.encodeToByteArray())

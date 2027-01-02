@@ -169,7 +169,7 @@ class MigrationListViewModel(
     }
 
     private fun migrateAll(copy: Boolean) {
-        val job = viewModelScope.launch {
+        val job = viewModelScope.launch(Unattended) {
             val items = state.value.items
             var failures = 0
 
