@@ -61,6 +61,7 @@ private fun placeRoute(place: AlertPlace): Any = when (place) {
     AlertPlace.Messages -> MailboxRoute()
     AlertPlace.NewChapters -> ShellPlace.NewChapters
     AlertPlace.DownloadQueue -> DownloadQueueRoute
+    AlertPlace.Extensions -> ShellPlace.Extensions
 }
 
 /** Names the [member] too: the conversation may already be open from their profile, which knows them alone. */

@@ -123,7 +123,7 @@ internal fun ColumnScope.ChapterEndSection(
 
 /**
  * In place of the discussion of a chapter the server does not know yet: its skeleton while the server learns of it,
- * a line once the server will not know it, which [onRetry] asks again when the server may. The comments are asked for
+ * a line once the server will not know it, with [onRetry] when asking again may change that. The comments are asked for
  * once the chapter has its id.
  */
 @Composable
@@ -135,6 +135,7 @@ private fun CommunityWaiting(display: PageDisplay, onRetry: () -> Unit, modifier
     }
 
     val off = display.community == Community.OFF
+    val final = off || display.community == Community.PERSONAL
     val line = if (off) stringResource(R.string.reader_community_off_message)
         else communityNotice(display.community).resolve()
 
@@ -143,7 +144,7 @@ private fun CommunityWaiting(display: PageDisplay, onRetry: () -> Unit, modifier
             NrText(NrTextRole.Meta, line)
         }
 
-        if (!off) {
+        if (!final) {
             NrButton(NrButtonSpec(stringResource(R.string.common_retry), NrButtonKind.Text), onRetry,
                 owner = display.style.appearance)
         }

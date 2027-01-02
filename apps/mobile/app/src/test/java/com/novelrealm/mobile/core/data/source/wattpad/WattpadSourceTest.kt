@@ -185,7 +185,7 @@ class WattpadSourceTest {
     }
 
     @Test
-    fun theFiltersAreTheOrderAndTheTwentyTwoCategoriesOfTheSite() {
+    fun theFiltersAreTheOrderAndTheTwentyTwoCategoriesOfTheSite() = runTest {
         val filters = source(SiteStub(::recordedSite)).getFilterList()
         val sorts = filters.filterIsInstance<SortFilter>().single().values.toList()
         val categories = filters.filterIsInstance<CategoryFilter>().single()

@@ -21,7 +21,10 @@ import com.novelrealm.mobile.feature.explore.migrationconfig.MigrationConfigScre
 import com.novelrealm.mobile.feature.explore.migrationlist.MigrationListNavigation
 import com.novelrealm.mobile.feature.explore.migrationlist.MigrationListRoute
 import com.novelrealm.mobile.feature.explore.migrationlist.MigrationListScreen
+import com.novelrealm.mobile.feature.explore.sourcebrowse.BrowseSourceRoute
 import com.novelrealm.mobile.feature.novel.overview.NovelRoute
+
+private const val PICKED_NOVEL = "migration_picked_novel"
 
 /**
  * Mihon's migration: the novels of a source, the choice of the target sources, then the list of the novels and their
@@ -41,36 +44,55 @@ internal fun EntryProviderScope<NavKey>.migrationDestinations(stack: RouteStack)
             onStart = { ids, extraQuery -> nav.replace(MigrationListRoute(ids, extraQuery)) }))
     }
 
-    screen<MigrationListRoute>(stack) { nav ->
-        MigrationListScreen(MigrationListNavigation(nav.back,
-            onOpenNovel = { nav.navigate(NovelRoute(it, fromSource = false)) },
-            onOpenSourceNovel = { nav.navigate(NovelRoute(it, fromSource = true)) },
-            onSearchManually = { nav.navigate(MigrateSearchRoute(it, fromList = true)) }))
-    }
+    screen<MigrationListRoute>(stack) { nav -> MigrationListScreen(nav.migrationList()) }
 
-    screen<MigrateSearchRoute>(stack) { nav ->
-        val novelId = nav.route<MigrateSearchRoute>().novelId
-
-        MigrateSearchScreen(MigrateSearchNavigation(nav.back,
-            onOpenSourceNovel = { nav.navigate(NovelRoute(it, fromSource = true)) },
-            onMigrate = { nav.navigate(MigrateDialogRoute(novelId, it, fromSearch = true)) }))
-    }
+    screen<MigrateSearchRoute>(stack) { nav -> MigrateSearchScreen(nav.migrateSearch()) }
 
     dialogScreen<MigrateDialogRoute>(stack) { nav -> MigrateDialogScreen(nav.migrateDialog()) }
+}
+
+internal fun EntryNavigator.migrationList() = MigrationListNavigation(back,
+    onOpenNovel = { navigate(NovelRoute(it, fromSource = false)) },
+    onOpenSourceNovel = { navigate(NovelRoute(it, fromSource = true)) },
+    onSearchManually = { navigate(MigrateSearchRoute(it, fromList = true)) },
+    takePick = { handle.remove<LongArray>(PICKED_NOVEL) })
+
+internal fun EntryNavigator.migrateSearch(): MigrateSearchNavigation {
+    val novelId = route<MigrateSearchRoute>().novelId
+
+    return MigrateSearchNavigation(back,
+        onOpenSourceNovel = { navigate(NovelRoute(it, fromSource = true)) },
+        onMigrate = { navigate(MigrateDialogRoute(novelId, it, fromSearch = true)) },
+        onOpenSource = { source, query -> navigate(BrowseSourceRoute(source, query = query)) })
+}
+
+/** A pick in a source goes straight to the list that requested it, closing both searches in one move. */
+internal fun RouteStack.migrationPick(nav: EntryNavigator): ((Long) -> Unit)? {
+    val search = routes.getOrNull(routes.lastIndexOf(nav.key) - 1) as? MigrateSearchRoute ?: return null
+
+    return { target ->
+        if (search.fromList) {
+            nav.move {
+                popTo(MigrationListRoute::class)
+                handleOf(routes.lastIndex)[PICKED_NOVEL] = longArrayOf(search.novelId, target)
+            }
+        } else {
+            nav.navigate(MigrateDialogRoute(search.novelId, target, fromSearch = true))
+        }
+    }
 }
 
 /**
  * As Mihon: from a search, « Show » opens the target and the page of the target takes the place of the search once the
  * novel moved; from a duplicate, « Show » opens the novel of the library and the screen under the dialog stays.
  */
-private fun EntryNavigator.migrateDialog(): MigrateDialogNavigation {
+internal fun EntryNavigator.migrateDialog(): MigrateDialogNavigation {
     val route = route<MigrateDialogRoute>()
 
     return if (route.fromSearch) {
         MigrateDialogNavigation(onShow = { replace(NovelRoute(route.toNovelId, fromSource = true)) }, onMigrated = {
             move {
-                pop()
-                pop()
+                popTo(MigrateSearchRoute::class, inclusive = true)
                 push(NovelRoute(route.toNovelId, fromSource = false))
             }
         })

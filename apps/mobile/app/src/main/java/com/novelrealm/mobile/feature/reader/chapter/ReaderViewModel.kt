@@ -162,7 +162,7 @@ class ReaderViewModel(
             when (val text = loader.peek(request)?.let { ApiResult.Success(it) } ?: loader.load(request)) {
                 is ApiResult.Success -> showChapter(chapter.copy(pageUrl = readerRepository.chapterUrl(request)),
                     text.data)
-                is ApiResult.Error -> reading.update { it.failed(text.toReaderFailure()) }
+                is ApiResult.Error -> reading.update { it.failed(text.toReaderFailure(), chapter.novel.source) }
             }
 
             listed.join()

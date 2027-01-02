@@ -3,6 +3,7 @@ package com.novelrealm.mobile.core.data.source.sources
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
+import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.logoPath
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -13,12 +14,16 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private val SITES = listOf(TestSite("zeta", "Zeta"), TestSite("alpha", "Alpha", logo = "alpha"),
-    TestSite("lumiere", "Lumière", "fr", logo = "alpha"), TestSite("tokyo", "Tokyo", "ja"))
+    TestSite("lumiere", "Lumière", "fr", logo = "alpha"), TestSite("tokyo", "Tokyo", "ja", adult = true))
+
+private fun SourceEntry.logo() = (icon as? ExtensionIcon)?.path
 
 class SourceListRepositoryTest {
 
@@ -67,6 +72,26 @@ class SourceListRepositoryTest {
     }
 
     @Test
+    fun aHiddenRatingTakesAnInstalledSourceOutOfEveryListAndTheSwitchBringsItBack() = runTest {
+        val repository = repository()
+
+        preferences.enabledLanguages += "ja"
+        preferences.hiddenRatings += ContentRating.MIXED
+
+        val shown = repository.enabledSources.first().map { it.name }
+        val languages = repository.languagesWithSources.first().keys
+        val ofTokyo = repository.sourcesOf("tokyo").first()
+
+        preferences.applyRatingsToInstalled.set(false)
+
+        assertEquals(listOf("Alpha", "Lumière", "Zeta"), shown)
+        assertFalse("ja" in languages)
+        assertEquals(emptyList<ExtensionSource>(), ofTokyo)
+        assertEquals(shown + "Tokyo", repository.enabledSources.first().map { it.name }.sortedBy { it == "Tokyo" })
+        assertTrue("ja" in repository.languagesWithSources.first())
+    }
+
+    @Test
     fun aPinIsMarkedAndAHiddenSourceLeavesTheList() = runTest {
         val repository = repository()
         val sources = repository.enabledSources.first()
@@ -90,7 +115,7 @@ class SourceListRepositoryTest {
         val byLanguage = repository.languagesWithSources.first()
 
         assertEquals(listOf("en", "ja", "fr"), byLanguage.keys.toList())
-        assertEquals(listOf("Zeta", "Alpha"), byLanguage.getValue("en").map { it.name })
+        assertEquals(listOf("Zeta", "Alpha"), byLanguage.getValue("en").map { it.source.name })
     }
 
     @Test
@@ -98,26 +123,12 @@ class SourceListRepositoryTest {
         val repository = repository()
         val logo = logoPath(SITES[1])
 
-        val listed = repository.enabledSources.first().associate { it.name to it.icon?.path }
-        val byLanguage = repository.languagesWithSources.first().values.flatten().associate { it.name to it.icon?.path }
+        val listed = repository.enabledSources.first().associate { it.name to it.logo() }
+        val byLanguage = repository.languagesWithSources.first().values.flatten()
+            .associate { it.source.name to it.source.logo() }
 
         assertEquals(mapOf("Alpha" to logo, "Lumière" to logo, "Zeta" to null), listed)
         assertEquals(listed + ("Tokyo" to null), byLanguage)
-    }
-
-    @Test
-    fun hidingARatingKeepsItsSourcesAvailableInSettings() = runTest {
-        val repository = repository()
-
-        repository.toggleRating(ContentRating.SAFE)
-
-        assertEquals(emptyList<SourceEntry>(), repository.enabledSources.first())
-        assertEquals(listOf("Alpha", "Zeta"), repository.languagesWithSources.first().getValue("en").map { it.name })
-        assertEquals(true, repository.sourcesOf("alpha").first().single().enabled)
-
-        repository.toggleRating(ContentRating.SAFE)
-
-        assertEquals(listOf("Alpha", "Lumière", "Zeta"), repository.enabledSources.first().map { it.name })
     }
 }
 

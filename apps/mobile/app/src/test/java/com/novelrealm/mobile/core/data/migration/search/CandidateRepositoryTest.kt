@@ -1,10 +1,13 @@
 package com.novelrealm.mobile.core.data.migration.search
 
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.migration.MIGRATION_SITES
 import com.novelrealm.mobile.core.data.migration.MigrationTestbed
 import com.novelrealm.mobile.core.data.source.RECORDED_SLUG
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
+import com.novelrealm.mobile.core.data.source.novel.SNovel
+import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.preference.store.plusAssign
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -84,7 +87,6 @@ class CandidateRepositoryTest {
         val titles = testbed.candidates.titlesOf(NOVEL)
 
         assertEquals(listOf(TITLE, "Demon Sealer", "ISSTH", "我欲封天"), titles)
-        assertEquals("Alpha", testbed.candidates.siteName("alpha"))
     }
 
     @Test
@@ -92,7 +94,6 @@ class CandidateRepositoryTest {
         val testbed = testbed()
 
         assertEquals(listOf("Lost"), testbed.candidates.titlesOf(MigratedNovel(1, " Lost ", "nowhere", "/novels/lost")))
-        assertEquals("nowhere", testbed.candidates.siteName("nowhere"))
     }
 
     @Test
@@ -128,6 +129,25 @@ class CandidateRepositoryTest {
             CandidateSearch(deep = false, extraQuery = null))
 
         assertNull(found)
+    }
+
+    @Test
+    fun anExtensionIsSearchedByItsOwnAddressesBesideTheSiteItReads() = runTest {
+        val testbed = testbed(added = listOf("alpha"))
+        val address = "https://alpha.example.org/novels/$RECORDED_SLUG"
+        val extension = HttpSource.generateId("lnreader:alpha")
+        val search = CandidateSearch(deep = false, extraQuery = null)
+
+        testbed.phone.addLnReader()
+        testbed.phone.install("lnreader:alpha")
+        testbed.phone.engine.novels = listOf(SNovel(address, TITLE))
+
+        suspend fun from(key: String, url: String) =
+            testbed.candidates.search(NOVEL.copy(siteKey = key, address = url), listOf(TITLE), extension, search)
+
+        assertEquals(address, from("alpha", NOVEL.address)?.novel?.url)
+        assertEquals(address, from("lnreader:alpha", NOVEL.address)?.novel?.url)
+        assertNull(from("lnreader:alpha", address))
     }
 
     @Test

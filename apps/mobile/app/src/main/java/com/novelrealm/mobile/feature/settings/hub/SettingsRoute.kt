@@ -13,6 +13,6 @@ data object SettingsRoute : NavKey, TracedRoute {
 /** [onOpen] opens a category on a phone; a tablet shows it beside the list instead. */
 data class SettingsNavigation(val onBack: () -> Unit, val onOpen: (Page) -> Unit, val onSearch: () -> Unit) {
     /** The categories of the settings, in the order of Mihon's, with the account and the notifications of the app. */
-    enum class Page { Appearance, Library, Reader, Downloads, Account, Notifications, Storage, Privacy, Advanced,
-        About }
+    enum class Page { Appearance, Library, Reader, Downloads, Explore, Account, Notifications, Storage, Privacy,
+        Advanced, About }
 }

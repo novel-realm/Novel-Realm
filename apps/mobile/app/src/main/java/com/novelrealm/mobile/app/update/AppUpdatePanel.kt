@@ -120,7 +120,7 @@ private fun AppUpdateMessage(offer: UpdateOffer, download: UpdateDownload) {
 @Composable
 private fun AppUpdatePrimaryButton(download: UpdateDownload, onAction: (AppUpdateAction) -> Unit) {
     val label = when (download) {
-        UpdateDownload.Idle -> R.string.app_update_install_label
+        UpdateDownload.Idle -> R.string.common_update_label
         is UpdateDownload.Running -> R.string.app_update_downloading_state
         is UpdateDownload.Ready -> R.string.app_update_installing_label
         is UpdateDownload.Failed -> R.string.common_retry

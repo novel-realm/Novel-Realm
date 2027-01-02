@@ -27,7 +27,8 @@ class ServerLookup(
 
     /** Looks [entry] up; false when the server could not be reached. */
     suspend fun lookUp(entry: LookupEntry): Boolean {
-        val request = SheetLookupRequest(listOf(SheetAddressRequest(addressOf(entry.url), entry.familyKey)))
+        val asked = SheetAddressRequest(addressOf(entry.familyKey, entry.url), entry.familyKey)
+        val request = SheetLookupRequest(listOf(asked))
         val answer = safeApiCall { api.lookup(request) }
 
         if (answer !is ApiResult.Success) return false

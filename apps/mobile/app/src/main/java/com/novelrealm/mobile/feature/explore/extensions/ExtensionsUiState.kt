@@ -11,10 +11,11 @@
 // ExtensionsViewModel.kt (State, the groups and searchQueryPredicate) and
 // app/src/main/java/eu/kanade/presentation/browse/ExtensionUiModel.kt, and the choice of the buttons of
 // app/src/main/java/eu/kanade/presentation/browse/ExtensionsScreen.kt (ExtensionItemActions).
-// Modified for Novel Realm: the added sites, then the others by language, with no update or untrusted group, so no
-// update, retry or trust button.
+// Modified for Novel Realm: the sites of the app and the extensions of the repositories in the same groups, with no
+// untrusted group, so no trust button; an extension that does not start stays among the added ones.
 package com.novelrealm.mobile.feature.explore.extensions
 
+import com.novelrealm.mobile.core.data.extension.manager.InstallStep
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.extensions.Extensions
 import com.novelrealm.mobile.core.data.source.sources.SourceLanguages
@@ -24,55 +25,85 @@ data class ExtensionsUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val searchQuery: String? = null,
+    val updates: Int = 0,
     val items: List<ExtensionListItem> = emptyList(),
-    /** A refresh of the index that failed, the list kept as it was. */
+    /** A refresh of the index or of a repository that failed, the list kept as it was. */
     val notices: List<NrNotice> = emptyList(),
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
 }
 
-/** A row of the list of extensions: the header of a group, or a site. */
+/** A row of the list of extensions: the header of a group, or an extension. */
 sealed interface ExtensionListItem {
+
+    data object UpdatesHeader : ExtensionListItem
 
     data object AddedHeader : ExtensionListItem
 
     data class LanguageHeader(val language: String) : ExtensionListItem
 
-    data class Item(val extension: ExtensionItem, val added: Boolean) : ExtensionListItem {
+    data class Item(
+        val extension: ExtensionItem,
+        val group: ExtensionGroup,
+        val step: InstallStep? = null,
+    ) : ExtensionListItem {
+        val added: Boolean get() = group != ExtensionGroup.Available
+
+        val loadFailure: String? get() = (step as? InstallStep.Failed)?.reason
+
+        val installing: Boolean get() = step != null && step !is InstallStep.Failed
 
         /**
-         * Mihon's `ExtensionItemActions`: an added site its settings, which open its details, or Mihon's details of
-         * an extension not loaded when the app cannot read it or it left the index; another site its WebView, when it
-         * has an address, then its install.
+         * Mihon's `ExtensionItemActions`: a cancel while the extension is being installed; else for an added one its
+         * settings, which open its details, or Mihon's details of an extension not loaded when it cannot be read, and
+         * for another one its WebView, when it has an address; then its install, its update, or a retry.
          */
         val buttons: List<ExtensionButton>
-            get() = when {
-                added && (extension.unavailable != null || extension.obsolete) -> listOf(ExtensionButton.Info)
-                added -> listOf(ExtensionButton.Settings)
-                else -> listOfNotNull(ExtensionButton.WebView.takeIf { extension.baseUrl != null }, ExtensionButton.Add)
-            }
+            get() = if (installing) listOf(ExtensionButton.Cancel) else listOfNotNull(
+                when {
+                    loadFailure != null -> ExtensionButton.Info
+                    added && extension.runs -> ExtensionButton.Settings
+                    added -> ExtensionButton.Info
+                    else -> ExtensionButton.WebView.takeIf { extension.baseUrl != null }
+                },
+                when {
+                    step is InstallStep.Failed -> ExtensionButton.Retry
+                    group == ExtensionGroup.Updates -> ExtensionButton.Update
+                    group == ExtensionGroup.Available -> ExtensionButton.Add
+                    else -> null
+                },
+            )
 
-        /** Whether the site can be added: Mihon's install of an available extension, which this build can read. */
+        /** Whether the extension can be added: Mihon's install of an available extension, which this build can read. */
         val canAdd: Boolean get() = !added && extension.unavailable == null
     }
 }
 
+/** The groups of Mihon's `Extensions`, in the order of the list. */
+enum class ExtensionGroup { Updates, Added, Available }
+
 /** A button of a row of the list of extensions, in Mihon's order. */
-enum class ExtensionButton { Settings, Info, WebView, Add }
+enum class ExtensionButton { Settings, Info, WebView, Add, Update, Retry, Cancel }
 
-internal fun extensionItems(extensions: Extensions, query: String?): List<ExtensionListItem> {
+internal fun extensionItems(extensions: Extensions, steps: Map<String, InstallStep>, query: String?):
+    List<ExtensionListItem> {
     val matches = searchPredicate(query.orEmpty())
-    val added = extensions.added.filter(matches).map { ExtensionListItem.Item(it, added = true) }
-    val byLanguage = extensions.available.filter(matches).groupBy { it.language }
-        .toSortedMap(SourceLanguages.order)
-        .flatMap { (language, sites) ->
-            listOf(ExtensionListItem.LanguageHeader(language)) + sites.map { ExtensionListItem.Item(it, added = false) }
-        }
+    val rows = { found: List<ExtensionItem>, group: ExtensionGroup ->
+        found.filter(matches).map { ExtensionListItem.Item(it, group, steps[it.key]) }
+    }
 
-    return (if (added.isEmpty()) emptyList() else listOf(ExtensionListItem.AddedHeader) + added) + byLanguage
+    val byLanguage = rows(extensions.available, ExtensionGroup.Available).groupBy { it.extension.language }
+        .toSortedMap(SourceLanguages.order)
+
+    return rows(extensions.updates, ExtensionGroup.Updates).under(ExtensionListItem.UpdatesHeader) +
+        rows(extensions.added, ExtensionGroup.Added).under(ExtensionListItem.AddedHeader) +
+        byLanguage.flatMap { (language, items) -> items.under(ExtensionListItem.LanguageHeader(language)) }
 }
 
-/** Mihon's search of the extensions: any of the comma-separated terms, in the name or the address of the site. */
+private fun List<ExtensionListItem>.under(header: ExtensionListItem): List<ExtensionListItem> =
+    if (isEmpty()) emptyList() else listOf(header) + this
+
+/** Mihon's search of the extensions: any of the comma-separated terms, in the name, address or source number. */
 internal fun searchPredicate(query: String): (ExtensionItem) -> Boolean {
     val terms = query.split(",").map { it.trim() }.filterNot { it.isBlank() }
 
@@ -81,7 +112,8 @@ internal fun searchPredicate(query: String): (ExtensionItem) -> Boolean {
     return { extension ->
         terms.any { term ->
             extension.name.contains(term, ignoreCase = true) ||
-                extension.baseUrl?.contains(term, ignoreCase = true) == true
+                extension.baseUrl?.contains(term, ignoreCase = true) == true ||
+                term.toLongOrNull()?.let { it == extension.sourceId } == true
         }
     }
 }

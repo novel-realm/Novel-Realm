@@ -9,19 +9,15 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/source/AndroidSourceManager.kt and
 // domain/src/main/java/tachiyomi/domain/source/service/SourceManager.kt.
-// Modified for Novel Realm: the sources built from the site files of the extensions the member added rather than
-// loaded from installed APKs; of the stub sources of the extensions removed only their name and language, which
-// [stubs] keeps as Mihon's table of stub sources, since no class of the app reads a site whose file left the index;
-// the source of any site at hand for the chapters of the library.
+// Modified for Novel Realm: two providers, the sites the app reads itself and the extensions of the repositories, and
+// what the app knows of each source beside itself.
 package com.novelrealm.mobile.core.data.source.registry
 
+import com.novelrealm.mobile.core.data.extension.identity.isExtensionName
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
-import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
-import com.novelrealm.mobile.core.data.source.definition.ThemeDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.online.HttpSource
-import java.util.concurrent.ConcurrentHashMap
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,42 +27,43 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Mihon's source manager: the sources of the extensions the member added, by id. A source is built once per revision
- * of its site file and of its theme file, however many callers ask for it at once, so that its client and its filters
- * outlive a refresh of the index that did not change them. As in Mihon, a source asked for waits for the extensions to
- * load: [current] reads the index at hand when nothing read it yet, as at a cold start. Each site added is told to
- * [stubs], so that its name outlives its file, as Mihon registers a stub source for every source it loads.
+ * Mihon's source manager: every source the member can read, by id, whatever provides it. The rest of the app asks here
+ * and never where a source comes from. As in Mihon, a source asked for waits for the extensions to load.
  */
 class SourceRegistry(
-    private val catalog: StateFlow<ExtensionCatalog>,
-    private val addedExtensions: StateFlow<Set<String>>,
-    private val factory: SourceFactory,
+    private val sites: SiteSources,
+    private val extensions: ExtensionSources,
+    catalog: StateFlow<ExtensionCatalog>,
     scope: CoroutineScope,
-    private val current: suspend () -> ExtensionCatalog = { catalog.value },
-    stubs: (SiteDefinition) -> Unit = {},
 ) {
-    private val built = ConcurrentHashMap<String, BuiltSource>()
-
-    val sources: StateFlow<Map<Long, CatalogueSource>> = combine(catalog, addedExtensions) { latest, added ->
-        latest.sites.filter { it.key in added }.forEach(stubs)
-        latest.sourcesOf(added)
-    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    val sources: StateFlow<Map<Long, CatalogueSource>> =
+        combine(sites.sources, extensions.sources) { ofSites, ofExtensions -> ofSites + ofExtensions }
+            .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     /**
-     * The logo of each source by its id, that of its site in the catalog: a logo downloaded after its site file changes
-     * no source, so it comes apart from [sources].
+     * The logo of each source by its id: a logo of a site downloaded after its site file changes no source, so it comes
+     * apart from [sources].
      */
-    val icons: Flow<Map<Long, ExtensionIcon>> = combine(sources, catalog) { added, latest ->
-        added.keys.mapNotNull { id -> siteOf(id)?.let { latest.icons[it.key] }?.let { id to it } }.toMap()
+    val icons: Flow<Map<Long, SiteIcon>> = combine(sources, catalog) { added, _ ->
+        added.keys.mapNotNull { id -> iconOf(id)?.let { id to it } }.toMap()
     }.distinctUntilChanged()
 
-    suspend fun get(sourceId: Long): CatalogueSource? = current().sourcesOf(addedExtensions.value)[sourceId]
+    /** The logo of each site of the app and of each extension installed, by its key or a name it had. */
+    val logos: Flow<Map<String, SiteIcon>> =
+        combine(catalog, extensions.logos) { latest, installed -> latest.icons + installed }
 
-    suspend fun getCatalogueSources(): List<CatalogueSource> =
-        current().sourcesOf(addedExtensions.value).values.toList()
+    /** Every source the phone knows, for the rows of the database; nothing before both providers were read. */
+    val rows: Flow<List<SourceRow>> = combine(catalog, extensions.rows) { latest, installed ->
+        latest.rows().takeIf { it.isNotEmpty() }?.plus(installed).orEmpty()
+    }
 
-    /** The source of the site [key], whether the member added its extension or not. */
-    suspend fun ofSite(key: String): CatalogueSource? = current().sourceOf(key)
+    suspend fun get(sourceId: Long): CatalogueSource? = sites.get(sourceId) ?: extensions.get(sourceId)
+
+    suspend fun getCatalogueSources(): List<CatalogueSource> = sites.getCatalogueSources() + extensions.all()
+
+    /** The source of the site or the extension [key]; that of a site even if the member did not add it. */
+    suspend fun ofSite(key: String): CatalogueSource? =
+        if (isExtensionName(key)) extensions.get(HttpSource.generateId(key)) else sites.ofSite(key)
 
     /**
      * The source of a novel stored under [sourceId]: that of the extension the member added, else that of the site
@@ -77,32 +74,15 @@ class SourceRegistry(
 
     fun getOnlineSources(): List<HttpSource> = sources.value.values.filterIsInstance<HttpSource>()
 
-    /** The site file the source [sourceId] was built from, whose key the server knows the source by. */
-    fun siteOf(sourceId: Long): SiteDefinition? = built.values.firstOrNull { it.source.id == sourceId }?.site
+    /** What the app knows of the source [sourceId] beside itself, null when no extension at hand gives it. */
+    fun cardOf(sourceId: Long): SourceCard? = sites.cardOf(sourceId) ?: extensions.cardOf(sourceId)
 
-    /** The logo of the site of the source [sourceId], null when its site has none at hand. */
-    fun iconOf(sourceId: Long): ExtensionIcon? = siteOf(sourceId)?.let { catalog.value.icons[it.key] }
+    /** Whether the source [key] is a server of the reader, whose novels stay out of the community. */
+    fun isPersonal(key: String): Boolean = isExtensionName(key) && extensions.isPersonal(key)
 
-    /** As [ofSite], from the catalog at hand alone: null before the index is read, for a caller that cannot wait. */
-    fun sourceOfSite(key: String): CatalogueSource? = catalog.value.sourceOf(key)
+    fun iconOf(sourceId: Long): SiteIcon? = cardOf(sourceId)?.icon
 
-    private fun ExtensionCatalog.sourcesOf(added: Set<String>): Map<Long, CatalogueSource> =
-        sites.filter { it.key in added }.mapNotNull { sourceOf(it, themes) }.associateBy { it.id }
-
-    private fun ExtensionCatalog.sourceOf(key: String): CatalogueSource? =
-        sites.firstOrNull { it.key == key }?.let { sourceOf(it, themes) }
-
-    // The reader, the update of the library and the downloads may ask for one site at once: the source is built
-    // under the lock of its key, so that they share one client and one budget.
-    private fun sourceOf(site: SiteDefinition, themes: List<ThemeDefinition>): CatalogueSource? {
-        val theme = site.theme?.let { key -> themes.firstOrNull { it.key == key } }
-
-        return built.compute(site.key) { _, kept ->
-            kept?.takeIf { it.site == site && it.theme == theme }
-                ?: factory.create(site, themes)?.let { BuiltSource(site, theme, it) }
-        }?.source
-    }
+    /** As [ofSite], from what is at hand alone: null before the providers were read, for a caller that cannot wait. */
+    fun sourceOfSite(key: String): CatalogueSource? =
+        if (isExtensionName(key)) extensions.atHand(HttpSource.generateId(key)) else sites.sourceOfSite(key)
 }
-
-/** A source built, and the site file and theme file it was built from. */
-private data class BuiltSource(val site: SiteDefinition, val theme: ThemeDefinition?, val source: CatalogueSource)

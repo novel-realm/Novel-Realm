@@ -28,6 +28,9 @@ internal sealed interface LinkOutcome {
 
     /** The server refused the sheet: it goes again in a day, and the novel's community surfaces stay off. */
     data class Refused(val error: String) : LinkOutcome
+
+    /** The novel is read from a server of the reader: nothing is told of it, and its community surfaces stay off. */
+    data object Personal : LinkOutcome
 }
 
 /**
@@ -50,7 +53,7 @@ internal class SheetReporter(
             }
         }
 
-        val reported = answers.reportedSheet()
+        val reported = answers.reportedSheet(sheet.siteKey)
 
         locks.withLock(novelId) {
             links.saveReport(novelId, ServerIds(reported.novelId, reported.editionId), sheet.chapters.links(reported))

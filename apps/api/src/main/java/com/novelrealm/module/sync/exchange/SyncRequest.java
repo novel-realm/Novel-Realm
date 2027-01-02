@@ -62,8 +62,10 @@ public record SyncRequest(
     /**
      * A novel the device changed, with only its chapters that changed.
      *
-     * @param source       the family key of its source, such as {@code archiveofourown} for every language variant
-     * @param url          its address at the source, relative to its site, as the server's validator writes it
+     * @param source       the family key of its source, such as {@code archiveofourown} for every language variant, or
+     *                     the fixed name of a source of a repository, such as {@code lnreader:royalroad}
+     * @param url          its address at the source: relative to its site, as the server's validator writes it, or as
+     *                     the extension of the repository gives it
      * @param snapshot     what the device shows of it, so that another device or a shared shelf can show it before its
      *                     source answers
      * @param categories   its memberships the member changed, a removal included
@@ -84,7 +86,7 @@ public record SyncRequest(
     /**
      * A chapter the device changed.
      *
-     * @param url         its address at the source, relative to its site: its key within the novel
+     * @param url         its address at the source, written as that of its novel: its key within the novel
      * @param name        its title at the source, empty when it has none
      * @param number      the number the device recognized, -1 when it found none
      * @param durationAdd the reading time, in milliseconds, the device added since its last batch; added once per
@@ -136,7 +138,8 @@ public record SyncRequest(
      * What a device shows of a novel. It creates the novel on another device and fills a shared shelf, and never
      * overwrites what a device read at the source.
      *
-     * @param cover  the address of the cover at the source, kept only on a host of the source
+     * @param cover  the address of the cover at the source, kept only on a host of the source, or in https for a source
+     *               of a repository
      * @param status Mihon's status of the novel at its source, null when unknown
      */
     public record SyncSnapshot(
@@ -161,7 +164,7 @@ public record SyncRequest(
     /**
      * The novel the member migrated this one to; marks made on this one after {@code at} follow to it.
      *
-     * @param source the family key of the target's source, null once the record is cleared
+     * @param source the target's source, named as that of a novel, null once the record is cleared
      * @param url    the target's address at its source, null once the record is cleared
      */
     public record SyncMove(@Nullable String source, @Nullable String url, long at) {}
@@ -205,8 +208,8 @@ public record SyncRequest(
     /**
      * A clear of the History: every reading stamped before it is removed, those another device sends late included.
      *
-     * @param scope {@code *} for the whole History, or the family key and the address of one novel as
-     *              {@code <source>|<url>}
+     * @param scope {@code *} for the whole History, or the source and the address of one novel as
+     *              {@code <source>|<url>}: the first bar ends the source, and the address may hold others
      */
     public record SyncHistoryClear(@NotBlank String scope, long at) {}
 

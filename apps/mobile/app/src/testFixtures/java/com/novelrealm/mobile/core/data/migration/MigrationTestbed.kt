@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.category.SetNovelCategories
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
 import com.novelrealm.mobile.core.data.chapterlookup.GetChaptersByNovelId
 import com.novelrealm.mobile.core.data.chaptermark.UpdateChapter
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
 import com.novelrealm.mobile.core.data.library.schedule.FetchInterval
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationNovels
 import com.novelrealm.mobile.core.data.migration.migrate.MigrationParts
@@ -20,14 +21,15 @@ import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.browse.BrowseRowsFixture
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import com.novelrealm.mobile.core.preference.store.plusAssign
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
-import java.io.File
 
 /** The sites of the migrations of the tests: three in English, and one in French, a language not enabled. */
 val MIGRATION_SITES = listOf(TestSite("alpha", "Alpha"), TestSite("beta", "Beta"), TestSite("gamma", "Gamma"),
@@ -35,8 +37,8 @@ val MIGRATION_SITES = listOf(TestSite("alpha", "Alpha"), TestSite("beta", "Beta"
 
 /**
  * The migration of the tests, under [folder] on [dispatcher]: the extensions of [sites] answering as chikari.moe was
- * recorded, the preferences of Explorer, those of the migration among them, and a database in memory the matches are
- * stored in.
+ * recorded, those of the repository of [phone], the preferences of Explorer, those of the migration among them, and a
+ * database in memory the matches are stored in.
  */
 class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: CoroutineScope,
     private val sites: List<TestSite> = MIGRATION_SITES) {
@@ -44,7 +46,8 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
     val preferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")
     val picks = MigrationPickStore()
     val extensions = ExtensionsFixture(sites, folder, dispatcher)
-    val registry = extensions.registry(preferences.addedExtensions, scope)
+    val phone = ListedExtensions("alpha Alpha en 1.0.0").phone(folder, scope, dispatcher)
+    val registry = extensions.registry(preferences.addedExtensions, scope, installed = phone.sources)
 
     // The database of the tests opens on the caller's thread, with nothing to wait for.
     val rows = runBlocking { BrowseRowsFixture(DatabaseFixture.open(), File(folder, "covers")) }
@@ -52,7 +55,7 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
     private val novelSites = NovelSources(rows.sources, registry)
     private val candidateRows = rows.candidates(novelSites::of)
 
-    val candidates = CandidateRepository(BrowsedSites(registry, extensions.index, preferences),
+    val candidates = CandidateRepository(BrowsedSites(registry, preferences),
         GlobalSearchRepository(registry, preferences, rows.browsed, dispatcher), candidateRows, dispatcher)
 
     /** The migrations of the app on those sites; the link lane is left out. */
@@ -74,7 +77,7 @@ class MigrationTestbed(folder: File, dispatcher: CoroutineDispatcher, scope: Cor
      * runs.
      */
     suspend fun start(added: List<String> = sites.map { it.key }) {
-        rows.sources.storeCatalog(extensions.index.current())
+        rows.sources.store(extensions.index.current().rows())
         added.forEach { preferences.addedExtensions += it }
     }
 

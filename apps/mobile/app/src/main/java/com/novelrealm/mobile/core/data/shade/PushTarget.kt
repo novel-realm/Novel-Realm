@@ -27,7 +27,7 @@ private const val OPEN_FLAGS =
 const val LOCAL_NOTIFICATION_ID = 0L
 
 /** A screen of the app an alert leads to when it is about several things at once, or about none in particular. */
-enum class AlertPlace { Bell, Messages, NewChapters, DownloadQueue }
+enum class AlertPlace { Bell, Messages, NewChapters, DownloadQueue, Extensions }
 
 /**
  * Where a notification of the app leads, the one kind of target its intents carry. A notice of the server carries an

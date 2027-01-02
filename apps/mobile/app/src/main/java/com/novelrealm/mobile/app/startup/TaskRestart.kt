@@ -7,11 +7,11 @@ import java.util.concurrent.Executor
 
 /**
  * Starts the task again after a switch of profile, so that no screen of the other profile's rows comes back. With an
- * activity on the screen, or on its way there, [restart] starts a new task at once. Without one, as when the session
- * ends in the background, the activities left behind are finished now: their screens stop collecting, and the next
- * start opens a new task rather than the old screens, whose ids name rows of the other profile.
+ * activity on the screen, or on its way there, [restart] starts a new task in its place at once. Without one, as when
+ * the session ends in the background, the activities left behind are finished now: their screens stop collecting, and
+ * the next start opens a new task rather than the old screens, whose ids name rows of the other profile.
  */
-class TaskRestart(private val main: Executor, private val restart: () -> Unit) :
+class TaskRestart(private val main: Executor, private val restart: (Activity) -> Unit) :
     Application.ActivityLifecycleCallbacks {
 
     // Read and written on the main thread only, as Android calls back on it.
@@ -19,7 +19,9 @@ class TaskRestart(private val main: Executor, private val restart: () -> Unit) :
 
     /** Asked from any thread once the switch is done. */
     fun request() = main.execute {
-        if (shown.values.any { it }) restart() else shown.keys.toList().forEach(Activity::finish)
+        val front = shown.entries.lastOrNull { it.value }?.key
+
+        if (front == null) shown.keys.toList().forEach(Activity::finish) else restart(front)
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

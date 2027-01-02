@@ -17,7 +17,7 @@ public record EditionChaptersResponse(long editionId, List<EditionChapterRespons
     /**
      * A chapter as the source lists it, under the id the comments, quotes and posts know it by.
      *
-     * @param address     its address at the source, relative to its site: its key within the edition
+     * @param address     its address at the source, as a report kept it: its key within the edition
      * @param name        its title at the source, empty when it has none
      * @param number      the number the source gives it, decimals included, null when it gives none
      * @param ordinal     its place in the edition, which the server gives

@@ -1,7 +1,7 @@
 # Novel ingestion
 
 > [!IMPORTANT]
-> The local-first rebuild removed the ingestion from the API: the members' sheet reports are now the only way novels and chapters enter the catalogue, as [Sheet reports](sheets.md) explains. This page keeps the description of chikari.moe, which the source of the app reads, and records what the ingestion wrote into the tables, whose columns stay until a later migration drops them.
+> The local-first rebuild removed the Chikari importer. Members now add novels and chapters to the catalogue through [sheet reports](sheets.md). The migration dropped the stored chapter text and genre tables. This page documents the former importer and the Chikari API that the Android source still reads.
 
 Novel Realm fills its catalogue from [chikari.moe](https://chikari.moe), through the public JSON API of that site. The ingestion runs inside the API, as a scheduled job and as admin endpoints, with no separate worker, no scraper and no extra dependency. A scheduled run, at 03:00 every day by default, first discovers the titles the database does not hold yet, then updates the chapters of the titles it already holds. An administrator can also import one title at once, follow the import live or start a full run by hand, from the admin page of the web site (`apps/web/src/features/ingestion`). Every step is idempotent, so that a run interrupted halfway is picked up by the next one. A source that fails never brings the API down: the failure is logged, and the next run tries again.
 

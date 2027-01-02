@@ -9,7 +9,6 @@ import com.novelrealm.mobile.core.data.novellookup.GetNovel
 import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.filter.FilterList
-import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.online.HttpSource
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
@@ -29,10 +28,9 @@ import kotlinx.coroutines.withContext
 /** As Mihon's browse: a page holds 25 novels, and Paging asks for the next one before the end shows. */
 private const val PAGE_SIZE = 25
 
-/** What a browse reads of the sites: the sources of the added extensions, the index, the preferences of Explorer. */
+/** What a browse reads of the sites: the registered sources and the preferences of Explorer. */
 class BrowsedSites(
     val registry: SourceRegistry,
-    val index: ExtensionIndexRepository,
     val preferences: SourcePreferences,
 )
 

@@ -286,13 +286,13 @@ class AppContainer(context: Context) {
     // The sites are reached apart from the API: their client never carries the member's token or the API's cookies.
     // The index of the extensions and the sources read the sites with it alone.
     private val extensions by lazy {
-        ExtensionsGraph(appContext, folders, appScope, sourcePreferences, networkPreferences)
+        ExtensionsGraph(appContext, folders, appScope, sourcePreferences, networkPreferences) { foreground.shown.value }
     }
 
     private val syncSignals: SyncSignals = SyncSignals({ sync.dirtySignal.dirty() }, { sync.scheduler.requestSync() })
 
     // Lazy: the graph starts a job that reaches the preferences, which reach this graph back, on another thread.
-    val database by lazy { DatabaseGraph(appContext, appScope, syncSignals) { extensions.indexRepository.catalog } }
+    val database by lazy { DatabaseGraph(appContext, appScope, syncSignals) { extensions.sourceRegistry.rows } }
 
     // The sync of the reading database, the switch of profile, and their jobs.
     val sync: SyncGraph by lazy {
@@ -358,7 +358,7 @@ class AppContainer(context: Context) {
                     database.coverCache),
                 CategoryEdits(createCategoryWithName, renameCategory, reorderCategory, deleteCategory,
                     resetCategoryFlags),
-                sourceRegistry, database.sourceRepository, Dispatchers.Default)
+                database.sourceRepository, Dispatchers.Default)
         }
     }
 
@@ -366,9 +366,15 @@ class AppContainer(context: Context) {
 
     /** The calls of the images: those of the API share its connections, those of a site go through its source. */
     val imageCalls: Call.Factory by lazy { extensions.imageCalls(network.downloadClient) }
+    val sourceClients get() = extensions.sourceClients
+    val memberCheckStore get() = extensions.memberCheckStore
+    val siteChecks get() = extensions.siteChecks
     val siteBrowsingStore get() = extensions.browsingStore
     val extensionIndexRepository get() = extensions.indexRepository
     val sourceRegistry get() = extensions.sourceRegistry
+    val repositoryStore get() = extensions.repositories
+    val extensionUpdates get() = extensions.updates
+    val extensionUpdateCount get() = extensions.updateCount
     val sourceListRepository get() = extensions.sourceListRepository
     val extensionListRepository get() = extensions.extensionListRepository
     val explorer by lazy { explorer(extensions, database, interactors) }

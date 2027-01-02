@@ -26,8 +26,10 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,6 +41,8 @@ import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbar
 import com.novelrealm.mobile.core.designsystem.appbar.SearchToolbarOptions
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuButton
+import com.novelrealm.mobile.core.designsystem.menu.NrMenuItemSpec
 import com.novelrealm.mobile.core.designsystem.notice.NrToast
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabRow
 import com.novelrealm.mobile.core.designsystem.pager.NrPagerTabs
@@ -61,7 +65,7 @@ import kotlinx.coroutines.flow.filter
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
 /**
- * Explorer, as Mihon's Browse: the sources of the added extensions, the extensions of the index, and the sources of
+ * Explorer, as Mihon's Browse: added sources, extensions from the index and repositories, and sources of
  * the library to migrate from. The search of the bar is the Extensions tab's, as in Mihon; the Sources tab searches
  * every source from its global search.
  */
@@ -79,13 +83,22 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
     }
 
     val extensionsNavigation = remember(navigation, pager) {
-        ExtensionsNavigation(navigation.onOpenSite, navigation.onExtensionDetails,
+        ExtensionsNavigation(navigation.onOpenSite, navigation.onExtensionDetails, navigation.onRepositories,
             navigation.scrollToTop.whileShown(ExploreTab.Extensions, pager))
     }
 
     val migrate = remember(navigation, pager) {
         MigrateSourcesNavigation(navigation.onMigrateSource,
             navigation.scrollToTop.whileShown(ExploreTab.Migrate, pager))
+    }
+
+    val extensionsShown by rememberUpdatedState(navigation.onExtensions)
+
+    LaunchedEffect(navigation.extensions) {
+        if (navigation.extensions) {
+            pager.scrollToPage(ExploreTab.Extensions.ordinal)
+            extensionsShown()
+        }
     }
 
     NrToast(extensions.notices) { id ->
@@ -107,8 +120,13 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
                     },
                 ))
 
-            NrPagerTabRow(NrPagerTabs(ExploreTab.entries.map { CountedTab(stringResource(it.label)) }, pager,
-                pinned = true))
+            val tabs = ExploreTab.entries.map { page ->
+                val count = extensions.updates.takeIf { page == ExploreTab.Extensions && it > 0 }
+
+                CountedTab(stringResource(page.label), count)
+            }
+
+            NrPagerTabRow(NrPagerTabs(tabs, pager, pinned = true))
         }
     }), options = ScaffoldOptions(contentWindowInsets = NoInsets)) { padding ->
         HorizontalPager(pager, Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1,
@@ -124,8 +142,8 @@ fun ExploreScreen(navigation: ExploreNavigation, modifier: Modifier = Modifier,
 }
 
 /**
- * Mihon's actions of each tab: the global search and the filter of the sources, the filter of the extensions; the
- * Migrate tab has none, its guide being Mihon's own site.
+ * Mihon's actions of each tab: the global search and the filter of the sources, the menu of the extensions with their
+ * filter and their repositories; the Migrate tab has none, its guide being Mihon's own site.
  */
 @Composable
 private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigation) {
@@ -137,8 +155,12 @@ private fun RowScope.ExploreActions(tab: ExploreTab, navigation: ExploreNavigati
             NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label), Icons.Outlined.FilterList),
                 { navigation.onLanguages(true) })
         }
-        ExploreTab.Extensions -> NrIconButton(NrIconButtonSpec(stringResource(R.string.common_filter_label),
-            Icons.Outlined.FilterList), { navigation.onLanguages(false) })
+        ExploreTab.Extensions -> {
+            NrMenuButton(listOf(
+                NrMenuItemSpec(stringResource(R.string.common_filter_label), { navigation.onLanguages(false) }),
+                NrMenuItemSpec(stringResource(R.string.explore_repositories_title), navigation.onRepositories),
+            ))
+        }
         ExploreTab.Migrate -> Unit
     }
 }

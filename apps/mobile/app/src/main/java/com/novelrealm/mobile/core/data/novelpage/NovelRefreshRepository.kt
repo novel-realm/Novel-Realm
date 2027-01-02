@@ -123,9 +123,9 @@ class NovelRefreshRepository internal constructor(
         return if (at == null || clock.now() - at >= FIGURES_AGE) lookUp(novel, site) else null
     }
 
-    /** The figures and ids of [novel] as the server has them now, whatever the age of those at hand. */
+    /** The figures and ids of [novel] as the server has them now, whatever the age; none of one that is personal. */
     suspend fun lookUp(novel: Novel, site: NovelSite): NovelLink? {
-        val family = site.stored?.key ?: return null
+        val family = site.stored?.key?.takeUnless { site.personal } ?: return null
 
         server.lookup.lookUp(LookupEntry(novel.id, novel.url, family))
 

@@ -94,7 +94,7 @@ fun ReaderScreen(
                         ?: uiState.chapter?.let { viewModel.onAction(ReaderAction.CommunityPending) }
                     is ReaderAction.OpenNovel -> navigation.onOpenNovel(action.novelId)
                     is ReaderAction.OpenChapter -> navigation.onOpenChapter(action.chapter)
-                    is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url)
+                    is ReaderAction.OpenWebView -> navigation.onOpenWebView(action.url, uiState.sourceId)
                     else -> viewModel.onAction(action)
                 }
             },

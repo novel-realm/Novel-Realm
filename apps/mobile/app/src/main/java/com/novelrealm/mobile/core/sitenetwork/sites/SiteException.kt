@@ -19,6 +19,9 @@ open class SiteException(val url: String, message: String, cause: Throwable? = n
     open val failure: SiteFailure get() = SiteFailure.DOWN
 }
 
+/** A failure a source explains itself: a screen shows its message as it is, in the words of who wrote the source. */
+open class WordedException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 /** Cloudflare asks the member to tick a box or solve a puzzle: only the WebView screen can get past it. */
 class CloudflareChallengeException(url: String) :
     SiteException(url, "Cloudflare asks for an interactive challenge on $url") {

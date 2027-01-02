@@ -10,10 +10,11 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/presentation/browse/ExtensionDetailsScreen.kt
 // (DetailsHeader, InfoText and InfoDivider).
 // Modified for Novel Realm: the texts and buttons of the Nr* kit; the address of the site where Mihon shows the
-// package, and its key for an orphaned site; the version is the revision of the site file; 18+ is the warning, with no
-// dialog; « Remove » takes the place of « Uninstall », with no « App info », store, incognito mode or debug copy.
+// package, and its key when it has none; the version of a site is the revision of its file; 18+ is the warning, with no
+// dialog; « Remove » takes the place of « Uninstall », with no « App info », incognito mode or debug copy.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,12 +24,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
+import com.novelrealm.mobile.core.data.source.sources.label
 import com.novelrealm.mobile.core.designsystem.button.NrButton
 import com.novelrealm.mobile.core.designsystem.button.NrButtonKind
 import com.novelrealm.mobile.core.designsystem.button.NrButtonSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
 import com.novelrealm.mobile.core.designsystem.spacing.NrNovelGeometry
 import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
 import com.novelrealm.mobile.core.designsystem.surface.NrDivider
@@ -36,9 +42,10 @@ import com.novelrealm.mobile.core.designsystem.surface.NrVerticalDivider
 import com.novelrealm.mobile.core.designsystem.text.NrText
 import com.novelrealm.mobile.core.designsystem.text.NrTextRole
 import com.novelrealm.mobile.core.ui.avatar.SourceIcon
+import com.novelrealm.mobile.core.ui.opening.openInBrowser
 import com.novelrealm.mobile.feature.explore.languages.sourceLanguageName
 
-/** The extension by its icon, name and address, its version, language and warning, and its removal. */
+/** The extension by its icon, name, address and repository, its version, language and warning, and its removal. */
 @Composable
 internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Unit) {
     Column {
@@ -47,6 +54,7 @@ internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Un
             SourceIcon(extension.name, extension.icon, size = NrNovelGeometry.extensionIcon)
             NrText(NrTextRole.Title, extension.name)
             NrText(NrTextRole.Secondary, extension.baseUrl?.let(::siteAddress) ?: extension.key)
+            extension.repository?.let { RepositoryName(it.title, it.page) }
         }
 
         ExtensionFacts(extension)
@@ -60,14 +68,25 @@ internal fun ExtensionDetailsHeader(extension: ExtensionItem, onRemove: () -> Un
     }
 }
 
+/** Mihon's store of an extension, whose name opens its page in the browser. */
+@Composable
+private fun RepositoryName(title: String, page: String) {
+    val context = LocalContext.current
+
+    NrText(NrTextRole.Label, title, Modifier.clip(NrShape.small)
+        .clickable { context.openInBrowser(page) }
+        .padding(horizontal = NrSpace.xs, vertical = NrSpace.hair))
+}
+
 @Composable
 private fun ExtensionFacts(extension: ExtensionItem) {
-    val adult = stringResource(R.string.explore_extension_adult_label)
+    val rating = stringResource(extension.rating.label)
     val facts = listOfNotNull(
-        extension.version?.let { it.toString() to stringResource(R.string.explore_extension_version_label) },
+        extension.version?.let { it to stringResource(R.string.explore_extension_version_label) },
         extension.language.takeIf { it.isNotEmpty() }
             ?.let { sourceLanguageName(it) to stringResource(R.string.explore_extension_language_label) },
-        (adult to stringResource(R.string.explore_extension_warning_label)).takeIf { extension.adult },
+        (rating to stringResource(R.string.explore_extension_warning_label))
+            .takeIf { extension.rating != ContentRating.SAFE },
     )
 
     Row(Modifier.fillMaxWidth().padding(horizontal = NrSpace.lg, vertical = NrSpace.sm),

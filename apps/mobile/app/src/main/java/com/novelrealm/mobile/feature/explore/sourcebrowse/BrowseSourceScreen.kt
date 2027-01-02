@@ -74,7 +74,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
     val novels = state.novels.collectAsLazyPagingItems()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val source = state.source
-    val openWebView = source?.homeUrl?.let { url -> { navigation.onOpenWebView(url, source.name) } }
+    val openWebView = source?.homeUrl?.let { url -> { navigation.onOpenWebView(url, source) } }
     val onAction = viewModel::onAction
     val haptics = rememberNrHaptics()
 
@@ -94,7 +94,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
 
             source == null -> LoadingScreen(Modifier.padding(padding))
             else -> SourceNovelGrid(novels, NovelGridDisplay(state.layout, state.columns.count(landscape),
-                navigation.onOpenNovel, openWebView, state.hideInLibraryItems) { novel ->
+                navigation.onOpenNovel, openWebView, state.hideInLibraryItems, navigation.onPick) { novel ->
                 haptics.longPress()
                 onAction(BrowseSourceAction.Hold(novel))
             }, Modifier.padding(padding))
@@ -130,7 +130,7 @@ private fun MissingSourceScreen(missing: MissingSource, modifier: Modifier = Mod
         EmptyScreenCommand(stringResource(R.string.explore_extension_add_label), Icons.Outlined.Add) { onAdd(key) }
     }
 
-    EmptyScreen(stringResource(R.string.explore_source_not_installed_message, missing.label), modifier,
+    EmptyScreen(stringResource(R.string.source_not_installed_message, missing.label), modifier,
         listOfNotNull(add))
 }
 

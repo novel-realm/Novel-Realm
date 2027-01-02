@@ -23,7 +23,7 @@ class PreferenceDialogGateTest {
     fun cancellingAnEditDiscardsItsDraft() {
         var applied = "À suivre"
         compose.setContent {
-            NovelRealmTheme { EditTextPreferenceWidget("Étagère", applied, { applied = it }) }
+            NovelRealmTheme { EditTextPreferenceWidget(TextPreference("Étagère", applied), { applied = it }) }
         }
 
         compose.onNodeWithText("Étagère").performClick()

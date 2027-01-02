@@ -2,10 +2,13 @@ package com.novelrealm.mobile.feature.explore.extensiondetails
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import com.novelrealm.mobile.core.data.extension.ListedExtensions
+import com.novelrealm.mobile.core.data.extension.addLnReader
 import com.novelrealm.mobile.core.data.sitenetwork.SiteBrowsingStore
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
+import com.novelrealm.mobile.core.data.source.setting.SourceSetting
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -64,7 +67,7 @@ class ExtensionDetailsViewModelTest {
         sources = SourceListRepository(registry, preferences)
 
         return ExtensionDetailsViewModel(SavedStateHandle(mapOf("key" to key)),
-            ExtensionListRepository(extensions.index, preferences), sources,
+            extensions.list(preferences, backgroundScope), sources,
             SiteBrowsingStore(context, network, mainDispatcherRule.dispatcher, mainDispatcherRule.dispatcher))
     }
 
@@ -77,7 +80,7 @@ class ExtensionDetailsViewModelTest {
         val state = model.uiState.value
 
         assertEquals(false, state.isLoading)
-        assertEquals("Alpha" to 1, state.extension?.let { it.name to it.version })
+        assertEquals("Alpha" to "1", state.extension?.let { it.name to it.version })
         assertEquals(listOf("Alpha" to true), state.sources.map { it.source.name to it.enabled })
     }
 
@@ -112,6 +115,24 @@ class ExtensionDetailsViewModelTest {
     }
 
     @Test
+    fun anExtensionOfAContentTheMemberDoesNotAllowKeepsItsDetailsWithoutItsSource() = runTest {
+        val model = viewModel()
+
+        preferences.hiddenRatings += ContentRating.MIXED
+        runCurrent()
+
+        val filtered = model.uiState.value
+
+        preferences.applyRatingsToInstalled.set(false)
+        runCurrent()
+
+        val loaded = model.uiState.value
+
+        assertEquals(listOf(true, false), listOf(filtered, loaded).map { it.extension?.filtered })
+        assertEquals(listOf(0, 1), listOf(filtered, loaded).map { it.sources.size })
+    }
+
+    @Test
     fun disableAllAndEnableAllSwitchEverySourceOfTheExtension() = runTest {
         val model = viewModel()
 
@@ -138,6 +159,36 @@ class ExtensionDetailsViewModelTest {
 
         assertEquals(setOf("zeta"), preferences.addedExtensions.get())
         assertTrue(model.uiState.value.removed)
+    }
+
+    @Test
+    fun anExtensionOfARepositoryOffersItsSettingsUntilItIsRemoved() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val fixture = ExtensionsFixture(SITES, folder.root, dispatcher)
+        val phone = ListedExtensions("komga Komga en 1.0.0 personal")
+            .phone(folder.root, backgroundScope, dispatcher)
+
+        phone.engine.settings = listOf(SourceSetting.Text("url", "Server", ""))
+        phone.addLnReader()
+        phone.install("lnreader:komga")
+        fixture.index.current()
+
+        val registry = fixture.registry(preferences.addedExtensions, backgroundScope, installed = phone.sources)
+        val model = ExtensionDetailsViewModel(SavedStateHandle(mapOf("key" to "lnreader:komga")),
+            fixture.list(preferences, phone), SourceListRepository(registry, preferences),
+            SiteBrowsingStore(context, network, mainDispatcherRule.dispatcher, mainDispatcherRule.dispatcher))
+
+        runCurrent()
+
+        val shown = model.uiState.value
+
+        model.onAction(ExtensionDetailsAction.Remove)
+        runCurrent()
+
+        assertEquals("LNReader", shown.extension?.repository?.title)
+        assertEquals(listOf(true), shown.sources.map { it.configurable })
+        assertTrue(model.uiState.value.removed)
+        assertEquals(0, phone.manager.installed().size)
     }
 
     @Test

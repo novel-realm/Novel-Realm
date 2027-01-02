@@ -14,9 +14,9 @@ sealed class ChapterTextException(url: String, message: String) : SiteException(
         override val failure: SiteFailure get() = SiteFailure.LOCKED
     }
 
-    /** The site answered without any text. */
+    /** The site answered without any text, or its page changed and the source no longer finds it. */
     class Missing(url: String) : ChapterTextException(url, "The chapter $url has no text on its site") {
-        override val failure: SiteFailure get() = SiteFailure.NOT_FOUND
+        override val failure: SiteFailure get() = SiteFailure.NO_TEXT
     }
 
     /**

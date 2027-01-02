@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.novelrealm.module.catalog.extension.ExtensionIndexService;
 import com.novelrealm.module.catalog.extension.ExtensionSiteResponse;
+import com.novelrealm.module.catalog.extension.SourceKeyValidator;
 import com.novelrealm.module.insight.scope.InsightPeriodResponse;
 import com.novelrealm.module.insight.scope.InsightScopeRequest;
 import com.novelrealm.module.insight.scope.MetricFilterRequest;
@@ -45,14 +47,20 @@ class SourceInsightService {
         this.extensions = extensions;
     }
 
-    /** The sources of the index, or those the members and the catalogue name while the server has never read it. */
+    /**
+     * The sources of the index and those of the repositories the members and the catalogue name, or every source they
+     * name while the server has never read the index.
+     */
     SourceInsightListResponse sources(InsightScopeRequest scope) {
         Map<String, SourceTotals> known = totals(scope).stream()
                 .collect(Collectors.toMap(SourceTotals::source, Function.identity(), (one, same) -> one, TreeMap::new));
         Map<String, List<ExtensionSiteResponse>> listed = extensions.sites().stream()
                 .collect(Collectors.groupingBy(ExtensionSiteResponse::family, TreeMap::new, Collectors.toList()));
 
-        List<SourceInsightResponse> sources = (listed.isEmpty() ? known : listed).keySet().stream()
+        Set<String> names = new TreeSet<>(listed.isEmpty() ? known.keySet() : listed.keySet());
+        known.keySet().stream().filter(SourceKeyValidator::isOfRepository).forEach(names::add);
+
+        List<SourceInsightResponse> sources = names.stream()
                 .map(source -> known.getOrDefault(source, SourceTotals.none(source)))
                 .map(totals -> totals.under(languages(listed.get(totals.source()), totals),
                         readers(scope, MetricFilterRequest.ofSource(totals.source()))))

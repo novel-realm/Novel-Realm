@@ -22,14 +22,15 @@ import com.novelrealm.mobile.core.data.novelchange.UpdateNovelFromRemote
 import com.novelrealm.mobile.core.data.novellookup.NetworkToLocalNovel
 import com.novelrealm.mobile.core.data.novellookup.toDomainNovel
 import com.novelrealm.mobile.core.data.novelsource.NovelSite
+import com.novelrealm.mobile.core.data.sheetreport.addressOf
 import com.novelrealm.mobile.core.data.source.browse.BrowsedSites
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
 import com.novelrealm.mobile.core.data.source.catalogue.getNovelDetails
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
 import com.novelrealm.mobile.core.data.source.novel.SNovel
-import com.novelrealm.mobile.core.data.source.novel.urlWithoutDomain
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.data.source.sources.entry
 import com.novelrealm.mobile.core.data.source.sources.sourceFilter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -79,7 +80,6 @@ class CandidateRepository(
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val registry = sites.registry
-    private val index = sites.index
     private val preferences = sites.preferences
 
     /**
@@ -91,10 +91,7 @@ class CandidateRepository(
         val pinned = preferences.pinnedSources.get()
 
         return registry.getCatalogueSources().filter { filter.offers(it, registry) }.map { source ->
-            val entry = SourceEntry(source.id, source.name, source.lang, source.supportsLatest,
-                pinned = source.id.toString() in pinned, icon = registry.iconOf(source.id))
-
-            TargetSource(entry, hidden = filter.hides(source))
+            TargetSource(source.entry(pinned, registry.iconOf(source.id)), hidden = filter.hides(source))
         }
     }
 
@@ -105,12 +102,9 @@ class CandidateRepository(
         return targetSources().map { it.entry }.filter { it.id in chosen }.sortedBy { chosen.indexOf(it.id) }
     }
 
-    /** The name the index gives the site [key], the key itself when the index lists no such site. */
-    suspend fun siteName(key: String): String = index.current().sites.firstOrNull { it.key == key }?.name ?: key
-
     /**
-     * The title of [novel] and the alternative titles its source lists, read from the site of its edition whether the
-     * member added that extension or not; the title alone when no source reads the site or the site fails.
+     * A built-in site can give alternative titles even when the member never added it. A repository extension
+     * can only give them while installed. Without an answer, the search uses the title of [novel] alone.
      */
     suspend fun titlesOf(novel: MigratedNovel): List<String> {
         val details = registry.ofSite(novel.siteKey)?.let { site ->
@@ -133,13 +127,18 @@ class CandidateRepository(
             if (mode.deep) engine.deepSearch(action, titles) else engine.regularSearch(action, titles)
         }.getOrNull() ?: return null
 
-        // A novel is known by the key of the family of its site, which the language variants of the site share
-        val sameEdition = registry.siteOf(sourceId)?.let { index.current().familyOf(it.key) } == novel.siteKey &&
-            urlWithoutDomain(found.url) == urlWithoutDomain(novel.address)
-
-        return if (sameEdition) null else registry.get(sourceId)?.let { source ->
+        return if (isEdition(novel, sourceId, found.url)) null else registry.get(sourceId)?.let { source ->
             candidate(source, rows.networkToLocalNovel(found.toDomainNovel(sourceId)))
         }
+    }
+
+    // A novel is known by the key of the family of its site, which the language variants of the site share, or by a
+    // name its extension had
+    private suspend fun isEdition(novel: MigratedNovel, sourceId: Long, address: String): Boolean {
+        val key = novel.siteKey
+        val sameSite = registry.cardOf(sourceId)?.family == key || registry.ofSite(key)?.id == sourceId
+
+        return sameSite && addressOf(key, address) == addressOf(key, novel.address)
     }
 
     /**

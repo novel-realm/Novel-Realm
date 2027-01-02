@@ -3,8 +3,8 @@ package com.novelrealm.mobile.core.data.download.manager
 import com.novelrealm.mobile.core.data.category.CategoryRepository
 import com.novelrealm.mobile.core.data.category.NewCategory
 import com.novelrealm.mobile.core.data.category.NovelCategoryRepository
-import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.chapter.ChapterRepository
+import com.novelrealm.mobile.core.data.chapter.ChapterUpdate
 import com.novelrealm.mobile.core.data.download.DownloadTestbed
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadError

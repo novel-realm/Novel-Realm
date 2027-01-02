@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
@@ -15,6 +16,7 @@ import com.novelrealm.module.catalog.edition.EditionService.SourcePage;
 import com.novelrealm.module.catalog.extension.ExtensionIndexService;
 import com.novelrealm.module.catalog.extension.ExtensionSiteResponse;
 import com.novelrealm.module.catalog.extension.SiteAddressValidator;
+import com.novelrealm.module.catalog.extension.SourceKeyValidator;
 import com.novelrealm.module.catalog.extension.UnknownSourceException;
 import com.novelrealm.module.catalog.failure.CatalogErrorKind;
 import com.novelrealm.module.catalog.sheet.SheetReportRequest.SheetChapterRequest;
@@ -29,6 +31,9 @@ import com.novelrealm.platform.web.ApiException;
  * that both forms name the same page, and must then be a path of its site as {@link SiteAddressValidator} says, the
  * rule the sync applies too. A cover is kept only on a host the source serves its covers from, by the rule of the sync
  * too: every member sees it.
+ *
+ * <p>The server knows nothing of a source of a repository but its name: its novels are checked by their form alone, its
+ * addresses kept as the extension gives them.
  */
 @Component
 class SheetValidator {
@@ -47,35 +52,46 @@ class SheetValidator {
 
     /**
      * The report under the family key of its source, with every address relative to the site of its source, the
-     * chapters without one left out, and its cover dropped when it is on another host.
+     * chapters without one left out, and its cover dropped when it is on another host. The report of a source of a
+     * repository keeps its name and its addresses.
      *
      * @throws UnknownSourceException when the index lists no such source
      * @throws ApiException {@code SOURCE_LANGUAGE_MISMATCH} when the source does not publish in the language reported,
      *     {@code ADDRESS_NOT_ON_SOURCE} when the address of the novel is not one of the site
      */
     SheetReportRequest validated(SheetReportRequest report) {
+        if (SourceKeyValidator.isOfRepository(report.source())) {
+            return kept(report, report.source(), address -> addressAsGiven(report.source(), address),
+                    SiteAddressValidator.secureCover(report.coverUrl()));
+        }
+
         ExtensionSiteResponse site = extensionIndex.requireSite(report.source());
 
         if (!site.publishesIn(report.language())) {
             throw new ApiException(CatalogErrorKind.SOURCE_LANGUAGE_MISMATCH);
         }
 
-        String address = addressOnSite(site, report.address());
+        return kept(report, site.family(), address -> addressOnSite(site, address),
+                SiteAddressValidator.coverOnSite(site, report.coverUrl()));
+    }
+
+    /** The report under this source and with this cover, its addresses as {@code addressOf} keeps them, null for none. */
+    private static SheetReportRequest kept(SheetReportRequest report, String source,
+            Function<String, @Nullable String> addressOf, @Nullable String cover) {
+        String address = addressOf.apply(report.address());
 
         if (address == null) {
             throw new ApiException(CatalogErrorKind.ADDRESS_NOT_ON_SOURCE);
         }
 
         List<SheetChapterRequest> chapters = report.chapters().stream()
-                .flatMap(chapter -> Optional.ofNullable(addressOnSite(site, chapter.address())).stream()
+                .flatMap(chapter -> Optional.ofNullable(addressOf.apply(chapter.address())).stream()
                         .map(kept -> new SheetChapterRequest(kept, chapter.name(), chapter.number(),
                                 chapter.publishedAt())))
                 .toList();
 
-        String cover = SiteAddressValidator.coverOnSite(site, report.coverUrl());
-
-        return new SheetReportRequest(site.family(), address, report.language(), report.title(), report.author(),
-                cover, report.joinWorkId(), chapters);
+        return new SheetReportRequest(source, address, report.language(), report.title(), report.author(), cover,
+                report.joinWorkId(), chapters);
     }
 
     /**
@@ -83,6 +99,10 @@ class SheetValidator {
      * does not list or off its site, stays as asked, and the catalogue holds none such.
      */
     SourcePage pageOf(String source, String address) {
+        if (SourceKeyValidator.isOfRepository(source)) {
+            return new SourcePage(source, address);
+        }
+
         try {
             ExtensionSiteResponse site = extensionIndex.requireSite(source);
             String kept = addressOnSite(site, address);
@@ -108,6 +128,10 @@ class SheetValidator {
         URI page = parsed(absolute);
 
         return page != null && isOn(site, page) ? sitePath(pathOf(page)) : null;
+    }
+
+    private static @Nullable String addressAsGiven(String source, String address) {
+        return SiteAddressValidator.isAddressAt(source, address) ? address : null;
     }
 
     private static boolean isOn(ExtensionSiteResponse site, URI page) {

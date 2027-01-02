@@ -136,8 +136,9 @@ public class EditionService {
     /**
      * Where a source publishes a novel.
      *
-     * @param source   the family key of the source, such as {@code archiveofourown} for every language it publishes in
-     * @param address  the address of the novel at the source, relative to its site
+     * @param source   the family key of the source, such as {@code archiveofourown} for every language it publishes in,
+     *                 or its fixed name in a repository
+     * @param address  the address of the novel at the source, as its sheet is checked
      * @param language the language the source publishes it in
      */
     public record SourceAddress(String source, String address, String language) {
@@ -150,7 +151,7 @@ public class EditionService {
     /**
      * The page of a novel at a source, which names an edition.
      *
-     * @param source  the family key of the source, such as {@code chikari}
+     * @param source  the family key of the source, such as {@code chikari}, or its fixed name in a repository
      * @param address the address of the novel at the source
      */
     public record SourcePage(String source, String address) {}

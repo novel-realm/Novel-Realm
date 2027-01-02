@@ -29,9 +29,11 @@ import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Instant
 import kotlin.time.TimeSource
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 
 private val ADDED = Instant.parse("2026-12-01T10:00:00Z")
@@ -66,6 +68,7 @@ fun edition(editionId: Long, vararg ids: Long) = EditionChaptersResponse(
 class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
     val calls = SourceCalls()
     val asked = CopyOnWriteArrayList<RemoteFetch>()
+    val unattended = CopyOnWriteArrayList<Boolean>()
     val novels = library.associate { it.novel.id to it.novel }
     val preferences = LibraryPreferences(InMemoryPreferenceStore())
     val reports = mutableListOf<UpdateReport>()
@@ -124,6 +127,7 @@ class LibraryUpdateTestbed(private val library: List<LibraryNovel>) {
         if (request.novel.id in failing) throw NoChaptersException(request.novel.url)
 
         asked += request
+        unattended += currentCoroutineContext()[Unattended.Key] != null
 
         return RemoteNovelUpdate(request.novel, siteChapters(request.novel))
     }

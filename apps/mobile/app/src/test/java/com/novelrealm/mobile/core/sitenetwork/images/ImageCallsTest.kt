@@ -19,6 +19,13 @@ private class Recorder : Call.Factory {
     override fun newCall(request: Request): Call = client.newCall(request.also { requests += it })
 }
 
+/** The one [source] of a phone, whose site is at [host]. */
+private class SourceAt(private val host: String, private val source: SourceClient) : SourceClients {
+    override suspend fun of(sourceId: Long): SourceClient? = null
+
+    override fun at(host: String): SourceClient? = source.takeIf { host == this.host }
+}
+
 class ImageCallsTest {
 
     private val api = Recorder()
@@ -26,9 +33,8 @@ class ImageCallsTest {
     private val source = Recorder()
     private val sourceHeaders = headersOf("Referer", "https://novels.example/", "User-Agent", "Chrome/150")
 
-    private val calls = ImageCalls(API_HOST, api, sites) { host ->
-        SourceClient(source, sourceHeaders).takeIf { host == "novels.example" }
-    }
+    private val calls = ImageCalls(API_HOST, api, sites,
+        SourceAt("novels.example", SourceClient(source, sourceHeaders)))
 
     private fun image(url: String, vararg headers: Pair<String, String>) =
         Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
@@ -55,19 +61,23 @@ class ImageCallsTest {
     }
 
     @Test
-    fun aCoverServedByAnotherHostGoesThroughTheSourceItsRefererNames() {
-        calls.newCall(image("https://i0.cdn.example/cover.jpg", "Referer" to "https://novels.example/"))
+    fun anImageGoesThroughTheSourceItIsOfWhateverTheHostItIsAt() {
+        val own = Recorder()
+        val ownSource = SourceClient(own, headersOf("Referer", "https://other.example/"))
+        val addresses = listOf("https://i0.cdn.example/cover.jpg", "https://novels.example/shared/cover.jpg")
 
-        assertEquals("https://i0.cdn.example/cover.jpg", source.requests.single().url.toString())
-        assertTrue(sites.requests.isEmpty())
+        addresses.forEach { calls.newCall(image(it).newBuilder().imageOf(ownSource).build()) }
+
+        assertEquals(addresses, own.requests.map { it.url.toString() })
+        assertEquals(listOf("https://other.example/", "https://other.example/"),
+            own.requests.map { it.header("Referer") })
+        assertTrue(source.requests.isEmpty() && sites.requests.isEmpty())
     }
 
     @Test
     fun anImageKeptAtAHostItsSiteLeftIsAskedAtTheHostThatTookItOver() {
-        val moving = ImageCalls(API_HOST, api, sites) { host ->
-            SourceClient(source, sourceHeaders) { it.newBuilder().host("images.live.example").build() }
-                .takeIf { host == "images.novels.example" }
-        }
+        val moved = SourceClient(source, sourceHeaders) { it.newBuilder().host("images.live.example").build() }
+        val moving = ImageCalls(API_HOST, api, sites, SourceAt("images.novels.example", moved))
 
         moving.newCall(image("https://images.novels.example/novel/a.jpg"))
 

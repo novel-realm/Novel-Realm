@@ -9,6 +9,7 @@ import com.novelrealm.mobile.core.data.chaptercache.ChapterTextLoader
 import com.novelrealm.mobile.core.data.chaptercache.MissingSourceException
 import com.novelrealm.mobile.core.data.chaptercache.TextRequest
 import com.novelrealm.mobile.core.data.chapterlookup.getChapterSort
+import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.link.LinkReason
 import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.data.novel.Novel
@@ -145,20 +146,21 @@ class ReaderRepository(
 
     /**
      * The text of [request], from the memory, the download, the cache or the site, or why none came: the site's
-     * failure as the reader words it, a lost connection, or a source the index no longer lists.
+     * failure as the reader words it, a lost connection, or a source that is not installed.
      */
     suspend fun loadText(request: TextRequest): ApiResult<String> {
         val result = sourceResult { sources.texts.load(request) }
         val failure = result.exceptionOrNull() ?: return ApiResult.Success(result.getOrThrow())
 
         return when (failure) {
-            is MissingSourceException -> ApiResult.Error(null, failure.message.orEmpty(), ApiErrorKind.Http,
-                reason = SOURCE_MISSING)
+            is MissingSourceException -> ApiResult.Error(null, site(request.sourceId)?.name.orEmpty(),
+                ApiErrorKind.Http, reason = SOURCE_MISSING)
             is IOException -> failure.toSiteError(sources.texts.pageUrl(request))
+            is ExtensionException -> extensionError(sources.texts.pageUrl(request), failure.message)
             else -> siteError(SiteFailure.DOWN, sources.texts.pageUrl(request), failure.message)
         }
     }
 }
 
-/** Why a text could not come from a site: the index of the extensions lists no source for it. */
+/** Why a text could not come from a site: its source is not installed. The message of the error is its name. */
 const val SOURCE_MISSING = "SOURCE_MISSING"

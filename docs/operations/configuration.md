@@ -180,7 +180,7 @@ The security chain leaves `/api/auth/**`, `GET /api/releases/latest`, `/uploads/
 
 ## Extensions index settings
 
-The block `novelrealm.extensions` of `application.yml` says where the API reads the index of the extensions, the same `index.json` the app reads, with the site files it lists. The API checks a sheet report against it: the source must be listed, publish in the language reported and serve the addresses reported, as [Sheet reports](../features/sheets.md#the-index-of-the-extensions-on-the-server) explains. The following table lists the setting:
+The block `novelrealm.extensions` of `application.yml` says where the API reads the index of the extensions, the same `index.json` the app reads, with the site files it lists. The API checks the sheet report of a source of the index against it: the source must be listed, publish in the language reported and serve the addresses reported, as [Sheet reports](../features/sheets.md#the-index-of-the-extensions-on-the-server) explains. The following table lists the setting:
 
 | Property | Variable | Default | Role |
 |---|---|---|---|
@@ -204,7 +204,7 @@ The property wins over the file so that a forgotten local address never ships in
 | Emulator without `adb reverse` | `http://10.0.2.2:8080/` |
 | Phone on the same Wi-Fi | `http://<LAN address of the host>:8080/`, with the host's firewall open |
 
-Those addresses are plain HTTP, which the manifest allows with `usesCleartextTraffic`; production is HTTPS, with the certificate of Cloudflare.
+Those addresses are plain HTTP, which the app accepts for a development API alone, as [Security and privacy](../architecture/security.md#plain-http) explains; production is HTTPS, with the certificate of Cloudflare.
 
 The app targets `compileSdk` 36.1 and `targetSdk` 36, runs from `minSdk` 26 (Android 8.0) and compiles to Java 11 bytecode; `mise dev:setup` installs the matching SDK packages. The release build runs R8 with `isMinifyEnabled` and `isShrinkResources`.
 

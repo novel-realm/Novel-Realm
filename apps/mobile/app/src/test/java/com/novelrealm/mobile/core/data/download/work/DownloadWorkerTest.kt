@@ -6,6 +6,7 @@ import com.novelrealm.mobile.core.data.download.files.DownloadSpaceCheck
 import com.novelrealm.mobile.core.data.download.queue.Download
 import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
 import com.novelrealm.mobile.core.data.source.catalogue.ChapterTextException
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteFailure
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteRateLimitedException
 import java.io.File
@@ -14,6 +15,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -54,6 +56,17 @@ class DownloadWorkerTest {
         assertFalse(partial.exists())
         assertEquals(Download.State.DOWNLOADED, download.status)
         assertTrue(bed.cache.isChapterDownloaded(download.chapter.url, download.novel))
+    }
+
+    @Test
+    fun aDownloadIsUnattended() = runTest {
+        val bed = bed()
+        val download = bed.oneDownload()
+
+        bed.source.answer = { "${currentCoroutineContext()[Unattended.Key] != null}" }
+        bed.writer.downloadChapter(download)
+
+        assertEquals("true", bed.fileOf(download.novel, download.chapter).readText())
     }
 
     @Test

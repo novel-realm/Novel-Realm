@@ -35,6 +35,12 @@ class MemberProfileService {
     private static final RowMapper<ShowcaseNovelResponse> SHOWCASE_NOVELS =
             new SimplePropertyRowMapper<>(ShowcaseNovelResponse.class);
 
+    // A personal server never reports a sheet, and nothing else tells it from the other sources of a repository, whose
+    // fixed names alone hold a colon: their novels wait for a sheet before anyone sees them on a shelf.
+    private static final String SHOWN_NOVEL = """
+            mn.favorite_at IS NOT NULL AND (mn.edition_id IS NOT NULL OR strpos(mn.source, ':') = 0)
+            """;
+
     private final JdbcClient jdbc;
     private final SocialAccessService access;
     private final LocatorService locators;
@@ -161,9 +167,10 @@ class MemberProfileService {
                     mn.cover_url, mn.source, mn.address
                 FROM member_novel_category x JOIN member_novel mn ON mn.id = x.member_novel_id
                 LEFT JOIN novel_editions e ON e.id = mn.edition_id
-                WHERE x.user_id = ? AND x.category_id = ? AND x.member AND mn.favorite_at IS NOT NULL AND mn.id < ?
+                WHERE x.user_id = ? AND x.category_id = ? AND x.member AND mn.id < ? AND %s
                 ORDER BY mn.id DESC LIMIT ?
-                """).params(member, shelf, CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1)
+                """.formatted(SHOWN_NOVEL))
+                .params(member, shelf, CursorPageResponse.before(cursor), CursorPageResponse.limit(limit) + 1)
                 .query((r, i) -> new ShelvedNovel(r.getLong("row_id"), r.getObject("novel_id", Long.class),
                         r.getObject("edition_id", Long.class), r.getString("title"), r.getString("author"),
                         r.getString("cover_url"), r.getString("source"), r.getString("address")))
@@ -195,7 +202,8 @@ class MemberProfileService {
 
     /**
      * The shelves the member shares, with the novels of their library filed there: a shelf counts and shows the
-     * snapshots their devices synced, whether the catalogue holds their edition yet or not.
+     * snapshots their devices synced, whether the catalogue holds their edition yet or not, but those of a source of a
+     * repository only once it does.
      */
     private List<SharedShelfResponse> shelves(long member) {
         return jdbc.sql("""
@@ -203,10 +211,13 @@ class MemberProfileService {
                     (array_remove(array_agg(mn.cover_url ORDER BY mn.id DESC), NULL))[1:4] AS covers
                 FROM social_shared_shelf s JOIN member_category c ON c.id = s.shelf_id AND c.deleted_at IS NULL
                 LEFT JOIN member_novel_category x ON x.category_id = c.id AND x.member
-                LEFT JOIN member_novel mn ON mn.id = x.member_novel_id AND mn.favorite_at IS NOT NULL
+                LEFT JOIN member_novel mn ON mn.id = x.member_novel_id AND %s
                 WHERE s.user_id = ? GROUP BY c.id ORDER BY c.position, c.uuid
-                """).param(member).query((r, i) -> new SharedShelfResponse(r.getLong("id"), r.getString("name"),
-                        r.getLong("novel_count"), List.of((String[]) r.getArray("covers").getArray()))).list();
+                """.formatted(SHOWN_NOVEL))
+                .param(member)
+                .query((r, i) -> new SharedShelfResponse(r.getLong("id"), r.getString("name"), r.getLong("novel_count"),
+                        List.of((String[]) r.getArray("covers").getArray())))
+                .list();
     }
 
     private Counts counts(long viewer, long member) {

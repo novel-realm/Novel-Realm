@@ -19,8 +19,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortDirection
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSortMode
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
-import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
+import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import com.novelrealm.mobile.core.data.sourcedb.GetSourcesWithFavoriteCount
 import com.novelrealm.mobile.core.data.sourcedb.SetMigrateSorting
 import com.novelrealm.mobile.core.data.sourcedb.StoredSource
@@ -36,13 +36,13 @@ class MigrateSourcesViewModel(
     getSourcesWithFavoriteCount: GetSourcesWithFavoriteCount,
     private val setMigrateSorting: SetMigrateSorting,
     private val preferences: SourcePreferences,
-    extensionIndexRepository: ExtensionIndexRepository,
+    registry: SourceRegistry,
 ) : ViewModel() {
 
     val uiState: StateFlow<MigrateSourcesUiState> = combine(getSourcesWithFavoriteCount.subscribe(),
-        extensionIndexRepository.catalog, preferences.migrationSortingMode.changes(),
-        preferences.migrationSortingDirection.changes()) { sources, catalog, mode, direction ->
-        MigrateSourcesUiState(isLoading = false, items = sources.map { it.toLibrarySource(catalog.icons) },
+        registry.logos, preferences.migrationSortingMode.changes(),
+        preferences.migrationSortingDirection.changes()) { sources, logos, mode, direction ->
+        MigrateSourcesUiState(isLoading = false, items = sources.map { it.toLibrarySource(logos) },
             sortMode = mode, sortDirection = direction)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MigrateSourcesUiState())
 
@@ -68,14 +68,13 @@ class MigrateSourcesViewModel(
                 val container = appContainer()
 
                 MigrateSourcesViewModel(container.interactors.getSourcesWithFavoriteCount,
-                    container.interactors.setMigrateSorting, container.sourcePreferences,
-                    container.extensionIndexRepository)
+                    container.interactors.setMigrateSorting, container.sourcePreferences, container.sourceRegistry)
             }
         }
     }
 }
 
-private fun Pair<StoredSource, Long>.toLibrarySource(icons: Map<String, ExtensionIcon>): LibrarySource {
+private fun Pair<StoredSource, Long>.toLibrarySource(icons: Map<String, SiteIcon>): LibrarySource {
     val (source, count) = this
 
     return LibrarySource(source.key.ifEmpty { source.name }, source.name.ifBlank { source.key }, source.language,

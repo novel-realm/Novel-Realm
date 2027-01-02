@@ -1,6 +1,7 @@
 /**
- * The copy the server keeps of the index of the extensions: the sources the app may read, the language of each and the
- * hosts of its site, against which a sheet report is checked.
+ * What names a source, and the copy the server keeps of the index of the extensions: the sites the app reads by itself,
+ * the language and the hosts of each, against which a sheet report is checked. The sources of the repositories a member
+ * adds are not in it.
  */
 @NamedInterface("extension")
 @NullMarked

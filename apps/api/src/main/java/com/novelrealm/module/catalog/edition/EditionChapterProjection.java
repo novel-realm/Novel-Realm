@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param chapterNumber the ordinal of the chapter within its edition, which the server gives
  * @param sourceNumber  the number the source gives it, decimals included, null when the source gave none
- * @param address       its address at the source, relative to its site: its key within the edition
+ * @param address       its address at the source, as a report kept it: its key within the edition
  */
 public record EditionChapterProjection(Long id, int chapterNumber, @Nullable BigDecimal sourceNumber, String address) {
 }

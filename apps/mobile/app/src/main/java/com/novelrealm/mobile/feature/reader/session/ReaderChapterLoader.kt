@@ -19,8 +19,10 @@ import com.novelrealm.mobile.core.data.chaptercache.TextRequest
 import com.novelrealm.mobile.core.data.chaptertext.ReaderRepository
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.network.ApiResult
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A chapter of the phone's database and its novel, as the reader opens them. */
 data class ReaderChapter(val novel: Novel, val chapter: Chapter, val language: String, val pageUrl: String? = null)
@@ -74,7 +76,8 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
 
         if (!needsCompletion(novel)) return null
 
-        repository.completeList(novel, opened.chapter.id)
+        withContext(Unattended) { repository.completeList(novel, opened.chapter.id) }
+
         completed = novel.id
         chapters = repository.getChapters(novel, opened.chapter)
 
@@ -99,13 +102,14 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
 
     /**
      * Mihon's preload of the next chapter: its text brought into memory and its words shaped from its top, so that
-     * opening it shows its text in the first frame. Once per chapter.
+     * opening it shows its text in the first frame. Once per chapter, and never with a check of the site over the one
+     * being read.
      */
     fun preload(novel: Novel, chapter: Chapter) {
         if (preloaded == chapter.id) return
 
         preloaded = chapter.id
-        scope.launch {
+        scope.launch(Unattended) {
             val loaded = repository.loadText(repository.textRequest(novel, chapter))
 
             if (loaded is ApiResult.Success) shape(chapter.id, loaded.data, 0)

@@ -95,7 +95,8 @@ fun ShellScreen(
     val account = AvatarIdentity(shell.accountId, shell.pseudo, shell.avatarUrl)
     val hiding = rememberNrHidingBarState()
     val bar: @Composable () -> Unit = {
-        val style = ShellBarStyle(rail = rail, messages = shell.messageUnread > 0, updates = shell.newUpdates)
+        val style = ShellBarStyle(rail = rail, messages = shell.messageUnread > 0, updates = shell.newUpdates,
+            extensions = shell.extensionUpdates)
 
         ShellNavigationBar(selected, account, style) { tab ->
             stacks.selectTab(selected, tab) { requests.getValue(tab).tryEmit(Unit) }
@@ -195,7 +196,10 @@ private fun EntryProviderScope<NavKey>.tabDestinations(inputs: State<ShellGraphI
 
     screen<ExploreRoute>(stack) { _ ->
         val tabs = inputs.value.tabs
-        val explore = exploreNavigation(open).copy(bell = tabs.bell)
+        val shell = inputs.value.navigation
+        val asked by shell.place.collectAsStateWithLifecycle()
+        val explore = exploreNavigation(open).copy(bell = tabs.bell,
+            extensions = asked == ShellPlace.Extensions.name, onExtensions = shell.placeShown)
 
         // Mihon's Browse tab opens the global search on a new tap of its tab, rather than going to the top of a list.
         LaunchedEffect(tabs) { tabs.topRequest(TopLevelDestination.Explore).collect { explore.onGlobalSearch() } }
@@ -226,7 +230,7 @@ private data class ShellTabs(val unread: () -> Long, val topRequest: (TopLevelDe
     val selection: (TopLevelDestination) -> TabSelection, val bell: () -> NotificationBellSpec?,
     val messages: () -> Long, val bottomBar: NrHidingBarState)
 
-/** Shows the tab of the [ShellPlace] asked for. « Récents » turns to its page of new chapters, then answers itself. */
+/** Shows the tab of the [ShellPlace] asked for, which turns to the page of that place, if it is one, and answers. */
 @Composable
 private fun PlaceEffect(navigation: ShellNavigation, stacks: TabStacks) {
     val asked by navigation.place.collectAsStateWithLifecycle()
@@ -236,7 +240,7 @@ private fun PlaceEffect(navigation: ShellNavigation, stacks: TabStacks) {
 
         stacks.navigateToTab(place.tab)
 
-        if (place != ShellPlace.NewChapters) navigation.placeShown()
+        if (!place.isPage) navigation.placeShown()
     }
 }
 

@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import com.novelrealm.module.catalog.extension.SiteAddressValidator;
+import com.novelrealm.module.catalog.extension.SourceKeyValidator;
 import com.novelrealm.module.sync.exchange.SyncNovelId;
 import com.novelrealm.module.sync.exchange.SyncRejectionKind;
 import com.novelrealm.module.sync.exchange.SyncRequest;
@@ -33,13 +34,13 @@ import com.novelrealm.module.sync.validation.SyncFindingsResponse.Named;
 
 /**
  * The checks of the novels and chapters of a batch. A source key any site could carry is accepted, known or not, so
- * that the novels of a site the index dropped stay backed up; an address is taken only as the app stores it, a path
- * from the root of its site, which the catalogue's sheets keep the same way, so that one page never has two names.
+ * that the novels of a site the index dropped stay backed up, and so is the fixed name of a source of a repository. An
+ * address is taken only as the app stores it, by the rule of {@link SiteAddressValidator}, which the catalogue's sheets
+ * apply too, so that one page never has two names.
  */
 @Component
 public class SyncValidator {
 
-    static final Pattern SOURCE_KEY = Pattern.compile("[a-z0-9-]{1,32}");
     static final int TITLE_LENGTH = 255;
     static final int AUTHOR_LENGTH = 255;
     static final int CHAPTER_NAME_LENGTH = 255;
@@ -84,11 +85,11 @@ public class SyncValidator {
     }
 
     /**
-     * Whether the app would store this address as it is: a path from the root of its site, as the sheets keep it. An
-     * address that held a character no text may hold, which the body of the batch replaced, names no page.
+     * Whether the app would store this address as it is, as the sheets keep it. An address that held a character no
+     * text may hold, which the body of the batch replaced, names no page.
      */
-    static boolean isSiteAddress(@Nullable String address) {
-        return address != null && SiteAddressValidator.isSitePath(address)
+    static boolean isNovelAddress(String source, @Nullable String address) {
+        return address != null && SiteAddressValidator.isAddressAt(source, address)
                 && address.indexOf(REPLACEMENT_CHARACTER) < 0;
     }
 
@@ -97,13 +98,10 @@ public class SyncValidator {
      * Latin one gives nine characters to each of its letters. Only the member's rows hold it, bounded in bytes by the
      * index that finds a chapter by its address; the sheets leave out a chapter past the length of the catalogue.
      */
-    static boolean isChapterAddress(@Nullable String address) {
+    static boolean isChapterAddress(String source, @Nullable String address) {
         return address != null && address.getBytes(StandardCharsets.UTF_8).length <= CHAPTER_ADDRESS_BYTES
-                && SiteAddressValidator.isSitePathOfAnyLength(address) && address.indexOf(REPLACEMENT_CHARACTER) < 0;
-    }
-
-    static boolean isSourceKey(@Nullable String key) {
-        return key != null && SOURCE_KEY.matcher(key).matches();
+                && SiteAddressValidator.isAddressOfAnyLengthAt(source, address)
+                && address.indexOf(REPLACEMENT_CHARACTER) < 0;
     }
 
     /**
@@ -128,11 +126,11 @@ public class SyncValidator {
 
     /** Why the novel is refused: a malformed key or address, notes too long, a move to a malformed one. */
     private static @Nullable SyncRejectionKind refusalOf(SyncNovelPush novel) {
-        if (!isSourceKey(novel.source())) {
+        if (!SourceKeyValidator.isSourceKey(novel.source())) {
             return SyncRejectionKind.SYNC_SOURCE_INVALID;
         }
 
-        if (!isSiteAddress(novel.url())) {
+        if (!isNovelAddress(novel.source(), novel.url())) {
             return SyncRejectionKind.SYNC_ADDRESS_INVALID;
         }
 
@@ -148,11 +146,13 @@ public class SyncValidator {
             return null;
         }
 
-        if (!isSourceKey(move.source())) {
+        String target = move.source();
+
+        if (target == null || !SourceKeyValidator.isSourceKey(target)) {
             return SyncRejectionKind.SYNC_SOURCE_INVALID;
         }
 
-        return isSiteAddress(move.url()) ? null : SyncRejectionKind.SYNC_ADDRESS_INVALID;
+        return isNovelAddress(target, move.url()) ? null : SyncRejectionKind.SYNC_ADDRESS_INVALID;
     }
 
     private SyncSnapshot snapshotOf(SyncNovelPush novel) {
@@ -226,7 +226,7 @@ public class SyncValidator {
         for (SyncChapterPush chapter : chapters) {
             Named named = Named.chapter(novel, chapter.url());
 
-            if (isChapterAddress(chapter.url())) {
+            if (isChapterAddress(novel.source(), chapter.url())) {
                 valid.add(validChapter(chapter, named, findings));
             } else {
                 findings.refuse(named, SyncRejectionKind.SYNC_ADDRESS_INVALID);

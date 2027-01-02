@@ -17,6 +17,7 @@ import com.novelrealm.mobile.core.data.source.browse.SourceListing
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
@@ -73,7 +74,7 @@ class BrowseSourceViewModelTest {
         val registry = extensions.registry(preferences.addedExtensions, backgroundScope, network)
 
         rows = BrowseRowsFixture(DatabaseFixture.open(), folder.newFolder("covers"))
-        repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+        repository = SourceBrowseRepository(BrowsedSites(registry, preferences), rows.browsed,
             StandardTestDispatcher(testScheduler))
         favorites = BrowseFavoriteRepository(rows.favorites, StandardTestDispatcher(testScheduler))
         extensions.index.current()
@@ -132,7 +133,7 @@ class BrowseSourceViewModelTest {
         val state = model.uiState.value
 
         assertEquals(SourceListing.Latest, state.listing)
-        assertEquals(BrowsedSource("Alpha", supportsLatest = true, homeUrl = "https://alpha.example.org"),
+        assertEquals(BrowsedSource(id, "Alpha", supportsLatest = true, homeUrl = "https://alpha.example.org"),
             state.source)
         assertEquals(id, preferences.lastUsedSource.get())
     }
@@ -195,7 +196,7 @@ class BrowseSourceViewModelTest {
         val gone = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = "lumiere", name = "Lumière",
             language = "fr", baseUrl = "https://lumiere.example.org", kotlin = "Lumiere")
 
-        rows.sources.storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(gone)))
+        rows.sources.store(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(gone)).rows())
 
         val model = viewModel(mapOf("sourceId" to HttpSource.generateId("lumiere")))
 
@@ -208,7 +209,7 @@ class BrowseSourceViewModelTest {
     fun addingTheExtensionOfAMissingSourceOpensTheSearchAsked() = runTest {
         val id = alphaId()
 
-        rows.sources.storeCatalog(extensions.index.catalog.value)
+        rows.sources.store(extensions.index.catalog.value.rows())
         preferences.addedExtensions.set(emptySet())
         runCurrent()
 

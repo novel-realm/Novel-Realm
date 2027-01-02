@@ -91,6 +91,9 @@ class SheetControllerTest {
     @CsvSource(delimiter = '|', textBlock = """
             source     | "Romans"                           | source              | INVALID_FORMAT
             source     | ""                                 | source              | FIELD_REQUIRED
+            source     | "lnreader:royal road"              | source              | INVALID_FORMAT
+            source     | "lnreader:royal:road"              | source              | INVALID_FORMAT
+            source     | "LNReader:royalroad"               | source              | INVALID_FORMAT
             address    | " "                                | address             | FIELD_REQUIRED
             language   | "french"                           | language            | INVALID_FORMAT
             title      | " "                                | title               | FIELD_REQUIRED
@@ -108,6 +111,18 @@ class SheetControllerTest {
                 .bodyJson().extractingPath("$.violations[?(@.field == '" + path + "')].code").asArray()
                 .contains(code);
         verify(sheetService, never()).report(any(), any());
+    }
+
+    @Test
+    void takesTheNameOfASourceOfARepositoryUpToTwoHundredCharacters() {
+        when(sheetService.report(eq(EMAIL), any())).thenReturn(ADDED);
+        String longest = "lnreader:" + "a".repeat(191);
+
+        assertThat(post("/api/sheets", report(Map.of("source", "\"" + longest + "\"", "address", "\"123\""))))
+                .hasStatus(HttpStatus.CREATED);
+        assertThat(post("/api/sheets", report(Map.of("source", "\"" + longest + "a\""))))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.violations[0].code").isEqualTo("SIZE_OUT_OF_RANGE");
     }
 
     @Test

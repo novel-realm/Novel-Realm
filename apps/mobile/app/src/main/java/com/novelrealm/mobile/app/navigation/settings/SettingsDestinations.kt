@@ -21,6 +21,7 @@ import com.novelrealm.mobile.feature.appearance.language.AppLanguageRoute
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueNavigation
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueRoute
 import com.novelrealm.mobile.feature.download.queue.DownloadQueueScreen
+import com.novelrealm.mobile.feature.explore.repositories.RepositoriesRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceNavigation
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceRoute
 import com.novelrealm.mobile.feature.appearance.theme.AppearanceScreen
@@ -49,6 +50,9 @@ import com.novelrealm.mobile.feature.settings.blocked.BlockedMembersScreen
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsNavigation
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsRoute
 import com.novelrealm.mobile.feature.settings.downloads.DownloadSettingsScreen
+import com.novelrealm.mobile.feature.settings.explore.ExploreSettingsNavigation
+import com.novelrealm.mobile.feature.settings.explore.ExploreSettingsRoute
+import com.novelrealm.mobile.feature.settings.explore.ExploreSettingsScreen
 import com.novelrealm.mobile.feature.settings.hub.SettingsNavigation
 import com.novelrealm.mobile.feature.settings.hub.SettingsRoute
 import com.novelrealm.mobile.feature.settings.hub.SettingsScreen
@@ -99,6 +103,7 @@ internal fun EntryProviderScope<NavKey>.preferenceDestinations(stack: RouteStack
     screen<NotificationSettingsRoute>(stack) { nav -> NotificationSettingsScreen(nav.back) }
 
     screen<DownloadSettingsRoute>(stack) { nav -> DownloadSettingsScreen(DownloadSettingsNavigation(nav.back)) }
+    screen<ExploreSettingsRoute>(stack) { nav -> ExploreSettingsScreen(nav.exploreNavigation(nav.back)) }
     screen<StorageSettingsRoute>(stack) { nav -> StorageSettingsScreen(nav.storageNavigation(nav.back)) }
 
     screen<DownloadQueueRoute>(stack) { nav ->
@@ -161,6 +166,7 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.Library ->
             SettingsLibraryScreen(SettingsLibraryNavigation(null) { nav.navigate(CategoryRoute) })
         SettingsNavigation.Page.Downloads -> DownloadSettingsScreen(DownloadSettingsNavigation(null))
+        SettingsNavigation.Page.Explore -> ExploreSettingsScreen(nav.exploreNavigation(null))
         SettingsNavigation.Page.Storage -> StorageSettingsScreen(nav.storageNavigation(null))
 
         SettingsNavigation.Page.Reader -> ReaderSettingsScreen(ReaderSettingsNavigation(null))
@@ -172,6 +178,9 @@ private fun SettingsPane(page: SettingsNavigation.Page, nav: EntryNavigator, onL
         SettingsNavigation.Page.About -> AboutUpdateScreen(null, { nav.navigate(LicensesRoute) })
     }
 }
+
+private fun EntryNavigator.exploreNavigation(back: (() -> Unit)?) =
+    ExploreSettingsNavigation(back) { navigate(RepositoriesRoute) }
 
 private fun EntryNavigator.storageNavigation(back: (() -> Unit)?) =
     StorageSettingsNavigation(back) { navigate(NovelRoute(it, fromSource = false)) }
@@ -201,6 +210,7 @@ private fun SettingsNavigation.Page.route(): NavKey = when (this) {
     SettingsNavigation.Page.Appearance -> AppearanceRoute
     SettingsNavigation.Page.Library -> SettingsLibraryRoute
     SettingsNavigation.Page.Downloads -> DownloadSettingsRoute
+    SettingsNavigation.Page.Explore -> ExploreSettingsRoute
     SettingsNavigation.Page.Storage -> StorageSettingsRoute
     SettingsNavigation.Page.Reader -> ReaderSettingsRoute
     SettingsNavigation.Page.Account -> AccountRoute

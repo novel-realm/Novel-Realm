@@ -39,15 +39,15 @@ WHERE `key` = :key;
 
 upsert:
 INSERT INTO source(id, `key`, family, name, language, installed)
-VALUES (:id, :key, :family, :name, :language, 1)
+VALUES (:id, :key, :family, :name, :language, :installed)
 ON CONFLICT(id) DO UPDATE SET
     `key` = excluded.`key`,
     family = excluded.family,
     name = excluded.name,
     language = excluded.language,
-    installed = 1;
+    installed = excluded.installed;
 
--- A key the index does not list yet, named by a pull: the next load of the index completes it.
+-- A key neither the index nor a repository of the phone lists yet, named by a pull: the next load of it completes it.
 insertStub:
 INSERT INTO source(id, `key`, family, name, language, installed)
 VALUES (:id, :key, :key, :key, '', 0)

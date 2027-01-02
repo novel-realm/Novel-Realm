@@ -10,7 +10,8 @@ export const paths = {
     novels: `${ADMIN}/romans`,
     novel: (id: number | ':id') => `${ADMIN}/romans/${String(id)}`,
     sources: `${ADMIN}/sources`,
-    source: (key: string) => `${ADMIN}/sources/${key}`,
+    // The router decodes the address, and the name of a source of a repository may hold a percent sign of its own.
+    source: (key: string) => `${ADMIN}/sources/${key.replaceAll('%', '%25')}`,
     members: `${ADMIN}/membres`,
     member: (id: number | ':id') => `${ADMIN}/membres/${String(id)}`,
     retention: `${ADMIN}/retention`,

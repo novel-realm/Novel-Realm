@@ -95,7 +95,7 @@ The API is one Spring Boot application on Java 25, in the `api` container. It se
 
 ## Quality goals
 
-The app keeps its library, its marks and its history in a database of the phone, which the sync copies to the server, reads the text of a chapter from its source and keeps downloaded chapters on the phone, for the times the source or the API cannot be reached; the chapters the ingestion mirrored before its removal keep their text in the database. The record [Keep a local copy of the novels of one source](../decisions/0005-keep-a-local-copy-of-the-novels-of-one-source.md) weighs this choice against reading the source live.
+The app stores the library, reading progress and history on the phone and syncs them with the server. It reads chapter text from the source and keeps downloaded chapters on the phone for offline reading. The local-first migration removed the old chapter text from the server. The record [Keep a local copy of the novels of one source](../decisions/0005-keep-a-local-copy-of-the-novels-of-one-source.md) describes the former approach.
 
 One server runs everything. A single Compose project holds the API, the database, the web site and the tunnel, deployed by a runner on the same machine and backed up every night to its disk. The API runs as one instance, which is why its streams and its sign-in counters can live in memory. [Self-host on one server](../decisions/0010-self-host-on-one-server.md) records the trade-off, and [Releases and deployment](../operations/deployment.md) the way it runs.
 

@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.download.queue.DownloadNotifierBridge
 import com.novelrealm.mobile.core.data.download.queue.DownloadProblem
 import com.novelrealm.mobile.core.data.novellookup.toSChapter
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
@@ -72,7 +73,7 @@ class ChapterDownloadWriter(
         notifier.onProgressChange(download)
 
         sourceResult {
-            write(target, fetchText(download))
+            write(target, withContext(Unattended) { fetchText(download) })
             finish(download, target)
         }.onFailure {
             // The site may answer a run stopped meanwhile, whose chapter stays as the stop left it

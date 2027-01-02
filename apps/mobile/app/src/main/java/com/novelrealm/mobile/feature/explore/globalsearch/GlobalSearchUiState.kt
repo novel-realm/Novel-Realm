@@ -18,9 +18,8 @@ import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 /**
  * The global search. [searchedQuery] is the query of the last search, null before the first one, while [searchQuery]
  * follows the bar as the member types. It is null while the title a migration searches for is read: a bar that starts
- * empty opens the keyboard. [picking] is Mihon's search of a migration, which searches the target sources of the
- * migration: it has no filter of the sources, and the header of a source opens nothing; [currentSourceId] is then the
- * source of the novel it searches for, which Mihon marks among the others. Without an extension the member added, not
+ * empty opens the keyboard. When [picking] a migration target, the chosen sources replace the source filter.
+ * [currentSourceId] marks the original novel's source among them. Without an extension the member added, not
  * [anyAdded], no choice of the sources finds one to search.
  */
 data class GlobalSearchUiState(

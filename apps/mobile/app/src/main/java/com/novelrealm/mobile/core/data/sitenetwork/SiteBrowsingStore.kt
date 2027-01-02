@@ -16,8 +16,7 @@ private const val USER_AGENT_HEADER = "User-Agent"
 
 /**
  * What the device keeps of the member's visits to the sites, and how the app presents itself to them: the cookies
- * the client of the sites shares with every WebView, the data of the WebViews, the user agent and the headers of the
- * sources.
+ * the client of the sites shares with every WebView, the data of the WebViews, and the user agent.
  */
 class SiteBrowsingStore(
     private val context: Context,
@@ -32,8 +31,6 @@ class SiteBrowsingStore(
 
     /** Whether [userAgent] can go in a header: OkHttp refuses a request whose header holds a line break, say. */
     fun acceptsUserAgent(userAgent: String): Boolean = runCatching { headersOf(USER_AGENT_HEADER, userAgent) }.isSuccess
-
-    fun webViewHeaders(url: String): Map<String, String> = network.headers.forWebView(url)
 
     fun clearCookies() = network.cookieJar.removeAll()
 

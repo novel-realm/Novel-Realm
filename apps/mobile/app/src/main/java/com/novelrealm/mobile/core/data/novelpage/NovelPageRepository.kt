@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** How a chapter list looks beside its rows: Mihon's swipes of a row and whether the missing chapters are told. */
 data class ChapterListLook(
@@ -38,7 +40,7 @@ class NovelPageRepository internal constructor(
     private val novels: NovelRepository,
     private val chapters: ChapterRepository,
     private val links: LinkRepository,
-    private val sites: suspend (Novel) -> NovelSite,
+    private val follow: (Novel) -> Flow<NovelSite>,
     private val library: LibraryPreferences,
     /** Where the chapter list is filtered and sorted, off the main thread. */
     val worker: CoroutineDispatcher = Dispatchers.Default,
@@ -56,10 +58,10 @@ class NovelPageRepository internal constructor(
         library.swipeToEndAction.changes(), library.hideMissingChapters.changes(), ::ChapterListLook)
         .distinctUntilChanged()
 
-    suspend fun site(novel: Novel): NovelSiteFacts {
-        val site = sites(novel)
-        val http = site.source as? HttpSource
-
-        return NovelSiteFacts(site, http?.getNovelUrl(novel.toSNovel()))
+    /** The site of [novel], again each time the extension that reads it comes, changes or leaves. */
+    fun sites(novel: Novel): Flow<NovelSiteFacts> = follow(novel).map { site ->
+        NovelSiteFacts(site, (site.source as? HttpSource)?.getNovelUrl(novel.toSNovel()))
     }
+
+    suspend fun site(novel: Novel): NovelSiteFacts = sites(novel).first()
 }

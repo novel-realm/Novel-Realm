@@ -45,7 +45,8 @@ public record MemberProfileResponse(MemberSummaryResponse member, MemberAudience
      * A novel of a shared shelf as the member's devices synced it. {@code entryId} names it among the member's own
      * novels and pages the shelf; {@code id} and {@code novelRef} locate its work at the edition the member reads it
      * in, once the catalogue holds that edition, and are null before. {@code source} and {@code address} name it at
-     * its site, as the devices do, so that a viewer's phone opens it before the catalogue holds it.
+     * its site, as the devices do, so that a viewer's phone opens it before the catalogue holds it. A novel of a source
+     * of a repository is left out until then.
      */
     public record SharedShelfNovelResponse(long entryId, @Nullable Long id, String title, String author,
             @Nullable String coverImageUrl, @Nullable NovelRefResponse novelRef, String source, String address) {}

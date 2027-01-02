@@ -9,7 +9,6 @@ import java.io.File
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.Cookie
-import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -48,13 +47,6 @@ class SiteBrowsingStoreTest {
         chosen = "Member agent"
 
         assertEquals("Member agent", store.userAgent())
-    }
-
-    @Test
-    fun aPageOpensWithTheHeadersOfTheSourceOfItsSite() {
-        network.headers.register("https://novels.example/", headersOf("Referer", "https://novels.example/"))
-
-        assertEquals(mapOf("Referer" to "https://novels.example/"), store.webViewHeaders(Site.toString()))
     }
 
     @Test

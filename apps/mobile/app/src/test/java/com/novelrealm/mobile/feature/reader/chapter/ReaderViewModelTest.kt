@@ -11,6 +11,7 @@ import com.novelrealm.mobile.core.data.chaptercache.CachedChapter
 import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.session.SessionStore
 import com.novelrealm.mobile.core.data.session.TokenStore
+import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -133,12 +134,24 @@ class ReaderViewModelTest {
 
         assertTrue(viewModel.uiState.value.failure?.offline == true)
         assertNull(viewModel.uiState.value.chapter)
+        assertEquals(novel.source, viewModel.uiState.value.sourceId)
 
         bed.source.failure = null
         viewModel.onAction(ReaderAction.Retry)
 
         assertEquals(siteText(chapters[0].url), viewModel.uiState.value.chapter?.content)
         assertNull(viewModel.uiState.value.failure)
+    }
+
+    @Test
+    fun aChapterWhoseSourceIsNotInstalledNamesTheSource() = runTest(main.dispatcher) {
+        seed()
+        bed.isInstalled = false
+
+        val name = SourceRepository(bed.database.handler).getSource(novel.source)?.name
+
+        assertEquals(UiText.Resource(R.string.source_not_installed_message, listOf(checkNotNull(name))),
+            open(chapters[0]).uiState.value.failure?.message)
     }
 
     @Test

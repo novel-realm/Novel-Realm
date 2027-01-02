@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.novelchange.RemoteNovelUpdate
 import com.novelrealm.mobile.core.data.novelsource.NovelSite
 import com.novelrealm.mobile.core.data.source.catalogue.NoChaptersException
 import com.novelrealm.mobile.core.data.source.catalogue.Source
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
@@ -29,6 +30,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /** Mihon's limit: five sources checked at once, one novel at a time within each. */
 private const val PARALLEL_SOURCES = 5
@@ -62,7 +64,7 @@ class LibraryUpdateRunner(private val parts: RunnerParts) {
         val semaphore = Semaphore(PARALLEL_SOURCES)
         val loop = Loop(queue.size, input)
 
-        coroutineScope {
+        withContext(Unattended) {
             queue.groupBy { it.novel.source }.values
                 .sortedByDescending { it.size }
                 .map { inSource ->

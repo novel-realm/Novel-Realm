@@ -104,8 +104,8 @@ data class ReaderNavigation(
     val onOpenChapter: (CommunityChapter) -> Unit,
     /** The page of the novel being read, by its id on the phone. */
     val onOpenNovel: (Long) -> Unit = {},
-    /** The page of the chapter on its site, in the WebView. */
-    val onOpenWebView: (String) -> Unit = {},
+    /** The page of the chapter on its site, in the WebView, as the source of its novel opens it. */
+    val onOpenWebView: (url: String, sourceId: Long?) -> Unit = { _, _ -> },
 )
 
 // The reader moves between chapters without changing its route, and the navigation restores only the route after the

@@ -2,6 +2,8 @@ package com.novelrealm.mobile.feature.explore.migrationlist
 
 sealed interface MigrationListAction {
 
+    data class PickFromSource(val novelId: Long, val targetId: Long) : MigrationListAction
+
     /** Mihon's « Don't migrate »: the novel leaves the list. */
     data class Skip(val novelId: Long) : MigrationListAction
 

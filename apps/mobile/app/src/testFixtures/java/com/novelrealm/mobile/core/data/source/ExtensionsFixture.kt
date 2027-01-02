@@ -1,13 +1,20 @@
 package com.novelrealm.mobile.core.data.source
 
+import com.novelrealm.mobile.core.data.extension.PhoneOfExtensions
+import com.novelrealm.mobile.core.data.extension.noExtensions
+import com.novelrealm.mobile.core.data.extension.phoneWithoutRepository
+import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.index.AppBuild
 import com.novelrealm.mobile.core.data.source.index.AppEngine
 import com.novelrealm.mobile.core.data.source.index.ExtensionFileStore
 import com.novelrealm.mobile.core.data.source.index.ExtensionIndexRepository
 import com.novelrealm.mobile.core.data.source.index.sha256Hex
+import com.novelrealm.mobile.core.data.source.registry.ExtensionSources
+import com.novelrealm.mobile.core.data.source.registry.SiteSources
 import com.novelrealm.mobile.core.data.source.registry.SourceFactory
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.registry.readsSite
+import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.Preference
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -50,7 +57,11 @@ fun logoPath(site: TestSite): String? = site.logo?.let { "icons/$it.png" }
  * The extensions of the tests, under [folder]: an index of [sites] bundled as the APK bundles it, with no network for
  * the index, and the recorded answers of chikari.moe for every site, on [ioDispatcher].
  */
-class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispatcher: CoroutineDispatcher) {
+class ExtensionsFixture(
+    sites: List<TestSite>,
+    private val folder: File,
+    private val ioDispatcher: CoroutineDispatcher,
+) {
 
     /** The sites that answer nothing but an error, by the key of each. */
     var failing = emptySet<String>()
@@ -67,16 +78,30 @@ class ExtensionsFixture(sites: List<TestSite>, private val folder: File, ioDispa
         ioDispatcher = ioDispatcher,
     )
 
-    /** The sources of the sites in [added], built in [scope] as the app builds them, reading through [network]. */
+    /**
+     * The sources of the sites in [added], built in [scope] as the app builds them, reading through [network], beside
+     * those [installed] from the repositories.
+     */
     fun registry(
         added: Preference<Set<String>>,
         scope: CoroutineScope,
         network: OkHttpClient = site.client,
+        installed: ExtensionSources = noExtensions(folder, scope),
     ): SourceRegistry {
         val factory = SourceFactory(network, File(folder, "filters"), scope)
 
-        return SourceRegistry(index.catalog, added.stateIn(scope), factory, scope, index::current)
+        val sites = SiteSources(index.catalog, added.stateIn(scope), factory, scope, index::current)
+
+        return SourceRegistry(sites, installed, index.catalog, scope)
     }
+
+    /** The extensions Explorer lists: the sites, and what the repositories of [phone] offer. */
+    fun list(preferences: SourcePreferences, phone: PhoneOfExtensions) =
+        ExtensionListRepository(index, phone.store, phone.manager, preferences, ioDispatcher)
+
+    /** The extensions Explorer lists on a phone without any repository. */
+    fun list(preferences: SourcePreferences, scope: CoroutineScope) =
+        list(preferences, phoneWithoutRepository(folder, scope))
 }
 
 private fun bundledFiles(sites: List<TestSite>): Map<String, ByteArray> {

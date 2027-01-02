@@ -39,12 +39,14 @@ import com.novelrealm.mobile.core.designsystem.theme.materialAppearance
 
 /**
  * What a confirmation asks. [enabled] false keeps the confirm button off while the action cannot run, as a deletion
- * the server must carry out while the device is offline.
+ * the server must carry out while the device is offline. One that is [closable] can be left while it is [busy], since
+ * leaving gives up on it. [error] says why the last try failed, and [attempt] tells two tries that failed alike apart.
  */
 data class NrConfirmation(val title: String, val message: String, val confirmLabel: String,
     val cancelLabel: String? = null, val destructive: Boolean = false, val requiredText: String? = null,
     val input: TextFieldValue = TextFieldValue(), val busy: Boolean = false, val error: String? = null,
-    val enabled: Boolean = true, val field: NrFieldModel? = null) {
+    val enabled: Boolean = true, val field: NrFieldModel? = null, val closable: Boolean = !busy,
+    val attempt: Int = 0) {
     private val fieldReady get() = field?.enabled != false && field?.error == null
 
     internal val canConfirm get() = enabled && !busy && fieldReady &&
@@ -69,7 +71,10 @@ fun NrConfirmDialog(prompt: NrConfirmation, events: NrConfirmEvents, modifier: M
 private fun NrAppearance.ConfirmationDialog(prompt: NrConfirmation, events: NrConfirmEvents,
     modifier: Modifier = Modifier, customContent: @Composable () -> Unit) {
     val owner = this
-    var sent by remember(prompt.busy, prompt.error, prompt.field?.value ?: prompt.input) { mutableStateOf(false) }
+    var sent by remember(prompt.busy, prompt.attempt, prompt.error, prompt.field?.value ?: prompt.input) {
+        mutableStateOf(false)
+    }
+
     val submit = {
         if (prompt.canConfirm && !sent) {
             sent = true
@@ -81,8 +86,9 @@ private fun NrAppearance.ConfirmationDialog(prompt: NrConfirmation, events: NrCo
 
     AlertDialog(
         modifier = modifier.semantics { paneTitle = prompt.title },
-        onDismissRequest = { if (!prompt.busy) events.onDismiss() },
-        properties = DialogProperties(dismissOnBackPress = !prompt.busy, dismissOnClickOutside = !prompt.busy),
+        onDismissRequest = { if (prompt.closable) events.onDismiss() },
+        properties = DialogProperties(dismissOnBackPress = prompt.closable,
+            dismissOnClickOutside = prompt.closable),
         title = { NrText(NrTextRole.Subhead, prompt.title) },
         text = {
             SideEffect(Unit) { focus.requestFocus() }
@@ -105,7 +111,7 @@ private fun NrAppearance.ConfirmationInput(prompt: NrConfirmation, onInput: (Tex
     focus: FocusRequester) {
     val field = prompt.requiredText?.let { token ->
         NrFieldModel(prompt.input, stringResource(R.string.kit_confirm_token_hint, token), error = prompt.error)
-    } ?: prompt.field
+    } ?: prompt.field?.let { it.copy(error = it.error ?: prompt.error) }
 
     if (field != null) {
         NrTextField(field.copy(readOnly = field.readOnly || prompt.busy, imeAction = ImeAction.Done),
@@ -122,7 +128,7 @@ private fun NrAppearance.ConfirmationInput(prompt: NrConfirmation, onInput: (Tex
 private fun NrAppearance.CancelButton(prompt: NrConfirmation, cancel: () -> Unit, focus: FocusRequester) {
     val focusInput = prompt.requiredText != null || prompt.field?.enabled == true
     val initial = if (focusInput) Modifier else Modifier.focusRequester(focus)
-    val status = if (prompt.busy) NrButtonStatus.Disabled else NrButtonStatus.Ready
+    val status = if (prompt.closable) NrButtonStatus.Ready else NrButtonStatus.Disabled
     NrButton(NrButtonSpec(prompt.cancelLabel ?: stringResource(R.string.common_cancel), NrButtonKind.Text, status),
         cancel, initial, owner = this@CancelButton)
 }

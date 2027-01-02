@@ -24,7 +24,7 @@ class ExtensionFileStore(private val directory: File) {
 
         parent.mkdirs()
 
-        val temporary = File.createTempFile(target.name, ".part", parent)
+        val temporary = File.createTempFile("ext", ".part", parent)
 
         try {
             temporary.writeBytes(bytes)

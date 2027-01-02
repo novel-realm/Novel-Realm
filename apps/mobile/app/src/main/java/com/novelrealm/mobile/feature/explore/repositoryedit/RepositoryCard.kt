@@ -1,0 +1,66 @@
+// Copyright 2015 Javier Tomás
+// Copyright 2024 Mihon Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+// specific language governing permissions and limitations under the License.
+//
+// Ported from mihonapp/mihon at 762f71d, app/src/main/java/eu/kanade/presentation/more/settings/screen/browse/
+// components/ExtensionStoresContent.kt (ExtensionStoresListItem).
+// Modified for Novel Realm: the card of the kit; every repository has Mihon's icon of a store without one.
+package com.novelrealm.mobile.feature.explore.repositoryedit
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.designsystem.button.NrIconButton
+import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
+import com.novelrealm.mobile.core.designsystem.elevation.NrElevation
+import com.novelrealm.mobile.core.designsystem.icon.NrIcon
+import com.novelrealm.mobile.core.designsystem.icon.NrIconSpec
+import com.novelrealm.mobile.core.designsystem.shape.NrShape
+import com.novelrealm.mobile.core.designsystem.spacing.NrSpace
+import com.novelrealm.mobile.core.designsystem.surface.NrSurface
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceRole
+import com.novelrealm.mobile.core.designsystem.surface.NrSurfaceSpec
+import com.novelrealm.mobile.core.designsystem.text.NrText
+import com.novelrealm.mobile.core.designsystem.text.NrTextRole
+
+@Composable
+internal fun RepositoryCard(title: String, actions: RepositoryCardActions, modifier: Modifier = Modifier) {
+    NrSurface(NrSurfaceSpec(NrSurfaceRole.Raised, NrShape.medium, NrElevation.raised), modifier) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(start = NrSpace.lg, top = NrSpace.lg, end = NrSpace.lg),
+                Arrangement.spacedBy(NrSpace.lg), Alignment.CenterVertically) {
+                NrIcon(NrIconSpec(Icons.AutoMirrored.Rounded.Label))
+                NrText(NrTextRole.Section, title)
+            }
+
+            Row(Modifier.fillMaxWidth().padding(end = NrSpace.sm), horizontalArrangement = Arrangement.End) {
+                NrIconButton(NrIconButtonSpec(stringResource(R.string.webview_open_in_browser_label),
+                    Icons.Outlined.Public), actions.openPage)
+                NrIconButton(NrIconButtonSpec(stringResource(R.string.novel_copy_link_description),
+                    Icons.Outlined.ContentCopy), actions.copyLink)
+                NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_extension_remove_label),
+                    Icons.Outlined.Delete), actions.remove)
+            }
+        }
+    }
+}
+
+/** What the buttons of a repository do. */
+internal data class RepositoryCardActions(val openPage: () -> Unit, val copyLink: () -> Unit, val remove: () -> Unit)

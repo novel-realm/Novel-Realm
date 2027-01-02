@@ -77,9 +77,9 @@ class SettingsSearchIndexTest {
     @Test
     fun theDirectoryListsEveryCategoryOnceInMihonsOrderWithASummary() {
         assertEquals(listOf(R.string.settings_appearance_title, R.string.settings_library_title,
-            R.string.settings_reader_title, R.string.settings_downloads_title, R.string.settings_account_title,
-            R.string.settings_notifications_title, R.string.settings_storage_title, R.string.settings_privacy_title,
-            R.string.settings_advanced_title, R.string.settings_about_title),
+            R.string.settings_reader_title, R.string.settings_downloads_title, R.string.common_explore_title,
+            R.string.settings_account_title, R.string.settings_notifications_title, R.string.settings_storage_title,
+            R.string.settings_privacy_title, R.string.settings_advanced_title, R.string.settings_about_title),
             settingsDirectory.map { it.label })
         assertEquals(Page.entries, settingsDirectory.map { it.page })
         assertTrue(settingsDirectory.filter { it.page != Page.About }.all { (it.subtitle ?: 0) > 0 })

@@ -127,4 +127,19 @@ class GlobalSearchRepositoryTest {
         assertEquals(listOf("Safe"), repository.sources(pinnedOnly = false).map { it.name })
         assertTrue(repository.sources(pinnedOnly = true).isEmpty())
     }
+
+    @Test
+    fun globalSearchKeepsAnInstalledSourceOfAHiddenRatingWhenTheInstalledOnesAreSpared() = runTest {
+        val repository = repository(registry(listOf(TestSite("mixed", "Mixed", adult = true))))
+
+        preferences.hiddenRatings += ContentRating.MIXED
+
+        val filtered = repository.sources(pinnedOnly = false).map { it.name } to repository.hasSources()
+
+        preferences.applyRatingsToInstalled.set(false)
+
+        assertEquals(emptyList<String>() to false, filtered)
+        assertEquals(listOf("Mixed") to true, repository.sources(pinnedOnly = false).map { it.name } to
+            repository.hasSources())
+    }
 }

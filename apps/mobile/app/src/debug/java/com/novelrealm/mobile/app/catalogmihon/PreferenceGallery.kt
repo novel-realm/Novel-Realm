@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.designsystem.preference.PreferenceGroupHeader
 import com.novelrealm.mobile.core.designsystem.preference.SwitchPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preferencedialog.EditTextPreferenceWidget
 import com.novelrealm.mobile.core.designsystem.preferencedialog.MultiSelectListPreferenceWidget
+import com.novelrealm.mobile.core.designsystem.preferencedialog.TextPreference
 import com.novelrealm.mobile.core.designsystem.scaffold.Scaffold
 import com.novelrealm.mobile.core.designsystem.settingsitem.SliderItem
 
@@ -55,7 +56,7 @@ internal fun PreferenceGalleryPage(close: () -> Unit) {
             ListPreferenceWidget(ListPreference("Mode d’affichage", mapOf(0 to "Grille compacte",
                 1 to "Grille confortable"), PreferenceOptions(icon = Icons.Rounded.ColorLens)), view, { view = it })
             SliderItem(columns, GalleryColumnRange, "Colonnes en mode portrait") { columns = it }
-            EditTextPreferenceWidget("Nom de l’étagère", shelf, { shelf = it })
+            EditTextPreferenceWidget(TextPreference("Nom de l’étagère", shelf), { shelf = it })
             PreferenceGroupHeader("Notifications")
             SwitchPreferenceWidget(TogglePreference("Nouveaux chapitres", show, PreferenceOptions(subtitle =
                 "Romans de votre bibliothèque", icon = Icons.Rounded.Notifications)), { show = it })

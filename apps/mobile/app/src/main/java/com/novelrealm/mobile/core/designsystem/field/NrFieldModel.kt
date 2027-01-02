@@ -8,7 +8,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 
-enum class NrFieldKind { Text, Email, Password, Multiline, Number }
+enum class NrFieldKind { Text, Email, Password, Multiline, Number, Link }
 
 data class NrFieldModel(
     val value: TextFieldValue,
@@ -38,6 +38,7 @@ data class NrFieldModel(
             NrFieldKind.Number -> KeyboardType.Number
             NrFieldKind.Email -> KeyboardType.Email
             NrFieldKind.Password -> KeyboardType.Password
+            NrFieldKind.Link -> KeyboardType.Uri
             else -> KeyboardType.Text
         },
         imeAction = imeAction,

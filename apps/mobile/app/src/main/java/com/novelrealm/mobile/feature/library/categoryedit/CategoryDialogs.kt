@@ -69,7 +69,7 @@ private fun CategoryNameDialog(category: String?, categories: List<String>, even
     val changed = category != name.text
     val problem = categoryNameProblem(name.text, categories)
     val field = NrFieldModel(name, stringResource(R.string.library_shelf_name_label),
-        help = stringResource(R.string.library_shelf_required), error = nameError(problem.takeIf { changed }))
+        help = stringResource(R.string.common_required), error = nameError(problem.takeIf { changed }))
     val title = if (creating) R.string.library_shelf_add_title else R.string.library_shelf_rename_title
     val action = if (creating) R.string.library_shelf_add_label else R.string.library_shelf_rename_label
 

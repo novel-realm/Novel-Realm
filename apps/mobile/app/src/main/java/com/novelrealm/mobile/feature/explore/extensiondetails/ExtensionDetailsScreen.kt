@@ -12,15 +12,17 @@
 // app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/details/ExtensionDetailsScreen.kt.
 // Modified for Novel Realm: the frame of the Nr* kit; the bar opens the site in the WebView beside Mihon's overflow,
 // whose « Enable all » and « Disable all » show only for a site with sources and « Clear cookies » for one with an
-// address; the warning of an orphaned extension also tells why a site this build cannot read is not loaded, Mihon's
-// dialog of an extension not loaded; a source has no preferences.
+// address; the warning of an orphaned extension also tells why an extension is not loaded, Mihon's dialog of an
+// extension not loaded.
 package com.novelrealm.mobile.feature.explore.extensiondetails
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -32,9 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.source.definition.ContentRating
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.data.source.index.UnavailableExtension
 import com.novelrealm.mobile.core.data.source.sources.ExtensionSource
+import com.novelrealm.mobile.core.data.source.sources.label
 import com.novelrealm.mobile.core.designsystem.button.NrIconButton
 import com.novelrealm.mobile.core.designsystem.button.NrIconButtonSpec
 import com.novelrealm.mobile.core.designsystem.frame.NrFrame
@@ -76,8 +80,10 @@ fun ExtensionDetailsScreen(navigation: ExtensionDetailsNavigation, modifier: Mod
                 }
 
                 items(state.sources, key = { it.source.id }, contentType = { "source" }) { source ->
-                    SourceSwitch(source, state.labelAsName,
-                        { onAction(ExtensionDetailsAction.ToggleSource(source.source.id)) }, Modifier.animateItem())
+                    SourceSwitch(source, state.labelAsName, SourceSwitchActions(
+                        toggle = { onAction(ExtensionDetailsAction.ToggleSource(source.source.id)) },
+                        openSettings = { navigation.onOpenSettings(source.source.id) },
+                    ), Modifier.animateItem())
                 }
             }
         }
@@ -96,13 +102,13 @@ private fun DetailsActions(extension: ExtensionItem, hasSources: Boolean, naviga
             { onAction(ExtensionDetailsAction.SetAllSources(enabled = false)) }),
     )
 
-    val cookies = NrMenuItemSpec(stringResource(R.string.explore_extension_clear_cookies_label),
+    val cookies = NrMenuItemSpec(stringResource(R.string.common_clear_cookies_label),
         { onAction(ExtensionDetailsAction.ClearCookies) })
     val actions = switches.takeIf { hasSources }.orEmpty() + listOfNotNull(cookies.takeIf { extension.baseUrl != null })
 
     extension.baseUrl?.let { url ->
         NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_open_webview_label), Icons.Outlined.Public),
-            { navigation.onOpenSite(url, extension.name) })
+            { navigation.onOpenSite(url, extension) })
     }
 
     if (actions.isEmpty()) return
@@ -113,13 +119,20 @@ private fun DetailsActions(extension: ExtensionItem, hasSources: Boolean, naviga
     }
 }
 
-/** Mihon's `SourceSwitchPreference`: the source by its name or its language, and whether it shows. */
+private data class SourceSwitchActions(val toggle: () -> Unit, val openSettings: () -> Unit)
+
+/** Mihon's `SourceSwitchPreference`: the source by its name or its language, its settings, and whether it shows. */
 @Composable
-private fun SourceSwitch(source: ExtensionSource, labelAsName: Boolean, onToggle: () -> Unit,
+private fun SourceSwitch(source: ExtensionSource, labelAsName: Boolean, actions: SourceSwitchActions,
     modifier: Modifier = Modifier) {
     val title = if (labelAsName) source.source.name else sourceLanguageName(source.source.lang)
+    val settings = @Composable {
+        NrIconButton(NrIconButtonSpec(stringResource(R.string.explore_extension_settings_description),
+            Icons.Rounded.Settings), actions.openSettings)
+    }
 
-    SwitchPreferenceWidget(TogglePreference(title, source.enabled, PreferenceOptions()), { onToggle() }, modifier)
+    SwitchPreferenceWidget(TogglePreference(title, source.enabled, PreferenceOptions(widget =
+        settings.takeIf { source.configurable })), { actions.toggle() }, modifier)
 }
 
 @Composable
@@ -129,18 +142,34 @@ private fun detailsFeedback(state: ExtensionDetailsUiState): NrScreenFeedback {
     return NrScreenFeedback(phase = phase, banner = state.extension?.let { notLoadedWarning(it) })
 }
 
+/** What an extension holds, in the words of Mihon's content warnings. */
+@get:StringRes
+private val ContentRating.reason: Int
+    get() = when (this) {
+        ContentRating.SAFE -> R.string.explore_extension_safe_message
+        ContentRating.MIXED -> R.string.explore_extension_mixed_message
+        ContentRating.ADULT -> R.string.explore_extension_adult_message
+    }
+
 /** Mihon's warning of an obsolete extension, and the reason an extension is not loaded. */
 @Composable
 private fun notLoadedWarning(extension: ExtensionItem): NrMessage? {
-    val (title, detail) = when {
-        extension.obsolete ->
-            R.string.explore_extension_obsolete_label to R.string.explore_extension_obsolete_message
-        extension.unavailable == UnavailableExtension.Reason.NEEDS_NEWER_APP ->
-            R.string.explore_extension_needs_update_label to R.string.explore_extension_needs_update_message
-        extension.unavailable == UnavailableExtension.Reason.BROKEN ->
-            R.string.explore_extension_broken_label to R.string.explore_extension_broken_message
-        else -> return null
-    }
+    val failure = extension.failure
 
-    return NrMessage(stringResource(title), stringResource(detail))
+    return when {
+        extension.filtered -> NrMessage(stringResource(R.string.explore_extension_filtered_label),
+            stringResource(R.string.explore_extension_filtered_message, stringResource(extension.rating.reason),
+                stringResource(extension.rating.label)))
+        failure != null -> NrMessage(stringResource(R.string.explore_extension_broken_label), failure)
+        extension.obsolete -> NrMessage(stringResource(R.string.explore_extension_obsolete_label), stringResource(
+            if (extension.runs) R.string.explore_extension_unlisted_message
+            else R.string.explore_extension_obsolete_message))
+        extension.unavailable == UnavailableExtension.Reason.NEEDS_NEWER_APP ->
+            NrMessage(stringResource(R.string.explore_extension_needs_update_label),
+                stringResource(R.string.explore_extension_needs_update_message))
+        extension.unavailable == UnavailableExtension.Reason.BROKEN ->
+            NrMessage(stringResource(R.string.explore_extension_broken_label),
+                stringResource(R.string.explore_extension_broken_message))
+        else -> null
+    }
 }

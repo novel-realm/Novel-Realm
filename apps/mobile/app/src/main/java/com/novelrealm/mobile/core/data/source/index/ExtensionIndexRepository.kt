@@ -105,21 +105,18 @@ class ExtensionIndexRepository(
         }
     }
 
-    private suspend fun askIndex(): IndexRefresh {
+    private suspend fun askIndex(): IndexRefresh = try {
         store.write(CHECKED, clock().toString().encodeToByteArray())
 
-        val outcome = try {
-            client.call(indexRequest(indexUrl, store), ensureSuccess = false).use { adopt(it) }
-        } catch (_: IOException) {
-            IndexRefresh.FAILED
-        }
-
+        val outcome = client.call(indexRequest(indexUrl, store), ensureSuccess = false).use { adopt(it) }
         val iconsArrived =
             outcome == IndexRefresh.UNCHANGED && downloadMissingIcons(localIndexes(store, bundled).newest())
 
         if (outcome == IndexRefresh.UPDATED || iconsArrived) publish()
 
-        return outcome
+        outcome
+    } catch (_: IOException) {
+        IndexRefresh.FAILED
     }
 
     private fun publish() {

@@ -9490,7 +9490,7 @@
             "type": "string"
           },
           "source": {
-            "maxLength": 32,
+            "maxLength": 200,
             "minLength": 0,
             "type": "string"
           }
@@ -9629,9 +9629,9 @@
             "type": "string"
           },
           "source": {
-            "maxLength": 32,
+            "maxLength": 200,
             "minLength": 0,
-            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "pattern": "^([a-z0-9-]{1,32}|[a-z0-9._~-]+:[A-Za-z0-9._~%-]+)$",
             "type": "string"
           },
           "title": {

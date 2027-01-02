@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="explore_hide_library_label">Hide novels in my library</string>
-    <string name="explore_hide_library_summary">When browsing or searching a single source</string>
-    <string name="explore_content_header">Show sources by content</string>
-    <string name="explore_safe_label">General audiences</string>
-    <string name="explore_mixed_label">May include adult content</string>
-    <string name="explore_adult_label">Adults only</string>
-    <string name="explore_content_summary">Applies to sources, global search, migration and available extensions. You can still manage extensions you added.</string>
-    <string name="explore_library_hidden_empty">Novels in your library are hidden. Change this in the Sources filters.</string>
+    <string name="explore_library_hidden_empty">Novels in your library are hidden. Change this in Settings &gt; Explore.</string>
+    <string name="settings_explore_summary">Sources, extensions</string>
+    <string name="settings_explore_hide_library_label">Hide novels in my library</string>
+    <string name="settings_explore_content_label">Allowed content warnings</string>
+    <string name="explore_rating_safe_label">Safe</string>
+    <string name="explore_rating_mixed_label">Mixed</string>
+    <string name="explore_rating_adult_label">18+</string>
+    <string name="settings_explore_installed_label">Also apply to installed extensions</string>
+    <string name="settings_explore_installed_summary">When off, extensions you already installed keep loading and updating regardless of their warning</string>
+    <string name="settings_explore_content_info">Installed extensions that aren’t loaded stay listed without their sources; ones you haven’t installed are hidden. This does not prevent unofficial or potentially incorrectly flagged extensions from surfacing 18+ content within the app.</string>
 </resources>

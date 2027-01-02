@@ -43,6 +43,7 @@ tracing = "1.2.0"
 # the HTML parser of the site themes, the paging of Explorer and the title similarity of the migration.
 webkit = "1.18.0"
 jsoup = "1.24.1"
+quickjs = "1.1.5"
 paging = "3.5.3"
 stringSimilarity = "0.1.0"
 # The local database of each profile, with the versions Mihon uses: SQLDelight generates the queries, the eygraber
@@ -93,6 +94,7 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 # Sources engine
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+quickjs = { group = "io.github.dokar3", name = "quickjs-kt", version.ref = "quickjs" }
 androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
 androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
 string-similarity = { group = "com.aallam.similarity", name = "string-similarity-kotlin", version.ref = "stringSimilarity" }

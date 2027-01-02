@@ -14,8 +14,11 @@ enum class SiteFailure(val code: String) {
     /** The site asked the app to slow down for longer than one request waits. */
     RATE_LIMITED("SITE_RATE_LIMITED"),
 
-    /** The site does not have the chapter, or no longer has its text. */
+    /** The site does not have the chapter. */
     NOT_FOUND("SITE_CHAPTER_NOT_FOUND"),
+
+    /** The site answered, and the source found no text in its page, which the WebView may still show. */
+    NO_TEXT("SITE_CHAPTER_NO_TEXT"),
 
     /** The chapter is made of images, which the reader of text does not show and the WebView does. */
     IMAGES_ONLY("SITE_CHAPTER_IMAGES_ONLY"),

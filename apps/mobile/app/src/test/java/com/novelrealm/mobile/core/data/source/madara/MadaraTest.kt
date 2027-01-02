@@ -116,7 +116,7 @@ class MadaraTest {
     }
 
     @Test
-    fun theGenresKeptByTheSourceJoinItsFilters() {
+    fun theGenresKeptByTheSourceJoinItsFilters() = runTest {
         val genres = listOf(SiteGenre("Fantasy", "fantasy", "/manga-genre/fantasy/"))
 
         filterFileIn(folder.root).writeText(genres.toJson().toString())
@@ -128,7 +128,7 @@ class MadaraTest {
     }
 
     @Test
-    fun aSiteWithoutFiltersHasNone() {
+    fun aSiteWithoutFiltersHasNone() = runTest {
         val source = source("""{"catalogue": {"filters": {"enabled": false, "fetchGenres": false}}}""")
 
         assertEquals(0, source.getFilterList().size)

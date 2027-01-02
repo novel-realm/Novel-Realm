@@ -120,14 +120,14 @@ abstract class KeiSource(
     /** Whether the filters need data from the site, such as its genres: [fetchFilterData] then fetches it. */
     protected open val supportsFilterFetching: Boolean get() = false
 
-    /** The data of the filters from the site, run in the background; a failure is tried again three times. */
+    /** The data of the filters from the site, fetched separately so the listing can open without it. */
     protected open suspend fun fetchFilterData(): JsonElement = JsonNull
 
     /** The filters from [data], fetched earlier, or those without data when null: no I/O, it runs on the caller. */
     protected open fun getFilterList(data: JsonElement?): FilterList = FilterList()
 
     // Until the data is fetched, the filters without data come with a hint, and the fetch starts in the background.
-    final override fun getFilterList(): FilterList {
+    final override suspend fun getFilterList(): FilterList {
         if (!supportsFilterFetching) return getFilterList(data = null)
 
         val kept = filterCache.read()

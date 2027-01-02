@@ -2,6 +2,7 @@
 package com.novelrealm.mobile
 
 import android.app.ActivityManager
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.content.res.Configuration as DeviceConfiguration
@@ -53,7 +54,7 @@ import com.novelrealm.mobile.core.data.seed.SeedReceiver
 import com.novelrealm.mobile.core.data.seed.SeedShelves
 import com.novelrealm.mobile.core.data.seed.SeedStores
 import com.novelrealm.mobile.core.data.seed.SyntheticLibrary
-import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.siteicon.LinkedIconMapper
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconFetcher
 import com.novelrealm.mobile.core.data.source.siteicon.SiteIconKeyer
 import com.novelrealm.mobile.core.data.startup.DeferredWorkerFactory
@@ -98,7 +99,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
 
     override val dateFormat get() = appContainer.dateFormat
 
-    private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this)) { restartTask() } }
+    private val taskRestart by lazy { TaskRestart(ContextCompat.getMainExecutor(this), ::restartTask) }
     private val localized by lazy { LocalizedContext(this) }
     private var locales: LocaleList? = null
     private lateinit var deferredStart: DeferredStart
@@ -193,6 +194,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
             pushComponents.start()
             appContainer.appScope.launch { appContainer.composer.sweepImages(startedAt) }
             appContainer.appScope.launch { appContainer.extensionIndexRepository.refreshWhenDue() }
+            appContainer.extensionUpdates.start()
             // The queue of the profile comes back, and the reader's text cache is cleared when the settings ask
             appContainer.appScope.launch { appContainer.downloads }
             appContainer.appScope.launch { appContainer.novelPages.followSignIn() }
@@ -222,6 +224,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         createPushChannels(localized)
         createDownloadChannels(localized)
         appContainer.libraryUpdates.createChannels()
+        appContainer.extensionUpdates.createChannel()
     }
 
     /** Plan 2.12's one line after a first sign-in: the reading of this phone joined the account. */
@@ -231,14 +234,19 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
         }
     }
 
-    private fun restartTask() {
+    /** Opens the app again in a new task, on the link that waits on the activity [left], if any. */
+    private fun restartTask(left: Activity) {
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
 
+        left.intent.data?.let { link -> intent.setAction(Intent.ACTION_VIEW).data = link }
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
 
-    /** The activity drew its first frame: the push and the downloads may start. */
-    fun onFirstFrame() = deferredStart.onFirstFrame()
+    /** The activity, [restored] or new, drew its first frame: the push and the downloads may start. */
+    fun onFirstFrame(restored: Boolean) {
+        deferredStart.onFirstFrame()
+        deferredStart.afterStart { appContainer.extensionUpdates.onOpen(restored) }
+    }
 
     /** Back in the app, perhaps from the settings of Android: the server learns what changed. */
     fun onAppVisible() = deferredStart.afterStart { pushComponents.onAppVisible() }
@@ -252,13 +260,13 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
     // verbose logging of the network settings, on by default in a debug build, each image that failed goes to the log,
     // as Mihon's DebugLogger does; as Mihon's, the setting applies from the next start, the loader being built once.
     // The logos of the sites, as Mihon's extension icons, come from the files of the extensions at hand, never from the
-    // network. A novel of the phone's database, or its cover, is fetched as Mihon's covers are, a library novel's
-    // cover kept in the cover cache.
+    // network; those of the extensions of a repository come from the address its list gives. A novel of the phone's
+    // database, or its cover, is fetched as Mihon's covers are, a library novel's cover kept in the cover cache.
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         // The sources are read when a cover is fetched, on Coil's fetcher threads, never while the loader is built.
-        val covers = CoverFetching(lazy { appContainer.imageCalls }, appContainer.database.coverCache) { sourceId ->
-            (appContainer.sourceRegistry.sources.value[sourceId] as? HttpSource)?.headers
+        val covers = CoverFetching(lazy { appContainer.imageCalls }, appContainer.database.coverCache) {
+            appContainer.sourceClients.of(it)
         }
 
         return ImageLoader.Builder(context)
@@ -272,6 +280,7 @@ class NovelRealmApp : Application(), ReportOwner, AppContainerOwner, PushCompone
                 add(OkHttpNetworkFetcherFactory(callFactory = { appContainer.imageCalls }))
                 add(SiteIconFetcher.Factory { appContainer.extensionIndexRepository.iconBytes(it) })
                 add(SiteIconKeyer())
+                add(LinkedIconMapper())
                 add(DuplicateImageInterceptor())
             }
             .crossfade((CROSSFADE_MILLIS * animatorScale).toInt())

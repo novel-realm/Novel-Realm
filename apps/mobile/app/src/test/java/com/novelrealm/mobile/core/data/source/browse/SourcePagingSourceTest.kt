@@ -13,6 +13,7 @@ import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.novel.SNovelUpdate
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import java.io.IOException
 import kotlinx.coroutines.flow.launchIn
@@ -199,7 +200,7 @@ class SourcePagingSourceTest {
         val original = HttpSource.generateId(ORIGINAL)
         val page = mapOf(1 to NovelsPage(listOf(novel("/works/1")), hasNextPage = false))
 
-        rows().sources.storeCatalog(FAMILY)
+        rows().sources.store(FAMILY.rows())
 
         val french = firstPage(PagedSource(page, id = HttpSource.generateId(VARIANT))).single()
         val english = firstPage(PagedSource(page, id = original)).single()
@@ -215,7 +216,7 @@ class SourcePagingSourceTest {
         val source = PagedSource(mapOf(1 to NovelsPage(listOf(novel("/works/1")), hasNextPage = false)), id = variant)
         val address = SourceListing.Search("https://archiveofourown.org/works/1", FilterList())
 
-        rows().sources.storeCatalog(FAMILY)
+        rows().sources.store(FAMILY.rows())
         pagingOf(source, address).loadPage(null)
 
         assertEquals(null, rows().novels.getNovelByUrlAndSourceId("/works/1", HttpSource.generateId(ORIGINAL))?.variant)

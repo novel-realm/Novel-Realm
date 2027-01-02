@@ -62,9 +62,10 @@ internal fun SettingsSearchScreen(navigation: SettingsSearchNavigation, modifier
         val sections = listOf(
             searchSection(Page.Appearance, preferences), searchSection(Page.Library, preferences),
             searchSection(Page.Reader, preferences), searchSection(Page.Downloads, preferences),
-            searchSection(Page.Account, preferences), searchSection(Page.Notifications, preferences),
-            searchSection(Page.Storage, preferences), searchSection(Page.Privacy, preferences),
-            searchSection(Page.Advanced, preferences), searchSection(Page.About, preferences),
+            searchSection(Page.Explore, preferences), searchSection(Page.Account, preferences),
+            searchSection(Page.Notifications, preferences), searchSection(Page.Storage, preferences),
+            searchSection(Page.Privacy, preferences), searchSection(Page.Advanced, preferences),
+            searchSection(Page.About, preferences),
         )
 
         val index = settingsIndex(sections)

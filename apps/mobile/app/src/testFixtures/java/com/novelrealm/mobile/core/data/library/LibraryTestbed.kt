@@ -30,12 +30,10 @@ import com.novelrealm.mobile.core.data.novel.LibraryRepository
 import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.novelchange.UpdateNovel
 import com.novelrealm.mobile.core.data.novellookup.GetNovel
-import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
 import com.novelrealm.mobile.core.preference.settings.BasePreferences
-import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -43,7 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * The library of the tests: Mihon's interactors over the database of [fixture], wired as the app wires them, with no
- * extension added, so that every source is unknown and named by its id. The computation runs on [dispatcher].
+ * source stored, so that every source is unknown and named by its id. The computation runs on [dispatcher].
  */
 class LibraryTestbed(
     val fixture: DatabaseFixture,
@@ -67,8 +65,6 @@ class LibraryTestbed(
     /** The covers kept of the novels, under [folder]. */
     val coverCache = CoverCache { folder }
 
-    private val sourcePreferences = SourcePreferences(InMemoryPreferenceStore(), deviceLanguage = "en")
-    private val extensions = ExtensionsFixture(emptyList(), folder, dispatcher)
     private val getChapters = GetChaptersByNovelId(chapterRepository)
     private val getCategories = GetCategories(categoryRepository, novelCategoryRepository)
 
@@ -83,7 +79,6 @@ class LibraryTestbed(
             RenameCategory(categoryRepository), ReorderCategory(categoryRepository),
             DeleteCategory(categoryRepository),
             ResetCategoryFlags(libraryPreferences, categoryRepository)),
-        extensions.registry(sourcePreferences.addedExtensions, scope),
         SourceRepository(fixture.handler),
         dispatcher,
     )

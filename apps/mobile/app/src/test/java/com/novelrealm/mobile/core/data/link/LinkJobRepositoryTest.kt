@@ -11,11 +11,12 @@ import org.junit.Test
 
 private val NOW = Instant.fromEpochMilliseconds(1_800_000_000_000)
 
+/** What the member who waits on [novelId] reads of its job at [now]. */
+internal suspend fun DatabaseFixture.standing(novelId: Long, now: Instant = NOW): LinkStanding =
+    LinkStanding.of(handler.await { link_jobQueries.getJob(novelId).awaitAsOneOrNull() }, now)
+
 /** What a member who waits on a novel reads of its job in the link lane. */
 class LinkJobRepositoryTest {
-
-    private suspend fun DatabaseFixture.standing(novelId: Long) =
-        LinkStanding.of(handler.await { link_jobQueries.getJob(novelId).awaitAsOneOrNull() }, NOW)
 
     @Test
     fun aFailedReportIsDelayedUntilTheMemberAsksAgain() = runTest {

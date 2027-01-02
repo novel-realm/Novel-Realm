@@ -138,7 +138,7 @@ class NovelBinSourceTest {
     }
 
     @Test
-    fun theFiltersOfTheSourceAreThoseOfTheSiteWithoutAFetch() {
+    fun theFiltersOfTheSourceAreThoseOfTheSiteWithoutAFetch() = runTest {
         val site = SiteStub(::recordedSite)
 
         val filters = source(site).getFilterList()

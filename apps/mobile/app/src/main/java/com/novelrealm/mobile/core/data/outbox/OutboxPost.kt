@@ -27,9 +27,13 @@ data class OutboxPost(val draft: PostDraft, val phase: OutboxPhase) {
 
     val reviewQuote: Boolean get() = draft.card != null && (draft.earlierVersionPublished || quoteAlreadyPosted)
 
-    val canRetry: Boolean get() = phase is OutboxPhase.Failed && draft.canPublish &&
+    val canRetry: Boolean get() = phase is OutboxPhase.Failed && !isPrivate && draft.canPublish &&
         !draft.earlierVersionPublished &&
         !draft.removedSincePublished && !reviewQuote
+
+    /** Its novel is on a server of the reader, which no other try changes. */
+    private val isPrivate: Boolean
+        get() = (phase as? OutboxPhase.Failed)?.reason == PostFailure.Unlinked(LinkStanding.PERSONAL)
 }
 
 /**

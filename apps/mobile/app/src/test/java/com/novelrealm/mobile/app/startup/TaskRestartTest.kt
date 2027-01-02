@@ -1,5 +1,6 @@
 package com.novelrealm.mobile.app.startup
 
+import android.app.Activity
 import androidx.activity.ComponentActivity
 import com.novelrealm.mobile.testing.ScreenshotApplication
 import org.junit.Assert.assertEquals
@@ -13,8 +14,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [32], application = ScreenshotApplication::class)
 class TaskRestartTest {
 
-    private var restarts = 0
-    private val restart = TaskRestart({ it.run() }) { restarts++ }
+    private val left = mutableListOf<Activity>()
+    private val restart = TaskRestart({ it.run() }) { left += it }
 
     @Test
     fun aSwitchWithAnActivityOnTheScreenStartsANewTaskAtOnce() {
@@ -24,7 +25,7 @@ class TaskRestartTest {
         restart.onActivityStarted(activity)
         restart.request()
 
-        assertEquals(1 to false, restarts to activity.isFinishing)
+        assertEquals(listOf(activity) to false, left to activity.isFinishing)
     }
 
     @Test
@@ -40,7 +41,7 @@ class TaskRestartTest {
         listOf(below, shown).forEach(restart::onActivityStopped)
         restart.request()
 
-        assertEquals(Triple(0, true, true), Triple(restarts, shown.isFinishing, below.isFinishing))
+        assertEquals(Triple(0, true, true), Triple(left.size, shown.isFinishing, below.isFinishing))
     }
 
     @Test
@@ -50,7 +51,7 @@ class TaskRestartTest {
         restart.onActivityCreated(starting, null)
         restart.request()
 
-        assertEquals(1 to false, restarts to starting.isFinishing)
+        assertEquals(listOf(starting) to false, left to starting.isFinishing)
     }
 
     @Test
@@ -62,6 +63,6 @@ class TaskRestartTest {
         restart.onActivityDestroyed(gone)
         restart.request()
 
-        assertEquals(0 to false, restarts to gone.isFinishing)
+        assertEquals(0 to false, left.size to gone.isFinishing)
     }
 }

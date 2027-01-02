@@ -11,8 +11,8 @@
 // (the order its page loaders are chosen in) and the text half of HttpPageLoader.kt.
 // Modified for Novel Realm: one text per chapter in place of a list of pages; the texts of the last chapters read kept
 // in memory, as Mihon keeps the pages of the chapters around the one read; a downloaded text first, then the cache of
-// the texts read online, then the site, whose answer the cache keeps; a source looked up by the family of the site,
-// which its language variants share.
+// the texts read online, then the site, whose answer the cache keeps; a source looked up by id, then by the site key
+// shared by its language variants.
 package com.novelrealm.mobile.core.data.chaptercache
 
 import com.novelrealm.mobile.core.data.source.catalogue.Source
@@ -29,12 +29,12 @@ private const val LOAD_FACTOR = 0.75f
 /** A chapter to read: where it is on its family's site, the address of its novel, and the chapter its source reads. */
 data class TextRequest(val chapter: CachedChapter, val novelUrl: String, val sourceId: Long, val remote: SChapter)
 
-/** The novel's source is not in the index of the extensions: its texts can only come from the phone. */
+/** Without a working source, only texts already on the phone are available. */
 class MissingSourceException(familyKey: String) : Exception("No source for the site family $familyKey")
 
 /**
  * Loads the text of a chapter, never waiting on anything but where the text is: the memory, the download, the cache,
- * then the site. [sources] gives the source of a request, null when the index lists none for its family.
+ * then the site. [sources] gives the source of a request, null when neither lookup finds one.
  */
 class ChapterTextLoader(
     private val downloads: DownloadedTexts,

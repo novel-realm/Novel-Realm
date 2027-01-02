@@ -7,6 +7,7 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.preference.chapter.ChapterSettings
@@ -85,7 +86,7 @@ class BrowseFavoriteRepositoryTest {
         val site = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = "beta", name = "Beta",
             language = "en", baseUrl = "https://beta.example.org", kotlin = "Beta")
 
-        rows.sources.storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)))
+        rows.sources.store(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)).rows())
         repository.toggle(listed(url = "/kept", sourceId = HttpSource.generateId("beta")))
 
         val novel = listed(url = "/other")

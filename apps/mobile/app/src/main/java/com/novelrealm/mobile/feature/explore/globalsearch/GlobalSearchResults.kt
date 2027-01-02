@@ -56,16 +56,16 @@ import com.novelrealm.mobile.feature.explore.sourcesearch.SearchItemResult
 import com.novelrealm.mobile.feature.explore.sourcesearch.SourceSearch
 import kotlinx.coroutines.flow.StateFlow
 
-/** A source and what its search found; its header opens the browse of the source on the same search, if it can. */
+/** A source and what its search found. Its header opens the same search on that source alone. */
 @Composable
 internal fun GlobalSearchResultItem(search: SourceSearch, links: ResultLinks, modifier: Modifier = Modifier) {
     Column(modifier) {
         val header = Modifier.padding(start = NrSpace.lg, end = NrSpace.xs).fillMaxWidth()
-        val openSource = links.openSource?.let { open -> { open(search.source.id) } }
+        val openSource = { links.openSource(search.source.id) }
 
-        Row(openSource?.let { header.clickable(onClick = it) } ?: header,
+        Row(header.clickable(onClick = openSource),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 val name = search.source.name
                 val title = if (search.source.id != links.currentSourceId) name
                     else stringResource(R.string.explore_global_search_current_source, name)
@@ -74,9 +74,7 @@ internal fun GlobalSearchResultItem(search: SourceSearch, links: ResultLinks, mo
                 NrText(NrTextRole.Secondary, sourceLanguageName(search.source.lang))
             }
 
-            openSource?.let {
-                NrIconButton(NrIconButtonSpec(search.source.name, Icons.AutoMirrored.Rounded.ArrowForward), it)
-            }
+            NrIconButton(NrIconButtonSpec(search.source.name, Icons.AutoMirrored.Rounded.ArrowForward), openSource)
         }
 
         when (val result = search.result) {

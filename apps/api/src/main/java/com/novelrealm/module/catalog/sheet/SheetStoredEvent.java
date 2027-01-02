@@ -7,8 +7,8 @@ import java.util.Map;
  * module that keeps the members' own copies of their novels links, there, the rows it held by this address and by the
  * addresses of these chapters to the ids the catalogue gave them.
  *
- * @param source        the family key of the source of the edition
- * @param address       the address of the novel at the source, relative to its site
+ * @param source        the source of the edition: a family key, or a fixed name in a repository
+ * @param address       the address of the novel at the source, as the edition keeps it
  * @param created       whether the report created the edition
  * @param addedChapters the id of each chapter the report added, by its address at the source
  */

@@ -2,7 +2,9 @@ package com.novelrealm.mobile.feature.novel.overview
 
 import com.novelrealm.mobile.core.data.novelsource.NovelSite
 import com.novelrealm.mobile.core.data.source.PagedSource
+import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.data.source.siteChapters
+import com.novelrealm.mobile.core.data.sourcedb.StoredSource
 import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.feature.novel.chapters.NovelChapterList
@@ -45,6 +47,29 @@ internal class NovelViewModelListingTest : NovelViewModelTestBase() {
     }
 
     @Test
+    fun aTryAgainAfterTheSiteFailedEverythingBringsTheDetailsWithTheList() = runTest {
+        var down = true
+        val failsWhenDown = { if (down) throw HttpException(503, "https://site.test/novel") }
+        val source = PagedSource(listOf(siteChapters(1..2))).apply { beforePage = { failsWhenDown() } }
+
+        val site = DetailsOf(PagedCatalogue(source)) {
+            failsWhenDown()
+            it.copy(author = "Ray Baker")
+        }
+
+        val page = fixture { it.copy(source = site) }
+        val model = page.viewModel(page.harness.fixture.novel().id)
+
+        watch(model)
+        advanceUntilIdle()
+        down = false
+        model.onAction(NovelAction.Retry)
+        advanceUntilIdle()
+
+        assertEquals("Ray Baker" to 2, model.uiState.value.let { it.novel?.author to it.list.chapters.size })
+    }
+
+    @Test
     fun aNovelOutsideTheLibraryStartsAtItsFirstChapterOnceTheSiteListedThemAll() = runTest {
         val page = fixture { it.copy(source = PagedCatalogue(slowSite())) }
         val lists = watch(page.viewModel(page.harness.fixture.novel(favorite = false).id))
@@ -83,6 +108,30 @@ internal class NovelViewModelListingTest : NovelViewModelTestBase() {
         advanceUntilIdle()
 
         assertEquals(3, lists.first { it.next != null }.chapters.size)
+    }
+
+    @Test
+    fun aPageOpenWithoutItsExtensionReadsTheSiteOnceItIsInstalledAndSaysWhenItIsRemoved() = runTest {
+        val missing = StoredSource(2, "lnreader:alpha", "lnreader:alpha", "Alpha", "en", installed = false)
+        val page = fixture { it.copy(stored = missing) }
+        val model = page.viewModel(page.harness.fixture.novel().id)
+        val lists = watch(model)
+
+        advanceUntilIdle()
+
+        val before = checkNotNull(model.uiState.value.site)
+
+        page.site.value = NovelSite(missing.copy(installed = true), PagedCatalogue(slowSite()))
+        advanceUntilIdle()
+
+        val installed = checkNotNull(model.uiState.value.site)
+
+        page.site.value = NovelSite(missing, null)
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, false, true),
+            listOf(before, installed, model.uiState.value.site).map { it?.stub })
+        assertEquals(6, lists.last().chapters.size)
     }
 
     /** Six chapters, the newest first, in pages slow enough that each is drawn before the next one comes. */

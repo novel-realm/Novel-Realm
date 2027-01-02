@@ -6,10 +6,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.paging.LoadState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -40,6 +44,21 @@ class SourceNovelGridTest {
     @get:Rule val compose = createComposeRule()
 
     private val display = NovelGridDisplay(BrowseLayout.List, 1, {}, null)
+
+    @Test
+    fun aMigrationPicksOnTapAndOpensTheNovelOnLongPress() {
+        val opened = mutableListOf<Long>()
+        val picked = mutableListOf<Long>()
+        val novels = listing("Moon")
+        val migration = display.copy(openNovel = { opened += it }, pickNovel = { picked += it })
+
+        compose.setContent { SourceNovelGrid(novels.collectAsLazyPagingItems(), migration) }
+        compose.onNodeWithText("Moon 0").performClick()
+        compose.onNodeWithText("Moon 1").performTouchInput { longClick() }
+
+        assertEquals(listOf("Moon 0".hashCode().toLong()), picked)
+        assertEquals(listOf("Moon 1".hashCode().toLong()), opened)
+    }
 
     @Test
     fun aNovelOpenedThenClosedLeavesTheGridWhereTheMemberLeftIt() {

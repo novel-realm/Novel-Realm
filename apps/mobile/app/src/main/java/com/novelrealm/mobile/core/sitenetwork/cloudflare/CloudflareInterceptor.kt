@@ -20,7 +20,9 @@
  */
 package com.novelrealm.mobile.core.sitenetwork.cloudflare
 
-import android.content.Context
+import com.novelrealm.mobile.core.sitenetwork.checks.CheckStep
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteCheck
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareSolveException
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareSolveException.Reason
 import com.novelrealm.mobile.core.sitenetwork.webview.AndroidCookieJar
@@ -30,6 +32,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Request
@@ -52,44 +57,72 @@ internal interface ChallengeSolver {
 }
 
 /**
- * Gets past Cloudflare's challenges as Mihon does: a challenge is met, a hidden WebView earns the clearance cookie in
- * the cookies the client shares with it, and the request leaves again. One challenge is solved at a time for a host,
- * and the requests to that host wait for it rather than each opening a WebView of their own. A challenge the WebView
- * cannot solve alone fails with a `SiteException` naming the address, for the screen to open it in the WebView.
+ * Raw calls, including images, can only try the hidden browser. A source that awaits the answer through [checks]
+ * handles both steps outside OkHttp, where a page shown to the reader holds no connection or call timeout.
  */
 class CloudflareInterceptor internal constructor(
-    private val cookies: AndroidCookieJar,
-    private val solver: ChallengeSolver,
-    private val log: (String) -> Unit = {},
+    private val hidden: CloudflareCheck,
+    internal val checks: SiteChecks? = null,
 ) : Interceptor {
 
-    constructor(context: Context, cookies: AndroidCookieJar, userAgent: () -> String, log: (String) -> Unit) :
-        this(cookies, HiddenWebView(context, cookies, userAgent), log)
-
-    private val hostLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
+    internal constructor(cookies: AndroidCookieJar, solver: ChallengeSolver, log: (String) -> Unit = {}) :
+        this(CloudflareCheck(cookies, solver, log))
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val lock = hostLocks.computeIfAbsent(request.url.host) { ReentrantReadWriteLock() }
 
-        val (response, clearance) = lock.read {
-            val response = chain.proceed(request)
+        if (request.tag(SiteChecks::class.java) != null || request.body?.isOneShot() == true) {
+            return chain.proceed(request)
+        }
+
+        return hidden.retry(request) { chain.proceed(request) }
+    }
+}
+
+/** The same hidden WebView and per-host lock for a source, an extension and their covers. */
+internal class CloudflareCheck(
+    private val cookies: AndroidCookieJar,
+    private val solver: ChallengeSolver,
+    private val log: (String) -> Unit,
+    private val solving: CoroutineDispatcher = Dispatchers.IO,
+) : CheckStep {
+    private val hostLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
+
+    private fun lock(url: HttpUrl) = hostLocks.computeIfAbsent(url.host) { ReentrantReadWriteLock() }
+
+    /** A raw request waits for a check in progress. Only a challenge needs a second look at the cookies. */
+    fun retry(request: Request, send: () -> Response): Response {
+        val before = lock(request.url).read {
+            val response = send()
 
             if (!isChallenge(response)) return response
 
-            response to cookies.clearance(request.url)
-        }
-
-        // write releases the read hold of a request made from within another to the same host, such as a source
-        // refreshing a token, which would otherwise wait on itself.
-        lock.write {
             response.close()
 
-            // Another request may have solved the challenge while this one waited.
-            if (!cookies.isCleared(request.url, clearance)) solve(request, clearance)
+            cookies.clearance(request.url)
         }
 
-        return chain.proceed(request)
+        tryOnce(request, before)
+
+        return send()
+    }
+
+    private fun tryOnce(request: Request, before: String?) = lock(request.url).write {
+        if (!cookies.isCleared(request.url, before)) solve(request, before)
+    }
+
+    override suspend fun pass(check: SiteCheck): Boolean = withContext(solving) {
+        val page = Request.Builder().url(check.url).apply {
+            check.userAgent?.let { header("User-Agent", it) }
+            check.referer?.let { header("Referer", it) }
+        }.build()
+
+        try {
+            tryOnce(page, cookies.clearance(page.url))
+            true
+        } catch (_: IOException) {
+            false
+        }
     }
 
     private fun solve(request: Request, clearance: String?) {

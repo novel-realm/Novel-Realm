@@ -27,7 +27,7 @@ private class CarryBed(val fixture: DatabaseFixture) {
     val carry = MovedNovelCarry(fixture.handler)
 
     suspend fun addSite(site: String): Long = HttpSource.generateId(site).also { id ->
-        fixture.handler.write { database.sourceQueries.upsert(id, site, site, site, "en") }
+        fixture.handler.write { database.sourceQueries.upsert(id, site, site, site, "en", true) }
     }
 
     suspend fun read(chapterId: Long) {

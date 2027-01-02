@@ -16,7 +16,6 @@ import com.novelrealm.mobile.core.data.messageoutbox.DraftBook
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedChapter
 import com.novelrealm.mobile.core.ui.attachment.drawer.SelectedNovel
-import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.messages.conversation.ConversationAction
 import kotlinx.coroutines.Job
@@ -98,7 +97,7 @@ internal class ShareBookViewModel(private val links: AwaitNovelLink, private val
             ensureActive()
 
             val card = answer.book?.let { novel.linked(it, chapter) }
-            val error = if (card == null) unlinkedNovelText(answer.standing.refused) else null
+            val error = if (card == null) answer.standing.notice else null
 
             state.value = selection.copy(card = card, error = error)
         }

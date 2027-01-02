@@ -10,6 +10,7 @@ import com.novelrealm.mobile.core.data.chapteractivity.PassageLanding
 import com.novelrealm.mobile.core.data.chaptertext.ChapterText
 import com.novelrealm.mobile.core.data.chaptertext.SOURCE_MISSING
 import com.novelrealm.mobile.core.data.chaptertext.withText
+import com.novelrealm.mobile.core.data.link.LinkStanding
 import com.novelrealm.mobile.core.designsystem.connectivity.networkAvailable
 import com.novelrealm.mobile.core.designsystem.frame.NrMessage
 import com.novelrealm.mobile.core.designsystem.frame.NrMessageActionSpec
@@ -21,7 +22,6 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.network.isConnectionFailure
 import com.novelrealm.mobile.core.preference.reader.ReaderSettings
 import com.novelrealm.mobile.core.ui.error.toUiText
-import com.novelrealm.mobile.core.ui.link.unlinkedNovelText
 import com.novelrealm.mobile.core.ui.novel.chapterDisplayTitle
 import com.novelrealm.mobile.feature.reader.failure.ReaderSiteFailure
 import com.novelrealm.mobile.feature.reader.failure.readerSiteFailure
@@ -53,7 +53,8 @@ data class PulledPosition(val id: Long, val position: ChapterPosition)
 data class ReaderFailure(val message: UiText, val site: ReaderSiteFailure? = null, val offline: Boolean = false)
 
 internal fun ApiResult.Error.toReaderFailure(): ReaderFailure =
-    if (reason == SOURCE_MISSING) ReaderFailure(UiText.Resource(R.string.reader_source_missing_message))
+    if (reason == SOURCE_MISSING)
+        ReaderFailure(UiText.Resource(R.string.source_not_installed_message, listOf(message)))
     else ReaderFailure(toUiText(), readerSiteFailure(), isConnectionFailure)
 
 data class ReaderUiState(
@@ -67,6 +68,8 @@ data class ReaderUiState(
     val language: String = "",
     val novel: ReaderNovel? = null,
     val pageUrl: String? = null,
+    /** The source of the novel read, once its chapter is, even when its text did not come. */
+    val sourceId: Long? = null,
     /** The chapter read among its novel's chapters, once their list is read. */
     val viewer: ViewerChapters? = null,
     /** Where the page opens [chapter]: the position kept for it, the start for a chapter read. */
@@ -137,7 +140,8 @@ data class ReaderUiState(
 
         return copy(isLoading = false, loadingAdjacent = false, failure = null, chapter = chapter.withText(content),
             novel = ReaderNovel(novel.id, novel.title, novel.author, novel.thumbnailUrl), pageUrl = opened.pageUrl,
-            language = opened.language, viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
+            sourceId = novel.source, language = opened.language,
+            viewer = viewer?.takeIf { it.currChapter.id == chapter.id },
             opening = opening, pulled = null,
             isBookmarked = chapter.bookmark, isRead = chapter.read, community = ChapterCommunity(Community.CONNECTING),
             anchors = null, passage = null, thread = null,
@@ -152,9 +156,9 @@ data class ReaderUiState(
     internal fun loading(): ReaderUiState =
         copy(isLoading = chapter == null, loadingAdjacent = chapter != null, failure = null)
 
-    /** The text that did not come, for [failure]: the loading over, the chapter shown kept. */
-    internal fun failed(failure: ReaderFailure): ReaderUiState =
-        copy(isLoading = false, loadingAdjacent = false, failure = failure)
+    /** The text of a novel of [source] that did not come, for [failure]: the loading over, the chapter shown kept. */
+    internal fun failed(failure: ReaderFailure, source: Long? = sourceId): ReaderUiState =
+        copy(isLoading = false, loadingAdjacent = false, failure = failure, sourceId = source)
 
     /**
      * The passage of the route placed at [landing], its [thread] to open. A comment whose passage is gone opens its
@@ -205,9 +209,10 @@ internal fun breakableHeading(title: String): String = title.replace(HYPHEN_IN_W
 /** What the reader says when the community of the chapter is asked for before it is ready. */
 internal fun communityNotice(community: Community): UiText = when (community) {
     Community.OFF -> UiText.Resource(R.string.reader_community_off_notice)
-    Community.DELAYED -> unlinkedNovelText(refused = false)
+    Community.DELAYED -> LinkStanding.DELAYED.notice
     Community.CHAPTER_DELAYED -> UiText.Resource(R.string.reader_community_off_message)
-    Community.REFUSED -> unlinkedNovelText(refused = true)
+    Community.REFUSED -> LinkStanding.REFUSED.notice
+    Community.PERSONAL -> LinkStanding.PERSONAL.notice
     Community.READY, Community.CONNECTING -> UiText.Resource(R.string.reader_community_connecting_notice)
 }
 

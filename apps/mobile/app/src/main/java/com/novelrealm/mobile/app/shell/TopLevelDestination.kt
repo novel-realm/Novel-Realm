@@ -53,10 +53,11 @@ enum class TopLevelDestination(
 }
 
 /**
- * The bar of the shell as a [rail] beside the content of a tablet, whether [messages] wait unread, and the new chapters
- * not seen yet, [updates], which Mihon counts on its Updates tab.
+ * The bar of the shell as a [rail] beside the content of a tablet, whether [messages] wait unread, the new chapters not
+ * seen yet, [updates], which Mihon counts on its Updates tab, and the [extensions] to update, on its Browse tab.
  */
-internal data class ShellBarStyle(val rail: Boolean = false, val messages: Boolean = false, val updates: Long = 0L)
+internal data class ShellBarStyle(val rail: Boolean = false, val messages: Boolean = false, val updates: Long = 0L,
+    val extensions: Int = 0)
 
 /** The Profil tab shows [account]'s avatar in place of its icons, as Instagram does. */
 @Composable
@@ -80,7 +81,9 @@ private fun navigationDestination(tab: TopLevelDestination, style: ShellBarStyle
     avatar: @Composable (Boolean) -> Unit): NavigationDestination<TopLevelDestination> {
     val dot = style.messages && tab == TopLevelDestination.Feed
     val count = badgeCount(tab, style)
-    val updates = pluralStringResource(R.plurals.app_tab_new_chapters_description, count.toInt(), count.toInt())
+    val counted = if (tab == TopLevelDestination.Explore) R.plurals.notification_extension_updates_title else
+        R.plurals.app_tab_new_chapters_description
+    val updates = pluralStringResource(counted, count.toInt(), count.toInt())
     val description = if (dot) unreadDescription else updates.takeIf { count > 0 }
 
     return NavigationDestination(tab, stringResource(tab.label), tab.outline, tab.icon, count = count,

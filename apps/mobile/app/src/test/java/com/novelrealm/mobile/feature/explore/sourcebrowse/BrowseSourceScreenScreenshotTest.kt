@@ -12,6 +12,7 @@ import com.novelrealm.mobile.core.data.source.browse.SourceBrowseRepository
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.networkNovel
 import com.novelrealm.mobile.core.preference.library.LibraryPreferences
@@ -68,7 +69,7 @@ class BrowseSourceScreenScreenshotTest {
             rows.novels.update(NovelUpdate(kept.id) { favoriteAt = Instant.fromEpochMilliseconds(1) })
         }
 
-        val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+        val repository = SourceBrowseRepository(BrowsedSites(registry, preferences), rows.browsed,
             sites)
         val route = SavedStateHandle(mapOf("sourceId" to sourceId))
 
@@ -91,9 +92,9 @@ class BrowseSourceScreenScreenshotTest {
         val gone = SiteDefinition(schema = 1, revision = 1, minAppEngine = 1, key = "lumiere",
             name = "Lumière Nocturne", language = "fr", baseUrl = "https://lumiere.example.org", kotlin = "Lumiere")
 
-        runBlocking { rows.sources.storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(gone))) }
+        runBlocking { rows.sources.store(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(gone)).rows()) }
 
-        val repository = SourceBrowseRepository(BrowsedSites(registry, extensions.index, preferences), rows.browsed,
+        val repository = SourceBrowseRepository(BrowsedSites(registry, preferences), rows.browsed,
             sites)
 
         runBlocking { extensions.index.current() }

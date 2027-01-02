@@ -3,6 +3,7 @@ package com.novelrealm.module.catalog.sheet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -163,6 +164,32 @@ class SheetValidatorTest {
         SheetReportRequest report = report("legacy", "en", "saga", "saga/1");
 
         assertThatThrownBy(() -> validator.validated(report)).isInstanceOf(UnknownSourceException.class);
+    }
+
+    @Test
+    void keepsAReportOfARepositoryAsItsExtensionGivesItWithoutAskingTheIndex() {
+        List<SheetChapterRequest> chapters = Stream.of("https://example.org/book?id=4&c=1", " 2 ", "", "3\n4",
+                "5".repeat(513), "/a|b").map(address -> new SheetChapterRequest(address, "One", null, null)).toList();
+
+        SheetReportRequest validated = validator.validated(new SheetReportRequest("lnreader:royalroad",
+                "https://example.org/book?id=4", "all", "Saga", null, "https://anywhere.example/c.jpg", null, chapters));
+
+        assertThat(validated.source()).isEqualTo("lnreader:royalroad");
+        assertThat(validated.address()).isEqualTo("https://example.org/book?id=4");
+        assertThat(validated.language()).isEqualTo("all");
+        assertThat(validated.coverUrl()).isEqualTo("https://anywhere.example/c.jpg");
+        assertThat(validated.chapters()).extracting(SheetChapterRequest::address)
+                .containsExactly("https://example.org/book?id=4&c=1", " 2 ", "/a|b");
+        assertThat(validator.pageOf("lnreader:royalroad", " 2 ")).isEqualTo(new SourcePage("lnreader:royalroad", " 2 "));
+        verifyNoInteractions(extensionIndex);
+    }
+
+    @Test
+    void refusesAReportOfARepositoryWhosePageHasNoAddressOnOneLine() {
+        SheetReportRequest page = report("lnreader:royalroad", "en", "novel\nabc", "1");
+
+        assertThatThrownBy(() -> validator.validated(page)).isInstanceOfSatisfying(ApiException.class,
+                refused -> assertThat(refused.code().name()).isEqualTo("ADDRESS_NOT_ON_SOURCE"));
     }
 
     private static SheetReportRequest covered(String cover) {

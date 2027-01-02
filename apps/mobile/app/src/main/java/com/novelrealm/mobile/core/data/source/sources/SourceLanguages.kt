@@ -29,13 +29,9 @@ object SourceLanguages {
     const val PINNED = "pinned"
 
     /** The sites of several languages first, then the languages by their own name. */
-    val order: Comparator<String> = Comparator { first, second ->
-        when {
-            first == MULTI -> -1
-            second == MULTI -> 1
-            else -> displayName(first).compareTo(displayName(second))
-        }
-    }
+    val order: Comparator<String> = compareBy<String> { it != MULTI }.thenBy(::displayName).thenBy { it }
+
+    fun enabledFirst(enabled: Set<String>): Comparator<String> = compareBy<String> { it !in enabled }.then(order)
 
     /** [language] named in itself, as « Français » or « English ». */
     fun displayName(language: String): String {

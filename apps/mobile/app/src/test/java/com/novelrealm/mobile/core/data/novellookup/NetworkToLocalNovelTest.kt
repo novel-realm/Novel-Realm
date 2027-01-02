@@ -5,6 +5,7 @@ import com.novelrealm.mobile.core.data.novel.NovelRepository
 import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.database.DatabaseFixture
 import com.novelrealm.mobile.core.database.networkNovel
@@ -53,7 +54,7 @@ class NetworkToLocalNovelTest {
     fun aNovelOfALanguageVariantIsStoredUnderItsFamily() = runTest {
         val fixture = DatabaseFixture.open()
 
-        SourceRepository(fixture.handler).storeCatalog(CATALOG)
+        SourceRepository(fixture.handler).store(CATALOG.rows())
 
         val fromVariant = interactor(fixture)(networkNovel(sourceId = HttpSource.generateId(VARIANT)))
         val fromOriginal = interactor(fixture)(networkNovel(sourceId = HttpSource.generateId(ORIGINAL)))
@@ -68,7 +69,7 @@ class NetworkToLocalNovelTest {
         val fixture = DatabaseFixture.open()
         val variant = HttpSource.generateId(VARIANT)
 
-        SourceRepository(fixture.handler).storeCatalog(CATALOG)
+        SourceRepository(fixture.handler).store(CATALOG.rows())
 
         val stored = fixture.novel(sourceId = HttpSource.generateId(ORIGINAL))
 

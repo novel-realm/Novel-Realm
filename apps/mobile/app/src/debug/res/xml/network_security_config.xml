@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The debug build may reach a development API at any address in plain http, a LAN address over Wi-Fi included; the
-     other builds keep the stricter configuration of src/main. -->
+<!-- As the configuration of src/main, for a build that also talks to a development API at a LAN address, over Wi-Fi:
+     what a debug build changes of the network goes here, and never reaches a release. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

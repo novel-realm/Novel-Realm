@@ -18,13 +18,14 @@ val LONGEST_WAIT_IN_RUN: Duration = 8.seconds
 /**
  * How long to wait before the next attempt at a chapter whose text failed with [error] after [attempts] attempts:
  * 2, 4 then 8 seconds, and at least as long as the site asked. Null when no attempt can help: the chapter is locked,
- * gone, made of images, or behind a check only the member can pass.
+ * gone, without text, made of images, or behind a check only the member can pass.
  */
 fun retryDelay(error: ApiResult.Error, attempts: Int): Duration? {
     val backoff = (2L shl attempts).seconds
 
     return when (error.siteFailure) {
-        SiteFailure.LOCKED, SiteFailure.NOT_FOUND, SiteFailure.IMAGES_ONLY, SiteFailure.CHALLENGE -> null
+        SiteFailure.LOCKED, SiteFailure.NOT_FOUND, SiteFailure.NO_TEXT, SiteFailure.IMAGES_ONLY,
+        SiteFailure.CHALLENGE -> null
         SiteFailure.RATE_LIMITED -> maxOf(backoff, error.retryAfter ?: Duration.ZERO)
         SiteFailure.DOWN, null -> backoff
     }

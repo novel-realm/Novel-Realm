@@ -17,6 +17,7 @@
 package com.novelrealm.mobile.core.data.source.http
 
 import com.novelrealm.mobile.core.data.source.catalogue.PageChangedException
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareInterceptor
 import com.novelrealm.mobile.core.sitenetwork.cloudflare.isChallenge
 import com.novelrealm.mobile.core.sitenetwork.sites.CloudflareChallengeException
 import com.novelrealm.mobile.core.sitenetwork.sites.SiteException
@@ -44,15 +45,11 @@ import okhttp3.Response
 /** A page of a site stays fresh ten minutes in the cache of a client that has one. */
 val DEFAULT_CACHE_CONTROL: CacheControl = CacheControl.Builder().maxAge(10.minutes).build()
 
+// OkHttp fails on its own thread. Capture the stack of the caller before handing the request to it.
 private suspend fun Call.await(callStack: Array<StackTraceElement>): Response {
     currentCoroutineContext()[SiteFetches]?.record(request().url)
 
-    return awaitAnswer(callStack)
-}
-
-// OkHttp fails on its own thread: the stack of the caller, captured before the call, keeps the trace useful.
-private suspend fun Call.awaitAnswer(callStack: Array<StackTraceElement>): Response =
-    suspendCancellableCoroutine { continuation ->
+    return suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation { cancel() }
         enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
@@ -64,6 +61,7 @@ private suspend fun Call.awaitAnswer(callStack: Array<StackTraceElement>): Respo
             }
         })
     }
+}
 
 // The stack of the caller, kept so that a failure of the call says which request of the source sent it.
 private const val CALLER = "The request was sent from here"
@@ -86,15 +84,16 @@ suspend fun Call.await(): Response = await(Exception(CALLER).stackTrace)
  */
 suspend fun Call.awaitSuccess(): Response {
     val callStack = Exception(CALLER).stackTrace
-    val response = await(callStack)
 
-    if (!response.isSuccessful) {
-        response.close()
+    return await(callStack).requireSuccess(callStack)
+}
 
-        throw response.failure().apply { stackTrace = callStack }
-    }
+private fun Response.requireSuccess(callStack: Array<StackTraceElement>): Response {
+    if (isSuccessful) return this
 
-    return response
+    close()
+
+    throw failure().apply { stackTrace = callStack }
 }
 
 /** Why this answer, whose code is outside 2xx, gives no page: a challenge of Cloudflare, or its code. */
@@ -106,9 +105,11 @@ internal fun Response.failure(): SiteException {
 
 /** Sends [request] as built, failing with [HttpException] on a code outside 2xx when [ensureSuccess]. */
 suspend fun OkHttpClient.call(request: Request, ensureSuccess: Boolean = true): Response {
-    val call = newCall(request)
+    val checks = interceptors.firstNotNullOfOrNull { (it as? CloudflareInterceptor)?.checks }
+    val callStack = Exception(CALLER).stackTrace
+    val response = if (checks == null) newCall(request).await(callStack) else checkedResponse(request, checks).second
 
-    return if (ensureSuccess) call.awaitSuccess() else call.await()
+    return if (ensureSuccess) response.requireSuccess(callStack) else response
 }
 
 suspend fun OkHttpClient.get(

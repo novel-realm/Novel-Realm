@@ -12,16 +12,21 @@
 // and the data kept in memory once the file is read in that scope.
 package com.novelrealm.mobile.core.data.source.theme
 
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
+import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -33,14 +38,18 @@ private val FRESH_FOR = 3.days
  * The data a source builds its filters from, such as the genres of its site, kept in [file] between two launches and
  * in memory while the app runs: the file is read once in [scope], so that [read], which the screens call on the main
  * thread, never touches the disk. The data is fetched again in [scope] when older than three days, and no more after
- * three failures in a row, until the next launch.
+ * three failures in a row, until the next launch. A refused browser check leaves that count unchanged.
  */
 class FilterDataCache(
     private val file: File,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val fetching = AtomicBoolean(false)
+    private enum class Outcome { READY, CHECK_REQUIRED, FAILED }
+
+    private class Refresh(val unattended: Boolean, val result: Deferred<Outcome>)
+
+    private var fetching: Refresh? = null
     private val failures = AtomicInteger(0)
     private val stored = AtomicReference<Stored?>(null)
     private val loading: Job = scope.launch { stored.compareAndSet(null, readFile()) }
@@ -56,27 +65,44 @@ class FilterDataCache(
         stored.get()?.let { Kept(it.data, fresh = clock() - it.savedAt <= FRESH_FOR.inWholeMilliseconds) }
 
     /**
-     * Fetches the data in the background with [fetch], unless a fetch runs, too many failed or the file is fresh; data
-     * the source cannot read is fetched again by [force], however fresh.
+     * Only the check policy follows the caller into the app scope. A visit during a silent search can use its
+     * result, but if the site still requires a check the visit gets one chance to ask the member.
      */
-    fun refresh(force: Boolean = false, fetch: suspend () -> JsonElement): Job? {
-        if (failures.get() >= MAX_FAILED_FETCHES || !fetching.compareAndSet(false, true)) return null
+    suspend fun refresh(force: Boolean = false, fetch: suspend () -> JsonElement): Job? {
+        val unattended = currentCoroutineContext()[Unattended.Key]
 
-        return scope.launch {
-            try {
-                refreshAfterLoading(force, fetch)
-            } finally {
-                fetching.set(false)
+        return synchronized(this) {
+            val running = fetching?.takeIf { it.result.isActive }
+            val visitDuringSearch = running?.unattended == true && unattended == null
+
+            if (failures.get() >= MAX_FAILED_FETCHES || running != null && !visitDuringSearch) return null
+
+            val result = scope.async(unattended ?: EmptyCoroutineContext) {
+                when (val previous = running?.result?.await()) {
+                    null, Outcome.CHECK_REQUIRED -> refreshAfterLoading(force, fetch)
+                    else -> previous
+                }
             }
+
+            fetching = Refresh(unattended != null, result)
+            result
         }
     }
 
-    private suspend fun refreshAfterLoading(force: Boolean, fetch: suspend () -> JsonElement) {
+    private suspend fun refreshAfterLoading(force: Boolean, fetch: suspend () -> JsonElement): Outcome {
         loading.join()
 
-        if (!force && read()?.fresh == true) return
+        if (!force && read()?.fresh == true) return Outcome.READY
 
-        if (fetched(fetch)) failures.set(0) else failures.incrementAndGet()
+        val result = fetched(fetch)
+
+        when (result) {
+            Outcome.READY -> failures.set(0)
+            Outcome.FAILED -> failures.incrementAndGet()
+            Outcome.CHECK_REQUIRED -> Unit
+        }
+
+        return result
     }
 
     private fun readFile(): Stored? = try {
@@ -88,15 +114,17 @@ class FilterDataCache(
     }
 
     // A source that fails to read its site must not bring the app down: its filters stay those it has without data.
-    private suspend fun fetched(fetch: suspend () -> JsonElement): Boolean = try {
+    private suspend fun fetched(fetch: suspend () -> JsonElement): Outcome = try {
         write(fetch())
-        true
+        Outcome.READY
+    } catch (_: BrowserCheckException) {
+        Outcome.CHECK_REQUIRED
     } catch (_: IOException) {
-        false
+        Outcome.FAILED
     } catch (_: IllegalArgumentException) {
-        false
+        Outcome.FAILED
     } catch (_: IllegalStateException) {
-        false
+        Outcome.FAILED
     }
 
     private fun write(data: JsonElement) {

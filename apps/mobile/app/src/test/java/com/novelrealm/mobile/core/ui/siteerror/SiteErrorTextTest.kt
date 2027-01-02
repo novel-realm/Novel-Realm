@@ -1,6 +1,7 @@
 package com.novelrealm.mobile.core.ui.siteerror
 
 import com.novelrealm.mobile.R
+import com.novelrealm.mobile.core.data.extension.engine.ExtensionException
 import com.novelrealm.mobile.core.data.source.http.HttpException
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
@@ -47,6 +48,14 @@ class SiteErrorTextTest {
             siteErrorText(SiteException(PAGE, "no chapter list")))
         assertEquals(UiText.Resource(R.string.error_site_connection_message), siteErrorText(IOException("offline")))
         assertEquals(UiText.Resource(R.string.error_site_failed_message), siteErrorText(IllegalStateException("parse")))
+    }
+
+    @Test
+    fun anExtensionSaysWhatIsWrongInTheWordsOfItsAuthor() {
+        val words = "Log in on the site first"
+
+        assertEquals(UiText.Raw(words), siteErrorText(ExtensionException(words)))
+        assertEquals(UiText.Resource(R.string.error_site_failed_message), siteErrorText(ExtensionException("")))
     }
 
     @Test

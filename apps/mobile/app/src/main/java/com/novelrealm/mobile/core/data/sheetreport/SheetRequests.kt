@@ -33,15 +33,12 @@ internal object SheetLimits {
 
 private const val SECURE_SCHEME = "https://"
 private const val SCHEME_RELATIVE = "//"
-private val WEB_ROOTS = listOf("http://", SECURE_SCHEME, SCHEME_RELATIVE)
-
-/** What ends the host of an address: its path, or its query or fragment when it has none. */
-private val PAGE_STARTS = charArrayOf('/', '?', '#')
 
 /**
- * A novel of the phone as the server keeps it: the [novel] at its address on the source of the site file [siteKey], in
- * [language], and the [chapters] to report, rows of the phone in any order. [joinWorkId] is the server's work of the
- * novel a migration moved here from, which a first report joins as another edition (card 311).
+ * A novel of the phone as the server keeps it: the [novel] at its address on the source [siteKey], the key of a site
+ * file or the fixed name of an extension, in [language], and the [chapters] to report, rows of the phone in any order.
+ * [joinWorkId] is the server's work of the novel a migration moved here from, which a first report joins as another
+ * edition (card 311).
  */
 data class SourceSheet(
     val siteKey: String,
@@ -52,11 +49,12 @@ data class SourceSheet(
 )
 
 /**
- * The work the server keeps for a reported sheet, the novel its page opens, and the edition of that source, with the
+ * The work the server keeps for a reported sheet, the novel its page opens, and the edition of that [source], with the
  * server's id and number of each reported chapter by its address as the server keeps it ([addressOf]). [created] says
  * the report created the work, which no member has read yet.
  */
 data class ReportedSheet(
+    val source: String,
     val novelId: Long,
     val editionId: Long,
     val chapterIds: Map<String, Long> = emptyMap(),
@@ -65,33 +63,18 @@ data class ReportedSheet(
 ) {
 
     /** The server's id of the chapter the source lists at [url], once reported. */
-    fun chapterIdOf(url: String): Long? = chapterIds[addressOf(url)]
+    fun chapterIdOf(url: String): Long? = chapterIds[addressOf(source, url)]
 
     /** The number the server gives the chapter the source lists at [url], once reported. */
-    fun numberOf(url: String): Int? = numbers[addressOf(url)]
-}
-
-/**
- * The address of a page as the server keeps it: a source's address of a page of its site, without the scheme and host
- * the server strips from it, so that a page asked about or found in a report's answer is named as the server names it.
- */
-fun addressOf(url: String): String {
-    val scheme = WEB_ROOTS.firstOrNull { url.startsWith(it, ignoreCase = true) } ?: return url
-    val page = url.indexOfAny(PAGE_STARTS, scheme.length)
-
-    return when {
-        page < 0 -> "/"
-        url[page] == '/' -> url.substring(page)
-        else -> "/" + url.substring(page)
-    }
+    fun numberOf(url: String): Int? = numbers[addressOf(source, url)]
 }
 
 /**
  * The reports of [this] sheet: the chapters in reading order, oldest first as the server numbers them, in calls of at
  * most [SheetLimits.CHAPTERS_PER_CALL]; every call carries the fields of the novel, so that any of them can go alone.
  * The site lists the newest first, so the reading order is the site's order read backwards. The addresses go as the
- * source gives them, which the server reduces to the path on the site's host; on another host it refuses the novel, or
- * leaves the chapter out.
+ * source gives them: the server keeps those of an extension so, and reduces those of a site to the path on its host; on
+ * another host it refuses the novel, or leaves the chapter out.
  */
 internal fun SourceSheet.requests(): List<SheetReportRequest> {
     val chapters = chapters.sortedByDescending { it.sourceOrder }
@@ -130,14 +113,14 @@ private fun secureCover(url: String): String? {
 }
 
 /**
- * The work and the edition of the reports of one sheet, with the id and the number of each of its chapters by address;
- * the first call is the one that creates the work.
+ * The work and the edition of the reports of one sheet of [source], with the id and the number of each of its chapters
+ * by address; the first call is the one that creates the work.
  */
-internal fun List<SheetReportResponse>.reportedSheet(): ReportedSheet {
+internal fun List<SheetReportResponse>.reportedSheet(source: String): ReportedSheet {
     val last = last()
     val chapters = flatMap { it.chapters }
 
-    return ReportedSheet(last.novelId, last.editionId, chapters.associate { it.address to it.id },
+    return ReportedSheet(source, last.novelId, last.editionId, chapters.associate { it.address to it.id },
         chapters.associate { it.address to it.chapterNumber }, first().created)
 }
 

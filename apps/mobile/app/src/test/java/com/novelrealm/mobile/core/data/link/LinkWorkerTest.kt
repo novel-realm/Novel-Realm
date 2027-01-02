@@ -21,6 +21,7 @@ import com.novelrealm.mobile.core.data.source.definition.SiteDefinition
 import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.novel.SChapter
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.rows
 import com.novelrealm.mobile.core.data.sourcedb.SourceRepository
 import com.novelrealm.mobile.core.data.syncschedule.profileJobTag
 import com.novelrealm.mobile.core.database.DatabaseFixture
@@ -28,11 +29,13 @@ import com.novelrealm.mobile.core.database.chapters
 import com.novelrealm.mobile.core.database.networkChapter
 import com.novelrealm.mobile.core.database.novel
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -155,17 +158,56 @@ class LinkWorkerTest {
     }
 
     @Test
+    fun aNovelOfAnExtensionIsReportedAndNamedAtTheAddressesItsExtensionGives() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.fixture.novel()
+        val source = PagedSource(listOf(listOf(SChapter("https://alpha.example.org/c/2", "Two", 2f),
+            SChapter("https://alpha.example.org/c/1", "One", 1f))))
+        val unattended = mutableListOf<Boolean>()
+
+        source.beforePage = { unattended += currentCoroutineContext()[Unattended.Key] != null }
+
+        val lane = LaneFixture(harness, FakeSheets(), source, LaneSite("lnreader:alpha", "all", source))
+
+        lane.report(novel.id)
+
+        val report = lane.api.reports.single()
+        val linked = lane.links.getChapterLinks(novel.id).map { it.serverChapterId }
+
+        assertEquals("lnreader:alpha" to "all", report.source to report.language)
+        assertEquals(listOf("https://alpha.example.org/c/1", "https://alpha.example.org/c/2"),
+            report.chapters.map { it.address })
+        assertEquals(setOf(FakeSheets.idOf("/1"), FakeSheets.idOf("/2")), linked.toSet())
+        assertEquals(listOf(true), unattended)
+    }
+
+    @Test
+    fun aNovelOnAServerOfTheReaderStaysPrivateWithNoReportAndNeverWakesTheLane() = runTest {
+        val harness = ChapterSyncHarness(DatabaseFixture.open())
+        val novel = harness.listedBefore(harness.fixture.novel())
+        val source = PagedSource(emptyList())
+        val lane = LaneFixture(harness, FakeSheets(), source, LaneSite("lnreader:home", "en", source, personal = true))
+
+        // Asked again as the member opens its reviews, it stays as it is
+        repeat(2) { lane.report(novel.id) }
+
+        assertEquals(LinkStanding.PERSONAL, harness.fixture.standing(novel.id, FLOW_START + 9_999.days))
+        assertNull(lane.jobs.nextAt())
+        assertEquals(0, lane.api.reports.size)
+    }
+
+    @Test
     fun aDeltaCarriesOnlyTheChaptersNewerThanTheLastLinkedOne() {
         val rows = listOf(row(4, 0), row(3, 1), row(2, 2), row(1, 3))
 
-        assertEquals(listOf(4L), chaptersToReport(rows, linked = setOf(3, 2, 1)).map { it.id })
+        assertEquals(listOf(4L), chaptersToReport("paged", rows, linked = setOf(3, 2, 1)).map { it.id })
     }
 
     @Test
     fun aChapterInsertedMidListSendsTheCompleteListAgain() {
         val rows = listOf(row(3, 0), row(5, 1), row(2, 2), row(1, 3), row(9, 4, provisional = true))
 
-        assertEquals(listOf(3L, 5L, 2L, 1L), chaptersToReport(rows, linked = setOf(3, 2, 1)).map { it.id })
+        assertEquals(listOf(3L, 5L, 2L, 1L), chaptersToReport("paged", rows, linked = setOf(3, 2, 1)).map { it.id })
     }
 
     @Test
@@ -173,8 +215,8 @@ class LinkWorkerTest {
         val tooLong = row(2, 2).copy(url = "/" + "c".repeat(512))
         val rows = listOf(row(4, 0), row(3, 1), tooLong, row(1, 3))
 
-        assertEquals(listOf(4L, 3L, 1L), chaptersToReport(rows, linked = emptySet()).map { it.id })
-        assertEquals(listOf(4L), chaptersToReport(rows, linked = setOf(3, 1)).map { it.id })
+        assertEquals(listOf(4L, 3L, 1L), chaptersToReport("paged", rows, linked = emptySet()).map { it.id })
+        assertEquals(listOf(4L), chaptersToReport("paged", rows, linked = setOf(3, 1)).map { it.id })
     }
 
     @Test
@@ -294,7 +336,7 @@ class LinkWorkerTest {
             language = "en", baseUrl = "https://paged.example.org", kotlin = "Paged")
         val installed = HttpSource.generateId("paged")
 
-        SourceRepository(fixture.handler).storeCatalog(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)))
+        SourceRepository(fixture.handler).store(ExtensionCatalog.EMPTY.copy(revision = 1, sites = listOf(site)).rows())
 
         val forgotten = fixture.novel("Forgotten", sourceId = installed)
         val waiting = fixture.novel("Waiting", sourceId = installed)

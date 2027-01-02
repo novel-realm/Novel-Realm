@@ -10,13 +10,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.core.util.Consumer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -47,6 +49,7 @@ import com.novelrealm.mobile.feature.auth.stage.AuthScreen
 import com.novelrealm.mobile.feature.profile.visit.PublicProfileRoute
 import com.novelrealm.mobile.feature.reader.chapter.ReaderRoute
 import com.novelrealm.mobile.feature.socialfeed.post.PostRoute
+import com.novelrealm.mobile.feature.webview.check.SiteCheckScreen
 import java.net.URI
 
 /**
@@ -63,7 +66,7 @@ fun AppRootScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val update by updateViewModel.uiState.collectAsStateWithLifecycle()
-    val socialLink = rememberSocialLink()
+    val (appLink, consumeLink) = rememberAppLink(uiState.accountId)
     val darkTheme = when (uiState.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -89,8 +92,8 @@ fun AppRootScreen(
                 ReportPanel(uiState.accountId)
                 AppNavHost(RootNavigation(
                     onLogout = discardNavigation,
-                    socialLink = socialLink.value,
-                    consumeLink = { socialLink.value = null },
+                    appLink = appLink,
+                    consumeLink = consumeLink,
                     pendingTarget = uiState.pendingTarget,
                     openNotice = { viewModel.onAction(AppRootAction.OpenNotification(it)) },
                     onOpenTarget = { target -> viewModel.onAction(AppRootAction.NotificationOpened(target)) },
@@ -100,6 +103,7 @@ fun AppRootScreen(
             val terms by viewModel.terms.collectAsStateWithLifecycle()
             terms?.let { CommunityTermsPanel(it, viewModel::acceptRules) }
 
+            SiteCheckScreen()
             AppUpdatePanel()
             NotificationPermissionPanel(canAsk = uiState.isSignedIn && update.offer == null)
         }
@@ -151,17 +155,33 @@ internal fun socialDestination(value: String): Any? {
     }
 }
 
+/** The link of the repository a `novelrealm://add-repo?url=` link offers, Mihon's `tachiyomi://add-repo?url=`. */
+internal fun offeredRepository(value: String): String? =
+    value.toUri().takeIf { it.scheme == "novelrealm" && it.host == "add-repo" }?.getQueryParameter("url")
+        ?.takeIf(String::isNotBlank)
+
+/**
+ * The link that opened the app, until the navigation follows it, and what forgets it then. A sign-in starts the task
+ * again a moment later, which would close the page of the link: once [accountId] changes, the link waits on the intent
+ * of the activity for the new task to follow it.
+ */
 @Composable
-internal fun rememberSocialLink(): MutableState<String?> {
+internal fun rememberAppLink(accountId: Long?): Pair<String?, () -> Unit> {
     val activity = LocalActivity.current as? ComponentActivity
-    val link = rememberSaveable { mutableStateOf(activity?.intent?.socialLink()) }
+    val openedFor = remember { accountId }
+    var link by rememberSaveable { mutableStateOf(activity?.intent?.appLink()) }
+
     DisposableEffect(activity) {
-        val listener = Consumer<Intent> { intent -> intent.socialLink()?.let { link.value = it } }
+        val listener = Consumer<Intent> { intent -> intent.appLink()?.let { link = it } }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }
 
-    return link
+    SideEffect(activity, link) { activity?.intent?.data = link?.toUri() }
+
+    return link.takeIf { accountId == openedFor } to { link = null }
 }
 
-private fun Intent.socialLink() = dataString?.takeIf { action == Intent.ACTION_VIEW && socialDestination(it) != null }
+private fun Intent.appLink() = dataString?.takeIf { link ->
+    action == Intent.ACTION_VIEW && (socialDestination(link) != null || offeredRepository(link) != null)
+}

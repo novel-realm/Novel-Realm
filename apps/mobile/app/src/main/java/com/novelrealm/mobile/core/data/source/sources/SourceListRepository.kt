@@ -10,14 +10,13 @@
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/domain/source/interactor/GetEnabledSources.kt,
 // GetLanguagesWithSources.kt, ToggleSource.kt, ToggleSourcePin.kt and ToggleLanguage.kt, and
 // app/src/main/java/eu/kanade/domain/extension/interactor/GetExtensionSources.kt.
-// Modified for Novel Realm: one repository over the registry of the added extensions, with no stub sources; the
-// sources of an extension are those built from its site file.
+// Modified for Novel Realm: one registry for the sites of the index and installed extensions, without stub sources.
 package com.novelrealm.mobile.core.data.source.sources
 
 import com.novelrealm.mobile.core.data.source.catalogue.CatalogueSource
-import com.novelrealm.mobile.core.data.source.definition.ContentRating
-import com.novelrealm.mobile.core.data.source.index.ExtensionIcon
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
+import com.novelrealm.mobile.core.data.source.setting.ConfigurableSource
+import com.novelrealm.mobile.core.data.source.siteicon.SiteIcon
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.getAndSet
 import com.novelrealm.mobile.core.preference.store.toggle
@@ -26,18 +25,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** The sources of the extensions the member added, and the choices that filter them: languages, pins, hidden ones. */
+/**
+ * The sources of the extensions the member added, less those the content filter leaves out, and the choices that filter
+ * them: languages, pins, hidden ones.
+ */
 class SourceListRepository(private val registry: SourceRegistry, private val preferences: SourcePreferences) {
 
-    private val sources: Flow<List<Pair<CatalogueSource, ExtensionIcon?>>> =
-        combine(registry.sources, registry.icons) { sources, icons -> sources.values.map { it to icons[it.id] } }
+    val enabledLanguages = preferences.enabledLanguages.changes()
+    private val hiddenSources = preferences.disabledSources.changes()
+    private val filter = combine(enabledLanguages, hiddenSources, preferences.contentFilters(), ::SourceFilter)
 
-    val hiddenRatings: Flow<Set<ContentRating>> = preferences.hiddenRatings.changes()
+    private val sources: Flow<List<Pair<CatalogueSource, SiteIcon?>>> =
+        combine(registry.sources, registry.icons, filter) { sources, icons, filter ->
+            sources.values.filter { filter.loads(it, registry) }.map { it to icons[it.id] }
+        }
 
-    val hideInLibraryItems: Flow<Boolean> = preferences.hideInLibraryItems.changes()
-
-    private val filter: Flow<SourceFilter> = combine(preferences.enabledLanguages.changes(),
-        preferences.disabledSources.changes(), hiddenRatings, ::SourceFilter)
+    private val extensionSources = combine(hiddenSources, sources) { hidden, sources ->
+        sources.map { (source, icon) ->
+            ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden,
+                configurable = source is ConfigurableSource)
+        }
+    }
 
     /**
      * Mihon's `GetEnabledSources`: the sources of the enabled languages that are not hidden, by name, and the one used
@@ -59,36 +67,24 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
      * Mihon's `GetLanguagesWithSources`: every source by language, the enabled languages first, the hidden sources
      * last in theirs.
      */
-    val languagesWithSources: Flow<Map<String, List<SourceEntry>>> = combine(
-        preferences.enabledLanguages.changes(),
-        preferences.disabledSources.changes(),
-        sources,
-    ) { languages, hidden, sources ->
-        sources.map { (source, icon) -> source.entry(emptySet(), icon) }
-            .sortedWith(compareBy<SourceEntry> { it.id.toString() in hidden }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-            .groupBy { it.lang }
-            .toSortedMap(compareBy<String> { it !in languages }.then(SourceLanguages.order))
+    val languagesWithSources: Flow<Map<String, List<ExtensionSource>>> =
+        combine(enabledLanguages, extensionSources) { languages, sources ->
+            sources.sortedWith(compareBy<ExtensionSource> { !it.enabled }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.source.name })
+                .groupBy { it.source.lang }
+                .toSortedMap(SourceLanguages.enabledFirst(languages))
+        }
+
+    /** Whether an added extension gives a source, shown or not: when none shows, the languages hide them all. */
+    val hasSources: Flow<Boolean> = sources.map { it.isNotEmpty() }.distinctUntilChanged()
+
+    /** The switches on the details of [key] reflect the same choices as the language filter. */
+    fun sourcesOf(key: String): Flow<List<ExtensionSource>> = extensionSources.map { sources ->
+        sources.filter { registry.cardOf(it.source.id)?.key == key }
     }.distinctUntilChanged()
 
-    /** Whether an added extension gives a source, shown or not: when none shows, the filter hides them all. */
-    val hasSources: Flow<Boolean> = registry.sources.map { it.isNotEmpty() }.distinctUntilChanged()
-
-    val enabledLanguages: Flow<Set<String>> = preferences.enabledLanguages.changes()
-
-    val hiddenSources: Flow<Set<String>> = preferences.disabledSources.changes()
-
-    /**
-     * Mihon's `GetExtensionSources`: the sources built from the site file of the extension [key], each with whether
-     * the Sources tab shows it, the switch of the details of the extension.
-     */
-    fun sourcesOf(key: String): Flow<List<ExtensionSource>> =
-        combine(preferences.disabledSources.changes(), sources) { hidden, sources ->
-            sources.filter { (source, _) -> registry.siteOf(source.id)?.key == key }
-                .map { (source, icon) ->
-                    ExtensionSource(source.entry(emptySet(), icon), enabled = source.id.toString() !in hidden)
-                }
-        }.distinctUntilChanged()
+    /** The source [sourceId] when it has settings of its own, null when it has none or is no longer there. */
+    suspend fun configurable(sourceId: Long): ConfigurableSource? = registry.get(sourceId) as? ConfigurableSource
 
     /** Mihon's « Enable all » and « Disable all » of an extension: shows or hides each of [sourceIds]. */
     fun setShown(sourceIds: List<Long>, shown: Boolean) {
@@ -97,16 +93,9 @@ class SourceListRepository(private val registry: SourceRegistry, private val pre
         preferences.disabledSources.getAndSet { if (shown) it - ids else it + ids }
     }
 
-    fun toggleRating(rating: ContentRating) = preferences.hiddenRatings.toggle(rating)
-
-    fun toggleHideInLibrary() = preferences.hideInLibraryItems.toggle()
-
     fun togglePin(sourceId: Long) = preferences.pinnedSources.toggle(sourceId.toString())
 
     fun toggleHidden(sourceId: Long) = preferences.disabledSources.toggle(sourceId.toString())
 
     fun toggleLanguage(language: String) = preferences.enabledLanguages.toggle(language)
 }
-
-private fun CatalogueSource.entry(pinned: Set<String>, icon: ExtensionIcon?) =
-    SourceEntry(id, name, lang, supportsLatest, pinned = id.toString() in pinned, icon = icon)

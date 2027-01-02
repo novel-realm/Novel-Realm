@@ -219,7 +219,7 @@ class KeiSourceTest {
     }
 
     @Test
-    fun withoutDataToFetchTheFiltersAreThoseOfTheSource() {
+    fun withoutDataToFetchTheFiltersAreThoseOfTheSource() = runTest {
         assertEquals(emptyList<Any>(), source().getFilterList().list)
     }
 }

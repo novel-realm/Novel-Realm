@@ -22,7 +22,10 @@ package com.novelrealm.mobile.core.sitenetwork.sites
 
 import android.content.Context
 import com.novelrealm.mobile.core.network.UncaughtExceptionInterceptor
+import com.novelrealm.mobile.core.sitenetwork.checks.SiteChecks
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareCheck
 import com.novelrealm.mobile.core.sitenetwork.cloudflare.CloudflareInterceptor
+import com.novelrealm.mobile.core.sitenetwork.cloudflare.HiddenWebView
 import com.novelrealm.mobile.core.sitenetwork.dns.DohProvider
 import com.novelrealm.mobile.core.sitenetwork.dns.dnsOverHttps
 import com.novelrealm.mobile.core.sitenetwork.ratelimit.HostRateLimits
@@ -51,10 +54,10 @@ data class SiteNetworkConfig(
 )
 
 /**
- * Mihon's `NetworkHelper`, for the novel sites alone: the client the sources read the sites with, its cookies, shared
- * with every WebView, the budget of each host and the headers of each source. Nothing of the Novel Realm API rides on
- * it, neither the member's token nor the API's cookies, its language or its offline cache: the sites never see who
- * the member is. The DNS the member chose applies from the next start of the app, as in Mihon.
+ * Mihon's `NetworkHelper`, for the novel sites alone: the clients the sources read the sites with, their cookies,
+ * shared with every WebView, and the budget of each host. Nothing of the Novel Realm API rides on them, neither the
+ * member's token nor the API's cookies, its language or its offline cache: the sites never see who the member is. The
+ * DNS the member chose applies from the next start of the app, as in Mihon.
  */
 class SiteNetwork(private val config: SiteNetworkConfig) {
 
@@ -62,14 +65,30 @@ class SiteNetwork(private val config: SiteNetworkConfig) {
 
     val rateLimits = HostRateLimits()
 
-    val headers = SiteHeaders()
-
     val userAgent: SiteUserAgent get() = config.userAgent
 
-    // The order of Mihon: no exception but an IOException leaves the chain, every request has a user agent, and a
-    // challenge is solved before the budget of the host counts the request again. A source adds its own interceptors
-    // after these with `client.newBuilder()`.
-    val client: OkHttpClient by lazy {
+    internal val hiddenCheck by lazy {
+        val browser = HiddenWebView(config.context, cookieJar, config.userAgent::current)
+
+        CloudflareCheck(cookieJar, browser, config.log ?: {})
+    }
+
+    /** The index, repositories, files and images with no known source never ask for a page on screen. */
+    val client: OkHttpClient by lazy { sourceClient() }
+
+    /** The sources in the app read over HTTPS. Their calls can wait for the member in the calling coroutine. */
+    internal fun sourceClient(checks: SiteChecks? = null): OkHttpClient =
+        siteBuilder(checks).addNetworkInterceptor(HttpsOnlyInterceptor()).build()
+
+    /** An extension can read plain HTTP too. Its engine hands pages to the checks and its covers use raw calls. */
+    val extensionClient: OkHttpClient by lazy { siteBuilder(null).build() }
+
+    private fun siteBuilder(checks: SiteChecks?) = browser.newBuilder()
+        .addInterceptor(CloudflareInterceptor(hiddenCheck, checks))
+        .addInterceptor(RateLimitInterceptor(rateLimits))
+
+    // What both clients share, their connections and their cache included.
+    private val browser: OkHttpClient by lazy {
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -83,11 +102,7 @@ class SiteNetwork(private val config: SiteNetworkConfig) {
         config.log?.let { builder.addNetworkInterceptor(headersLogging(it)) }
         config.doh?.let(builder::dnsOverHttps)
 
-        builder
-            .addInterceptor(CloudflareInterceptor(config.context, cookieJar, config.userAgent::current,
-                config.log ?: {}))
-            .addInterceptor(RateLimitInterceptor(rateLimits))
-            .build()
+        builder.build()
     }
 }
 

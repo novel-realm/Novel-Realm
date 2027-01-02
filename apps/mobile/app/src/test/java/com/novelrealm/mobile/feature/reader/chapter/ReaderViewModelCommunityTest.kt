@@ -288,6 +288,24 @@ class ReaderViewModelCommunityTest {
     }
 
     @Test
+    fun aNovelOfAServerOfTheReaderIsToldToStayPrivateAndNothingAsksForItAgain() = runTest(main.dispatcher) {
+        seed()
+        session.onAuthenticated("token", "reader", 1L)
+
+        val viewModel = open(chapters[0])
+        val asked = bed.linkRequests
+
+        LinkJobRepository(bed.database.handler)
+            .recordFailure(novel.id, LinkFailure(nextAt = null, error = "private", refusedAt = Clock.System.now()))
+
+        val community = viewModel.uiState.value.community.community
+
+        assertEquals(Community.PERSONAL, community)
+        assertEquals(UiText.Resource(R.string.ui_community_link_personal), communityNotice(community))
+        assertEquals(asked, bed.linkRequests)
+    }
+
+    @Test
     fun aReportThatFailsEndsTheWaitWithARetryAndTheIdsStillSwitchTheCommunityOn() = runTest(main.dispatcher) {
         seed()
         session.onAuthenticated("token", "reader", 1L)

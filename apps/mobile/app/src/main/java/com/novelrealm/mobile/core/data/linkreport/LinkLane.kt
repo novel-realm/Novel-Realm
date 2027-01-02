@@ -15,14 +15,22 @@ import com.novelrealm.mobile.core.data.sheetreport.chaptersToReport
 import com.novelrealm.mobile.core.data.source.catalogue.Source
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.database.write.NovelWriteLocks
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.withContext
 
 /**
  * The site a novel is reported under: the [key] and language of the variant that listed it, else of its [family], the
- * key the novel is stored under, and its source when installed.
+ * key the novel is stored under, and its source when installed. Nothing is reported of a [personal] one.
  */
-class LaneSite(val key: String, val language: String, val source: Source?, val family: String = key)
+class LaneSite(
+    val key: String,
+    val language: String,
+    val source: Source?,
+    val family: String = key,
+    val personal: Boolean = false,
+)
 
 /**
  * What the link lane reads and writes, all on the open profile's database, the [sites] of its novels, and the work a
@@ -66,7 +74,8 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
 
     private suspend fun run(job: LinkJob) {
         // Whatever fails waits its turn again, or this job would hold back those behind it at each run
-        val outcome = sourceResult { report(job.novelId) }.getOrElse { LinkOutcome.Later(it.message.orEmpty()) }
+        val outcome = sourceResult { withContext(Unattended) { report(job.novelId) } }
+            .getOrElse { LinkOutcome.Later(it.message.orEmpty()) }
         val now = clock.now()
 
         when (outcome) {
@@ -80,27 +89,29 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
             }
             is LinkOutcome.Refused ->
                 parts.jobs.recordFailure(job.novelId, LinkFailure(LinkBackoff.refused(now), outcome.error, now))
+            LinkOutcome.Personal -> parts.jobs.recordFailure(job.novelId, LinkFailure(null, PERSONAL, now))
         }
     }
 
     private suspend fun report(novelId: Long): LinkOutcome {
         val novel = parts.novels.getNovelOrNull(novelId)
-        val sheet = novel?.let { sheetOf(it) }
+        val site = novel?.let { parts.sites(it) }
+        val sheet = if (novel == null || site == null || site.personal) null else sheetOf(novel, site)
 
         return when {
             novel == null -> LinkOutcome.Linked
+            site?.personal == true -> LinkOutcome.Personal
             sheet == null -> LinkOutcome.Later(NO_LIST)
             sheet.chapters.isEmpty() && parts.links.getNovelLink(novelId)?.serverEditionId != null -> LinkOutcome.Linked
             else -> reporter.report(novelId, sheet)
         }
     }
 
-    /** The sheet of [novel] once its site list is complete, with the chapters this report sends; null before. */
-    private suspend fun sheetOf(novel: Novel): SourceSheet? {
-        val site = parts.sites(novel)
-        val listed = site?.source?.let { completeList(novel, it) } ?: return null
+    /** The sheet of [novel] once its [site] list is complete, with the chapters this report sends; null before. */
+    private suspend fun sheetOf(novel: Novel, site: LaneSite): SourceSheet? {
+        val listed = site.source?.let { completeList(novel, it) } ?: return null
         val linked = parts.links.getChapterLinks(novel.id).mapTo(HashSet()) { it.chapterId }
-        val chapters = chaptersToReport(parts.chapters.getChaptersByNovelId(novel.id), linked)
+        val chapters = chaptersToReport(site.key, parts.chapters.getChaptersByNovelId(novel.id), linked)
 
         // A first report of a migration's target joins the work of the novel it was moved from
         val known = parts.links.getNovelLink(novel.id)?.serverNovelId != null
@@ -119,5 +130,6 @@ class LinkLane(private val parts: LinkLaneParts, api: SheetApi, locks: NovelWrit
 
     private companion object {
         const val NO_LIST = "The site list of the novel is not complete"
+        const val PERSONAL = "The novel is on a server of the reader"
     }
 }

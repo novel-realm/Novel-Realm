@@ -2,9 +2,11 @@ package com.novelrealm.mobile.core.data.link
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.novelrealm.mobile.core.database.profile.DatabaseHandler
-import kotlin.time.Instant
+import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.database.Link_job as LinkJobRow
+import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import com.novelrealm.mobile.core.designsystem.text.UiText
+import kotlin.time.Instant
 
 /**
  * Why a novel waits for its server ids. The lane takes the most urgent first: a community surface the member opened,
@@ -41,23 +43,40 @@ enum class LinkStanding {
 
     /** The server refused the novel. */
     REFUSED,
+
+    /** The novel is on a server of the reader: it stays private, and no report of it ever leaves. */
+    PERSONAL,
     ;
 
-    val refused: Boolean get() = this == REFUSED
+    /** Whether asking again brings the same answer. */
+    val refused: Boolean get() = this == REFUSED || this == PERSONAL
 
     /** Whether waiting longer brings the member nothing. */
     val failed: Boolean get() = this == DELAYED || refused
+
+    /** What every community surface says of a novel the server did not name. */
+    val notice: UiText
+        get() = UiText.Resource(
+            when (this) {
+                PERSONAL -> R.string.ui_community_link_personal
+                REFUSED -> R.string.ui_community_link_refused
+                else -> R.string.ui_community_link_pending
+            }
+        )
 
     companion object {
         /** The standing of the novel whose [job] the lane holds, null when it holds none. */
         fun of(job: LinkJobRow?, now: Instant): LinkStanding = when {
             job == null -> NONE
-            job.refused_at != null -> REFUSED
+            job.refused_at != null -> if (job.next_at == NEVER) PERSONAL else REFUSED
             job.last_error != null && job.next_at > now.toEpochMilliseconds() -> DELAYED
             else -> WAITING
         }
     }
 }
+
+/** The time of a novel the lane leaves alone until the member asks for it. */
+private const val NEVER = Long.MAX_VALUE
 
 /** A novel waiting in the link lane: why, from when, how many times it failed, and since when the server refuses it. */
 data class LinkJob(
@@ -70,10 +89,10 @@ data class LinkJob(
 )
 
 /**
- * A failed report: when the novel goes again, why, and since when the server refuses it, if it does. One the server
- * only asked to wait is not [counted], so that its next failure waits no longer for it.
+ * A failed report: when the novel goes again, null when it does not by itself, why, and since when it is refused, if it
+ * is. One the server only asked to wait is not [counted], so that its next failure waits no longer for it.
  */
-data class LinkFailure(val nextAt: Instant, val error: String, val refusedAt: Instant? = null,
+data class LinkFailure(val nextAt: Instant?, val error: String, val refusedAt: Instant? = null,
     val counted: Boolean = true)
 
 /** The novels of the link lane, on this device only: the sync never reads the table. */
@@ -97,14 +116,14 @@ class LinkJobRepository(private val handler: DatabaseHandler) {
         link_jobQueries.getDueJobs(now.toEpochMilliseconds(), limit).awaitAsList().map { it.toLinkJob() }
     }
 
-    /** When the next job is due, or null when the lane is empty. */
+    /** When the next job is due, or null when none goes by itself. */
     suspend fun nextAt(): Instant? = handler.await {
-        link_jobQueries.getNextAt().awaitAsOne().next_at?.let(Instant::fromEpochMilliseconds)
+        link_jobQueries.getNextAt().awaitAsOne().next_at?.takeIf { it != NEVER }?.let(Instant::fromEpochMilliseconds)
     }
 
     suspend fun recordFailure(novelId: Long, failure: LinkFailure) = handler.write {
         val queries = database.link_jobQueries
-        val nextAt = failure.nextAt.toEpochMilliseconds()
+        val nextAt = failure.nextAt?.toEpochMilliseconds() ?: NEVER
         val refusedAt = failure.refusedAt
 
         when {

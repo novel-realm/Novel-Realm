@@ -1,5 +1,7 @@
 package com.novelrealm.mobile.core.data.source.theme
 
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
+import com.novelrealm.mobile.core.sitenetwork.sites.BrowserCheckException
 import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.days
@@ -7,9 +9,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,6 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 private val GENRES = JsonArray(listOf(JsonPrimitive("action"), JsonPrimitive("fantasy")))
+private const val GENRES_URL = "https://example.org/genres"
 
 class FilterDataCacheTest {
 
@@ -56,6 +61,102 @@ class FilterDataCacheTest {
         now = file.lastModified() + 4.days.inWholeMilliseconds
 
         assertEquals(FilterDataCache.Kept(GENRES, fresh = false), cache.read())
+    }
+
+    @Test
+    fun refreshingStaleGenresCanAskForAPageWhenOpeningOneSite() = runTest {
+        val cache = cache()
+
+        cache.refresh { GENRES }?.join()
+        now = file.lastModified() + 4.days.inWholeMilliseconds
+
+        val refresh = checkNotNull(cache.refresh {
+            assertNull(currentCoroutineContext()[Unattended.Key])
+            JsonArray(listOf(JsonPrimitive("historical")))
+        })
+
+        refresh.join()
+
+        assertEquals(JsonArray(listOf(JsonPrimitive("historical"))), cache.read()?.data)
+        assertNull(currentCoroutineContext()[Unattended.Key])
+    }
+
+    @Test
+    fun threeRefusedChecksInSearchStillLetTheMemberLoadGenresOnTheSite() = runTest {
+        val cache = cache()
+        val requests = mutableListOf<Unattended?>()
+
+        withContext(Unattended) {
+            repeat(3) {
+                checkNotNull(cache.refresh {
+                    requests += currentCoroutineContext()[Unattended.Key]
+
+                    throw BrowserCheckException(GENRES_URL)
+                }).join()
+            }
+        }
+
+        assertEquals(List(3) { Unattended }, requests)
+        assertNull(cache.read())
+        checkNotNull(cache.refresh { GENRES }).join()
+        assertEquals(GENRES, cache.read()?.data)
+    }
+
+    @Test
+    fun aRefusedCheckDoesNotClearEarlierFailuresOrCountAsTheThird() = runTest {
+        val cache = cache()
+        val failing: suspend () -> JsonElement = { throw IOException("offline") }
+
+        repeat(2) { checkNotNull(cache.refresh(fetch = failing)).join() }
+        checkNotNull(cache.refresh { throw BrowserCheckException(GENRES_URL) }).join()
+
+        val third = cache.refresh(fetch = failing)
+
+        third?.join()
+
+        assertNotNull(third)
+        assertNull(cache.refresh { GENRES })
+    }
+
+    @Test
+    fun openingASiteDuringASilentRequestRetriesOnlyAfterARefusedCheck() = runTest {
+        val cache = cache()
+        val release = CompletableDeferred<Unit>()
+        val search = withContext(Unattended) {
+            cache.refresh {
+                release.await()
+
+                throw BrowserCheckException(GENRES_URL)
+            }
+        }
+
+        val visit = cache.refresh {
+            assertNull(currentCoroutineContext()[Unattended.Key])
+            GENRES
+        }
+
+        assertNull(cache.read())
+        release.complete(Unit)
+        search?.join()
+        visit?.join()
+
+        assertEquals(GENRES, cache.read()?.data)
+    }
+
+    @Test
+    fun aVisitUsesTheSuccessfulGenreRequestAlreadyStartedByTheSearch() = runTest {
+        val cache = cache()
+        val release = CompletableDeferred<JsonElement>()
+        var retries = 0
+        val search = withContext(Unattended) { cache.refresh { release.await() } }
+        val visit = cache.refresh { GENRES.also { retries++ } }
+
+        release.complete(GENRES)
+        search?.join()
+        visit?.join()
+
+        assertEquals(0, retries)
+        assertEquals(GENRES, cache.read()?.data)
     }
 
     @Test

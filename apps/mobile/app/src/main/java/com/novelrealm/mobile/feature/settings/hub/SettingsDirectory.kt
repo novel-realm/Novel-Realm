@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -28,6 +29,8 @@ internal val settingsDirectory = listOf(
         R.string.settings_reader_summary),
     SettingsEntry(Page.Downloads, R.string.settings_downloads_title, Icons.Outlined.Download,
         R.string.settings_downloads_summary),
+    SettingsEntry(Page.Explore, R.string.common_explore_title, Icons.Outlined.Explore,
+        R.string.settings_explore_summary),
     SettingsEntry(Page.Account, R.string.settings_account_title, Icons.Outlined.Person,
         R.string.settings_account_summary),
     SettingsEntry(Page.Notifications, R.string.settings_notifications_title, Icons.Outlined.Notifications,

@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Every build talks https, so that an http address slipped into the data (a cover, a GIF, an update) never travels in
-     clear. Plain http stays open to the development API only: the emulator's host (10.0.2.2) and the phone itself,
-     where `adb reverse tcp:8080 tcp:8080` brings the API of the workstation. The debug build opens it wider. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">10.0.2.2</domain>
-    </domain-config>
+<!-- Plain http is open to every host, as in Mihon: Android decides by host here, once for all, while an extension the
+     member installs may read a site at any address. HttpsOnlyInterceptor refuses it in every client that reads no such
+     site: the API, the lists and the files of the extensions, the updates of the app, the GIFs. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

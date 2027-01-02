@@ -27,7 +27,11 @@ import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
 /** What the app needs to know of the system's WebView before it opens one, as Mihon's `WebViewUtil`. */
 object WebViewSupport {
@@ -71,7 +75,14 @@ fun WebView.setDefaultSettings() {
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 }
 
-/** The HTML of the page shown, as the JSON string `evaluateJavascript` hands back. */
-suspend fun WebView.html(): String = suspendCancellableCoroutine { continuation ->
-    evaluateJavascript("document.documentElement.outerHTML") { html -> continuation.resume(html.orEmpty()) }
+/** The HTML of the page shown, empty while there is none. */
+suspend fun WebView.html(worker: CoroutineDispatcher = Dispatchers.Default): String {
+    val quoted = suspendCancellableCoroutine { continuation ->
+        evaluateJavascript("document.documentElement.outerHTML") { html -> continuation.resume(html.orEmpty()) }
+    }
+
+    return withContext(worker) { quoted.unquoted() }
 }
+
+/** The text in a JSON string, as `evaluateJavascript` hands one back; empty for the `null` of a page that has none. */
+internal fun String.unquoted(): String = if (isEmpty()) "" else Json.decodeFromString<String?>(this).orEmpty()

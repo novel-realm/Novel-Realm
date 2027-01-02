@@ -114,7 +114,7 @@ internal class PagedCatalogue(private val paged: PagedSource) : CatalogueSource,
 }
 
 /** A [site] whose page of a novel gives what [read] makes of it, or fails as it does. */
-private class DetailsOf(private val site: CatalogueSource, private val read: (SNovel) -> SNovel) :
+internal class DetailsOf(private val site: CatalogueSource, private val read: (SNovel) -> SNovel) :
     CatalogueSource by site {
     override suspend fun getNovelUpdate(novel: SNovel, chapters: List<SChapter>, fetchDetails: Boolean,
         fetchChapters: Boolean): SNovelUpdate = SNovelUpdate(read(novel), emptyList())
@@ -148,6 +148,9 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
     val downloads = DownloadTestbed.over(harness.fixture, background, page.worker)
     val downloadedOnly = MutableStateFlow(false)
 
+    /** The site of every novel, which an extension installed or removed changes. */
+    val site = MutableStateFlow(NovelSite(page.stored, page.source))
+
     init {
         val handler = harness.fixture.handler
         val library = harness.preferences
@@ -174,8 +177,7 @@ internal class NovelPageFixture(val harness: ChapterSyncHarness, scope: Coroutin
             syncRequests++
         }
 
-        pages = NovelPageRepository(harness.novels, harness.chapters, links, { NovelSite(page.stored, page.source) },
-            library, page.worker)
+        pages = NovelPageRepository(harness.novels, harness.chapters, links, { site }, library, page.worker)
         edits = NovelEditRepository(interactors, harness.novels, scope, harness.clock)
 
         val listing = ChapterDownloads(downloads.manager, downloadedOnly)
@@ -329,6 +331,27 @@ internal class NovelViewModelTest : NovelViewModelTestBase() {
         advanceUntilIdle()
 
         assertEquals(1, page.syncRequests)
+    }
+
+    @Test
+    fun aNovelIsLookedUpAtTheAddressItsExtensionGaveItAndNeverOnAServerOfTheReader() = runTest {
+        val asked = mutableListOf<String>()
+        val sheets = object : SheetApi by unusedApi() {
+            override suspend fun lookup(sheetLookupRequest: SheetLookupRequest): List<SheetLookupResponse> {
+                asked += sheetLookupRequest.propertyEntries.map { it.address }
+
+                return emptyList()
+            }
+        }
+
+        val page = fixture { it.copy(sheets = sheets, signedIn = true) }
+        val novel = page.harness.fixture.novel().copy(url = "https://alpha.example.org/fiction/1")
+        val stored = StoredSource(novel.source, "lnreader:alpha", "lnreader:alpha", "Alpha", "en", installed = true)
+
+        page.refresh.lookUp(novel, NovelSite(stored, null))
+        page.refresh.lookUp(novel, NovelSite(stored, null, personal = true))
+
+        assertEquals(listOf(novel.url), asked)
     }
 
     @Test

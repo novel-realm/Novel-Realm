@@ -9,69 +9,60 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/
 // ExtensionsViewModel.kt.
-// Modified for Novel Realm: a site is added at once, with no download, install step or update, and removed at once,
-// from its details or a long press; the search filters a list of a few dozen sites at each key, without Mihon's
-// delay; a failed refresh shows a toast.
+// Modified for Novel Realm: a site of the app is added at once, with no download, install step or update; an extension
+// is removed at once, from its details or a long press; the search filters a list held in memory at each key, without
+// Mihon's delay; a failed refresh shows a toast.
 package com.novelrealm.mobile.feature.explore.extensions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.novelrealm.mobile.R
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
-import com.novelrealm.mobile.core.designsystem.notice.NrNotice
-import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.di.appContainer
-import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private val REFRESH_FAILED = UiText.Resource(R.string.explore_extensions_refresh_failed_message)
-
-/** The Extensions tab of Explorer: the sites of the index, which the member adds at once. */
+/** The Extensions tab of Explorer: the sites of the app and the extensions of the repositories, hundreds of rows. */
 class ExtensionsViewModel(private val extensionListRepository: ExtensionListRepository) : ViewModel() {
     private val query = MutableStateFlow<String?>(null)
-    private val refreshing = MutableStateFlow(false)
-    private val notices = MutableStateFlow<List<NrNotice>>(emptyList())
+    private val refresh = ExtensionRefresh(viewModelScope, extensionListRepository::refresh)
 
-    val uiState: StateFlow<ExtensionsUiState> =
-        combine(query, refreshing, notices, extensionListRepository.extensions) { search, busy, shown, extensions ->
-            ExtensionsUiState(isLoading = false, isRefreshing = busy, searchQuery = search,
-                items = extensionItems(extensions, search), notices = shown)
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, ExtensionsUiState())
+    // Off the main thread, apart from the text of the search, which its field has to show at once.
+    private val rows = combine(extensionListRepository.extensions, extensionListRepository.steps, query) {
+        extensions, steps, search ->
+        ExtensionsUiState(isLoading = false, items = extensionItems(extensions, steps, search),
+            updates = extensions.updates.size)
+    }.flowOn(extensionListRepository.computation).stateIn(viewModelScope, SharingStarted.Eagerly, ExtensionsUiState())
+
+    val uiState: StateFlow<ExtensionsUiState> = combine(query, refresh.busy, refresh.notices, rows) {
+        search, busy, shown, list ->
+        list.copy(isRefreshing = busy, searchQuery = search, notices = shown)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ExtensionsUiState())
 
     init {
-        refresh()
+        refresh.start()
     }
 
     fun onAction(action: ExtensionsAction) {
         when (action) {
             is ExtensionsAction.Search -> query.value = action.query
-            is ExtensionsAction.Add -> extensionListRepository.setAdded(action.key, added = true)
-            is ExtensionsAction.Remove -> extensionListRepository.setAdded(action.key, added = false)
-            ExtensionsAction.Refresh -> refresh()
-            is ExtensionsAction.NoticeShown -> notices.update { shown -> shown.filterNot { it.id == action.id } }
+            is ExtensionsAction.Add -> extensionListRepository.add(action.key)
+            is ExtensionsAction.Cancel -> extensionListRepository.cancel(action.key)
+            ExtensionsAction.UpdateAll -> updateAll()
+            is ExtensionsAction.Remove -> viewModelScope.launch { extensionListRepository.remove(action.key) }
+            ExtensionsAction.Refresh -> refresh.start()
+            is ExtensionsAction.NoticeShown -> refresh.shown(action.id)
         }
     }
 
-    private fun refresh() {
-        if (refreshing.value) return
-
-        refreshing.value = true
-        viewModelScope.launch {
-            val refreshed = extensionListRepository.refresh()
-
-            if (!refreshed) notices.update { it + NrNotice(UUID.randomUUID().toString(), REFRESH_FAILED) }
-
-            refreshing.value = false
-        }
-    }
+    private fun updateAll() = uiState.value.items.filterIsInstance<ExtensionListItem.Item>()
+        .filter { it.group == ExtensionGroup.Updates }.forEach { extensionListRepository.add(it.extension.key) }
 
     companion object {
         val Factory = viewModelFactory {

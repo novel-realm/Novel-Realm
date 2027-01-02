@@ -15,12 +15,15 @@ package com.novelrealm.mobile.core.data.sourcedb
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.novelrealm.mobile.core.data.source.index.ExtensionCatalog
 import com.novelrealm.mobile.core.data.source.online.HttpSource
+import com.novelrealm.mobile.core.data.source.registry.SourceRow
 import com.novelrealm.mobile.core.database.Source
 import com.novelrealm.mobile.core.database.profile.DatabaseHandler
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
-/** A site the profile knows: [installed] is false for a stub, whose novels open in the "not installed" state. */
+/** A source the profile knows: [installed] is false for a stub, whose novels open in the "not installed" state. */
 data class StoredSource(
     val id: Long,
     val key: String,
@@ -36,6 +39,16 @@ class SourceRepository(private val handler: DatabaseHandler) {
         sourceQueries.findAll().awaitAsList().map { it.toStoredSource() }
     }
 
+    /** Every source again each time one of them changes. */
+    fun subscribeAll(): Flow<List<StoredSource>> = handler.subscribeToList { sourceQueries.findAll() }
+        .map { sources -> sources.map { it.toStoredSource() } }
+        .distinctUntilChanged()
+
+    /** The source [id] again each time it changes, null while the phone does not know it. */
+    fun subscribe(id: Long): Flow<StoredSource?> = handler.subscribeToOneOrNull { sourceQueries.findOne(id) }
+        .map { it?.toStoredSource() }
+        .distinctUntilChanged()
+
     suspend fun getSource(id: Long): StoredSource? = handler.await {
         sourceQueries.findOne(id).awaitAsOneOrNull()?.toStoredSource()
     }
@@ -49,30 +62,31 @@ class SourceRepository(private val handler: DatabaseHandler) {
         getSource(sourceId)?.let { HttpSource.generateId(it.family) } ?: sourceId
 
     /**
-     * Stores every site of [catalog], completing the stubs a pull made, and turns the sites it no longer lists into
-     * stubs. An empty catalog, before the first index loads, changes nothing.
+     * Stores every source of [rows], completing the stubs a pull made, and turns the sources no longer there into
+     * stubs. No rows at all, before the sources were read, change nothing.
      */
-    suspend fun storeCatalog(catalog: ExtensionCatalog) {
-        if (catalog.sites.isEmpty()) return
+    suspend fun store(rows: List<SourceRow>) {
+        if (rows.isEmpty()) return
 
         handler.write {
             val queries = database.sourceQueries
 
-            catalog.sites.forEach { site ->
+            rows.forEach { row ->
                 queries.upsert(
-                    id = HttpSource.generateId(site.key),
-                    key = site.key,
-                    family = catalog.familyOf(site.key),
-                    name = site.name,
-                    language = site.language,
+                    id = HttpSource.generateId(row.key),
+                    key = row.key,
+                    family = row.family,
+                    name = row.name,
+                    language = row.language,
+                    installed = row.installed,
                 )
             }
 
-            queries.markUninstalled(catalog.sites.map { it.key })
+            queries.markUninstalled(rows.filter { it.installed }.map { it.key })
         }
     }
 
-    /** The source of [key], a stub until the index lists it. */
+    /** The source of [key], a stub until the index or a repository lists it. */
     suspend fun ensureSource(key: String): Long {
         val id = HttpSource.generateId(key)
 

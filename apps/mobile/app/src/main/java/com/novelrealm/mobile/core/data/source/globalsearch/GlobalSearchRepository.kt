@@ -23,6 +23,7 @@ import com.novelrealm.mobile.core.data.source.http.uncachedUnlessKept
 import com.novelrealm.mobile.core.data.source.novel.SNovel
 import com.novelrealm.mobile.core.data.source.registry.SourceRegistry
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.data.source.sources.entry
 import com.novelrealm.mobile.core.data.source.sources.sourceFilter
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.toggle
@@ -53,13 +54,15 @@ class GlobalSearchRepository(
 
         return registry.getCatalogueSources()
             .filter { filter.shows(it, registry) }
-            .map { SourceEntry(it.id, it.name, it.lang, it.supportsLatest, pinned = it.id.toString() in pinned) }
+            .map { it.entry(pinned) }
             .filter { !pinnedOnly || it.pinned }
             .sortedWith(compareBy({ !it.pinned }, { "${it.name.lowercase()} (${it.lang})" }))
     }
 
     /** Whether the member added an extension at all: without one, no filter of the search finds a source. */
-    suspend fun hasSources(): Boolean = registry.getCatalogueSources().isNotEmpty()
+    suspend fun hasSources(): Boolean = preferences.sourceFilter().let { filter ->
+        registry.getCatalogueSources().any { filter.loads(it, registry) }
+    }
 
     /** Mihon's filter of a global search that shows only the sources with results, kept from one search to the next. */
     val hasResultsOnly: Flow<Boolean> get() = preferences.globalSearchFilterState.changes()

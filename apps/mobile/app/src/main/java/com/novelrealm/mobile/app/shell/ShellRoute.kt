@@ -50,10 +50,14 @@ data class ShellNavigation(
     val bubble: BubbleNavigation.Host? = null,
 )
 
-/** A list of a tab the shell is asked for: the Fil once a post is published from any screen, or the new chapters. */
-internal enum class ShellPlace(val tab: TopLevelDestination) {
-    Feed(TopLevelDestination.Feed),
+/**
+ * A list of a tab the shell is asked for: the Fil once a post is published from any screen, the new chapters or the
+ * extensions. A tab with several pages turns to the one of the place, then answers itself.
+ */
+internal enum class ShellPlace(val tab: TopLevelDestination, val isPage: Boolean = true) {
+    Feed(TopLevelDestination.Feed, isPage = false),
     NewChapters(TopLevelDestination.Recents),
+    Extensions(TopLevelDestination.Explore),
 }
 
 /** The key of the shell's entry that asks it for a [ShellPlace], by its name. */

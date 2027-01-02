@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import com.novelrealm.mobile.core.data.source.ExtensionsFixture
 import com.novelrealm.mobile.core.data.source.TestSite
 import com.novelrealm.mobile.core.data.source.definition.ContentRating
-import com.novelrealm.mobile.core.data.source.extensions.ExtensionListRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceListRepository
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
 import com.novelrealm.mobile.core.preference.store.InMemoryPreferenceStore
@@ -23,7 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"), TestSite("lumiere", "Lumière", "fr"))
+private val SITES = listOf(TestSite("alpha", "Alpha"), TestSite("zeta", "Zeta"),
+    TestSite("lumiere", "Lumière", "fr", adult = true))
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], application = ScreenshotApplication::class)
@@ -46,11 +46,23 @@ class LanguageFilterViewModelTest {
         runCurrent()
 
         return LanguageFilterViewModel(SourceListRepository(registry, preferences),
-            ExtensionListRepository(extensions.index, preferences), SavedStateHandle(mapOf("sources" to sources)))
+            extensions.list(preferences, backgroundScope), SavedStateHandle(mapOf("sources" to sources)))
     }
 
     private fun LanguageFilterViewModel.summary() = uiState.value.groups.map { group ->
-        "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.shown}" }
+        "${group.language}:${group.enabled}" + group.sources.joinToString("") { " ${it.source.name}=${it.enabled}" }
+    }
+
+    @Test
+    fun theEnabledLanguageMovesAheadOfTheOthersWithoutReopeningTheFilter() = runTest {
+        val model = viewModel(sources = true)
+
+        runCurrent()
+        model.onAction(LanguageFilterAction.ToggleLanguage("fr"))
+        model.onAction(LanguageFilterAction.ToggleLanguage("en"))
+        runCurrent()
+
+        assertEquals(listOf("fr:true Lumière=true", "en:false"), model.summary())
     }
 
     @Test
@@ -69,6 +81,19 @@ class LanguageFilterViewModelTest {
     }
 
     @Test
+    fun aSourceOfAContentTheMemberDoesNotAllowIsNotThereToTick() = runTest {
+        preferences.hiddenRatings += ContentRating.MIXED
+
+        val model = viewModel(sources = true)
+
+        runCurrent()
+        model.onAction(LanguageFilterAction.ToggleLanguage("fr"))
+        runCurrent()
+
+        assertEquals(listOf("en:true Alpha=true Zeta=true"), model.summary())
+    }
+
+    @Test
     fun theExtensionsModeListsTheLanguagesOfTheIndexOnly() = runTest {
         val model = viewModel(sources = false)
 
@@ -76,27 +101,5 @@ class LanguageFilterViewModelTest {
 
         assertEquals(listOf("en:true", "fr:false"), model.summary())
         assertEquals(false, model.uiState.value.sources)
-    }
-
-    @Test
-    fun sourcesAndExtensionsShareRatingsAndKeepTheLibraryChoiceSeparate() = runTest {
-        val sources = viewModel(sources = true)
-
-        sources.onAction(LanguageFilterAction.ToggleHideInLibrary)
-        sources.onAction(LanguageFilterAction.ToggleRating(ContentRating.ADULT))
-        runCurrent()
-
-        val extensions = viewModel(sources = false)
-
-        runCurrent()
-
-        assertEquals(true, sources.uiState.value.hideInLibraryItems)
-        assertEquals(setOf(ContentRating.ADULT), extensions.uiState.value.hiddenRatings)
-
-        extensions.onAction(LanguageFilterAction.ToggleRating(ContentRating.ADULT))
-        runCurrent()
-
-        assertEquals(emptySet<ContentRating>(), sources.uiState.value.hiddenRatings)
-        assertEquals(true, preferences.hideInLibraryItems.get())
     }
 }

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.Mockito.mock;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,6 +99,22 @@ class SourceInsightServiceIntegrationTest {
 
         assertThat(answer.sources()).extracting(SourceInsightResponse::source).contains("gone", "unlisted");
         assertThat(of("gone", answer).languages()).containsExactly("en");
+    }
+
+    @Test
+    void aSourceOfARepositoryIsListedUnderItsFixedNameNextToThoseOfTheIndex() {
+        rows.novel("Lantern City", "lnreader:royalroad", 3);
+        rows.reads(rows.opensUnknown(rows.member("Reader", 20), "Paper Moon", "keiyoushi:komga-home"), 1, 1000);
+        rows.opensUnknown(rows.member("Second", 20), "Orchard", "unlisted");
+
+        SourceInsightListResponse answer = insights.sources(WEEK);
+
+        assertThat(answer.sources()).extracting(SourceInsightResponse::source).containsExactly("keiyoushi:komga-home",
+                "lnreader:royalroad", "chikari", "polyglot", "romans");
+        assertThat(of("keiyoushi:komga-home", answer)).extracting(source -> source.readers().total(),
+                SourceInsightResponse::libraryNovels, SourceInsightResponse::catalogueNovels).containsExactly(1L, 1L, 0L);
+        assertThat(of("lnreader:royalroad", answer)).extracting(SourceInsightResponse::catalogueNovels,
+                SourceInsightResponse::languages).containsExactly(1L, List.of("en"));
     }
 
     private static SourceInsightResponse of(String key, SourceInsightListResponse answer) {

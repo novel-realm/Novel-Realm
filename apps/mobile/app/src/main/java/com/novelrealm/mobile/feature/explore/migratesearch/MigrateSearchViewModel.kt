@@ -46,7 +46,7 @@ class MigrateSearchViewModel(
     private val state = MutableStateFlow(MigrateSearchUiState(fromList = route.fromList))
     val uiState: StateFlow<MigrateSearchUiState> = state.asStateFlow()
 
-    // Its headers open no source, unlike those of the global search: searching again is the way to ask one that failed.
+    // Repeating the same query retries failed rows. Opening one source uses its own browse instead.
     private val searches = SourceSearches(candidateRepository.globalSearch, viewModelScope,
         keeps = { it is SearchItemResult.Success }) { query, items ->
         updateSearch { it.copy(searchedQuery = query, items = items) }

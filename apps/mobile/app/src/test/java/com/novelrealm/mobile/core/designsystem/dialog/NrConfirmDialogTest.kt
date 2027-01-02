@@ -39,6 +39,13 @@ class NrConfirmDialogTest {
     }
 
     @Test
+    fun aConfirmationThatFailedMayBeTriedAgainWithTheSameField() {
+        val field = NrFieldModel(TextFieldValue("https://example.org"), "Link", NrFieldKind.Link)
+
+        assertTrue(NrConfirmation("Add", "", "Add", field = field, error = "No answer", attempt = 1).canConfirm)
+    }
+
+    @Test
     fun aNumericFieldRequestsTheNumberKeyboardAndStillRequiresAValidCount() {
         val field = NrFieldModel(TextFieldValue("0"), "Count", NrFieldKind.Number)
         val prompt = NrConfirmation("Download", "", "Download", field = field, enabled = false)
