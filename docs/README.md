@@ -71,7 +71,7 @@ The operations guides describe the stack an operator runs and how a release reac
 
 | Guide | What it covers | Type |
 |---|---|---|
-| [Configuration](operations/configuration.md) | Services, ports, Compose files, volumes, every variable, the settings of the API and of the ingestion, the builds of both clients, the tunnel, tooling and known pitfalls | Reference |
+| [Configuration](operations/configuration.md) | Services, ports, Compose files, volumes, every variable, the settings of the API, the builds of both clients, the tunnel, tooling and known pitfalls | Reference |
 | [Releases and deployment](operations/deployment.md) | What a release does, the deployment topology, the update prompt of the app, backups, rollback and migrations | Explanation |
 | [Continuous integration](operations/ci.md) | The workflows, their jobs and triggers, and what the owner sets on GitHub | Reference |
 

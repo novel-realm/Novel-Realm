@@ -13,7 +13,7 @@ The following table lists the terms in alphabetical order:
 | Bell | **Notifications** | `notification.bell`, the table `notification`, `feature/inbox` in the app | The list of the notifications of a member, with its count of unread lines, which the feature `inbox` of the app shows. |
 | Block | none | `blockIndex`, `ChapterTextService` of `catalog.chapter` | A non-blank line of the text of a chapter, which is a paragraph in practice. Passages, their comments and their reactions stand on blocks. |
 | Category | **Étagère** | `categories`, `category_novel`, `library.category` | The name the API gives a shelf: see Shelf. |
-| Chapter | **Chapitre** | `chapters`, `catalog.chapter` | One chapter of an edition of a novel, stored without its text when a member reports it, the app reading it from the source; the chapters the ingestion stored before its removal keep their text. |
+| Chapter | **Chapitre** | `chapters`, `catalog.chapter` | A chapter belongs to an edition. The catalogue holds its address and metadata. The app reads the text from the source or a download on the phone. |
 | Comment | **Commentaires** under a chapter; the reader setting **Commentaires dans le texte** shows those on passages | `chapter_comment` and `discussion.comment`; `passage_annotation` of kind `COMMENT` and `passage.comment` | A message about a chapter, written at its end or on a passage of its text, with its replies. |
 | Conversation | **Conversation**, listed under **Messages** | `dm_conversation`, `dm_member`, `messaging.conversation`, `feature/messages` | A thread of direct messages between members. |
 | Edition | none | `novel_editions`, `catalog.edition`, `EditionService` | A work as one source publishes it, at one address of that source and in one language. It holds the chapters and what its source last announced. A novel without a source has one edition of the reserved source `legacy`. |
@@ -34,14 +34,14 @@ The following table lists the terms in alphabetical order:
 | Message | **Message** | `dm_message`, `messaging.message`, `messaging.sending` | One direct message in a conversation. |
 | Message request | **Demandes** | `dm_member.state` `REQUEST`, `MessagingReach.REQUEST` | A conversation started by a member the recipient does not follow. It waits under **Demandes** until the recipient accepts it. |
 | Notification | **Notifications** | `notification`, `NotificationType` (`COMMENT_REPLY`, `MENTION`, `REACTION`) | One line of the bell: a reply, a mention or reactions on a message. |
-| Novel | **Roman** | `novels`, `catalog.novel` | A web novel of the catalogue, mirrored from the source with its genres and authors. It is the work: its editions publish it, and reviews, library entries and posts refer to it. See Work. |
+| Novel | **Roman** | `novels`, `catalog.novel` | A work in the catalogue. Members report novels and their editions through [sheet reports](../features/sheets.md). Reviews, library entries and posts refer to the work. |
 | Passage | **Passage** | `module/passage` | A span of text that a member selects inside a chapter, from one block to another. |
-| Passage annotation | none | `passage_annotation`, `PassageAnnotationKind`, `passage.annotation` | What a member attaches to a passage: a reaction, a comment, a highlight or a quote. It is anchored by its block index, the hash of the text of the block and its offsets, so that it survives a later ingestion of the chapter. |
+| Passage annotation | none | `passage_annotation`, `PassageAnnotationKind`, `passage.annotation` | A reaction, comment, highlight or quote attached to a passage. The reader uses the block index and text hashes to find the paragraph after a site edits the chapter. A quote also records its selection offsets. |
 | Post | **Publication** | `social_post`, `social.publication`, `social.composer` | A message of the feed, often tied to a novel or a chapter, which members react to and reply to. |
 | Profile | **Profil** | `TopLevelDestination.Profile`, `feature/profile` | The tab of the member's own profile, shown with their avatar as its icon. |
 | Public profile | none | `social.member`, `feature/profile/visit` | The profile of a member as others see it: shared shelves, showcase, stats and posts, unless the profile is private. |
 | Push notification | none | `notification.push`, `notification.device`, `push_device`, `FcmPushAdapter`, `app/notify` | A notification sent to the phone through Firebase Cloud Messaging, even with the app closed. |
-| Quote | **Citation** | `passage_annotation` of kind `QUOTE`, `passage.quote` | A passage a member saves, with its text copied so that it outlives a later ingestion of the chapter. |
+| Quote | **Citation** | `passage_annotation` of kind `QUOTE`, `passage.quote` | A saved passage. The quote keeps a copy of the selected text even if the source changes or removes the chapter. |
 | Quote card | **Carte de citation** | `quote_card`, `passage.quotecard`, `feature/forge` | The current design of a saved quote, shown in the collection and on the profile. |
 | Quote print | **Tirage** | `quote_print`, `passage.quotecard.print` | A copy of the passage and any finished image, recipe and photo kept by a publication or message. |
 | Card style | **Style** | `card_style`, `passage.quotecard.style` | A named look and optional painting the member keeps for later cards. |
@@ -60,7 +60,7 @@ The following table lists the terms in alphabetical order:
 | Update prompt | **Mise à jour disponible**, **Mise à jour requise** | `GET /api/releases/latest`, `app/update`, `APP_MINIMUM_VERSION` | The dialog of the app that offers the latest published APK, or requires it below the minimum version the server serves. |
 | Updates | **Nouveautés** | `RecentsTab.Updates`, `reading.updates`, `feature/updates` | The new chapters of the novels of the library, most recent first. |
 | Vote | none | `comment_vote`, `discussion.vote` | A vote for or against a comment, worth 1 or -1. Under a post, the vote for is a heart. |
-| Work | **Roman** | `novels`, `NovelDetailResponse` with its `editions` | A novel as members know it, whatever source publishes it: its sheet (title, author, description, cover, genres, status), its reviews and its place in libraries. The API keeps the name novel for it, and its editions hold the chapters. |
+| Work | **Roman** | `novels`, `NovelDetailResponse` with its `editions` | The novel shared by its editions. The catalogue keeps its title, author when known, cover when available, reviews and place in libraries. The API calls it a novel. Each edition has its own chapters. |
 
 ## Modules and features
 
