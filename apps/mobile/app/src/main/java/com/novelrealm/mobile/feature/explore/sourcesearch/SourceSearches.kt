@@ -19,6 +19,7 @@ import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.source.catalogue.sourceResult
 import com.novelrealm.mobile.core.data.source.globalsearch.GlobalSearchRepository
 import com.novelrealm.mobile.core.data.source.sources.SourceEntry
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,7 +55,7 @@ class SourceSearches(
         searchedQuery = query
         update(query, sources.map { SourceSearch(it, kept[it.id] ?: SearchItemResult.Loading) })
 
-        job = scope.launch {
+        job = scope.launch(Unattended) {
             sources.filter { it.id !in kept }.forEach { source -> launch { ask(source, query) } }
         }
     }

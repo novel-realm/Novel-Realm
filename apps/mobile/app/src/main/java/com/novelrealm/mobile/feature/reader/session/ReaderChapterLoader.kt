@@ -22,6 +22,7 @@ import com.novelrealm.mobile.core.network.ApiResult
 import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A chapter of the phone's database and its novel, as the reader opens them. */
 data class ReaderChapter(val novel: Novel, val chapter: Chapter, val language: String, val pageUrl: String? = null)
@@ -75,7 +76,8 @@ class ReaderChapterLoader(private val repository: ReaderRepository, private val 
 
         if (!needsCompletion(novel)) return null
 
-        repository.completeList(novel, opened.chapter.id)
+        withContext(Unattended) { repository.completeList(novel, opened.chapter.id) }
+
         completed = novel.id
         chapters = repository.getChapters(novel, opened.chapter)
 

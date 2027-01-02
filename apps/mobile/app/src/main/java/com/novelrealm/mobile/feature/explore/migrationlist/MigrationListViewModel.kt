@@ -31,6 +31,7 @@ import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.designsystem.text.UiText
 import com.novelrealm.mobile.core.preference.settings.SourcePreferences
+import com.novelrealm.mobile.core.sitenetwork.checks.Unattended
 import com.novelrealm.mobile.core.ui.backstack.toRoute
 import com.novelrealm.mobile.di.appContainer
 import com.novelrealm.mobile.feature.explore.migratedialog.move
@@ -116,7 +117,7 @@ class MigrationListViewModel(
         for (id in state.value.items.map { it.id }) {
             val item = state.value.items.firstOrNull { it.id == id }
                 ?.takeIf { it.result == MatchResult.Searching && id !in picked } ?: continue
-            val search = viewModelScope.launch {
+            val search = viewModelScope.launch(Unattended) {
                 found(item, candidateRepository.match(item.novel, sources, settings, mode), settings)
             }
 

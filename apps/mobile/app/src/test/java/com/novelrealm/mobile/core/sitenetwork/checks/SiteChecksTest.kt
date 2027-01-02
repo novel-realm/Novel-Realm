@@ -142,6 +142,25 @@ class SiteChecksTest {
     }
 
     @Test
+    fun anExplicitVisitJoiningASilentSearchCanAskWhenTheSharedAttemptFails() = runTest {
+        val checks = SiteChecks(listOf(step, member), backgroundScope)
+        val search = async(Unattended) { checks.Attempt().pass(checkAt("https://a.example/search")) }
+
+        runCurrent()
+
+        val visit = async { checks.Attempt().pass(checkAt("https://a.example/browse")) }
+
+        runCurrent()
+        step.asked.single().second.complete(false)
+        runCurrent()
+
+        assertFalse(search.await())
+        assertEquals("https://a.example/browse", member.asked.single().first)
+        member.asked.single().second.complete(true)
+        assertTrue(visit.await())
+    }
+
+    @Test
     fun whatTheAppDoesByItselfWaitsForACheckTheMemberIsPassing() = runTest {
         val checks = SiteChecks(listOf(step, member), backgroundScope)
         val check = checkAt("https://a.example/")
