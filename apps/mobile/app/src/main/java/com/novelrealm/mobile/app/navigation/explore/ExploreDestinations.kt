@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.novelrealm.mobile.core.data.source.extensions.ExtensionItem
 import com.novelrealm.mobile.core.ui.backstack.RouteStack
+import com.novelrealm.mobile.core.ui.navigation.EntryNavigator
 import com.novelrealm.mobile.core.ui.navigation.screen
 import com.novelrealm.mobile.feature.explore.catalog.ExploreNavigation
 import com.novelrealm.mobile.feature.explore.extensiondetails.ExtensionDetailsNavigation
@@ -41,11 +42,7 @@ internal const val OFFERED_REPOSITORY = "offered_repository"
  */
 internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
     screen<BrowseSourceRoute>(stack) { nav ->
-        BrowseSourceScreen(BrowseSourceNavigation(nav.back,
-            onOpenNovel = { novelId -> nav.navigate(NovelRoute(novelId, fromSource = true)) },
-            onOpenWebView = { url, source -> nav.navigate(WebViewRoute(url, source.name, source.id)) },
-            onMigrate = { fromNovelId, toNovelId -> nav.navigate(MigrateDialogRoute(fromNovelId, toNovelId)) },
-            onEditCategories = { nav.navigate(CategoryRoute) }))
+        BrowseSourceScreen(remember(nav) { stack.browseSource(nav) })
     }
 
     screen<GlobalSearchRoute>(stack) { nav ->
@@ -74,6 +71,13 @@ internal fun EntryProviderScope<NavKey>.exploreDestinations(stack: RouteStack) {
 
     screen<SourceSettingsRoute>(stack) { nav -> SourceSettingsScreen(SourceSettingsNavigation(nav.back)) }
 }
+
+internal fun RouteStack.browseSource(nav: EntryNavigator) = BrowseSourceNavigation(nav.back,
+    onOpenNovel = { novelId -> nav.navigate(NovelRoute(novelId, fromSource = true)) },
+    onOpenWebView = { url, source -> nav.navigate(WebViewRoute(url, source.name, source.id)) },
+    onMigrate = { fromNovelId, toNovelId -> nav.navigate(MigrateDialogRoute(fromNovelId, toNovelId)) },
+    onEditCategories = { nav.navigate(CategoryRoute) },
+    onPick = migrationPick(nav))
 
 /** The screens the two pages of Explorer open over the shell, through [open]. */
 internal fun exploreNavigation(open: (Any) -> Unit) = ExploreNavigation(

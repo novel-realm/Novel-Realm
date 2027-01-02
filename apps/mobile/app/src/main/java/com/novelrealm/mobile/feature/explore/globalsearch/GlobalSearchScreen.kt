@@ -72,12 +72,9 @@ fun GlobalSearchScreen(navigation: GlobalSearchNavigation, modifier: Modifier = 
 internal fun GlobalSearchContent(state: GlobalSearchUiState, navigation: GlobalSearchNavigation,
     onAction: (GlobalSearchAction) -> Unit, modifier: Modifier = Modifier) {
     val query by rememberUpdatedState(state.searchQuery)
-    val results = remember(navigation, state.picking, state.currentSourceId) {
-        val openSource: ((Long) -> Unit)? = if (state.picking) null
-            else { sourceId -> navigation.onOpenSource(sourceId, query.orEmpty().trim()) }
-
-        ResultLinks(openSource, navigation.onOpenNovel, navigation.onHoldNovel ?: navigation.onOpenNovel,
-            state.currentSourceId)
+    val results = remember(navigation, state.currentSourceId) {
+        ResultLinks({ sourceId -> navigation.onOpenSource(sourceId, query.orEmpty().trim()) }, navigation.onOpenNovel,
+            navigation.onHoldNovel ?: navigation.onOpenNovel, state.currentSourceId)
     }
 
     Scaffold(modifier, bars = ScaffoldBars(topBar = { scroll ->

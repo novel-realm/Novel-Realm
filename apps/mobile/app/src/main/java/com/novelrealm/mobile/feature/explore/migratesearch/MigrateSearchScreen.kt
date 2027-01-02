@@ -9,9 +9,8 @@
 //
 // Ported from mihonapp/mihon at 6770b88, app/src/main/java/eu/kanade/tachiyomi/ui/browse/migration/search/
 // MigrateSearchScreen.kt.
-// Modified for Novel Realm: the content of the global search of the app, without its filter of the sources; the header
-// of a source opens nothing, where Mihon browses the source; a long press opens the page of a novel, as Mihon's. The
-// screen draws the [MigrateSearchUiState] it is given.
+// Modified for Novel Realm: the content of the global search, without its filter of the sources. The header opens
+// the same query on one source and a long press opens the page of a novel.
 package com.novelrealm.mobile.feature.explore.migratesearch
 
 import androidx.compose.runtime.Composable
@@ -28,21 +27,22 @@ import com.novelrealm.mobile.feature.explore.globalsearch.GlobalSearchNavigation
 fun MigrateSearchScreen(navigation: MigrateSearchNavigation, modifier: Modifier = Modifier,
     viewModel: MigrateSearchViewModel = viewModel(factory = MigrateSearchViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val onAction = viewModel::onAction
 
-    MigrateSearchContent(state, viewModel::onAction, navigation, modifier)
-}
+    MoveWhenResumed(state.picked) { navigation.onBack() }
 
-@Composable
-internal fun MigrateSearchContent(state: MigrateSearchUiState, onAction: (MigrateSearchAction) -> Unit,
-    navigation: MigrateSearchNavigation, modifier: Modifier = Modifier) {
     val pick = { novel: Novel ->
         if (state.fromList) onAction(MigrateSearchAction.Pick(novel)) else navigation.onMigrate(novel.id)
     }
 
-    val search = GlobalSearchNavigation(navigation.onBack, onOpenNovel = pick, onOpenSource = { _, _ -> },
+    val search = GlobalSearchNavigation(navigation.onBack, onOpenNovel = pick, onOpenSource = navigation.onOpenSource,
         onHoldNovel = { novel -> navigation.onOpenSourceNovel(novel.id) })
 
-    MoveWhenResumed(state.picked) { navigation.onBack() }
+    MigrateSearchContent(state, onAction, search, modifier)
+}
 
-    GlobalSearchContent(state.search, search, { onAction(MigrateSearchAction.Search(it)) }, modifier)
+@Composable
+internal fun MigrateSearchContent(state: MigrateSearchUiState, onAction: (MigrateSearchAction) -> Unit,
+    navigation: GlobalSearchNavigation, modifier: Modifier = Modifier) {
+    GlobalSearchContent(state.search, navigation, { onAction(MigrateSearchAction.Search(it)) }, modifier)
 }

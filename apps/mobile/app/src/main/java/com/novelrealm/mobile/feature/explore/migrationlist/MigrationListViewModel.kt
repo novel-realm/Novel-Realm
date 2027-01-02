@@ -24,9 +24,9 @@ import com.novelrealm.mobile.core.data.migration.search.Candidate
 import com.novelrealm.mobile.core.data.migration.search.CandidateRepository
 import com.novelrealm.mobile.core.data.migration.search.CandidateSearch
 import com.novelrealm.mobile.core.data.migration.search.MigratedNovel
-import com.novelrealm.mobile.core.data.migration.search.MigrationPick
 import com.novelrealm.mobile.core.data.migration.search.MigrationPickStore
 import com.novelrealm.mobile.core.data.migration.settings.MigrationSearchSettings
+import com.novelrealm.mobile.core.data.novel.Novel
 import com.novelrealm.mobile.core.data.novel.asNovelCover
 import com.novelrealm.mobile.core.data.novel.fetchable
 import com.novelrealm.mobile.core.designsystem.text.UiText
@@ -72,11 +72,17 @@ class MigrationListViewModel(
 
     init {
         viewModelScope.launch { start() }
-        viewModelScope.launch { migrationPickStore.pick.filterNotNull().collect(::usePick) }
+        viewModelScope.launch {
+            migrationPickStore.pick.filterNotNull().collect { pick ->
+                migrationPickStore.take(pick)
+                usePick(pick.novelId) { pick.target }
+            }
+        }
     }
 
     fun onAction(action: MigrationListAction) {
         when (action) {
+            is MigrationListAction.PickFromSource -> usePick(action.novelId) { migrationNovels.novel(action.targetId) }
             is MigrationListAction.Skip -> {
                 searches.remove(action.novelId)?.cancel()
                 remove(action.novelId)
@@ -138,21 +144,19 @@ class MigrationListViewModel(
     }
 
     /** Mihon's match override: the novel picked by hand in the manual search becomes the match. */
-    private fun usePick(pick: MigrationPick) {
-        migrationPickStore.take(pick)
+    private fun usePick(novelId: Long, target: suspend () -> Novel?) {
+        if (state.value.items.none { it.id == novelId }) return
 
-        if (state.value.items.none { it.id == pick.novelId }) return
-
-        picked += pick.novelId
-        searches.remove(pick.novelId)?.cancel()
-        setResult(pick.novelId, MatchResult.Searching)
-        searches[pick.novelId] = viewModelScope.launch {
-            val candidate = candidateRepository.candidate(pick.target)?.takeIf { it.chapterCount > 0 }
+        picked += novelId
+        searches.remove(novelId)?.cancel()
+        setResult(novelId, MatchResult.Searching)
+        searches[novelId] = viewModelScope.launch {
+            val candidate = target()?.let { candidateRepository.candidate(it) }?.takeIf { it.chapterCount > 0 }
 
             if (candidate == null) {
-                setResult(pick.novelId, MatchResult.NotFound, UiText.Resource(R.string.migration_no_chapters_message))
+                setResult(novelId, MatchResult.NotFound, UiText.Resource(R.string.migration_no_chapters_message))
             } else {
-                setResult(pick.novelId, MatchResult.Found(candidate))
+                setResult(novelId, MatchResult.Found(candidate))
             }
         }
     }

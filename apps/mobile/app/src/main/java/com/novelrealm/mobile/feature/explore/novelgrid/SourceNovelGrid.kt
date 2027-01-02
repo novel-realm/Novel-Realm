@@ -126,11 +126,17 @@ internal fun pageError(count: Int, refresh: LoadState, append: LoadState): Throw
 @Composable
 private fun GridNovel(row: StateFlow<Novel>, display: NovelGridDisplay) {
     val novel by row.collectAsStateWithLifecycle()
-    val holdLabel = stringResource(if (novel.favorite) R.string.ui_novel_remove_description
-        else R.string.ui_novel_add_description)
+    val pick = display.pickNovel
+    val open = { display.openNovel(novel.id) }
+    val selection = if (pick != null) {
+        GridSelection(false, { pick(novel.id) }, open, stringResource(R.string.common_open))
+    } else {
+        val label = if (novel.favorite) R.string.ui_novel_remove_description else R.string.ui_novel_add_description
 
-    SourceCover(novel, SourceCoverLook(display.layout),
-        GridSelection(false, { display.openNovel(novel.id) }, { display.holdNovel(novel) }, holdLabel))
+        GridSelection(false, open, { display.holdNovel(novel) }, stringResource(label))
+    }
+
+    SourceCover(novel, SourceCoverLook(display.layout), selection)
 }
 
 /**
@@ -144,5 +150,6 @@ internal data class NovelGridDisplay(
     val openNovel: (novelId: Long) -> Unit,
     val openWebView: (() -> Unit)?,
     val hideInLibraryItems: Boolean = false,
+    val pickNovel: ((novelId: Long) -> Unit)? = null,
     val holdNovel: (novel: Novel) -> Unit = {},
 )

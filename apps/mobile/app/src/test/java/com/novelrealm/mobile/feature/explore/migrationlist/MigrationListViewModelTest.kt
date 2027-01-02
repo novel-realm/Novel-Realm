@@ -55,6 +55,23 @@ class MigrationListViewModelTest {
         uiState.first { state -> state.items.any(wanted) }.items.single()
 
     @Test
+    fun aNovelPickedInsideOneSourceBecomesTheMatchOfTheSameMigration() = runTest {
+        val model = list()
+
+        model.result { it.result == MatchResult.NotFound }
+
+        val target = testbed.candidates.globalSearch.search(testbed.sourceId("Alpha bis"), "heavens").first()
+
+        model.onAction(MigrationListAction.PickFromSource(migrated.id, target.id))
+
+        val item = model.result { it.result is MatchResult.Found || it.error != null }
+
+        assertNull(item.error)
+        assertEquals(migrated.id, item.id)
+        assertEquals(target.id, (item.result as? MatchResult.Found)?.candidate?.novel?.id)
+    }
+
+    @Test
     fun aNovelPickedByHandFromALanguageVariantBecomesTheMatch() = runTest {
         val model = list()
 

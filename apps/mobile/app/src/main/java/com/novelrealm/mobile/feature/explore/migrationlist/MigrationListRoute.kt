@@ -21,4 +21,6 @@ data class MigrationListNavigation(
     val onOpenNovel: (novelId: Long) -> Unit,
     val onOpenSourceNovel: (novelId: Long) -> Unit,
     val onSearchManually: (novelId: Long) -> Unit,
+    /** Takes the library novel id and its chosen target id from this list's entry once. */
+    val takePick: () -> LongArray?,
 )

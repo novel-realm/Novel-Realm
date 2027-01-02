@@ -94,7 +94,7 @@ fun BrowseSourceScreen(navigation: BrowseSourceNavigation, modifier: Modifier = 
 
             source == null -> LoadingScreen(Modifier.padding(padding))
             else -> SourceNovelGrid(novels, NovelGridDisplay(state.layout, state.columns.count(landscape),
-                navigation.onOpenNovel, openWebView, state.hideInLibraryItems) { novel ->
+                navigation.onOpenNovel, openWebView, state.hideInLibraryItems, navigation.onPick) { novel ->
                 haptics.longPress()
                 onAction(BrowseSourceAction.Hold(novel))
             }, Modifier.padding(padding))

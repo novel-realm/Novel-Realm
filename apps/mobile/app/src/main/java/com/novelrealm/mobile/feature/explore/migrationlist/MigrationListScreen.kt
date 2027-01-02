@@ -32,6 +32,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.novelrealm.mobile.R
@@ -57,6 +59,14 @@ import com.novelrealm.mobile.feature.explore.migrationdialogs.MigrationProgressD
 fun MigrationListScreen(navigation: MigrationListNavigation, modifier: Modifier = Modifier,
     viewModel: MigrationListViewModel = viewModel(factory = MigrationListViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (!state.isLoading) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            navigation.takePick()?.let { (novelId, targetId) ->
+                viewModel.onAction(MigrationListAction.PickFromSource(novelId, targetId))
+            }
+        }
+    }
 
     MigrationListContent(state, viewModel::onAction, navigation, modifier)
 }

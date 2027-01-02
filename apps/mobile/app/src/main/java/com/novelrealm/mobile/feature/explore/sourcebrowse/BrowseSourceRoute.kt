@@ -25,4 +25,6 @@ data class BrowseSourceNavigation(
     val onOpenWebView: (url: String, source: BrowsedSource) -> Unit,
     val onMigrate: (fromNovelId: Long, toNovelId: Long) -> Unit = { _, _ -> },
     val onEditCategories: () -> Unit = {},
+    /** In a migration, a tap picks the target and a long press opens its page. */
+    val onPick: ((novelId: Long) -> Unit)? = null,
 )

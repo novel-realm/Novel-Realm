@@ -18,13 +18,12 @@ data class GlobalSearchNavigation(
 )
 
 /**
- * Where a result leads: the browse of its source on the same search, unless [openSource] is null, a novel, and the long
- * press of a novel. The same for every source, so that a source that answers redraws its own row only.
- * [currentSourceId] is the source of the novel a migration searches for, whose header is marked.
+ * The links are shared so that a source that answers redraws its own row only. A migration marks the original
+ * [currentSourceId]. Both the source name and the arrow open the same query on that source.
  */
 @Immutable
 internal data class ResultLinks(
-    val openSource: ((sourceId: Long) -> Unit)?,
+    val openSource: (sourceId: Long) -> Unit,
     val openNovel: (novel: Novel) -> Unit,
     val holdNovel: (novel: Novel) -> Unit = openNovel,
     val currentSourceId: Long? = null,
